@@ -87,6 +87,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
             val item=LiveQuestionChoices.item(id) ?: return@forEachIndexed
             requests+=loader.load({AacPatientImages.resolve(activity,item)}) { bitmap ->
                 if(!running || rendered!=batch.serial || LiveQuestionChoices.state.current?.serial!=batch.serial)return@load
+                if(AacPatientImages.store(activity).currentPatientId()!=batch.patient)return@load
                 if(bitmap==null){LiveTestSession.record("question_missing_image",id);return@load}
                 images[index].setImageBitmap(bitmap)
                 val label=if(id=="not_this")if(lang=="uk")"НІЧОГО З ЦЬОГО" else "NIČ OD TEGA" else AacLocalizedTextResolver.resolveLabel(item,lang)

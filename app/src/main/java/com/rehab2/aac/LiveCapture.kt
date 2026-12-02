@@ -300,7 +300,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 LiveTestSession.observation(if(kind=="audio")"ai_transcript" else "ai_visible",detail,body.optLong("startMs"))
                 if(kind=="audio") main.post {
                     if(valid(epoch) && id==remoteId && audioGate.accepts(speech))
-                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession)
+                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession)
                     else LiveTestSession.record("question_stale","capture/speech changed before display")
                 }
                 status="Povezano • mikrofon ${if(mic) if(audioVerified) "zajem preverjen" else "čakam segment" else "izključen"} • kamera ${if(camera) if(cameraVerified) "zajem preverjen" else "čakam slike" else "izključena"} • pošiljanje OpenAI"

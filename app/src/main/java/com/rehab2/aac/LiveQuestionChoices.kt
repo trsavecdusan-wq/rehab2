@@ -26,10 +26,11 @@ object LiveQuestionChoices {
     }
     fun item(id:String)=items[id]
     fun questionActive()=state.current!=null
-    fun transcript(c:Context,text:String,endMs:Long,owner:String,sessionId:String) {
+    fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String) {
         // Called on main only after capture-generation, foreground and speech-overlap checks.
         val endedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-endMs)
-        if(owner!=state.patient || sessionId!=session || endedAt<=cutoff || state.isAnswering()) {
+        val startedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-startMs)
+        if(owner!=state.patient || sessionId!=session || startedAt<cutoff || endedAt<=cutoff || state.isAnswering()) {
             LiveTestSession.record("question_stale","session/selection cutoff");return
         }
         val epoch=revision
