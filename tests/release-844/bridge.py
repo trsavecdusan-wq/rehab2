@@ -1,0 +1,74 @@
+"""Execute the actual asynchronous transcript bridge with Android/storage substitutes."""
+from pathlib import Path
+exec((Path(__file__).parents[1]/'release-842/cache.py').read_text(encoding='utf8').split("source('Context.kt'")[0])
+source('Context.kt','package android.content\nclass Context')
+source('Android.kt','''package android.os
+object SystemClock {var now=10000L;fun elapsedRealtime()=now}
+class Looper {companion object {val main=Looper();fun myLooper()=main;fun getMainLooper()=main}}
+class Handler(l:Looper) {
+ companion object {val queue=java.util.concurrent.LinkedBlockingQueue<()->Unit>()}
+ fun post(r:()->Unit){queue.add(r)}
+}
+''')
+source('Fixtures.kt','''package com.rehab2.aac
+import android.content.Context
+import android.os.SystemClock
+object LiveTestSession {
+ val events=java.util.concurrent.CopyOnWriteArrayList<Pair<String,String>>()
+ fun elapsedMs()=SystemClock.now-10000
+ fun record(kind:String,detail:String=""){events.add(kind to detail)}
+}
+object LiveCapture {var valid=true;fun questionSessionValid(id:String,owner:String)=valid}
+object AacPatientImages {var patient="A";fun store(c:Context)=this;fun currentPatientId()=patient}
+data class AacItem(val id:String,val activeForPatient:Boolean=true,val labelSl:String=id,val labelUk:String?=null)
+object LiveSuggestions {
+ @Volatile var entered:java.util.concurrent.CountDownLatch?=null
+ @Volatile var release:java.util.concurrent.CountDownLatch?=null
+ fun catalog(c:Context):List<AacItem>{entered?.countDown();release?.await();return listOf("yes","no","water","tea","not_this","repeat","dont_understand").map{AacItem(it)}}
+}
+''')
+source('Test.kt','''import com.rehab2.aac.*
+import android.os.*
+import java.util.concurrent.TimeUnit
+fun main(){
+ try {
+ var n=0;fun verify(b:Boolean){check(b){"check ${n+1}"};n++}
+ fun drain(){Handler.queue.poll(5,TimeUnit.SECONDS)?.invoke() ?: error("bridge callback timeout")}
+ val c=android.content.Context()
+ LiveQuestionChoices.reset("A","session")
+ SystemClock.now=20000
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",100,1000,"A","session");drain()
+ verify(LiveQuestionChoices.state.current!!.ids==listOf("water","tea","not_this"))
+ verify(LiveQuestionChoices.item("tea")?.id=="tea")
+ verify(LiveTestSession.events.none { it.first=="tap" || it.first=="sound_start" || it.first=="question_selected" })
+ LiveQuestionChoices.clear("manual_navigation")
+ SystemClock.now=21000
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",9999,10500,"A","session")
+ verify(LiveQuestionChoices.state.current==null) // started before the choice cutoff despite later end
+ verify(LiveTestSession.events.last().first=="question_stale")
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",11000,11000,"B","session")
+ verify(LiveQuestionChoices.state.current==null)
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",11000,11000,"A","other-session")
+ verify(LiveQuestionChoices.state.current==null)
+ LiveSuggestions.entered=java.util.concurrent.CountDownLatch(1);LiveSuggestions.release=java.util.concurrent.CountDownLatch(1)
+ SystemClock.now=23000
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",12000,12500,"A","session")
+ verify(LiveSuggestions.entered!!.await(5,TimeUnit.SECONDS))
+ LiveQuestionChoices.clear("manual selection while resolving")
+ LiveSuggestions.release!!.countDown();drain();verify(LiveQuestionChoices.state.current==null)
+ LiveSuggestions.entered=null;LiveSuggestions.release=null
+ SystemClock.now=25000;AacPatientImages.patient="B"
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",14000,14500,"A","session");drain()
+ verify(LiveQuestionChoices.state.current==null)
+ AacPatientImages.patient="A";LiveCapture.valid=false
+ LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",14000,14500,"A","session");drain()
+ verify(LiveQuestionChoices.state.current==null)
+ LiveQuestionChoices.stop();verify(LiveQuestionChoices.item("water")==null && LiveQuestionChoices.state.patient.isEmpty())
+ println("PASS: $n actual asynchronous bridge checks; synthetic transcript/Android/profile fixtures, no real microphone")
+ kotlin.system.exitProcess(0)
+ }catch(t:Throwable){t.printStackTrace();kotlin.system.exitProcess(1)}
+}
+''')
+files += [str(a/n) for n in ['LiveQuestionChoices.kt','QuestionChoiceState.kt','QuestionAnswerEngine.kt']]
+subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',str(stdlib),'-d',str(out),*files],check=True)
+subprocess.run(['java','-cp',os.pathsep.join([str(out),str(stdlib)]),'TestKt'],check=True)

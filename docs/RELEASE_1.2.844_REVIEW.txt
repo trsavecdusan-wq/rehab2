@@ -88,7 +88,7 @@ niso preizkušeni. Ni bilo dejanskega klica ponudniku ali nameščanja HTTPS sto
 APK sam po sebi ni dokaz delujočih AI odgovorov. Email/osnutki novih ikon,
 oddaljene fotografije, vaje in drugi predlogi revizije niso vključeni.
 
-Emulatorski prikaz in podpisana nadgradnja: rezultati se dodajo po izvedbi.
+Emulator Android 16, 1920 x 1200, 240 dpi: vizualno potrjene tri ločene slike za vodo, čaj in nič od tega ob mreži 5 x 5. Glavne tipke približno 300 x 126 px (200 x 84 dp), plošča desno brez prekrivanja. Sintetična debug priprava, brez zajema/govora. Drugi zaslon in ozka postavitev nista vizualno preverjena. Emulator je imel tudi napake SystemUI/NexusLauncher; fizične odzivnosti to ne potrjuje.
 Debug-only QuestionPanelPreviewActivity je sintetična vizualna priprava brez
 zajema ali govora; ne sme biti prisotna v manifestu/dexu release APK.
 
@@ -100,3 +100,7 @@ in opozorilom, da prepis ni potrjena želja. Potrditev ne spreminja kataloga.
 Generiranje govora uporablja že obstoječo ločeno nastavitev govorne storitve;
 povezava LiveBackend je ne nadomesti. Brez nje se uporablja obstoječi ustrezni
 predpomnilnik oziroma lokalni TTS, če je jezik na napravi na voljo.
+
+Dodatno: 12 testov dejanskega asinhronega LiveQuestionChoices z nadomestki Androida: brez samodejnega govora, zastarel prepis po izbiri, menjava profila/seje in ustavitev. Skupaj 498 programskih preverjanj, dodatno 4 HTTP scenariji in statični pregled V4.
+Podpisani kandidat iz Actions 46916650627: apksigner verify uspešen; SHA-256 certifikata b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b (enak 842). Release manifest/dex ne vsebujeta QuestionPanelPreviewActivity. 1018 vsebinskih assets je identičnih 842; razlikujeta se generirana assets/dexopt profila.
+Na začasnem emulatorju nameščena podpisana 842, zagnana in nato nadgrajena z install -r na podpisano 844 brez brisanja med različicama. Package manager potrdi 11032 / 1.2.844; vseh 1011 dosegljivih zunanjih datotek ima enak SHA-256 pred/po nadgradnji. Zasebne nastavitve/UUID in osebni podatki fizične tablice niso bili neposredno pregledani; to ne nadomešča preverjanja uporabnikovega profila. V pregledanem crash bufferju ni com.rehab2 izjeme, so pa sistemske napake emulatorja. Emulator ustavljen, izvorni AVD ostaja nespremenjen (read-only overlay).
