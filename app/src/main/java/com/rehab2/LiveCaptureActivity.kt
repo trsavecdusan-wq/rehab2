@@ -47,7 +47,7 @@ class LiveCaptureActivity:AppCompatActivity(){
         pendingPermission=savedInstanceState?.getString("permission").orEmpty();pendingPatient=savedInstanceState?.getString("patient").orEmpty()
         exportText=savedInstanceState?.getString("exportText").orEmpty()
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
-        text("SPREMLJANJE POSAMEZNEGA PACIENTA • 1.2.830")
+        text("SPREMLJANJE POSAMEZNEGA PACIENTA • 1.2.844")
         button("USTAVI SPREMLJANJE / ЗУПИНИТИ"){LiveTestSession.stop()}
         status=text("")
         text("Zajem poteka samo, ko je v ospredju komunikator ali zaslon preizkusa. V ozadju se mikrofon in kamera sprostita. Vračanje iz nastavitev ne prekliče ročne ustavitve. Nov zagon aplikacije upošteva spodnji izbiri trenutnega pacienta.")
@@ -65,6 +65,7 @@ class LiveCaptureActivity:AppCompatActivity(){
         }
         sync()
         text("Brez pošiljanja AI se beležijo le časi zajema in dogodki; brez samodejnega prepisa ali razlage slike. Pri pošiljanju je potreben preverjen backend. Ob napaki ni čakalne vrste posnetkov.")
+        text("Vprašanja SL/UK ponudijo največ tri obstoječe slike. Govori samo dotik. Nejasno vprašanje zahteva ponovitev. Seja v ospredju traja največ 30 minut in zahteva ročni ponovni zagon; kamera ni potrebna.")
         button("ZAČNI / PONOVNO POVEŽI SPREMLJANJE"){consentStart()}
         button("ODPRI KOMUNIKATOR"){startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish()}
         text("POVEZAVA BACKENDA")
@@ -117,7 +118,7 @@ class LiveCaptureActivity:AppCompatActivity(){
     private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;binding=false}
     private fun captureChoice(microphone:Boolean,enabled:Boolean){
         if(!enabled){val s=LiveCaptureSettings.load(this);LiveCaptureSettings.save(this,if(microphone)s.copy(microphone=false)else s.copy(camera=false));LiveCapture.settingsChanged(this);return}
-        choice(true,"${if(microphone)"Mikrofon zajema pogovor v 12-sekundnih delih, tudi posamezne besede in premore." else "Sprednja kamera zajema tri majhne slike vsakih 20 sekund; hitri gibi so lahko spregledani."}\nNastavitev velja za ta profil tudi ob prihodnjih zagonih. Pošiljanje AI in shranjevanje sta ločeni izbiri. Kadarkoli USTAVI.\nЗгодні? Можна зупинити будь-коли."){
+        choice(true,"${if(microphone)"Mikrofon zajema govor do premora (največ 12 sekund); daljši nedokončani odseki se zavržejo. Energijski prag ne loči televizorja od sogovornika." else "Sprednja kamera zajema tri majhne slike vsakih 20 sekund; hitri gibi so lahko spregledani."}\nNastavitev velja za ta profil tudi ob prihodnjih zagonih. Pošiljanje AI in shranjevanje sta ločeni izbiri. Kadarkoli USTAVI.\nЗгодні? Можна зупинити будь-коли."){
             val permission=if(microphone)Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
             if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED){
                 val s=LiveCaptureSettings.load(this);LiveCaptureSettings.save(this,if(microphone)s.copy(microphone=true)else s.copy(camera=true));sync()

@@ -4,9 +4,11 @@ import android.content.Context
 /** Evidence-linked review proposals. No catalogue mutation and no claim of confirmed patient intent. */
 object LiveSuggestions {
     data class Proposal(val text:String,val evidence:String,val existingPath:String)
+    fun catalog(c:Context):List<AacItem> = AacHomeLayout.catalog(c, AacLocalJsonLoader.loadItems(c, AacStarterContentV1.items()+AacHomeLayout.additions()))
+
     fun review(c:Context):List<Proposal> {
         val events=LiveTestSession.snapshot()
-        val catalog=(AacStarterContentV1.items()+AacHomeLayout.additions()+AacEditorStorage.loadItems(c)).associateBy{it.id}
+        val catalog=catalog(c).associateBy{it.id}
         val proposals=ArrayList<Proposal>()
         val profile=LivePatientNotes.load(c)
         val confirmedProfile=(0 until profile.length()).map{profile.getJSONObject(it)}.filter{!it.optString("source").startsWith("OPAŽANJE")}

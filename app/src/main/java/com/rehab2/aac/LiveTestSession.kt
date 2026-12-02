@@ -70,7 +70,7 @@ object LiveTestSession {
         if (rows.isEmpty()) return "Ni zabeleženega preizkusa."
         return buildString {
             appendLine("Dogodki seje; meritve povratnih klicev, ne akustične meritve. AI ni potrjen odgovor.")
-            appendLine("Seja: $sessionId")
+            appendLine("Seja: $sessionId; pacient UUID: $patient")
             appendLine("Opazovanje ni potrditev bolečine, čustev, strinjanja ali razumevanja.")
             rows.filter { it.kind == "tap" }.takeLast(50).forEach { t ->
                 val group = rows.filter { it.tap == t.tap }

@@ -647,6 +647,30 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private var questionChoicePanel: com.rehab2.aac.QuestionChoicePanel? = null
+    private var questionReplyPending = false
+    private fun speakQuestionAnswer(item:AacItem, language:String) {
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
+        cancelMainAacVoiceAssistantQuestion()
+        cancelMainAacGuidedAutoComplete()
+        clearMainAacSentenceState()
+        shouldResetMainAacRootAfterSpeech=false
+        questionReplyPending=true
+        shouldLockMainAacInputOnSpeechStart=false
+        unlockMainAacInput()
+        val text=com.rehab2.aac.LiveQuestionChoices.speechText(item,language)
+        if(text!=null)aacAudioPlayer.speakPatientText(text,language) else aacAudioPlayer.playOrSpeak(item,language)
+    }
+    private fun finishQuestionReply(kind:String):Boolean {
+        if(!questionReplyPending)return false
+        questionReplyPending=false
+        com.rehab2.aac.LiveQuestionChoices.answerFinished(kind)
+        shouldLockMainAacInputOnSpeechStart=true
+        unlockMainAacInput()
+        resetMainAacRoot()
+        return true
+    }
+
     private val mainAacIconLoader = com.rehab2.aac.AacIconLoader()
 
     private data class MainAacTileBinding(
@@ -875,6 +899,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCompleted() {
+                if(finishQuestionReply("completed"))return
                 recordLastAudioEvent("AAC callback onSpeechCompleted")
                 shouldLockMainAacInputOnSpeechStart = true
                 completeMainAacSpeechLock()
@@ -882,12 +907,14 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCancelled() {
+                if(finishQuestionReply("cancelled"))return
                 recordLastAudioEvent("AAC callback onSpeechCancelled")
                 shouldLockMainAacInputOnSpeechStart = true
                 completeMainAacSpeechLock()
             }
 
             override fun onSpeechError() {
+                if(finishQuestionReply("error"))return
                 recordLastAudioEvent("AAC callback onSpeechError")
                 shouldLockMainAacInputOnSpeechStart = true
                 completeMainAacSpeechLock()
@@ -994,6 +1021,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,findViewById(R.id.mainAacGridContainer),::speakQuestionAnswer)
+        questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
         com.rehab2.aac.LiveTestSession.attach(this)
         setVolumeControlStream(AudioManager.STREAM_MUSIC)
@@ -1011,6 +1040,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        questionChoicePanel?.pause()
+        questionReplyPending=false
         cancelMainAacVoiceAssistantQuestion()
         cancelMainAacGuidedAutoComplete()
         mainAacQuestionRevealRunnable?.let(mainHandler::removeCallbacks)
@@ -1031,6 +1062,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        questionChoicePanel?.close()
         mainAacIconLoader.close()
         stopStatusUpdates()
         stopSpeedUpdates()
@@ -1738,6 +1770,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleMainAacItemAction(item: AacItem) {
+        if(questionReplyPending){questionReplyPending=false;aacAudioPlayer.interruptCurrentSpeechForNewInput();unlockMainAacInput()}
+        com.rehab2.aac.LiveQuestionChoices.clear("manual_navigation:${item.id}")
         if (item.id == "no") {
             aacAudioPlayer.interruptCurrentSpeechForNewInput()
             cancelMainAacVoiceAssistantQuestion()
@@ -3672,6 +3706,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mainAacTopSuggestionItemId(items: List<AacItem>): String? {
+        if(com.rehab2.aac.LiveQuestionChoices.questionActive())return null
         if (currentMainAacPageDebugId.startsWith("children:") ||
             currentMainAacPageDebugId.startsWith("guided:")
         ) {

@@ -542,6 +542,8 @@ class AacAudioPlayer(
         if (shouldNotifyCancelled) {
             notifySpeechCancelled()
         } else {
+            // Silent navigation suppresses UI callbacks, not the capture echo gate's end event.
+            if (hadActiveSpeech) com.rehab2.aac.LiveTestSession.record("speech_cancelled")
             isSpeechActive = false
             abandonMusicAudioFocus()
             runCatching { RadioDuckingCoordinator.restoreAfterSpeech(this) }

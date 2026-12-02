@@ -70,6 +70,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     fun manualStop(){policy.stop();stop()}
     fun settingsChanged(c:Context) {
         val s=LiveCaptureSettings.load(c)
+        LiveQuestionChoices.clear("settings_changed")
         if(LiveTestSession.active){
             // Revocation is immediate, including the in-flight request. Never auto-start a disabled modality.
             if(!s.microphone)mic=false
@@ -85,9 +86,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         }
     }
     fun speechEvent(kind: String) { audioGate.event(kind) }
+    fun questionSessionValid(id:String,owner:String) = sessionReady && sendAi && mic && LiveTestSession.active &&
+        id==LiveTestSession.sessionId && owner==sessionPatient && visible.get()?.let(::allowed)==true
+    fun questionsEnabled() = LiveTestSession.active && mic && sendAi
+
     fun check(c: Context, done: (String) -> Unit) {
         io.execute {
-            val result = runCatching { val r=LiveBackend.request(c,"/v1/health"); check(r.optBoolean("ready") && r.optInt("protocol")==1); "Backend povezan; mikrofon in kamera še nista preverjena z zajemom." }
+            val result = runCatching { val r=LiveBackend.request(c,"/v1/health",JSONObject().put("camera",LiveCaptureSettings.load(c).camera)); check(r.optBoolean("ready") && r.optInt("protocol")==1); "Backend povezan; mikrofon in kamera še nista preverjena z zajemom." }
                 .getOrElse { it.message ?: "Povezava ni uspela." }
             main.post { status=result; done(result) }
         }
@@ -98,6 +103,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         if (!registered) { activity.application.registerActivityLifecycleCallbacks(this); registered = true }
         LiveTestSession.start(activity)
         sessionPatient=AacPatientImages.store(activity).currentPatientId()
+        LiveQuestionChoices.reset(sessionPatient,LiveTestSession.sessionId)
         mic = microphone; camera = useCamera; audioVerified = false; cameraVerified = false
         val settings=LiveCaptureSettings.load(activity);sendAi=settings.sendAi;keepRaw=settings.keepRaw
         val epoch = ++generation
@@ -106,7 +112,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         io.execute {
             var createdId = ""; var createdToken = ""
             val result = runCatching {
-                val health=LiveBackend.request(activity,"/v1/health")
+                val health=LiveBackend.request(activity,"/v1/health",JSONObject().put("camera",useCamera))
                 check(health.optBoolean("ready") && health.optInt("protocol")==1)
                 check(epoch == generation)
                 val response=LiveBackend.request(activity,"/v1/sessions",JSONObject().put("consent",true).put("replace",true)
@@ -126,7 +132,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         }
     }
     fun stop() {
-        generation++; stopCapture(); LiveBackend.cancel()
+        generation++; stopCapture(); LiveBackend.cancel(); LiveQuestionChoices.stop()
         sessionReady=false
         val id=remoteId;val token=remoteToken;remoteId="";remoteToken=""
         app?.let { if(id.isNotEmpty())deleteRemote(it,id,token) }
@@ -140,11 +146,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     private fun allowed(a: Activity) = a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
     private fun valid(epoch: Int) = epoch==captureGeneration && sessionReady && LiveTestSession.active
+    private fun unlocked(c:Context):Boolean = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
+        !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
     private fun resumeCapture() {
         val a=visible.get() ?: return
         LiveTestSession.validate(a)
-        if (!policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
-        if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();return}
+        if (!unlocked(a) || !policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
+        if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();status="Seja je po 30 minutah potekla. Za nadaljevanje jo ročno zaženite.";return}
         stopCapture(); val epoch=captureGeneration
         if(mic) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(epoch)
@@ -157,7 +165,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         main.post(object:Runnable{override fun run(){
             if(!valid(epoch))return
             app?.let { LiveTestSession.validate(it) }
-            if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop(); return }
+            if(!unlocked(a)){stopCapture();LiveQuestionChoices.clear("screen_locked");return}
+            if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop();status="Seja je po 30 minutah potekla. Za nadaljevanje jo ročno zaženite.";return }
             main.postDelayed(this,1000)
         }})
     }
@@ -183,22 +192,23 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 }
                 val recorder=rec ?: return@execute
                 val buffer=ByteArray(4096)
+                val utterance=CaptureUtteranceBuffer()
+                var speech:Long?=null
                 while(valid(epoch)) {
-                    val start=LiveTestSession.elapsedMs();val speech=audioGate.begin()
-                    val data=ByteArrayOutputStream()
-                    while(valid(epoch) && data.size()<384000) {
-                        val n=recorder.read(buffer,0,minOf(buffer.size,384000-data.size()));check(n>0)
-                        data.write(buffer,0,n)
-                    }
+                    val gate=audioGate.begin()
+                    if(gate!=speech){utterance.reset();speech=gate}
+                    val n=recorder.read(buffer,0,buffer.size);check(n>0)
                     if(!valid(epoch))break
-                    if(!audioGate.accepts(speech)) { LiveTestSession.record("audio_excluded","Govor aplikacije ali varnostni premor; segment zavržen."); continue }
-                    val pcm=data.toByteArray()
+                    if(!audioGate.accepts(speech)){utterance.reset();continue}
+                    val segment=utterance.add(buffer,n,LiveTestSession.elapsedMs()) ?: continue
+                    val pcm=segment.pcm
                     val wav=ByteBuffer.allocate(44+pcm.size).order(ByteOrder.LITTLE_ENDIAN)
                         .put("RIFF".toByteArray()).putInt(36+pcm.size).put("WAVEfmt ".toByteArray()).putInt(16)
                         .putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16)
                         .put("data".toByteArray()).putInt(pcm.size).put(pcm).array()
                     submit(epoch,"audio",JSONObject().put("wav",Base64.encodeToString(wav,Base64.NO_WRAP))
-                        .put("appSpeechOverlap",false).put("startMs",start).put("endMs",LiveTestSession.elapsedMs()))
+                        .put("appSpeechOverlap",false).put("startMs",segment.startMs).put("endMs",segment.endMs)
+                        .put("questionEndMs",segment.speechEndMs),speech)
                 }
             } catch(_:Exception) { if(valid(epoch)) { audioVerified=false;status="Napaka mikrofona; komunikator ostaja uporaben."; LiveTestSession.record("capture_error","microphone") } }
             finally { resources.release { runCatching { rec?.stop() };runCatching { rec?.release() };if(recording===rec)recording=null } }
@@ -260,7 +270,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             }
         }catch(_:Exception){cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
     }
-    private fun submit(epoch:Int,kind:String,body:JSONObject) {
+    private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
         if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
         LiveTestSession.record("capture_${kind}","${body.optLong("startMs")}–${body.optLong("endMs")} ms; dejanski zajem; brez razlage pomena")
@@ -270,12 +280,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         } }
         if(!sendAi){status="Lokalni zajem preverjen • MIK $audioVerified • KAMERA $cameraVerified • brez pošiljanja AI";return}
         if(!busy.compareAndSet(false,true)){LiveTestSession.record("capture_skipped","Storitev zasedena; brez čakalne vrste.");return}
-        val id=remoteId;val token=remoteToken
+        val id=remoteId;val token=remoteToken;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
         io.execute {
             try {
                 if(!valid(epoch))return@execute
                 val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,token)
-                if(!valid(epoch) || id!=remoteId)return@execute
+                if(!valid(epoch) || id!=remoteId){LiveTestSession.record("question_stale","capture generation");return@execute}
+                if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.record("audio_excluded","Speech began during transcription; result discarded.");return@execute}
                 check(!result.optBoolean("simulated",true))
                 if(kind=="audio")audioVerified=true else cameraVerified=true
                 val description=if(kind=="camera")when(result.optString("text")){
@@ -287,8 +298,17 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 }else result.optString("text").ifBlank{"Nerazumljiv ali tih odziv. Preverite z DA / NE / NE VEM ali skrbnikom."}
                 val detail="${body.optLong("startMs")}–${body.optLong("endMs")} ms; vir AI; govorec NEZNAN; NEPOTRJENO: $description"
                 LiveTestSession.observation(if(kind=="audio")"ai_transcript" else "ai_visible",detail,body.optLong("startMs"))
+                if(kind=="audio") main.post {
+                    if(valid(epoch) && id==remoteId && audioGate.accepts(speech))
+                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession)
+                    else LiveTestSession.record("question_stale","capture/speech changed before display")
+                }
                 status="Povezano • mikrofon ${if(mic) if(audioVerified) "zajem preverjen" else "čakam segment" else "izključen"} • kamera ${if(camera) if(cameraVerified) "zajem preverjen" else "čakam slike" else "izključena"} • pošiljanje OpenAI"
-            }catch(_:Exception){if(valid(epoch)){status="Napaka povezave; segment zavržen. Komunikator deluje; naslednji zajem poskusi znova.";LiveTestSession.record("network_error",kind)}}
+            }catch(error:Exception){if(valid(epoch)){main.post { if(valid(epoch))LiveQuestionChoices.clear("network_unavailable") };status="Napaka povezave; segment zavržen. Komunikator deluje; naslednji zajem poskusi znova.";LiveTestSession.record("network_error",kind)
+                if(error is LiveBackend.HttpFailure && error.code in setOf(401,403,410,429))main.post {
+                    if(valid(epoch)){LiveTestSession.stop();status="Seja je potekla ali dosegla omejitev. Samodejni predlogi niso na voljo; ročno ponovno povežite."}
+                }
+            }}
             finally {busy.set(false)}
         }
     }
@@ -306,7 +326,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             if(m||cam)start(a,m,cam){} else if(s.microphone||s.camera)status="Spremljanje ni vključeno: dovoljenje je zavrnjeno. Komunikator je na voljo."
         }
     }
-    override fun onActivityPaused(a:Activity){if(visible.get()===a){visible.clear();stopCapture();LiveBackend.cancel()}}
+    override fun onActivityPaused(a:Activity){if(visible.get()===a){visible.clear();stopCapture();LiveBackend.cancel();LiveQuestionChoices.clear("foreground_left")}}
     override fun onActivityCreated(a:Activity,b:Bundle?){
         if(activityCount==0 && b==null && a.intent?.action==android.content.Intent.ACTION_MAIN)policy.newLaunch()
         activityCount++

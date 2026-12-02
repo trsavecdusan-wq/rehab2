@@ -11,6 +11,7 @@ object AacContextSuggestions {
         visibleItems: List<AacItem>,
         recentItems: List<AacItem>
     ): List<String> {
+        if (LiveQuestionChoices.questionActive()) return emptyList()
         val settings = AacAssistSettings.load(context)
         if (!settings.enabled || !settings.showSuggestions) {
             return emptyList()

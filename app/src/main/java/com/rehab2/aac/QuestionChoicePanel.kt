@@ -1,0 +1,123 @@
+package com.rehab2.aac
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.concurrent.Future
+
+/** Fixed sibling of the existing grid. Never overlays/reorders patient tiles; no text-only answers. */
+class QuestionChoicePanel(private val activity:Activity, grid:View,
+    private val select:(AacItem,String)->Unit) {
+    private val handler=Handler(Looper.getMainLooper())
+    private val loader=AacIconLoader()
+    private val requests=ArrayList<Future<*>>()
+    private val panel=LinearLayout(activity)
+    private val status=TextView(activity)
+    private val cards=ArrayList<LinearLayout>()
+    private val images=ArrayList<ImageView>()
+    private val labels=ArrayList<TextView>()
+    private var rendered=-1L
+    private var language=""
+    private var running=false
+    private fun dp(value:Int)=(value*activity.resources.displayMetrics.density).toInt()
+    init {
+        val parent=grid.parent as LinearLayout
+        val index=parent.indexOfChild(grid)
+        val original=grid.layoutParams
+        val wide=activity.resources.configuration.screenWidthDp>=720
+        val wrapper=LinearLayout(activity).apply { orientation=if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        parent.removeView(grid);parent.addView(wrapper,index,original)
+        wrapper.addView(grid,LinearLayout.LayoutParams(if(wide)0 else -1,if(wide)-1 else 0,1f))
+        panel.orientation=LinearLayout.VERTICAL
+        panel.setBackgroundColor(Color.rgb(20,43,56));panel.setPadding(dp(6),dp(4),dp(6),dp(4))
+        wrapper.addView(panel,LinearLayout.LayoutParams(if(wide)dp(200) else -1,if(wide)-1 else dp(144)).apply { if(wide)marginStart=dp(8) else topMargin=dp(8) })
+        status.setTextColor(Color.WHITE);status.textSize=13f;status.gravity=Gravity.CENTER;status.maxLines=3
+        panel.addView(status,LinearLayout.LayoutParams(-1,dp(52)))
+        val choices=LinearLayout(activity).apply { orientation=if(wide)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
+        panel.addView(choices,LinearLayout.LayoutParams(-1,0,1f))
+        repeat(3) {
+            val card=LinearLayout(activity).apply {
+                orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setBackgroundColor(Color.rgb(237,241,245))
+                setPadding(dp(4),dp(4),dp(4),dp(4));visibility=View.INVISIBLE
+            }
+            val image=ImageView(activity).apply { scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            val label=TextView(activity).apply { gravity=Gravity.CENTER;setTextColor(Color.BLACK);textSize=16f;maxLines=1 }
+            card.addView(image,LinearLayout.LayoutParams(-1,0,1f));card.addView(label,LinearLayout.LayoutParams(-1,dp(22)))
+            choices.addView(card,LinearLayout.LayoutParams(if(wide)-1 else 0,if(wide)0 else -1,1f).apply { setMargins(dp(2),dp(2),dp(2),dp(2)) })
+            cards+=card;images+=image;labels+=label
+        }
+        panel.visibility=View.GONE
+    }
+    private val refresh=object:Runnable { override fun run() {
+        if(!running)return
+        val settings=LiveCaptureSettings.load(activity)
+        // Reserve the same area even if the configured service is currently unavailable.
+        panel.visibility=if(settings.microphone && settings.sendAi || LiveCapture.questionsEnabled())View.VISIBLE else View.GONE
+        status.text=when {
+            !LiveTestSession.active -> "PREDLOGI USTAVLJENI\nВАРІАНТИ ЗУПИНЕНО"
+            LiveCapture.status.startsWith("Napaka") || LiveCapture.status.startsWith("Povezava ni") -> "PREDLOGI NISO NA VOLJO\nВАРІАНТИ НЕДОСТУПНІ"
+            !LiveCapture.audioVerified -> "ČAKAM VPRAŠANJE / POVEZAVO\nОЧІКУВАННЯ"
+            else -> "ODGOVOR IZBEREŠ TI\nОБЕРИ ВІДПОВІДЬ"
+        }
+        LiveQuestionChoices.state.tick()
+        val batch=LiveQuestionChoices.state.current
+        val selectedLanguage=AacLanguageResolver.readSelectedLanguageCode(activity)
+        if(batch?.patient!=null && batch.patient!=AacPatientImages.store(activity).currentPatientId())LiveQuestionChoices.clear("patient_changed")
+        if(selectedLanguage!=language && rendered!=-1L)LiveQuestionChoices.clear("display_language_changed")
+        val current=LiveQuestionChoices.state.current
+        if((current?.serial ?: -1L)!=rendered)render(current,selectedLanguage)
+        handler.postDelayed(this,250)
+    } }
+    private fun render(batch:QuestionChoiceState.Batch?,lang:String) {
+        if(rendered>0 && rendered!=batch?.serial)LiveTestSession.record("question_display_closed","question=$rendered")
+        requests.forEach { it.cancel(true) };requests.clear()
+        rendered=batch?.serial ?: -1L;language=lang
+        cards.indices.forEach { i -> cards[i].visibility=View.INVISIBLE;cards[i].setOnTouchListener(null);images[i].setImageDrawable(null) }
+        if(batch==null)return
+        var displayRecorded=false
+        batch.ids.forEachIndexed { index,id ->
+            val item=LiveQuestionChoices.item(id) ?: return@forEachIndexed
+            requests+=loader.load({AacPatientImages.resolve(activity,item)}) { bitmap ->
+                if(!running || rendered!=batch.serial || LiveQuestionChoices.state.current?.serial!=batch.serial)return@load
+                if(bitmap==null){LiveTestSession.record("question_missing_image",id);return@load}
+                images[index].setImageBitmap(bitmap)
+                val label=if(id=="not_this")if(lang=="uk")"НІЧОГО З ЦЬОГО" else "NIČ OD TEGA" else AacLocalizedTextResolver.resolveLabel(item,lang)
+                labels[index].text=label
+                labels[index].visibility=if(AacIconPresentation.hidden(activity))View.GONE else View.VISIBLE
+                cards[index].contentDescription=label
+                cards[index].visibility=View.VISIBLE
+                if(!displayRecorded){displayRecorded=true;LiveTestSession.record("question_displayed","question=${batch.serial}; ids=${batch.ids}; latencyMs=${SystemClock.elapsedRealtime()-batch.endedAt}")}
+                LiveTestSession.record("question_image_ready","question=${batch.serial}; id=$id")
+                cards[index].setOnTouchListener { view,event ->
+                    when(event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { view.parent.requestDisallowInterceptTouchEvent(true);LiveQuestionChoices.state.down(batch.serial,id);view.isPressed=true }
+                        MotionEvent.ACTION_CANCEL -> { LiveQuestionChoices.state.cancelTouch();view.isPressed=false }
+                        MotionEvent.ACTION_UP -> {
+                            view.isPressed=false
+                            val owner=AacPatientImages.store(activity).currentPatientId()
+                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
+                                LiveQuestionChoices.state.cancelTouch()
+                            } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
+                                LiveQuestionChoices.selected(it,id)
+                                view.performClick()
+                                select(item,lang) // Only this committed touch can call the existing speech player.
+                            }
+                        }
+                    }
+                    true
+                }
+            }
+        }
+    }
+    fun resume(){running=true;handler.removeCallbacks(refresh);handler.post(refresh)}
+    fun pause(){running=false;handler.removeCallbacks(refresh);requests.forEach{it.cancel(true)};rendered=-2L;LiveQuestionChoices.state.cancelTouch()}
+    fun close(){pause();loader.close()}
+}

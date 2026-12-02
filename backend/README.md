@@ -1,6 +1,6 @@
 # NovaRehab observation backend (protocol 1)
 
-Deploy this code separately from the Android APK. No hosting or provider account was supplied for release 1.2.830. The repository does **not** contain a deployed endpoint, provider secret, or production device credential. HTTP contract tests use simulated provider replies; they do not prove microphone/camera operation.
+Deploy this code separately from the Android APK. No hosting or provider account is supplied for release 1.2.844; the user confirmed that the server and physical tablet are currently unavailable. The repository does **not** contain a deployed endpoint, provider secret, or production device credential. HTTP contract tests use simulated provider replies; they do not prove microphone/camera operation.
 
 ## Required configuration
 
@@ -29,9 +29,9 @@ All routes require a bearer credential:
 
 | Route | Credential | Purpose |
 |---|---|---|
-| `POST /v1/health` | device | Checks protocol and both provider model endpoints; no personal media |
+| `POST /v1/health` | device | Checks protocol/audio model; `{"camera":false}` skips the camera model. Empty body preserves the older both-model check; no personal media |
 | `POST /v1/sessions` | device | Explicit consent, microphone/camera flags, `sl`/`uk`, optional `replace:true` to recover a lost session response |
-| `POST /v1/sessions/{id}/audio` | session | 16 kHz mono PCM WAV, at most 12 seconds, `startMs`, `endMs`, `appSpeechOverlap:false` |
+| `POST /v1/sessions/{id}/audio` | session | 16 kHz mono PCM WAV, up to 12 seconds ending after 800 ms of low energy, `startMs`, `endMs`, `appSpeechOverlap:false` |
 | `POST /v1/sessions/{id}/camera` | session | Three bounded JPEGs, `startMs`, `endMs` |
 | `DELETE /v1/sessions/{id}` | session or owner device | Aborts outstanding provider request and removes session state |
 
@@ -50,4 +50,22 @@ The session credential expires after 30 minutes. One active session per device, 
 
 ## Installation verification
 
-Run `node --test backend/test.mjs`. These tests use a synthetic provider, never claim real transcription. After deployment, use **PREVERI POVEZAVO**, then explicitly start a consented session on the tablet. Verify a real 12-second microphone segment and real front-camera frames separately. Check Android privacy indicators, visible STOP, background/resume, revoked permissions, patient switch, app speech exclusion and offline behavior. No physical Android device was attached during preparation; none of these device-level outcomes are claimed as completed.
+Run `node --test backend/test.mjs`. These tests use a synthetic provider, never claim real transcription. After deployment, use **PREVERI POVEZAVO**, then explicitly start a consented session on the tablet. Verify a real bounded microphone utterance and real front-camera frames separately. Check Android privacy indicators, visible STOP, background/resume, revoked permissions, patient switch, app speech exclusion and offline behavior. No physical Android device was attached during preparation; none of these device-level outcomes are claimed as completed.
+
+## Question choices in 1.2.844
+
+The provider transcribes sound only. A bounded local SL/UK rule engine maps a *question* to at most three existing catalogue IDs. This is not a general conversational AI. Words in ordinary statements do not trigger answers. Negative yes/no propositions and unsupported qualifiers ask for repetition instead of guessing. Unknown concepts are recorded in the existing caregiver timeline; there is no automatic persistent icon creation, email delivery or new patient store.
+
+Deploy this revision of `backend/server.mjs` using the existing Node/Docker procedure above. The Android app uses `POST /v1/health` with `camera:false` when only the microphone is consented. This avoids requiring vision access for question choices. Provider credentials remain server-side; device credentials remain encrypted in Android no-backup storage. No endpoint or credentials are provisioned by installing the APK.
+
+Connection procedure:
+1. Run the server behind a trusted HTTPS certificate (for example an existing reverse proxy). Forward only to the loopback-bound container port above; disable body/header logging. Do not copy a provider secret into Android.
+2. Set `OPENAI_API_KEY` and `DEVICE_TOKEN_SHA256` in the host secret manager. Keep one replica for the existing in-memory sessions. `TRANSCRIBE_MODEL=gpt-transcribe` remains the default. Do not commit generated credentials.
+3. In the PIN-protected capture screen save the HTTPS root URL and device credential. Enable microphone and AI sending separately for the selected patient's UUID; leave camera and raw retention off unless separately wanted. Grant Android microphone permission.
+4. PREVERI POVEZAVO checks service/model access only. ZAČNI / PONOVNO POVEŽI starts a foreground session. The fixed answer panel should remain in a waiting/unavailable state until a real successful transcription arrives.
+5. Say “Bi vodo ali čaj?” or “Хочеш води чи чаю?” and wait for the utterance-ending pause. No answer is spoken until the patient taps. Verify image/voice identity and the difference between navigational NE and answer NE.
+6. Stop, visit settings, return, change patient, lock the screen, disconnect HTTPS and test expiry. A stop latch survives settings visits. Sessions stop after 30 minutes or the existing quota/auth failure and need a manual reconnect; this is NOT 24/7 listening.
+
+The energy endpoint uses 16 kHz PCM16 mono, minimum 400 ms above threshold, 800 ms low-energy tail and a 12-second bound. Overflow is discarded until silence instead of treating a cut-off question as complete. This is not speech/speaker identification: TV questions or sufficiently loud noise may still reach transcription. Application speech and a one-second echo tail are excluded, including results arriving after speech began. No background/locked-screen capture was added. Busy chunks are dropped, not queued for later upload.
+
+The recommended transcription API/model contract was checked against the [official file transcription documentation](https://developers.openai.com/api/docs/guides/speech-to-text) on 2026-12-02. Automated backend tests use a simulated provider. They do not prove a deployed service, real recognition, speaker identity or acoustic quality.

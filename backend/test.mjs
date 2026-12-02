@@ -63,3 +63,19 @@ test('stop aborts an in-flight provider request and invalidates the session toke
   assert.equal((await call(path+'/camera',s.token,{})).status,401);
  }finally{await new Promise(r=>server.close(r));}
 });
+
+test('microphone-only health does not depend on camera model; combined health still does',async()=>{
+ const requested=[];
+ const server=createBackend({deviceHashes:[hash(token)],apiKey:'TEST-ONLY',now:()=>100000,fetcher:async(url)=>{
+  requested.push(url);return {ok:!url.endsWith('gpt-4.1-mini'),json:async()=>({id:'fixture'})};
+ }});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const call=async(body)=>fetch(`http://127.0.0.1:${server.address().port}/v1/health`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ try{
+  const r=await call({camera:false});assert.equal(r.status,200);assert.deepEqual((await r.json()).checked,{audio:true,camera:false});
+  assert.equal(requested.length,1);assert.ok(requested[0].endsWith('gpt-transcribe'));
+  assert.equal((await call({camera:true})).status,502);
+  assert.equal((await call({camera:false})).status,200);
+  assert.equal((await call(null)).status,400);
+ }finally{await new Promise(r=>server.close(r));}
+});

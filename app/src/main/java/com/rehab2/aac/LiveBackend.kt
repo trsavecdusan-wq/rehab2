@@ -18,6 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Device-scoped credential, never the provider's API key; excluded from backup. */
 object LiveBackend {
+    class HttpFailure(val code:Int): java.io.IOException("Backend HTTP $code")
     private const val ALIAS = "novarehab_live_device"
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS)
@@ -54,7 +55,7 @@ object LiveBackend {
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
         val call = client.newCall(request.build()); if (track) current = call
         try { return call.execute().use { response ->
-            check(response.isSuccessful) { "Povezava: HTTP ${response.code}. Preizkus nadaljujte lokalno ali ponovno povežite." }
+            if(!response.isSuccessful)throw HttpFailure(response.code)
             JSONObject(response.body?.string() ?: "{}")
         } } finally { if (current === call) current = null }
     }

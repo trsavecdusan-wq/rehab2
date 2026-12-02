@@ -1,0 +1,93 @@
+NovaRehab 1.2.844 / 11032 — vprašanje do treh slikovnih odgovorov
+
+Osnova: v1.2.842, 928ee21ba90dae0c73121f173dc2c1301a0c78f5.
+Veja: codex/v1.2.844-question-choices. Main in prejšnje izdaje ostanejo nespremenjeni.
+Pregled 2026-12-02: 842 je zadnja izdaja in najnovejša popolna oddaljena osnova.
+Druge lokalne kopije vsebujejo stare nedokončane popravke za 800/806/818; niso
+združene na slepo. Delovna kopija te veje je bila ob začetku čista. AGENTS.md
+v nadrejenem imeniku je prazen; v repozitoriju ni dodatnih AGENTS.md.
+
+Obseg
+- Povezava obstoječega LiveCapture/LiveBackend prepisa v oba obstoječa komunikatorja.
+- Omejena lokalna SL/UK pravila, ne splošno pogovorno razumevanje. Strežnik prepiše
+  zvok; pravil za odgovore ne določa samovoljno izhod modela.
+- Pijača/hrana, stranišče/menjava, hlad/vročina/odeja, bolečina, družba/obisk in
+  obstoječi kraji. Primeri v tests/release-844/questions.py.
+- Dve izrecni možnosti ohranita vrstni red. Samostalnik v običajnem pogovoru ne
+  sproži predlogov. Negativna yes/no propozicija (»Ne želiš vode?«), neznana
+  alternativa, odprto/nejasno vprašanje ali nepodprto določilo zahtevajo ponovitev,
+  namesto napačne pretvorbe v pozitivno željo. To ni popolna slovnica SL/UK.
+- Katalog, profil in slike ostajajo obstoječi. Manjkajoči ID/slika/pojem se zabeleži
+  v skrbniško časovnico. Nobena nova trajna ikona, slika ali profil ni ustvarjen.
+- Prednost ima konkretno vprašanje, ne ocena pogostosti uporabe.
+
+Izbira in prikaz
+- Ločena stalna plošča ob mreži na tabličnem zaslonu >=720 dp; širina 200 dp.
+  Pri manjših širinah je plošča spodaj visoka 144 dp. Ne prekriva tipk in ne
+  spreminja vrstnega reda V4. Ob omogočenem mikrofonu/AI je prostor rezerviran
+  tudi med čakanjem ali nedosegljivostjo storitve.
+- Obstoječi AacPatientImages razreši osebno sliko istega profila/ID in nato sistemsko.
+  Slike se naložijo asinhrono. Brez uspešno dekodirane slike ni izbirne tipke;
+  napis ni nadomestilo. Globalno skriti napisi veljajo tudi za predloge.
+- Sklop ostane najmanj 20 sekund; nov sklop čaka, kadar je prst na tipki. Zastareli
+  rezultati (45 sekund), prejšnja seja in prejšnji pacient se zavrnejo. Neizbrani
+  sklop po 90 sekundah poteče. Ni samodejnega govora ob prikazu.
+- Navigacijski NE ostaja tih DOM. NE na vprašanje izgovori Ne./Ні.; nič od tega
+  je kontekstni odgovor ob obstoječi ikoni not_this. Končni odgovor počisti predloge
+  in po govoru vrne DOM. Ročna navigacija lahko predloge zavrne/preseka govor.
+- Izbira uporablja govorno pot/cache/tempo/radio iz 842. Nova besedila nastajajo
+  šele ob izbiri. Ni množičnega brisanja ali predpriprave vseh posnetkov.
+
+Zajem in dovoljenja
+- Ostajajo ločene pacientove nastavitve za mikrofon, kamero, pošiljanje in hrambo.
+  Samodejni zagon zahteva obstoječo privolitev in Android dovoljenje.
+- Mikrofon je vezan na ospredje in odklenjen zaslon. Energijski prag zbere odsek
+  do 800 ms premora, najmanj 400 ms nad pragom, največ 12 sekund. Predolga
+  nedokončana izjava se zavrže do premora. To NI ločevanje televizorja/govorca.
+- Govor aplikacije in 1-sekundni odmev sta izločena; izločen je tudi odgovor AI,
+  ki pride po začetku govora aplikacije. Tihi preklic predvajanja zdaj obvesti
+  tudi zvočno zaporo, ne da bi sprožil UI callback ali dodaten govor.
+- Ročna ustavitev preživi obisk nastavitev. Preklop UUID počisti predloge in sejo.
+- Po 30 minutah ali pri omejitvi/izteku/preklicu poverilnice se seja ustavi in
+  zahteva ročni ponovni zagon. Ne obljubljamo stalnega poslušanja 24/7.
+- Kamera ni pogoj. Health s camera:false ne potrebuje dostopa do modela za slike.
+  Ni dodanega sklepanja iz mimike, snemanja v ozadju ali samodejne hrambe medijev.
+
+Časovnica
+Prepoznano vprašanje/jezik (NEPOTRJENO, govorec neznan), ponujeni in slikovno
+pripravljeni ID-ji, izbrani/zavrnjeni odgovor, latenca od energijsko zaznanega konca
+vprašanja, čas izbire ter obstoječi sound_start/playback_end dogodki. Zabeležijo se
+manjkajoči pojmi/slike, napake, zastarel rezultat in zaprtje prikaza. Poročilo ima
+UUID pacienta. To so programski dogodki, ne akustične meritve zaznavnega zvoka.
+
+Opravljeno pred podpisano gradnjo
+- Lokalni app:assembleDebug uspešen; prvi popravek prevajalne napake preverjen.
+- Testi vprašanj/stanja/zanikanja/odsekov: 249 preverjanj dejanske kode; sintetični
+  prepisi in PCM niso preizkus mikrofona/izgovorjave.
+- 14 preverjanj izvlečenih dejanskih metod tihega preklica in NE/odgovora/DOM.
+- 39 testov nastavitev/dovoljenj/ustavitve/življenjskega cikla in 11 časovnice.
+- 34 regresijskih testov TTS/MediaPlayer; nadomestki Androida, ne poslušanje.
+- 36 testov predpomnilnika/razporeda/radia in 103 testov slik/migracij/UUID/profilov.
+- Statični V4 pregled: 72 ID, 25 mest, aciklične povezave; slikovni viri nespremenjeni.
+- 4 HTTP scenariji backenda s simuliranim ponudnikom: dovoljenja, omejitve, iztek,
+  preklic, napake in neodvisnost mikrofonskega health od kamere.
+- Vizualno odprte obstoječe sistemske slike: water, tea, blanket, wc_diaper_change,
+  not_this. Zadnja je stilizirana zavrnitev skodelice; splošno razumevanje zavrnitve
+  drugih možnosti z Lano še ni potrjeno. Nobena slika ni zamenjana.
+
+Konfiguracija in dokazne omejitve
+Uporabnik je izrecno potrdil, da HTTPS-strežnik in tablica trenutno nista na voljo.
+Postopek povezave je v backend/README.md (razdelek Question choices in 1.2.844).
+Potreben je ločeno nameščen Node/Docker strežnik s HTTPS, strežniški ponudnikov
+ključ, omejena poverilnica naprave ter ločene privolitve/Android dovoljenja.
+Noben ključ ali zasebna fotografija ni dodana v APK ali repozitorij.
+
+Dejanski mikrofon, hrup/televizor, natančnost SL/UK prepoznave, slišni govor,
+premori, enotna zaznana glasnost/hitrost, fizični dotiki in fizična nadgradnja
+niso preizkušeni. Ni bilo dejanskega klica ponudniku ali nameščanja HTTPS storitve.
+APK sam po sebi ni dokaz delujočih AI odgovorov. Email/osnutki novih ikon,
+oddaljene fotografije, vaje in drugi predlogi revizije niso vključeni.
+
+Emulatorski prikaz in podpisana nadgradnja: rezultati se dodajo po izvedbi.
+Debug-only QuestionPanelPreviewActivity je sintetična vizualna priprava brez
+zajema ali govora; ne sme biti prisotna v manifestu/dexu release APK.

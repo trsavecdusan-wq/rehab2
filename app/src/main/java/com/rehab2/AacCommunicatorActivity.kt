@@ -150,6 +150,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCompleted() {
+                if(finishQuestionReply("completed"))return
                 if (finishTerminalSelection()) return
                 com.rehab2.aac.LiveTestSession.record("input_ready")
                 val completedMode = activeSpeechMode
@@ -180,6 +181,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCancelled() {
+                if(finishQuestionReply("cancelled"))return
                 if (finishTerminalSelection()) return
                 lastSpeechEndedAt = System.currentTimeMillis()
                 Log.d(TAG, "AAC_INPUT speech_cancelled inputLocked=false mode=$activeSpeechMode")
@@ -189,6 +191,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
 
             override fun onSpeechError() {
+                if(finishQuestionReply("error"))return
                 if (finishTerminalSelection()) return
                 val errorMode = activeSpeechMode
                 lastSpeechEndedAt = System.currentTimeMillis()
@@ -274,6 +277,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,recycler,::speakQuestionAnswer)
+        questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
         com.rehab2.aac.LiveTestSession.attach(this)
         val updatedLabelMode = readAacLabelMode()
@@ -322,6 +327,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        questionChoicePanel?.close()
         cancelPendingSpeech()
         cancelPendingPartialAutoReturn()
         audioPlayer.setSpeechListener(null)
@@ -461,6 +467,27 @@ class AacCommunicatorActivity : AppCompatActivity() {
         }
     }
 
+    private var questionChoicePanel: com.rehab2.aac.QuestionChoicePanel? = null
+    private var questionReplyPending=false
+    private fun speakQuestionAnswer(item:AacItem,language:String) {
+        cancelPendingSpeech()
+        cancelPendingPartialAutoReturn()
+        audioPlayer.interruptCurrentSpeechForNewInput()
+        resetSpeechState("question_answer")
+        sentenceManager.clear();updateSentenceBar();clearPromptText()
+        returnHomeAfterSelection=false
+        questionReplyPending=true
+        val text=com.rehab2.aac.LiveQuestionChoices.speechText(item,language)
+        if(text!=null)audioPlayer.speakPatientText(text,language) else audioPlayer.playOrSpeak(item,language)
+    }
+    private fun finishQuestionReply(kind:String):Boolean {
+        if(!questionReplyPending)return false
+        questionReplyPending=false
+        com.rehab2.aac.LiveQuestionChoices.answerFinished(kind)
+        resetSpeechState("question_$kind");goHome()
+        return true
+    }
+
     private var returnHomeAfterSelection = false
 
     private fun finishTerminalSelection(): Boolean {
@@ -474,6 +501,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun handleItemClick(item: AacItem) {
+        if(questionReplyPending){questionReplyPending=false;audioPlayer.interruptCurrentSpeechForNewInput();resetSpeechState("manual_navigation")}
+        com.rehab2.aac.LiveQuestionChoices.clear("manual_navigation:${item.id}")
         // A newer tap owns navigation; an interrupted older utterance must not close it.
         returnHomeAfterSelection = false
         com.rehab2.aac.LiveTestSession.record("tap", item.id)

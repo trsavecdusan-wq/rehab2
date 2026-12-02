@@ -1,0 +1,88 @@
+package com.rehab2.aac
+
+import java.util.Locale
+
+/** Bounded, auditable interpretation of a final transcript; never infers patient intent. */
+object QuestionAnswerEngine {
+    data class Result(val language: String, val ids: List<String>, val reason: String, val missing: List<String> = emptyList())
+    private fun words(pattern: String) = Regex("(?<![\\p{L}])(?:$pattern)(?![\\p{L}])")
+    private val nouns = linkedMapOf(
+        "water" to "vod[aeoiu]?|вод[аоуиі]", "tea" to "čaj[aueim]*|ча[йюєм]",
+        "coffee" to "kav[aeoiu]|кав[аоуиі]", "juice" to "sok[aou]?|с[іо]к[уіом]*",
+        "soup" to "juh[aeoiu]|суп[уіом]*", "bread" to "kruh[aou]?|хліб[аоуі]*",
+        "food" to "hran[aeoiu]|jesti|lačna|lačen|їж[аіу]|їсти|голодна|голодний",
+        "thirsty" to "žejna|žejen|piti|спрага|пити",
+        "wc" to "stranišč[aeu]?|toalet[aeou]?|wc|туалет[уіом]*|вбиральн[яюі]",
+        "wc_diaper_change" to "plenic[aeou]|menjav[aeou]|підгуз[а-яіїєґ]*|памперс[а-яіїєґ]*",
+        "blanket" to "odej[aeoiu]|ковдр[аоуиі]", "cold" to "zebe|mraz|mrzlo|hladno|холодно|мерзнеш",
+        "hot" to "vroč[eao]|vročin[aeou]|спекотно|жарко|спека",
+        "head" to "glav[aeoiu]|голов[аоуиі]", "belly" to "trebuh[aou]?|жив[іо]т[аоуі]*",
+        "arm" to "rok[aeoiu]|рук[аоуиі]", "leg" to "nog[aeoiu]|ног[аоуиі]",
+        "home" to "domov|doma|додому", "room" to "sob[aeoiu]|кімнат[аоуиі]",
+        "outside" to "ven|zunaj|надвір|вулиц[яюі]", "shop" to "trgovin[aeou]|магазин[аоуі]*"
+    )
+    private val question = words("ali|bi|želiš|hočeš|želite|te|ti|vas|si|naj|gremo|greva|kaj|koga|kam|kje|чи|хочеш|хочете|тобі|вам|болить|підемо|кого|куди|що|де")
+    private val alternatives = words("ali|або|чи")
+    private val pain = words("boli|bolijo|bolečin[aeou]|болить|болять|біль")
+    private val desire = words("bi|želiš|hočeš|želite|ponudim|prinesem|хочеш|хочете|бажаєш|принести|потрібн[аоеі]")
+    private val company = words("družb[aeou]|obisk|pride|pridem|ostanem|pridi|компані[яюї]|прий[дт][а-яіїєґ]*|залишитися|побути")
+    private val travel = words("iti|gremo|greva|peljem|oditi|підемо|піти|поїхати|відвезти")
+    private val negatedVerb = words("nočeš|ne želiš|ne želite|ne bi|ni|nisi|ne boli|ne zebe|не хочеш|не бажаєш|не болить|не холодно")
+
+    fun analyze(transcript: String, available: Set<String>, names: Map<String, List<String>> = emptyMap()): Result? {
+        val text = transcript.trim().lowercase(Locale.ROOT)
+        val language = if (Regex("[а-яіїєґ]", RegexOption.IGNORE_CASE).containsMatchIn(text)) "uk" else "sl"
+        if (text.isEmpty() || !question.containsMatchIn(text) || (!text.contains('?') && !question.find(text).let { it?.range?.first == 0 })) return null
+        // Reported/quoted speech is not an invitation to select an answer.
+        if (words("rekel|rekla|televiziji|oddaji|сказав|сказала|телевізор[а-яіїєґ]*").containsMatchIn(text) || text.any { it in "\"«»“”" }) return null
+        fun resolved(ids: List<String>, reason: String): Result {
+            val missing = ids.filterNot { it in available }
+            val selected = if (missing.isEmpty()) ids else listOf("repeat", "dont_understand").filter { it in available }
+            return Result(language, selected.distinct().take(3), reason, missing)
+        }
+        fun unclear(reason: String) = resolved(listOf("repeat", "dont_understand"), reason)
+        if (text.length > 240 || text.count { it == '?' } > 1) return unclear("multiple_or_long_question")
+        // Yes/no to a negative proposition is linguistically ambiguous: ask to rephrase, never invert intent.
+        if (negatedVerb.containsMatchIn(text)) return unclear("negative_proposition_rephrase")
+        if (words("brez|razen|без|крім").containsMatchIn(text)) return unclear("unsupported_qualifier")
+        val matches = nouns.mapNotNull { (id, expression) -> words(expression).find(text)?.let { Triple(id, it.range.first, it.range.last) } }.toMutableList()
+        for ((id, labels) in names) {
+            labels.filter { it.length >= 3 }.firstNotNullOfOrNull { name ->
+                words(Regex.escape(name.lowercase(Locale.ROOT))).find(text)
+            }?.let { matches.add(Triple(id, it.range.first, it.range.last)) }
+        }
+        val ordered = matches.sortedBy { it.second }.filterNot { (_, start, _) ->
+            // Explicit exclusion: “čaj, ne kave” / “чай, не каву”.
+            Regex("(?:^|\\s)(?:ne|не)\\s+$").containsMatchIn(text.take(start))
+        }.map { it.first }.distinct()
+        val choiceTopics = setOf("water", "tea", "coffee", "juice", "soup", "bread", "food", "head", "belly", "arm", "leg", "home", "room", "outside", "shop") + names.keys
+        val selected = ordered.filter { it in choiceTopics }
+        if (selected.size > 2) return unclear("too_many_options")
+        if (alternatives.findAll(text).any { it.range.first > 3 } && selected.size != 2)
+            return unclear("unresolved_alternative")
+        if (selected.size == 2 && alternatives.containsMatchIn(text)) {
+            var remainder=text
+            nouns.values.forEach { remainder=remainder.replace(words(it),"") }
+            remainder=remainder.replace(alternatives,"").replace(Regex("[\\s?,.!]"),"")
+            val bareChoice=text.endsWith('?') && remainder.isEmpty()
+            if (!bareChoice && !desire.containsMatchIn(text) && !pain.containsMatchIn(text) && !company.containsMatchIn(text) && !travel.containsMatchIn(text)) return unclear("unclear_choice_intent")
+            return resolved(selected + "not_this", "explicit_two_options")
+        }
+        if (words("kaj|kje|koga|kam|що|де|кого|куди").containsMatchIn(text)) return unclear("open_question_needs_manual_choice")
+        val third = when {
+            "thirsty" in ordered -> "thirsty"
+            "food" in ordered -> "food"
+            "cold" in ordered -> "blanket"
+            "hot" in ordered -> "hot"
+            "wc" in ordered || "wc_diaper_change" in ordered -> "wc_diaper_change"
+            pain.containsMatchIn(text) -> selected.singleOrNull() ?: "pain"
+            company.containsMatchIn(text) -> selected.singleOrNull() ?: "come_to_me"
+            travel.containsMatchIn(text) -> selected.singleOrNull()
+            desire.containsMatchIn(text) -> ordered.singleOrNull()
+            else -> null
+        } ?: return unclear("unmapped_question")
+        // Do not collapse qualifiers into a materially different request.
+        if (words("brez|razen|без|крім").containsMatchIn(text)) return unclear("unsupported_qualifier")
+        return resolved(listOf("yes", "no", third), "specific_question")
+    }
+}

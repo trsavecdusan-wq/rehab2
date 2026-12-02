@@ -6,7 +6,7 @@ const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
   audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now}={}) {
-  const sessions=new Map(), quota=new Map();let readyAt=0;
+  const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
     const r=await fetcher('https://api.openai.com/v1/'+path,{...options,signal,headers:{Authorization:`Bearer ${apiKey}`,...options.headers}});
@@ -25,10 +25,18 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       const sessionEntry=[...sessions].find(([,s])=>equal(s.token,token));
       const session=sessionEntry?.[1];
       if(!device && !session) return send(401,{error:'Unauthorized'});
+      let body={};
+      if(req.method==='POST'){
+        const chunks=[];let size=0;
+        for await(const chunk of req){size+=chunk.length;if(size>3_000_000)return send(413,{error:'Request too large'});chunks.push(chunk);}
+        try{body=JSON.parse(Buffer.concat(chunks).toString()||'{}');if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
+      }
       if(req.url==='/v1/health' && req.method==='POST' && device){
         if(!apiKey)return send(503,{error:'OPENAI_API_KEY missing on server'});
-        if(now()-readyAt>60000){await Promise.all([upstream('models/'+encodeURIComponent(audioModel)),upstream('models/'+encodeURIComponent(visionModel))]);readyAt=now();}
-        return send(200,{protocol:1,ready:true,audioModel,visionModel,rawRetention:'none',sessionSeconds:1800});
+        if(now()-readyAt.audio>60000){await upstream('models/'+encodeURIComponent(audioModel));readyAt.audio=now();}
+        // Existing callers without a modality keep the old both-model check.
+        if(body.camera!==false && now()-readyAt.vision>60000){await upstream('models/'+encodeURIComponent(visionModel));readyAt.vision=now();}
+        return send(200,{protocol:1,ready:true,audioModel,visionModel,rawRetention:'none',sessionSeconds:1800,checked:{audio:true,camera:body.camera!==false}});
       }
       const parts=(req.url||'').split('/');
       if(req.method==='DELETE' && parts[2]==='sessions'){
@@ -38,9 +46,6 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         return send(200,{deleted:true,rawStored:false});
       }
       if(req.method!=='POST')return send(404,{error:'Not found'});
-      const chunks=[];let size=0;
-      for await(const chunk of req){size+=chunk.length;if(size>3_000_000)return send(413,{error:'Request too large'});chunks.push(chunk);}
-      let body;try{body=JSON.parse(Buffer.concat(chunks).toString());}catch{return send(400,{error:'Invalid JSON'});}
       if(req.url==='/v1/sessions' && device){
         if(!apiKey)return send(503,{error:'Provider not configured'});
         if(body.consent!==true || !['sl','uk'].includes(body.language))return send(400,{error:'Consent and language required'});
