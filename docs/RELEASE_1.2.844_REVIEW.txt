@@ -91,3 +91,12 @@ oddaljene fotografije, vaje in drugi predlogi revizije niso vključeni.
 Emulatorski prikaz in podpisana nadgradnja: rezultati se dodajo po izvedbi.
 Debug-only QuestionPanelPreviewActivity je sintetična vizualna priprava brez
 zajema ali govora; ne sme biti prisotna v manifestu/dexu release APK.
+
+Dopolnitev skrbniškega pregleda
+Manjkajoči ID-ji/slike in nejasne preslikave se poleg časovnice prikažejo v
+obstoječem LiveSuggestions pregledu (največ trije predlogi), s povezavo na vprašanje
+in opozorilom, da prepis ni potrjena želja. Potrditev ne spreminja kataloga.
+
+Generiranje govora uporablja že obstoječo ločeno nastavitev govorne storitve;
+povezava LiveBackend je ne nadomesti. Brez nje se uporablja obstoječi ustrezni
+predpomnilnik oziroma lokalni TTS, če je jezik na napravi na voljo.

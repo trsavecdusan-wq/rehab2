@@ -10,6 +10,17 @@ object LiveSuggestions {
         val events=LiveTestSession.snapshot()
         val catalog=catalog(c).associateBy{it.id}
         val proposals=ArrayList<Proposal>()
+        // Reuse the caregiver review surface for bounded question gaps; no approval/catalogue mutation.
+        events.filter { it.kind in setOf("question_missing_concept","question_missing_image","question_review_needed") }
+            .distinctBy { it.kind to it.detail }.takeLast(3).forEach { gap ->
+                val question=events.lastOrNull { it.kind=="question_recognized" && it.elapsedMs<=gap.elapsedMs }
+                proposals+=Proposal(
+                    if(gap.kind=="question_missing_image") "Preverite obstoječo sliko/vezavo profila; napis ni nadomestilo za manjkajočo sliko."
+                    else "Vprašanje še nima varne preslikave. Preverite prepis in obstoječe pojme; nova ikona ni samodejno potrebna.",
+                    "Seja ${LiveTestSession.sessionId}; ${gap.elapsedMs} ms; ${gap.kind}: ${gap.detail}\n${question?.detail.orEmpty()}\nPrepis NI potrjena želja ali odgovor pacientke.",
+                    catalog[gap.detail]?.let { "Obstoječi ID: ${it.id}; ${it.labelSl}" } ?: "Pregled obstoječega kataloga je potreben."
+                )
+            }
         val profile=LivePatientNotes.load(c)
         val confirmedProfile=(0 until profile.length()).map{profile.getJSONObject(it)}.filter{!it.optString("source").startsWith("OPAŽANJE")}
             .joinToString("\n"){"${it.optString("source")}: ${it.optString("text")}"}
