@@ -1,0 +1,25 @@
+NovaRehab 1.2.846 / 11034 — dostop do živega preizkusa
+
+Osnova: v1.2.844, bb7f02ff3dde18312405043523d2d00a90b27e2a.
+Veja: codex/v1.2.846-live-test-access.
+Pred začetkom: čista delovna kopija; nadrejeni AGENTS.md prazen; novejše izdaje ali veje s tem popravkom ni. Oznaka 846 prosta.
+
+Vzrok: btnLiveTestSettings je neposredni otrok nastavitev. showSettingsHub ga je odstranil iz prikaza, showSettingsSection pa ga ni dodal v noben razdelek.
+Popravek: gumb se prikaže v začetnih nastavitvah samo po odklepu naprednega načina in tudi v razdelku NAPREDNO. Obstoječi showAdminPinDialog ob pritisku na gumb je nespremenjen. Terapevtski način gumba ne prikazuje; prehod iz naprednega načina nazaj ga skrije.
+Produkcijska sprememba: dve vrstici prikaza v SettingsActivity.kt ter versionName/versionCode. Brez sprememb shrambe, osebnih slik, pacientovega UUID, govora, podpisovanja, OTA/rollback ali backenda. Main in stare izdaje niso spremenjeni. Noben ključ in noben privzeti naslov strežnika nista vgrajena.
+
+Pot: nastavitve -> NAPREDNI NAČIN -> obstoječi napredni PIN -> PREIZKUS, NOVA MREŽA IN GOVOR -> obstoječi administratorski PIN -> MIKROFON, KAMERA IN INDIVIDUALNI PROFIL -> POVEZAVA BACKENDA -> HTTPS-naslov strežnika in Omejeni ključ naprave (ne OpenAI API-ključ).
+Uporabnikov naslov: https://novarehab-backend.onrender.com
+Preverjen samo neavtenticiran POST /health s camera:false: HTTPS odgovor 401. To ni preverjanje poverilnice, ponudnikove storitve ali tablice. Pravi ključ ni bil uporabljen.
+
+Tablica: brez posegov ali ponastavljanja. Povezava s fizično tablico, dejanska prepoznava in zvok ostajajo nepreverjeni. Emulator je začasna read-only kopija AVD, brez vpliva na izvirni profil; pojavljale so se tudi neodzivnosti Pixel Launcher/SystemUI.
+
+Preverjanja 2026-12-04
+- GitHub Actions 47240797473: podpisani kandidat in 4 simulirani backend scenariji uspešni. Prvi debug poskus je padel pri prenosu odvisnosti Maven (HTTP 429); ponovljeni debug poskus uspešen. Workflow in odvisnosti niso spremenjeni.
+- apksigner verify: veljaven podpis, certifikat SHA-256 b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b, enak 844.
+- Vseh 1018 vsebinskih assets v kandidatu je identičnih 844; brez novih zasebnih slik/ključev.
+- Emulator Android 16, 1920 x 1200: dejanska podpisana nadgradnja 844 -> 846 z install -r, brez brisanja med različicama. Sedem datotek NovaRehab/data (katalog/profil/obstoječe kopije) ima enake kontrolne vsote pred/po. To ni neposredna kontrola zasebnega UUID ali uporabnikovih osebnih slik na fizični tablici.
+- Dejanska navigacija podpisanega kandidata prek dotikov in UI hierarchy: dolgi dotik hitrosti -> administratorski PIN -> nastavitve; terapevtski način nima gumba; napačen napredni PIN gumba ne razkrije; pravilen napredni PIN ga prikaže; napačen administratorski PIN na gumbu ostane v nastavitvah; pravilen odpre LiveTestActivity; gumb MIKROFON, KAMERA IN INDIVIDUALNI PROFIL odpre LiveCaptureActivity.
+- Na zaslonu povezave vnesen celoten HTTPS-naslov in izmišljen neveljaven testni ključ, samo na emulatorju. Polje ključa maskirano; lokalno shranjevanje izprazni polje ključa. PREVERI POVEZAVO ni pritisnjen s testnim ključem, mikrofon/kamera/AI niso vključeni.
+- Povratek v nastavitve in preklop na terapevtski način ponovno skrijeta gumb. V naprednem razdelku NAPREDNO je gumb prav tako viden in ponovno zahteva PIN.
+- Omejitve: emulator je pred uspešnimi prehodi imel ANR-je Pixel Launcher, SystemUI in tudi SettingsActivity na osnovi 844 pri KeyEvent; odzivnost fizične naprave ni potrjena. Stara informativna naslova preizkusnih zaslonov še vsebujeta 1.2.830 oziroma 1.2.844; nista podatek o nameščeni različici. Package manager in APK manifest določata 1.2.846 / 11034. Obseg te izdaje je dostop do obstoječih zaslonov.
