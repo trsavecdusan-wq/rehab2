@@ -948,6 +948,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) {
             hubIds += R.id.btnSettingsHubAdvanced
+            hubIds += R.id.btnLiveTestSettings
         }
         settingsContentView()?.let { content ->
             for (index in 0 until content.childCount) {
@@ -1006,6 +1007,7 @@ class SettingsActivity : AppCompatActivity() {
                 setSettingsRangeVisible(content, R.id.txtStatusOrientationTitle, R.id.editStatusOrientationInfo)
             }
             SettingsSection.ADVANCED -> {
+                setSettingsChildVisible(R.id.btnLiveTestSettings)
                 setSettingsRangeVisible(content, R.id.sectionAdvancedSettings, R.id.btnCheckAacFiles)
                 setSettingsRangeVisible(content, R.id.subgroupAdvancedAi, R.id.editAiObservationInfo)
                 setSettingsRangeVisible(content, R.id.sectionSystemSettings, R.id.btnResetGpsStatistics)
