@@ -17,7 +17,7 @@ class SpeechRepairActivity:AppCompatActivity(){
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16) }
         fun text(value:String)=TextView(this).apply { text=value;textSize=18f;root.addView(this) }
         fun button(value:String,action:()->Unit)=Button(this).apply { text=value;minHeight=72;root.addView(this);setOnClickListener{action()} }
-        text("CILJNI PREGLED GOVORA\nOsebni posnetki ostanejo nedotaknjeni. Ponovna izdelava zamenja samo izbrani generirani zapis po uspešnem dekodiranju. Prejšnja različica ostane v varnostni kopiji. Tehnično preverjanje ne potrdi naglasa ali zaznane glasnosti.")
+        text("CILJNI PREGLED GOVORA\nNov posnetek najprej pripravite in poslušajte, nato ga posebej potrdite. Osebni posnetki ostanejo nedotaknjeni. Prejšnjo generirano različico lahko povrnete. Tehnično preverjanje ne potrdi naglasa ali zaznane glasnosti.")
         val language=Spinner(this).apply { adapter=ArrayAdapter(this@SpeechRepairActivity,android.R.layout.simple_spinner_dropdown_item,listOf("sl","uk"));root.addView(this) }
         val guide=CheckBox(this).apply { text="VPRAŠANJE / GLAS VODNIKA";root.addView(this) }
         val phrase=EditText(this).apply { hint="Točno besedilo";setText("Boli me.");root.addView(this) }
@@ -33,17 +33,40 @@ class SpeechRepairActivity:AppCompatActivity(){
         }
         button("BOLI ME / KAJ TE BOLI") { phrase.setText(if(language.selectedItem=="uk")if(guide.isChecked)"Що в тебе болить?" else "У мене болить." else if(guide.isChecked)"Kaj te boli?" else "Boli me.") }
         button("POSLUŠAJ IZBRANO BESEDILO") { if(guide.isChecked)player.speakGuideText(phrase.text.toString(),language.selectedItem.toString())else player.speakPatientText(phrase.text.toString(),language.selectedItem.toString());status.text="Predvajanje zahtevano; poslušanje in oceno potrdite sami." }
-        button("PONOVNO IZDELAJ SAMO TA GENERIRANI POSNETEK") {
+        button("PRIPRAVI NOV POSNETEK ZA PREDOGLED") {
             if(!busy && phrase.text.isNotBlank()){
                 val lang=language.selectedItem.toString();val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
                 val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
                 AlertDialog.Builder(this).setMessage("Storitev bo prejela to besedilo ($lang, $voice, $speed):\n$utterance\nStari posnetek ostane ob napaki. Osebnih posnetkov ne spreminjam.")
                     .setPositiveButton("IZDELAJ"){_,_->busy=true;status.text="Izdelujem izbrani posnetek …"
-                        worker.execute { val result=AacSpeechCoordinator(AacSpeechCache(applicationContext),OpenAiAacSpeechApiClient(applicationContext)).regenerate(utterance,lang,voice,speed)
-                            runOnUiThread { busy=false;if(!isFinishing)status.text=if(result!=null)"Nov posnetek je dekodiran in shranjen. Naglas in glasnost še poslušajte." else "Izdelava ni uspela. Stari posnetek ostaja; preverite storitev." }
+                        worker.execute { val result=SpeechRepairDraft.prepare(applicationContext,utterance,lang,voice,speed)
+                            runOnUiThread { busy=false;if(!isFinishing)status.text=if(result!=null)"Predogled pripravljen. Aktivni posnetek je še star. Poslušajte in posebej potrdite zamenjavo." else "Izdelava ni uspela. Stari posnetek ostaja; preverite storitev." }
                         }
                     }.setNegativeButton("NAZAJ",null).show()
             }
+        }
+        button("POSLUŠAJ PRIPRAVLJENI PREDOGLED") {
+            val row=SpeechRepairDraft.load(this)
+            if(row==null)status.text="Ni pripravljenega predogleda za ta profil."
+            else { status.text="Predogled: ${row.getString("language")} • ${row.getString("text")}";player.playReviewFile(SpeechRepairDraft.file(this,row)) }
+        }
+        button("POTRDI PRIPRAVLJENI POSNETEK") {
+            val row=SpeechRepairDraft.load(this)
+            if(row==null)status.text="Ni pripravljenega predogleda."
+            else if(!busy)AlertDialog.Builder(this).setMessage("Zamenjam samo ta generirani posnetek?\n${row.getString("language")} • ${row.getString("text")}\nGlas: ${row.getString("voice")}, hitrost: ${row.getDouble("speed")}\nPotrdite po poslušanju. Prejšnja različica ostane za povrnitev.")
+                .setPositiveButton("POTRDI"){_,_->busy=true;worker.execute {
+                    val result=SpeechRepairDraft.approve(applicationContext,row)
+                    runOnUiThread { busy=false;if(!isFinishing)status.text=if(result!=null)"Zamenjava potrjena; prejšnji posnetek je ohranjen." else "Zamenjava ni uspela ali so se nastavitve spremenile. Stari posnetek ostaja." }
+                }}.setNegativeButton("NAZAJ",null).show()
+        }
+        button("POVRNI PREJŠNJI GENERIRANI POSNETEK IZBRANEGA BESEDILA") {
+            val lang=language.selectedItem.toString();val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
+            val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
+            if(!busy)AlertDialog.Builder(this).setMessage("Povrnem prejšnjo različico za $lang: $utterance? Osebni posnetki ostanejo nedotaknjeni.")
+                .setPositiveButton("POVRNI"){_,_->busy=true;worker.execute {
+                    val result=AacSpeechCache(applicationContext).restorePrevious(utterance,lang,voice,speed)
+                    runOnUiThread { busy=false;if(!isFinishing)status.text=if(result!=null)"Prejšnja različica povrnjena." else "Za te nastavitve ni veljavne prejšnje različice. Aktivni posnetek ostaja." }
+                }}.setNegativeButton("NAZAJ",null).show()
         }
         button("ZAPIŠI SVOJO OCENO POSLUŠANJA"){
             val note=EditText(this).apply { hint="Kdo je poslušal, naprava, glasnost, hitrost, naglas, morebitna napaka" }

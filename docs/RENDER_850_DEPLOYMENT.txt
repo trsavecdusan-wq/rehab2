@@ -1,0 +1,96 @@
+NovaRehab 850: concrete deployment plan, NOT authorization to deploy
+Prepared 2026-12-05. Existing URL: https://novarehab-backend.onrender.com
+
+Current state
+848 application and server code are separate deployments. The active Render deploy,
+service plan, sender verification and storage account have not been authenticated
+or changed in this task. Do not equate passing simulated tests with delivered mail.
+Keep OPENAI_API_KEY and DEVICE_TOKEN_SHA256 exactly as currently configured.
+
+Why mail needs S3
+Mail receipts and immutable content fingerprints are durable records in S3, shared
+by server instances and surviving a restart. The provider receives a stable
+idempotency key. Retrying stops at 23 hours, within the provider's 24-hour window.
+Removing S3 would remove the durable deduplication guarantee; it is not optional
+merely because a report contains no attachment. Accepted is not delivered.
+
+Prepared code
+backend/server.mjs, delivery.mjs, cleanup.mjs, Dockerfile, package.json and
+pnpm-lock.yaml. Existing protocol/session credentials remain valid; deployment
+restarts invalidate in-memory sessions, so manually reconnect monitoring afterward.
+Android communicator/offline speech continue working during a server outage.
+
+Secrets/settings (names only; enter values in Render, never in chat or git)
+Existing: OPENAI_API_KEY, DEVICE_TOKEN_SHA256, TRANSCRIBE_MODEL, VISION_MODEL, PORT.
+Add: RESEND_API_KEY, REPORT_FROM, AWS_REGION, PRIVATE_S3_BUCKET,
+PRIVATE_STORAGE_RETENTION_DAYS=7; AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY if the
+runtime has no scoped role. AWS_SESSION_TOKEN only for temporary credentials.
+PRIVATE_S3_ENDPOINT is optional and requires compatible conditional writes,
+privacy/lifecycle APIs and presigning. No public image/video URL in configuration.
+
+Storage setup
+Use a dedicated never-versioned private bucket. Enable all four PublicAccessBlock
+flags, forbid public bucket policies, require TLS, use server-side AES256 encryption.
+Enable lifecycle for novarehab/ with Expiration.Days=7 as a second line of expiry.
+Scope object Get/Put/Delete/Head to this prefix; allow ListBucket for this prefix,
+GetBucketPublicAccessBlock, GetBucketLifecycleConfiguration, GetBucketVersioning.
+Keep mail records/tombstones as private data too; no Render local disk for them.
+
+Render steps AFTER approval
+1. In existing service Settings and Deploys, record current successful deploy ID,
+   commit, branch, root directory, Dockerfile path and plan. Do not export secrets.
+   Confirm the old deploy artifact is retained for rollback. Pause auto-deploy.
+2. Verify sender/domain at Resend. Configure the private bucket and scoped credentials.
+   Add only the new environment settings; preserve existing OpenAI/device settings.
+3. Use a reviewed immutable commit of this branch for deployment. Root directory
+   backend, Dockerfile Dockerfile (or preserve equivalent existing root/path settings).
+   Build installs pinned pnpm dependencies; do not replace the device tokens.
+4. Before real data, run cleanup in DRY RUN: Docker command node cleanup.mjs.
+   It logs counts only. Unconfigured/public/versioned storage fails closed.
+5. Add a separate Render cron job, same reviewed code/dependencies and scoped storage
+   settings, schedule */15 * * * *, Docker Command node cleanup.mjs --apply.
+   This is a separate paid resource and needs approval. It writes revocation before
+   deleting and confirms absence; failed deletions remain retryable and exit nonzero.
+   Alert on nonzero runs/missed runs. Default maximum 5000 metadata records per run;
+   reaching that limit fails and requires capacity adjustment, never false success.
+6. With the existing device credential, POST /v1/delivery/status. Require privateStorage
+   and mail true; then check /v1/health and reconnect a fresh microphone session.
+   A capability check validates config/access, not actual inbox delivery.
+7. In PIN settings use the existing recipient fields with a CONFIRMED test recipient.
+   Send synthetic data once; inspect actual inbox and provider delivery status.
+   Restart backend and retry the identical report ID; verify no second delivery.
+   Test network interruption, consent revocation, profile switch and disabled services.
+8. Upload only an explicitly shared synthetic clip. Verify link, expiry near capture
+   deadline, delete/retry, and late upload. Inspect bucket after cleanup; a successful
+   request alone is not proof of all historical copies being erased.
+
+Retention and rollback
+Access ends at capture time +7 days. A link lasts min(15 min, remaining capture age).
+Cleanup attempts physical deletion every 15 minutes; outages, scheduling and storage
+failures can extend that interval. No promise of exact millisecond physical erasure.
+S3 lifecycle is upload-age based and asynchronous. Closed Android app performs local
+expiry at next start/maintenance; powered-off devices cannot run deletion jobs.
+Rollback in Render Dashboard: Deploys > previous successful deploy > Rollback.
+Dashboard rollback disables automatic deploys; API rollback does not. Recheck settings,
+reconnect monitoring, preserve receipts and cleanup job. Do not delete bucket on rollback.
+Old backend can lack new delivery routes; app must retain queue/error, not claim success.
+
+Costs and approval scope
+No paid service is provisioned by this task. Resend Free currently permits 3000/month
+and 100/day; Pro is USD20/month for 50000. Three recipients can multiply recipient
+volume. Continuous five-minute reports can exceed Free; empty periods send nothing.
+Render cron minimum USD1/month per job plus compute runtime. Existing web plan can
+remain unchanged initially; its present price/limits must be read from the account.
+S3 charges storage, requests and transfer by chosen region. Maximum Android media is
+40MB/profile before deletion; cleanup every 15 minutes means 2880 scans/30 days plus
+GET/PUT/DELETE per object. Exact account quote needs region, profile count and volume;
+set billing alerts before real use, without claiming alerts are a spending cap.
+Approval requested only for the concrete deployment/settings/cron after the above
+account details and test recipient are confirmed. Do not enable paid overage silently.
+
+Primary references checked 2026-12-05:
+https://render.com/docs/cronjobs
+https://render.com/docs/rollbacks
+https://render.com/pricing
+https://resend.com/pricing
+https://aws.amazon.com/s3/pricing/

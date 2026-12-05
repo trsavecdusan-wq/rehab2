@@ -24,6 +24,7 @@ class LiveCaptureActivity:AppCompatActivity(){
     private var reportEvents:Switch?=null
     private var clips:Switch?=null
     private var clipSharing:Switch?=null
+    private var videoClips:Switch?=null
     private var binding=false
     private var pendingPermission=""
     private var pendingPatient=""
@@ -94,11 +95,16 @@ class LiveCaptureActivity:AppCompatActivity(){
                 .setNegativeButton("PREKLIČI",null).setPositiveButton("POŠLJI") { _,_->LiveReporting.enqueue(this) }.show()
         }
         button("PREKLIČI NEPOSLANA POROČILA") { LiveReporting.cancelPending(this) }
-        text("KRATKI TESTNI IZSEKI OB PREPOZNANEM VPRAŠANJU • 7 DNI\nWAV do 12 sekund in do tri časovno označene JPEG slike iz bližnjega zajema. To NI VIDEO in ni neprekinjen arhiv. Razmik slik lahko izpusti odziv. Največ 20 izsekov po 2 MB. Obveščeni morajo biti vsi sodelujoči. Obstoječa surova hramba 24 ur je ločena.")
-        clips=toggle("SHRANI KRATKE IZSEKE OB DOGODKU") { enabled->choice(enabled,"Sodelujoči vedo za zajem. Ločeno dovoljujete zasebno lokalno hrambo kratkih izsekov 7 dni; brez samodejnega pošiljanja.") { EventClips.prefs(this).edit().putBoolean("capture",enabled).apply();if(!enabled)EventClips.forget();sync() } }
+        text("KRATKI IZSEKI OB PREPOZNANEM VPRAŠANJU • 7 DNI\nOsnova: WAV vprašanja in bližnje JPEG slike. Posebej omogočen video: največ 8 sekund MP4, 640 × 480, 15 slik/s in ločen WAV na isti časovnici. Začne se po prepoznavi, zato zgodnji odziv lahko manjka. Največ 20 izsekov po 2 MB (40 MB/profil). Samo odklenjen komunikator v ospredju, brez neprekinjenega arhiva. Pošiljanje je posebej ročno. Surova hramba 24 ur je ločena.")
+        clips=toggle("SHRANI KRATKE IZSEKE OB DOGODKU") { enabled->choice(enabled,"Sodelujoči vedo za zajem. Ločeno dovoljujete zasebno lokalno hrambo kratkih izsekov 7 dni; brez samodejnega pošiljanja.") { EventClips.prefs(this).edit().putBoolean("capture",enabled).apply();if(!enabled){EventClips.forget();EventVideo.cancel()};sync() } }
+        videoClips=toggle("DOVOLI DEJANSKI VIDEO OB DOGODKU") { enabled->choice(enabled,"Ločeno dovoljujete do 8 sekund dejanskega videa po relevantnem vprašanju. Potrebna sta dovoljena kamera in zajem izsekov; zvok je ločena datoteka. Med videom kratko miruje slikovno AI-opazovanje. Vsi sodelujoči morajo vedeti za snemanje. Deljenje ostane posebej dovoljeno.") { EventClips.prefs(this).edit().putBoolean("video",enabled).apply();if(!enabled)EventVideo.cancel();sync() } }
         clipSharing=toggle("DOVOLI ROČNO DELJENJE IZSEKOV") { enabled->choice(enabled,"Zasebna trajna shramba mora biti konfigurirana. Pošljete samo posebej izbrani izsek. Povezava velja 15 minut; kdor jo prejme, lahko v tem času prenese občutljiv posnetek. Ni priponke v običajnem poročilu.") { EventClips.prefs(this).edit().putBoolean("share",enabled).apply();if(!enabled)EventClips.cancel(this);sync() } }
         sync()
         button("PREGLED / DELJENJE / IZBRIS IZSEKOV") { clipList() }
+        button("LOKALNI PREIZKUS VIDEA • 8 SEKUND") {
+            AlertDialog.Builder(this).setMessage("Preizkus kamere in zvoka: do 8 sekund, največ en začetek na minuto. Potrebna so vključena ločena dovoljenja. Posnetek ostane zaseben, brez pošiljanja. Preverite, da vsi prisotni vedo za snemanje.")
+                .setPositiveButton("ZAČNI PREIZKUS"){_,_->EventClips.testVideo(this)}.setNegativeButton("PREKLIČI",null).show()
+        }
         button("PREKLIČI NEPOSLANE IZSEKE") { EventClips.cancel(this) }
         button("IZBRIŠI VSE TESTNE IZSEKE TEGA PROFILA") { EventClips.delete(this) }
         text("POTRJENI PODATKI PACIENTA — ostanejo samo v tem profilu. Zapišite potrjene sposobnosti, jezik, način izbire, gibalne omejitve, preference in navade pred poškodbo. Ne sklepajte iz same mimike.")
@@ -131,7 +137,7 @@ class LiveCaptureActivity:AppCompatActivity(){
         button("PREKLIČI SODELOVANJE IN IZBRIŠI SEJE"){
             LiveCaptureSettings.save(this,LiveCaptureSettings.Settings());LiveTestSession.stop();LiveTestSession.clear()
             LiveReporting.prefs(this).edit().putBoolean("events",false).putBoolean("startup",false).apply();LiveReporting.cancelPending(this)
-            EventClips.prefs(this).edit().putBoolean("capture",false).putBoolean("share",false).apply();EventClips.delete(this)
+            EventClips.prefs(this).edit().putBoolean("capture",false).putBoolean("share",false).putBoolean("video",false).apply();EventVideo.cancel();EventClips.delete(this)
             LivePatientNotes.deleteReports(this);LivePatientNotes.deleteRaw(this);sync();toast("Zajem preklican; lokalne seje izbrisane. Morebitni oddaljeni izbris čaka na povezavo; preverite stanje.")
         }
         button("IZBRIŠI SUROVE POSNETKE TEGA PACIENTA"){LivePatientNotes.deleteRaw(this);toast("Lokalni posnetki izbrisani.")}
@@ -144,10 +150,10 @@ class LiveCaptureActivity:AppCompatActivity(){
         outer.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f))
         setContentView(outer)
     }
-    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);binding=false}
+    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
-        AlertDialog.Builder(this).setTitle("Zasebni izseki • WAV + JPEG, ni video").setItems(rows.map { "${it.optString("state")} • ${it.optString("question")}" }.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle("Zasebni izseki • preverite obliko posameznega zapisa").setItems(rows.map { "${it.optString("state")} • ${it.optString("format")} • ${it.optString("question")}" }.toTypedArray()){_,i->
             val row=rows[i];val id=row.getString("id")
             AlertDialog.Builder(this).setMessage("${row.optString("format")}\n${row.optString("question")}\nGovorec neznan; razumevanje ni potrjeno.")
                 .setPositiveButton("POŠLJI TA IZSEK"){_,_->EventClips.share(this,id)}

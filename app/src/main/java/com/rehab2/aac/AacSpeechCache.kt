@@ -99,6 +99,14 @@ class AacSpeechCache(private val context: Context) {
         }
     }
 
+    /** Explicit rollback of this generated identity only; personal recordings are never touched. */
+    fun restorePrevious(text: String, languageCode: String, voiceId: String, speed: Double): File? {
+        val target = getGeneratedSpeechCacheFile(text, languageCode, voiceId, speed) ?: return null
+        val previous = File(target.path + ".previous")
+        if (!previous.isFile) return null
+        return runCatching { saveGeneratedSpeech(text, languageCode, voiceId, speed, previous.readBytes(), true) }.getOrNull()
+    }
+
     // Keep existing recordings available when regeneration cannot reach the service.
     fun getLegacyGeneratedSpeechFile(
         text: String,

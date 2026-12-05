@@ -17,6 +17,8 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
       // Deployment must explicitly configure private access and a seven-day lifecycle first.
       const access=await client.send(new sdk.GetPublicAccessBlockCommand({Bucket}));
       if(!['BlockPublicAcls','IgnorePublicAcls','BlockPublicPolicy','RestrictPublicBuckets'].every(k=>access.PublicAccessBlockConfiguration?.[k]))throw fail(503,'Private storage protection missing');
+      const versioning=await client.send(new sdk.GetBucketVersioningCommand({Bucket}));
+      if(versioning.Status)throw fail(503,'A never-versioned dedicated bucket is required for verified media deletion');
       const lifecycle=await client.send(new sdk.GetBucketLifecycleConfigurationCommand({Bucket}));
       if(!lifecycle.Rules?.some(r=>r.Status==='Enabled' && (r.Filter?.Prefix??r.Prefix)==='novarehab/' && r.Expiration?.Days===7))throw fail(503,'Storage expiry not configured');
       return {
@@ -24,7 +26,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
         async put(Key,value,onlyNew=false){try{await client.send(new sdk.PutObjectCommand({Bucket,Key,Body:JSON.stringify(value),ContentType:'application/json',ServerSideEncryption:'AES256',...(onlyNew?{IfNoneMatch:'*'}:{})}));return true;}catch(e){if(onlyNew&&e.$metadata?.httpStatusCode===412)return false;throw e;}},
         async blob(Key,Body){await client.send(new sdk.PutObjectCommand({Bucket,Key,Body,ContentType:'application/zip',ContentDisposition:'attachment; filename="novarehab-event.zip"',ServerSideEncryption:'AES256',IfNoneMatch:'*'})).catch(e=>{if(e.$metadata?.httpStatusCode!==412)throw e;});},
         async remove(Key){await client.send(new sdk.DeleteObjectCommand({Bucket,Key}));},
-        async link(Key){return getSignedUrl(client,new sdk.GetObjectCommand({Bucket,Key}),{expiresIn:900});}
+        async link(Key,seconds=900){return getSignedUrl(client,new sdk.GetObjectCommand({Bucket,Key}),{expiresIn:seconds});}
       };
     })().catch(e=>{cachedStorage=null;throw e;});
     return cachedStorage;
@@ -60,7 +62,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     if(path==='/v1/delivery/clip') {
       if(body.sharingConsent!==true)throw fail(403,'Separate sharing consent required');
       if(typeof body.zip!=='string'||body.zip.length>2_800_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(body.zip))throw fail(400,'Bounded event bundle required');
-      const bytes=Buffer.from(body.zip,'base64');if(bytes.length<4||bytes.length>2_000_000||bytes.readUInt32LE(0)!==0x04034b50)throw fail(400,'ZIP event bundle required, not video');
+      const bytes=Buffer.from(body.zip,'base64');if(bytes.length<4||bytes.length>2_000_000||bytes.readUInt32LE(0)!==0x04034b50)throw fail(400,'Bounded private ZIP event bundle required');
       const fingerprint=digest(bytes), key=root+'/clip.json', previous=await s.get(key);
       if(previous?.deleted)throw fail(410,'Clip revoked');
       if(previous&&previous.fingerprint!==fingerprint)throw fail(409,'Clip identity reused');
@@ -73,11 +75,12 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
       await s.blob(root+'/event.zip',bytes);
       // Deletion wins, including a concurrent upload from another instance.
       if((await s.get(key))?.deleted){await s.remove(root+'/event.zip');throw fail(410,'Clip revoked');}
-      return {code:200,data:{state:'stored_private',expires:metadata.expires,format:'WAV plus timed JPEG frames; not video'}};
+      return {code:200,data:{state:'stored_private',expires:metadata.expires,format:'Private event bundle; actual audio/photo/video contents are described by its manifest'}};
     }
     if(path==='/v1/delivery/clip-link') {
       const record=await s.get(root+'/clip.json');if(!record||record.deleted||record.expires<=now())throw fail(410,'Clip expired or revoked');
-      return {code:200,data:{url:await s.link(root+'/event.zip'),expiresIn:900}};
+      const seconds=Math.min(900,Math.floor((record.expires-now())/1000));if(seconds<1)throw fail(410,'Capture expiry reached');
+      return {code:200,data:{url:await s.link(root+'/event.zip',seconds),expiresIn:seconds}};
     }
     if(path==='/v1/delivery/clip-delete') {
       await s.put(root+'/clip.json',{deleted:true});await s.remove(root+'/event.zip');

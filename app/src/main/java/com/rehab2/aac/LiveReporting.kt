@@ -125,6 +125,11 @@ object LiveReporting {
             try {
                 val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
                 check(capability.optBoolean("mail")) { "storitev ni nastavljena" }
+                check(owner(c)==patient && when(row.getString("kind")) {
+                    "startup" -> preferences.getBoolean("startup",false)
+                    "events" -> preferences.getBoolean("events",false)
+                    else -> true
+                }) { "Dovoljenje je preklicano ali pacient spremenjen." }
                 val result = LiveBackend.request(c, "/v1/delivery/report", row, track = false)
                 check(result.optString("state") == "accepted")
                 row.put("state", "accepted").put("receipt", result.optString("providerId"))

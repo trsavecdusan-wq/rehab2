@@ -32,13 +32,23 @@ test('private event bundle: separate consent, patient isolation, expiry, revocat
  const storage=memory();let time=100000;const handle=createDelivery({env,storage,now:()=>time});
  const body={id:'clip-a',patient:'patient-a',createdAt:time,zip:Buffer.from([0x50,0x4b,3,4,0,0]).toString('base64'),sharingConsent:true};
  await assert.rejects(handle('/v1/delivery/clip','POST',{...body,sharingConsent:false},'owner'),e=>e.status===403);
- const result=await handle('/v1/delivery/clip','POST',body,'owner');assert.equal(result.data.expires,time+7*86400000);assert.match(result.data.format,/not video/);
+ const result=await handle('/v1/delivery/clip','POST',body,'owner');assert.equal(result.data.expires,time+7*86400000);assert.match(result.data.format,/manifest/);
  assert.equal((await handle('/v1/delivery/clip-link','POST',body,'owner')).data.expiresIn,900);
  await assert.rejects(handle('/v1/delivery/clip-link','POST',{...body,patient:'patient-b'},'owner'),e=>e.status===410);
  await handle('/v1/delivery/clip-delete','POST',body,'owner');assert.equal(storage.blobs.size,0);
  await assert.rejects(handle('/v1/delivery/clip','POST',body,'owner'),e=>e.status===410);
  await assert.rejects(handle('/v1/delivery/clip-link','POST',body,'owner'),e=>e.status===410);
  time+=7*86400000;await assert.rejects(handle('/v1/delivery/clip','POST',{...body,id:'old'},'owner'),e=>e.status===410);
+});
+
+test('presigned access never extends beyond capture-age deadline',async()=>{
+ const storage=memory();let time=100000,ttl=0;
+ storage.link=async(k,seconds)=>{ttl=seconds;return 'https://private.invalid/test';};
+ const handle=createDelivery({env,storage,now:()=>time});
+ const body={id:'deadline',patient:'patient-a',createdAt:time,zip:Buffer.from([0x50,0x4b,3,4]).toString('base64'),sharingConsent:true};
+ await handle('/v1/delivery/clip','POST',body,'owner');time+=7*86400000-5000;
+ assert.equal((await handle('/v1/delivery/clip-link','POST',body,'owner')).data.expiresIn,5);assert.equal(ttl,5);
+ time+=4500;await assert.rejects(handle('/v1/delivery/clip-link','POST',body,'owner'),e=>e.status===410);
 });
 test('delete during upload cannot resurrect a downloadable clip',async()=>{
  const storage=memory();const original=storage.blob;let handle;

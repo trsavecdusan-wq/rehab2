@@ -217,6 +217,11 @@ class AacAudioPlayer(
         }
     }
 
+    fun playReviewFile(file: File) {
+        beginSpeechRequest()
+        if (!playAudioFileIfAvailable(file)) notifySpeechError()
+    }
+
     fun stopCurrentSpeech() {
         nextSpeechRequestSerial()
         pendingTextToSpeak = null
@@ -336,9 +341,11 @@ class AacAudioPlayer(
         val serial = speechRequestSerial
         playbackPreparation.execute {
             if (released || serial != speechRequestSerial) return@execute
+            val preparationStarted = android.os.SystemClock.elapsedRealtime()
             val prepared = runCatching { SpeechPlaybackPreparation.prepare(context, audioFile) { !released && serial == speechRequestSerial } }
             mainHandler.post {
                 if (released || serial != speechRequestSerial) return@post
+                traceAudio("Speech preparation elapsedMs=${android.os.SystemClock.elapsedRealtime()-preparationStarted}; success=${prepared.isSuccess}")
                 if (prepared.isFailure) traceAudio("Speech leveling unavailable; original retained, level unverified")
                 if (!playPreparedAudioFile(prepared.getOrDefault(audioFile))) notifySpeechError()
             }

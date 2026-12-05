@@ -172,6 +172,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         }})
     }
     private fun stopCapture() = resources.stop {
+        EventVideo.cancel()
         val rec=recording;recording=null;runCatching { rec?.stop() }
         runCatching { cameraSession?.close() };cameraSession=null
         runCatching { cameraDevice?.close() };cameraDevice=null
@@ -200,6 +201,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                     if(gate!=speech){utterance.reset();speech=gate}
                     val n=recorder.read(buffer,0,buffer.size);check(n>0)
                     if(!valid(epoch))break
+                    EventVideo.audio(buffer,n,LiveTestSession.elapsedMs())
                     if(!audioGate.accepts(speech)){utterance.reset();continue}
                     val segment=utterance.add(buffer,n,LiveTestSession.elapsedMs()) ?: continue
                     val pcm=segment.pcm
@@ -270,6 +272,23 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             },main)
             }
         }catch(_:Exception){cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
+    }
+    fun eventVideo(owner:String,sessionId:String,done:(EventVideo.Result?)->Unit) {
+        main.post {
+            val c=app;val epoch=captureGeneration
+            fun permitted()=c!=null&&valid(epoch)&&owner==sessionPatient&&sessionId==LiveTestSession.sessionId&&camera&&
+                EventClips.prefs(c,owner).getBoolean("capture",false)&&EventClips.prefs(c,owner).getBoolean("video",false)&&
+                visible.get()?.let{allowed(it)&&unlocked(it)}==true
+            if(!permitted()||EventVideo.active){done(null);return@post}
+            runCatching { cameraSession?.close() };cameraSession=null
+            runCatching { cameraDevice?.close() };cameraDevice=null
+            runCatching { reader?.close() };reader=null
+            cameraThread?.quitSafely();cameraThread=null
+            EventVideo.start(c!!,::permitted){result->
+                done(result)
+                if(valid(epoch)&&camera&&visible.get()?.let{allowed(it)&&unlocked(it)}==true)startCamera(c,epoch)
+            }
+        }
     }
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
