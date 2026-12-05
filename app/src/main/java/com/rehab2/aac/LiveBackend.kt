@@ -33,7 +33,10 @@ object LiveBackend {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()); generateKey()
         }
     }
-    fun url(c: Context): String = runCatching { JSONObject(file(c).readText()).getString("url") }.getOrDefault("")
+    private fun configuration(c: Context): JSONObject = android.util.AtomicFile(file(c)).openRead().use {
+        JSONObject(it.readBytes().toString(Charsets.UTF_8))
+    }
+    fun url(c: Context): String = runCatching { configuration(c).getString("url") }.getOrDefault("")
     fun save(c: Context, url: String, token: String) {
         val uri = java.net.URI(url.trim().trimEnd('/'))
         require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/")) { "Vnesite korenski HTTPS-naslov strežnika." }
@@ -51,8 +54,9 @@ object LiveBackend {
         } catch (error: Exception) { atomic.failWrite(output); throw error }
     }
     fun deviceToken(c: Context): String {
-        check(file(c).isFile) { "Storitev ni nastavljena. Shranite HTTPS-naslov in ključ naprave." }
-        val json = JSONObject(file(c).readText())
+        val json = try { configuration(c) } catch (_: java.io.FileNotFoundException) {
+            throw IllegalStateException("Storitev ni nastavljena. Shranite HTTPS-naslov in ključ naprave.")
+        }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }

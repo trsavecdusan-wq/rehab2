@@ -31,7 +31,7 @@ class SpeechRepairActivity:AppCompatActivity(){
             }.distinctBy { it.second }
             AlertDialog.Builder(this).setItems(rows.map { "${it.first.labelSl}: ${it.second}" }.toTypedArray()){_,i->phrase.setText(rows[i].second)}.show()
         }
-        button("BOLI ME / KAJ TE BOLI") { phrase.setText(if(language.selectedItem=="uk")if(guide.isChecked)"Що в тебе болить?" else "Мені боляче." else if(guide.isChecked)"Kaj te boli?" else "Boli me.") }
+        button("BOLI ME / KAJ TE BOLI") { phrase.setText(if(language.selectedItem=="uk")if(guide.isChecked)"Що в тебе болить?" else "У мене болить." else if(guide.isChecked)"Kaj te boli?" else "Boli me.") }
         button("POSLUŠAJ IZBRANO BESEDILO") { if(guide.isChecked)player.speakGuideText(phrase.text.toString(),language.selectedItem.toString())else player.speakPatientText(phrase.text.toString(),language.selectedItem.toString());status.text="Predvajanje zahtevano; poslušanje in oceno potrdite sami." }
         button("PONOVNO IZDELAJ SAMO TA GENERIRANI POSNETEK") {
             if(!busy && phrase.text.isNotBlank()){

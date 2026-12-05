@@ -14,6 +14,7 @@ import java.util.zip.ZipOutputStream
 object EventClips {
     private val worker=Executors.newSingleThreadExecutor()
     private val ticking=java.util.concurrent.atomic.AtomicBoolean(false)
+    private val captureQueued=java.util.concurrent.atomic.AtomicInteger(0)
     private var latestCamera:Triple<String,String,JSONObject>?=null
     @Volatile var status="Testni izseki niso vključeni."
         private set
@@ -26,8 +27,10 @@ object EventClips {
     }
     @Synchronized fun forget(){latestCamera=null}
     fun capture(c:Context,owner:String,session:String,question:String,audio:JSONObject) {
+        if(!prefs(c,owner).getBoolean("capture",false))return
+        if(captureQueued.incrementAndGet()>2){captureQueued.decrementAndGet();status="Zapis izseka zaseden; nov izsek izpuščen.";return}
         val camera=synchronized(this){latestCamera?.takeIf { it.first==owner&&it.second==session&&kotlin.math.abs(it.third.optLong("endMs")-audio.optLong("startMs"))<=20000 }?.third}
-        worker.execute { runCatching {
+        worker.execute { try { runCatching {
             if(AacPatientImages.store(c).currentPatientId()!=owner||!prefs(c,owner).getBoolean("capture",false))return@runCatching
             maintain(c,owner)
             if(rows(c,owner).size>=20){status="Dosežena omejitev 20 izsekov. Najprej pregled/izbris.";return@runCatching}
@@ -47,7 +50,7 @@ object EventClips {
                 write(File(folder,"$id.json"),JSONObject().put("id",id).put("patient",owner).put("createdAt",System.currentTimeMillis()).put("state","local").put("question",question.take(500)).put("format",manifest.getString("format")))
                 status="Izsek shranjen zasebno za 7 dni; ni poslan."
             }finally{pending.delete()}
-        }.onFailure { status="Napaka lokalnega izseka; komunikator ostaja uporaben." } }
+        }.onFailure { status="Napaka lokalnega izseka; komunikator ostaja uporaben." } }finally{captureQueued.decrementAndGet()} }
     }
     fun share(c:Context,id:String){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{
         check(prefs(c,owner).getBoolean("share",false)){"Deljenje ni dovoljeno."}
@@ -66,6 +69,7 @@ object EventClips {
         if(row.optBoolean("attempted")){row.put("state","delete_pending");write(File(dir(c,owner),"$id.json"),row)}else File(dir(c,owner),"$id.json").delete()
     }
     private fun maintain(c:Context,owner:String){
+        var uploads=0
         for(row in rows(c,owner)){
             val id=row.getString("id");val file=File(dir(c,owner),"$id.json")
             if(System.currentTimeMillis()-row.getLong("createdAt")>=7*86400000L&&row.optString("state")!="delete_pending"){revoke(c,owner,row);if(!file.exists())continue}
@@ -75,6 +79,8 @@ object EventClips {
             if(row.optString("state")!="waiting"||row.optLong("retryAt")>System.currentTimeMillis())continue
             if(AacPatientImages.store(c).currentPatientId()!=owner)continue
             if(!prefs(c,owner).getBoolean("share",false)){row.put("state","local");write(file,row);continue}
+            if(uploads>=1)continue
+            uploads++
             try {
                 val capability=LiveBackend.request(c,"/v1/delivery/status",track=false);check(capability.optBoolean("privateStorage")){"storitev ni nastavljena"}
                 val bytes=File(dir(c,owner),"$id.zip").readBytes();check(bytes.size<=2_000_000)

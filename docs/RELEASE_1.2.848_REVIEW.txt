@@ -76,10 +76,11 @@ Actually listened recordings in this development run: NONE. No claim that accent
 of Boli me. or Kaj te boli? have been corrected by listening. No real email sent.
 
 Known incomplete work / external validation
-- White fringes in the private hungry.png persist in generated cleanup candidates;
-  those candidates are NOT activated. Public alpha assets and private profile images
-  are different sources. The physical tablet's affected food subicons are not available
-  for a definitive profile-by-profile check. Food cleanup is NOT marked complete.
+- After explicit user approval, the reviewed hungry source receives an alpha-only
+  display mask, restricted to its exact SHA-256. Original bytes stay intact. The
+  full-resolution private import copy changed 38921 alpha values, zero RGB values
+  and zero opaque pixels; dark/light composites were visually reviewed. Opaque
+  white rice/plate are protected. Other food subicons/profile photos remain unverified.
 - Camera/physical tablet, true audio-video synchronization, real mail delivery, private
   storage credentials and deployed endpoints are unverified. No continuous video added.
 - Seven-day expiry is enforced by local maintenance and link checks; S3 lifecycle is

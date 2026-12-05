@@ -18,6 +18,8 @@ object LiveReporting {
     private val bootId = UUID.randomUUID().toString()
     private var initialized = false
     private val flushing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val queuedEvents = java.util.concurrent.atomic.AtomicInteger(0)
+    private val omittedEvents = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile var status = "Poročanje je izključeno."
         private set
     fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
@@ -71,17 +73,19 @@ object LiveReporting {
     fun record(patient: String, session: String, event: LiveTestSession.Event) {
         val c = context ?: return
         if (event.kind !in setOf("question_recognized", "question_ended", "question_candidates", "question_missing_concept", "question_review_needed", "tap", "ai_visible", "review_confirmed", "review_unknown", "review_proposal", "capture_error", "network_error")) return
-        worker.execute { runCatching {
+        if(queuedEvents.incrementAndGet()>500){queuedEvents.decrementAndGet();omittedEvents.incrementAndGet();return}
+        worker.execute { try { runCatching {
             if (owner(c) != patient || !prefs(c).getBoolean("events", false)) return@runCatching
             val file = File(dir(c, patient), "pending-events.json")
             val previous = if (file.exists()) read(file) else null
             val json = previous?.takeUnless { File(dir(c, patient), "mail-${it.optString("id")}.json").exists() }
                 ?: JSONObject().put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
             val rows = json.getJSONArray("events")
+            json.put("omitted",json.optInt("omitted")+omittedEvents.getAndSet(0))
             if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
             rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)))
             save(file, json)
-        }.onFailure { status = "Napaka shranjevanja novih dogodkov." } }
+        }.onFailure { status = "Napaka shranjevanja novih dogodkov." } }finally{queuedEvents.decrementAndGet()} }
     }
     private fun flushAndSend(c: Context) {
         // Expire private text even for profiles that have not been opened again.
@@ -103,6 +107,7 @@ object LiveReporting {
                 if (put(c, patient, json.getString("id"), "events", header(c, patient) + body)) events.delete()
             }
         }
+        var networkAttempts=0
         folder.listFiles().orEmpty().filter { it.name.startsWith("mail-") && it.extension == "json" }.sortedBy { it.lastModified() }.forEach { file ->
             if (owner(c) != patient) return
             val row = read(file); val age = System.currentTimeMillis() - row.getLong("createdAt")
@@ -115,6 +120,8 @@ object LiveReporting {
             // Provider's idempotency window is 24h. Never auto-resend an uncertain old request.
             if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = "Rok ponavljanja je potekel; dostava ni potrjena."; return@forEach }
             if (row.optLong("nextAt") > System.currentTimeMillis()) return@forEach
+            if(networkAttempts>=1)return@forEach
+            networkAttempts++ // Bound one worker pass, including during a slow network outage.
             try {
                 val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
                 check(capability.optBoolean("mail")) { "storitev ni nastavljena" }

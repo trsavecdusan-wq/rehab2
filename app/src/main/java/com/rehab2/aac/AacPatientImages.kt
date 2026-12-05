@@ -25,7 +25,7 @@ object AacPatientImages {
         val store = store(context)
         val patientId = store.currentPatientId()
         val file = AacContactImageAliases.candidates(itemId, includeAliases).firstNotNullOfOrNull { candidateId ->
-            store.resolve(patientId, candidateId)?.let(::preview)
+            store.resolve(patientId, candidateId)?.let { preview(it,candidateId) }
         }
         if (store.currentPatientId() == patientId) file else null
     } catch (_: Exception) {
@@ -126,25 +126,45 @@ object AacPatientImages {
     }
 
     // Display copies keep full-resolution originals immutable and bound bitmap memory on older tablets.
-    private fun decodePreview(file: File): Bitmap? {
+    private fun decodePreview(file: File, cleanFood: Boolean = false): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
-        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        val decoded=BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?:return null
+        if(!cleanFood)return decoded
+        val result=decoded.copy(Bitmap.Config.ARGB_8888,true)?:return decoded
+        val width=result.width;val height=result.height;val pixels=IntArray(width*height)
+        result.getPixels(pixels,0,width,0,0,width,height)
+        val original=pixels.copyOf()
+        for(y in 0 until height)for(x in 0 until width){
+            val i=y*width+x;val alpha=original[i] ushr 24
+            if(alpha>=240)continue // Opaque white plate/rice/metal are explicitly protected.
+            var supported=false
+            if(alpha>=8)for(dy in -1..1)for(dx in -1..1){
+                val px=x+dx;val py=y+dy
+                if(px in 0 until width&&py in 0 until height&&(original[py*width+px] ushr 24)>=240)supported=true
+            }
+            if(!supported)pixels[i]=original[i] and 0x00ffffff
+        }
+        result.setPixels(pixels,0,width,0,0,width,height);decoded.recycle();return result
     }
 
-    private fun preview(original: File): File? {
+    private fun preview(original: File, itemId: String): File? {
         val dir = File(original.parentFile!!.parentFile, "previews")
         if (!dir.isDirectory && !dir.mkdirs()) return null
-        val target = File(dir, original.nameWithoutExtension + ".png")
+        // Explicitly authorized alpha-only repair of this one reviewed V4 source.
+        // Other/private photographs and all original bytes remain untouched.
+        val cleanFood=itemId=="hungry" && java.security.MessageDigest.getInstance("SHA-256").digest(original.readBytes()).joinToString(""){"%02x".format(it)}==
+            "6660fc344a07f672814a356ef9163ea2c21a2a2eaf69b939dcd864601b568c2a"
+        val target = File(dir, (if(cleanFood)"848-food-" else "")+original.nameWithoutExtension + ".png")
         if (target.isFile && target.length() > 0) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(target.absolutePath, bounds)
             if (bounds.outWidth > 0 && bounds.outHeight > 0) return target
         }
-        val bitmap = decodePreview(original) ?: return null
+        val bitmap = decodePreview(original,cleanFood) ?: return null
         var oriented = bitmap
         val pending = File.createTempFile("preview-", ".tmp", dir)
         try {
