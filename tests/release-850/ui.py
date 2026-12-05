@@ -30,8 +30,12 @@ def tap(tree,label):
 speech_checks=0
 def speech_tap(tree,label,expected_calls):
  global speech_checks
- speech_checks+=1;adb('logcat','-c');tap(tree,label)
- log=adb('logcat','-d','-s','AacAudioPlayer:D','*:S')
+ speech_checks+=1
+ marker=f'UI850_BEFORE_TAP_{speech_checks}'
+ shell('log -t Ui850 '+marker);tap(tree,label)
+ log=adb('logcat','-d','-s','Ui850:I','AacAudioPlayer:D','*:S')
+ assert marker in log,'Missing log boundary'
+ log=log.split(marker,1)[1]
  (out/f'speech-request-{speech_checks}.txt').write_text(log)
  assert log.count('speakText called text=')==expected_calls,(label,expected_calls,log)
 def seek(label):
