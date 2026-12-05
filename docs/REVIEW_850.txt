@@ -1,0 +1,104 @@
+NovaRehab 1.2.850 / 11038 — pregled in odprte zahteve
+Osnova: v1.2.848, f732e2d1ca0ba6dc3bfe43c8dadaa737e354b856.
+Veja: codex/v1.2.850-completion. Main, stare oznake in izdaje ostanejo nespremenjene.
+To je zapis priprave; uspeh gradnje ni potrditev vseh spodnjih zahtev.
+
+1. Osnova in predlogi
+Prebrana dokumentacija 848 in usklajen pregled 48 predlogov. Poznejše navodilo
+o pravem videu nadomesti prejšnjo omejitev na WAV/JPEG. Ostajajo razpored V4,
+NE na DOM z govorom in tih povratek natanko eno raven v podmenijih. Ni nove
+razporeditve prve strani ali samodejnega uveljavljanja starih predlogov.
+
+2. Uporabniški vmesnik
+Pripravljeno ločeno preverjanje podpisanega APK na API 30 z dejanskimi dotiki,
+XML in slikami zaslona; preverja nadgradnjo, mrežo, razporede in pot prek PIN-ov.
+Odpravljena dodatna napaka: periodično osveževanje je skrivalo tudi stalni gumb
+USTAVI v nastavitvah spremljanja. Skrit ostane samo stari prekrivni gumb v
+komunikatorju. Rezultati posameznih zagonov so v dokazilih GitHub Actions.
+
+3. Govor
+Normalizacija 848 ostane enaka: aktivni RMS -16 dBFS, največ +18 dB, vzorčni vrh
+-1 dBFS, 5 ms lookahead in 80 ms release. Ni novega fiksnega ojačenja. Original
+se ne spreminja; začasni WAV je vezan na SHA256 izvornega zvoka. Generirani,
+shranjeni in sintetizirani TTS gredo skozi isto pripravo; predvajanje ne spreminja
+hitrosti še drugič. Diagnostika zabeleži čas priprave, ne akustične latence.
+Dodano: ciljno generiranje -> preverjen, trajen osnutek pri istem UUID -> poslušanje
+predogleda -> izrecna potrditev -> zamenjava samo izbranega generiranega ključa.
+Prejšnji posnetek ostane v .previous; ločen gumb omogoča povrnitev. Osebnih
+posnetkov in celotnega predpomnilnika ne briše. Neuspešna priprava ohrani original.
+Ključ upošteva besedilo, jezik, glas, hitrost, model, navodila in format iz 848.
+Stari posnetki z neznanimi nastavitvami ostanejo offline rezerva, ne potrjeno skladni.
+Dejansko poslušani SL/UK posnetki v tej nalogi: NOBEN. Boli me./Kaj te boli?:
+NEPREVERJENO. V dostopnih virih je le 0,25 s testni WAV, ne reprezentativni govor.
+Ni meritev reprezentativnega dejanskega govora ali potrditve zaznavne glasnosti,
+naglasov, realne hitrosti in radio/TTS razmerja na Lanini napravi.
+
+4. Slike in zasebni prenos
+Pregledanih 58 različnih javnih slik za 69 prehranskih ID-jev v štirih kontaktnih
+listih. Vogali prosojni; bele sklede, krožniki, riž in drugi beli predmeti ostanejo.
+Drugih motivov ni bilo potrebno avtomatsko maskirati. To ne pregleda nedostopnih
+osebnih zamenjav na tablici. Maska HRANA 848 ostaja omejena na znani SHA256.
+Paket HRANA/POGLEJ/PRIDI SEM in pregled 48 predlogov sta naložena na osebno,
+nejavno stran z neposrednima priponkama, brez javne GitHub objave osebnih slik:
+https://chatgpt.com/space/page_10641ce872948191879e2bf7f4bb02c7
+ZIP 3938975 bajtov, SHA256 d00dc4593da32eccf0de3adb48ee33b2111cf6f1b98fa3cdf94c51e5f0d278ad.
+Na tablici isti račun -> prenos ZIP -> nastavitve/PIN -> napredni način ->
+PREIZKUS, NOVA MREŽA IN GOVOR -> OSEBNE SLIKE IN FOTOGRAFIJE -> UVOZI OSEBNE
+IKONE IZ ZIP-a -> IZBERI ZIP Z OSEBNIMI IKONAMI -> pregled -> ZAMENJAJ — POTRJUJEM
+samo za izbrane vrstice -> UVOZI POTRJENE POVEZAVE. Pravilen pacient pred uvozom!
+PRIDI SEM je splošni simbol leve roke, ne nova osebna upodobitev Lane. Osebne
+vezave imajo prednost. Prenos/uvoz na fizični tablici in njene vezave niso preverjeni.
+Anatomsko nejasnih podrobnosti nismo na slepo zrcalili; ohranjene omejitve pregleda 848.
+
+5. Backend in e-pošta
+Koda in načrt pripravljena v RENDER_850_DEPLOYMENT.txt. Aktivni Render NI nadgrajen.
+S3 potrdila preprečujejo dvojnike čez ponovni zagon; odvisnost ni odstranjena.
+Dodano ponovno preverjanje profila/dovoljenja tik pred pošiljanjem. Že oddane
+zahteve ni mogoče zanesljivo priklicati; preklic ni obljuba izbrisa prejemnikove pošte.
+Potrebni: pregled računa/regije/stroškov, odobritev konkretne namestitve, preverjen
+pošiljatelj, zasebna shramba, potrjen testni prejemnik in dejanski pregled nabiralnika.
+Simulirani backend testi niso test dostave. Skrivnosti niso v kodi ali izdaji.
+
+6. Pravi video in hramba
+Ločena privolitev: največ 8 sekund H264 MP4, 640x480, 15 fps, cilj 500 kbps,
+omejitev snemalnika 800 kB; preverjena izhodna datoteka največ 900 kB. Največ
+en začetek/minuto, 20 izsekov po največ 2 MB, 40 MB/profil. Ni neprekinjenega arhiva.
+Video se začne PO prepoznavi vprašanja; zgodnji odziv lahko manjka. Zvok je ločen
+WAV iz istega mikrofona/časovnice; manifest vsebuje čase zvoka/videa in dotike.
+Slikovno opazovanje med videom miruje. Ozadje, zaklep, ustavitev ali preklic
+zajem prekinejo. Zajem in ročno deljenje sta ločeni dovoljenji. GitHub ne prejme
+osebnih posnetkov; testna dokazila vsebujejo samo emulirano kamero/testne profile.
+Strežniške povezave veljajo največ min(15 minut, preostanek 7 dni od zajema).
+Čiščenje napiše trajno oznako izbrisa, izbriše objekt in preveri odsotnost; napake
+ostanejo ponovljive. Zahtevana zasebna shramba brez vključene zgodovine različic.
+Čiščenje še NI nameščeno. Lifecycle sam ni jamstvo izbrisa 7 dni po zajemu.
+Izključena naprava lokalno čisti ob naslednjem zagonu; ni obljube točnega fizičnega
+izbrisa med izpadom. Skupni preizkus na fizični kameri/komunikatorju ostaja odprt.
+
+7. Predlogi AI
+Ohranjeni vir, razlog, cilj v hierarhiji, pregled dvojnikov, potrditev skrbnika,
+druga stran za nove glavne ikone in obnovitev. Kamera ni dokaz razumevanja,
+čustev ali soglasja. Test asinhronega mostu uporablja SINTETIČNI prepis; celotna
+pot od dejanskega SL/UK zvoka in Laninega dotika prek aktivnega strežnika do
+potrjenega dodatka in obnove ostaja NEPREVERJENA.
+
+8. Nadgradnja in preizkus na napravi
+Testni popis zajema vse datoteke files/no_backup/shared_prefs in zunanje app files,
+razen začasnega cache. Dva sintetična profila, UUID in originali osebnih vezav;
+pred namestitvijo, takoj po podpisani nadgradnji in po ponovnem zagonu.
+To ni pregled vseh dejanskih Laninih podatkov. Fizična tablica ni bila dostopna.
+
+Kratek fizični preizkus (ničesar ne ponastavljajte)
+1. Pred OTA zabeležite UUID, osebne slike POGLEJ/PRIDI SEM, tri prejemnike in
+   povezavo. Po nadgradnji/restartu primerjajte; za offline preizkus izključite Wi-Fi.
+2. V SL in UK: 25 ikon, TOALETA/SESTRA/BOLI ME/POČUTJE, NE nazaj po dejanski
+   poti, NE doma, NE RAZUMEM enkrat, kratek datum; zaporedni dotiki brez blokade.
+3. Ista lega enega drsnika: radio sam -> kratka/dolga fraza -> radio obnovljen.
+   Ponovite s prekinjenim govorom in napako. Poslušajte Boli me./Kaj te boli? ter
+   stare/novo pripravljene posnetke; zabeležite razlike, ne zvišujte sistemske glasnosti.
+4. Ciljno obnovite eno generirano frazo: predogled, ponovni zagon, potrditev in
+   povrnitev. Osebni posnetki morajo ostati nespremenjeni.
+5. Samo s privolitvijo prisotnih vključite mikrofon/kamero/izseke/video, brez deljenja;
+   ročni 8 s preizkus, običajni dotiki, USTAVI in zaklep. Preverite časovno povezavo.
+6. Šele po odobreni namestitvi backenda: ena testna pošta potrjenemu prejemniku,
+   dejanski nabiralnik, ponovitev istega ID po restartu brez dvojnika, preklic in izbris.

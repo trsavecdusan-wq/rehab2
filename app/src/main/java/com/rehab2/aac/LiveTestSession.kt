@@ -60,11 +60,13 @@ object LiveTestSession {
     }
     fun attach(activity: Activity) {
         validate(activity)
+        // Only communicator screens replace the old stop overlay with a passive badge.
+        // The caregiver screen must keep its fixed stop button and listener.
+        if (activity.javaClass.simpleName !in setOf("MainActivity", "AacCommunicatorActivity")) return
         activity.findViewById<Button>(R.id.btnLiveTestStop)?.apply {
             visibility = View.GONE
             setOnClickListener(null)
         }
-        if (activity.javaClass.simpleName !in setOf("MainActivity", "AacCommunicatorActivity")) return
         val content = activity.findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
         val badge = content.findViewWithTag<android.widget.TextView>("monitoring_state_848")
             ?: android.widget.TextView(activity).apply {

@@ -1,5 +1,5 @@
 """Actual signed APK, synthetic profiles only. Never connects to the live backend."""
-import subprocess as sp,time,re,json,hashlib,xml.etree.ElementTree as ET
+import subprocess as sp,time,re,json,hashlib,zipfile,xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path('build/ui850/evidence');out.mkdir(parents=True,exist_ok=True)
 pkg='com.rehab2';data='/data/user/0/'+pkg
@@ -7,11 +7,15 @@ checks=[]
 def adb(*args,check=True):
  return sp.run(['adb',*args],capture_output=True,check=check,timeout=90).stdout.decode(errors='replace')
 def shell(s):return adb('shell',s)
+def hierarchy():
+ remote='/sdcard/Android/data/com.novarehab.ui850/files/tree.xml'
+ adb('shell','rm','-f',remote)
+ result=adb('shell','am','instrument','-w','com.novarehab.ui850/.DumpInstrumentation')
+ raw=adb('shell','cat',remote)
+ return ET.fromstring(raw),raw
 def save(name):
  for _ in range(3):
-  adb('shell','uiautomator','dump','/sdcard/ui850.xml',check=False)
-  raw=adb('shell','cat','/sdcard/ui850.xml',check=False)
-  try:tree=ET.fromstring(raw);break
+  try:tree,raw=hierarchy();break
   except ET.ParseError:time.sleep(2)
  else:raise AssertionError('No UI hierarchy: '+name)
  (out/(name+'.xml')).write_text(raw)
@@ -23,15 +27,38 @@ def tap(tree,label):
  n=node(tree,label);assert n is not None,('Missing',label)
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(2)
+def seek(label):
+ for i in range(18):
+  t=save('scroll-current')
+  if node(t,label) is not None:return t
+  shell('input swipe 2200 1250 2200 550 350');time.sleep(.4)
+ raise AssertionError('Cannot scroll to '+label)
+def enter(text):adb('shell','input','text',text)
+def settings(tree):
+ n=node(tree,'com.rehab2:id/txtStatusSpeed');assert n is not None
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(2)
+ enter('0416');tap(save('admin-pin'),'android:id/button1')
+ t=seek('com.rehab2:id/btnSettingsModeAdvanced');tap(t,'com.rehab2:id/btnSettingsModeAdvanced')
+ enter('1604');tap(save('advanced-pin'),'android:id/button1')
+ tap(seek('com.rehab2:id/btnLiveTestSettings'),'com.rehab2:id/btnLiveTestSettings')
+ tap(seek('MIKROFON, KAMERA IN INDIVIDUALNI PROFIL'),'MIKROFON, KAMERA IN INDIVIDUALNI PROFIL')
+ return save('monitoring-settings')
+def slots(tree,mapping):
+ for label,pos in mapping.items():
+  n=node(tree,label);assert n is not None,label
+  a=list(map(int,re.findall(r'\d+',n.get('bounds'))));cx=(a[0]+a[2])/2;cy=(a[1]+a[3])/2
+  nearest=min(range(25),key=lambda i:(cx-(coords[i][0]+coords[i][2])/2)**2+(cy-(coords[i][1]+coords[i][3])/2)**2)
+  assert nearest+1==pos,(label,nearest+1,pos)
 def restart():
  adb('shell','am','force-stop',pkg);adb('shell','am','start','-n',pkg+'/.MainActivity');time.sleep(7)
  # Fresh synthetic emulator only: handle the app's one-time location permission dialog.
- for _ in range(3):
-  adb('shell','uiautomator','dump','/sdcard/ui850.xml',check=False)
-  raw=adb('shell','cat','/sdcard/ui850.xml',check=False)
-  t=ET.fromstring(raw)
-  if node(t,'com.android.permissioncontroller:id/permission_deny_button') is None:break
-  tap(t,'com.android.permissioncontroller:id/permission_deny_button')
+ for _ in range(5):
+  t,_=hierarchy()
+  if node(t,'com.android.permissioncontroller:id/permission_deny_button') is not None:
+   tap(t,'com.android.permissioncontroller:id/permission_deny_button')
+  elif node(t,'POZNEJE') is not None:tap(t,'POZNEJE')
+  else:break
 def inventory():
  # Hash all application files, prefs, no-backup and external app data; omit only transient cache.
  text=shell(f'find {data}/files {data}/no_backup {data}/shared_prefs /sdcard/Android/data/{pkg}/files -type f -exec sha256sum {{}} \\; 2>/dev/null')
@@ -40,6 +67,7 @@ def push_text(remote,text):
  temp=out/'fixture.txt';temp.write_text(text);adb('push',str(temp),'/data/local/tmp/ui850-fixture');shell(f'cp /data/local/tmp/ui850-fixture {remote}');temp.unlink()
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk')
+ adb('install','-r','build/ui850/inspector/inspector.apk')
  adb('shell','settings','put','global','window_animation_scale','0')
  adb('shell','input','keyevent','KEYCODE_WAKEUP');adb('shell','wm','dismiss-keyguard')
  restart();save('00-baseline')
@@ -57,6 +85,8 @@ try:
  # Preserve app ownership/SELinux for deliberately seeded synthetic fixture files.
  uid=shell(f'stat -c %u {root}/active.properties').strip();assert uid.isdigit() and int(uid)>=10000,uid
  shell(f'chown -R {uid}:{uid} {root}; chmod -R u+rwX {root}; restorecon -RF {root}')
+ context=re.search(r'u:object_r:app_data_file:s0:[^\s]+',shell(f'ls -Z {root}/active.properties')).group(0)
+ shell(f'chcon -R {context} {root}')
  (out/'fixture-diagnostics.txt').write_text(shell(f'ls -lZ {root}/{owner}; cat {root}/{owner}/grid-v4.properties; cat {root}/active.properties'))
  restart();save('01-v4-baseline');adb('shell','am','force-stop',pkg)
  before=inventory();assert before
@@ -82,15 +112,58 @@ try:
  tap(tree,'TOALETA');tree=save('03-toilet')
  for label in ['SESTRA','LULAT','BLATO','MOKRA','MENJAVA','UMAZANA']:assert node(tree,label) is not None,label
  assert node(tree,'OBOJE') is None
+ slots(tree,{'SESTRA':8,'LULAT':17,'BLATO':19,'MOKRA':21,'MENJAVA':23,'UMAZANA':25})
  tap(tree,'SESTRA');tree=save('04-nurse');assert node(tree,'LULAT') is None
+ slots(tree,{'UMIVANJE':12,'TUŠ':14,'OBLAČENJE':22,'KRI':24})
  tap(tree,'NE');tree=save('05-back-one');assert node(tree,'LULAT') is not None
  tap(tree,'NE');tree=save('06-home');assert node(tree,'POGLEJ') is not None
  checks.append('TOALETA -> SESTRA -> NE -> TOALETA -> NE -> DOM; OBOJE absent on toilet')
  tap(tree,'BOLI ME');tree=save('07-pain')
  for label in ['GLAVA','LEVA ROKA','PRSI','DESNA ROKA','HRBET','LEVA NOGA','TREBUH','DESNA NOGA']:assert node(tree,label) is not None,label
+ slots(tree,{'GLAVA':8,'LEVA ROKA':12,'PRSI':13,'DESNA ROKA':14,'HRBET':18,'LEVA NOGA':22,'TREBUH':23,'DESNA NOGA':24})
  tap(tree,'LEVA ROKA');tree=save('08-left-arm');tap(tree,'NE');tree=save('09-back-pain');assert node(tree,'TREBUH') is not None
  tap(tree,'NE');tree=save('10-home');tap(tree,'NE RAZUMEM');tree=save('11-dont-understand');assert node(tree,'POGLEJ') is not None
  checks.append('Pain limb nesting returns one level; NE RAZUMEM stays on home')
+ tap(tree,'POČUTJE');tree=save('12-feeling')
+ slots(tree,{'DOBRO':6,'SLABO':11,'JEZNA':12,'UTRUJENA':15,'MRZLO':21,'VROČE':22})
+ tap(tree,'UTRUJENA');tree=save('13-tired');assert node(tree,'SPATI') is not None
+ tap(tree,'NE');tree=save('14-feeling');tap(tree,'NE');tree=save('15-home')
+ checks.append('TOALETA/SESTRA/BOLI ME/POČUTJE exact requested slots; SPATI under UTRUJENA')
+ tap(tree,'com.rehab2:id/txtStatusDate');tree=save('16-date-short-tap');assert node(tree,'POGLEJ') is not None
+ checks.append('Short date tap remains responsive (acoustic output not verified)')
+ tree=settings(tree)
+ assert node(tree,'com.rehab2:id/btnLiveTestStop') is not None,'Fixed monitoring stop button disappeared'
+ checks.append('Actual caregiver PIN -> advanced PIN -> live tools -> monitoring; fixed stop visible')
+ # Synthetic emulator camera/microphone only; never grant or capture a host webcam.
+ shell(f'pm grant {pkg} android.permission.CAMERA');shell(f'pm grant {pkg} android.permission.RECORD_AUDIO')
+ for label in ['MIKROFON OB ZAGONU','KAMERA OB ZAGONU']:
+  tap(seek(label),label);tap(save('capture-consent'),'android:id/button1')
+ tap(seek('ZAČNI / PONOVNO POVEŽI SPREMLJANJE'),'ZAČNI / PONOVNO POVEŽI SPREMLJANJE')
+ tap(save('session-consent'),'android:id/button1')
+ for label in ['SHRANI KRATKE IZSEKE OB DOGODKU','DOVOLI DEJANSKI VIDEO OB DOGODKU']:
+  tap(seek(label),label);tap(save('clip-consent'),'android:id/button1')
+ tap(seek('LOKALNI PREIZKUS VIDEA • 8 SEKUND'),'LOKALNI PREIZKUS VIDEA • 8 SEKUND')
+ tap(save('manual-video-consent'),'android:id/button1');time.sleep(12)
+ tree=save('17-video-complete')
+ clips=f'{data}/no_backup/live-patients/{owner}/event-clips'
+ adb('pull',clips,str(out/'synthetic-clips'))
+ bundles=list((out/'synthetic-clips').glob('*.zip'));assert bundles,'No clip bundle'
+ manifest=None
+ for bundle in bundles:
+  with zipfile.ZipFile(bundle) as z:
+   m=json.loads(z.read('manifest.json'))
+   if any(n.endswith('.mp4') for n in z.namelist()):
+    manifest=m;z.extractall(out/'synthetic-video');break
+ assert manifest is not None,'Only WAV/JPEG; real video missing'
+ mp4=next((out/'synthetic-video').glob('*.mp4'))
+ probe=json.loads(sp.check_output(['ffprobe','-v','error','-show_format','-show_streams','-of','json',str(mp4)]))
+ (out/'video-probe.json').write_text(json.dumps(probe,indent=2))
+ stream=next(s for s in probe['streams'] if s['codec_type']=='video')
+ assert stream['codec_name']=='h264' and int(stream['nb_frames'])>=50
+ assert 4<float(probe['format']['duration'])<=9 and mp4.stat().st_size<=900000
+ assert any(p.stat().st_size>44 for p in (out/'synthetic-video').glob('*.wav')),'No paired audio'
+ tap(tree,'com.rehab2:id/btnLiveTestStop');time.sleep(2)
+ checks.append('Opt-in real H264 event video encoded on emulated camera, bounded duration/size, paired WAV; fixed stop clicked')
  (out/'result.json').write_text(json.dumps({'checks':checks,'limitations':['synthetic profiles/camera; no physical tablet','no acoustic listening or real email delivery']},indent=2))
  print('PASS',json.dumps(checks))
 finally:
