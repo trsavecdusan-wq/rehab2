@@ -1,7 +1,33 @@
 NovaRehab 1.2.850 / 11038 — pregled in odprte zahteve
 Osnova: v1.2.848, f732e2d1ca0ba6dc3bfe43c8dadaa737e354b856.
 Veja: codex/v1.2.850-completion. Main, stare oznake in izdaje ostanejo nespremenjene.
-To je zapis priprave; uspeh gradnje ni potrditev vseh spodnjih zahtev.
+Koda in spodaj navedeni emulatorni testi so preverjeni; celotno naročilo zaradi
+odprtih preizkusov naprave/storitev še ni zaključeno.
+
+Končni preizkus 2026-12-05
+Podpisana gradnja: https://github.com/trsavecdusan-wq/rehab2/actions/runs/47575362312
+Emulator API 30: https://github.com/trsavecdusan-wq/rehab2/actions/runs/47575362347
+Oba uspešna. Testni commit bd97dbc0f7f505e18f6d27e78325e11e459fa86e; kandidat
+70f0b46eafffb3c3df6488306114f82b14f2544e iz gradnje 47575146368. Vse produkcijske
+datoteke, odvisnosti in podpisni workflow so enaki; dokaz candidate-source.json.
+Podpis SHA256 b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b
+je enak 848. Uspela tudi lokalna offline gradnja debug z že shranjenimi odvisnostmi.
+Emulator: 1038 datotek nespremenjenih takoj po nadgradnji; po zagonu se spremenita
+samo Androidov profilinstaller marker in audio_diagnostics.xml. UUID, oba testna
+profila, vezani izvirniki POGLEJ/PRIDI SEM, povezava s šifriranim testnim ključem
+in trije prednastavljeni testni prejemniki ostanejo enaki. Prejemniki so bili
+vneseni kot testna datoteka, povezava pa prek dejanskega uporabniškega vmesnika.
+Potrjeno: 25 mest SL/UK, odsoten panel, TOALETA/SESTRA/BOLI ME/POČUTJE, SPATI20,
+brez podvojenega temperaturnega para, NE nazaj po eni ravni, NE doma, NE RAZUMEM,
+kratek dotik datuma, pot prek treh obstoječih PIN preverjanj in stalni USTAVI.
+Dnevnik potrdi nič govornih zahtev za podmeni NE in po eno za NE doma,
+NE RAZUMEM in datum. Emulator nima nastavljenega dejanskega govornega vira:
+to NI preizkus izgovorjave, offline predvajanja realnega govora ali glasnosti.
+Video emulirane kamere: H264, 640x480, 120 sličic, 7,974756 s, 171673 bajtov,
+približno 15,05 fps, ločen WAV in skupna časovnica. Pregledani tudi sličici pri
+1 in 6 s. USTAVI med drugim zahtevanim zajemom zapre kamero; drugi MP4 ni ohranjen.
+Zapuščena začasna datoteka po simuliranem padcu procesa se ob zagonu odstrani.
+Dokazila vsebujejo samo sintetične profile in emulirano kamero; hranijo se 7 dni.
 
 1. Osnova in predlogi
 Prebrana dokumentacija 848 in usklajen pregled 48 predlogov. Poznejše navodilo
