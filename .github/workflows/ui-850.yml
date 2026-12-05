@@ -24,14 +24,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p build/ui850/baseline build/ui850/candidate
+          mkdir -p build/ui850/baseline build/ui850/candidate build/ui850/evidence
           gh release download v1.2.848 --pattern rehab-release.apk --dir build/ui850/baseline
           for attempt in $(seq 1 100); do
-            run=$(gh run list --workflow android.yml --commit "$GITHUB_SHA" --json databaseId,status,conclusion --jq '.[] | select(.status=="completed" and .conclusion=="success") | .databaseId' | head -1)
-            if [ -n "$run" ]; then
-              gh run download "$run" --name rehab2-main-release-apk --dir build/ui850/candidate
-              break
-            fi
+            while read -r run sha; do
+              [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || continue
+              git fetch --no-tags origin "$sha" --depth=1 >/dev/null 2>&1
+              # Reuse only when EVERY production file, dependency and signing workflow
+              # matches. Differences may be tests, documentation and their workflow only.
+              if git diff --quiet "$sha" "$GITHUB_SHA" -- . ':!tests' ':!docs' ':!.github/workflows/ui-850.yml' ':!.gitignore'; then
+                gh run download "$run" --name rehab2-main-release-apk --dir build/ui850/candidate
+                printf '{"candidateRun":"%s","candidateCommit":"%s","testCommit":"%s","productionTreeEqual":true}\n' "$run" "$sha" "$GITHUB_SHA" > build/ui850/evidence/candidate-source.json
+                break
+              fi
+            done < <(gh run list --workflow android.yml --branch codex/v1.2.850-completion --limit 15 --json databaseId,headSha,status,conclusion --jq '.[] | select(.status=="completed" and .conclusion=="success") | "\(.databaseId) \(.headSha)"')
+            if [ -s build/ui850/candidate/rehab-release.apk ]; then break; fi
             sleep 10
           done
           test -s build/ui850/candidate/rehab-release.apk

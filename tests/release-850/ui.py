@@ -34,13 +34,18 @@ def seek(label):
   shell('input swipe 2200 1250 2200 550 350');time.sleep(.4)
  raise AssertionError('Cannot scroll to '+label)
 def enter(text):adb('shell','input','text',text)
+def pin(value):
+ t=save('pin-entry');n=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText')
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+ shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter(value)
+ tap(save('pin-filled'),'android:id/button1')
 def settings(tree):
  n=node(tree,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(2)
- enter('0416');tap(save('admin-pin'),'android:id/button1')
+ pin('0416')
  t=seek('com.rehab2:id/btnSettingsModeAdvanced');tap(t,'com.rehab2:id/btnSettingsModeAdvanced')
- enter('1604');tap(save('advanced-pin'),'android:id/button1')
+ pin('1604')
  tap(seek('com.rehab2:id/btnLiveTestSettings'),'com.rehab2:id/btnLiveTestSettings')
  tap(seek('MIKROFON, KAMERA IN INDIVIDUALNI PROFIL'),'MIKROFON, KAMERA IN INDIVIDUALNI PROFIL')
  return save('monitoring-settings')
@@ -139,6 +144,14 @@ try:
  tap(tree,'UTRUJENA');tree=save('13-tired');assert node(tree,'SPATI') is not None
  tap(tree,'NE');tree=save('14-feeling');tap(tree,'NE');tree=save('15-home')
  checks.append('TOALETA/SESTRA/BOLI ME/POČUTJE exact requested slots; SPATI under UTRUJENA')
+ tap(tree,'com.rehab2:id/txtStatusLanguageFlag');tap(save('language-picker'),'UA');tree=save('15-uk-home')
+ uk={n['id']:n['labelUk'] for n in expected['nodes']}
+ for item in expected['home']:assert node(tree,uk[item]) is not None,('Ukrainian label missing',item,uk[item])
+ tap(tree,'ТУАЛЕТ');tree=save('15-uk-toilet');tap(tree,'НІ');tree=save('15-uk-back')
+ assert node(tree,uk['v4_look']) is not None
+ tap(tree,'com.rehab2:id/txtStatusLanguageFlag');tap(save('language-picker'),'SI');tree=save('15-sl-restored')
+ assert node(tree,'POGLEJ') is not None
+ checks.append('SL/UK language switching, all 25 Ukrainian home labels, Ukrainian submenu/back; no acoustic claim')
  tap(tree,'com.rehab2:id/txtStatusDate');tree=save('16-date-short-tap');assert node(tree,'POGLEJ') is not None
  checks.append('Short date tap remains responsive (acoustic output not verified)')
  tree=settings(tree)
