@@ -11,8 +11,11 @@ export async function cleanupExpired({storage,now=Date.now,dryRun=true,limit=500
       if(!row||(!row.deleted&&(!Number.isFinite(row.expires)||row.expires>now())))continue;
       result.eligible++;
       if(dryRun)continue;
-      await storage.put(key,{...row,deleted:true,cleanupAt:now()});
       const media=key.replace(/clip\.json$/,'event.zip');
+      // Do not renew a tombstone's S3 upload age every fifteen minutes.
+      // A completed deletion must be idempotent and allow lifecycle expiry.
+      if(row.deleted && !await storage.exists(media))continue;
+      if(!row.deleted)await storage.put(key,{...row,deleted:true,cleanupAt:now()});
       await storage.remove(media);
       if(await storage.exists(media))throw new Error('Deletion not verified');
       result.deleted++;

@@ -47,6 +47,7 @@ def settings(tree):
  t=seek('com.rehab2:id/btnSettingsModeAdvanced');tap(t,'com.rehab2:id/btnSettingsModeAdvanced')
  pin('1604')
  tap(seek('com.rehab2:id/btnLiveTestSettings'),'com.rehab2:id/btnLiveTestSettings')
+ pin('0416') # Existing additional caregiver gate on the live-tools button.
  tap(seek('MIKROFON, KAMERA IN INDIVIDUALNI PROFIL'),'MIKROFON, KAMERA IN INDIVIDUALNI PROFIL')
  return save('monitoring-settings')
 def slots(tree,mapping):
