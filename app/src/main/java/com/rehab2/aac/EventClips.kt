@@ -97,7 +97,7 @@ object EventClips {
                     status="Dejanski video in časovnica shranjena zasebno; zvok ${if(result.wav!=null)"v ločenem WAV" else "ni na voljo"}."
                 }
             }finally{pending.delete()}
-        }.onFailure { status="Video ni dodan; prvotni izsek ostaja nespremenjen." }
+        }.onFailure { status="Dodajanje videa ni potrjeno; preverite lokalni izsek pred deljenjem." }
     }
     fun share(c:Context,id:String){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{
         check(prefs(c,owner).getBoolean("share",false)){"Deljenje ni dovoljeno."}
@@ -109,6 +109,7 @@ object EventClips {
     }.onFailure{status="Izbris čaka na povezavo."}}}
     fun cancel(c:Context){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{rows(c,owner).filter{it.optString("state")=="waiting"}.forEach{it.put("state","local");write(File(dir(c,owner),"${it.getString("id")}.json"),it)};status="Neposlani izseki preklicani."}}}
     fun tick(c:Context){if(!ticking.compareAndSet(false,true))return;worker.execute { try { runCatching {
+        EventVideo.prune(c)
         File(c.noBackupFilesDir,"live-patients").listFiles().orEmpty().filter { it.isDirectory&&it.name.matches(Regex("[A-Za-z0-9_-]+"))&&File(it,"event-clips").isDirectory }.forEach { maintain(c,it.name) }
     } }finally{ticking.set(false)} }}
     private fun revoke(c:Context,owner:String,row:JSONObject){

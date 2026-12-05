@@ -32,6 +32,13 @@ object EventVideo {
     private val pcm=ByteArrayOutputStream()
     private var audioStart=-1L
     private var audioEnd=-1L
+    fun prune(c:Context) {
+        // A killed process cannot run finish(). Remove its stale private temporary
+        // video on subsequent app maintenance, not only when another video starts.
+        File(c.cacheDir,"event-video").listFiles().orEmpty()
+            .filter { it.isFile && System.currentTimeMillis()-it.lastModified()>3600000 }
+            .forEach { it.delete() }
+    }
     @Synchronized fun audio(bytes:ByteArray,count:Int,endMs:Long) {
         if(!active||!recording||pcm.size()+count>320000)return
         val begin=endMs-count*1000L/32000
@@ -55,7 +62,7 @@ object EventVideo {
                 val size=chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(MediaRecorder::class.java)
                     .filter { it.width<=640&&it.height<=480 }.maxByOrNull { it.width*it.height }?:error("Small video unavailable")
                 val folder=File(c.cacheDir,"event-video").apply { check(isDirectory||mkdirs()) }
-                folder.listFiles().orEmpty().filter { System.currentTimeMillis()-it.lastModified()>3600000 }.forEach { it.delete() }
+                prune(c)
                 file=File.createTempFile("event-",".mp4",folder)
                 recorder=MediaRecorder().apply {
                     setVideoSource(MediaRecorder.VideoSource.SURFACE);setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
