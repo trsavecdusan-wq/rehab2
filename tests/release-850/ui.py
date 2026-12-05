@@ -22,7 +22,7 @@ def save(name):
  (out/(name+'.png')).write_bytes(sp.run(['adb','exec-out','screencap','-p'],capture_output=True,check=True).stdout)
  return tree
 def node(tree,label):
- return next((n for n in tree.iter('node') if label in [n.get('content-desc'),n.get('text'),n.get('resource-id'),n.get('hint')]),None)
+ return next((n for n in tree.iter('node') if n.get('visible')!='false' and label in [n.get('content-desc'),n.get('text'),n.get('resource-id'),n.get('hint')]),None)
 def tap(tree,label):
  n=node(tree,label);assert n is not None,('Missing',label)
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))

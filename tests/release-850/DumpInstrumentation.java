@@ -40,6 +40,7 @@ public class DumpInstrumentation extends Instrumentation {
         attr(x,"class",n.getClassName());attr(x,"package",n.getPackageName());
         attr(x,"clickable",Boolean.toString(n.isClickable()));attr(x,"checked",Boolean.toString(n.isChecked()));
         attr(x,"scrollable",Boolean.toString(n.isScrollable()));attr(x,"enabled",Boolean.toString(n.isEnabled()));
+        attr(x,"visible",Boolean.toString(n.isVisibleToUser()));
         Rect r=new Rect();n.getBoundsInScreen(r);attr(x,"bounds","["+r.left+","+r.top+"]["+r.right+","+r.bottom+"]");
         for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo child=n.getChild(i);if(child!=null){node(x,child,i);child.recycle();}}
         x.endTag(null,"node");
