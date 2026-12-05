@@ -11,6 +11,7 @@ object AacCareLayout {
     val feeling = mapOf("good" to 5, "peace" to 6,
         "bad" to 10, "angry" to 11, "sad" to 12, "afraid" to 13, "tired" to 14,
         "v4_nausea" to 15, "v4_itch" to 16, "v4_dizzy" to 17,
+        "sleepy" to 19,
         "cold" to 20, "hot" to 21)
     fun visibleChildren(parent: String, items: List<AacItem>): List<AacItem> =
         items.filterNot { parent == "wc" && it.id == "wc_wet_and_dirty" }.distinctBy { it.id }

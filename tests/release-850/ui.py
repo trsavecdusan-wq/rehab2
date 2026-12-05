@@ -151,7 +151,7 @@ try:
  speech_tap(tree,'NE RAZUMEM',1);tree=save('11-dont-understand');assert node(tree,'POGLEJ') is not None
  checks.append('Pain limb nesting returns one level; NE RAZUMEM stays on home')
  tap(tree,'POČUTJE');tree=save('12-feeling')
- slots(tree,{'DOBRO':6,'SLABO':11,'JEZNA':12,'UTRUJENA':15,'MRZLO':21,'VROČE':22})
+ slots(tree,{'DOBRO':6,'SLABO':11,'JEZNA':12,'UTRUJENA':15,'SPATI':20,'MRZLO':21,'VROČE':22})
  tap(tree,'UTRUJENA');tree=save('13-tired');assert node(tree,'SPATI') is not None
  tap(tree,'NE');tree=save('14-feeling');tap(tree,'NE');tree=save('15-home')
  checks.append('TOALETA/SESTRA/BOLI ME/POČUTJE exact requested slots; SPATI under UTRUJENA')

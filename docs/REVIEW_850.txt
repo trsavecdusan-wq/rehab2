@@ -15,6 +15,8 @@ XML in slikami zaslona; preverja nadgradnjo, mrežo, razporede in pot prek PIN-o
 Odpravljena dodatna napaka: periodično osveževanje je skrivalo tudi stalni gumb
 USTAVI v nastavitvah spremljanja. Skrit ostane samo stari prekrivni gumb v
 komunikatorju. Rezultati posameznih zagonov so v dokazilih GitHub Actions.
+SPATI v POČUTJU dobi mesto 20, neposredno pod UTRUJENA na 15; obstoječa pot
+UTRUJENA -> SPATI ostane. Gre samo za prikaz, brez prepisovanja pacientovih povezav.
 
 3. Govor
 Normalizacija 848 ostane enaka: aktivni RMS -16 dBFS, največ +18 dB, vzorčni vrh
