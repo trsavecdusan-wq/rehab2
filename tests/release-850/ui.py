@@ -97,13 +97,13 @@ try:
  active=shell(f'cat {root}/active.properties');owner=re.search(r'patientId=(.*)',active).group(1).strip()
  second='12345678-1234-4234-8234-123456789abc'
  shell(f'mkdir -p {root}/{second}/originals')
- push_text(f'{root}/{owner}/grid-v4.properties','enabled=true\n')
+ push_text(f'{root}/{owner}/grid-v4.properties','_version=1\nenabled=true\n')
  push_text(f'{data}/shared_prefs/aac_email_recipients.xml','<?xml version="1.0" encoding="utf-8" standalone="yes"?><map>'+''.join(f'<string name="recipient_{i}">ci{i}@example.invalid</string>' for i in [1,2,3])+'</map>')
  for who in [owner,second]:
   shell(f'mkdir -p {root}/{who}/originals')
   for item,source in [('v4_look','look848_generic.png'),('come_to_me','come848_generic.png')]:
    adb('push','app/src/main/assets/NovaRehab/icons/system/'+source,f'{root}/{who}/originals/{item}.png')
-  push_text(f'{root}/{who}/images.properties','v4_look=v4_look.png\ncome_to_me=come_to_me.png\n')
+  push_text(f'{root}/{who}/images.properties','_version=1\nv4_look=v4_look.png\ncome_to_me=come_to_me.png\n')
  # Preserve app ownership/SELinux for deliberately seeded synthetic fixture files.
  uid=shell(f'stat -c %u {root}/active.properties').strip();assert uid.isdigit() and int(uid)>=10000,uid
  shell(f'chown -R {uid}:{uid} {root}; chmod -R u+rwX {root}; restorecon -RF {root}')
@@ -197,6 +197,9 @@ try:
  assert 4<float(probe['format']['duration'])<=9 and mp4.stat().st_size<=900000
  assert any(p.stat().st_size>44 for p in (out/'synthetic-video').glob('*.wav')),'No paired audio'
  tap(tree,'com.rehab2:id/btnLiveTestStop');time.sleep(2)
+ stopped=save('18-monitoring-stopped')
+ assert 'SPREMLJANJE USTAVLJENO' in ET.tostring(stopped,encoding='unicode')
+ (out/'camera-after-stop.txt').write_text(shell('dumpsys media.camera'))
  checks.append('Opt-in real H264 event video encoded on emulated camera, bounded duration/size, paired WAV; fixed stop clicked')
  (out/'result.json').write_text(json.dumps({'checks':checks,'limitations':['synthetic profiles/camera; no physical tablet','no acoustic listening or real email delivery']},indent=2))
  print('PASS',json.dumps(checks))
