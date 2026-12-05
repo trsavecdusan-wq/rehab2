@@ -88,6 +88,19 @@ razen začasnega cache. Dva sintetična profila, UUID in originali osebnih vezav
 pred namestitvijo, takoj po podpisani nadgradnji in po ponovnem zagonu.
 To ni pregled vseh dejanskih Laninih podatkov. Fizična tablica ni bila dostopna.
 
+Lokalno opravljeni programski preizkusi
+- 66 preverjanj predpomnilnika, povrnitve, normalizacije in lastništva stišanja radia.
+- 34 preverjanj življenjskega cikla TTS in predvajalnika s testnim Androidovim ogrodjem.
+- 39 preverjanj zagona zajema, ospredja, ročne ustavitve, dovoljenj in nastavitev.
+- 17 preverjanj trajnega osnutka, menjave profila, ponovnega zagona in potrditve;
+  servis, dekodiranje in aktivni predpomnilnik so tu testni nadomestki.
+- 14 preverjanj asinhronega mostu s sintetičnim prepisom, ne mikrofonom.
+- Katalog V4: 72 ID-jev, 25 natančnih položajev, nekrožne povezave in SL/UK.
+- 11 backend testov s simuliranim ponudnikom/shrambo, tudi iztek povezav in
+  čiščenje po napaki/restartu. Nobena testna pošta ni bila dejansko poslana.
+Aktivni HTTPS-backend je brez poverilnic vrnil HTTP 401; to potrdi dosegljivost,
+ne uspešne avtentikacije ali nastavljenosti pošte in shrambe.
+
 Kratek fizični preizkus (ničesar ne ponastavljajte)
 1. Pred OTA zabeležite UUID, osebne slike POGLEJ/PRIDI SEM, tri prejemnike in
    povezavo. Po nadgradnji/restartu primerjajte; za offline preizkus izključite Wi-Fi.

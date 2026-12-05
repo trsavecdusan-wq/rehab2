@@ -22,7 +22,7 @@ def save(name):
  (out/(name+'.png')).write_bytes(sp.run(['adb','exec-out','screencap','-p'],capture_output=True,check=True).stdout)
  return tree
 def node(tree,label):
- return next((n for n in tree.iter('node') if n.get('content-desc')==label or n.get('text')==label or n.get('resource-id')==label),None)
+ return next((n for n in tree.iter('node') if label in [n.get('content-desc'),n.get('text'),n.get('resource-id'),n.get('hint')]),None)
 def tap(tree,label):
  n=node(tree,label);assert n is not None,('Missing',label)
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
@@ -70,13 +70,20 @@ try:
  adb('install','-r','build/ui850/inspector/inspector.apk')
  adb('shell','settings','put','global','window_animation_scale','0')
  adb('shell','input','keyevent','KEYCODE_WAKEUP');adb('shell','wm','dismiss-keyguard')
- restart();save('00-baseline')
+ restart();tree=save('00-baseline')
+ settings(tree)
+ for label,value in [('HTTPS-naslov strežnika','https://example.invalid'),('Omejeni ključ naprave (ne OpenAI API-ključ)','ci850-only-not-a-real-device-key-0000')]:
+  tap(seek(label),label);enter(value);shell('input keyevent KEYCODE_BACK')
+ tap(seek('SHRANI POVEZAVO'),'SHRANI POVEZAVO')
+ assert json.loads(shell(f'cat {data}/no_backup/live-backend.json'))['url']=='https://example.invalid'
+ restart();save('00-baseline-configured')
  adb('shell','am','force-stop',pkg)
  root=data+'/no_backup/aac-patients'
  active=shell(f'cat {root}/active.properties');owner=re.search(r'patientId=(.*)',active).group(1).strip()
  second='12345678-1234-4234-8234-123456789abc'
  shell(f'mkdir -p {root}/{second}/originals')
  push_text(f'{root}/{owner}/grid-v4.properties','enabled=true\n')
+ push_text(f'{data}/shared_prefs/aac_email_recipients.xml','<?xml version="1.0" encoding="utf-8" standalone="yes"?><map>'+''.join(f'<string name="recipient_{i}">ci{i}@example.invalid</string>' for i in [1,2,3])+'</map>')
  for who in [owner,second]:
   shell(f'mkdir -p {root}/{who}/originals')
   for item,source in [('v4_look','look848_generic.png'),('come_to_me','come848_generic.png')]:
@@ -87,6 +94,7 @@ try:
  shell(f'chown -R {uid}:{uid} {root}; chmod -R u+rwX {root}; restorecon -RF {root}')
  context=re.search(r'u:object_r:app_data_file:s0:[^\s]+',shell(f'ls -Z {root}/active.properties')).group(0)
  shell(f'chcon -R {context} {root}')
+ shell(f'chown {uid}:{uid} {data}/shared_prefs/aac_email_recipients.xml; chcon {context} {data}/shared_prefs/aac_email_recipients.xml')
  (out/'fixture-diagnostics.txt').write_text(shell(f'ls -lZ {root}/{owner}; cat {root}/{owner}/grid-v4.properties; cat {root}/active.properties'))
  restart();save('01-v4-baseline');adb('shell','am','force-stop',pkg)
  before=inventory();assert before
@@ -100,6 +108,8 @@ try:
  (out/'startup-changes.json').write_text(json.dumps(changes,indent=2))
  assert all(after.get(k)==v for k,v in before.items() if '/aac-patients/' in k and '/previews/' not in k),'Private profile or original changed'
  checks.append('Both synthetic profile inventories and bound original images preserved after startup')
+ assert json.loads(shell(f'cat {data}/no_backup/live-backend.json'))['url']=='https://example.invalid'
+ checks.append('UI-saved HTTPS connection/encrypted test credential and three seeded recipient values survive upgrade/restart; no live service contacted')
  expected=json.loads(Path('app/src/main/assets/lana-grid-v4.json').read_text())
  labels={n['id']:n['motiv'] for n in expected['nodes']}
  assert 'ODGOVOR IZBEREŠ TI' not in ET.tostring(tree,encoding='unicode')

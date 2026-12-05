@@ -36,6 +36,7 @@ public class DumpInstrumentation extends Instrumentation {
     private void node(XmlSerializer x,AccessibilityNodeInfo n,int index)throws Exception {
         x.startTag(null,"node");attr(x,"index",Integer.toString(index));attr(x,"text",n.getText());
         attr(x,"resource-id",n.getViewIdResourceName());attr(x,"content-desc",n.getContentDescription());
+        attr(x,"hint",n.getHintText());
         attr(x,"class",n.getClassName());attr(x,"package",n.getPackageName());
         attr(x,"clickable",Boolean.toString(n.isClickable()));attr(x,"checked",Boolean.toString(n.isChecked()));
         attr(x,"scrollable",Boolean.toString(n.isScrollable()));attr(x,"enabled",Boolean.toString(n.isEnabled()));
