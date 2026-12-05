@@ -50,6 +50,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     private var cameraSession: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     private var cameraThread: HandlerThread? = null
+    @Volatile private var cameraSerial = 0
     @Volatile var status = "Backend in zajem še nista preverjena."
         private set
     private val audioGate=CaptureAudioGate { SystemClock.elapsedRealtime() }
@@ -172,6 +173,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         }})
     }
     private fun stopCapture() = resources.stop {
+        cameraSerial++
         EventVideo.cancel()
         val rec=recording;recording=null;runCatching { rec?.stop() }
         runCatching { cameraSession?.close() };cameraSession=null
@@ -219,6 +221,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     @Suppress("DEPRECATION", "MissingPermission")
     private fun startCamera(c:Context,epoch:Int) {
+        val cameraToken=++cameraSerial
+        fun cameraValid()=valid(epoch)&&cameraToken==cameraSerial
         try {
             resources.open(epoch) {
             val manager=c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -233,7 +237,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             val frames=ArrayList<String>();var start=0L
             images.setOnImageAvailableListener({ source ->
                 runCatching { source.acquireLatestImage()?.use { image ->
-                    if(!valid(epoch))return@use
+                    if(!cameraValid())return@use
                     if(frames.isEmpty())start=LiveTestSession.elapsedMs()
                     val bytes=ByteArray(image.planes[0].buffer.remaining());image.planes[0].buffer.get(bytes)
                     if(bytes.size<=400000)frames.add(Base64.encodeToString(bytes,Base64.NO_WRAP))
@@ -245,10 +249,12 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             },handler)
             manager.openCamera(id,object:CameraDevice.StateCallback(){
                 override fun onOpened(device:CameraDevice){
+                    if(!cameraValid()){device.close();return}
                     if(!resources.open(epoch) { runCatching {
                     cameraDevice=device
                     device.createCaptureSession(listOf(images.surface),object:CameraCaptureSession.StateCallback(){
                         override fun onConfigured(session:CameraCaptureSession){
+                            if(!cameraValid()){session.close();device.close();return}
                             if(!resources.open(epoch) { runCatching {
                             cameraSession=session
                             val request=device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
@@ -256,19 +262,19 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                                 set(CaptureRequest.JPEG_ORIENTATION,chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:0)
                             }.build()
                             handler.post(object:Runnable{override fun run(){
-                                if(!valid(epoch))return
+                                if(!cameraValid())return
                                 frames.clear()
-                                for(i in 0..2)handler.postDelayed({resources.open(epoch){runCatching { session.capture(request,null,handler) }}},i*500L)
+                                for(i in 0..2)handler.postDelayed({if(cameraValid())resources.open(epoch){runCatching { session.capture(request,null,handler) }}},i*500L)
                                 handler.postDelayed(this,20000)
                             }})
                             }.onFailure{session.close();device.close();cameraVerified=false;status="Napaka priprave kamere."} })session.close()
                         }
-                        override fun onConfigureFailed(session:CameraCaptureSession){session.close();device.close();if(valid(epoch)){cameraVerified=false;status="Napaka: kamera ni pripravljena."}}
+                        override fun onConfigureFailed(session:CameraCaptureSession){session.close();device.close();if(cameraValid()){cameraVerified=false;status="Napaka: kamera ni pripravljena."}}
                     },main)
                     }.onFailure{device.close();cameraVerified=false;status="Napaka odpiranja kamere."} })device.close()
                 }
-                override fun onDisconnected(device:CameraDevice){device.close();if(valid(epoch)){cameraVerified=false;status="Napaka: kamera odklopljena."}}
-                override fun onError(device:CameraDevice,error:Int){device.close();if(valid(epoch)){cameraVerified=false;status="Napaka kamere; komunikator ostaja uporaben."}}
+                override fun onDisconnected(device:CameraDevice){device.close();if(cameraValid()){cameraVerified=false;status="Napaka: kamera odklopljena."}}
+                override fun onError(device:CameraDevice,error:Int){device.close();if(cameraValid()){cameraVerified=false;status="Napaka kamere; komunikator ostaja uporaben."}}
             },main)
             }
         }catch(_:Exception){cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
@@ -280,6 +286,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 EventClips.prefs(c,owner).getBoolean("capture",false)&&EventClips.prefs(c,owner).getBoolean("video",false)&&
                 visible.get()?.let{allowed(it)&&unlocked(it)}==true
             if(!permitted()||EventVideo.active){done(null);return@post}
+            // Invalidate pending JPEG callbacks without stopping the shared microphone.
+            cameraSerial++
             runCatching { cameraSession?.close() };cameraSession=null
             runCatching { cameraDevice?.close() };cameraDevice=null
             runCatching { reader?.close() };reader=null

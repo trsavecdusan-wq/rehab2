@@ -27,6 +27,13 @@ def tap(tree,label):
  n=node(tree,label);assert n is not None,('Missing',label)
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(2)
+speech_checks=0
+def speech_tap(tree,label,expected_calls):
+ global speech_checks
+ speech_checks+=1;adb('logcat','-c');tap(tree,label)
+ log=adb('logcat','-d','-s','AacAudioPlayer:D','*:S')
+ (out/f'speech-request-{speech_checks}.txt').write_text(log)
+ assert log.count('speakText called text=')==expected_calls,(label,expected_calls,log)
 def seek(label):
  for i in range(18):
   t=save('scroll-current')
@@ -133,14 +140,15 @@ try:
  slots(tree,{'SESTRA':8,'LULAT':17,'BLATO':19,'MOKRA':21,'MENJAVA':23,'UMAZANA':25})
  tap(tree,'SESTRA');tree=save('04-nurse');assert node(tree,'LULAT') is None
  slots(tree,{'UMIVANJE':12,'TUŠ':14,'OBLAČENJE':22,'KRI':24})
- tap(tree,'NE');tree=save('05-back-one');assert node(tree,'LULAT') is not None
- tap(tree,'NE');tree=save('06-home');assert node(tree,'POGLEJ') is not None
+ speech_tap(tree,'NE',0);tree=save('05-back-one');assert node(tree,'LULAT') is not None
+ speech_tap(tree,'NE',0);tree=save('06-home');assert node(tree,'POGLEJ') is not None
  checks.append('TOALETA -> SESTRA -> NE -> TOALETA -> NE -> DOM; OBOJE absent on toilet')
  tap(tree,'BOLI ME');tree=save('07-pain')
  for label in ['GLAVA','LEVA ROKA','PRSI','DESNA ROKA','HRBET','LEVA NOGA','TREBUH','DESNA NOGA']:assert node(tree,label) is not None,label
  slots(tree,{'GLAVA':8,'LEVA ROKA':12,'PRSI':13,'DESNA ROKA':14,'HRBET':18,'LEVA NOGA':22,'TREBUH':23,'DESNA NOGA':24})
  tap(tree,'LEVA ROKA');tree=save('08-left-arm');tap(tree,'NE');tree=save('09-back-pain');assert node(tree,'TREBUH') is not None
- tap(tree,'NE');tree=save('10-home');tap(tree,'NE RAZUMEM');tree=save('11-dont-understand');assert node(tree,'POGLEJ') is not None
+ tap(tree,'NE');tree=save('10-home');speech_tap(tree,'NE',1);tree=save('10-home-no')
+ speech_tap(tree,'NE RAZUMEM',1);tree=save('11-dont-understand');assert node(tree,'POGLEJ') is not None
  checks.append('Pain limb nesting returns one level; NE RAZUMEM stays on home')
  tap(tree,'POČUTJE');tree=save('12-feeling')
  slots(tree,{'DOBRO':6,'SLABO':11,'JEZNA':12,'UTRUJENA':15,'MRZLO':21,'VROČE':22})
@@ -155,8 +163,8 @@ try:
  tap(tree,'com.rehab2:id/txtStatusLanguageFlag');tap(save('language-picker'),'SI');tree=save('15-sl-restored')
  assert node(tree,'POGLEJ') is not None
  checks.append('SL/UK language switching, all 25 Ukrainian home labels, Ukrainian submenu/back; no acoustic claim')
- tap(tree,'com.rehab2:id/txtStatusDate');tree=save('16-date-short-tap');assert node(tree,'POGLEJ') is not None
- checks.append('Short date tap remains responsive (acoustic output not verified)')
+ speech_tap(tree,'com.rehab2:id/txtStatusDate',1);tree=save('16-date-short-tap');assert node(tree,'POGLEJ') is not None
+ checks.append('Logs: NE submenu zero speech requests, home NE and NE RAZUMEM one each, short date tap one; acoustic output not verified')
  tree=settings(tree)
  assert node(tree,'com.rehab2:id/btnLiveTestStop') is not None,'Fixed monitoring stop button disappeared'
  checks.append('Actual caregiver PIN -> advanced PIN -> live tools -> monitoring; fixed stop visible')
