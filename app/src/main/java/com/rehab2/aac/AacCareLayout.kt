@@ -13,8 +13,16 @@ object AacCareLayout {
         "v4_nausea" to 15, "v4_itch" to 16, "v4_dizzy" to 17,
         "sleepy" to 19,
         "cold" to 20, "hot" to 21)
-    fun visibleChildren(parent: String, items: List<AacItem>): List<AacItem> =
-        items.filterNot { parent == "wc" && it.id == "wc_wet_and_dirty" }.distinctBy { it.id }
+    fun visibleChildren(parent: String, items: List<AacItem>): List<AacItem> {
+        val ids = items.map { it.id }.toSet()
+        // Visual aliases only: keep stored entries and other routes intact. If a
+        // canonical entry is absent, its older temperature choice remains visible.
+        return items.filterNot {
+            (parent == "wc" && it.id == "wc_wet_and_dirty") ||
+                (parent == "feeling" && ((it.id == "cold_feeling" && "cold" in ids) ||
+                    (it.id == "hot_feeling" && "hot" in ids)))
+        }.distinctBy { it.id }
+    }
 
     fun place(items: List<AacItem>, fixed: List<AacItem>, positions: Map<String, Int>): List<AacItem?> {
         val slots = MutableList<AacItem?>(25) { null }

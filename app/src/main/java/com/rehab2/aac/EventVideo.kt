@@ -79,7 +79,12 @@ object EventVideo {
                             override fun onConfigured(s:CameraCaptureSession){
                                 if(token!=serial||!stillAllowed()){s.close();if(token==serial)finish(false);return};session=s
                                 try {
-                                    val request=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply { addTarget(recorder!!.surface) }.build()
+                                    val request=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                                        addTarget(recorder!!.surface)
+                                        chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                                            ?.filter { it.upper<=15 }?.maxByOrNull { it.upper }
+                                            ?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,it) }
+                                    }.build()
                                     s.setRepeatingRequest(request,null,handler);recorder!!.start()
                                     synchronized(this@EventVideo){started=LiveTestSession.elapsedMs();lastStarted=android.os.SystemClock.elapsedRealtime();pcm.reset();audioStart=-1;audioEnd=-1;recording=true}
                                     LiveTestSession.record("video_start","Foreground event MP4; paired WAV uses same session clock")
