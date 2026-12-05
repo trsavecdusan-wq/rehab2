@@ -34,6 +34,8 @@ def seek(label):
   shell('input swipe 2200 1250 2200 550 350');time.sleep(.4)
  raise AssertionError('Cannot scroll to '+label)
 def enter(text):adb('shell','input','text',text)
+def hide_keyboard():
+ if 'mInputShown=true' in shell('dumpsys input_method'):shell('input keyevent KEYCODE_BACK')
 def pin(value):
  t=save('pin-entry');n=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText')
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
@@ -79,7 +81,7 @@ try:
  restart();tree=save('00-baseline')
  settings(tree)
  for label,value in [('HTTPS-naslov strežnika','https://example.invalid'),('Omejeni ključ naprave (ne OpenAI API-ključ)','ci850-only-not-a-real-device-key-0000')]:
-  tap(seek(label),label);enter(value);shell('input keyevent KEYCODE_BACK')
+  tap(seek(label),label);enter(value);hide_keyboard()
  tap(seek('SHRANI POVEZAVO'),'SHRANI POVEZAVO')
  assert json.loads(shell(f'cat {data}/no_backup/live-backend.json'))['url']=='https://example.invalid'
  restart();save('00-baseline-configured')
