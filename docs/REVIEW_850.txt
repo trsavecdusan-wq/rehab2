@@ -17,6 +17,11 @@ USTAVI v nastavitvah spremljanja. Skrit ostane samo stari prekrivni gumb v
 komunikatorju. Rezultati posameznih zagonov so v dokazilih GitHub Actions.
 SPATI v POČUTJU dobi mesto 20, neposredno pod UTRUJENA na 15; obstoječa pot
 UTRUJENA -> SPATI ostane. Gre samo za prikaz, brez prepisovanja pacientovih povezav.
+Vizualni pregled emulatorja je razkril podvojena temperaturna para. POČUTJE zdaj
+skrije stara vizualna vzdevka cold_feeling/hot_feeling samo, če sta prisotna cold/hot.
+Stari zapisi, osebne datoteke in druge poti ostanejo; OBOJE se še vedno skriva
+samo pod TOALETA. SLABO (splošno) in SLABO (slabost/v4_nausea) sta različna
+obstoječa pomena, ne združena zapisa; njunega potrjenega napisa nismo preimenovali.
 
 3. Govor
 Normalizacija 848 ostane enaka: aktivni RMS -16 dBFS, največ +18 dB, vzorčni vrh
@@ -62,7 +67,7 @@ pošiljatelj, zasebna shramba, potrjen testni prejemnik in dejanski pregled nabi
 Simulirani backend testi niso test dostave. Skrivnosti niso v kodi ali izdaji.
 
 6. Pravi video in hramba
-Ločena privolitev: največ 8 sekund H264 MP4, 640x480, 15 fps, cilj 500 kbps,
+Ločena privolitev: največ 8 sekund H264 MP4, 640x480, cilj 15 fps in 500 kbps,
 omejitev snemalnika 800 kB; preverjena izhodna datoteka največ 900 kB. Največ
 en začetek/minuto, 20 izsekov po največ 2 MB, 40 MB/profil. Ni neprekinjenega arhiva.
 Video se začne PO prepoznavi vprašanja; zgodnji odziv lahko manjka. Zvok je ločen
@@ -76,6 +81,9 @@ ostanejo ponovljive. Zahtevana zasebna shramba brez vključene zgodovine različ
 Čiščenje še NI nameščeno. Lifecycle sam ni jamstvo izbrisa 7 dni po zajemu.
 Izključena naprava lokalno čisti ob naslednjem zagonu; ni obljube točnega fizičnega
 izbrisa med izpadom. Skupni preizkus na fizični kameri/komunikatorju ostaja odprt.
+Kamera dobi oglaševano območje do 15 fps, če ga podpira; dejanska frekvenca je
+odvisna od kamere. Začasni MP4 po padcu procesa se po eni uri odstrani ob naslednjem
+zagonu/vzdrževanju aplikacije. Izključena naprava ne more izvajati čiščenja.
 
 7. Predlogi AI
 Ohranjeni vir, razlog, cilj v hierarhiji, pregled dvojnikov, potrditev skrbnika,

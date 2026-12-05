@@ -205,6 +205,8 @@ try:
  mp4=next((out/'synthetic-video').glob('*.mp4'))
  probe=json.loads(sp.check_output(['ffprobe','-v','error','-show_format','-show_streams','-of','json',str(mp4)]))
  (out/'video-probe.json').write_text(json.dumps(probe,indent=2))
+ for second in [1,6]:
+  sp.run(['ffmpeg','-v','error','-ss',str(second),'-i',str(mp4),'-frames:v','1',str(out/f'video-frame-{second}.png')],check=True)
  stream=next(s for s in probe['streams'] if s['codec_type']=='video')
  assert stream['codec_name']=='h264' and int(stream['nb_frames'])>=50
  assert 4<float(probe['format']['duration'])<=9 and mp4.stat().st_size<=900000
