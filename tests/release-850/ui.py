@@ -125,6 +125,8 @@ try:
  (out/'inventory-after.json').write_text(json.dumps(after,indent=2))
  changes={k:after.get(k) for k,v in before.items() if after.get(k)!=v}
  (out/'startup-changes.json').write_text(json.dumps(changes,indent=2))
+ allowed_changes={data+'/files/profileinstaller_profileWrittenFor_lastUpdateTime.dat',data+'/shared_prefs/audio_diagnostics.xml'}
+ assert set(changes)<=allowed_changes,('Unexpected startup data changes',changes)
  assert all(after.get(k)==v for k,v in before.items() if '/aac-patients/' in k and '/previews/' not in k),'Private profile or original changed'
  checks.append('Both synthetic profile inventories and bound original images preserved after startup')
  assert json.loads(shell(f'cat {data}/no_backup/live-backend.json'))['url']=='https://example.invalid'
