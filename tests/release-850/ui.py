@@ -116,12 +116,18 @@ try:
  shell(f'chown {uid}:{uid} {data}/shared_prefs/aac_email_recipients.xml; chcon {context} {data}/shared_prefs/aac_email_recipients.xml')
  (out/'fixture-diagnostics.txt').write_text(shell(f'ls -lZ {root}/{owner}; cat {root}/{owner}/grid-v4.properties; cat {root}/active.properties'))
  restart();save('01-v4-baseline');adb('shell','am','force-stop',pkg)
+ abandoned=data+'/cache/event-video/abandoned.mp4'
+ shell(f'mkdir -p {data}/cache/event-video')
+ push_text(abandoned,'synthetic interrupted recording fixture')
+ shell(f'chown -R {uid}:{uid} {data}/cache/event-video; chcon -R {context} {data}/cache/event-video; touch -t 202001010000 {abandoned}')
  before=inventory();assert before
  (out/'inventory-before.json').write_text(json.dumps(before,indent=2))
  result=adb('install','-r','build/ui850/candidate/rehab-release.apk');assert 'Success' in result
  installed=inventory();assert all(installed.get(k)==v for k,v in before.items()),'Data changed during package install'
  checks.append('Signed 848 -> candidate install preserves complete pre-install file inventory')
  restart();tree=save('02-upgraded-home');after=inventory()
+ assert shell(f'test ! -f {abandoned} && echo CLEANED').strip()=='CLEANED','Abandoned video not cleaned on restart'
+ checks.append('Expired interrupted-video temporary file cleaned on next app startup')
  (out/'inventory-after.json').write_text(json.dumps(after,indent=2))
  changes={k:after.get(k) for k,v in before.items() if after.get(k)!=v}
  (out/'startup-changes.json').write_text(json.dumps(changes,indent=2))
@@ -203,10 +209,24 @@ try:
  assert stream['codec_name']=='h264' and int(stream['nb_frames'])>=50
  assert 4<float(probe['format']['duration'])<=9 and mp4.stat().st_size<=900000
  assert any(p.stat().st_size>44 for p in (out/'synthetic-video').glob('*.wav')),'No paired audio'
+ # Wait out the one-minute capture throttle, then interrupt the next event.
+ time.sleep(50)
+ tap(seek('LOKALNI PREIZKUS VIDEA • 8 SEKUND'),'LOKALNI PREIZKUS VIDEA • 8 SEKUND')
+ tap(save('second-video-consent'),'android:id/button1')
+ tree=save('17-video-before-stop')
  tap(tree,'com.rehab2:id/btnLiveTestStop');time.sleep(2)
  stopped=save('18-monitoring-stopped')
  assert 'SPREMLJANJE USTAVLJENO' in ET.tostring(stopped,encoding='unicode')
- (out/'camera-after-stop.txt').write_text(shell('dumpsys media.camera'))
+ camera_after=shell('dumpsys media.camera')
+ (out/'camera-after-stop.txt').write_text(camera_after)
+ assert re.search(r'Active Camera Clients:\s*\[\]',camera_after),'Camera client remained after stop'
+ time.sleep(8)
+ adb('pull',clips,str(out/'clips-after-stop'))
+ completed_videos=0
+ for bundle in (out/'clips-after-stop').glob('*.zip'):
+  with zipfile.ZipFile(bundle) as z:completed_videos+=sum(n.endswith('.mp4') for n in z.namelist())
+ assert completed_videos==1,'Interrupted event unexpectedly retained a second video'
+ checks.append('Stop during a second requested capture releases camera; interrupted MP4 is not retained')
  checks.append('Opt-in real H264 event video encoded on emulated camera, bounded duration/size, paired WAV; fixed stop clicked')
  (out/'result.json').write_text(json.dumps({'checks':checks,'limitations':['synthetic profiles/camera; no physical tablet','no acoustic listening or real email delivery']},indent=2))
  print('PASS',json.dumps(checks))
