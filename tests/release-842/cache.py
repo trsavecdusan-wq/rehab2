@@ -13,6 +13,8 @@ def source(name,s):
  p=out/name;p.write_text(s,encoding='utf8');files.append(str(p))
 source('Context.kt','package android.content\nclass Context(val filesDir:java.io.File)')
 source('Log.kt','package android.util\nobject Log {fun d(a:String,b:String)=0}')
+source('Os.kt','package android.system\nobject Os {fun rename(a:String,b:String){java.nio.file.Files.move(java.nio.file.Path.of(a),java.nio.file.Path.of(b),java.nio.file.StandardCopyOption.REPLACE_EXISTING)}}')
+source('Preparation.kt','package com.rehab2.aac\nobject SpeechPlaybackPreparation {fun prepare(c:android.content.Context,f:java.io.File,current:()->Boolean):java.io.File {check(current());check(f.readBytes().first().toInt()==42);return f}}')
 source('Json.kt','package org.json\nclass JSONArray(val values:List<Any>) {override fun toString()=values.joinToString("|"){ "${it.toString().length}:$it" }}')
 source('Metadata.kt','''package android.media
 class MediaMetadataRetriever {
@@ -58,6 +60,21 @@ var checks=0
 fun verify(ok:Boolean){checks++;check(ok){"check $checks"}}
 fun main(args:Array<String>){
  val root=File(args[0]);root.mkdirs();val cache=AacSpeechCache(Context(root))
+ val rate=16000
+ val quiet=FloatArray(rate){(0.02*kotlin.math.sin(2*Math.PI*330*it/rate)).toFloat()}
+ val leveled=SpeechLeveling.process(quiet,rate,1)
+ fun rms(x:FloatArray)=kotlin.math.sqrt(x.drop(1000).dropLast(1000).map{it*it.toDouble()}.average())
+ verify(leveled.size==quiet.size && rms(leveled)>rms(quiet)*7.0)
+ verify(leveled.all{it.isFinite()&&kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ val impulse=quiet.copyOf().apply{this[rate/2]=1f}
+ val limited=SpeechLeveling.process(impulse,rate,1)
+ verify(limited.all{kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ val stereo=FloatArray(rate*2){if(it%2==0)quiet[it/2] else quiet[it/2]*0.5f}
+ val linked=SpeechLeveling.process(stereo,rate,2)
+ verify((1000 until rate-1000).all{kotlin.math.abs(linked[it*2+1]-linked[it*2]*0.5f)<0.000001f})
+ verify(SpeechLeveling.process(FloatArray(100),rate,1).all{it==0f})
+ verify(SpeechLeveling.process(floatArrayOf(Float.NaN,Float.POSITIVE_INFINITY),rate,1).all{it.isFinite()})
+ verify(quiet[100]==(0.02*kotlin.math.sin(2*Math.PI*330*100/rate)).toFloat())
  val text="Boli me.";val identity="sl|coral|0.88|$text"
  val hash=MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString(""){"%02x".format(it)}
  val old=File(root,"NovaRehab2/aac/audio/generated/sl/coral/$hash.mp3");old.parentFile.mkdirs();old.writeBytes(byteArrayOf(42,1))
@@ -71,11 +88,18 @@ fun main(args:Array<String>){
  verify(cache.getGeneratedSpeechFile(text,"sl","onyx",0.88)==null)
  verify(cache.getGeneratedSpeechFile(text,"sl","coral",0.881)==null)
  verify(cache.getGeneratedSpeechFile("Boli me?","sl","coral",0.88)==null)
+ verify(cache.saveGeneratedSpeech(text,"sl","coral",0.88,byteArrayOf(0,7),true)==null)
+ verify(fresh.readBytes().contentEquals(byteArrayOf(42,2)))
+ verify(cache.saveGeneratedSpeech(text,"sl","coral",0.88,byteArrayOf(42,7),true)==fresh)
+ verify(fresh.readBytes().contentEquals(byteArrayOf(42,7)))
+ verify(File(fresh.path+".previous").readBytes().contentEquals(byteArrayOf(42,2)))
  AacSpeechApiConfig.identity="model2:instructions1:mp3";verify(cache.getGeneratedSpeechFile(text,"sl","coral",0.88)==null)
  AacSpeechApiConfig.identity="model1:instructions2:mp3";verify(cache.getGeneratedSpeechFile(text,"sl","coral",0.88)==null)
  AacSpeechApiConfig.identity="model1:instructions1:wav";verify(cache.getGeneratedSpeechFile(text,"sl","coral",0.88)==null)
  val offline=object:AacSpeechApiClient {override fun generateSpeech(text:String,languageCode:String,voiceId:String,speed:Double):ByteArray?=null}
  verify(AacSpeechCoordinator(cache,offline).getOrGenerateSpeechFile(text,"sl","coral",0.88)==old)
+ verify(AacSpeechCoordinator(cache,offline).regenerate(text,"sl","coral",0.88)==null)
+ verify(old.exists() && fresh.exists())
  val changing=object:AacSpeechApiClient {override fun generateSpeech(text:String,languageCode:String,voiceId:String,speed:Double):ByteArray? {AacSpeechApiConfig.identity="changed-during-http";return byteArrayOf(42,9)}}
  verify(AacSpeechCoordinator(cache,changing).getOrGenerateSpeechFile(text,"sl","coral",0.88)==null)
  verify(cache.getGeneratedSpeechFile(text,"sl","coral",0.88)==null && old.exists() && fresh.exists())
@@ -94,6 +118,12 @@ fun main(args:Array<String>){
  val ns=AacCareLayout.place(nurses,fixed,AacCareLayout.nurse)
  verify(ns[21]?.id=="help_dressing" && ns[23]?.id=="noticed_blood")
  verify(ns.filterNotNull().map{it.id}.toSet()==(fixed+nurses).map{it.id}.toSet())
+ verify(AacCareLayout.visibleChildren("wc",listOf(AacItem("wc_wet_and_dirty"),AacItem("wc_pee"))).map{it.id}==listOf("wc_pee"))
+ verify(AacCareLayout.visibleChildren("other",listOf(AacItem("wc_wet_and_dirty"))).size==1)
+ val pain=(AacCareLayout.pain.keys+listOf("eye","ear","tooth","personal-extra")).map{AacItem(it)}
+ val ps=AacCareLayout.place(pain,fixed,AacCareLayout.pain)
+ for((id,slot) in mapOf("head" to 8,"left_arm" to 12,"chest" to 13,"right_arm" to 14,"back" to 18,"left_leg" to 22,"belly" to 23,"right_leg" to 24))verify(ps[slot-1]?.id==id)
+ verify(ps.filterNotNull().map{it.id}.toSet()==(fixed+pain).map{it.id}.toSet())
  val radio=com.rehab2.radio.RadioPlayerController()
  val duck=com.rehab2.radio.RadioDuckingCoordinator
  val owner=Any();val second=Any();duck.register(radio)
@@ -108,7 +138,7 @@ fun main(args:Array<String>){
  println("PASS: $checks cache, care layout and radio ownership checks (Android metadata/players are fakes)")
 }''')
 subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',str(out),str(a/'AacSpeechPronunciationPolicy.java')],check=True)
-files+=[str(a/n) for n in ['AacSpeechCache.kt','AacSpeechCoordinator.kt','AacSpeechApiClient.kt','AacCareLayout.kt','AacTextCorrections842.kt']]
+files+=[str(a/n) for n in ['AacSpeechCache.kt','AacSpeechCoordinator.kt','AacSpeechApiClient.kt','AacCareLayout.kt','AacTextCorrections842.kt','SpeechLeveling.kt']]
 files.append(str(r/'app/src/main/java/com/rehab2/radio/RadioDuckingCoordinator.kt'))
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',os.pathsep.join([str(out),str(stdlib)]),'-d',str(out),*files],check=True)
 subprocess.run(['java','-cp',os.pathsep.join([str(out),str(stdlib)]),'TestKt',str(out/'data')],check=True)

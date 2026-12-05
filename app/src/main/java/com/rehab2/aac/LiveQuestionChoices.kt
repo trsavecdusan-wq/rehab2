@@ -26,7 +26,7 @@ object LiveQuestionChoices {
     }
     fun item(id:String)=items[id]
     fun questionActive()=state.current!=null
-    fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String) {
+    fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?=null) {
         // Called on main only after capture-generation, foreground and speech-overlap checks.
         val endedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-endMs)
         val startedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-startMs)
@@ -45,12 +45,17 @@ object LiveQuestionChoices {
                     LiveTestSession.record("question_stale","result invalidated");return@post
                 }
                 if(decision==null)return@post // Ordinary conversation never replaces a pending question.
-                LiveTestSession.record("question_recognized","language=${decision.language}; UNCONFIRMED speaker=unknown; $text")
+                LiveTestSession.observation("question_recognized","language=${decision.language}; UNCONFIRMED speaker=unknown; $text",startMs)
+                LiveTestSession.observation("question_ended","Začetek $startMs ms; konec $endMs ms; prepis nepotrjen.",endMs)
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())
                 if(decision.reason !in setOf("explicit_two_options","specific_question"))
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
-                if(state.offer(owner,text,decision.language,decision.ids,endedAt)) items=items+catalog.associateBy { it.id }
-                else LiveTestSession.record("question_stale","late/out-of-order/answering")
+                // Review evidence only. No panel, automatic choice or speech on the communicator.
+                LiveTestSession.record("question_candidates", decision.ids.joinToString())
+                if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
+                if(decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question")) io.execute {
+                    runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs) }
+                }
             }
         }
     }

@@ -40,10 +40,18 @@ object LiveBackend {
         require(token.length in 32..256 && !token.startsWith("sk-")) { "Vnesite omejeni ključ naprave, ne ključa ponudnika API." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-        file(c).writeText(JSONObject().put("url", uri.toString().trimEnd('/')).put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .put("token", Base64.encodeToString(encrypted, Base64.NO_WRAP)).toString())
+        val target = file(c)
+        check(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true) { "Zasebne mape povezave ni mogoče ustvariti." }
+        val atomic = android.util.AtomicFile(target)
+        val output = atomic.startWrite()
+        try {
+            output.write(JSONObject().put("url", uri.toString().trimEnd('/')).put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .put("token", Base64.encodeToString(encrypted, Base64.NO_WRAP)).toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(output)
+        } catch (error: Exception) { atomic.failWrite(output); throw error }
     }
     fun deviceToken(c: Context): String {
+        check(file(c).isFile) { "Storitev ni nastavljena. Shranite HTTPS-naslov in ključ naprave." }
         val json = JSONObject(file(c).readText())
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)

@@ -132,6 +132,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         }
     }
     fun stop() {
+        EventClips.forget()
         generation++; stopCapture(); LiveBackend.cancel(); LiveQuestionChoices.stop()
         sessionReady=false
         val id=remoteId;val token=remoteToken;remoteId="";remoteToken=""
@@ -272,6 +273,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
+        if(kind=="camera")app?.let { EventClips.camera(it,sessionPatient,LiveTestSession.sessionId,body) }
         if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
         LiveTestSession.record("capture_${kind}","${body.optLong("startMs")}–${body.optLong("endMs")} ms; dejanski zajem; brez razlage pomena")
         if(keepRaw) app?.let { c -> runCatching {
@@ -300,7 +302,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 LiveTestSession.observation(if(kind=="audio")"ai_transcript" else "ai_visible",detail,body.optLong("startMs"))
                 if(kind=="audio") main.post {
                     if(valid(epoch) && id==remoteId && audioGate.accepts(speech))
-                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession)
+                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body)
                     else LiveTestSession.record("question_stale","capture/speech changed before display")
                 }
                 status="Povezano • mikrofon ${if(mic) if(audioVerified) "zajem preverjen" else "čakam segment" else "izključen"} • kamera ${if(camera) if(cameraVerified) "zajem preverjen" else "čakam slike" else "izključena"} • pošiljanje OpenAI"
@@ -312,7 +314,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             finally {busy.set(false)}
         }
     }
-    fun indicator() = "USTAVI SPREMLJANJE / ЗУПИНИТИ • ${if(mic) "MIK ${if(audioVerified) "✓" else "?"} " else ""}${if(camera) "KAMERA ${if(cameraVerified) "✓" else "?"} " else ""}${if(sendAi) "→ AI" else "lokalno"}${if(!sessionReady || status.startsWith("Napaka")) " • NAPAKA / ČAKANJE" else ""}"
+    fun indicator() = "MIK ${if(recording != null) "●" else "—"} · KAM ${if(cameraSession != null) "●" else "—"} · AI ${if(sessionReady && remoteId.isNotBlank() && sendAi) "●" else "—"}${if(status.startsWith("Napaka")) " !" else ""}"
     override fun onActivityResumed(a:Activity){
         visible=WeakReference(a)
         LiveTestSession.validate(a)

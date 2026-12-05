@@ -1,0 +1,65 @@
+NovaRehab 848 — optional delivery configuration, NOT deployed by this change
+
+Existing backend: https://novarehab-backend.onrender.com
+The active installation is unchanged. Android reports an unconfigured/error state
+until these endpoints and services are deliberately configured. No real email has
+been sent by the development tests. Tests use example.invalid and simulated receipts.
+
+1. Deploy backend/server.mjs together with delivery.mjs and its pinned dependencies
+   only after the owner separately authorizes deployment. Existing device hashes and
+   provider secrets remain in the hosting service. Never put them in the APK or git.
+   Dockerfile uses Node 24, pnpm 11.25.0 and pnpm-lock.yaml; pnpm install --frozen-lockfile.
+2. Configure a verified sender/domain at Resend. Server-only environment:
+   RESEND_API_KEY = secret from the provider
+   REPORT_FROM = verified sender address (not the recipient)
+   Device recipients reuse the existing three address fields. Test mode must use
+   a consenting test recipient, not a patient mailing list. A provider receipt means
+   accepted, not inbox delivery. Check the provider's delivery event and test inbox.
+3. Configure durable private S3 storage; NEVER use Render's local filesystem:
+   AWS_REGION, PRIVATE_S3_BUCKET, PRIVATE_STORAGE_RETENTION_DAYS=7
+   AWS credentials via the runtime's normal SDK credential provider, with the minimum
+   bucket/prefix permissions. Optional PRIVATE_S3_ENDPOINT must implement S3 public
+   access block, lifecycle, conditional writes and presigned URLs; otherwise rejected.
+   PublicAccessBlock: BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy,
+   RestrictPublicBuckets all true. No public read bucket policy or public ACLs.
+   Required lifecycle rule: Enabled, Filter.Prefix="novarehab/", Expiration.Days=7.
+   Use an unversioned dedicated bucket, or also configure expiry of noncurrent
+   versions and delete markers. Expiration in S3 is asynchronous; seven days is the
+   eligibility date, not proof of physical erasure at the exact millisecond.
+   Restrict GetObject/PutObject/DeleteObject to novarehab/*, allow
+   GetBucketPublicAccessBlock and GetBucketLifecycleConfiguration. TLS only;
+   objects request AES256 server-side encryption. Do not log bodies, URLs or keys.
+4. With a device-scoped credential, POST /v1/delivery/status. It must report mail=true
+   only when sender and validated private storage are configured. These endpoints
+   do not accept a session token. Patient/object paths are namespaced by device hash.
+5. In caregiver/PIN settings, choose reporting and/or event clips separately.
+   Startup report: once per process start, not Activity resume. Event batch: default
+   five minutes, configurable 1–60, only new events. Queue: 50 reports, 500 buffered
+   events, 24k character report bound; truncation is explicitly marked. No raw media.
+   Idempotency: immutable report ID plus durable S3 receipt; provider key is stable.
+   Uncertain retries stop at 23h (inside provider's 24h window). Local text expires
+   after seven days while the app runs or on its next maintenance pass.
+6. Event clips are WAV plus at most three timed JPEG frames, NOT VIDEO. Camera samples
+   can be up to 20 seconds from a question; a response may be missed. Recording is
+   separately enabled, foreground/unlocked capture only, and participants must know.
+   At most 20 bundles per patient, 2MB each. Capture-age link validity ends after seven
+   days; S3's lifecycle additionally expires the stored object seven days after upload.
+   Thus an uploaded late clip may physically remain longer than seven capture-days,
+   while access through the service is already denied. For an exact erasure deadline,
+   configure a separate bucket cleanup job against metadata.expires before real use.
+   The existing 24-hour raw capture setting is separate and unchanged.
+7. Sharing is a distinct consent and an explicit per-clip action. Local queue retries
+   at five-minute intervals. Links expire after 900 seconds and act as bearer links:
+   do not publish or paste them into public logs. Deletion creates a durable tombstone
+   and removes the object; concurrent uploads recheck revocation. A previously issued
+   presigned URL may work until object deletion succeeds; offline deletion is pending.
+   Revocation cannot retract copies already downloaded by a recipient.
+8. Test before enabling real data: first save/missing file/restart; unconfigured
+   service; test recipient; response lost after provider acceptance; backend restart;
+   new/other patient; disabled consent; expiry; local/remote deletion; airplane mode.
+   Confirm actual inbox delivery separately. No production deployment, real recipient,
+   private S3 account, camera or physical-tablet validation is implied by unit tests.
+
+Provider references:
+https://resend.com/docs/api-reference/emails/send-email
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html

@@ -277,7 +277,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,recycler,::speakQuestionAnswer)
+        // Monitoring must not resize the patient's grid or offer automatic answers.
         questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
         com.rehab2.aac.LiveTestSession.attach(this)
@@ -502,7 +502,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     private fun handleItemClick(item: AacItem) {
         if(questionReplyPending){questionReplyPending=false;audioPlayer.interruptCurrentSpeechForNewInput();resetSpeechState("manual_navigation")}
-        com.rehab2.aac.LiveQuestionChoices.clear("manual_navigation:${item.id}")
+        // Monitoring evidence must survive manual navigation; there is no answer panel.
         // A newer tap owns navigation; an interrupted older utterance must not close it.
         returnHomeAfterSelection = false
         com.rehab2.aac.LiveTestSession.record("tap", item.id)
@@ -516,7 +516,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
             cancelPendingSpeech()
             interruptActiveSpeechForNewInput()
             sentenceManager.clear()
-            goHome()
+            if (currentV2VisibleHistory.isNotEmpty() || pageHistory.isNotEmpty()) goBack()
+            else audioPlayer.speakPatientText(if (languageCode == "uk") "Ні." else "Ne.", languageCode)
             return
         }
         val v4PersonChoice = com.rehab2.aac.AacGridV4.enabled(this) &&
@@ -539,7 +540,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
             } else if (item.id == "dont_understand") {
                 audioPlayer.speakPatientText(if (languageCode == "uk") "Я не розумію." else "Ne razumem.", languageCode)
             } else {
-                audioPlayer.playOrSpeak(item, languageCode)
+                if(com.rehab2.aac.AacAnatomy848.contextual(item))audioPlayer.speakPatientText(AacLocalizedTextResolver.resolveSpeakText(item,languageCode),languageCode)
+                else audioPlayer.playOrSpeak(item, languageCode)
             }
             return
         }
@@ -1070,6 +1072,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
             val positions = when {
                 "wc_pee" in ids || "wc_poop" in ids -> com.rehab2.aac.AacCareLayout.toilet
                 "help_dressing" in ids || "noticed_blood" in ids -> com.rehab2.aac.AacCareLayout.nurse
+                "left_arm" in ids && "right_leg" in ids -> com.rehab2.aac.AacCareLayout.pain
+                "v4_nausea" in ids && "peace" in ids -> com.rehab2.aac.AacCareLayout.feeling
                 else -> null
             }
             if (positions != null) return com.rehab2.aac.AacCareLayout.place(page, fixed, positions)
@@ -1372,16 +1376,19 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun resolveV2ChildItems(item: AacItem): List<AacItem> {
-        val explicitChildren = item.children.mapNotNull { childId ->
+        return com.rehab2.aac.AacAnatomy848.children(item,resolveV2RawChildItems(item))
+    }
+    private fun resolveV2RawChildItems(item: AacItem): List<AacItem> {
+        val explicitChildren = com.rehab2.aac.AacCareLayout.visibleChildren(item.id, item.children.mapNotNull { childId ->
             currentV2ItemsById[childId]
-        }
-        if (com.rehab2.aac.AacGridV4.mode(this,item.id)!=null) return (explicitChildren + currentV2ItemsById.values.filter { item.id in it.visibleUnderIds || it.parentId==item.id }).distinctBy { it.id }
+        })
+        if (com.rehab2.aac.AacGridV4.mode(this,item.id)!=null) return com.rehab2.aac.AacCareLayout.visibleChildren(item.id, explicitChildren + currentV2ItemsById.values.filter { item.id in it.visibleUnderIds || it.parentId==item.id })
         if (explicitChildren.isNotEmpty()) {
             return explicitChildren.sortedBy { it.priority }
         }
 
         return currentV2ItemsById.values
-            .filter { it.parentId == item.id }
+            .filter { it.parentId == item.id && !(item.id=="wc" && it.id=="wc_wet_and_dirty") }
             .sortedBy { it.priority }
     }
 

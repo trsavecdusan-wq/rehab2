@@ -33,9 +33,16 @@ object AacPatientImages {
     }
 
     fun resolve(context: Context, item: AacItem): File? {
+        val original=resolveOriginal(context,item)?:return null
+        return AacAnatomy848.image(context,item,original)
+    }
+    private fun resolveOriginal(context: Context, item: AacItem): File? {
+        if (item.id.startsWith("draft_")) runCatching { DevelopmentDrafts.image(context, item.id) }.getOrNull()?.let { return it }
         val inheritContactPhoto = !item.userEdited && !item.locked && item.iconSource == IconSource.SYSTEM &&
             item.imagePath == AacAuditedIcons.defaultPaths[item.id]
         personalFile(context, item.id, includeAliases = inheritContactPhoto)?.let { return it }
+        if(item.id=="come_to_me" && !item.userEdited && !item.locked && item.iconSource==IconSource.SYSTEM &&
+            item.imagePath==AacAuditedIcons.defaultPaths[item.id]) bundled848(context,"come848_generic.png")?.let { return it }
         if (AacHomeLayout.enabled(context) && item.id in AacHomeLayout.ids && !item.userEdited && !item.locked &&
             item.iconSource == IconSource.SYSTEM && (item.imagePath == AacAuditedIcons.defaultPaths[item.id] ||
                 item.imagePath == "system/home824_${item.id}.png" || AacAuditedIcons.variant(item, false) != null)) {
@@ -60,6 +67,10 @@ object AacPatientImages {
             AacStoragePaths.resolveIconFile(context, item.imagePath, item.iconSource)
                 ?.takeIf { it.isFile }?.let { return it }
         }
+        if(item.id=="v4_look") {
+            // New V4-only concept has no legacy starter image. Never override a personal binding.
+            return bundled848(context,"look848_generic.png")
+        }
         val original = AacStarterContentV1.items().firstOrNull { it.id == item.id } ?: return null
         AacAuditedIcons.variant(original, AacPatientVoiceSettings.male(context))?.let { path ->
             AacStoragePaths.resolveIconFile(context, path, IconSource.SYSTEM)
@@ -70,10 +81,16 @@ object AacPatientImages {
     }
 
     /** Patient captured before opening picker; never attach a pending result to a different patient. */
+    private fun bundled848(context:Context,name:String):File?=runCatching {
+        val target=File(context.cacheDir,name)
+        if(!target.isFile || target.length()==0L)context.assets.open("NovaRehab/icons/system/$name").use { input->target.outputStream().use { input.copyTo(it) } }
+        target
+    }.getOrNull()
+
     fun importPhoto(context: Context, patientId: String, itemId: String, uri: Uri): Boolean = try {
         val store = store(context)
         require(store.currentPatientId() == patientId)
-        val item = AacEditorStorage.loadItems(context).firstOrNull { it.id == itemId }
+        val item = AacHomeLayout.catalog(context,AacEditorStorage.loadItems(context)).firstOrNull { it.id == itemId }
             ?: AacHomeLayout.additions().firstOrNull { it.id == itemId }
         require(item != null && !item.locked)
         val extension = when (context.contentResolver.getType(uri)) {
@@ -95,7 +112,7 @@ object AacPatientImages {
     fun clear(context: Context, patientId: String, itemId: String): Boolean = try {
         val store = store(context)
         require(store.currentPatientId() == patientId)
-        val item = AacEditorStorage.loadItems(context).firstOrNull { it.id == itemId }
+        val item = AacHomeLayout.catalog(context,AacEditorStorage.loadItems(context)).firstOrNull { it.id == itemId }
             ?: AacHomeLayout.additions().firstOrNull { it.id == itemId }
         require(item != null && !item.locked)
         store.clearBinding(patientId, itemId)
@@ -122,7 +139,11 @@ object AacPatientImages {
         val dir = File(original.parentFile!!.parentFile, "previews")
         if (!dir.isDirectory && !dir.mkdirs()) return null
         val target = File(dir, original.nameWithoutExtension + ".png")
-        if (target.isFile && target.length() > 0) return target
+        if (target.isFile && target.length() > 0) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(target.absolutePath, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) return target
+        }
         val bitmap = decodePreview(original) ?: return null
         var oriented = bitmap
         val pending = File.createTempFile("preview-", ".tmp", dir)

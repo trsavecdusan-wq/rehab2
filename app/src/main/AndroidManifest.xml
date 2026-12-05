@@ -29,6 +29,8 @@
         </provider>
         <activity android:name=".LiveTestActivity" android:exported="false" />
         <activity android:name=".LiveCaptureActivity" android:exported="false" />
+        <activity android:name=".DevelopmentReviewActivity" android:exported="false" />
+        <activity android:name=".SpeechRepairActivity" android:exported="false" />
         <activity android:name=".AdminSuggestionsActivity" android:exported="false" />
         <activity android:name=".AacCommunicatorActivity" />
         <activity android:name=".BackupSettingsActivity" />

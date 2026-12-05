@@ -1,0 +1,143 @@
+package com.rehab2.aac
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
+
+/** Bounded private outbox. Sending is opt-in and uses existing recipients; never includes raw media. */
+object LiveReporting {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var context: Context? = null
+    private val bootId = UUID.randomUUID().toString()
+    private var initialized = false
+    private val flushing = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile var status = "Poročanje je izključeno."
+        private set
+    fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
+    fun prefs(c: Context) = c.getSharedPreferences("live_reporting_848_${owner(c)}", Context.MODE_PRIVATE)
+    private fun dir(c: Context, patient: String): File {
+        require(patient.matches(Regex("[A-Za-z0-9_-]+")))
+        return File(c.noBackupFilesDir, "live-patients/$patient/outbox").apply { check(isDirectory || mkdirs()) }
+    }
+    private fun save(file: File, json: JSONObject) {
+        val atomic = AtomicFile(file); val output = atomic.startWrite()
+        try { output.write(json.toString().toByteArray(Charsets.UTF_8)); atomic.finishWrite(output) }
+        catch (e: Exception) { atomic.failWrite(output); throw e }
+    }
+    private fun read(file: File) = JSONObject(AtomicFile(file).openRead().bufferedReader().use { it.readText() })
+    fun initialize(c: Context) {
+        if (initialized) return
+        val patient = runCatching { owner(c) }.getOrElse { status="Profil za poročanje ni dosegljiv.";return }
+        initialized = true; context = c.applicationContext
+        val startup = prefs(c).getBoolean("startup", false)
+        main.postDelayed({ if (startup && owner(c) == patient && prefs(c).getBoolean("startup", false)) enqueue(c, "startup", bootId) }, 10000)
+        main.post(object : Runnable { override fun run() {
+            if(flushing.compareAndSet(false,true))worker.execute { try { runCatching { flushAndSend(c.applicationContext) }.onFailure { status = "Napaka zasebne čakalne vrste." } }finally{flushing.set(false)} }
+            EventClips.tick(c.applicationContext)
+            main.postDelayed(this, 30000)
+        } })
+    }
+    private fun header(c: Context, patient: String): String {
+        val zone = java.util.TimeZone.getDefault()
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).apply { timeZone = zone }.format(java.util.Date())
+        return "NovaRehab ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}\nČas: $date; ${zone.id}\nPacient UUID: $patient\nDejansko stanje: ${LiveCapture.indicator()}\n${LiveCapture.status}\nRazumevanje ni potrjeno. Prepis ni Lanina želja; govorec je neznan brez ročne potrditve.\n"
+    }
+    fun enqueue(c: Context, kind: String = "test", id: String = UUID.randomUUID().toString()) {
+        val patient = owner(c); val text = header(c, patient)
+        worker.execute { runCatching {
+            if (owner(c) != patient) return@runCatching
+            put(c, patient, id, kind, text)
+            flushAndSend(c)
+        }.onFailure { status = "Napaka priprave poročila." } }
+    }
+    private fun put(c: Context, patient: String, id: String, kind: String, text: String): Boolean {
+        val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }
+        val folder = dir(c, patient)
+        if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
+        val file = File(folder, "mail-$id.json"); if (file.exists()) return true
+        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
+            .put("to", JSONArray(to)).put("text", text.take(24000)).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
+        status = "Čaka na pošiljanje."
+        return true
+    }
+    fun record(patient: String, session: String, event: LiveTestSession.Event) {
+        val c = context ?: return
+        if (event.kind !in setOf("question_recognized", "question_ended", "question_candidates", "question_missing_concept", "question_review_needed", "tap", "ai_visible", "review_confirmed", "review_unknown", "review_proposal", "capture_error", "network_error")) return
+        worker.execute { runCatching {
+            if (owner(c) != patient || !prefs(c).getBoolean("events", false)) return@runCatching
+            val file = File(dir(c, patient), "pending-events.json")
+            val previous = if (file.exists()) read(file) else null
+            val json = previous?.takeUnless { File(dir(c, patient), "mail-${it.optString("id")}.json").exists() }
+                ?: JSONObject().put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
+            val rows = json.getJSONArray("events")
+            if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
+            rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)))
+            save(file, json)
+        }.onFailure { status = "Napaka shranjevanja novih dogodkov." } }
+    }
+    private fun flushAndSend(c: Context) {
+        // Expire private text even for profiles that have not been opened again.
+        File(c.noBackupFilesDir,"live-patients").listFiles().orEmpty().filter { it.isDirectory }.forEach { profile->
+            File(profile,"outbox").listFiles().orEmpty().filter { it.extension=="json" }.forEach { file->
+                runCatching { val row=read(file);val created=row.optLong("createdAt",row.optLong("since"));if(created>0&&System.currentTimeMillis()-created>7*86400000L)file.delete() }
+            }
+        }
+        val patient = owner(c); val folder = dir(c, patient); val preferences = prefs(c)
+        val events = File(folder, "pending-events.json")
+        if (!preferences.getBoolean("events", false)) events.delete()
+        else if (events.exists()) {
+            val json = read(events)
+            val interval = preferences.getInt("minutes", 5).coerceIn(1, 60) * 60000L
+            if (System.currentTimeMillis() - json.getLong("since") >= interval) {
+                val rows = json.getJSONArray("events")
+                val complete = (0 until rows.length()).joinToString("\n") { i -> val row = rows.getJSONObject(i); "${row.optString("session")} ${row.optLong("ms")} ms [${row.optString("kind")}] ${row.optString("detail")}" }
+                val body = complete.take(22000) + if(complete.length>22000 || json.optInt("omitted")>0) "\n[OMEJITEV POROČILA: del dogodkov izpuščen; to ni popoln prepis seje.]" else ""
+                if (put(c, patient, json.getString("id"), "events", header(c, patient) + body)) events.delete()
+            }
+        }
+        folder.listFiles().orEmpty().filter { it.name.startsWith("mail-") && it.extension == "json" }.sortedBy { it.lastModified() }.forEach { file ->
+            if (owner(c) != patient) return
+            val row = read(file); val age = System.currentTimeMillis() - row.getLong("createdAt")
+            if (age > 7 * 86400000L) { file.delete(); return@forEach }
+            if (row.optString("state") in setOf("accepted", "expired", "cancelled")) return@forEach
+            if ((row.getString("kind") == "startup" && !preferences.getBoolean("startup", false)) ||
+                (row.getString("kind") == "events" && !preferences.getBoolean("events", false))) {
+                row.put("state", "cancelled"); save(file, row); return@forEach
+            }
+            // Provider's idempotency window is 24h. Never auto-resend an uncertain old request.
+            if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = "Rok ponavljanja je potekel; dostava ni potrjena."; return@forEach }
+            if (row.optLong("nextAt") > System.currentTimeMillis()) return@forEach
+            try {
+                val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
+                check(capability.optBoolean("mail")) { "storitev ni nastavljena" }
+                val result = LiveBackend.request(c, "/v1/delivery/report", row, track = false)
+                check(result.optString("state") == "accepted")
+                row.put("state", "accepted").put("receipt", result.optString("providerId"))
+                status = "Sprejeto pri ponudniku; dostava v predal ni potrjena."
+            } catch (e: Exception) {
+                val attempt = row.optInt("attempts") + 1
+                row.put("state", "error").put("attempts", attempt).put("nextAt", System.currentTimeMillis() + minOf(3600000L, 30000L * (1L shl minOf(attempt, 6))))
+                status = if (e is LiveBackend.HttpFailure && e.code in setOf(403, 404, 503) || e.message?.contains("nastavljena") == true)
+                    "Storitev ni nastavljena ali dostop ni dovoljen; poročilo čaka." else "Napaka pošiljanja; poročilo čaka na ponovitev."
+            }
+            save(file, row)
+        }
+    }
+    fun cancelPending(c: Context) {
+        val patient = owner(c)
+        worker.execute { runCatching {
+            dir(c, patient).listFiles().orEmpty().filter { it.extension == "json" }.forEach { file ->
+                if (file.name == "pending-events.json") file.delete()
+                else { val row = read(file); if (row.optString("state") != "accepted") { row.put("state", "cancelled"); save(file, row) } }
+            }; status = "Neposlana poročila preklicana."
+        } }
+    }
+}

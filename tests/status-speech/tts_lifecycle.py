@@ -12,7 +12,7 @@ def body(name):
  while depth:
   depth+=(s[end]=='{')-(s[end]=='}');end+=1
  return s[start:end].replace('private fun','fun',1).replace('override fun','fun',1)
-methods=['onInit','speakAndroidFallback','configureTtsLanguage','isLanguageUsable','speak','beginSpeechRequest','postCurrentTtsCallback','postSpeechCallback','stopCurrentSpeech','interruptCurrentSpeechForNewInput','nextSpeechRequestSerial','release','playAudioFileIfAvailable']
+methods=['onInit','speakAndroidFallback','configureTtsLanguage','isLanguageUsable','speak','beginSpeechRequest','postCurrentTtsCallback','postSpeechCallback','stopCurrentSpeech','interruptCurrentSpeechForNewInput','nextSpeechRequestSerial','release','playAudioFileIfAvailable','playPreparedAudioFile']
 code=r'''
 import java.util.Locale
 import java.io.File
@@ -32,6 +32,8 @@ open class UtteranceProgressListener {
 }
 class Context {val cacheDir=File(System.getProperty("java.io.tmpdir"))}
 object AacSpeechApiConfig {fun read(c:Context)=this;fun normalizedSpeed()=0.88}
+object SpeechPlaybackPreparation {fun prepare(c:Context,f:File,current:()->Boolean):File {check(current());return f}}
+class ImmediateExecutor {fun execute(action:()->Unit){action()}}
 class Bundle {fun putString(k:String,v:String){}}
 object AudioManager {const val STREAM_MUSIC=3}
 object RadioDuckingCoordinator {fun duckForSpeech(c:Any,owner:Any){}}
@@ -84,6 +86,7 @@ class Audio {
  var pendingTextToSpeak:String?=null;var pendingLanguageCode="sl"
  val engine=TextToSpeech();var textToSpeech:TextToSpeech?=engine
  val context=Context();val TAG="test";val mainHandler=Handler()
+ val playbackPreparation=ImmediateExecutor()
  var speechRequestSerial=1;var starts=0;var completions=0;var errors=0
  var speechListener:SpeechListener?=null
  var mediaPlayer:MediaPlayer?=null
@@ -151,8 +154,8 @@ fun main(){
  listener.onStart("aac_3");events.release();events.mainHandler.drain();verify(events.starts==1)
  // Late events from a replaced MediaPlayer must not release or fail the new one.
  val media=Audio();val file=File.createTempFile("lifecycle-", ".wav");file.writeText("fake")
- verify(media.playAudioFileIfAvailable(file));val old=media.mediaPlayer!!
- verify(media.playAudioFileIfAvailable(file));val current=media.mediaPlayer!!
+ verify(media.playAudioFileIfAvailable(file));media.mainHandler.drain();val old=media.mediaPlayer!!
+ verify(media.playAudioFileIfAvailable(file));media.mainHandler.drain();val current=media.mediaPlayer!!
  old.completion!!(old);verify(media.mediaPlayer===current && current.releases==0 && media.completions==0)
  verify(old.error!!(old,1,1));verify(media.mediaPlayer===current && media.errors==0)
  old.prepared!!(old);verify(old.starts==0 && media.starts==0)

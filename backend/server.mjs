@@ -1,11 +1,12 @@
 import http from 'node:http';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import {createDelivery} from './delivery.mjs';
 
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
-  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now}={}) {
+  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery()}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
@@ -30,6 +31,11 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         const chunks=[];let size=0;
         for await(const chunk of req){size+=chunk.length;if(size>3_000_000)return send(413,{error:'Request too large'});chunks.push(chunk);}
         try{body=JSON.parse(Buffer.concat(chunks).toString()||'{}');if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
+      }
+      if((req.url||'').startsWith('/v1/delivery/')) {
+        if(!device)return send(403,{error:'Device credential required'});
+        const result=await delivery(req.url,req.method,body,owner);
+        return send(result.code,result.data);
       }
       if(req.url==='/v1/health' && req.method==='POST' && device){
         if(!apiKey)return send(503,{error:'OPENAI_API_KEY missing on server'});

@@ -54,8 +54,8 @@ object AacHomeLayout {
         conceptId = id, sentenceRole = "quick", speaksImmediately = true, isRootItem = true)
 
     fun catalog(context: Context, stored: Collection<AacItem>): List<AacItem> {
-        if (!enabled(context)) return stored.toList()
-        return AacGridV4.apply(context, (AacStarterContentV1.items() + stored).associateBy { it.id }.values.map(::decorate))
+        if (!enabled(context)) return DevelopmentDrafts.merge(context, stored.toList())
+        return DevelopmentDrafts.merge(context, AacGridV4.apply(context, (AacStarterContentV1.items() + stored).associateBy { it.id }.values.map(::decorate)))
     }
     fun decorate(item: AacItem): AacItem {
         val index = ids.indexOf(item.id)

@@ -34,12 +34,12 @@ object LiveTestSession {
     @Synchronized fun annotate(kind:String,detail:String) {
         if(patient.isEmpty() || SystemClock.elapsedRealtime()>=expires)return
         if(events.size>=2000)events.removeAt(0)
-        events += Event(elapsedMs(),kind,detail.take(2000),tap)
+        append(Event(elapsedMs(),kind,detail.take(2000),tap))
     }
     @Synchronized fun observation(kind:String,detail:String,startMs:Long) {
         if(!active || startMs<0 || startMs>elapsedMs())return
         if(events.size>=2000)events.removeAt(0)
-        events += Event(startMs,kind,detail.take(2000),tap)
+        append(Event(startMs,kind,detail.take(2000),tap))
     }
     @Synchronized fun validate(context: Context) {
         if (expires > 0 && (SystemClock.elapsedRealtime() >= expires ||
@@ -51,8 +51,9 @@ object LiveTestSession {
         if (SystemClock.elapsedRealtime() >= expires) { clear(); return }
         if (kind == "tap") tap++
         if (events.size >= 2000) events.removeAt(0)
-        events += Event(SystemClock.elapsedRealtime() - started, kind, detail.take(500), tap)
+        append(Event(SystemClock.elapsedRealtime() - started, kind, detail.take(2000), tap))
     }
+    private fun append(event: Event) { events += event; LiveReporting.record(patient, sessionId, event) }
     @Synchronized fun snapshot(): List<Event> {
         if (expires > 0 && SystemClock.elapsedRealtime() >= expires) clear()
         return events.sortedBy { it.elapsedMs }
@@ -60,10 +61,27 @@ object LiveTestSession {
     fun attach(activity: Activity) {
         validate(activity)
         activity.findViewById<Button>(R.id.btnLiveTestStop)?.apply {
-            visibility = if (active) View.VISIBLE else View.GONE
-            text = LiveCapture.indicator()
-            setOnClickListener { stop(); visibility = View.GONE }
+            visibility = View.GONE
+            setOnClickListener(null)
         }
+        if (activity.javaClass.simpleName !in setOf("MainActivity", "AacCommunicatorActivity")) return
+        val content = activity.findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
+        val badge = content.findViewWithTag<android.widget.TextView>("monitoring_state_848")
+            ?: android.widget.TextView(activity).apply {
+                tag = "monitoring_state_848"
+                textSize = 10f
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(0xE6203039.toInt())
+                setPadding(6, 2, 6, 2)
+                isClickable = false
+                val density = activity.resources.displayMetrics.density
+                content.addView(this, android.widget.FrameLayout.LayoutParams(-2, -2,
+                    android.view.Gravity.TOP or android.view.Gravity.END).apply {
+                    topMargin = (54 * density).toInt(); rightMargin = (28 * density).toInt()
+                })
+            }
+        badge.text = LiveCapture.indicator()
+        badge.contentDescription = "Stanje spremljanja. Ustavitev je v nastavitvah spremljanja. ${badge.text}"
     }
     fun report(): String {
         val rows = snapshot()
@@ -72,6 +90,11 @@ object LiveTestSession {
             appendLine("Dogodki seje; meritve povratnih klicev, ne akustične meritve. AI ni potrjen odgovor.")
             appendLine("Seja: $sessionId; pacient UUID: $patient")
             appendLine("Opazovanje ni potrditev bolečine, čustev, strinjanja ali razumevanja.")
+            rows.filter { it.kind=="question_ended" }.takeLast(30).forEach { question ->
+                val selection=rows.firstOrNull { it.kind=="tap" && it.elapsedMs>=question.elapsedMs && it.elapsedMs-question.elapsedMs<=120000 }
+                val visible=rows.filter { it.kind=="ai_visible" && kotlin.math.abs(it.elapsedMs-question.elapsedMs)<=20000 }
+                appendLine("Vprašanje končano ${question.elapsedMs} ms; naslednji dotik ${selection?.detail?:"ni zabeležen v 120 s"}; čas do dotika ${selection?.let { "${it.elapsedMs-question.elapsedMs} ms" }?:"—"}; bližnja opažanja ${visible.joinToString { "${it.elapsedMs} ms: ${it.detail}" }.ifBlank { "ni" }}. Časovna bližina ni dokaz odgovora; razumevanje ni potrjeno.")
+            }
             rows.filter { it.kind == "tap" }.takeLast(50).forEach { t ->
                 val group = rows.filter { it.tap == t.tap }
                 fun delta(kind: String) = group.firstOrNull { it.kind == kind && (kind != "input_ready" || it.elapsedMs >= (group.firstOrNull { e -> e.kind == "playback_end" }?.elapsedMs ?: Long.MAX_VALUE)) }?.let { "${it.elapsedMs - t.elapsedMs} ms" } ?: "—"

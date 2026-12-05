@@ -416,19 +416,11 @@ class MainActivity : AppCompatActivity() {
             "back_middle",
             "back_lower"
         )
-        private val AAC_PAIN_ROOT_VISUAL_SLOT_BY_ID = mapOf(
-            "back" to 11,
-            "belly" to 12,
-            "chest" to 13,
-            "left_arm" to 20,
-            "left_leg" to 21,
-            "head" to 22,
-            "right_leg" to 23,
-            "right_arm" to 24
-        )
+        private val AAC_PAIN_ROOT_VISUAL_SLOT_BY_ID = com.rehab2.aac.AacCareLayout.pain
         private val AAC_DEFAULT_VISUAL_SLOTS_BY_PARENT_ID = mapOf(
             "wc" to com.rehab2.aac.AacCareLayout.toilet,
             "nurse_help" to com.rehab2.aac.AacCareLayout.nurse,
+            "feeling" to com.rehab2.aac.AacCareLayout.feeling,
             "hungry" to mapOf(
                 "hungry_main_dish" to 10,
                 "hungry_snack" to 12,
@@ -989,6 +981,8 @@ class MainActivity : AppCompatActivity() {
         txtStatusDate.setOnClickListener {
             speakStatusOrientation()
         }
+        // The entire visible date (day/date/year/time) is one short-tap target.
+        (txtStatusDate.parent as? View)?.setOnClickListener { speakStatusOrientation() }
         txtStatusDate.setOnLongClickListener {
             speakStatusOrientation()
             true
@@ -1021,7 +1015,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,findViewById(R.id.mainAacGridContainer),::speakQuestionAnswer)
+        // Monitoring is for caregiver review; never reserve space in the patient's grid.
         questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
         com.rehab2.aac.LiveTestSession.attach(this)
@@ -1675,7 +1669,7 @@ class MainActivity : AppCompatActivity() {
         val fixedIds = fixed.map { it.id }.toSet()
         val content = visibleItems.filter { it.id !in fixedIds }.map { it.copy(fixedTopRowPosition = null) }
         val v4Branch = com.rehab2.aac.AacGridV4.mode(this,currentMainAacPageDebugId.removePrefix("children:")) != null
-        if (currentMainAacPageDebugId in setOf("children:wc", "children:nurse_help") &&
+        if (currentMainAacPageDebugId in setOf("children:wc", "children:nurse_help", "children:pain", "children:feeling") &&
             applyDefaultVisualSlots(slots, content, gridSize)) return slots
         if ((AacHomeLayout.enabled(this) && mainAacHistory.isEmpty()) || v4Branch) {
             content.forEachIndexed { index, item -> if (index + gridSize < slots.size) slots[index + gridSize] = item }
@@ -1702,7 +1696,7 @@ class MainActivity : AppCompatActivity() {
         val slotMap = AAC_DEFAULT_VISUAL_SLOTS_BY_PARENT_ID[parentId]
             ?: painSequentialSlotMapFor(items)
             ?: return false
-        if (parentId !in setOf("wc", "nurse_help") && itemIds != slotMap.keys) {
+        if (parentId !in setOf("wc", "nurse_help", "pain", "feeling") && itemIds != slotMap.keys) {
             return false
         }
         items.forEach { item ->
@@ -1771,13 +1765,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleMainAacItemAction(item: AacItem) {
         if(questionReplyPending){questionReplyPending=false;aacAudioPlayer.interruptCurrentSpeechForNewInput();unlockMainAacInput()}
-        com.rehab2.aac.LiveQuestionChoices.clear("manual_navigation:${item.id}")
+        // Monitoring evidence must survive manual navigation; there is no answer panel.
         if (item.id == "no") {
+            shouldResetMainAacRootAfterSpeech = false
+            isMainAacTerminalSelectionAccepted = false
+            pendingMainAacHelpShortcuts = false
             aacAudioPlayer.interruptCurrentSpeechForNewInput()
             cancelMainAacVoiceAssistantQuestion()
             clearMainAacSentenceState()
             unlockMainAacInput()
-            resetMainAacRoot()
+            if (mainAacHistory.isNotEmpty()) {
+                showPreviousMainAacItems()
+            } else {
+                val language = getActiveSpeechLanguage()
+                aacAudioPlayer.speakPatientText(if (language == "uk") "Ні." else "Ne.", language)
+            }
             return
         }
         if (isMainAacInputLocked) {
@@ -3545,12 +3547,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mainAacChildrenFor(item: AacItem): List<AacItem> {
+        return com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item))
+    }
+    private fun mainAacRawChildrenFor(item: AacItem): List<AacItem> {
         if (item.id in setOf("no", "dont_understand")) return emptyList()
         val explicitChildren = item.children.mapNotNull { childId -> mainAacItemsById[childId] }
         val visibleUnderChildren = mainAacItemsById.values
             .filter { child -> item.id in child.visibleUnderIds && child.id !in item.children }
             .sortedBy { it.priority }
-        val existingChildren = explicitChildren + visibleUnderChildren
+        val existingChildren = com.rehab2.aac.AacCareLayout.visibleChildren(item.id, explicitChildren + visibleUnderChildren)
         if (com.rehab2.aac.AacGridV4.mode(this,item.id)!=null && item.id !in setOf("pain","thirsty","hungry")) return existingChildren.distinctBy { it.id }
         if (item.id == "wc" || item.id == "nurse_help") {
             return existingChildren.distinctBy { child -> child.id }
@@ -3559,7 +3564,7 @@ class MainActivity : AppCompatActivity() {
             return lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] }
         }
         painLockedChildrenFor(item)?.let { lockedChildIds ->
-            return lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] }
+            return (lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] } + existingChildren).distinctBy { it.id }
         }
         val guidedChildren = AacGuidedPromptEngine.childIdsFor(item).mapNotNull { childId -> mainAacItemsById[childId] }
         val children = filterPainExtendedChildren(

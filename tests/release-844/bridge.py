@@ -2,6 +2,7 @@
 from pathlib import Path
 exec((Path(__file__).parents[1]/'release-842/cache.py').read_text(encoding='utf8').split("source('Context.kt'")[0])
 source('Context.kt','package android.content\nclass Context')
+source('Json.kt','package org.json\nclass JSONObject')
 source('Android.kt','''package android.os
 object SystemClock {var now=10000L;fun elapsedRealtime()=now}
 class Looper {companion object {val main=Looper();fun myLooper()=main;fun getMainLooper()=main}}
@@ -17,7 +18,10 @@ object LiveTestSession {
  val events=java.util.concurrent.CopyOnWriteArrayList<Pair<String,String>>()
  fun elapsedMs()=SystemClock.now-10000
  fun record(kind:String,detail:String=""){events.add(kind to detail)}
+ fun observation(kind:String,detail:String,time:Long){events.add(kind to detail)}
 }
+object EventClips {fun capture(c:Context,owner:String,session:String,q:String,a:org.json.JSONObject){}}
+object DevelopmentDrafts {fun propose(c:Context,owner:String,q:String,m:String,r:String,n:String,s:String,t:Long){}}
 object LiveCapture {var valid=true;fun questionSessionValid(id:String,owner:String)=valid}
 object AacPatientImages {var patient="A";fun store(c:Context)=this;fun currentPatientId()=patient}
 data class AacItem(val id:String,val activeForPatient:Boolean=true,val labelSl:String=id,val labelUk:String?=null)
@@ -38,8 +42,12 @@ fun main(){
  LiveQuestionChoices.reset("A","session")
  SystemClock.now=20000
  LiveQuestionChoices.transcript(c,"Bi vodo ali čaj?",100,1000,"A","session");drain()
- verify(LiveQuestionChoices.state.current!!.ids==listOf("water","tea","not_this"))
- verify(LiveQuestionChoices.item("tea")?.id=="tea")
+ verify(LiveQuestionChoices.state.current==null) // 848: review only, no automatic answer panel
+ verify(LiveQuestionChoices.item("tea")==null)
+ verify(LiveTestSession.events.any { it.first=="question_candidates" && it.second.contains("water") && it.second.contains("tea") })
+ val recognized=LiveTestSession.events.count { it.first=="question_recognized" }
+ LiveQuestionChoices.transcript(c,"Danes sem pil čaj.",100,1000,"A","session");drain()
+ verify(LiveTestSession.events.count { it.first=="question_recognized" }==recognized)
  verify(LiveTestSession.events.none { it.first=="tap" || it.first=="sound_start" || it.first=="question_selected" })
  LiveQuestionChoices.clear("manual_navigation")
  SystemClock.now=21000

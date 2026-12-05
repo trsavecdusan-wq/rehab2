@@ -47,16 +47,23 @@ class AacSpeechCoordinator(
         } finally { inFlight.remove(key, task) }
     }
 
-    private fun generateAndSave(trimmed: String, normalizedLanguage: String, voiceId: String, speed: Double): File? {
+    /** Explicit caregiver repair only. Never removes originals or personal recordings. */
+    fun regenerate(text: String, languageCode: String, voiceId: String, speed: Double): File? {
+        if (text.isBlank() || !generationSlots.tryAcquire()) return null
+        return try { generateAndSave(text.trim(), AacLanguageResolver.normalize(languageCode), voiceId, speed, true) }
+        catch (_: Exception) { null } finally { generationSlots.release() }
+    }
+
+    private fun generateAndSave(trimmed: String, normalizedLanguage: String, voiceId: String, speed: Double, replace: Boolean = false): File? {
         // Recheck after joining the request queue; another owner may already have populated it.
-        speechCache.getGeneratedSpeechFile(trimmed, normalizedLanguage, voiceId, speed)?.let { return it }
+        if (!replace) speechCache.getGeneratedSpeechFile(trimmed, normalizedLanguage, voiceId, speed)?.let { return it }
         val identity = speechCache.generationIdentity(normalizedLanguage)
         val generatedAudio = apiClient.generateSpeech(
             text = trimmed,
             languageCode = normalizedLanguage,
             voiceId = voiceId,
             speed = speed
-        ) ?: return speechCache.getLegacyGeneratedSpeechFile(
+        ) ?: return if(replace) null else speechCache.getLegacyGeneratedSpeechFile(
             trimmed, normalizedLanguage, voiceId, speed
         )
 
@@ -67,12 +74,13 @@ class AacSpeechCoordinator(
             languageCode = normalizedLanguage,
             voiceId = voiceId,
             speed = speed,
-            audioBytes = generatedAudio
+            audioBytes = generatedAudio,
+            replaceVerified = replace
         )
         if (savedFile != null) {
             Log.d(TAG, "Generated speech cache saved: ${savedFile.absolutePath}")
         }
-        return savedFile ?: speechCache.getLegacyGeneratedSpeechFile(trimmed, normalizedLanguage, voiceId, speed)
+        return savedFile ?: if(replace) null else speechCache.getLegacyGeneratedSpeechFile(trimmed, normalizedLanguage, voiceId, speed)
     }
 
     private companion object {

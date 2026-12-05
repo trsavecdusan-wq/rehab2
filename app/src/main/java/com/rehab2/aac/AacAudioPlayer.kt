@@ -332,6 +332,21 @@ class AacAudioPlayer(
     }
 
     private fun playAudioFileIfAvailable(audioFile: File?): Boolean {
+        if (audioFile == null || !audioFile.isFile) return false
+        val serial = speechRequestSerial
+        playbackPreparation.execute {
+            if (released || serial != speechRequestSerial) return@execute
+            val prepared = runCatching { SpeechPlaybackPreparation.prepare(context, audioFile) { !released && serial == speechRequestSerial } }
+            mainHandler.post {
+                if (released || serial != speechRequestSerial) return@post
+                if (prepared.isFailure) traceAudio("Speech leveling unavailable; original retained, level unverified")
+                if (!playPreparedAudioFile(prepared.getOrDefault(audioFile))) notifySpeechError()
+            }
+        }
+        return true
+    }
+
+    private fun playPreparedAudioFile(audioFile: File?): Boolean {
         if (audioFile == null || !audioFile.exists() || !audioFile.isFile) {
             traceAudio("audio file unavailable=${audioFile?.absolutePath}")
             return false
@@ -565,19 +580,8 @@ class AacAudioPlayer(
 
     private fun applySpeechLoudness(player: MediaPlayer) {
         releaseLoudnessEnhancer()
-        // Session-local gain with Android's compression limiter; never alter STREAM_MUSIC.
-        // TTS and all recorded sources use this same path, at unity playback speed.
+        // A single sample-domain pass handles all sources. No device-dependent second boost.
         player.setVolume(1f, 1f)
-        runCatching {
-            loudnessEnhancer = LoudnessEnhancer(player.audioSessionId).apply {
-                setTargetGain(MAX_LOUDNESS_GAIN_MB)
-                enabled = true
-            }
-            Log.d(TAG, "SPEECH_LOUDNESS targetGainMb=$MAX_LOUDNESS_GAIN_MB")
-        }.onFailure { error ->
-            Log.w(TAG, "SPEECH_LOUDNESS enhancer unavailable: ${error.javaClass.simpleName}")
-            releaseLoudnessEnhancer()
-        }
     }
 
     private fun releaseLoudnessEnhancer() {
@@ -669,7 +673,7 @@ class AacAudioPlayer(
 
     private companion object {
         const val TAG = "AacAudioPlayer"
-        const val MAX_LOUDNESS_GAIN_MB = 600
+        private val playbackPreparation = java.util.concurrent.Executors.newSingleThreadExecutor()
         const val SPEECH_GENERATION_TIMEOUT_MS = 1800L
         const val STATUS_SPEECH_GENERATION_TIMEOUT_MS = 30_000L
         const val PREFS_AUDIO_DIAGNOSTICS = "audio_diagnostics"

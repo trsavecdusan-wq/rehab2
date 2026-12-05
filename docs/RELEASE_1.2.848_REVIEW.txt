@@ -1,0 +1,114 @@
+NovaRehab 1.2.848 / 11036 — review record
+Base: v1.2.846, fca57f1aa5f3be5ffc745903b7eb3c2eab34cc7f
+Branch: codex/v1.2.848-monitoring-review
+Main, old tags/releases, signing, OTA and rollback policy are unchanged.
+
+Implemented
+- Both communicators omit QuestionChoicePanel and its reserved space. V4's exact
+  25 home IDs/order remain unchanged. Recognition supplies review events only.
+- NE speaks Ne./Ні. on home; submenu returns one actual history entry silently.
+  NE RAZUMEM remains one utterance without children. Terminal return remains.
+- Date area supports a short tap. No new long-press requirement or delay.
+- Shared speech preparation decodes saved/generated MP3 and synthesized local TTS
+  to a private disposable WAV derivative. Active RMS target -16dBFS, gain capped
+  at +18dB, sample limiter ceiling -1dBFS, 5ms lookahead, 80ms release, edge fade.
+  Same sample count/rate and unity player gain; no second LoudnessEnhancer boost.
+  Sources remain intact. Decode failure retains original playback, explicitly
+  without claiming its level was normalized. Cache capped at 64MB.
+- Targeted caregiver regeneration of one chosen generated phrase validates decode,
+  keeps a .previous copy, and atomically replaces only that generated key. Personal
+  recordings and the full cache are never deleted. Service failure keeps old audio.
+- POGLEJ: V4-only ID lacked a starter fallback; personal previews were accepted
+  by length alone. Added a generic offline fallback, corrupt-preview regeneration,
+  and recognition of V4-only IDs by single-photo import. Private bindings win.
+- PRIDI SEM: prepared a generic left-hand beckoning pictogram; not a new photograph
+  of the patient. Existing personal bindings are preserved. Private import is needed
+  to replace an already bound personal image after review.
+- TOALETA excludes wc_wet_and_dirty from this route only. Source ID stays available.
+- Persistent per-patient draft review, duplicate-label check, explicit approval,
+  local image, rejection suppression and recovery snapshot. New roots join page 2;
+  first page never changes automatically. SL/UK fields require caregiver review.
+- Questions, camera observations and taps retain session timestamps. Reports show
+  temporal proximity, not a confirmed response; understanding remains unconfirmed.
+- Stop is in monitoring settings; small actual-state badge overlays the communicator.
+- Existing three recipient fields reused. Separate startup/event permissions;
+  startup once per process, configurable batching, bounded private retry queue,
+  stable idempotency IDs, provider-accepted vs failure/queue states.
+- Optional short WAV + timed JPEG bundles (NOT VIDEO), separate capture/share
+  permissions, per-clip upload, bounded local storage, expiry/deletion/revocation.
+- Prepared Resend + durable private S3 integration; see DELIVERY_848_CONFIGURATION.txt.
+  No active backend deployment or service purchase was performed.
+- Backend connection first save creates its parent directory and uses AtomicFile.
+
+Layout (1-based slots, first row remains the existing five fixed buttons)
+TOALETA: SESTRA 8, LULAT 17, BLATO 19, MOKRA 21, MENJAVA 23, UMAZANA 25.
+SESTRA: existing help_dressing 22, noticed_blood 24; washing 12, showering 14.
+BOLI ME: GLAVA 8, LEVA ROKA 12, PRSI 13, DESNA ROKA 14, HRBET 18,
+LEVA NOGA 22, TREBUH 23, DESNA NOGA 24. Other distinct choices fill free slots;
+the actual personal catalogue may add choices and pages. No catalogue deletion.
+POCUTJE: DOBRO 6, MIR 7; SLABO 11, JEZNA 12, ZALOSTNA 13, STRAH 14,
+UTRUJENA 15; SLABOST 16, SRBI 17, VRTI SE 18; MRZLO 21, VROCE 22.
+Only existing concepts appear. SPATI remains below UTRUJENA. ID duplicates are
+deduplicated; general SLABO and nausea are distinct meanings, not merged.
+
+Anatomy review
+Visually inspected four arm/leg root PNGs: left means patient's left, therefore
+viewer-right in a frontal view. All four root labels/SL/UK speech match their IDs.
+Inspected all fourteen shared limb-detail source PNGs. Reviewed oriented sources:
+left: shoulder, wrist, shin; right: fingers, forearm, upper arm, palm, hip, thigh,
+foot and toes. Runtime display mirrors only these individually reviewed bundled
+bytes when the actual selected side differs. IDs and original bytes stay unchanged.
+Private images, modified files and unreviewed gender variants are never mirrored.
+Elbow, knee and ankle isolated crops remain anatomically ambiguous: no guessed flip.
+Contextual SL/UK limb-detail labels/speech follow the selected parent without
+rewriting saved custom texts. Personal anatomical images still require device review.
+
+Audio findings and limits
+The previous device-dependent fixed boost did not measure/normalize source level.
+Radio ducking is owned by radio controllers; code tests did not show it being applied
+to the communicator. This does NOT establish the acoustic cause on the physical tablet.
+Generated speech, legacy recordings of unknown settings and local TTS are different
+sources. Current generated cache identity includes text/language/voice/speed/model/
+instructions/format. Legacy audio remains an unverified offline fallback; its speed
+cannot be inferred from its duration. Generation/TTS applies speed once; playback
+does not apply it again. The tablet is still needed for perceived loudness and pace.
+Actually listened recordings in this development run: NONE. No claim that accents
+of Boli me. or Kaj te boli? have been corrected by listening. No real email sent.
+
+Known incomplete work / external validation
+- White fringes in the private hungry.png persist in generated cleanup candidates;
+  those candidates are NOT activated. Public alpha assets and private profile images
+  are different sources. The physical tablet's affected food subicons are not available
+  for a definitive profile-by-profile check. Food cleanup is NOT marked complete.
+- Camera/physical tablet, true audio-video synchronization, real mail delivery, private
+  storage credentials and deployed endpoints are unverified. No continuous video added.
+- Seven-day expiry is enforced by local maintenance and link checks; S3 lifecycle is
+  asynchronous and based on upload. Exact capture-age erasure needs the documented
+  external cleanup configuration. Closed app cannot execute local maintenance.
+- Draft proposals are bounded, conservative review records, not free-form autonomous
+  AI icon creation. Required labels, image and speech are completed by a caregiver.
+- The user confirmed 846 HTTPS/microphone/water-or-tea/tap speech and no trigger for
+  ordinary tea statement. That evidence does not validate any new 848 feature.
+
+Automated results recorded before release candidate
+- Debug build passed (subsequent final source changes require candidate CI).
+- Backend 9 contract tests: fake provider/storage, unconfigured failure, duplicate
+  requests/restart, retry cutoff, patient isolation, expiration and delete/upload race.
+- 61 cache/layout/radio/DSP assertions: fake Android metadata/player, real sample DSP.
+- 34 TTS lifecycle assertions: fake engine/handler, actual application method bodies.
+- 14 asynchronous monitoring bridge assertions: fake Android/transcripts/profile.
+- 103 patient image/seed/migration/system upgrade/profile recovery assertions.
+Emulator, signed upgrade and final publication results are appended after verification.
+
+Physical acceptance checklist after OTA (do not uninstall/reset)
+1. Verify 1.2.848 /11036, same UUID, personal pictures, recipient fields, offline speech.
+2. Both SL/UK: home 25, no answer panel, short date tap once, NE home speaks once,
+   NE from two/three nested levels returns one silently; terminal selection returns home.
+3. Check TOALETA/pain/feeling positions and both routes to MENJAVA, rapid taps and radio
+   before/during/after speech and after interruption/error. Compare short/long cached,
+   newly generated and local TTS phrases at the SAME shared slider setting.
+4. Listen specifically to Boli me. and Kaj te boli? and record actual device/voice/rate.
+5. Monitoring settings: manual stop persists on return; lock/background stops capture.
+   Separate clip and report consents; first save and restart; unconfigured service error.
+6. Only after separately configured services: synthetic test to a test recipient;
+   verify actual inbox delivery, private link expiry, deletion and no duplicates.

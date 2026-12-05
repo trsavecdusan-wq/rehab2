@@ -49,12 +49,13 @@ class AacSpeechCache(private val context: Context) {
         languageCode: String,
         voiceId: String,
         speed: Double,
-        audioBytes: ByteArray
+        audioBytes: ByteArray,
+        replaceVerified: Boolean = false
     ): File? {
         if (audioBytes.isEmpty()) return null
 
         val cacheFile = getGeneratedSpeechCacheFile(text, languageCode, voiceId, speed) ?: return null
-        if (cacheFile.exists() && cacheFile.isFile && cacheFile.length() > 0L) {
+        if (!replaceVerified && cacheFile.exists() && cacheFile.isFile && cacheFile.length() > 0L) {
             return cacheFile
         }
 
@@ -76,8 +77,19 @@ class AacSpeechCache(private val context: Context) {
                 (metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) > 0L
             } finally { metadata.release() }
             if (!valid) return null
+            if (replaceVerified) SpeechPlaybackPreparation.prepare(context, pending) { true }
             synchronized(AacSpeechCache::class.java) {
-                if (cacheFile.isFile && cacheFile.length() > 0L) cacheFile
+                if (replaceVerified) {
+                    // Copy first; an interrupted replacement leaves the playable original in place.
+                    if (cacheFile.isFile) {
+                        val backup = File(cacheFile.path + ".previous")
+                        val backupPending = File(cacheFile.path + ".previous.pending")
+                        cacheFile.inputStream().use { input -> FileOutputStream(backupPending).use { output -> input.copyTo(output); output.fd.sync() } }
+                        android.system.Os.rename(backupPending.path, backup.path)
+                    }
+                    android.system.Os.rename(pending.path, cacheFile.path)
+                    cacheFile
+                } else if (cacheFile.isFile && cacheFile.length() > 0L) cacheFile
                 else if (pending.renameTo(cacheFile)) cacheFile else null
             }
         } catch (_: Exception) {

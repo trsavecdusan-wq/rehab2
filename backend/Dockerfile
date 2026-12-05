@@ -1,6 +1,8 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY package.json server.mjs ./
+COPY package.json pnpm-lock.yaml ./
+RUN npm install -g pnpm@11.25.0 && pnpm install --frozen-lockfile --prod
+COPY server.mjs delivery.mjs ./
 USER node
 EXPOSE 8080
 CMD ["node", "server.mjs"]
