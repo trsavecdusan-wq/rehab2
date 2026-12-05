@@ -25,6 +25,13 @@ def tap(tree,label):
  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(2)
 def restart():
  adb('shell','am','force-stop',pkg);adb('shell','am','start','-n',pkg+'/.MainActivity');time.sleep(7)
+ # Fresh synthetic emulator only: handle the app's one-time location permission dialog.
+ for _ in range(3):
+  adb('shell','uiautomator','dump','/sdcard/ui850.xml',check=False)
+  raw=adb('shell','cat','/sdcard/ui850.xml',check=False)
+  t=ET.fromstring(raw)
+  if node(t,'com.android.permissioncontroller:id/permission_deny_button') is None:break
+  tap(t,'com.android.permissioncontroller:id/permission_deny_button')
 def inventory():
  # Hash all application files, prefs, no-backup and external app data; omit only transient cache.
  text=shell(f'find {data}/files {data}/no_backup {data}/shared_prefs /sdcard/Android/data/{pkg}/files -type f -exec sha256sum {{}} \\; 2>/dev/null')
@@ -48,7 +55,9 @@ try:
    adb('push','app/src/main/assets/NovaRehab/icons/system/'+source,f'{root}/{who}/originals/{item}.png')
   push_text(f'{root}/{who}/images.properties','v4_look=v4_look.png\ncome_to_me=come_to_me.png\n')
  # Preserve app ownership/SELinux for deliberately seeded synthetic fixture files.
- uid=shell(f'stat -c %u {data}').strip();shell(f'chown -R {uid}:{uid} {root}; restorecon -RF {root}')
+ uid=shell(f'stat -c %u {root}/active.properties').strip();assert uid.isdigit() and int(uid)>=10000,uid
+ shell(f'chown -R {uid}:{uid} {root}; chmod -R u+rwX {root}; restorecon -RF {root}')
+ (out/'fixture-diagnostics.txt').write_text(shell(f'ls -lZ {root}/{owner}; cat {root}/{owner}/grid-v4.properties; cat {root}/active.properties'))
  restart();save('01-v4-baseline');adb('shell','am','force-stop',pkg)
  before=inventory();assert before
  (out/'inventory-before.json').write_text(json.dumps(before,indent=2))
