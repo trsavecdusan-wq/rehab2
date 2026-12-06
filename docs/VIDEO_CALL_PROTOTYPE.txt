@@ -32,8 +32,11 @@ Validation
   revocation/stale callback/duplicate selection and asset interruption/hash/
   restart/pairing isolation checks. Tests use synthetic data, not real calls.
 - Physical tablet detected over USB. Its installed 852 has NOT been replaced.
-- Emulator attempted in parallel with build; host became overloaded. Stopped
-  only the emulator started for this test; UI checks remain pending.
+- Emulator API 30: final APK installed successfully. Normal 5x5 home and the
+  administrator PIN dialog were visually observed. System UI and MainActivity
+  repeatedly became unresponsive (focus-event ANR, 9743ms). Cause NOT established.
+  New call screens, contact persistence and all preview grid sizes remain
+  UNVERIFIED. Test emulator stopped; tablet unchanged.
 
 NOT implemented or claimed working
 - No WebRTC transport, real incoming call/push notification, server-enforced
@@ -75,6 +78,3 @@ Next implementation requirements
 Maintenance note
 The earlier Gmail task is complete: real tablet mail reached BOTH addresses.
 Production Gmail credentials/configuration are server-side, independent of APK.
-
-
-
