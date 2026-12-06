@@ -61,6 +61,7 @@ class AacAudioPlayer(
     @Volatile
     private var hasMusicAudioFocus = false
     private var speechListener: SpeechListener? = null
+    private var requestStartedAt=0L
 
     override fun onInit(status: Int) {
         if (released) return
@@ -142,6 +143,21 @@ class AacAudioPlayer(
             return
         }
 
+        // Existing speech must work immediately, including offline. Exact reviewed
+        // generation wins; personal/legacy item recordings are never overwritten.
+        val speed = AacSpeechApiConfig.read(context).normalizedSpeed()
+        val exact = speechCache.getGeneratedSpeechFile(fallbackText, speechLanguageCode,
+            AacPatientVoiceSettings.voice(context, false), speed)
+        if (playAudioFileIfAvailable(exact)) return
+        if (!AacPatientVoiceSettings.male(context) && speechLanguageCode == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
+            val saved = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
+                ?.takeIf { it.isFile } ?: speechCache.getExistingCacheFile(item.id, speechLanguageCode)
+            if (playAudioFileIfAvailable(saved)) {
+                traceAudio("selected path=saved item audio; generation settings unverified itemId=${item.id}")
+                return
+            }
+        }
+
         playGeneratedSpeechOrFallback(
             text = fallbackText,
             languageCode = speechLanguageCode,
@@ -180,9 +196,24 @@ class AacAudioPlayer(
         speakTextWithGenerationTimeout(text, languageCode, SPEECH_GENERATION_TIMEOUT_MS)
     }
 
-    // Date/weather utterances change on every request and usually have no cached
-    // recording. Do not discard their first generated recording after only 1.8s.
+    // Date text is fresh on each tap. An installed local voice avoids network latency.
     fun speakStatusText(text: String, languageCode: String) {
+        val started=android.os.SystemClock.elapsedRealtime()
+        val trimmed=AacPatientVoiceSettings.text(context,text,languageCode).trim()
+        if(trimmed.isBlank())return
+        beginSpeechRequest()
+        traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode statusLocalFirst=true")
+        val config=AacSpeechApiConfig.read(context)
+        val voice=AacPatientVoiceSettings.voice(context,true)
+        val cached=speechCache.getGeneratedSpeechFile(trimmed,languageCode,voice,config.normalizedSpeed())
+            ?:speechCache.getLegacyGeneratedSpeechFile(trimmed,languageCode,voice,config.normalizedSpeed())
+        traceAudio("STATUS_TIMING cacheLookupMs=${android.os.SystemClock.elapsedRealtime()-started}")
+        if(playAudioFileIfAvailable(cached))return
+        // Local synthesis does not wait behind network generation, weather or AI.
+        if(isTtsReady && !isTtsFailed && configureTtsLanguage(languageCode)) {
+            speakAndroidFallback(trimmed,languageCode);return
+        }
+        traceAudio("STATUS_TIMING noLocalVoice=true; network required on this device")
         speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, guide = true)
     }
 
@@ -237,6 +268,7 @@ class AacAudioPlayer(
     }
 
     private fun beginSpeechRequest(): Int {
+        requestStartedAt=android.os.SystemClock.elapsedRealtime()
         // Invalidate old callbacks before stopping TTS; keep only the newest pending text.
         val serial = nextSpeechRequestSerial()
         pendingTextToSpeak = null
@@ -264,6 +296,10 @@ class AacAudioPlayer(
         val cached = speechCache.getGeneratedSpeechFile(text, languageCode, voiceId, speed)
         if (playAudioFileIfAvailable(cached)) return
         val legacy = speechCache.getLegacyGeneratedSpeechFile(text, languageCode, voiceId, speed)
+        if (playAudioFileIfAvailable(legacy)) {
+            traceAudio("legacy fallback: speed/settings unverified; immediate offline playback")
+            return
+        }
         val hasFallback = legacy != null || (isTtsReady && configureTtsLanguage(languageCode))
         val responsiveTimeout = if (hasFallback) minOf(timeoutMs, SPEECH_GENERATION_TIMEOUT_MS) else timeoutMs
         showSpeechApiConfigIssueIfNeeded()
@@ -386,6 +422,15 @@ class AacAudioPlayer(
                     RadioDuckingCoordinator.duckForSpeech(context, this)
                     com.rehab2.aac.LiveTestSession.record("speech_will_start")
                     prepared.start()
+                    traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
+                    val playSerial=serial
+                    fun observeProgress(attempt:Int) {
+                        if(mediaPlayer!==prepared || playSerial!=speechRequestSerial || released)return
+                        val position=runCatching { prepared.currentPosition }.getOrDefault(0)
+                        if(position>0)traceAudio("SPEECH_TIMING firstPositionMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; mediaPosition=$position; not acoustic")
+                        else if(attempt<50)mainHandler.postDelayed({observeProgress(attempt+1)},10)
+                    }
+                    observeProgress(0)
                     notifySpeechStarted()
                 } catch (_: Exception) {
                     releaseMediaPlayer()
@@ -406,6 +451,11 @@ class AacAudioPlayer(
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         val ttsLanguageTag = AacLanguageResolver.ttsLanguageTag(languageCode)
         val selectedResult = tts.setLanguage(Locale.forLanguageTag(ttsLanguageTag))
+        if(isLanguageUsable(selectedResult)) {
+            tts.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language==Locale.forLanguageTag(ttsLanguageTag).language }
+                ?.maxByOrNull { it.quality }?.let { tts.voice=it }
+            tts.setPitch(1f)
+        }
         Log.d(TAG, "TTS language selected=$normalizedLanguage tag=$ttsLanguageTag result=$selectedResult")
         traceAudio("TTS language selected=$normalizedLanguage tag=$ttsLanguageTag result=$selectedResult")
         traceAudio("TTS voice selected=${tts.voice?.name ?: "unknown"} locale=${tts.voice?.locale?.toLanguageTag() ?: "unknown"}")
@@ -525,16 +575,16 @@ class AacAudioPlayer(
         }
 
         val slText = when (resolvedText.trim().uppercase(Locale.ROOT)) {
-            "VODA" -> "Ĺ˝elim piti vodo."
-            "MRZLA VODA" -> "Ĺ˝elim piti mrzlo vodo."
-            "TOPLA VODA" -> "Ĺ˝elim piti toplo vodo."
-            "VODA Z MEHURÄŚKI" -> "Ĺ˝elim piti vodo z mehurÄŤki."
-            "VODA BREZ MEHURÄŚKOV" -> "Ĺ˝elim piti vodo brez mehurÄŤkov."
-            "ÄŚAJ" -> "Ĺ˝elim piti ÄŤaj."
-            "SOK" -> "Ĺ˝elim piti sok."
-            "KAVA" -> "Ĺ˝elim piti kavo."
-            "MLEKO" -> "Ĺ˝elim piti mleko."
-            "LIMONADA" -> "Ĺ˝elim piti limonado."
+            "VODA" -> "Želim piti vodo."
+            "MRZLA VODA" -> "Želim piti mrzlo vodo."
+            "TOPLA VODA" -> "Želim piti toplo vodo."
+            "VODA Z MEHURČKI" -> "Želim piti vodo z mehurčki."
+            "VODA BREZ MEHURČKOV" -> "Želim piti vodo brez mehurčkov."
+            "ČAJ" -> "Želim piti čaj."
+            "SOK" -> "Želim piti sok."
+            "KAVA" -> "Želim piti kavo."
+            "MLEKO" -> "Želim piti mleko."
+            "LIMONADA" -> "Želim piti limonado."
             else -> resolvedText
         }
         return resolvedSpeech.copy(text = slText)

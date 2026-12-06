@@ -855,7 +855,11 @@ class MainActivity : AppCompatActivity() {
                 Intent.ACTION_POWER_CONNECTED,
                 Intent.ACTION_POWER_DISCONNECTED,
                 Intent.ACTION_BATTERY_CHANGED -> {
-                    updatePowerConnectedState(isPluggedFromBatteryIntent(intent))
+                    updatePowerConnectedState(when(intent.action) {
+                        Intent.ACTION_POWER_CONNECTED -> true
+                        Intent.ACTION_POWER_DISCONNECTED -> false
+                        else -> isPluggedFromBatteryIntent(intent)
+                    })
                     refreshStatusModule()
                     applyKeepScreenOnPolicy()
                     evaluatePowerState()
@@ -1015,6 +1019,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        KioskPolicy.enter(this)
+        if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(true)
+        findViewById<View>(R.id.btnAllowedApps).setOnClickListener { startActivity(Intent(this,AllowedAppsActivity::class.java)) }
         // Monitoring is for caregiver review; never reserve space in the patient's grid.
         questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
@@ -4748,6 +4755,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStatusModule() {
+        findViewById<TextView>(R.id.btnAllowedApps).text=if(getActiveSpeechLanguage()=="uk")"ПРОГРАМИ" else "APLIKACIJE"
+        com.rehab2.aac.OrientationWeatherCache.warm(this,getActiveSpeechLanguage())
         val activeLanguage = getActiveSpeechLanguage()
         if (::mainAacTileBindings.isInitialized &&
             currentMainAacItems.isNotEmpty() &&
@@ -4813,51 +4822,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun speakStatusOrientation() {
-        val requestSerial = ++statusOrientationRequestSerial
-        val settings = StatusOrientationSettings.load(this)
-        val languageCode = getActiveSpeechLanguage()
-        val speechText = StatusOrientationSpeaker.buildBaseSpeechText(this, languageCode = languageCode)
-        Log.d(TAG, "STATUS_ORIENTATION weatherEnabled=${settings.speakWeather}")
-        Log.d(TAG, "STATUS_ORIENTATION weatherUrl=${settings.weatherSourceUrl}")
-        if (speechText.isBlank()) {
-            Toast.makeText(this, "Statusni govor je izklopljen.", Toast.LENGTH_SHORT).show()
-            return
+        val tapped=android.os.SystemClock.elapsedRealtime()
+        ++statusOrientationRequestSerial
+        val languageCode=getActiveSpeechLanguage()
+        val speechText=StatusOrientationSpeaker.buildSpeechText(this,
+            weatherSentence=com.rehab2.aac.OrientationWeatherCache.fresh(this,languageCode),languageCode=languageCode)
+        Log.d(TAG,"STATUS_TIMING eventReceivedMs=$tapped textPreparedMs=${android.os.SystemClock.elapsedRealtime()-tapped}")
+        if(speechText.isBlank()) {
+            Toast.makeText(this,"Statusni govor je izklopljen.",Toast.LENGTH_SHORT).show();return
         }
-        if (!settings.speakWeather || settings.weatherSourceUrl.isBlank()) {
-            Log.d(TAG, "STATUS_ORIENTATION weatherFetchOk=false")
-            Log.d(TAG, "STATUS_ORIENTATION spokenText=$speechText")
-            aacAudioPlayer.speakStatusText(speechText, languageCode)
-            return
-        }
-
-        val speechHandled = AtomicBoolean(false)
-        mainHandler.postDelayed({
-            if (requestSerial == statusOrientationRequestSerial && speechHandled.compareAndSet(false, true)) {
-                Log.d(TAG, "STATUS_ORIENTATION weatherFetchOk=false")
-                Log.d(TAG, "STATUS_ORIENTATION spokenText=$speechText")
-                aacAudioPlayer.speakStatusText(
-                    speechText,
-                    languageCode
-                )
-            }
-            // The fetch has separate 1.8s connect/read limits. Give it time to
-            // finish instead of dropping a valid weather sentence at 1.8s.
-        }, 4500L)
-        Thread {
-            val weatherSentence = WeatherClient.fetchOrientationSentence(settings.weatherSourceUrl, languageCode)
-            val fullSpeechText = StatusOrientationSpeaker.buildSpeechText(
-                this,
-                weatherSentence = weatherSentence,
-                languageCode = languageCode
-            )
-            Log.d(TAG, "STATUS_ORIENTATION weatherFetchOk=${weatherSentence != null}")
-            Log.d(TAG, "STATUS_ORIENTATION spokenText=$fullSpeechText")
-            runOnUiThread {
-                if (requestSerial == statusOrientationRequestSerial && speechHandled.compareAndSet(false, true)) {
-                    aacAudioPlayer.speakStatusText(fullSpeechText, languageCode)
-                }
-            }
-        }.start()
+        aacAudioPlayer.speakStatusText(speechText,languageCode)
+        com.rehab2.aac.OrientationWeatherCache.warm(this,languageCode)
     }
 
     private fun shortDayLabel(now: Date): String {
@@ -5370,15 +5345,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePowerConnectedState(isConnected: Boolean) {
+        PowerRecovery.record(this,isConnected)
         if (isConnected) {
             isPowerConnected = true
             powerDisconnectedAtMs = 0L
             powerWarningShownAtMs = 0L
+            PowerRecovery.cancelSleep(this)
             hidePowerOverlay()
             setScreenDimmed(false)
         } else {
             if (isPowerConnected) {
-                powerDisconnectedAtMs = System.currentTimeMillis()
+                powerDisconnectedAtMs = PowerRecovery.disconnectAt(this)
                 powerWarningShownAtMs = 0L
             }
             isPowerConnected = false
@@ -5387,7 +5364,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyKeepScreenOnPolicy() {
-        val shouldKeepScreenOn = isPowerConnected && isKeepScreenOnWhileChargingEnabled()
+        val waitingForSleep = !isPowerConnected && getPowerMode()!=POWER_MODE_ALWAYS_ON &&
+            (isPowerBypassActive() || System.currentTimeMillis()<PowerRecovery.disconnectAt(this)+(getAllowedUnplugMinutes()+getWarningGraceMinutes())*60_000L)
+        val shouldKeepScreenOn = (isPowerConnected && isKeepScreenOnWhileChargingEnabled()) || waitingForSleep
         if (shouldKeepScreenOn == isKeepScreenOnApplied) {
             return
         }
@@ -5400,6 +5379,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun evaluatePowerState() {
+        applyKeepScreenOnPolicy()
         if (isPowerConnected) {
             hidePowerOverlay()
             setScreenDimmed(false)
@@ -5407,26 +5387,27 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (isPowerBypassActive()) {
+            PowerRecovery.cancelSleep(this)
             hidePowerOverlay()
             setScreenDimmed(false)
             return
         }
 
         if (getPowerMode() == POWER_MODE_ALWAYS_ON) {
+            PowerRecovery.cancelSleep(this)
             hidePowerOverlay()
             setScreenDimmed(false)
             return
         }
 
         val now = System.currentTimeMillis()
-        if (powerDisconnectedAtMs == 0L) {
-            powerDisconnectedAtMs = now
-        }
+        powerDisconnectedAtMs = PowerRecovery.disconnectAt(this)
 
         val warningAt = powerDisconnectedAtMs + getAllowedUnplugMinutes() * 60_000L
         val sleepAt = warningAt + getWarningGraceMinutes() * 60_000L
 
         if (now < warningAt) {
+            PowerRecovery.cancelSleep(this)
             hidePowerOverlay()
             setScreenDimmed(false)
             return
@@ -5437,6 +5418,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (now < sleepAt) {
+            PowerRecovery.cancelSleep(this)
             showPowerOverlay(
                 getString(R.string.power_overlay_connect_power),
                 getString(R.string.power_overlay_power_disconnected)
@@ -5455,6 +5437,7 @@ class MainActivity : AppCompatActivity() {
             secondaryText
         )
         setScreenDimmed(true)
+        PowerRecovery.sleep(this)
     }
 
     private fun showPowerOverlay(primaryText: String, secondaryText: String) {

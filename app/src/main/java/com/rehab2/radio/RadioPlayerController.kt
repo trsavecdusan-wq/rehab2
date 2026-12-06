@@ -18,7 +18,12 @@ class RadioPlayerController(
 ) {
     private var volumeBeforeDucking: Float? = null
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    private val renderers = object:androidx.media3.exoplayer.DefaultRenderersFactory(context) {
+        override fun buildAudioSink(c:Context, floatOutput:Boolean, playbackParams:Boolean):androidx.media3.exoplayer.audio.AudioSink =
+            androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                .setAudioProcessors(arrayOf(RadioLevelProcessor())).build()
+    }
+    private val player: ExoPlayer = ExoPlayer.Builder(context,renderers).build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -58,6 +63,7 @@ class RadioPlayerController(
     }
 
     fun play(url: String) {
+        RadioLevelReference.reset()
         trace("play request url=${url.take(120)}")
         onStatusChanged("Nalagam...")
         player.setMediaItem(MediaItem.fromUri(url))

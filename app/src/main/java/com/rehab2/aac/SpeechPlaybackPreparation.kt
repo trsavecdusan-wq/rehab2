@@ -15,12 +15,13 @@ import java.security.MessageDigest
 object SpeechPlaybackPreparation {
     @Synchronized fun prepare(c: Context, source: File, current: () -> Boolean): File {
         check(current())
+        val targetDb=com.rehab2.radio.RadioLevelReference.targetDb()
         val hash = MessageDigest.getInstance("SHA-256")
         source.inputStream().use { input ->
             val bytes = ByteArray(32768)
             while (true) { check(current()); val count = input.read(bytes); if (count < 0) break; hash.update(bytes, 0, count) }
         }
-        val name = hash.digest().joinToString("") { "%02x".format(it) }
+        val name = "852_${targetDb}_" + hash.digest().joinToString("") { "%02x".format(it) }
         val directory = File(c.cacheDir, "speech-level-848").apply { check(isDirectory || mkdirs()) }
         val target = File(directory, "$name.wav")
         if (target.isFile && target.length() > 44) { target.setLastModified(System.currentTimeMillis()); return target }
@@ -72,7 +73,8 @@ object SpeechPlaybackPreparation {
             check(current() && total > 0)
             val input = FloatArray(total); var position = 0
             samples.forEach { it.copyInto(input, position); position += it.size }
-            val output = SpeechLeveling.process(input, rate, channels)
+            val output = SpeechLeveling.process(input, rate, channels,targetDb)
+            android.util.Log.d("AacAudioPlayer","level referenceDb=$targetDb samples=$total; source unchanged")
             val wav = ByteBuffer.allocate(44 + output.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                 .put("RIFF".toByteArray()).putInt(36 + output.size * 2).put("WAVEfmt ".toByteArray()).putInt(16)
                 .putShort(1).putShort(channels.toShort()).putInt(rate).putInt(rate * channels * 2)

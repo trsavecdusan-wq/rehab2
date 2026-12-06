@@ -75,6 +75,18 @@ fun main(args:Array<String>){
  verify(SpeechLeveling.process(FloatArray(100),rate,1).all{it==0f})
  verify(SpeechLeveling.process(floatArrayOf(Float.NaN,Float.POSITIVE_INFINITY),rate,1).all{it.isFinite()})
  verify(quiet[100]==(0.02*kotlin.math.sin(2*Math.PI*330*100/rate)).toFloat())
+ val ref=com.rehab2.radio.RadioLevelReference
+ ref.reset();verify(ref.targetDb()==-12)
+ repeat(30){ref.addBlock(0.063095734)};verify(ref.targetDb()==-12)
+ ref.addBlock(Double.NaN);ref.addBlock(-1.0);verify(ref.targetDb()==-12)
+ val normal=FloatArray(rate){(0.1*kotlin.math.sin(2*Math.PI*330*it/rate)).toFloat()}
+ val matched=SpeechLeveling.process(normal,rate,1,ref.targetDb())
+ verify(kotlin.math.abs(20*kotlin.math.log10(rms(matched))+12)<0.05)
+ val loudImpulse=normal.copyOf().apply{this[rate/2]=1f}
+ verify(SpeechLeveling.process(loudImpulse,rate,1,-10).all{kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ repeat(300){ref.addBlock(1.0)};verify(ref.targetDb()==-10)
+ repeat(300){ref.addBlock(0.0)};verify(ref.targetDb()==-10)
+ repeat(300){ref.addBlock(0.001)};verify(ref.targetDb()==-16)
  val text="Boli me.";val identity="sl|coral|0.88|$text"
  val hash=MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString(""){"%02x".format(it)}
  val old=File(root,"NovaRehab2/aac/audio/generated/sl/coral/$hash.mp3");old.parentFile.mkdirs();old.writeBytes(byteArrayOf(42,1))
@@ -145,5 +157,6 @@ fun main(args:Array<String>){
 subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',str(out),str(a/'AacSpeechPronunciationPolicy.java')],check=True)
 files+=[str(a/n) for n in ['AacSpeechCache.kt','AacSpeechCoordinator.kt','AacSpeechApiClient.kt','AacCareLayout.kt','AacTextCorrections842.kt','SpeechLeveling.kt']]
 files.append(str(r/'app/src/main/java/com/rehab2/radio/RadioDuckingCoordinator.kt'))
+files.append(str(r/'app/src/main/java/com/rehab2/radio/RadioLevelReference.kt'))
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',os.pathsep.join([str(out),str(stdlib)]),'-d',str(out),*files],check=True)
 subprocess.run(['java','-cp',os.pathsep.join([str(out),str(stdlib)]),'TestKt',str(out/'data')],check=True)

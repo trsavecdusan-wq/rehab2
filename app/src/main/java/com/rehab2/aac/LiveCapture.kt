@@ -149,7 +149,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     private fun allowed(a: Activity) = a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
     private fun valid(epoch: Int) = epoch==captureGeneration && sessionReady && LiveTestSession.active
     private fun unlocked(c:Context):Boolean = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
-        !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+        !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
+        (c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode==android.media.AudioManager.MODE_NORMAL
     private fun resumeCapture() {
         val a=visible.get() ?: return
         LiveTestSession.validate(a)

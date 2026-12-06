@@ -12,6 +12,8 @@ class SpeechRepairActivity:AppCompatActivity(){
     private lateinit var player:AacAudioPlayer
     private val worker=Executors.newSingleThreadExecutor()
     private var busy=false
+    private val comparisonFiles=java.util.concurrent.CopyOnWriteArrayList<java.io.File>()
+    @Volatile private var closed=false
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);player=AacAudioPlayer(this)
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16) }
@@ -22,6 +24,44 @@ class SpeechRepairActivity:AppCompatActivity(){
         val guide=CheckBox(this).apply { text="VPRAŠANJE / GLAS VODNIKA";root.addView(this) }
         val phrase=EditText(this).apply { hint="Točno besedilo";setText("Boli me.");root.addView(this) }
         val status=text("Nič še ni poslušano ali ponovno ustvarjeno.")
+        text("PRIMERJAVA GLASOV: isti stavek, jezik, model in hitrost. Primerjava ne spremeni izbranega glasu ali aktivnega posnetka.")
+        val comparisonVoice=Spinner(this).apply { adapter=ArrayAdapter(this@SpeechRepairActivity,android.R.layout.simple_spinner_dropdown_item,AacPatientVoiceSettings.voices);setSelection(AacPatientVoiceSettings.voices.indexOf("marin"));root.addView(this) }
+        button("PRIPRAVI PRIMERJAVO TRENUTNEGA IN IZBRANEGA GLASU") {
+            if(!busy && phrase.text.isNotBlank()) {
+                val lang=language.selectedItem.toString()
+                val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
+                val first=AacPatientVoiceSettings.voice(this,guide.isChecked)
+                val second=comparisonVoice.selectedItem.toString()
+                val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
+                val patient=AacPatientImages.store(this).currentPatientId()
+                AlertDialog.Builder(this).setMessage("Izdelam dva začasna posnetka prek nastavljene storitve: $first / $second, $lang, hitrost $speed?\n$utterance\nPosnetka se ne potrdita samodejno.")
+                    .setNegativeButton("NAZAJ",null).setPositiveButton("IZDELAJ"){_,_->
+                        busy=true;status.text="Pripravljam primerjavo …"
+                        worker.execute {
+                            val result=runCatching {
+                                listOf(first,second).map { voice->
+                                    check(!closed && patient==AacPatientImages.store(applicationContext).currentPatientId())
+                                    val bytes=OpenAiAacSpeechApiClient(applicationContext).generateSpeech(utterance,lang,voice,speed)?:error("Storitev ni vrnila posnetka.")
+                                    val file=java.io.File.createTempFile("voice-review-",".mp3",cacheDir)
+                                    comparisonFiles.add(file);file.writeBytes(bytes)
+                                    SpeechPlaybackPreparation.prepare(applicationContext,file){!closed}
+                                    voice to file
+                                }
+                            }
+                            runOnUiThread {
+                                busy=false
+                                if(closed || isFinishing || patient!=AacPatientImages.store(this).currentPatientId()) {
+                                    comparisonFiles.forEach{it.delete()};return@runOnUiThread
+                                }
+                                result.onSuccess { rows->
+                                    status.text="Primerjava pripravljena: $lang • $utterance. Naglas še ni ocenjen."
+                                    rows.forEach { (voice,file)->button("POSLUŠAJ PRIMERJAVO: $voice • $utterance") {player.playReviewFile(file)} }
+                                }.onFailure {status.text="Primerjava ni uspela. Aktivni govor ostaja nespremenjen."}
+                            }
+                        }
+                    }.show()
+            }
+        }
         button("IZBERI BESEDILO IZ KATALOGA"){
             val lang=language.selectedItem.toString()
             val rows=LiveSuggestions.catalog(this).mapNotNull{item->
@@ -75,5 +115,5 @@ class SpeechRepairActivity:AppCompatActivity(){
         button("NAZAJ"){finish()};setContentView(ScrollView(this).apply { addView(root) })
     }
     override fun onPause(){player.stopCurrentSpeech();super.onPause()}
-    override fun onDestroy(){player.release();worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){closed=true;player.release();worker.shutdown();comparisonFiles.forEach{it.delete()};super.onDestroy()}
 }

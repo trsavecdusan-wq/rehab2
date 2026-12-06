@@ -1,0 +1,70 @@
+package com.rehab2
+
+import android.app.Activity
+import android.content.*
+import android.os.*
+import android.provider.Settings
+import android.util.Log
+
+/** Process-wide power observation, without a continuously held wake lock. */
+object PowerRecovery {
+    private var registered=false
+    private fun prefs(c:Context)=c.getSharedPreferences("power_recovery_852",Context.MODE_PRIVATE)
+    private fun boot(c:Context)=if(Build.VERSION.SDK_INT>=24)Settings.Global.getInt(c.contentResolver,Settings.Global.BOOT_COUNT,-1)else -1
+    fun record(c:Context,connected:Boolean) {
+        val p=prefs(c)
+        if(connected){if(!p.getBoolean("connected",true))p.edit().putBoolean("connected",true).remove("wall").remove("elapsed").apply()}
+        else if(p.getBoolean("connected",true)||!p.contains("wall"))p.edit().putBoolean("connected",false)
+            .putLong("wall",System.currentTimeMillis()).putLong("elapsed",SystemClock.elapsedRealtime()).putInt("boot",boot(c))
+            .putBoolean("slept",false).apply()
+    }
+    fun disconnectAt(c:Context):Long {
+        val p=prefs(c);val now=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
+        val start=p.getLong("elapsed",elapsed)
+        return if(p.getInt("boot",-2)==boot(c)&&elapsed>=start)now-(elapsed-start)
+            else p.getLong("wall",now).coerceIn(now-86400000,now)
+    }
+    fun initialize(c:Context) {
+        if(registered)return;registered=true
+        val receiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){receive(context,intent)}}
+        val filter=IntentFilter().apply{addAction(Intent.ACTION_POWER_CONNECTED);addAction(Intent.ACTION_POWER_DISCONNECTED);addAction(Intent.ACTION_BATTERY_CHANGED)}
+        if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") c.registerReceiver(receiver,filter)
+    }
+    fun receive(c:Context,intent:Intent) {
+        when(intent.action) {
+            Intent.ACTION_POWER_DISCONNECTED->record(c,false)
+            Intent.ACTION_BATTERY_CHANGED->record(c,intent.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0)
+            Intent.ACTION_POWER_CONNECTED->{
+                val slept=prefs(c).getBoolean("slept",false)
+                record(c,true)
+                val power=c.getSystemService(Context.POWER_SERVICE) as PowerManager
+                if(!power.isInteractive&&(slept||KioskPolicy.home(c)||KioskPolicy.enabled(c)))wake(c)
+                prefs(c).edit().putBoolean("slept",false).apply()
+            }
+            Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED->{
+                if(KioskPolicy.home(c)||KioskPolicy.enabled(c))launch(c)
+            }
+        }
+    }
+    @Suppress("DEPRECATION") private fun wake(c:Context) {
+        runCatching {
+            val power=c.getSystemService(Context.POWER_SERVICE) as PowerManager
+            power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,"NovaRehab:power-return").acquire(3000)
+            launch(c)
+        }.onFailure{Log.w("NovaPower","Wake needs system permission: ${it.javaClass.simpleName}")}
+    }
+    private fun launch(c:Context) {
+        runCatching { c.startActivity(Intent(c,MainActivity::class.java).putExtra("power_return",true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+            .onFailure{Log.w("NovaPower","Foreground return restricted: ${it.javaClass.simpleName}")}
+    }
+    fun sleep(a:Activity) {
+        val p=prefs(a);if(p.getBoolean("slept",false))return
+        p.edit().putBoolean("slept",true).apply()
+        // The fallback remains dim/allow-system-sleep; lockNow is used only when
+        // the administrator capability was explicitly provisioned beforehand.
+        if(KioskPolicy.manager(a).isAdminActive(KioskPolicy.admin(a)))runCatching { KioskPolicy.manager(a).lockNow() }
+    }
+    fun cancelSleep(c:Context){val p=prefs(c);if(p.getBoolean("slept",false))p.edit().putBoolean("slept",false).apply()}
+}

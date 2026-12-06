@@ -1025,6 +1025,20 @@
             android:textSize="9sp"
             android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/btnAllowedApps"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="#415568"
+            android:gravity="center"
+            android:text="APLIKACIJE"
+            android:textColor="#F4F7FA"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:clickable="true" />
+
     </LinearLayout>
 
     </LinearLayout>

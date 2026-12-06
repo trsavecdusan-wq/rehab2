@@ -50,7 +50,7 @@ object AacLanguageResolver {
 }
 class MediaPlayer {
  fun setAudioAttributes(attributes:AudioAttributes){}
- var duration=1500;var completion:((MediaPlayer)->Unit)?=null
+ var duration=1500;var currentPosition=1;var completion:((MediaPlayer)->Unit)?=null
  var error:((MediaPlayer,Int,Int)->Boolean)?=null
  var releases=0;var starts=0;var prepared:((MediaPlayer)->Unit)?=null
  fun setDataSource(path:String){}
@@ -64,7 +64,9 @@ class MediaPlayer {
 class TextToSpeech {
  companion object {const val SUCCESS=0;const val ERROR=-1;const val LANG_MISSING_DATA=-2;const val LANG_NOT_SUPPORTED=-3;const val QUEUE_FLUSH=0}
  object Engine {const val KEY_PARAM_STREAM="stream"}
- data class Voice(val name:String,val locale:Locale)
+ data class Voice(val name:String,val locale:Locale,val isNetworkConnectionRequired:Boolean=false,val quality:Int=300)
+ val voices=emptySet<Voice>()
+ fun setPitch(value:Float)=SUCCESS
  data class Spoken(val text:String,val language:String,val id:String)
  var voice:Voice?=null
  val languages=mutableMapOf<String,Int>()
@@ -87,7 +89,7 @@ class Audio {
  val engine=TextToSpeech();var textToSpeech:TextToSpeech?=engine
  val context=Context();val TAG="test";val mainHandler=Handler()
  val playbackPreparation=ImmediateExecutor()
- var speechRequestSerial=1;var starts=0;var completions=0;var errors=0
+ var speechRequestSerial=1;var requestStartedAt=0L;var starts=0;var completions=0;var errors=0
  var speechListener:SpeechListener?=null
  var mediaPlayer:MediaPlayer?=null
  val MIN_AUDIO_DURATION_MS=700

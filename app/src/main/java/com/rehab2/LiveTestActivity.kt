@@ -43,6 +43,7 @@ class LiveTestActivity : AppCompatActivity() {
             text = value; textSize = 18f; minHeight = 64; setOnClickListener { action() }; root.addView(this)
         }
         text("PREIZKUS NA TABLICI • ${BuildConfig.VERSION_NAME}")
+        button("DOMAČA APLIKACIJA / DOVOLJENE APLIKACIJE / KIOSK") { startActivity(Intent(this,KioskSettingsActivity::class.java)) }
         button("MIKROFON, KAMERA IN INDIVIDUALNI PROFIL") { startActivity(Intent(this, LiveCaptureActivity::class.java)) }
         text("Nova prva stran 5 × 5 je prikaz nad shranjeno postavitvijo. Osebne slike in podikone ostanejo povezane. Prejšnjo postavitev lahko ponovno prikažete.")
         button("UPORABI NOVO MREŽO 5 × 5") {

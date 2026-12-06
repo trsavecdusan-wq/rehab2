@@ -5,7 +5,7 @@ import kotlin.math.*
 /** Sample-domain leveling, not a claim of measured perceptual loudness on the tablet. */
 object SpeechLeveling {
     const val CEILING = 0.89125094f // -1 dBFS, including after gain; no hard clipping.
-    fun process(input: FloatArray, rate: Int, channels: Int): FloatArray {
+    fun process(input: FloatArray, rate: Int, channels: Int, targetDb:Int = -16): FloatArray {
         require(rate in 8000..192000 && channels in 1..2 && input.size % channels == 0)
         if (input.isEmpty()) return input.copyOf()
         val frames = input.size / channels
@@ -23,7 +23,8 @@ object SpeechLeveling {
         if (loudest < 0.00001) return FloatArray(input.size)
         val active = energies.filter { it >= max(0.003, loudest * 0.1) }
         val rms = sqrt(active.map { it * it }.average().takeIf { it.isFinite() } ?: (loudest * loudest))
-        val gain = (0.15848932 / rms).coerceIn(0.1, 7.94328235) // active RMS -16 dBFS, max +18 dB
+        val target = 10.0.pow(targetDb.coerceIn(-16,-10)/20.0)
+        val gain = (target / rms).coerceIn(0.1, 7.94328235) // measured reference, max +18 dB
         val lookAhead = max(1, rate / 200)
         val peaks = FloatArray(frames) { frame ->
             (0 until channels).maxOf { abs(input[frame * channels + it].takeIf { v -> v.isFinite() } ?: 0f) }
