@@ -1017,10 +1017,25 @@ class MainActivity : AppCompatActivity() {
         evaluatePowerState()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         KioskPolicy.enter(this)
         if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(true)
+        if(intent.getBooleanExtra("power_return",false)) {
+            intent.removeExtra("power_return")
+            val keyguard=getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            // A swipe-only keyguard can be dismissed. Never bypass a secure PIN,
+            // password, pattern or the first secure unlock after Android boot.
+            if(!keyguard.isKeyguardSecure && keyguard.isKeyguardLocked) {
+                if(Build.VERSION.SDK_INT>=26)keyguard.requestDismissKeyguard(this,null)
+                else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            }
+        }
         findViewById<View>(R.id.btnAllowedApps).setOnClickListener { startActivity(Intent(this,AllowedAppsActivity::class.java)) }
         // Monitoring is for caregiver review; never reserve space in the patient's grid.
         questionChoicePanel?.resume()

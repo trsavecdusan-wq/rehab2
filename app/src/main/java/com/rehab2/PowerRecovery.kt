@@ -9,6 +9,24 @@ import android.util.Log
 /** Process-wide power observation, without a continuously held wake lock. */
 object PowerRecovery {
     private var registered=false
+    private var app:Context?=null
+    private val handler=Handler(Looper.getMainLooper())
+    private val deadline=object:Runnable {
+        override fun run() {
+            val c=app?:return
+            if(prefs(c).getBoolean("connected",true))return
+            val settings=c.getSharedPreferences("rehab2_prefs",Context.MODE_PRIVATE)
+            if(settings.getString("power_mode","ALWAYS_ON")=="ALWAYS_ON") {cancelSleep(c);return}
+            val now=System.currentTimeMillis()
+            val due=disconnectAt(c)+(settings.getInt("power_allowed_unplug_minutes",15).coerceAtLeast(0).toLong()+
+                settings.getInt("power_warning_grace_minutes",5).coerceAtLeast(0))*60000L
+            val bypass=settings.getLong("power_admin_bypass_until",0)
+            if(now>=due && now>=bypass) {sleep(c);return}
+            // Handler timeouts do not hold a wake lock. One timer serves the whole
+            // process, including when a permitted external application is visible.
+            handler.postDelayed(this,1000)
+        }
+    }
     private fun prefs(c:Context)=c.getSharedPreferences("power_recovery_852",Context.MODE_PRIVATE)
     private fun boot(c:Context)=if(Build.VERSION.SDK_INT>=24)Settings.Global.getInt(c.contentResolver,Settings.Global.BOOT_COUNT,-1)else -1
     fun record(c:Context,connected:Boolean) {
@@ -17,6 +35,9 @@ object PowerRecovery {
         else if(p.getBoolean("connected",true)||!p.contains("wall"))p.edit().putBoolean("connected",false)
             .putLong("wall",System.currentTimeMillis()).putLong("elapsed",SystemClock.elapsedRealtime()).putInt("boot",boot(c))
             .putBoolean("slept",false).apply()
+        app=c.applicationContext
+        handler.removeCallbacks(deadline)
+        if(!connected)handler.post(deadline)
     }
     fun disconnectAt(c:Context):Long {
         val p=prefs(c);val now=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
@@ -59,12 +80,13 @@ object PowerRecovery {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
             .onFailure{Log.w("NovaPower","Foreground return restricted: ${it.javaClass.simpleName}")}
     }
-    fun sleep(a:Activity) {
+    fun sleep(a:Context) {
         val p=prefs(a);if(p.getBoolean("slept",false))return
         p.edit().putBoolean("slept",true).apply()
         // The fallback remains dim/allow-system-sleep; lockNow is used only when
         // the administrator capability was explicitly provisioned beforehand.
-        if(KioskPolicy.manager(a).isAdminActive(KioskPolicy.admin(a)))runCatching { KioskPolicy.manager(a).lockNow() }
+        val sleepMode=a.getSharedPreferences("rehab2_prefs",Context.MODE_PRIVATE).getString("power_mode","ALWAYS_ON")=="POWER_SLEEP"
+        if(sleepMode && KioskPolicy.manager(a).isAdminActive(KioskPolicy.admin(a)))runCatching { KioskPolicy.manager(a).lockNow() }
     }
     fun cancelSleep(c:Context){val p=prefs(c);if(p.getBoolean("slept",false))p.edit().putBoolean("slept",false).apply()}
 }

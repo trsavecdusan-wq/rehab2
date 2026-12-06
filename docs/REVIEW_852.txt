@@ -139,7 +139,7 @@ https://docs.samsungknox.com/admin/knox-manage/kbas/kba-474-automatically-start-
 
 PREVERJANJA IN ODPRTO
 Uspešno: lokalna debug gradnja; 74 preverjanj cache/normalizacije/ducking;
-34 TTS lifecycle; 19 determinističnih statusnih/generacijskih callback preverjanj;
+34 TTS lifecycle; 23 determinističnih statusnih/generacijskih callback preverjanj;
 17 trajnih govornih osnutkov; novi Media3 buffer test. Android storitve so v
 teh JVM testih delno nadomeščene, zato rezultati niso zvočna ali fizična potrditev.
 Podpis kandidata: b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b,

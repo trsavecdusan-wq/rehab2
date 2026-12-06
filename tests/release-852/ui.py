@@ -314,13 +314,15 @@ try:
  shell('dumpsys battery set ac 1');time.sleep(3)
  assert saved('connected')=='true'
  checks.append('Power disconnect starts persistent deadline; process restart retains it; reconnect cancels it')
- power_config(0,0);shell('dumpsys battery unplug');time.sleep(4)
+ power_config(0,0)
+ tap(save('power-home'),'com.rehab2:id/btnAllowedApps');tap(save('power-apps'),'KIOSK TEST APP')
+ shell('dumpsys battery unplug');time.sleep(4)
  assert saved('slept')=='true'
  assert re.search(r'mWakefulness=(Asleep|Dozing)',shell('dumpsys power'))
  shell('dumpsys battery set ac 1');time.sleep(4)
  assert 'mWakefulness=Awake' in shell('dumpsys power')
  assert node(save('power-return'),'POGLEJ') is not None
- checks.append('Configured zero-minute synthetic deadline uses lockNow with explicit device-admin capability; power return wakes emulator and shows HOME')
+ checks.append('Configured zero-minute synthetic deadline uses lockNow while allowed app is foreground, with explicit device-admin capability; power return wakes emulator and shows HOME')
  shell('dumpsys battery reset')
  (out/'result.json').write_text(json.dumps({'checks':checks,'limitations':['synthetic profiles/camera; no physical tablet','no acoustic listening or real email delivery']},indent=2))
  print('PASS',json.dumps(checks))
