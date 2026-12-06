@@ -311,6 +311,9 @@ try:
   push_text(remote,ET.tostring(doc,encoding='unicode'));shell(f'chown {uid}:{uid} {remote}; chcon {context} {remote}')
   restart()
  shell('cmd package set-home-activity com.rehab2/.MainActivity')
+ shell('input keyevent KEYCODE_HOME');time.sleep(2)
+ assert node(save('home-from-settings'),'POGLEJ') is not None
+ checks.append('HOME clears caregiver sub-activity and returns the single communicator task')
  shell('dumpsys battery set ac 1');shell('dumpsys battery set usb 1')
  power_config(2,1);shell('dumpsys battery unplug');time.sleep(2)
  def power_state():return ET.fromstring(shell(f'cat {data}/shared_prefs/power_recovery_852.xml'))
