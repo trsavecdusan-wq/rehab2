@@ -141,3 +141,52 @@ https://developers.google.com/workspace/gmail/api/auth/scopes
 https://developers.google.com/identity/protocols/oauth2/
 https://developers.google.com/workspace/guides/quota-pricing
 https://render.com/articles/can-i-send-email-over-smtp-from-render
+
+Physical-tablet follow-up, 2026-12-06
+After explicit user authorization for the existing administrator PIN, opened
+Settings -> Advanced -> Live Test -> Individual profile on the USB-connected
+SM-T575 running 1.2.852. PREVERI POVEZAVO returned:
+Backend povezan; mikrofon in kamera se nista preverjena z zajemom.
+(The UI uses the Slovenian accented spelling.) This verifies the actual
+stored tablet HTTPS connection and authenticated health request.
+The existing report still waits with service-not-configured/access message.
+No extra report was queued, no capture was started, no recipient or key changed.
+Private durable storage remains unconfigured, so delivery is not ready.
+User approves at most EUR5 ONCE for a test, not recurring charges.
+No paid resources were activated. Prior PIN approval block is now resolved.
+
+Mail-only alternative prepared 2026-12-06 (NOT DEPLOYED)
+The user requests working tablet email and only approves EUR5 one time.
+Firestore's default database has a free quota without enabling billing.
+Prepared mail-ledger.mjs: dedicated service-account JWT, datastore scope,
+hashed receipt IDs, atomic create-before-send, accepted receipts, and bounded
+opportunistic cleanup after seven days. No message bodies, recipients, media,
+or plaintext patient IDs are written to this ledger. When idle, expired hash
+metadata remains until next authenticated use; this is not exact-time deletion.
+Media sharing still requires the separate private S3 configuration and remains
+unavailable. The adapter refuses automatic migration from existing S3 receipts.
+No Android version, signing or OTA changes are needed for this server option.
+
+Activation still required:
+- Confirm Google project billing is DISABLED and the default Firestore database
+  is unused/available in the free quota; create Standard Native mode in Europe.
+- Deny all client access in Firestore rules. Use a dedicated server service
+  account with datastore access, never public/anonymous access. Do not enable
+  paid TTL, backup, PITR, billing or a scheduled Render job.
+- Securely set MAIL_LEDGER=firestore, FIRESTORE_MAIL_PROJECT,
+  FIRESTORE_MAIL_CLIENT_EMAIL and FIRESTORE_MAIL_PRIVATE_KEY_B64 on Render.
+  Keep the private key out of source, APK, output and release notes.
+- Test real atomic create, restart receipts and private access before deploying.
+- Deploy reviewed backend commit, verify mail=true and privateStorage=false,
+  then test the existing tablet outbox once and confirm both actual recipients.
+- Complete Gmail OAuth production/personal-use configuration; its current
+  Testing status is still unsuitable for durable unattended authorization.
+
+Validation: node --test backend/test.mjs: 25 passed (mocked service responses).
+No real Firestore account/database/credentials have been created. Browser UI
+access returned GetCursorPos Access is denied (0x80070005) repeatedly; requested
+Windows unlock or dismissal of any blocking system prompt. No new email sent.
+References:
+https://firebase.google.com/docs/firestore/quotas
+https://firebase.google.com/docs/firestore/use-rest-api
+https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/patch

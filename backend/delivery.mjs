@@ -1,15 +1,25 @@
 import {createHash} from 'node:crypto';
 import {createGmail,gmailConfigured,gmailRaw} from './gmail.mjs';
+import {createMailLedger} from './mail-ledger.mjs';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const validId=x=>typeof x==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x);
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 
 /** Durable storage is mandatory, including for delivery deduplication. No Render local files. */
-export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,storage=null}={}) {
+export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,storage=null,mailLedger=null}={}) {
   const provider=env.MAIL_PROVIDER||'resend';
   const mailConfigured=()=>provider==='gmail'?gmailConfigured(env):provider==='resend'&&!!env.RESEND_API_KEY&&!!env.REPORT_FROM;
   const gmail=createGmail({env,fetcher,now});
   let cachedStorage;
+  let ledger;
+  async function mailStore() {
+    if(mailLedger)return mailLedger;
+    if(env.MAIL_LEDGER!=='firestore')return store();
+    // Never silently switch away from existing S3 receipts and replay mail.
+    if(env.PRIVATE_S3_BUCKET||storage)throw fail(503,'Mail ledger migration requires review');
+    if(!ledger)ledger=createMailLedger({env,fetcher,now});
+    await ledger.ready();return ledger;
+  }
   async function store() {
     if(storage)return storage;
     if(!env.PRIVATE_S3_BUCKET || !env.AWS_REGION || env.PRIVATE_STORAGE_RETENTION_DAYS!=='7') throw fail(503,'Service not configured');
@@ -42,11 +52,12 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     if(method!=='POST')throw fail(405,'POST required');
     if(path==='/v1/delivery/status') {
       let privateStorage=false;try{await store();privateStorage=true;}catch{}
-      return {code:200,data:{protocol:1,mail:privateStorage&&mailConfigured(),privateStorage,retentionDays:7,linkSeconds:900}};
+      let mail=false;try{if(mailConfigured()){await mailStore();mail=true;}}catch{}
+      return {code:200,data:{protocol:1,mail,privateStorage,retentionDays:7,linkSeconds:900}};
     }
     if(!validId(body.id)||!validId(body.patient))throw fail(400,'Invalid record identity');
     const root=`novarehab/${owner}/${body.patient}/${body.id}`;
-    const s=await store();
+    const s=await (path==='/v1/delivery/report'?mailStore():store());
     if(path==='/v1/delivery/report')return once(root,async()=>{
       if(!mailConfigured())throw fail(503,'Mail service not configured');
       if(!Array.isArray(body.to)||body.to.length<1||body.to.length>3||body.to.some(a=>typeof a!=='string'||a.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))throw fail(400,'Invalid recipients');

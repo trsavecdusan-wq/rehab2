@@ -6,6 +6,7 @@ import {createBackend} from './server.mjs';
 import './delivery.test.mjs';
 import './cleanup.test.mjs';
 import './gmail.test.mjs';
+import './mail-ledger.test.mjs';
 const token='a'.repeat(64), other='b'.repeat(64), hash=x=>createHash('sha256').update(x).digest('hex');
 test('authenticated session contract, consent, privacy, limits, failure and deletion',async()=>{
  let requests=[];let failure=false;let time=100000;
