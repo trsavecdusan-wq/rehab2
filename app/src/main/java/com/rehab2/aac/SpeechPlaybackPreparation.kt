@@ -15,13 +15,17 @@ import java.security.MessageDigest
 object SpeechPlaybackPreparation {
     @Synchronized fun prepare(c: Context, source: File, current: () -> Boolean): File {
         check(current())
-        val targetDb=com.rehab2.radio.RadioLevelReference.targetDb()
+        val radioDb=com.rehab2.radio.RadioLevelReference.targetDb()
+        // Equal active RMS remained too quiet in the user's SM-T575 listening test.
+        // A bounded speech-only presence offset precedes the existing look-ahead
+        // limiter; neither radio volume nor the shared system slider is changed.
+        val targetDb=(radioDb+4).coerceIn(-12,-6)
         val hash = MessageDigest.getInstance("SHA-256")
         source.inputStream().use { input ->
             val bytes = ByteArray(32768)
             while (true) { check(current()); val count = input.read(bytes); if (count < 0) break; hash.update(bytes, 0, count) }
         }
-        val name = "852_${targetDb}_" + hash.digest().joinToString("") { "%02x".format(it) }
+        val name = "852_presence4_${targetDb}_" + hash.digest().joinToString("") { "%02x".format(it) }
         val directory = File(c.cacheDir, "speech-level-848").apply { check(isDirectory || mkdirs()) }
         val target = File(directory, "$name.wav")
         if (target.isFile && target.length() > 44) { target.setLastModified(System.currentTimeMillis()); return target }

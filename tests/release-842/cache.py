@@ -84,6 +84,10 @@ fun main(args:Array<String>){
  verify(kotlin.math.abs(20*kotlin.math.log10(rms(matched))+12)<0.05)
  val loudImpulse=normal.copyOf().apply{this[rate/2]=1f}
  verify(SpeechLeveling.process(loudImpulse,rate,1,-10).all{kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ val present=SpeechLeveling.process(normal,rate,1,-8)
+ verify(kotlin.math.abs(20*kotlin.math.log10(rms(present))+8)<0.05)
+ verify(rms(present)>rms(matched)*1.5)
+ verify(SpeechLeveling.process(loudImpulse,rate,1,-6).all{kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
  repeat(300){ref.addBlock(1.0)};verify(ref.targetDb()==-10)
  repeat(300){ref.addBlock(0.0)};verify(ref.targetDb()==-10)
  repeat(300){ref.addBlock(0.001)};verify(ref.targetDb()==-16)

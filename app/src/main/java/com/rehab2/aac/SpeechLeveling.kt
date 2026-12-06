@@ -23,7 +23,7 @@ object SpeechLeveling {
         if (loudest < 0.00001) return FloatArray(input.size)
         val active = energies.filter { it >= max(0.003, loudest * 0.1) }
         val rms = sqrt(active.map { it * it }.average().takeIf { it.isFinite() } ?: (loudest * loudest))
-        val target = 10.0.pow(targetDb.coerceIn(-16,-10)/20.0)
+        val target = 10.0.pow(targetDb.coerceIn(-16,-6)/20.0)
         val gain = (target / rms).coerceIn(0.1, 7.94328235) // measured reference, max +18 dB
         val lookAhead = max(1, rate / 200)
         val peaks = FloatArray(frames) { frame ->
