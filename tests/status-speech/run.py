@@ -11,9 +11,10 @@ def function(source,name):
  start=source.index('    private fun '+name+'('); opening=source.index('{',start); depth=1; end=opening+1
  while depth:
   depth+=(source[end]=='{')-(source[end]=='}');end+=1
- return source[start:end].replace('private fun','fun',1)
+ return source[start:end].replace('private fun','fun',1).replace('android.os.SystemClock.elapsedRealtime()', 'Clock.now').replace('com.rehab2.aac.OrientationWeatherCache', 'OrientationWeatherCache')
 assert 'speakTextWithGenerationTimeout(text, languageCode, SPEECH_GENERATION_TIMEOUT_MS)' in audio
 assert 'speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, guide = true)' in audio
+assert 'playGeneratedSpeechOrFallback(trimmed,languageCode,requestSerial,"AUDIO GENERATED STATUS"' in audio
 for view in ('txtStatusDate','txtStatusWeather'):
  assert re.search(view+r'\.setOnLongClickListener\s*\{\s*speakStatusOrientation\(\)\s*true\s*}',main)
  assert re.search(view+r'\.setOnClickListener\s*\{\s*speakStatusOrientation\(\)\s*}',main)
@@ -65,7 +66,7 @@ object StatusOrientationSettings {
  var speakWeather=true;var weatherSourceUrl="test"
  fun load(context:Any)=this
 }
-object WeatherClient {var sentence:String?="weather";fun fetchOrientationSentence(url:String,language:String)=sentence}
+object OrientationWeatherCache {var sentence:String?="weather";fun fresh(c:Any,l:String)=if(StatusOrientationSettings.speakWeather)sentence else null;fun warm(c:Any,l:String){}}
 object StatusOrientationSpeaker {
  var base="date";var baseLanguage=""
  fun buildBaseSpeechText(context:Any,languageCode:String):String {baseLanguage=languageCode;return base}
@@ -89,16 +90,16 @@ fun main(){
  Clock.reset();val unavailable=Audio();unavailable.speechCoordinator.available=false;unavailable.start(true);Clock.run();verify(unavailable.plays==0&&unavailable.fallbacks==1)
  Clock.reset();Clock.delay=2500;val cancelled=Audio();cancelled.start(true);Clock.post(500){cancelled.speechRequestSerial++};Clock.run();verify(cancelled.plays==0&&cancelled.fallbacks==0)
  Clock.reset();Clock.delay=2500;val weather=Status();weather.speakStatusOrientation();Clock.run();verify(weather.aacAudioPlayer.spoken==listOf("date weather"));verify(weather.aacAudioPlayer.language=="uk")
- Clock.reset();Clock.delay=5000;val slow=Status();slow.speakStatusOrientation();Clock.run();verify(slow.aacAudioPlayer.spoken==listOf("date"))
- Clock.reset();WeatherClient.sentence=null;val offline=Status();offline.speakStatusOrientation();Clock.run();verify(offline.aacAudioPlayer.spoken==listOf("date"));WeatherClient.sentence="weather"
- Clock.reset();Clock.delay=2500;val repeat=Status();repeat.speakStatusOrientation();Clock.post(200){repeat.speakStatusOrientation()};Clock.run();verify(repeat.aacAudioPlayer.spoken==listOf("date weather"))
+ Clock.reset();Clock.delay=5000;val slow=Status();slow.speakStatusOrientation();Clock.run();verify(slow.aacAudioPlayer.spoken==listOf("date weather") && Clock.now==0L)
+ Clock.reset();OrientationWeatherCache.sentence=null;val offline=Status();offline.speakStatusOrientation();Clock.run();verify(offline.aacAudioPlayer.spoken==listOf("date"));OrientationWeatherCache.sentence="weather"
+ Clock.reset();Clock.delay=2500;val repeat=Status();repeat.speakStatusOrientation();Clock.post(200){repeat.speakStatusOrientation()};Clock.run();verify(repeat.aacAudioPlayer.spoken==listOf("date weather","date weather"))
  for(reason in listOf("AAC","pause")){
-  Clock.reset();Clock.delay=2500;val stale=Status();stale.speakStatusOrientation();Clock.post(100){stale.statusOrientationRequestSerial++};Clock.run();verify(stale.aacAudioPlayer.spoken.isEmpty())
+  Clock.reset();Clock.delay=2500;val stale=Status();stale.speakStatusOrientation();Clock.post(100){stale.statusOrientationRequestSerial++};Clock.run();verify(stale.aacAudioPlayer.spoken==listOf("date weather")) // already dispatched immediately; no delayed weather callback
  }
  Clock.reset();StatusOrientationSettings.speakWeather=false;val date=Status();date.speakStatusOrientation();Clock.run();verify(date.aacAudioPlayer.spoken==listOf("date"));StatusOrientationSettings.speakWeather=true
  Clock.reset();Clock.delay=2500;val responsive=Audio();responsive.isTtsReady=true;responsive.start(true);Clock.run();verify(responsive.plays==0&&responsive.fallbacks==1)
  Clock.reset();Clock.delay=31000;val hit=Audio();hit.speechCache.cached=File("cache.wav");hit.start(true);verify(hit.plays==1&&Clock.queue.isEmpty())
- Clock.reset();Clock.delay=31000;val legacy=Audio();legacy.speechCache.legacy=File("old.wav");legacy.start(true);Clock.run();verify(legacy.plays==1&&legacy.fallbacks==0)
+ Clock.reset();Clock.delay=31000;val legacy=Audio();legacy.speechCache.legacy=File("old.wav");legacy.start(true);verify(Clock.queue.isEmpty());Clock.run();verify(legacy.plays==1&&legacy.fallbacks==0)
  println("PASS: $checks deterministic callback checks using actual source bodies; listener/invalidation source checks passed. Android playback NOT tested.")
 }
 '''

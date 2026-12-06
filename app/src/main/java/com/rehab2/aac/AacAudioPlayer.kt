@@ -201,7 +201,7 @@ class AacAudioPlayer(
         val started=android.os.SystemClock.elapsedRealtime()
         val trimmed=AacPatientVoiceSettings.text(context,text,languageCode).trim()
         if(trimmed.isBlank())return
-        beginSpeechRequest()
+        val requestSerial=beginSpeechRequest()
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode statusLocalFirst=true")
         val config=AacSpeechApiConfig.read(context)
         val voice=AacPatientVoiceSettings.voice(context,true)
@@ -214,7 +214,10 @@ class AacAudioPlayer(
             speakAndroidFallback(trimmed,languageCode);return
         }
         traceAudio("STATUS_TIMING noLocalVoice=true; network required on this device")
-        speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, guide = true)
+        playGeneratedSpeechOrFallback(trimmed,languageCode,requestSerial,"AUDIO GENERATED STATUS",
+            voiceId=voice,timeoutMs=STATUS_SPEECH_GENERATION_TIMEOUT_MS) {
+            speakAndroidFallback(trimmed,languageCode)
+        }
     }
 
     fun speakGuideText(text: String, languageCode: String) {

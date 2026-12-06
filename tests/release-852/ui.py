@@ -231,6 +231,24 @@ try:
  assert completed_videos==1,'Interrupted event unexpectedly retained a second video'
  checks.append('Stop during a second requested capture releases camera; interrupted MP4 is not retained')
  checks.append('Opt-in real H264 event video encoded on emulated camera, bounded duration/size, paired WAV; fixed stop clicked')
+ # Synthetic PCM exercises the real Media3 pipeline, not speech quality.
+ import wave,struct,math
+ fixture=out/'radio-transport.wav'
+ with wave.open(str(fixture),'wb') as wav:
+  wav.setnchannels(2);wav.setsampwidth(2);wav.setframerate(48000)
+  block=b''.join(struct.pack('<hh',int(8000*math.sin(2*math.pi*220*i/48000)),int(4000*math.sin(2*math.pi*220*i/48000))) for i in range(48000))
+  wav.writeframes(block*30)
+ adb('shell','am','force-stop',pkg)
+ adb('push',str(fixture),f'{data}/files/radio-transport.wav')
+ station={'stationUuid':'test-only','name':'CI RADIO','buttonLabel':'CI RADIO','streamUrl':f'file://{data}/files/radio-transport.wav','visible':True,'page':1,'position':1}
+ shell(f'mkdir -p {data}/files/radio')
+ push_text(f'{data}/files/radio/stations.json',json.dumps({'stations':[station]}))
+ shell(f'chown -R {uid}:{uid} {data}/files/radio; chcon -R {context} {data}/files/radio; chown {uid}:{uid} {data}/files/radio-transport.wav; chcon {context} {data}/files/radio-transport.wav')
+ restart();shell('log -t Ui852 RADIO_TRANSPORT');tap(save('radio-fixture-home'),'CI RADIO');time.sleep(7)
+ radio=adb('logcat','-d','-s','Ui852:I','RadioPlayerController:D','ExoPlayerImplInternal:E','*:S').split('RADIO_TRANSPORT',1)[1]
+ assert 'isPlaying=true' in radio and 'player error=' not in radio and 'Playback error' not in radio,radio
+ tap(save('radio-playing'),'CI RADIO')
+ checks.append('Real Media3 PCM pipeline plays synthetic stereo for seven seconds without runtime failure and stops; no pronunciation claim')
  # Dedicated device policy is provisioned ONLY on this disposable emulator.
  assert shell('getprop ro.kernel.qemu').strip()=='1'
  adb('install','-r','build/ui850/kiosk/test.apk')
