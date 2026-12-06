@@ -5,7 +5,7 @@ jar="$ANDROID_HOME/platforms/android-34/android.jar"
 out=build/ui850/kiosk
 mkdir -p "$out/classes" "$out/dex"
 javac -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-852/TestApp.java
-"$bt/d8" --lib "$jar" --output "$out/dex" "$out/classes/com/novarehab/kiosktest/TestApp.class"
+"$bt/d8" --lib "$jar" --output "$out/dex" "$out/classes/com/novarehab/kiosktest/"*.class
 "$bt/aapt" package -f -M tests/release-852/TestManifest.xml -I "$jar" -F "$out/unsigned.apk"
 cp "$out/dex/classes.dex" "$out/classes.dex"
 (cd "$out" && zip -q unsigned.apk classes.dex)
