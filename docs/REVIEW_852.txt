@@ -27,7 +27,9 @@ in generirani predpomnilnik se ne brišejo. Ostaja en skupni uporabniški drsnik
 Prvi fizični preizkus 852 je odkril prazni medpomnilnik Media3, ki je ustavil
 radio. Dodan je zgodnji izhod za prazen vhod in test z dejanskim BaseAudioProcessor
 iz Media3 1.4.1: prazen vhod pred/med/po predvajanju, reset/EOS in 40 bajtno
-enakih stereo blokov. Popravljena gradnja mora ponovno prestati fizični radio.
+enakih stereo blokov. Popravljena gradnja je nato na fizični tablici predvajala
+radio brez te napake: začetek 02:03:09, govor 02:03:20, duck 0,1 in po koncu
+restore 1,0. Izmerjena radijska referenca tega preizkusa je bila -13 dBFS.
 
 Hitrost: sinteza uporablja normalizedSpeed; MediaPlayer je ne spreminja drugič.
 Ključ generiranega predpomnilnika že upošteva besedilo, jezik, glas, hitrost,
@@ -36,8 +38,9 @@ je označena kot nepreverjena, ne kot skladna. Veljaven lokalni posnetek se zdaj
 predvaja brez predhodnega čakanja na omrežno izdelavo. Osebnih posnetkov ni
 samodejne zamenjave. Ciljni predogled, potrditev in povrnitev iz 850 ostanejo.
 
-Za paciente in vprašanja velja glas iz profila (na preverjeni napravi coral
-oziroma onyx), ne nujno globalni privzeti voiceId=marin. Dodana je izrecna
+Za paciente in vprašanja velja glas iz profila (pred spremembo coral oziroma
+onyx), ne nujno globalni privzeti voiceId=marin. Po uporabnikovi neposredni
+primerjavi je bil prek obeh obstoječih dialogov na tablici izbran marin. Dodana je izrecna
 primerjava trenutnega in izbranega glasu na istem besedilu, jeziku, modelu in
 hitrosti. Dva začasna posnetka ne spremenita aktivnega glasu ali predpomnilnika.
 Popravljene so poškodovane slovenske črke v rezervnem besedilu govorne poti.
@@ -157,3 +160,17 @@ in profilu; ob nedostopni novi frazi ostane stara shranjena offline rezerva.
 Poslušalska ocena razmerja radio/govor in enotnosti vseh fraz: odprta.
 Backend/e-pošta/pošiljanje in ostale nepreverjene zahteve iz REVIEW_850.txt ostanejo
 odprte. Ta izdaja jih ne označuje kot zaključene in ne objavlja osebnih dokazil.
+
+DODATNO FIZIČNO PREVERJANJE 6. 12. 2026
+NovaRehab je prek sistemskega izbirnika nastavljen kot domača aplikacija.
+Začasno dovoljen Samsung Kalkulator se je odprl in vrnil v komunikator;
+po preizkusu je prvotni prazen seznam dovoljenih aplikacij obnovljen.
+Device Owner in upravljani kiosk na fizični tablici nista vključena.
+Prvi dejanski odklop/priklop USB po ugasnjenem zaslonu: NovaRehab se je odprl
+ob 02:18:50, Samsung Dnevna tabla pa ga je ob 02:18:51 prekrila. Uporabnik je
+potrdil uro namesto mreže. V sistemski nastavitvi Dnevne table je bil vključen
+Samodejni zagon ob priključitvi na polnilnik USB; to je ločena OEM nastavitev.
+Po neposrednem dotiku stikala je bilo preverjeno checked=false. Naslednji dejanski
+odklop za približno pet sekund in priklop je sam prikazal mrežo NovaRehab;
+uporabnik je potrdil »deluje«, ADB pa Awake in MainActivity v ospredju.
+Prvotni sistemski screen_off_timeout 30000 ms je obnovljen.

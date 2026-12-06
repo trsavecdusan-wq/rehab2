@@ -288,7 +288,8 @@ try:
   time.sleep(2)
  assert shell('getprop ro.kernel.qemu').strip()=='1'
  adb('root');adb('wait-for-device')
- shell('input keyevent KEYCODE_WAKEUP');shell('wm dismiss-keyguard');time.sleep(8)
+ time.sleep(8)
+ assert 'mWakefulness=Awake' in shell('dumpsys power')
  assert node(save('after-reboot-home'),'POGLEJ') is not None
  assert 'mLockTaskModeState=LOCKED' in shell('dumpsys activity activities')
  checks.append('Emulator reboot returns configured NovaRehab HOME and managed lock task; no secure screen PIN configured in test')

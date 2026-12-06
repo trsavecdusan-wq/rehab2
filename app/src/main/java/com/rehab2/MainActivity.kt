@@ -876,6 +876,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prepareHomeWindow()
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (KioskPolicy.home(this@MainActivity) || KioskPolicy.enabled(this@MainActivity)) {
+                    if (mainAacHistory.isNotEmpty()) resetMainAacRootOnResume()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
         AacHomeLayout.initialize(this)
         com.rehab2.aac.AacPatientVoiceSettings.bind(this)
         AacObservation.initialize(applicationContext)
@@ -1020,19 +1032,34 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        prepareHomeWindow()
+    }
+
+    private fun isHomeReturn(): Boolean = intent.getBooleanExtra("power_return", false) ||
+        (intent.hasCategory(Intent.CATEGORY_HOME) && KioskPolicy.home(this))
+
+    private fun prepareHomeWindow() {
+        if (!isHomeReturn()) return
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        if (Build.VERSION.SDK_INT >= 27) {
+            setTurnScreenOn(true)
+            if (!keyguard.isKeyguardSecure) setShowWhenLocked(true)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         KioskPolicy.enter(this)
         if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(true)
-        if(intent.getBooleanExtra("power_return",false)) {
+        if(isHomeReturn()) {
             intent.removeExtra("power_return")
             val keyguard=getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
             // A swipe-only keyguard can be dismissed. Never bypass a secure PIN,
             // password, pattern or the first secure unlock after Android boot.
             if(!keyguard.isKeyguardSecure && keyguard.isKeyguardLocked) {
-                if(Build.VERSION.SDK_INT>=26)keyguard.requestDismissKeyguard(this,null)
+                if(Build.VERSION.SDK_INT>=26)keyguard.requestDismissKeyguard(this,object : android.app.KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() { if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(false) }
+                })
                 else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
             }
         }
