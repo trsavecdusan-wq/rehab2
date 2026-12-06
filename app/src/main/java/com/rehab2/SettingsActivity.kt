@@ -716,7 +716,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsModuleVideoCalls).setOnClickListener {
-            showModulePlaceholder("VIDEO KLICI")
+            showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
         }
 
         findViewById<Button>(R.id.btnSettingsModuleMessages).setOnClickListener {
@@ -949,6 +949,7 @@ class SettingsActivity : AppCompatActivity() {
         if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) {
             hubIds += R.id.btnSettingsHubAdvanced
             hubIds += R.id.btnLiveTestSettings
+            hubIds += R.id.btnSettingsModuleVideoCalls
         }
         settingsContentView()?.let { content ->
             for (index in 0 until content.childCount) {
@@ -1008,6 +1009,7 @@ class SettingsActivity : AppCompatActivity() {
             }
             SettingsSection.ADVANCED -> {
                 setSettingsChildVisible(R.id.btnLiveTestSettings)
+                setSettingsChildVisible(R.id.btnSettingsModuleVideoCalls)
                 setSettingsRangeVisible(content, R.id.sectionAdvancedSettings, R.id.btnCheckAacFiles)
                 setSettingsRangeVisible(content, R.id.subgroupAdvancedAi, R.id.editAiObservationInfo)
                 setSettingsRangeVisible(content, R.id.sectionSystemSettings, R.id.btnResetGpsStatistics)

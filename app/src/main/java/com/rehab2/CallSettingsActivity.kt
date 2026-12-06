@@ -1,0 +1,97 @@
+package com.rehab2
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import com.rehab2.aac.AacEditorStorage
+import com.rehab2.aac.AacLocalizedTextResolver
+import com.rehab2.aac.AacLanguageResolver
+import com.rehab2.calls.CallContactStore
+
+/** Internal entry only, with one-use authorization issued after the existing admin PIN. */
+class CallSettingsActivity : AppCompatActivity() {
+    companion object {
+        private var grantUntil = 0L
+        @Synchronized fun openAfterPin(c: Context) {
+            grantUntil = SystemClock.elapsedRealtime() + 10000
+            c.startActivity(Intent(c, CallSettingsActivity::class.java))
+        }
+        @Synchronized private fun consumeGrant(): Boolean {
+            val ok = grantUntil > SystemClock.elapsedRealtime(); grantUntil = 0; return ok
+        }
+    }
+    private lateinit var patient: String
+    private lateinit var root: LinearLayout
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        if (!consumeGrant()) { finish(); return }
+        patient = CallContactStore.patient(this)
+        render()
+    }
+    override fun onResume() { super.onResume(); if (::patient.isInitialized && CallContactStore.patient(this) != patient) finish() }
+    private fun text(value: String) { root.addView(TextView(this).apply { text = value; textSize = 19f; setPadding(8,12,8,12) }) }
+    private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { text = value; minHeight = 64; setOnClickListener { action() } }) }
+    private fun render() {
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,16,24,16) }
+        setContentView(ScrollView(this).apply { addView(root) })
+        text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
+        button("NAZAJ / НАЗАД") { finish() }
+        text("Razvojni predogled: nastavitve se shranjujejo, povezovanje s telefonom in dejanski klici še niso vključeni.")
+        button("PREDOGLED KLICNE MREŽE / ПЕРЕГЛЯД") {
+            com.rehab2.calls.CallPreview.prepare(this)
+            startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finish()
+        }
+        val settings = CallContactStore.settings(this, patient)
+        fun toggle(label: String, value: Boolean, changed: (Boolean) -> Unit) {
+            root.addView(Switch(this).apply { text=label; isChecked=value; setOnCheckedChangeListener { _, checked -> changed(checked) } })
+        }
+        fun save(mic: Boolean?=null, cam: Boolean?=null) {
+            val old=CallContactStore.settings(this,patient)
+            if(!CallContactStore.saveSettings(this,patient,old.copy(microphone=mic?:old.microphone,camera=cam?:old.camera))) {
+                Toast.makeText(this,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show(); finish()
+            }
+        }
+        toggle("MIKROFON OB SPREJETEM KLICU / МІКРОФОН",settings.microphone) { save(mic=it) }
+        toggle("KAMERA OB SPREJETEM KLICU / КАМЕРА",settings.camera) { save(cam=it) }
+        text("To ne vključi kamere ali mikrofona zdaj. Dovoljenja Android se preverijo pred klicem. Snemanje klicev ni vključeno.")
+        button("DODAJ KONTAKT IZ OBSTOJEČIH IKON") { chooseIcon() }
+        button("PREDOGLED IZBIRE KONTAKTA") { startActivity(Intent(this,CallContactsActivity::class.java)) }
+        val result=runCatching { CallContactStore.contacts(this,patient) }
+        if(result.isFailure) { text("Podatkov kontaktov ni mogoče prebrati. Obstoječih podatkov ne prepisujem."); return }
+        result.getOrThrow().sortedBy { it.name.lowercase() }.forEach { contact ->
+            button("${contact.name}\n${if(contact.group=="family") "DRUŽINA" else "PRIJATELJI"} · kliče: ${if(contact.outgoing) "DA" else "NE"} · prejema: ${if(contact.incoming) "DA" else "NE"}") { edit(contact) }
+        }
+        text("Dovoljenja veljajo samo za ta pacientov profil. Kontakt je lahko v obeh smereh dovoljen, dovoljen samo v eni smeri ali blokiran. Za aktivacijo bo potrebna potrjena povezava z napravo sogovornika.")
+    }
+    private fun chooseIcon() {
+        val items=AacEditorStorage.loadItems(this).distinctBy { CallContactStore.identity(it.id) }.sortedBy { it.labelSl }
+        val language=AacLanguageResolver.readSelectedLanguageCode(this)
+        AlertDialog.Builder(this).setTitle("Izberi ikono osebe")
+            .setItems(items.map { AacLocalizedTextResolver.resolveLabel(it,language) }.toTypedArray()) { _, index ->
+                val item=items[index]
+                val existing=runCatching { CallContactStore.contacts(this,patient).firstOrNull { CallContactStore.identity(it.iconId)==CallContactStore.identity(item.id) } }.getOrElse { return@setItems }
+                edit(existing ?: CallContactStore.Contact(item.id,AacLocalizedTextResolver.resolveLabel(item,language).take(100)))
+            }.setNegativeButton("PREKLIČI",null).show()
+    }
+    private fun edit(contact: CallContactStore.Contact) {
+        val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,8,24,8) }
+        val name=EditText(this).apply { setText(contact.name); hint="Ime kontakta"; maxLines=1; filters=arrayOf(android.text.InputFilter.LengthFilter(100)) }
+        val family=Switch(this).apply { text="DRUŽINA (izključeno: PRIJATELJI)"; isChecked=contact.group=="family" }
+        val outgoing=Switch(this).apply { text="PACIENT LAHKO KLIČE TO OSEBO"; isChecked=contact.outgoing }
+        val incoming=Switch(this).apply { text="OSEBA LAHKO KLIČE PACIENTA"; isChecked=contact.incoming }
+        val symbols=Switch(this).apply { text="SOGOVORNIKU PRIKAŽI IZBRANO IKONO IN NAPIS"; isChecked=contact.showSymbols }
+        listOf(name,family,outgoing,incoming,symbols).forEach { form.addView(it) }
+        val dialog=AlertDialog.Builder(this).setTitle("Kontakt / Контакт").setView(form)
+            .setPositiveButton("SHRANI",null).setNegativeButton("PREKLIČI",null).create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val value=contact.copy(name=name.text.toString().trim(),group=if(family.isChecked)"family" else "friends",outgoing=outgoing.isChecked,incoming=incoming.isChecked,showSymbols=symbols.isChecked)
+            val ok=runCatching { CallContactStore.save(this,patient,value) }.getOrDefault(false)
+            if(ok) { dialog.dismiss(); render() } else name.error="Ni shranjeno: preveri ime in aktivni profil."
+        } }; dialog.show()
+    }
+}

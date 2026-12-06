@@ -1029,6 +1029,23 @@ class MainActivity : AppCompatActivity() {
         evaluatePowerState()
     }
 
+    private var callLayoutPreview = false
+    private fun updateCallPreviewLayout(enabled: Boolean) {
+        callLayoutPreview = enabled
+        findViewById<View>(R.id.radioAndStatusHeader).visibility = if(enabled) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.callPreviewHeader).visibility = if(enabled) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.btnCloseCallPreview).setOnClickListener {
+            updateCallPreviewLayout(false)
+            resetMainAacRootOnResume()
+        }
+        if(enabled) {
+            radioPlayerController.stop()
+            activeStationKey=null
+            updateRadioTileColors()
+        }
+        configureMainAacTiles()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -1079,10 +1096,15 @@ class MainActivity : AppCompatActivity() {
         refreshInitialPowerState()
         startPowerMonitoring()
         resetMainAacRootOnResume()
+        if (com.rehab2.calls.CallPreview.consume(this)) {
+            updateCallPreviewLayout(true)
+            resetMainAacRootOnResume()
+        }
         com.rehab2.patient.LanaIconOffer.showOnce(this)
     }
 
     override fun onPause() {
+        if(callLayoutPreview) updateCallPreviewLayout(false)
         questionChoicePanel?.pause()
         questionReplyPending=false
         cancelMainAacVoiceAssistantQuestion()
@@ -1813,6 +1835,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleMainAacItemAction(item: AacItem) {
+        if(callLayoutPreview && item.actionType=="call_contacts") {
+            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            val destination=Intent(this,CallContactsActivity::class.java)
+            if(item.targetPageId in setOf("family","friends")) destination.putExtra("group",item.targetPageId)
+            startActivity(destination)
+            return
+        }
         if(questionReplyPending){questionReplyPending=false;aacAudioPlayer.interruptCurrentSpeechForNewInput();unlockMainAacInput()}
         // Monitoring evidence must survive manual navigation; there is no answer panel.
         if (item.id == "no") {
@@ -3316,6 +3345,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mainAacSelectedGridSize(): Int {
+        if (callLayoutPreview) return getSharedPreferences(PREFS_AAC_GRID_SETTINGS, MODE_PRIVATE)
+            .getInt(KEY_AAC_GRID_SIZE, DEFAULT_AAC_GRID_SIZE).takeIf { it in 3..6 } ?: DEFAULT_AAC_GRID_SIZE
         if (AacHomeLayout.enabled(this)) return 5
         if (coreV2HomeLayoutCurrentlyActive || isCoreV2HomeRepairMarked()) {
             return 5
@@ -3596,7 +3627,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mainAacChildrenFor(item: AacItem): List<AacItem> {
-        return com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item))
+        val existing=com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item))
+        // Review-only entry: preserve the patient's stored catalogue and every existing ID.
+        if(callLayoutPreview && item.id in setOf("family_group","friends_group","i_want")) {
+            val group=when(item.id) { "family_group"->"family"; "friends_group"->"friends"; else->"all" }
+            val call=AacItem(id="call_preview_$group",labelSl="KLIC",labelUk="ДЗВІНОК",imagePath="",
+                actionType="call_contacts",targetPageId=group,isRootItem=false,addsToSentence=false,speaksImmediately=false)
+            return listOf(call)+existing
+        }
+        return existing
     }
     private fun mainAacRawChildrenFor(item: AacItem): List<AacItem> {
         if (item.id in setOf("no", "dont_understand")) return emptyList()

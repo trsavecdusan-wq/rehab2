@@ -40,7 +40,23 @@
 
     </LinearLayout>
 
+    <LinearLayout android:id="@+id/callPreviewHeader" android:layout_width="match_parent"
+        android:layout_height="220dp" android:orientation="vertical" android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="PREDOGLED / ПЕРЕГЛЯД — brez povezave, kamere in mikrofona"
+            android:textColor="#FFFFFF" android:textSize="14sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:orientation="horizontal">
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="center" android:text="SOGOVORNIK / СПІВРОЗМОВНИК" android:textColor="#FFFFFF" android:background="#263648" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="center" android:text="PACIENT / ПАЦІЄНТ" android:textColor="#FFFFFF" android:background="#34485C" />
+        </LinearLayout>
+        <Button android:id="@+id/btnCloseCallPreview" android:layout_width="match_parent" android:layout_height="56dp"
+            android:text="KONČAJ PREDOGLED / ЗАВЕРШИТИ ПЕРЕГЛЯД" android:backgroundTint="#B53A24" android:textColor="#FFFFFF" />
+    </LinearLayout>
     <LinearLayout
+        android:id="@+id/radioAndStatusHeader"
         android:layout_width="match_parent"
         android:layout_height="170dp"
         android:layout_marginBottom="16dp"

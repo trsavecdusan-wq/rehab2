@@ -1,0 +1,79 @@
+NovaRehab video calls — development checkpoint
+Branch: codex/video-call-prototype
+Base: v1.2.852 / 11040, plus verified production Gmail backend work.
+No main changes, release replacement, signing/OTA/rollback change or paid resource.
+
+Implemented in this checkpoint
+- Patient-scoped saved contact choices, referencing existing icon IDs. Existing
+  named-contact aliases resolve to one contact instead of duplicate permissions.
+- Independent outgoing and incoming choices, default denied for new contacts;
+  explicit family/friends classification and optional remote icon display.
+- Existing advanced settings -> VIDEO KLICI -> existing administrator PIN ->
+  one-use internal activity grant. Added visibility to advanced hub/section.
+- Camera/microphone default-on preferences apply to a future accepted call;
+  editing them does not capture anything or grant Android permissions.
+- Caregiver-only layout preview on the REAL MainActivity communicator: both
+  video placeholders replace radio plus status/date/GPS header. All selected
+  3x3, 4x4, 5x5, 6x6 rows remain. Normal layout restored on exit/pause.
+- In this preview only, family/friends/want gain a transient KLIC entry, without
+  modifying stored catalogue, personal icon IDs or placement data.
+- Contact selection filters outgoing permission; a selected person has a photo,
+  POKLICI and PREKLICI. It explicitly reports NOT CONNECTED, never fake ringing.
+- CallSession helper rejects busy calls, invalid/unpaired/denied starts, late
+  answers after cancel/timeout, stale peer/call IDs and duplicate AAC sequences.
+- CallAssetCache helper verifies SHA-256, byte count and limits; pairing-specific
+  storage, retained old revisions, atomic commit after successful verification.
+  This is a helper, not yet integrated network synchronization.
+
+Validation
+- Final debug build: successful, 1m42s (37 tasks; 6 executed), after correcting
+  the actual i_want catalogue ID and API-21-compatible asset rename.
+- Standalone Java CallFoundationTest: passed authorization/busy/cancel/timeout/
+  revocation/stale callback/duplicate selection and asset interruption/hash/
+  restart/pairing isolation checks. Tests use synthetic data, not real calls.
+- Physical tablet detected over USB. Its installed 852 has NOT been replaced.
+- Emulator attempted in parallel with build; host became overloaded. Stopped
+  only the emulator started for this test; UI checks remain pending.
+
+NOT implemented or claimed working
+- No WebRTC transport, real incoming call/push notification, server-enforced
+  contact authorization, device pairing/personal invitation or recipient APK.
+- No media or speech synchronization connected to the transport.
+- No video-call transcription integration or actual two-device audio validation.
+- No call recording, remote camera start, unsolicited contact calls or paid plan.
+
+Next implementation requirements
+1. Choose/provision a verified FREE test media/signaling route. Do not equate
+   a free APK with free unlimited hosting. Existing free Render can sleep and
+   is not sufficient alone for reliable immediate incoming ringing or TURN.
+   LiveKit is a candidate with Android custom audio/data support; Jitsi SDK
+   is an alternative. No provider account/contract has been created here.
+2. Server-persisted paired identity and independent direction permission checks.
+   Local SharedPreferences above are caregiver intent, NOT authorization.
+   Invitations: opaque single-use expiring code, caregiver confirmation of the
+   requesting device, limited to one contact, revoke/replace without APK rebuild.
+3. Native incoming-call lifecycle for Android 13/Telecom, foreground/background,
+   busy/cancel/timeout/reconnect and current profile checks at every callback.
+4. Content manifest: icon ID + display/speech languages + exact file SHA-256,
+   voice/generation settings and version. Transfer approved changed files only;
+   recipient verifies before activation. Selected events carry call/peer/sequence
+   and expected asset hash. No second TTS generation or duplicate local/remote
+   speech; explicit unavailable fallback if the matching asset is missing.
+5. Reuse LiveQuestionChoices/LiveReporting. Current LiveCapture.submit ->
+   LiveQuestionChoices.transcript checks patient/session/capture generation and
+   excludes app speech; it depends on LiveCapture.questionSessionValid. A call
+   cannot simply feed it arbitrary text. Add an explicit call-bound source with
+   the same cancellation/consent checks, not a bypass of local capture checks.
+   Remote participant audio and patient audio need separate source markers;
+   AAC playback excluded. Reuse existing review/mail queue, not another queue.
+   Video-call input must not activate EventClips/raw media retention. Inform both
+   parties of transcription; persistent transcript is separate from recording.
+6. Test with the physical SM-T575 and the user's spare Android phone. Verify
+   both directions, denied/revoked/forwarded invitations, same voices/assets,
+   echo/double speech, screen off, Wi-Fi/mobile NAT, network loss and updates.
+
+Maintenance note
+The earlier Gmail task is complete: real tablet mail reached BOTH addresses.
+Production Gmail credentials/configuration are server-side, independent of APK.
+
+
