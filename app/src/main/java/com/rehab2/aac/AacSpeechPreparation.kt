@@ -14,13 +14,20 @@ object AacSpeechPreparation {
         if (!running.compareAndSet(false, true)) return false
         cancelled = false
         val app = context.applicationContext
-        val items = AacHomeLayout.ordered(AacHomeLayout.catalog(app, AacEditorStorage.loadItems(app)))
+        val catalog = AacHomeLayout.catalog(app, AacEditorStorage.loadItems(app))
+        val v4 = AacGridV4.enabled(app)
+        val items = if (v4) AacGridV4.ordered(app, catalog).take(25) else AacHomeLayout.ordered(catalog)
         val patientId = AacPatientImages.store(app).currentPatientId()
         val patientVoice = AacPatientVoiceSettings.voice(app, false)
         val guideVoice = AacPatientVoiceSettings.voice(app, true)
         val speed = AacSpeechApiConfig.read(app).normalizedSpeed()
         val phrases = items.flatMap { item ->
-            val patient = AacLocalizedTextResolver.resolveSpeakText(item, language)
+            val patient = when {
+                item.id == "dont_understand" -> if (language == "uk") "Я не розумію." else "Ne razumem."
+                v4 && AacGridV4.mode(app, item.id) == "navigate_only" -> ""
+                v4 && AacGridV4.mode(app, item.id) == "speak_label" -> AacLocalizedTextResolver.resolveLabel(item, language)
+                else -> AacLocalizedTextResolver.resolveSpeakText(item, language)
+            }
             val guide = if (language == "sl") AacGuidedPromptEngine.questionFor(item).ifBlank { AacLocalizedTextResolver.resolveQuestion(item, language).orEmpty() } else AacLocalizedTextResolver.resolveQuestion(item, language)
             listOfNotNull(patient.takeIf { it.isNotBlank() }?.let { it to patientVoice },
                 guide?.takeIf { it.isNotBlank() }?.let { it to guideVoice })
