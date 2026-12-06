@@ -25,7 +25,7 @@ object SpeechPlaybackPreparation {
             val bytes = ByteArray(32768)
             while (true) { check(current()); val count = input.read(bytes); if (count < 0) break; hash.update(bytes, 0, count) }
         }
-        val name = "852_clarity6_${targetDb}_" + hash.digest().joinToString("") { "%02x".format(it) }
+        val name = "852_clarity6_headroom3_${targetDb}_" + hash.digest().joinToString("") { "%02x".format(it) }
         val directory = File(c.cacheDir, "speech-level-848").apply { check(isDirectory || mkdirs()) }
         val target = File(directory, "$name.wav")
         if (target.isFile && target.length() > 44) { target.setLastModified(System.currentTimeMillis()); return target }

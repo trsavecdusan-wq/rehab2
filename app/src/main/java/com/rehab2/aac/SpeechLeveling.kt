@@ -4,7 +4,9 @@ import kotlin.math.*
 
 /** Sample-domain leveling, not a claim of measured perceptual loudness on the tablet. */
 object SpeechLeveling {
-    const val CEILING = 0.84139514f // -1.5 dBFS; margin for the tablet's resampling.
+    // SM-T575 output capture exposed an inter-sample overshoot with -1.5 dBFS.
+    // Keep additional headroom for Android's reconstruction/resampling filter.
+    const val CEILING = 0.70794576f // -3 dBFS sample ceiling.
     fun process(input: FloatArray, rate: Int, channels: Int, targetDb:Int = -16): FloatArray {
         require(rate in 8000..192000 && channels in 1..2 && input.size % channels == 0)
         if (input.isEmpty()) return input.copyOf()
