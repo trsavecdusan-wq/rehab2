@@ -88,6 +88,20 @@ fun main(args:Array<String>){
  verify(kotlin.math.abs(20*kotlin.math.log10(rms(present))+8)<0.05)
  verify(rms(present)>rms(matched)*1.5)
  verify(SpeechLeveling.process(loudImpulse,rate,1,-6).all{kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ val mixedTone=FloatArray(rate){(0.02*(kotlin.math.sin(2*Math.PI*200*it/rate)+kotlin.math.sin(2*Math.PI*2400*it/rate))).toFloat()}
+ val shaped=SpeechLeveling.process(mixedTone,rate,1,-16)
+ fun band(f:Double):Double {
+  var re=0.0;var im=0.0
+  for(i in 2000 until rate-2000){re+=shaped[i]*kotlin.math.cos(2*Math.PI*f*i/rate);im+=shaped[i]*kotlin.math.sin(2*Math.PI*f*i/rate)}
+  return kotlin.math.sqrt(re*re+im*im)
+ }
+ verify(band(2400.0)/band(200.0) in 1.7..2.5)
+ val dc=SpeechLeveling.process(FloatArray(rate){0.1f},rate,1,-6)
+ verify(dc.takeLast(2000).all{kotlin.math.abs(it)<0.00001f})
+ for(sr in listOf(8000,24000,48000,192000)) {
+  val signal=FloatArray(sr/4){if(it==sr/8)1f else (0.25*kotlin.math.sin(2*Math.PI*210*it/sr)).toFloat()}
+  verify(SpeechLeveling.process(signal,sr,1,-6).all{it.isFinite()&&kotlin.math.abs(it)<=SpeechLeveling.CEILING+0.000001f})
+ }
  repeat(300){ref.addBlock(1.0)};verify(ref.targetDb()==-10)
  repeat(300){ref.addBlock(0.0)};verify(ref.targetDb()==-10)
  repeat(300){ref.addBlock(0.001)};verify(ref.targetDb()==-16)

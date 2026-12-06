@@ -13,11 +13,15 @@ vrhove polne skale; njegovih vzorcev ali normalne glasnosti ne spreminjamo.
 
 Merilnik PCM pred radijskim drsnikom/focusom hrani samo energije 20-ms blokov,
 ne posnetkov. Govor uporabi referenco zadnjih šestih sekund aktivnega radia,
-omejeno na -16 do -10 dBFS. Začetna referenca -12 dBFS izhaja iz zgornje
+omejeno na -16 do -10 dBFS. Po uporabnikovem zavrnjenem poslušalskem preizkusu
+enake ravni in nato dodatnih +4 dB (marin je bil še pretih) končna pot najprej
+uporabi linearni 120 Hz high-pass in +6 dB shelf pri 1,2 kHz. Govorni cilj je
+radijska referenca +6 dB, omejeno na -10 do -6 dBFS, pred omejevalnikom vrhov. Začetna radijska referenca
+-12 dBFS izhaja iz zgornje
 meritve te tablice. Premor, ustavitev ali začetek druge postaje zadnjo veljavno
 referenco ohrani do novih meritev. Referenca je med posamezno izjavo nespremenjena.
-Ostanejo največ +18 dB ojačenja, povezana stereo kanala, 5-ms lookahead,
-80-ms release in vzorčna meja -1 dBFS. To ni certifikat zaznane glasnosti,
+Za filtriran signal ostanejo največ +18 dB ojačenja, povezana stereo kanala
+in 5-ms lookahead. Končni release je 20 ms, vzorčna meja pa -1,5 dBFS. To ni certifikat zaznane glasnosti,
 true-peak meritev ali jamstvo odsotnosti vsake slišne kompresije.
 MP3, osebni/shranjeni posnetki in sintetizirani TTS uporabljajo isto pripravo.
 Izvorni zvok in hitrost predvajanja ostaneta nespremenjena. Začasni WAV ima
@@ -141,7 +145,7 @@ https://docs.samsungknox.com/admin/knox-configure/how-to-guides/profiles/configu
 https://docs.samsungknox.com/admin/knox-manage/kbas/kba-474-automatically-start-a-device-with-knox-service-plugin/
 
 PREVERJANJA IN ODPRTO
-Uspešno: lokalna debug gradnja; 74 preverjanj cache/normalizacije/ducking;
+Uspešno: lokalna debug gradnja; 83 preverjanj cache/normalizacije/ducking;
 34 TTS lifecycle; 23 determinističnih statusnih/generacijskih callback preverjanj;
 17 trajnih govornih osnutkov; novi Media3 buffer test. Android storitve so v
 teh JVM testih delno nadomeščene, zato rezultati niso zvočna ali fizična potrditev.
@@ -174,3 +178,56 @@ Po neposrednem dotiku stikala je bilo preverjeno checked=false. Naslednji dejans
 odklop za približno pet sekund in priklop je sam prikazal mrežo NovaRehab;
 uporabnik je potrdil »deluje«, ADB pa Awake in MainActivity v ospredju.
 Prvotni sistemski screen_off_timeout 30000 ms je obnovljen.
+
+Prvi offline preizkus marin: mobilni podatki začasno izključeni, Wi-Fi že prej
+izključen; Android Active default network: none. Boli me in У мене болить
+sta se predvajala do konca. Sama bom je uporabila ohranjeni prejšnji glas
+(offline rezerva potrjena v dnevniku); Я зроблю сама ni imela posnetka.
+Vzrok: priprava prve strani je še uporabljala seznam 824, ne dejanske mreže V4.
+Popravek priprave izbira aktualnih 25 ikon V4 in upošteva navigate_only,
+speak_label ter dogovorjeni Ne razumem. Stari posnetki ostanejo.
+Mobilni podatki so po preizkusu obnovljeni, prikaz vrnjen na slovenščino.
+
+Preizkus ponovnega zagona na SM-T575: po optimizaciji Androida se je zagnal
+MainActivity, zaslon pa je ostal na nezavarovanem keyguardu in nato ugasnil.
+Dodana je zgodnja priprava okna HOME in zahteva za odstranitev samo nezavarovanega
+keyguarda. Varnega PIN-a/gesla/vzorca ne obide. V emulatorju je odstranjeno
+ročno testno odklepanje, da se preverja dejanski samodejni prikaz.
+Sistemski BACK na HOME ne zapre komunikatorja; singleTask za HOME zagotovi
+vrnitev tudi iz skrbniških podzaslonov. Domov iz skrbniškega zaslona in Nazaj na glavni mreži sta nato fizično uspela.
+
+Ponovni fizični reboot s popravkom HOME/keyguard (3e234cc): po zagonu brez
+mojega ukaza wake/unlock ADB pokaže Awake in MainActivity; uporabnik je potrdil,
+da se je mreža sama pokazala. Ta preskus je na nezavarovanem zaslonu Samsung.
+Prvi posluh marin proti radiu: uporabnik je izrecno ocenil »Govor je še vedno
+pretih«. Meritve same zato niso označene kot sprejem. Izolirani marin v tej
+konfiguraciji: aktivni RMS -12,09 dBFS, sample peak -0,87 dBFS v digitalnem
+sistemskem zajemu (po resamplingu). Naslednji kandidat 7d98958 doda +4 dB
+govornemu cilju pred limiterjem; njegov nov cache ključ ne spremeni izvirnikov.
+
+KONČNA OBDELAVA GOVORA
+Uporabnik je tudi +4 dB kandidat označil za pretih. Zajem istega glasu med
+radiem in brez njega ne kaže dodatnega stišanja govora: korelacijski faktor
+1,069 (+0,58 dB, korelacija 0,851; cilj se je razlikoval za 1 dB). Primerjava
+istega PCM kot CONTENT_TYPE_SPEECH in MUSIC na tablici je bila po uporabniku
+enako glasna; vsebinskih atributov predvajalnika zato ne spreminjamo.
+Pripravljeni lokalni prototip: 120 Hz high-pass, 1,2 kHz shelf +6 dB,
+20-ms release, meja -1,5 dBFS. Uporabnik je drugi posnetek potrdil kot
+»dovolj slišen in naraven«. To je poslušalski sprejem prototipa, ne še
+celotnega kataloga ali končne APK poti. Končna APK ponovitev sledi.
+Filter temelji na RBJ biquad formulah: https://www.w3.org/TR/audio-eq-cookbook/
+83 JVM preverjanj je uspelo, vključno s frekvenčnim razmerjem, odstranitvijo
+DC, ohranitvijo stereo razmerja in mejo vrhov pri 8/24/48/192 kHz.
+
+EMULATOR — USPEŠNO
+https://github.com/trsavecdusan-wq/rehab2/actions/runs/47595271644
+Testni commit 570d95e, podpisani kandidat 7d98958 (pred končno govorno obdelavo).
+Celoten signed upgrade/UI/kiosk/power scenarij je uspel. Med drugim: blokada
+nedovoljenih nastavitev, HOME/BACK/RECENTS, reboot brez ročnega odklepanja,
+skrbniški izhod, dejanski ponovni zagon procesa Device Owner, ohranjen rok,
+preklic ob priklopu in dejanski dvominutni rok (1 minuta + 1 minuta opozorila)
+med odprto dovoljeno aplikacijo, lockNow, nato wake in prikaz HOME.
+Prejšnji test je napačno uporabljal force-stop nad zaščitenim Device Owner;
+Android ga je zavrnil, zato so bile v pomnilniku stare nastavitve. Popravljeni
+test izrecno preveri menjavo PID in uporablja ustavitev samo v disposable
+rootanem emulatorju z varovalom ro.kernel.qemu. Na tablici tega ni izvajal.
