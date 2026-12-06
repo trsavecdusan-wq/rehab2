@@ -268,8 +268,12 @@ try:
  tap(save('locked-home'),'com.rehab2:id/btnAllowedApps')
  tap(save('locked-apps'),'KIOSK TEST APP')
  tap(save('allowed-running'),'OPEN FORBIDDEN SETTINGS')
- focus=shell('dumpsys window windows')
- assert re.search(r'mCurrentFocus=.*com.novarehab.kiosktest',focus),focus[-4000:]
+ focus=shell('dumpsys window')
+ assert re.search(r'mCurrentFocus=.*(com.novarehab.kiosktest|android/com.android.internal.app.BlockedAppActivity)',focus),focus[-4000:]
+ save('forbidden-settings-blocked')
+ if 'BlockedAppActivity' in focus:
+  shell('input keyevent KEYCODE_BACK');time.sleep(2)
+ assert node(save('allowed-after-block'),'OPEN FORBIDDEN SETTINGS') is not None
  shell('input keyevent KEYCODE_HOME');time.sleep(2)
  assert node(save('home-from-allowed'),'POGLEJ') is not None
  shell('input keyevent KEYCODE_APP_SWITCH');time.sleep(2)
