@@ -9,7 +9,8 @@ import androidx.appcompat.app.AppCompatActivity
 
 /** Non-exported; reached only through the existing caregiver PIN or the apps-page PIN. */
 class KioskSettingsActivity:AppCompatActivity() {
-    override fun onCreate(state:Bundle?){super.onCreate(state);render()}
+    override fun onCreate(state:Bundle?){super.onCreate(state)}
+    override fun onResume(){super.onResume();render()}
     private fun render() {
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
         fun text(s:String){root.addView(TextView(this).apply{text=s;textSize=18f})}

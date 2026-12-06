@@ -7,7 +7,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class AllowedAppsActivity:AppCompatActivity() {
-    override fun onCreate(state:Bundle?){super.onCreate(state);showApps()}
+    override fun onCreate(state:Bundle?){super.onCreate(state)}
+    override fun onResume(){super.onResume();showApps()}
     private fun showApps() {
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
         root.addView(TextView(this).apply{text="APLIKACIJE / ПРОГРАМИ";textSize=24f})
