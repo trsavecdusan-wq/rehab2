@@ -70,7 +70,15 @@ def slots(tree,mapping):
   nearest=min(range(25),key=lambda i:(cx-(coords[i][0]+coords[i][2])/2)**2+(cy-(coords[i][1]+coords[i][3])/2)**2)
   assert nearest+1==pos,(label,nearest+1,pos)
 def restart():
- adb('shell','am','force-stop',pkg);adb('shell','am','start','-n',pkg+'/.MainActivity');time.sleep(7)
+ adb('shell','am','force-stop',pkg)
+ # Android ignores force-stop for a device owner. Only this disposable rooted
+ # emulator may terminate that process; otherwise prefs remain cached in memory.
+ remaining=shell('pidof '+pkg).strip()
+ if remaining:
+  assert shell('getprop ro.kernel.qemu').strip()=='1'
+  assert re.fullmatch(r'\d+',remaining),remaining
+  shell('kill -9 '+remaining)
+ adb('shell','am','start','-n',pkg+'/.MainActivity');time.sleep(7)
  # Fresh synthetic emulator only: handle the app's one-time location permission dialog.
  for _ in range(5):
   t,_=hierarchy()
@@ -299,7 +307,10 @@ try:
  checks.append('Caregiver PIN exit stops lock task; device ownership preserved for maintenance')
  # Preserve existing prefs while exercising the actual receiver and persistent deadline.
  def power_config(minutes,grace):
-  adb('shell','am','force-stop',pkg)
+  assert shell('getprop ro.kernel.qemu').strip()=='1'
+  frozen=shell('pidof '+pkg).strip()
+  assert re.fullmatch(r'\d+',frozen),frozen
+  shell('kill -STOP '+frozen)
   remote=f'{data}/shared_prefs/rehab2_prefs.xml'
   doc=ET.fromstring(shell('cat '+remote))
   for tag,name,value in [('string','power_mode','POWER_SLEEP'),('int','power_allowed_unplug_minutes',str(minutes)),('int','power_warning_grace_minutes',str(grace))]:
@@ -309,7 +320,9 @@ try:
    if tag=='string':item.text=value
    else:item.set('value',value)
   push_text(remote,ET.tostring(doc,encoding='unicode'));shell(f'chown {uid}:{uid} {remote}; chcon {context} {remote}')
+  shell('kill -9 '+frozen)
   restart()
+  assert shell('pidof '+pkg).strip()!=frozen,'Device-owner process did not restart'
  shell('cmd package set-home-activity com.rehab2/.MainActivity')
  shell('input keyevent KEYCODE_HOME');time.sleep(2)
  assert node(save('home-from-settings'),'POGLEJ') is not None
@@ -318,19 +331,26 @@ try:
  power_config(2,1);shell('dumpsys battery unplug');time.sleep(2)
  def power_state():return ET.fromstring(shell(f'cat {data}/shared_prefs/power_recovery_852.xml'))
  def saved(name):return next(n.get('value') for n in power_state() if n.get('name')==name)
- elapsed=saved('elapsed');restart();assert saved('elapsed')==elapsed
+ elapsed=saved('elapsed');old_pid=shell('pidof '+pkg).strip();restart()
+ assert shell('pidof '+pkg).strip()!=old_pid
+ assert saved('elapsed')==elapsed
  shell('dumpsys battery set ac 1');time.sleep(3)
  assert saved('connected')=='true'
  checks.append('Power disconnect starts persistent deadline; process restart retains it; reconnect cancels it')
- power_config(0,0)
+ power_config(1,1)
  tap(save('power-home'),'com.rehab2:id/btnAllowedApps');tap(save('power-apps'),'KIOSK TEST APP')
- shell('dumpsys battery unplug');time.sleep(4)
+ shell('dumpsys battery unplug')
+ for _ in range(13):
+  time.sleep(10)
+  if saved('slept')=='true':break
+ (out/'power-state.xml').write_text(shell(f'cat {data}/shared_prefs/power_recovery_852.xml'))
+ (out/'power-settings.xml').write_text(shell(f'cat {data}/shared_prefs/rehab2_prefs.xml'))
  assert saved('slept')=='true'
  assert re.search(r'mWakefulness=(Asleep|Dozing)',shell('dumpsys power'))
  shell('dumpsys battery set ac 1');time.sleep(4)
  assert 'mWakefulness=Awake' in shell('dumpsys power')
  assert node(save('power-return'),'POGLEJ') is not None
- checks.append('Configured zero-minute synthetic deadline uses lockNow while allowed app is foreground, with explicit device-admin capability; power return wakes emulator and shows HOME')
+ checks.append('Actual two-minute deadline (one minute plus one-minute warning) uses lockNow while allowed app is foreground, with explicit device-admin capability; power return wakes emulator and shows HOME')
  shell('dumpsys battery reset')
  (out/'result.json').write_text(json.dumps({'checks':checks,'limitations':['synthetic profiles/camera; no physical tablet','no acoustic listening or real email delivery']},indent=2))
  print('PASS',json.dumps(checks))
