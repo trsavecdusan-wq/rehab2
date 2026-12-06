@@ -2,10 +2,12 @@ NovaRehab Gmail delivery preparation - 2026-12-06
 
 Status
 Local branch: codex/gmail-delivery-852, based on reviewed release 852.
-Gmail transport is implemented and covered by simulated tests; it is NOT
-deployed on Render yet. Desktop OAuth authorization and one real Gmail send
-have succeeded. This does not establish tablet-to-server delivery readiness.
-Render is still running 1c4416a (successful deployment dep-dcanivflk1mc73atum80).
+Gmail transport is deployed on Render. Desktop OAuth authorization and one
+real Gmail send have succeeded. Tablet-to-server delivery is NOT ready yet:
+private S3 storage is not configured and OAuth remains in Testing.
+Render deployed 1c28be888948bc4e9f7ffcdcdd2abd84d575a95d successfully on
+2026-12-06 (deployment dep-dcapon67bikc73dboffg, observed Deploy succeeded | Live).
+Previous deploy dep-dcanivflk1mc73atum80 at 1c4416a remains the rollback target.
 
 Google account setup
 The user selected their Gmail sender, svitlanakulieshova79@gmail.com.
@@ -22,7 +24,9 @@ is complete; do not create a duplicate client.
 The selected sender was added as the sole test user. Offline consent for
 gmail.send only succeeded using local loopback callback, state and S256 PKCE.
 Credentials are in the ignored local build/private-852-device directory;
-no Gmail credential is stored on Render yet. Never commit that directory.
+the five Gmail environment settings were imported and saved on Render on
+2026-12-06 before deploying 1c28be8. Existing OpenAI/device settings were not
+edited. Never commit the private directory or environment file.
 The consent app is currently in Testing, not unattended production-ready.
 The Audience page disables Publish app and requests completed Branding.
 Branding has app name, support/contact email, but no public app/privacy URLs.
@@ -91,7 +95,8 @@ Includes UTF-8 mail bodies, header-injection rejection, token refresh/cache,
 restart and concurrent-instance deduplication, uncertain acceptance,
 receipt-write failure, provider migration, missing setup, and pre-existing
 delivery/cleanup/authentication/session tests. git diff --check passed.
-Docker COPY now includes gmail.mjs; actual container build is not yet run.
+Docker COPY includes gmail.mjs; Render's actual container build and deployment
+of 1c28be8 succeeded. No new APK was needed for the Gmail adapter.
 Real test on 2026-12-06: the same Gmail adapter refreshed authorization and
 Gmail accepted one synthetic message addressed to the two stored recipients.
 The test contained no patient data, UUID, media or attachments. UTF-8 SL/UK
@@ -110,6 +115,25 @@ test using synthetic data from the actual tablet to the approved stored
 recipients, record Gmail acceptance and verify actual receipt in both
 inboxes. Preserve the existing queue; do not repeatedly create new tests.
 No physical-tablet end-to-end test of this change has occurred yet.
+The physical tablet has the official published 1.2.852 / 11040 APK, installed
+in place; installed SHA256 equals the GitHub release asset. Attempted connection
+checking stopped at the administrator PIN: automatic approval review rejected
+PIN entry pending explicit authorization. No additional report was queued.
+
+Prepared storage configuration (not provisioned)
+backend/private-storage.cloudformation.json creates a new dedicated private
+never-versioned bucket, AES256 encryption, mandatory TLS and a seven-day
+novarehab/ lifecycle. A scoped managed runtime policy is created unattached;
+no IAM user, access key or broad administrator permission is generated.
+Deploy in eu-central-1 only with an authorized AWS account and cost approval.
+The bucket is retained on stack deletion to avoid accidental data loss.
+The template's JSON syntax is checked locally; AWS validation/deployment is
+not performed. Runtime privacy/lifecycle checks and real conditional-write
+tests remain required. Then run cleanup dry-run and configure the existing
+cleanup command every 15 minutes on Render, as described in RENDER_850_DEPLOYMENT.
+Render cron minimum is USD1/month; S3 is usage-priced. User approval requested
+for a planning budget of EUR5/month, explicitly not a provider-enforced cap.
+No paid service has been activated.
 
 Primary references consulted 2026-12-06
 https://developers.google.com/workspace/gmail/api/guides/sending
