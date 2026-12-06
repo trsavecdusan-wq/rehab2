@@ -1,0 +1,119 @@
+NovaRehab Gmail delivery preparation - 2026-12-06
+
+Status
+Local branch: codex/gmail-delivery-852, based on reviewed release 852.
+Gmail transport is implemented and covered by simulated tests; it is NOT
+deployed on Render yet. Desktop OAuth authorization and one real Gmail send
+have succeeded. This does not establish tablet-to-server delivery readiness.
+Render is still running 1c4416a (successful deployment dep-dcanivflk1mc73atum80).
+
+Google account setup
+The user selected their Gmail sender, svitlanakulieshova79@gmail.com.
+The user accepted initial Google Cloud terms. The billing trial was not enabled.
+Google created My First Project: metal-appliance-516916-e9.
+Gmail API is Enabled. OAuth app name NovaRehab, support/contact email the
+selected Gmail account, and the sole requested scope gmail.send were saved.
+The user explicitly approved creating/storing Gmail access. The Desktop
+client NovaRehab caregiver Gmail setup was created successfully:
+607166553959-bi0il56igohobopksaa51upkqgfh3h59.apps.googleusercontent.com
+The user supplied the downloaded client JSON from the redirected Downloads
+folder. It was validated without printing its secret. The original wizard
+is complete; do not create a duplicate client.
+The selected sender was added as the sole test user. Offline consent for
+gmail.send only succeeded using local loopback callback, state and S256 PKCE.
+Credentials are in the ignored local build/private-852-device directory;
+no Gmail credential is stored on Render yet. Never commit that directory.
+The consent app is currently in Testing, not unattended production-ready.
+The Audience page disables Publish app and requests completed Branding.
+Branding has app name, support/contact email, but no public app/privacy URLs.
+
+Stable configuration
+Set only in existing Render Environment:
+MAIL_PROVIDER=gmail
+REPORT_FROM=<the authorized Gmail account, plain email address>
+GMAIL_CLIENT_ID=<OAuth client id>
+GMAIL_CLIENT_SECRET=<OAuth client secret>
+GMAIL_REFRESH_TOKEN=<offline token from explicit Google consent>
+Keep DEVICE_TOKEN_SHA256 and OPENAI_API_KEY unchanged. Do not put credentials
+in Git, the APK, reports, screenshots, logs or chat. Do not delete the Resend
+account automatically; it is not used when MAIL_PROVIDER=gmail.
+
+Gmail uses HTTPS, not SMTP blocked by the current Render Free plan.
+The local caregiver setup must use a validated loopback OAuth callback,
+unpredictable state and PKCE, requesting gmail.send only and offline access.
+The user must authorize the selected account. No Gmail read/delete scope.
+Check Google's publishing status before claiming unattended operation:
+external OAuth apps in Testing normally expire refresh tokens after 7 days.
+Complete the applicable personal-use/production setup and verify actual
+refresh behavior; do not claim a token never expires or cannot be revoked.
+Reauthorization after revocation is independent of APK upgrades.
+
+Existing durable S3 storage is still mandatory
+No private S3 storage or credential has been provisioned. Do not claim mail
+readiness until private storage is configured and checked. Retain all
+privacy, lifecycle, scoped access and cleanup requirements described in
+RENDER_850_DEPLOYMENT.txt. A paid resource needs a concrete cost agreement.
+The new gmail-attempt.json and mail.json records use the same private prefix
+and seven-day bucket lifecycle. They contain receipt/deduplication metadata,
+not the email text. Media cleanup remains unchanged.
+
+Gmail delivery semantics
+Successful messages return state=accepted and the Gmail message id.
+Accepted does NOT mean delivered to each recipient's inbox.
+Gmail has no documented send idempotency key. A conditional durable claim
+is written before sending. Concurrent/restarted requests cannot send the
+same report again. Authorization failures before the claim can retry.
+After a timeout, missing response, rejection, crash, or failed receipt write,
+the claim remains and sending is blocked pending manual review. A crash
+between claiming and sending can therefore leave an UNSENT report blocked.
+This favors avoiding duplicate messages over automatic eventual delivery;
+do not describe it as exactly-once guaranteed delivery.
+The stable Message-ID aids manual investigation, not provider deduplication.
+Never remove the claim or enqueue a fresh replacement until the sender's
+sent folder / recipient has been checked and the retry explicitly approved.
+The current APK shows its existing generic error/retry status for HTTP 409;
+its retries are harmless because the server refuses another send.
+Pending legacy Resend records cannot silently switch to Gmail; their
+provider is pinned (old records without a provider mean Resend).
+
+APK independence
+AacEmailRecipients uses fixed preference/key names. LiveBackend keeps the
+URL and encrypted device token in noBackupFilesDir/live-backend.json with
+Android Keystore. Neither storage path is tied to VERSION_NAME/VERSION_CODE.
+Normal signed in-place updates preserve these settings. Uninstall, clearing
+app data or moving to a different device is not an in-place update.
+Gmail authorization lives on Render, not inside the APK. No APK version or
+signing, OTA, rollback, profile, image or speech setting is changed here.
+
+Verification performed
+node --test backend/test.mjs: 20 passed, 0 failed (simulated services).
+Includes UTF-8 mail bodies, header-injection rejection, token refresh/cache,
+restart and concurrent-instance deduplication, uncertain acceptance,
+receipt-write failure, provider migration, missing setup, and pre-existing
+delivery/cleanup/authentication/session tests. git diff --check passed.
+Docker COPY now includes gmail.mjs; actual container build is not yet run.
+Real test on 2026-12-06: the same Gmail adapter refreshed authorization and
+Gmail accepted one synthetic message addressed to the two stored recipients.
+The test contained no patient data, UUID, media or attachments. UTF-8 SL/UK
+characters were included. This was a local transport test, NOT a tablet send.
+The provider receipt and pre-send attempt marker are stored privately under
+build/private-852-device; never resend this test automatically. Actual inbox
+receipt in BOTH inboxes was confirmed by the user on 2026-12-06.
+The user supplied topaz.si as their domain. HTTPS retrieval failed during
+preparation; no page was published or URL entered into Google as if it existed.
+
+Still required before declaring the user task complete
+Complete production/personal-use OAuth configuration, securely install server
+credentials, configure private durable storage and appropriate cleanup,
+build/deploy reviewed server commit, verify authenticated capability status,
+test using synthetic data from the actual tablet to the approved stored
+recipients, record Gmail acceptance and verify actual receipt in both
+inboxes. Preserve the existing queue; do not repeatedly create new tests.
+No physical-tablet end-to-end test of this change has occurred yet.
+
+Primary references consulted 2026-12-06
+https://developers.google.com/workspace/gmail/api/guides/sending
+https://developers.google.com/workspace/gmail/api/auth/scopes
+https://developers.google.com/identity/protocols/oauth2/
+https://developers.google.com/workspace/guides/quota-pricing
+https://render.com/articles/can-i-send-email-over-smtp-from-render

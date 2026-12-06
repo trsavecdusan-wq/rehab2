@@ -1,10 +1,14 @@
 import {createHash} from 'node:crypto';
+import {createGmail,gmailConfigured,gmailRaw} from './gmail.mjs';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const validId=x=>typeof x==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x);
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 
 /** Durable storage is mandatory, including for delivery deduplication. No Render local files. */
 export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,storage=null}={}) {
+  const provider=env.MAIL_PROVIDER||'resend';
+  const mailConfigured=()=>provider==='gmail'?gmailConfigured(env):provider==='resend'&&!!env.RESEND_API_KEY&&!!env.REPORT_FROM;
+  const gmail=createGmail({env,fetcher,now});
   let cachedStorage;
   async function store() {
     if(storage)return storage;
@@ -38,13 +42,13 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     if(method!=='POST')throw fail(405,'POST required');
     if(path==='/v1/delivery/status') {
       let privateStorage=false;try{await store();privateStorage=true;}catch{}
-      return {code:200,data:{protocol:1,mail:privateStorage&&!!env.RESEND_API_KEY&&!!env.REPORT_FROM,privateStorage,retentionDays:7,linkSeconds:900}};
+      return {code:200,data:{protocol:1,mail:privateStorage&&mailConfigured(),privateStorage,retentionDays:7,linkSeconds:900}};
     }
     if(!validId(body.id)||!validId(body.patient))throw fail(400,'Invalid record identity');
     const root=`novarehab/${owner}/${body.patient}/${body.id}`;
     const s=await store();
     if(path==='/v1/delivery/report')return once(root,async()=>{
-      if(!env.RESEND_API_KEY||!env.REPORT_FROM)throw fail(503,'Mail service not configured');
+      if(!mailConfigured())throw fail(503,'Mail service not configured');
       if(!Array.isArray(body.to)||body.to.length<1||body.to.length>3||body.to.some(a=>typeof a!=='string'||a.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))throw fail(400,'Invalid recipients');
       if(typeof body.text!=='string'||body.text.length>24000||typeof body.kind!=='string'||!['startup','events','test'].includes(body.kind))throw fail(400,'Invalid report');
       if(!Number.isFinite(body.createdAt)||body.createdAt>now()+60000||now()-body.createdAt>23*3600000)throw fail(410,'Retry window expired; do not resend automatically');
@@ -52,7 +56,21 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
       let record=await s.get(key);
       if(record?.fingerprint!==fingerprint&&record)throw fail(409,'Identity reused with different content');
       if(record?.accepted)return {code:200,data:{state:'accepted',providerId:record.providerId,duplicate:true}};
-      if(!record){record={fingerprint,createdAt:body.createdAt};if(!await s.put(key,record,true)){record=await s.get(key);if(record?.fingerprint!==fingerprint)throw fail(409,'Identity conflict');if(record?.accepted)return {code:200,data:{state:'accepted',providerId:record.providerId,duplicate:true}};}}
+      if(!record){record={fingerprint,createdAt:body.createdAt,provider};if(!await s.put(key,record,true)){record=await s.get(key);if(record?.fingerprint!==fingerprint)throw fail(409,'Identity conflict');if(record?.accepted)return {code:200,data:{state:'accepted',providerId:record.providerId,duplicate:true}};}}
+      if((record.provider||'resend')!==provider)throw fail(409,'Mail provider changed; manual review required');
+      // Keep provider choice durable: a configuration change must not replay an
+      // uncertain delivery through a different provider. Legacy records are Resend.
+      if(provider==='gmail') {
+        const raw=gmailRaw({from:env.REPORT_FROM,to:body.to,kind:body.kind,text:body.text,createdAt:body.createdAt,messageId:digest(root)});
+        const attemptKey=root+'/gmail-attempt.json';
+        if(await s.get(attemptKey))throw fail(409,'Gmail attempt already recorded; manual review required');
+        // Token failures are safe to retry: no send has started yet.
+        const access=await gmail.accessToken();
+        if(!await s.put(attemptKey,{createdAt:body.createdAt,fingerprint,state:'attempted'},true))throw fail(409,'Gmail attempt already recorded; manual review required');
+        const providerId=await gmail.send(raw,access);
+        await s.put(key,{...record,accepted:true,providerId});
+        return {code:200,data:{state:'accepted',providerId}};
+      }
       const r=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':digest(root)},body:JSON.stringify({from:env.REPORT_FROM,to:body.to,subject:`NovaRehab — ${body.kind}`,text:body.text})});
       if(!r.ok)throw fail(502,'Mail provider did not accept report');
       const result=await r.json();if(typeof result.id!=='string')throw fail(502,'Invalid mail receipt');
