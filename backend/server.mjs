@@ -2,6 +2,7 @@ import http from 'node:http';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {createDelivery} from './delivery.mjs';
+import {publicPages} from './public-pages.mjs';
 
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -19,6 +20,12 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store'); res.setHeader('Content-Type','application/json');
     const send=(code,data)=>{res.writeHead(code);res.end(JSON.stringify(data));};
+    if(req.method==='GET' && publicPages.has(req.url)) {
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.writeHead(200);return res.end(publicPages.get(req.url));
+    }
     try{
       reap();
       const token=(req.headers.authorization||'').replace(/^Bearer /,'');

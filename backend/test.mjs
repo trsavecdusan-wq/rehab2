@@ -8,6 +8,20 @@ import './cleanup.test.mjs';
 import './gmail.test.mjs';
 import './mail-ledger.test.mjs';
 const token='a'.repeat(64), other='b'.repeat(64), hash=x=>createHash('sha256').update(x).digest('hex');
+test('public OAuth pages expose only static information; APIs remain authenticated',async()=>{
+ const server=createBackend({deviceHashes:[],apiKey:''});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base=`http://127.0.0.1:${server.address().port}`;
+ try{
+  for(const path of ['/','/privacy','/terms']){
+   const r=await fetch(base+path);assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/text\/html/);
+   assert.match(await r.text(),/NovaRehab/);assert.match(r.headers.get('content-security-policy'),/default-src 'none'/);
+  }
+  for(const path of ['/v1/delivery/status','/v1/delivery/report','/v1/health','/privacy/../v1/sessions']){
+   for(const method of ['GET','POST'])assert.equal((await fetch(base+path,{method})).status,401);
+  }
+  assert.equal((await fetch(base+'/privacy',{method:'POST'})).status,401);
+ }finally{await new Promise(r=>server.close(r));}
+});
 test('authenticated session contract, consent, privacy, limits, failure and deletion',async()=>{
  let requests=[];let failure=false;let time=100000;
  const server=createBackend({deviceHashes:[hash(token),hash(other)],apiKey:'TEST-ONLY',now:()=>time,
