@@ -1,233 +1,208 @@
-NovaRehab 1.2.852 / 11040 — pregled popravkov in omejitev
-Stanje: kandidat v preverjanju; objava še ni potrjena.
+NovaRehab 1.2.852 / 11040 — preverjanja pred objavo
+Stanje: podpisana gradnja, končno fizično poslušanje in vseh 21 scenarijev emulatorja uspešni.
 Osnova: v1.2.850 / 11038, 8f88f20cea8046475c3fd9fe69e842467c8fe8b4.
-Veja: codex/v1.2.852-speech-power-kiosk. Main, stare oznake in izdaje se ne spreminjajo.
+Veja: codex/v1.2.852-speech-power-kiosk. Produkcijska koda: 5a6eb4e (dodatna rezerva vrhov po 1b00daa).
+Main, prejšnje oznake in izdaje ostanejo nespremenjeni.
 
 GOVOR IN RADIO
-Fizična naprava: Samsung Galaxy Tab Active3 SM-T575, Android 13 / One UI 5.1.1.
-V različici 850 je bil govor normaliziran na fiksni aktivni RMS -16 dBFS,
-radio pa je v kratkem digitalnem zajemu igral večinoma pri -11 do -12 dBFS.
-Dnevnik potrdi radijsko stišanje na 0,1 in vrnitev na 1,0. Faktor stišanja se
-ne uporablja na MediaPlayerju govora. Posnetek radijske postaje že vsebuje
-vrhove polne skale; njegovih vzorcev ali normalne glasnosti ne spreminjamo.
+V 850 je bil govor normaliziran na fiksni aktivni RMS -16 dBFS. Na fizičnem
+SM-T575 je radio v kratkem digitalnem zajemu igral večinoma pri -11 do -12 dBFS.
+Dnevnik potrdi radijsko stišanje na 0,1 in vrnitev na 1,0; faktor stišanja se
+ne uporablja na MediaPlayerju govora. Radio že vsebuje vrhove polne skale.
+Njegovega normalnega nivoja, vzorcev ali skupnega sistemskega drsnika ne znižujemo.
 
-Merilnik PCM pred radijskim drsnikom/focusom hrani samo energije 20-ms blokov,
-ne posnetkov. Govor uporabi referenco zadnjih šestih sekund aktivnega radia,
-omejeno na -16 do -10 dBFS. Po uporabnikovem zavrnjenem poslušalskem preizkusu
-enake ravni in nato dodatnih +4 dB (marin je bil še pretih) končna pot najprej
-uporabi linearni 120 Hz high-pass in +6 dB shelf pri 1,2 kHz. Govorni cilj je
-radijska referenca +6 dB, omejeno na -10 do -6 dBFS, pred omejevalnikom vrhov. Začetna radijska referenca
--12 dBFS izhaja iz zgornje
-meritve te tablice. Premor, ustavitev ali začetek druge postaje zadnjo veljavno
-referenco ohrani do novih meritev. Referenca je med posamezno izjavo nespremenjena.
-Za filtriran signal ostanejo največ +18 dB ojačenja, povezana stereo kanala
-in 5-ms lookahead. Končni release je 20 ms, vzorčna meja pa -1,5 dBFS. To ni certifikat zaznane glasnosti,
-true-peak meritev ali jamstvo odsotnosti vsake slišne kompresije.
-MP3, osebni/shranjeni posnetki in sintetizirani TTS uporabljajo isto pripravo.
-Izvorni zvok in hitrost predvajanja ostaneta nespremenjena. Začasni WAV ima
-ključ iz SHA256 izvora, različice postopka in izbrane reference; stari izvirniki
-in generirani predpomnilnik se ne brišejo. Ostaja en skupni uporabniški drsnik.
+Samo izenačitev aktivnega RMS in nato dodatnih +4 dB pred limiterjem nista
+zadostovali: uporabnik je oba kandidata označil za pretiha. Limiter je večino
+povečanja omejil. Isti govor med radiem in brez njega ni pokazal dodatnega
+stišanja (korelacijski faktor 1,069 oziroma +0,58 dB, korelacija 0,851;
+cilj se je razlikoval za 1 dB). Isti PCM s CONTENT_TYPE_SPEECH in MUSIC je bil
+po uporabnikovem poslušanju enako glasen. Atributov predvajalnika ne spreminjamo.
 
-Prvi fizični preizkus 852 je odkril prazni medpomnilnik Media3, ki je ustavil
-radio. Dodan je zgodnji izhod za prazen vhod in test z dejanskim BaseAudioProcessor
-iz Media3 1.4.1: prazen vhod pred/med/po predvajanju, reset/EOS in 40 bajtno
-enakih stereo blokov. Popravljena gradnja je nato na fizični tablici predvajala
-radio brez te napake: začetek 02:03:09, govor 02:03:20, duck 0,1 in po koncu
-restore 1,0. Izmerjena radijska referenca tega preizkusa je bila -13 dBFS.
+Končna pot za shranjeni, osebni, novo generirani in sintetizirani lokalni TTS:
+- linearni 120 Hz high-pass in +6 dB shelf pri 1,2 kHz;
+- cilj glede na zadnjih šest sekund aktivnega radia: referenca +6 dB,
+  omejeno na -10 do -6 dBFS; začetna radijska referenca -12 dBFS;
+- največ +18 dB gaina za filtrirani signal, stereo kanala povezana;
+- 5-ms lookahead, 20-ms release, vzorčna meja -3 dBFS in robna ublažitev.
+To ni certifikat zaznane glasnosti ali true-peak meritev. Vzorčna omejitev sama
+ne dokazuje odsotnosti akustičnega popačenja; zato je bil opravljen še posluh.
+Radio se samo meri, brez shranjevanja PCM; cilj ostane med izjavo nespremenjen.
+Izvirniki in hitrost ostanejo nedotaknjeni. Zasebni WAV je izpeljani predpomnilnik
+s ključem iz SHA256 izvora, različice postopka in cilja. Obstoječa omejitev 64 MB
+velja le za izpeljane datoteke, ne za izvirne/generirane govorne posnetke.
+Pri digitalnem zajemu ukrajinske fraze v 1b00daa je en stereo okvir dosegel
+polno skalo po Androidovi pretvorbi, čeprav je bil vir omejen na -1,5 dBFS.
+Zato ima 5a6eb4e dodatnih 1,5 dB rezerve za rekonstrukcijo. Ciljni RMS,
+frekvenčna obdelava, hitrost, drsnik in radio ostanejo enaki; izpeljani
+predpomnilnik ima nov ključ. Ponovni fizični zajem 5a6eb4e: SL Boli me/Sama bom največ -1,40 dBFS,
+UK У мене болить/Я зроблю сама največ -1,23 dBFS; obakrat 0 vzorcev na polni
+skali. Vse štiri fraze brez povezave, brez napak ali novega generiranja.
+To so digitalni zajemi teh fraz, ne zagotovilo za vse možne posnetke.
+Biquad formule: https://www.w3.org/TR/audio-eq-cookbook/
 
-Hitrost: sinteza uporablja normalizedSpeed; MediaPlayer je ne spreminja drugič.
-Ključ generiranega predpomnilnika že upošteva besedilo, jezik, glas, hitrost,
-model, ponudnika/naslov, format in navodila. Stara rezerva z neznanimi parametri
-je označena kot nepreverjena, ne kot skladna. Veljaven lokalni posnetek se zdaj
-predvaja brez predhodnega čakanja na omrežno izdelavo. Osebnih posnetkov ni
-samodejne zamenjave. Ciljni predogled, potrditev in povrnitev iz 850 ostanejo.
+Prvi preizkus kandidata je našel prazen Media3 buffer, ki je ustavil radio.
+Popravljeno: zgodnji izhod za prazen vhod. Test uporablja dejanski Media3 1.4.1
+BaseAudioProcessor: prazen vhod pred/med/po predvajanju, EOS/reset in 40 bajtno
+nespremenjenih stereo blokov. Popravljeni radio je nato deloval fizično in v CI.
 
-Za paciente in vprašanja velja glas iz profila (pred spremembo coral oziroma
-onyx), ne nujno globalni privzeti voiceId=marin. Po uporabnikovi neposredni
-primerjavi je bil prek obeh obstoječih dialogov na tablici izbran marin. Dodana je izrecna
-primerjava trenutnega in izbranega glasu na istem besedilu, jeziku, modelu in
-hitrosti. Dva začasna posnetka ne spremenita aktivnega glasu ali predpomnilnika.
-Popravljene so poškodovane slovenske črke v rezervnem besedilu govorne poti.
-Nepreverjenih fonetičnih zapisov nismo dodajali.
+GLAS, HITROST IN VARNA PRIPRAVA
+Na napravi sta bila dejansko izbrana profilna glasova coral in onyx, čeprav je
+bila globalna privzeta nastavitev marin. Nastavitve profila imajo prednost.
+Uporabnik je pri isti frazi/modelu/hitrosti 0,88 primerjal in izbral marin za
+»Boli me.« in »Kaj te boli?«. Marin je nato izbran prek obeh obstoječih dialogov
+profila. Primerjalni začasni posnetki sami ne spreminjajo aktivnih posnetkov.
 
-DEJANSKI GOVOR, MERITVE IN POSLUŠANJE
-Zajem scrcpy uporablja digitalni izhod, ne mikrofona. Zvočne datoteke in
-osebni zasloni ostanejo v lokalni ignorirani mapi build/private-852-device.
-To ni meritev zvočnika v prostoru. Sluhovne potrditve naglasov ni dovoljeno
-izpeljati iz RMS, dolžine datoteke, dnevnika ali uspešne gradnje.
-V 850 dejansko sproženo: »Boli me.«, »Kaj te boli?«, datum s časom/vremenom,
-»Що в тебе болить?« in »У мене болить.«. Zadnja ukrajinska fraza je v dnevniku,
-vendar je bila zunaj časovnega okna skupnega digitalnega zajema vprašanj.
-Strojno zajeti posnetki niso označeni kot osebno poslušani ali naglasno potrjeni.
-V prvem 852 je isti Boli me narasel z -16,00 na -13,14 dBFS aktivnega RMS;
-vrh s -4,52 na -1,63 dBFS. Ta razlika ni sprememba sistemskega drsnika.
-Zaznana glasnost, naravnost in naglasi kratkih/dolgih SL/UK fraz zahtevajo oceno
-poslušalca. Celotnega kataloga ni mogoče označiti kot naglasno preverjenega.
+Generiranje uporablja en normalizedSpeed; MediaPlayer hitrosti ne spreminja
+ponovno. Ključ že vključuje besedilo, jezik, glas, hitrost, model, ponudnika/
+naslov, format in navodila. Stara rezerva z neznanimi parametri ostane izrecno
+nepreverjena; razlike starih posnetkov niso razglašene za odpravljene brez posluha.
+Po spremembi glasu ostane prejšnji glas po profilu/vlogi kot offline rezerva.
+To je bilo fizično potrjeno pri »Sama bom.« pred pripravo novega posnetka.
+Veljaven shranjeni posnetek se začne brez čakanja na omrežno izdelavo.
+Ciljni osnutek, predogled, potrditev in povrnitev iz 850 ostanejo; osebnih
+posnetkov ni samodejne zamenjave ali množičnega brisanja.
+
+Popravljena je priprava prve strani: prej je še uporabljala seznam 824 in
+izpustila nove ikone V4. Zdaj uporabi dejanskih 25 ikon V4, navigate_only,
+speak_label in dogovorjeni Ne razumem. Na tablici pripravljenih 20/20 SL in
+16/16 UK fraz. To ni priprava vseh podikon ali potrditev celotnega kataloga.
+Popravljene so poškodovane slovenske črke v rezervnem besedilu govorne poti;
+nepreverjenih fonetičnih zapisov nismo dodajali.
 
 DATUM
-850 je pred govorom čakal na vreme (do 4,5 s), nato na izdelavo novega zvoka.
-Datum/ura se spreminjata, zato star minutni ključ ne velja za nov trenutek.
-852 pripravi aktualno besedilo takoj; uporabi le sveže vreme istega dne, jezika,
-časovnega pasu in vira. Vreme se osvežuje v ozadju. Datum ne čaka na AI ali
-poročanje. Če obstaja ustrezen lokalni TTS, ga uporabi pred spletnim generiranjem.
-Dejanski Samsung TTS na preverjeni tablici vrne LANG_MISSING_DATA (-2) za SL
-in UK. Nov datum brez povezave zato zahteva nameščen ustrezen lokalni glas;
-starih datumov ne predstavljamo kot svežih. Že shranjene fraze ostanejo offline.
+Odstranjeno je čakanje na spletno vreme (prej do 4,5 s). Besedilo datuma/ure
+nastane sveže ob dotiku. Vreme se osvežuje v ozadju; uporabi se le svež zapis
+istega dne, jezika, časovnega pasu in vira. Datum ne čaka na AI ali poročanje.
+Lokalni uporaben TTS ima prednost pred spletnim generiranjem. Samsungov TTS
+na tej napravi vrne LANG_MISSING_DATA (-2) za SL in UK. Zato nov datum brez
+povezave zahteva ustrezen nameščen lokalni glas. Starega datuma ne uporabimo
+kot aktualnega. Nameščanje glasov ni bilo izvedeno.
 
-Posamični meritvi iz dnevnikov iste fizične tablice:
-850 datum: zahteva za govor -> MediaPlayer.start približno 3,50 s;
-od tega omrežna izdelava 2,88 s, priprava zvoka 0,57 s.
-Prvi 852 datum: približno 2,87 s; izdelava 1,96 s, priprava 0,84 s.
-Različni besedili/omrežni odzivi pomenijo, da razlike ne smemo v celoti pripisati
-kodi. Nov dnevnik loči obdelavo dogodka, pripravo besedila, cache lookup,
-pripravo zvoka, start in prvi opaženi napredek MediaPlayerja. Nobena od teh
-točk sama po sebi ni akustični začetek zvoka. Ponovni dotik prekliče stari govor.
+Meritve zahteva -> MediaPlayer.start na isti fizični tablici:
+- 850 datum: 3,50 s (omrežna izdelava 2,88 s, priprava zvoka 0,57 s);
+- prvi 852: 2,87 s (izdelava 1,96 s, priprava 0,84 s);
+- poslušalsko potrjeni 1b00daa, sveži datum z marin: 3,77 s;
+- 1b00daa shranjeni Boli me: 273 ms, Sama bom: 355 ms;
+- 5a6eb4e offline Boli me: 310 ms, Sama bom: 311 ms (nova priprava WAV);
+- ponovljena 5a6eb4e izbira med radiem, že pripravljen WAV: 99 ms / 53 ms;
+- 5a6eb4e sveži datum: 3,33 s. Vsaka izbira en začetek in en zaključek,
+  radio po vsaki izjavi obnovljen z 0,1 na 1,0.
+To niso akustične meritve. Različni odzivi storitve/besedila pomenijo, da ni
+utemeljene trditve o stalnem odstotku pohitritve: odpravljeno je blokiranje z
+vremenom, latenca nove spletne sinteze pa ostaja. Dnevnik loči dogodek, besedilo,
+generiranje, pripravo, start in prvi opaženi napredek predvajalnika.
 
-NAPAJANJE, DOMAČI ZASLON IN KIOSK
-Napaka 850: ACTION_POWER_CONNECTED se je bral kot BATTERY_CHANGED z manjkajočim
+NAPAJANJE, HOME IN DOVOLJENE APLIKACIJE
+850 je ACTION_POWER_CONNECTED bral kot BATTERY_CHANGED z manjkajočim
 EXTRA_PLUGGED; sprejemnik aktivnosti se je odstranil ob onPause, rok pa je bil
-samo v pomnilniku. Aplikacija je »spanje« izvajala kot zatemnitev, brez lockNow.
-852 loči dogodke, opazuje napajanje na ravni procesa in hrani začetek odklopa
-z elapsedRealtime, wall clock in boot count. Rok se ob običajnem ponovnem
-zagonu procesa ne začne znova. Ponovni priklop in skrbniški odlog ga prekličeta.
-Med odštevanjem v komunikatorju se zaslon ne izklopi pred nastavljenim rokom.
-Obstoječe trajanje, opozorilo, odlog in kritična baterija ostanejo.
+samo v pomnilniku. 852 loči dogodke in spremlja napajanje na ravni procesa.
+Shrani začetek odklopa (elapsedRealtime, wall clock, boot count). Ponovni zagon
+procesa roka ne začne znova. Priklop in skrbniški odlog ga prekličeta.
+Obstoječi časi, opozorilo, odlog in kritična baterija ostanejo. Ni stalnega
+wakelocka; ob vrnitvi napajanja se uporabi kratka omejena zahteva za prebujanje.
+Točen lockNow v POWER_SLEEP zahteva izrecno pravico Device Admin force-lock;
+brez nje ostane zatemnitev in izklop prek Androida. BATTERY_SAVER ne postane
+prisilni zaklep. Varnega PIN-a/gesla/vzorca ne obidemo.
 
-Za zaklep ob točnem roku je potrebna izrecno omogočena pravica Device Admin
-force-lock; v nastavitvah je ločen sistemski poziv. Brez nje ostane zatemnitev
-in sistemski čas izklopa zaslona. Ob vrnitvi napajanja je wake lock omejen na
-tri sekunde, ne trajen. Varen sistemski zaklep/PIN se ne obide. Vračanje iz
-ozadja in samodejni zagon zahtevata pravilno nastavljen HOME/upravljanje in
-sta podvržena omejitvam Androida/OEM. Force-stop ni enak spanju; Android lahko
-prejemanje dogodkov ustavljenemu paketu zadrži do uporabnikovega ponovnega zagona.
+Main je lahko domača aplikacija. SingleTask in sistemski BACK preprečita
+izgubo glavne mreže; HOME se vrne tudi iz skrbniškega podzaslona. Ob zagonu ali
+priklopu se lahko odstrani samo nezavarovan keyguard. Aplikacije so na ločeni
+strani; prva mreža 25 ikon ostane. Seznam uporablja dejansko nameščene programe
+z imeni/ikonami; izbor sam po sebi ni sistemska omejitev.
+Pravi kiosk uporablja Device Owner, allowlist in LockTask na Androidu 9+;
+Android 11+ dodatno blokira zagon nedovoljene aktivnosti znotraj dovoljene
+naloge. Izhod je prek obstoječega skrbniškega PIN-a; lastništvo naprave ostane.
+Ob ozadju se zajem sprosti; dodatno se preverja AudioManager.MODE_NORMAL.
+Dejanski Viber/Messenger klici, povezave in sesutje niso fizično potrjeni.
 
-NovaRehab se lahko izbere kot HOME. Ločena stran APLIKACIJE / ПРОГРАМИ ohrani
-25 komunikacijskih mest; skrbnik za obstoječim PIN-om izbira dejansko nameščene
-aplikacije z ikonami. Sam seznam in izbira HOME ne pomenita sistemskega kioska.
-Polni način potrebuje NovaRehab kot Device Owner in Android 9+; na Android 11+
-se blokirajo tudi nedovoljene aktivnosti, zagnane v istem zaklenjenem tasku.
-Omogočena sta HOME in sistemsko izklapljanje, ne Nedavne ali obvestila. Skrbniški
-izhod prek PIN-a odstrani lock-task pravila; lastništvo naprave ostane za vzdrževanje.
-Za OTA/nameščanje ali sistemsko vzdrževanje je treba najprej izstopiti iz kioska.
-Vsebina spletnega pogleda znotraj dovoljene aplikacije ni ločena Android aplikacija;
-filtriranje take vsebine zahteva pravila dovoljene aplikacije oziroma upravljanja.
-NovaRehab ob ozadju sprosti zajem in dodatno preverja AudioManager.MODE_NORMAL,
-da ne nadaljuje zajema med telefonskim/VoIP klicem. Dejanski Viber/Messenger klic
-in dovoljenja zunanjih aplikacij niso potrjeni samo s sintetičnim emulatorjem.
+FIZIČNA TABLICA — DEJANSKO PREVERJENO
+Samsung Galaxy Tab Active3 SM-T575, Android 13 / One UI 5.1.1.
+- Podpisana nadgradnja 850 brez odstranitve: 1052 dostopnih zunanjih datotek
+  nespremenjenih takoj po namestitvi. Osebne slike ostanejo vidne. Zasebni app
+  storage ni dostopen prek run-as; ni roota ali obhoda, zato popoln fizični
+  hash/UUID test ni opravljen. Celoten sintetični inventar preverja emulator.
+- Radio med govorom 0,1, po zaključku 1,0. Normalni radio in drsnik nespremenjena.
+- Poslušano po uporabniku: primerjavi Boli me/Kaj te boli (marin izbran), dva
+  zavrnjena nivojska kandidata, sprejet prototip obdelave, nato končni APK:
+  radio, Boli me, Sama bom in daljši datum. Odgovor na glasnost, čistost in
+  podobno hitrost: »Da, zdaj je ustrezno«. Po dodatni rezervi vrhov ponovljen
+  isti niz v končnem 5a6eb4e; uporabnik znova potrdil »Da, ustrezno je«.
+  To ni potrditev vseh SL/UK naglasov.
+- Offline po pripravi V4: Active default network none; У мене болить,
+  Я зроблю сама, Boli me, Sama bom: 4 začetki/4 zaključki, 0 napak, 0 generiranj,
+  0 rezerv prejšnjega glasu. Oba povratka NE iz BOLI ME tiha. Podatki obnovljeni.
+- Začasno dovoljen Samsung Kalkulator: zagon in vrnitev uspela; prvotni prazen
+  seznam dovoljenih aplikacij obnovljen. HOME iz skrbniškega zaslona in BACK
+  na glavni mreži uspela. NovaRehab ostane izbran kot domača aplikacija.
+- Prvi USB preizkus: NovaRehab se je odprl, Samsung Dnevna tabla ga je nato
+  prekrila z uro. Izključeno in preverjeno njeno stikalo »Samodejni zagon ob
+  priključitvi na polnilnik USB«. Ponovljeni odklop/priklop po ugasnjenem
+  zaslonu je sam pokazal mrežo; uporabnik potrdil »deluje«.
+- Ponovni zagon s popravkom HOME/keyguard je brez mojega wake/unlock ukaza
+  prikazal MainActivity in Awake; uporabnik potrdil samodejni prikaz mreže.
+- Po zadnjem preizkusu: podatkovna povezava obnovljena, Wi-Fi ostaja izključen,
+  sistemski screen_off_timeout obnovljen na prvotnih 30000 ms, radio ustavljen,
+  spremljanje ustavljeno prek obstoječega gumba; HOME vrne slovensko mrežo.
+- Device Owner in force-lock nista vključena fizično. Natančen čas do lockNow,
+  upravljani kiosk, varen zaklep in popolna izpraznitev so fizično nepreverjeni.
 
-NAČRT ZA FIZIČNO TABLICO — BREZ PONASTAVITVE
-Tablica ni Device Owner upravljana in je že uporabniško nastavljena.
-V tej nalogi se ne izvaja dpm set-device-owner, root, odstranitev aplikacije,
-ponastavitev ali sprememba zagonskega okolja na fizični napravi.
-1. Obstoječi PIN -> napredni način -> PREIZKUS, NOVA MREŽA IN GOVOR ->
-   DOMAČA APLIKACIJA / DOVOLJENE APLIKACIJE / KIOSK.
-2. Shraniti izbrane aplikacije; po potrebi izbrati NovaRehab kot domačo aplikacijo.
-   To je reverzibilen zaganjalnik, brez obljube omejitve sistemskih nastavitev.
-3. Ločeno odobriti sistemsko pravico zaklepanja, če je potreben točen rok spanja.
-4. Za pravi kiosk naj upravljavec preveri obstoječi EMM/Knox in možnost vključitve
-   brez brisanja. Lastnik drugega DPC ni samodejno NovaRehab; njegovo politiko mora
-   nastaviti ta upravljavec. Če je potreben factory reset: najprej popolna preverjena
-   kopija zasebnih podatkov in govora, UUID/vezav/ključev, inventar aplikacij ter
-   preskus obnove na ločeni napravi; šele nato konkreten načrt za odobritev.
-   Lokalna kopija zunanjih datotek sama NI popolna kopija zasebnega app storage.
+GRADNJE IN AVTOMATIZIRANA PREVERJANJA
+Podpisana koda 5a6eb4e: https://github.com/trsavecdusan-wq/rehab2/actions/runs/47598468555
+SHA256 testnega APK: f117864c033c8c2422ae23fecb3e56f8cc6b401bdeed8d7eaca066b1d3b3b11c
+Certifikat SHA256: b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b
+Certifikat je enak 850. Produkcijski signing/OTA/rollback workflow ni spremenjen.
+Uspešno lokalno: debug/Kotlin build, 83 preverjanj predpomnilnika, normalizacije, stišanja in frekvenčne obdelave, 34 TTS lifecycle, 23 statusnih/generacijskih callback preverjanj,
+17 trajnih govornih osnutkov in test z dejanskim Media3 bufferjem.
+Android storitve v JVM testih so delno nadomeščene: to ni dokaz izgovorjave.
 
-POPOLNOMA IZKLOPLJENA TABLICA
-Običajen APK ne zažene izklopljene naprave. Samsung dokumentira auto-power-on
-prek Knox Configure / Knox Service Plugin in SystemManager.setForceAutoStartUpState.
-Podpora konkretne kombinacije SM-T575/firmware, upravljavski način in licenca
-morajo biti potrjeni pri Samsung/Knox upravljavcu. Politike power-off ob odklopu
-ne vključujemo; zahtevano je spanje, ne izklop. Popolne izpraznitve ne simuliramo
-kot osnovni test. Po zagonu ostane ločena zahteva HOME in po potrebi prvo odklepanje.
-Viri:
+Celoten emulator pred zadnjo govorno obdelavo je uspel:
+https://github.com/trsavecdusan-wq/rehab2/actions/runs/47595271644
+Testni commit 570d95e, kandidat 7d98958. Vseh 21 scenarijev: signed 850 upgrade,
+celoten inventar dveh sintetičnih profilov/UUID/slik/nastavitev, trije prejemniki
+in testna HTTPS konfiguracija, 25 ikon SL/UK, točni podmeniji in tiha vrnitev,
+en govor na dotik, PIN pot, ustavitev zajema in omejen H264/WAV, realni Media3
+PCM, owner/LockTask/blokada nastavitev/HOME/BACK/RECENTS, reboot brez ročnega
+odklepanja, skrbniški izhod, dejanski ponovni zagon procesa in ohranjen rok,
+preklic ob priklopu, dejanski 2-minutni rok (1 minuta + 1 minuta opozorila)
+med odprto dovoljeno aplikacijo, lockNow ter wake in HOME ob vrnitvi napajanja.
+Zaščitenega owner procesa Android ne ustavi s force-stop; test preveri menjavo
+PID in uporablja ustavitev samo v disposable rootanem emulatorju z varovalom
+ro.kernel.qemu. Na fizični tablici tega ni izvajal.
+Ponovitev na 1b00daa: https://github.com/trsavecdusan-wq/rehab2/actions/runs/47596661997 — uspešno, vseh 21 scenarijev.
+Ponovitev na 5a6eb4e: https://github.com/trsavecdusan-wq/rehab2/actions/runs/47598468550 — uspešno, vseh 21 scenarijev.
+
+KONKRETNA UPORABA DOMAČEGA ZASLONA IN KIOSKA
+1. APLIKACIJE -> SKRBNIK -> obstoječi skrbniški PIN.
+2. Označite dejansko nameščene programe in SHRANI DOVOLJENE APLIKACIJE.
+   Na ločeni strani se pokažejo njihova imena in ikone; 25 ikon ostane.
+3. IZBERI NOVAREHAB KOT DOMAČO APLIKACIJO -> sistemsko izberite NovaRehab.
+   Na preverjeni tablici je to že nastavljeno. To samo po sebi ni kiosk.
+4. OMOGOČI PRAVICO ZA SPANJE / ZAKLEP ZASLONA je ločen sistemski poziv
+   samo za force-lock; fizično ni bil potrjen in ga nismo vključili.
+5. VKLJUČI UPRAVLJANI KIOSK uporabite samo na že pravilno pripravljeni
+   Device Owner napravi. Na sedanji tablici ni nastavljen; aplikacija zavrne
+   vklop brez pravic. SKRBNIŠKI IZHOD IZ KIOSKA je za obstoječim PIN-om.
+   Pred pripravo take naprave najprej preverjen celovit backup in obnova
+   na ločeni napravi; brez samodejne ponastavitve uporabnikove tablice.
+
+OMEJITVE IN NASLEDNJI KORAKI
+Za točen zaklep je v nastavitvah ločen sistemski poziv za samo force-lock.
+Pravi kiosk zahteva primerno upravljanje naprave. Na že nastavljeni tablici
+ne izvajamo Device Owner priprave, factory reset, root ali sprememb zagona.
+Če upravljanje zahteva brisanje: najprej popolna preverjena kopija zasebnih
+podatkov/UUID/vezav/ključev in posnetkov, preskus obnove na ločeni napravi ter
+konkreten načrt za odobritev. Zunanja kopija sama ni popoln backup app storage.
+Običajen APK ne zažene popolnoma izklopljene tablice. Samsung dokumentira
+Knox auto-power-on; podpora konkretnega firmware, upravljanje in licenca
+morajo biti potrjeni posebej. Politike power-off ob odklopu ne vključujemo.
+Force-stop uporabnika, sistemske omejitve ozadja, varen zaklep po bootu in
+popolnoma izklopljena naprava niso isti primer kot ugasnjen zaslon.
+Viri za sistemske omejitve:
 https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
 https://developer.android.com/reference/android/app/admin/DevicePolicyManager
-https://docs.samsungknox.com/admin/knox-configure/how-to-guides/profiles/configure-profile-settings/device-settings/
 https://docs.samsungknox.com/admin/knox-manage/kbas/kba-474-automatically-start-a-device-with-knox-service-plugin/
 
-PREVERJANJA IN ODPRTO
-Uspešno: lokalna debug gradnja; 83 preverjanj cache/normalizacije/ducking;
-34 TTS lifecycle; 23 determinističnih statusnih/generacijskih callback preverjanj;
-17 trajnih govornih osnutkov; novi Media3 buffer test. Android storitve so v
-teh JVM testih delno nadomeščene, zato rezultati niso zvočna ali fizična potrditev.
-Podpis kandidata: b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b,
-enak 850. Nadgradnja fizične tablice brez odstranitve uspela; 1052 dostopnih
-zunanjih datotek nespremenjenih takoj po namestitvi. Zasebni app storage je
-nedostopen prek run-as; ni roota ali obhoda. Njegova popolna hash-verifikacija na
-fizični napravi zato ni opravljena; sintetični emulator jo preverja ločeno.
-Končni popravljeni podpisani kandidat, emulator in OTA objava: še v preverjanju.
-Fizični priklop/odklop, reboot, varen zaklep in pravi kiosk: še nepotrjeno.
-Uporabnik je na fizični tablici v neposredni primerjavi potrdil marin kot boljši
-glas za »Boli me.« (proti coral) in »Kaj te boli?« (proti onyx; primerjava ponovljena
-na njegovo zahtevo). Oba sta bila novo sintetizirana pri 0,88. To ni potrditev vseh
-fraz ali ukrajinskih naglasov. Za menjavo glasu se ohrani prejšnja izbira po vlogi
-in profilu; ob nedostopni novi frazi ostane stara shranjena offline rezerva.
-Poslušalska ocena razmerja radio/govor in enotnosti vseh fraz: odprta.
-Backend/e-pošta/pošiljanje in ostale nepreverjene zahteve iz REVIEW_850.txt ostanejo
-odprte. Ta izdaja jih ne označuje kot zaključene in ne objavlja osebnih dokazil.
-
-DODATNO FIZIČNO PREVERJANJE 6. 12. 2026
-NovaRehab je prek sistemskega izbirnika nastavljen kot domača aplikacija.
-Začasno dovoljen Samsung Kalkulator se je odprl in vrnil v komunikator;
-po preizkusu je prvotni prazen seznam dovoljenih aplikacij obnovljen.
-Device Owner in upravljani kiosk na fizični tablici nista vključena.
-Prvi dejanski odklop/priklop USB po ugasnjenem zaslonu: NovaRehab se je odprl
-ob 02:18:50, Samsung Dnevna tabla pa ga je ob 02:18:51 prekrila. Uporabnik je
-potrdil uro namesto mreže. V sistemski nastavitvi Dnevne table je bil vključen
-Samodejni zagon ob priključitvi na polnilnik USB; to je ločena OEM nastavitev.
-Po neposrednem dotiku stikala je bilo preverjeno checked=false. Naslednji dejanski
-odklop za približno pet sekund in priklop je sam prikazal mrežo NovaRehab;
-uporabnik je potrdil »deluje«, ADB pa Awake in MainActivity v ospredju.
-Prvotni sistemski screen_off_timeout 30000 ms je obnovljen.
-
-Prvi offline preizkus marin: mobilni podatki začasno izključeni, Wi-Fi že prej
-izključen; Android Active default network: none. Boli me in У мене болить
-sta se predvajala do konca. Sama bom je uporabila ohranjeni prejšnji glas
-(offline rezerva potrjena v dnevniku); Я зроблю сама ni imela posnetka.
-Vzrok: priprava prve strani je še uporabljala seznam 824, ne dejanske mreže V4.
-Popravek priprave izbira aktualnih 25 ikon V4 in upošteva navigate_only,
-speak_label ter dogovorjeni Ne razumem. Stari posnetki ostanejo.
-Mobilni podatki so po preizkusu obnovljeni, prikaz vrnjen na slovenščino.
-
-Preizkus ponovnega zagona na SM-T575: po optimizaciji Androida se je zagnal
-MainActivity, zaslon pa je ostal na nezavarovanem keyguardu in nato ugasnil.
-Dodana je zgodnja priprava okna HOME in zahteva za odstranitev samo nezavarovanega
-keyguarda. Varnega PIN-a/gesla/vzorca ne obide. V emulatorju je odstranjeno
-ročno testno odklepanje, da se preverja dejanski samodejni prikaz.
-Sistemski BACK na HOME ne zapre komunikatorja; singleTask za HOME zagotovi
-vrnitev tudi iz skrbniških podzaslonov. Domov iz skrbniškega zaslona in Nazaj na glavni mreži sta nato fizično uspela.
-
-Ponovni fizični reboot s popravkom HOME/keyguard (3e234cc): po zagonu brez
-mojega ukaza wake/unlock ADB pokaže Awake in MainActivity; uporabnik je potrdil,
-da se je mreža sama pokazala. Ta preskus je na nezavarovanem zaslonu Samsung.
-Prvi posluh marin proti radiu: uporabnik je izrecno ocenil »Govor je še vedno
-pretih«. Meritve same zato niso označene kot sprejem. Izolirani marin v tej
-konfiguraciji: aktivni RMS -12,09 dBFS, sample peak -0,87 dBFS v digitalnem
-sistemskem zajemu (po resamplingu). Naslednji kandidat 7d98958 doda +4 dB
-govornemu cilju pred limiterjem; njegov nov cache ključ ne spremeni izvirnikov.
-
-KONČNA OBDELAVA GOVORA
-Uporabnik je tudi +4 dB kandidat označil za pretih. Zajem istega glasu med
-radiem in brez njega ne kaže dodatnega stišanja govora: korelacijski faktor
-1,069 (+0,58 dB, korelacija 0,851; cilj se je razlikoval za 1 dB). Primerjava
-istega PCM kot CONTENT_TYPE_SPEECH in MUSIC na tablici je bila po uporabniku
-enako glasna; vsebinskih atributov predvajalnika zato ne spreminjamo.
-Pripravljeni lokalni prototip: 120 Hz high-pass, 1,2 kHz shelf +6 dB,
-20-ms release, meja -1,5 dBFS. Uporabnik je drugi posnetek potrdil kot
-»dovolj slišen in naraven«. To je poslušalski sprejem prototipa, ne še
-celotnega kataloga ali končne APK poti. Končna APK ponovitev sledi.
-Filter temelji na RBJ biquad formulah: https://www.w3.org/TR/audio-eq-cookbook/
-83 JVM preverjanj je uspelo, vključno s frekvenčnim razmerjem, odstranitvijo
-DC, ohranitvijo stereo razmerja in mejo vrhov pri 8/24/48/192 kHz.
-
-EMULATOR — USPEŠNO
-https://github.com/trsavecdusan-wq/rehab2/actions/runs/47595271644
-Testni commit 570d95e, podpisani kandidat 7d98958 (pred končno govorno obdelavo).
-Celoten signed upgrade/UI/kiosk/power scenarij je uspel. Med drugim: blokada
-nedovoljenih nastavitev, HOME/BACK/RECENTS, reboot brez ročnega odklepanja,
-skrbniški izhod, dejanski ponovni zagon procesa Device Owner, ohranjen rok,
-preklic ob priklopu in dejanski dvominutni rok (1 minuta + 1 minuta opozorila)
-med odprto dovoljeno aplikacijo, lockNow, nato wake in prikaz HOME.
-Prejšnji test je napačno uporabljal force-stop nad zaščitenim Device Owner;
-Android ga je zavrnil, zato so bile v pomnilniku stare nastavitve. Popravljeni
-test izrecno preveri menjavo PID in uporablja ustavitev samo v disposable
-rootanem emulatorju z varovalom ro.kernel.qemu. Na tablici tega ni izvajal.
+Vse osebne slike, zajemi zvoka in dnevniki fizične naprave ostanejo v lokalni
+ignorirani mapi; v GitHub dokazilih so samo sintetični podatki. Celoten katalog
+ni poslušalsko potrjen. Backend, e-pošta/pošiljanje in ostale nepreverjene
+zahteve iz REVIEW_850.txt ostanejo odprte in niso razglašene za zaključene.
