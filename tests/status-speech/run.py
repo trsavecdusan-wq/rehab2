@@ -43,24 +43,27 @@ class Coordinator {
  var available=true
  fun getOrGenerateSpeechFile(text:String,languageCode:String,voiceId:String,speed:Double=0.88):File?=if(available) File("fake.wav") else null
 }
-object AacPatientVoiceSettings {fun voice(context:Any, guide:Boolean)="test"}
+object AacPatientVoiceSettings {fun voice(context:Any, guide:Boolean)="test";fun previousVoices(context:Any,guide:Boolean)=emptyList<String>()}
 object AacSpeechApiConfig { fun read(c:Any)=this; fun normalizedSpeed()=0.88 }
 class Cache {
  var cached:File?=null;var legacy:File?=null
- fun getGeneratedSpeechFile(t:String,l:String,v:String,s:Double)=cached
+ val byVoice=mutableMapOf<String,File>()
+ fun getGeneratedSpeechFile(t:String,l:String,v:String,s:Double)=byVoice[v]?:cached
  fun getLegacyGeneratedSpeechFile(t:String,l:String,v:String,s:Double)=legacy
 }
 class Audio {
  val speechCache=Cache();var isTtsReady=false
+ var online=true;fun hasUsableNetwork()=online
  fun configureTtsLanguage(s:String)=isTtsReady
  val context=Any()
  val TAG="test";val mainHandler=Handler();var speechRequestSerial=1
  val speechCoordinator=Coordinator();var plays=0;var fallbacks=0
+ var priorVoices=emptyList<String>();var lastPlayed=""
  fun showSpeechApiConfigIssueIfNeeded(){}
  fun traceAudio(s:String){}
- fun playAudioFileIfAvailable(file:File?):Boolean {if(file!=null){plays++;return true};return false}
+ fun playAudioFileIfAvailable(file:File?):Boolean {if(file!=null){plays++;lastPlayed=file.name;return true};return false}
 '''+constants+'\n'+function(audio,'playGeneratedSpeechOrFallback')+'''
- fun start(status:Boolean){playGeneratedSpeechOrFallback("date","sl",speechRequestSerial,"generated",timeoutMs=if(status) STATUS_SPEECH_GENERATION_TIMEOUT_MS else SPEECH_GENERATION_TIMEOUT_MS){fallbacks++}}
+ fun start(status:Boolean){playGeneratedSpeechOrFallback("date","sl",speechRequestSerial,"generated",timeoutMs=if(status) STATUS_SPEECH_GENERATION_TIMEOUT_MS else SPEECH_GENERATION_TIMEOUT_MS,fallbackVoiceIds=priorVoices){fallbacks++}}
 }
 object StatusOrientationSettings {
  var speakWeather=true;var weatherSourceUrl="test"
@@ -100,6 +103,14 @@ fun main(){
  Clock.reset();Clock.delay=2500;val responsive=Audio();responsive.isTtsReady=true;responsive.start(true);Clock.run();verify(responsive.plays==0&&responsive.fallbacks==1)
  Clock.reset();Clock.delay=31000;val hit=Audio();hit.speechCache.cached=File("cache.wav");hit.start(true);verify(hit.plays==1&&Clock.queue.isEmpty())
  Clock.reset();Clock.delay=31000;val legacy=Audio();legacy.speechCache.legacy=File("old.wav");legacy.start(true);verify(Clock.queue.isEmpty());Clock.run();verify(legacy.plays==1&&legacy.fallbacks==0)
+ Clock.reset();val oldOffline=Audio();oldOffline.online=false;oldOffline.priorVoices=listOf("old");oldOffline.speechCache.byVoice["old"]=File("old-voice.wav")
+ oldOffline.start(false);verify(oldOffline.lastPlayed=="old-voice.wav" && Clock.queue.isEmpty())
+ Clock.reset();Clock.delay=2500;val oldSlow=Audio();oldSlow.priorVoices=listOf("old");oldSlow.speechCache.byVoice["old"]=File("old-voice.wav")
+ oldSlow.start(false);Clock.run();verify(oldSlow.plays==1 && oldSlow.lastPlayed=="old-voice.wav" && oldSlow.fallbacks==0)
+ Clock.reset();val newReady=Audio();newReady.priorVoices=listOf("old");newReady.speechCache.byVoice["old"]=File("old-voice.wav")
+ newReady.start(false);Clock.run();verify(newReady.plays==1 && newReady.lastPlayed=="fake.wav")
+ Clock.reset();val failedNew=Audio();failedNew.priorVoices=listOf("old");failedNew.speechCache.byVoice["old"]=File("old-voice.wav");failedNew.speechCoordinator.available=false
+ failedNew.start(false);Clock.run();verify(failedNew.plays==1 && failedNew.lastPlayed=="old-voice.wav" && failedNew.fallbacks==0)
  println("PASS: $checks deterministic callback checks using actual source bodies; listener/invalidation source checks passed. Android playback NOT tested.")
 }
 '''

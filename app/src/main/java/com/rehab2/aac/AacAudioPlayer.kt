@@ -215,7 +215,8 @@ class AacAudioPlayer(
         }
         traceAudio("STATUS_TIMING noLocalVoice=true; network required on this device")
         playGeneratedSpeechOrFallback(trimmed,languageCode,requestSerial,"AUDIO GENERATED STATUS",
-            voiceId=voice,timeoutMs=STATUS_SPEECH_GENERATION_TIMEOUT_MS) {
+            voiceId=voice,timeoutMs=STATUS_SPEECH_GENERATION_TIMEOUT_MS,
+            fallbackVoiceIds=AacPatientVoiceSettings.previousVoices(context,true)) {
             speakAndroidFallback(trimmed,languageCode)
         }
     }
@@ -244,7 +245,8 @@ class AacAudioPlayer(
             requestSerial = requestSerial,
             generatedLog = "AUDIO GENERATED",
             voiceId = AacPatientVoiceSettings.voice(context, guide),
-            timeoutMs = timeoutMs
+            timeoutMs = timeoutMs,
+            fallbackVoiceIds = AacPatientVoiceSettings.previousVoices(context,guide)
         ) {
             traceAudio("selected path=Android TTS fallback")
             speakAndroidFallback(trimmed, languageCode)
@@ -293,6 +295,7 @@ class AacAudioPlayer(
         generatedLog: String,
         voiceId: String = AacPatientVoiceSettings.voice(context, guide = false),
         timeoutMs: Long = SPEECH_GENERATION_TIMEOUT_MS,
+        fallbackVoiceIds: List<String> = AacPatientVoiceSettings.previousVoices(context,false),
         fallback: () -> Unit
     ) {
         val speed = AacSpeechApiConfig.read(context).normalizedSpeed()
@@ -303,7 +306,19 @@ class AacAudioPlayer(
             traceAudio("legacy fallback: speed/settings unverified; immediate offline playback")
             return
         }
-        val hasFallback = legacy != null || (isTtsReady && configureTtsLanguage(languageCode))
+        val previousVoiceFile=fallbackVoiceIds.asSequence().mapNotNull { oldVoice ->
+            speechCache.getGeneratedSpeechFile(text,languageCode,oldVoice,speed)
+                ?:speechCache.getLegacyGeneratedSpeechFile(text,languageCode,oldVoice,speed)
+        }.firstOrNull()
+        fun savedFallback():Boolean {
+            if(playAudioFileIfAvailable(previousVoiceFile)) {
+                traceAudio("previous voice fallback: retained offline recording; current voice not yet available")
+                return true
+            }
+            return playAudioFileIfAvailable(legacy)
+        }
+        if(previousVoiceFile!=null && !hasUsableNetwork() && savedFallback())return
+        val hasFallback = previousVoiceFile != null || legacy != null || (isTtsReady && configureTtsLanguage(languageCode))
         val responsiveTimeout = if (hasFallback) minOf(timeoutMs, SPEECH_GENERATION_TIMEOUT_MS) else timeoutMs
         showSpeechApiConfigIssueIfNeeded()
         traceAudio("speech generation requested serial=$requestSerial")
@@ -311,7 +326,7 @@ class AacAudioPlayer(
         mainHandler.postDelayed({
             if (requestSerial == speechRequestSerial && handled.compareAndSet(false, true)) {
                 traceAudio("speech generation timeout -> Android TTS fallback")
-                if (!playAudioFileIfAvailable(legacy)) fallback()
+                if (!savedFallback()) fallback()
             }
         }, responsiveTimeout)
         Thread {
@@ -340,10 +355,14 @@ class AacAudioPlayer(
                 }
 
                 traceAudio("generated audio unavailable -> fallback")
-                if (!playAudioFileIfAvailable(legacy)) fallback()
+                if (!savedFallback()) fallback()
             }
         }.start()
     }
+
+    @Suppress("DEPRECATION") private fun hasUsableNetwork():Boolean = runCatching {
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetworkInfo?.isConnected==true
+    }.getOrDefault(true)
 
     private fun showSpeechApiConfigIssueIfNeeded() {
         val configFile = AacSpeechApiConfig.getConfigFile(context)

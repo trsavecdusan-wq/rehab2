@@ -149,6 +149,11 @@ nedostopen prek run-as; ni roota ali obhoda. Njegova popolna hash-verifikacija n
 fizični napravi zato ni opravljena; sintetični emulator jo preverja ločeno.
 Končni popravljeni podpisani kandidat, emulator in OTA objava: še v preverjanju.
 Fizični priklop/odklop, reboot, varen zaklep in pravi kiosk: še nepotrjeno.
-Poslušalska ocena naglasov, razmerja radio/govor in enotnosti vseh fraz: odprta.
+Uporabnik je na fizični tablici v neposredni primerjavi potrdil marin kot boljši
+glas za »Boli me.« (proti coral) in »Kaj te boli?« (proti onyx; primerjava ponovljena
+na njegovo zahtevo). Oba sta bila novo sintetizirana pri 0,88. To ni potrditev vseh
+fraz ali ukrajinskih naglasov. Za menjavo glasu se ohrani prejšnja izbira po vlogi
+in profilu; ob nedostopni novi frazi ostane stara shranjena offline rezerva.
+Poslušalska ocena razmerja radio/govor in enotnosti vseh fraz: odprta.
 Backend/e-pošta/pošiljanje in ostale nepreverjene zahteve iz REVIEW_850.txt ostanejo
 odprte. Ta izdaja jih ne označuje kot zaključene in ne objavlja osebnih dokazil.

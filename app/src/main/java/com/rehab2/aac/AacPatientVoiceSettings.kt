@@ -41,9 +41,19 @@ object AacPatientVoiceSettings {
     }
     fun saveVoice(context: Context, guide: Boolean, voice: String) {
         require(voice in voices)
+        val previous = this.voice(context, guide)
         val id = AacPatientImages.store(context).currentPatientId()
         val key = "$id.${if (guide) "guide" else "patient"}.${if (male(context)) "male" else "female"}"
-        context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE).edit().putString(key, voice).apply()
+        val edit=context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE).edit().putString(key, voice)
+        if(previous!=voice)edit.putString("$key.previous",previous)
+        edit.apply()
+    }
+    /** A voice change must not remove access to already downloaded speech offline. */
+    fun previousVoices(context:Context,guide:Boolean):List<String> {
+        val id=AacPatientImages.store(context).currentPatientId()
+        val key="$id.${if(guide) "guide" else "patient"}.${if(male(context)) "male" else "female"}"
+        return listOfNotNull(context.getSharedPreferences("patient_voice_roles",Context.MODE_PRIVATE).getString("$key.previous",null),
+            PatientSpeechGrammar.voice(male(context),guide)).distinct().filter{it in voices && it!=voice(context,guide)}
     }
     fun text(context: Context, text: String, language: String) =
         PatientSpeechGrammar.resolve(text, AacLanguageResolver.normalize(language), male(context))

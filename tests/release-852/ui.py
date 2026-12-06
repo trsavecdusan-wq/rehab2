@@ -266,7 +266,7 @@ try:
  assert 'mLockTaskModeState=LOCKED' in activity,activity[-6000:]
  checks.append('Emulator device-owner: wrong PIN denied; correct caregiver PIN saves installed app and starts genuine LOCKED mode')
  tap(save('locked-home'),'com.rehab2:id/btnAllowedApps')
- tap(save('locked-apps'),'Kiosk test app')
+ tap(save('locked-apps'),'KIOSK TEST APP')
  tap(save('allowed-running'),'OPEN FORBIDDEN SETTINGS')
  focus=shell('dumpsys window windows')
  assert re.search(r'mCurrentFocus=.*com.novarehab.kiosktest',focus),focus[-4000:]
