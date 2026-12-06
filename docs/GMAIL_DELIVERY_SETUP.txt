@@ -190,3 +190,69 @@ References:
 https://firebase.google.com/docs/firestore/quotas
 https://firebase.google.com/docs/firestore/use-rest-api
 https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/patch
+
+Cloud setup progress 2026-12-06
+Signed in to project as its existing owner. Verified Billing -> Linked account:
+This project has no billing account. No billing/trial activated.
+Firestore API enabled by console. Created (default), Standard Native mode,
+europe-west3 Frankfurt, restrictive deny-all client rules; PITR and daily/weekly
+backups disabled. Console confirms database ready. No application data written.
+Created novarehab-mail-ledger service account WITHOUT granted role/key yet.
+Prepared Cloud Datastore User role in wizard; not submitted. Browser security
+policy requires action-time confirmation before granting persistent server
+access and generating/storing its private credential on existing Render.
+No Firestore credential generated, no new Render env/deploy, no tablet mail sent.
+
+Server credential progress 2026-12-06
+User explicitly approved ledger access and storing private key on Render.
+Cloud Datastore User role granted to novarehab-mail-ledger; policy update confirmed.
+Created ONE JSON service-account key, ID 7b6c72c44ee01bf95d746cfa0472a9f48839c49e.
+Google dialog reports filename metal-appliance-516916-e9-7b6c72c44ee0.json saved.
+Browser download-event API timed out; file not found in either known Downloads
+folder, Codex directory, Temp, Roaming or Local Packages. No key contents read
+or exposed, no duplicate key created. Render credential installation and live
+mail test remain pending successful download save.
+
+Current verified deployment, 2026-12-06 (supersedes pending notes above)
+Mail-only Firestore storage is deployed and working, not pending setup.
+Actual conditional-create test with two independent clients passed; a fresh
+client read the durable receipt. Only synthetic probe metadata was used.
+At about 21:16 CET the SM-T575 on 1.2.852/11040 sent a test through the
+actual Render -> Gmail path. UI confirmed provider acceptance. The user
+confirmed receipt in BOTH configured inboxes. No capture was started.
+The original screen timeout was restored and verified as 30000 ms.
+
+Production OAuth follow-up
+Published static app homepage, privacy and use information on the existing
+Render HTTPS host. Only GET /, /privacy, /terms are public; delivery/session
+APIs still require credentials. Added public-pages.mjs and Docker copy;
+HTTP regression test includes unauthenticated GET/POST rejection for APIs.
+node --test backend/test.mjs: 26/26 pass. Live HTTPS pages: 200; unauthenticated
+delivery/status: 401. No Android changes, APK rebuild or release required.
+Code commit d155c771f3c1577707e893a7eb54f70a8eb7e346, branch codex/gmail-delivery-852.
+
+After explicit user confirmation Google shows In production. Branding URLs
+saved. Personal app remains unverified (Google consent warning/user cap);
+production status is not a claim of Google verification. Refreshed consent
+with ONLY gmail.send. The final token response contains no refresh-token
+expiry. This removes Testing's seven-day restriction, not all revocation
+conditions (account revocation/password or security changes can need reauth).
+A preliminary new token appeared in a diagnostic output; it was immediately
+revoked (Google HTTP 200). A NEW final authorization was obtained afterward,
+never printed, and substituted on Render. No diagnostic token is in the APK
+or tracked repository. The final Render deployment succeeded/Live:
+dep-dcasijlg1s2s73c8r6i0, same d155c77 code, 2026-12-06 21:45 CET.
+Existing server secret values and ledger retained. No billing/trial or paid
+subscription enabled. Credentials remain independent of APK upgrades.
+
+Maintenance: uploaded Firestore public certificate expires 2027-12-06;
+rotate that server credential before expiry. The earlier Google-generated
+key whose download failed remains unused; do not delete the working key.
+Final production tablet test, about 21:50 CET:
+Opened existing settings through authorized caregiver PINs. Sent ONE technical
+report with the in-app confirmation; no transcript/media. Physical SM-T575
+UI: Sprejeto pri ponudniku; dostava v predal ni potrjena.
+This used the live restarted server with the final production credential.
+Inbox confirmation for this final message is pending (the prior 21:16 message
+was explicitly confirmed in both inboxes). Returned to MainActivity and
+restored the original screen timeout. No app data or recipient changes.
