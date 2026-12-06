@@ -73,7 +73,7 @@ def restart():
  adb('shell','am','force-stop',pkg)
  # Android ignores force-stop for a device owner. Only this disposable rooted
  # emulator may terminate that process; otherwise prefs remain cached in memory.
- remaining=shell('pidof '+pkg).strip()
+ remaining=adb('shell','pidof',pkg,check=False).strip()
  if remaining:
   assert shell('getprop ro.kernel.qemu').strip()=='1'
   assert re.fullmatch(r'\d+',remaining),remaining
