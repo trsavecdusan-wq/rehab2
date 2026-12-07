@@ -35,7 +35,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       reap();
       const token=(req.headers.authorization||'').replace(/^Bearer /,'');
       const owner=hash(token), device=token.length>=32 && deviceHashes.some(h=>equal(h,owner));
-      if(req.method==='POST' && /^\/v1\/calls\/[a-z]+$/.test(req.url||'')) {
+      if(req.method==='POST' && /^\/v1\/calls\/[A-Za-z]+$/.test(req.url||'')) {
         const chunks=[];let size=0;
         for await(const chunk of req){size+=chunk.length;if(size>70000)return send(413,{error:'Request too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}

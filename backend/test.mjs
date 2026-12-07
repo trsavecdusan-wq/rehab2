@@ -97,3 +97,17 @@ test('microphone-only health does not depend on camera model; combined health st
   assert.equal((await call(null)).status,400);
  }finally{await new Promise(r=>server.close(r));}
 });
+
+
+test('HTTP call route registers push tokens and still rejects unauthorized peers',async()=>{
+ const {createCalls}=await import('./calls.mjs');let record={contacts:{profile_test:{incoming:true,outgoing:true}}};
+ const calls=createCalls({store:{get:async()=>structuredClone(record),put:async(k,v)=>{record=structuredClone(v)}}});
+ const server=createBackend({deviceHashes:[hash(token)],apiKey:'TEST',calls});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ const register=key=>fetch(base+'/v1/calls/registerPush',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({profile:'profile',token:'synthetic-push-token-123456'})});
+ try{
+  assert.equal((await register('unpaired')).status,401);
+  const r=await register(token);assert.equal(r.status,200);assert.equal((await r.json()).registered,true);
+  assert.equal(record.contacts.profile_test.patientPush,'synthetic-push-token-123456');
+ }finally{await new Promise(r=>server.close(r));}
+});
