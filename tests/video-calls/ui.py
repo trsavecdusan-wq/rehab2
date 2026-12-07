@@ -50,7 +50,7 @@ try:
  guide('hub')
  for key in ('Patient','Communicator','Speech','Orientation','Advanced'):
   target='com.rehab2:id/btnSettingsHub'+key;tap(seek(target),target);guide(key.lower())
-  tap(seek('com.rehab2:id/btnBackSettings'),'com.rehab2:id/btnBackSettings')
+  shell('input keyevent KEYCODE_BACK');time.sleep(1)
  for key in ('Icons','Backup'):
   target='com.rehab2:id/btnSettingsHub'+key;tap(seek(target),target);guide(key.lower())
   shell('input keyevent KEYCODE_BACK');time.sleep(1)
