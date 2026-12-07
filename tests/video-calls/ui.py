@@ -39,10 +39,11 @@ try:
   tap(t,'KONČAJ PREDOGLED / ЗАВЕРШИТИ ПЕРЕГЛЯД');assert node(save('restored-'+str(grid)),'com.rehab2:id/txtStatusSpeed') is not None
   checks.append(f'{grid}x{grid} preview retains all rows and columns; exit restores status header')
  restart();call_settings();tap(seek('PREDOGLED IZBIRE KONTAKTA'),'PREDOGLED IZBIRE KONTAKTA')
- tap(save('contacts'),'CI Contact');t=save('selected-contact');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None;assert node(t,'PREKLIČI / СКАСУВАТИ') is not None
+ tap(save('contacts'),'CI CONTACT');t=save('selected-contact');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None;assert node(t,'PREKLIČI / СКАСУВАТИ') is not None
  checks.append('Permitted synthetic contact has separate call/cancel selection screen')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical tablet','mobile networks','real voices','incoming background calls']},indent=2))
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
 finally:
  (out/'logcat.txt').write_text(adb('logcat','-d',check=False))
+
