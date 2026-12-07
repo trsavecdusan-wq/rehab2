@@ -128,7 +128,14 @@ class CallSettingsActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("Pošlji osebno povabilo").setItems(choices.toTypedArray()){_,index->
             val target=when {
                 choices[index].startsWith("SMS:")->Intent(Intent.ACTION_SENDTO,android.net.Uri.fromParts("smsto",contact.phone,null)).putExtra("sms_body",message)
-                choices[index].startsWith("E-POŠTA:")->Intent(Intent.ACTION_SENDTO,android.net.Uri.fromParts("mailto",contact.email,null)).putExtra(Intent.EXTRA_SUBJECT,"NovaRehab — osebno povabilo").putExtra(Intent.EXTRA_TEXT,message)
+                choices[index].startsWith("E-POŠTA:")-> {
+                    // Some mail clients ignore SENDTO extras. Encode the complete message
+                    // in the mailto URI, including the invitation URL's private # fragment.
+                    val subject="NovaRehab — osebno povabilo"
+                    val uri=android.net.Uri.parse("mailto:"+android.net.Uri.encode(contact.email)+
+                        "?subject="+android.net.Uri.encode(subject)+"&body="+android.net.Uri.encode(message))
+                    Intent(Intent.ACTION_SENDTO,uri)
+                }
                 else->Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,message),"Pošlji povabilo")
             }
             try{startActivity(target)}catch(_:android.content.ActivityNotFoundException){Toast.makeText(this,"Aplikacija za ta način ni nameščena. Izberite drug način pošiljanja.",Toast.LENGTH_LONG).show()}
