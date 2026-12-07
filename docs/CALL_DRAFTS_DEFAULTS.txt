@@ -1,0 +1,52 @@
+Call transcription and illustrated caregiver proposals — 2026-12-07
+
+User correction after test-video-1.2.866:
+Tablet transcription defaults ON. The caregiver can turn it OFF in the
+existing PIN-protected settings. A saved OFF remains OFF; no preferences
+are reset. Phone first-use information and its opt-out are unchanged.
+No additional in-call notice or controls are introduced.
+
+AI review now supplies placementSl and meaningSl in addition to the
+source quote, labels, speech, motif and rationale. Placement is an
+unexecuted suggestion, never a parent ID or slot migration. Pending and
+rejected draft labels are included in the existing duplicate-check catalog.
+Review rejects literal duplicate labels before generating images.
+
+Up to three bounded JPEG illustrations are generated concurrently on the
+server, using only the motif (not the transcript or patient identity).
+CALL_ICON_MODEL defaults to gpt-image-2.5-flare. No new dependency or
+credential is added. Only review requests receive a longer deadline;
+signaling/audio deadlines remain unchanged. Failed images are explicitly
+marked unavailable and do not discard text drafts or transcripts.
+
+The tablet validates image readability through the existing private draft
+import path. Drafts remain pending. The caregiver review screen shows
+meaning and placement; existing approval rules still apply. No generated
+draft changes the communicator grid before caregiver approval.
+
+The existing private report outbox carries up to three JPEG attachments.
+Email names each image alongside its meaning, placement, labels, speech,
+motif, rationale and source quote. Gmail uses multipart MIME; Resend uses
+its attachments field. Existing text-only receipt fingerprints remain
+compatible. Image bytes participate in deduplication. No image or mail
+body is added to the Firestore receipt ledger. Existing retention and
+uncertain-send protections are preserved.
+
+Changed code areas: CallTranscription, CallSettingsActivity, CallReview,
+DevelopmentDrafts, DevelopmentReviewActivity, LiveReporting, LiveBackend,
+call.js, backend call-transcript/calls/delivery/gmail/mail-attachments.
+Tests: call-transcript.test.mjs, gmail.test.mjs, video-calls/ui.py.
+No catalog, personal layout, signing, OTA, rollback or main changes.
+
+Validation: Android :app:compileDebugKotlin succeeds (offline, JDK 17).
+52 local backend/display/push tests pass, including mocked
+image generation success/failure, duplicate concepts, translated originals,
+MIME attachment validation and durable email deduplication after restart.
+The CI-only emulator script now checks default ON and saved OFF surviving
+reinstall; that updated UI scenario has not yet been executed.
+Real generated image quality, delivery of an illustrated report, phone UI
+and physical tablet behavior still require end-to-end testing. No new APK
+or server deployment is claimed by this document.
+
+API parameters checked against official reference:
+https://developers.openai.com/api/reference/resources/images/methods/generate

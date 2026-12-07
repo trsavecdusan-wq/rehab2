@@ -15,7 +15,7 @@ async function cacheAsset(hash,bytes,kind){try{
   }finally{db.close();}
 }catch{}}
 const $=id=>document.getElementById(id);
-function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Error('timeout'));},40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
+function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Error('timeout'));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);error?p.reject(Error('request')):p.resolve(value);}
 function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
 function shutdown(){stopped=true;stopCapture();clearTimeout(timer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}

@@ -59,21 +59,22 @@ object LiveReporting {
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila." } }
     }
-    fun callReview(c: Context, patient: String, id: String, text: String) {
+    fun callReview(c: Context, patient: String, id: String, text: String, attachments: JSONArray = JSONArray()) {
         worker.execute { runCatching {
             if (owner(c) != patient) return@runCatching
-            put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text)
+            put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text, attachments)
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila klica." } }
     }
-    private fun put(c: Context, patient: String, id: String, kind: String, text: String): Boolean {
+    private fun put(c: Context, patient: String, id: String, kind: String, text: String, attachments: JSONArray = JSONArray()): Boolean {
+        require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }
         val folder = dir(c, patient)
         if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
         val file = File(folder, "mail-$id.json"); if (file.exists()) return true
         save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
-            .put("to", JSONArray(to)).put("text", text.take(24000)).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
+            .put("to", JSONArray(to)).put("text", if(text.length>24000)text.take(23800)+"\n[POROČILO SKRAJŠANO zaradi omejitve velikosti.]" else text).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = "Čaka na pošiljanje."
         return true
     }

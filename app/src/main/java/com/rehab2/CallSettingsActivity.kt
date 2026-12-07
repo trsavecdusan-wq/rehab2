@@ -40,7 +40,7 @@ class CallSettingsActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { addView(root) })
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
-        text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi vključi skrbnik s spodnjim stikalom za ta pacientov profil. Osnutke potrdi skrbnik.")
+        text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi je privzeto vključen. Skrbnik ga lahko s spodnjim stikalom izključi za ta pacientov profil. Shranjeni izklop se ohrani tudi po nadgradnji. Osnutke potrdi skrbnik.")
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) "IZKLJUČI TESTNE KLICE" else "VKLJUČI TESTNE KLICE") {
             com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()
         }

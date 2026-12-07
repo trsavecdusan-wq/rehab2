@@ -6,6 +6,22 @@ const env={MAIL_PROVIDER:'gmail',GMAIL_CLIENT_ID:'test-client',GMAIL_CLIENT_SECR
 const report={id:'gmail-test',patient:'synthetic',createdAt:100000,kind:'test',to:['one@example.invalid','two@example.invalid'],text:'Preizkus: čšž. Українська: дякую.'};
 const memory=()=>{const records=new Map();return {records,async get(k){return records.has(k)?structuredClone(records.get(k)):null;},async put(k,v,newOnly=false){if(newOnly&&records.has(k))return false;records.set(k,structuredClone(v));return true;}};};
 const tokenResponse=()=>({ok:true,json:async()=>({access_token:'test-access',expires_in:3600})});
+test('draft MIME preserves image bytes and rejects unsafe attachments',()=>{
+ const image={filename:'draft-1.jpg',content:'/9j/2Q=='};
+ const args={from:env.REPORT_FROM,...report,kind:'call',messageId:'b'.repeat(64),attachments:[image]};
+ const mime=Buffer.from(gmailRaw(args),'base64url').toString();
+ assert(mime.includes('multipart/mixed'));assert(mime.includes('filename="draft-1.jpg"'));assert(mime.includes(image.content));
+ for(const attachments of [[{...image,filename:'../key.json'}],[{...image,content:'bad'}],[image,image]])assert.throws(()=>gmailRaw({...args,attachments}),{status:400});
+ assert.throws(()=>gmailRaw({...args,kind:'test'}),{status:400});
+});
+test('image report survives restart without duplicate email; altered attachment conflicts',async()=>{
+ const storage=memory();let sends=0;
+ const args={...report,kind:'call',attachments:[{filename:'draft-1.jpg',content:'/9j/2Q=='}]};
+ const config={env,storage,now:()=>100000,fetcher:async(url)=>{if(url.includes('oauth2'))return tokenResponse();sends++;return {ok:true,json:async()=>({id:'image-receipt'})};}};
+ await createDelivery(config)('/v1/delivery/report','POST',args,'owner');
+ assert.equal((await createDelivery(config)('/v1/delivery/report','POST',args,'owner')).data.duplicate,true);
+ await assert.rejects(createDelivery(config)('/v1/delivery/report','POST',{...args,attachments:[]},'owner'),{status:409});assert.equal(sends,1);
+});
 
 test('Gmail MIME preserves Slovenian/Ukrainian text and rejects recipient header injection',()=>{
  const args={from:env.REPORT_FROM,...report,messageId:'a'.repeat(64)};

@@ -22,6 +22,21 @@ class DevelopmentReviewActivity:AppCompatActivity() {
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16) }
         fun button(label:String,action:()->Unit){root.addView(Button(this).apply { text=label;minHeight=72;setOnClickListener { action() } })}
         root.addView(TextView(this).apply { text="RAZVOJNI PREDLOGI TEGA PACIENTA\nNepotrjeni prepisi niso pacientove želje. Razumevanje ni potrjeno. Prva stran se ne spreminja. Pred potrditvijo preverite pomen, sliko, SL/UK in obstoječe poti.";textSize=18f })
+        root.addView(Button(this).apply {
+            text="PREIZKUS AI-OSNUTKA IN E-POŠTE";minHeight=72
+            setOnClickListener {
+                isEnabled=false;text="IZDELUJEM TESTNO SLIKO …"
+                Thread {
+                    val result=runCatching { com.rehab2.calls.CallReview.syntheticTest(applicationContext) }
+                    runOnUiThread {
+                        if(!isFinishing) {
+                            text=result.fold({"TEST: $it SLIK — POROČILO V ČAKALNI VRSTI"},{"TEST NI USPEL: ${it.message?.take(100)}"})
+                            isEnabled=true
+                        }
+                    }
+                }.start()
+            }
+        })
         button("NOV ROČNI PREDLOG") {
             val input=EditText(this).apply { hint="Vprašanje ali nov razlog za pregled" }
             AlertDialog.Builder(this).setTitle("Vir: skrbnik").setView(input).setPositiveButton("SHRANI OSNUTEK") { _,_->
@@ -39,6 +54,9 @@ class DevelopmentReviewActivity:AppCompatActivity() {
     }
     private fun edit(original:JSONObject) {
         val row=JSONObject(original.toString());val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8) }
+        if(row.optString("meaningSl").isNotBlank() || row.optString("placementSl").isNotBlank())form.addView(TextView(this).apply {
+            text="AI-OSNUTEK — ni izvedeno\nKaj bi lahko izrazila: ${row.optString("meaningSl")}\nPredlog umestitve: ${row.optString("placementSl")}"
+        })
         val fields=linkedMapOf("missing" to "Manjkajoči pojem", "reason" to "Razlog / nov dokaz", "nearest" to "Najbližji obstoječi ID in pot", "parent" to "Nadrejeni ID (prazno = druga glavna stran)", "motif" to "Slikovni motiv", "labelSl" to "Napis SL", "speechSl" to "Govor SL", "labelUk" to "Napis UK", "speechUk" to "Govor UK")
         val edits=fields.mapValues { (key,label)->EditText(this).apply { hint=label;setText(row.optString(key));form.addView(this) } }
         form.addView(TextView(this).apply { text="NEPOTRJENO: ${row.optString("question")}\nSeja ${row.optString("session")}, ${row.optLong("elapsedMs")} ms\nGovorec neznan, razumevanje ni potrjeno." })

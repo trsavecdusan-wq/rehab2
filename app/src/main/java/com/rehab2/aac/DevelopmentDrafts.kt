@@ -46,8 +46,16 @@ object DevelopmentDrafts {
         if(all.any { it.optString("labelSl").equals(label,true) || it.optString("missing").equals(label,true) })return
         propose(c,patient,question,label,p.optString("reason"),"",session,0)
         val row=rows(c,patient).firstOrNull { it.optString("question")==question && it.optString("missing")==label && it.optString("state")=="pending" }?:return
-        for(key in listOf("labelSl","labelUk","speechSl","speechUk","motif"))row.put(key,p.optString(key).take(1000))
+        for(key in listOf("labelSl","labelUk","speechSl","speechUk","motif","placementSl","meaningSl"))row.put(key,p.optString(key).take(1000))
         save(c,patient,row,false)
+        val encoded=p.optString("imageJpeg")
+        if(encoded.isNotBlank() && encoded.length<=280000)runCatching {
+            val temp=File.createTempFile("draft-", ".jpg",directory(c,patient))
+            try {
+                temp.writeBytes(android.util.Base64.decode(encoded,android.util.Base64.DEFAULT))
+                importImage(c,patient,row.getString("id"),Uri.fromFile(temp))
+            } finally { temp.delete() }
+        }
     }
     @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false) {
         val all=rows(c,patient);check(all.any { it.getString("id")==row.getString("id") })

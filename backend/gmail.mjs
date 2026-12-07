@@ -1,16 +1,21 @@
 // Server-only Gmail transport. Never place OAuth credentials in the Android APK.
+import {draftAttachments} from './mail-attachments.mjs';
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const mailbox=x=>typeof x==='string' && x.length<=254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(x);
 export const gmailConfigured=env=>!!(env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN && mailbox(env.REPORT_FROM));
 
-export function gmailRaw({from,to,kind,text,createdAt,messageId}) {
+export function gmailRaw({from,to,kind,text,createdAt,messageId,attachments}) {
   if(!mailbox(from)||!Array.isArray(to)||!to.length||to.length>3||!to.every(mailbox))throw fail(400,'Invalid mail address');
   if(!['startup','events','test','call'].includes(kind)||typeof text!=='string'||text.length>24000||!Number.isFinite(createdAt)||!/^[a-f0-9]{64}$/.test(messageId))throw fail(400,'Invalid mail content');
   const subject=Buffer.from(`NovaRehab — ${kind}`).toString('base64');
   const content=Buffer.from(text,'utf8').toString('base64').match(/.{1,76}/g)?.join('\r\n')||'';
+  const images=draftAttachments(attachments,kind),boundary='novarehab-'+messageId;
+  const plain=['Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',content,''];
+  const parts=images.length?['Content-Type: multipart/mixed; boundary="'+boundary+'"','', '--'+boundary,...plain,
+    ...images.flatMap(a=>['--'+boundary,'Content-Type: image/jpeg','Content-Disposition: attachment; filename="'+a.filename+'"','Content-Transfer-Encoding: base64','',a.content.match(/.{1,76}/g).join('\r\n'), '']), '--'+boundary+'--','']:plain;
   const mime=[`From: ${from}`,`To: ${to.join(', ')}`,`Subject: =?UTF-8?B?${subject}?=`,
     `Date: ${new Date(createdAt).toUTCString()}`,`Message-ID: <${messageId}@novarehab.invalid>`,
-    'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',content,''].join('\r\n');
+    'MIME-Version: 1.0',...parts].join('\r\n');
   return Buffer.from(mime).toString('base64url');
 }
 

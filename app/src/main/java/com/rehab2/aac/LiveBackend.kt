@@ -24,6 +24,8 @@ object LiveBackend {
         .readTimeout(30, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
     @Volatile private var current: Call? = null
+    // Image drafts may take longer, without changing audio/signaling deadlines.
+    private val reviewClient = client.newBuilder().readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).build()
     private fun file(c: Context) = java.io.File(c.noBackupFilesDir, "live-backend.json")
     private fun key(): SecretKey {
         check(Build.VERSION.SDK_INT >= 23) { "Zajem zahteva Android 6 ali novejši." }
@@ -65,7 +67,8 @@ object LiveBackend {
         val base = url(c); check(base.startsWith("https://")) { "Backend ni nastavljen." }
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $token")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
-        val call = client.newCall(request.build()); if (track) current = call
+        val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client
+        val call = selected.newCall(request.build()); if (track) current = call
         try { return call.execute().use { response ->
             if(!response.isSuccessful)throw HttpFailure(response.code)
             JSONObject(response.body?.string() ?: "{}")

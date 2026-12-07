@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {createGmail,gmailConfigured,gmailRaw} from './gmail.mjs';
 import {createMailLedger} from './mail-ledger.mjs';
+import {draftAttachments} from './mail-attachments.mjs';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const validId=x=>typeof x==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x);
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -63,7 +64,9 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
       if(!Array.isArray(body.to)||body.to.length<1||body.to.length>3||body.to.some(a=>typeof a!=='string'||a.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))throw fail(400,'Invalid recipients');
       if(typeof body.text!=='string'||body.text.length>24000||typeof body.kind!=='string'||!['startup','events','test','call'].includes(body.kind))throw fail(400,'Invalid report');
       if(!Number.isFinite(body.createdAt)||body.createdAt>now()+60000||now()-body.createdAt>23*3600000)throw fail(410,'Retry window expired; do not resend automatically');
-      const key=root+'/mail.json', fingerprint=digest(JSON.stringify([body.to,body.kind,body.text]));
+      const attachments=draftAttachments(body.attachments,body.kind);
+      // Preserve fingerprints of existing text-only queued mail across upgrades.
+      const key=root+'/mail.json', fingerprint=digest(JSON.stringify([body.to,body.kind,body.text,...(attachments.length?[attachments]:[])]));
       let record=await s.get(key);
       if(record?.fingerprint!==fingerprint&&record)throw fail(409,'Identity reused with different content');
       if(record?.accepted)return {code:200,data:{state:'accepted',providerId:record.providerId,duplicate:true}};
@@ -72,7 +75,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
       // Keep provider choice durable: a configuration change must not replay an
       // uncertain delivery through a different provider. Legacy records are Resend.
       if(provider==='gmail') {
-        const raw=gmailRaw({from:env.REPORT_FROM,to:body.to,kind:body.kind,text:body.text,createdAt:body.createdAt,messageId:digest(root)});
+        const raw=gmailRaw({from:env.REPORT_FROM,to:body.to,kind:body.kind,text:body.text,createdAt:body.createdAt,messageId:digest(root),attachments});
         const attemptKey=root+'/gmail-attempt.json';
         if(await s.get(attemptKey))throw fail(409,'Gmail attempt already recorded; manual review required');
         // Token failures are safe to retry: no send has started yet.
@@ -82,7 +85,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
         await s.put(key,{...record,accepted:true,providerId});
         return {code:200,data:{state:'accepted',providerId}};
       }
-      const r=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':digest(root)},body:JSON.stringify({from:env.REPORT_FROM,to:body.to,subject:`NovaRehab — ${body.kind}`,text:body.text})});
+      const r=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':digest(root)},body:JSON.stringify({from:env.REPORT_FROM,to:body.to,subject:`NovaRehab — ${body.kind}`,text:body.text,...(attachments.length?{attachments}:{})})});
       if(!r.ok)throw fail(502,'Mail provider did not accept report');
       const result=await r.json();if(typeof result.id!=='string')throw fail(502,'Invalid mail receipt');
       await s.put(key,{...record,accepted:true,providerId:result.id});

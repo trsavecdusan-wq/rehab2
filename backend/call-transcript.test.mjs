@@ -2,7 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCalls} from './calls.mjs';
-import {pcmWav,createCallReviewer} from './call-transcript.mjs';
+import {pcmWav,createCallReviewer,createDraftIllustrator} from './call-transcript.mjs';
+const draft={question:'Želim odejo.',labelSl:'ODEJA',labelUk:'КОВДРА',speechSl:'Prosim odejo.',speechUk:'Прошу ковдру.',motif:'Zložena modra odeja.',reason:'Izrecno omenjena odeja.',placementSl:'Predlog pod ŽELIM; umestitev preveri skrbnik.',meaningSl:'Z izbiro bi lahko prosila za odejo.'};
+test('review supplies placement, meaning and illustration, excluding duplicate concepts',async()=>{
+ let illustrations=0;
+ const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async motif=>{assert.equal(motif,draft.motif);illustrations++;return '/9j/2Q==';},fetcher:async(url,request)=>{
+  const body=JSON.parse(request.body);assert(body.text.format.schema.properties.proposals.items.required.includes('placementSl'));
+  return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[draft,draft]})}]}]})};
+ }});
+ const args={rows:[{seq:1,text:draft.question}],catalog:[],signal:new AbortController().signal};
+ const result=await reviewer(args);assert.equal(result.length,1);assert.equal(illustrations,1);
+ assert.equal(result[0].meaningSl,draft.meaningSl);assert.equal(result[0].imageJpeg,'/9j/2Q==');
+ assert.deepEqual(await reviewer({...args,catalog:['odeja']}),[]);assert.equal(illustrations,1);
+});
+test('failed illustration retains a clearly marked text draft and source text',async()=>{
+ const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async()=>{throw Error('offline');},fetcher:async()=>({ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[draft]})}]}]})})});
+ const rows=[{seq:1,text:draft.question}];const result=await reviewer({rows,catalog:[],signal:new AbortController().signal});
+ assert.equal(result[0].imageUnavailable,true);assert.equal(result[0].imageJpeg,undefined);assert.equal(rows[0].text,draft.question);
+});
+test('illustration sends only motif, bounds output and rejects non-image provider output',async()=>{
+ let body;const illustrator=createDraftIllustrator({apiKey:'synthetic',fetcher:async(url,request)=>{body=JSON.parse(request.body);return {ok:true,json:async()=>({data:[{b64_json:Buffer.from('not an image').toString('base64')}]})};}});
+ await assert.rejects(illustrator(draft.motif,new AbortController().signal),{status:502});
+ assert.equal(body.n,1);assert.equal(body.output_format,'jpeg');assert(!body.prompt.includes(draft.question));
+});
 function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}
 test('review preserves multilingual originals and attaches only matched Slovenian translations',async()=>{
  const rows=[{seq:1,text:'Не хочу чаю.',source:'peer_microphone'},{seq:2,text:'Boli me.',source:'communicator_text'},{seq:3,text:'No coffee?',source:'peer_microphone'}];
@@ -27,6 +49,14 @@ async function fixture(options={}){
  await patient('configure',{incoming:true,outgoing:true,language:'uk'});const invitation=await patient('invite');await peer('claim',{invite:invitation.invite,secret});id=(await patient('start')).id;await peer('accept');
  return {patient,peer,advance:ms=>time+=ms};
 }
+test('synthetic caregiver review is device-only, bounded and never takes patient input',async()=>{
+ let hits=0;
+ const f=await fixture({review:async({rows,catalog})=>{hits++;assert.equal(rows[0].source,'synthetic_test');assert(!rows[0].text.includes('PRIVATE'));assert(catalog.includes('ŽELIM'));return [draft];}});
+ await assert.rejects(f.peer('testReview'),{status:403});
+ const result=await f.patient('testReview',{text:'PRIVATE'});assert.equal(result.synthetic,true);assert.equal(hits,1);
+ await assert.rejects(f.patient('testReview'),{status:429});assert.equal(hits,1);
+ assert.deepEqual((await f.patient('poll')).transcripts,[]);
+});
 test('call audio is bounded PCM and requires consent from both parties',async()=>{
  let hits=0;const f=await fixture({transcribe:async({language})=>{hits++;assert.equal(language,'uk');return 'Хочу чай.';},review:async()=>[]});
  await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});await f.patient('consent',{enabled:true});await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});await f.peer('consent',{enabled:true});

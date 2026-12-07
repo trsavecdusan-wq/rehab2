@@ -31,11 +31,12 @@ try:
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
  label='SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ'
- t=seek(label);assert node(t,label).get('checked')=='false'
- tap(t,label);assert node(save('transcription-on'),label).get('checked')=='true'
- restart();call_settings();assert node(seek(label),label).get('checked')=='true'
- tap(seek(label),label);restart();call_settings();assert node(seek(label),label).get('checked')=='false'
- checks.append('Patient transcription defaults off; caregiver toggle persists on and off across process restart')
+ t=seek(label);assert node(t,label).get('checked')=='true'
+ tap(t,label);assert node(save('transcription-off'),label).get('checked')=='false'
+ adb('install','-r','build/ui850/candidate/rehab-release.apk')
+ restart();call_settings();assert node(seek(label),label).get('checked')=='false'
+ tap(seek(label),label);restart();call_settings();assert node(seek(label),label).get('checked')=='true'
+ checks.append('Patient transcription defaults on; caregiver opt-out survives reinstall and restart; opt-in persists across restart')
 
  for grid in (3,4,5,6):
   if grid!=3:restart();call_settings()

@@ -22,6 +22,17 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
+    if(action==='testReview'){
+      if(!device)fail(403,'Patient device required');
+      const key='draft-test-'+owner;
+      if(limits.has(key))fail(429,'Wait five minutes before another synthetic test');
+      limits.set(key,{until:now()+300000});
+      return {deferred:async()=>{
+        const rows=[{seq:1,text:'Could you bring me a crossword puzzle? I would like to do a crossword puzzle.',source:'synthetic_test'}];
+        const proposals=await review({rows,catalog:['VODA','ČAJ','KAVA','HRANA','ŽELIM','DRUŽINA'],signal:AbortSignal.timeout(145000)});
+        return {synthetic:true,rows,proposals};
+      }};
+    }
     if(action==='claim'){
       if(device || typeof b.invite!=='string' || b.invite.length>180 || typeof b.secret!=='string' || !/^[a-f0-9]{64}$/.test(b.secret))fail(400,'Invalid claim');
       const found=Object.entries(r.contacts).find(([,v])=>v.inviteHash===hash(b.invite)&&v.inviteExpires>now());
@@ -60,7 +71,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       final.busy=true;
       return {deferred:async()=>{
         let reviewUnavailable=false;
-        const proposals=await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(25000)}).catch(()=>{reviewUnavailable=true;return [];});
+        const proposals=await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];});
         return enqueue(async()=>{
           const p=(await record(owner,true)).contacts?.[contact];
           if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming)){finished.delete(b.id);fail(403,'Call permission changed');}
