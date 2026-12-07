@@ -45,3 +45,9 @@ test('failed AI review still returns recognized text, never invented proposals',
  await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});await f.peer('transcribe',{audio:audio()});
  const r=await f.patient('review',{catalog:[]});assert.equal(r.reviewUnavailable,true);assert.equal(r.rows[0].text,'Vprašanje.');assert.deepEqual(r.proposals,[]);
 });
+test('communicator text is explicit evidence, separate from microphone speech and not accepted from peer',async()=>{
+ const f=await fixture();await assert.rejects(f.patient('selection',{text:'Boli me.'}),{status:403});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await assert.rejects(f.peer('selection',{text:'not allowed'}),{status:403});await f.patient('selection',{text:'Boli me.'});
+ const row=(await f.patient('poll')).transcripts[0];assert.equal(row.text,'Boli me.');assert.equal(row.source,'communicator_text');
+});

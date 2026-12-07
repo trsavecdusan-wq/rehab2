@@ -120,3 +120,5 @@ $('capture').onclick=async()=>{
  const enabled=!myConsent;if(!enabled)stopCapture();$('capture').disabled=true;
  try{await api('consent',{enabled});myConsent=enabled;}catch{$('captureStatus').textContent='Sprememba ni potrjena / Зміну не підтверджено';}finally{$('capture').disabled=false;}
 };
+
+function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text}).catch(()=>{});}

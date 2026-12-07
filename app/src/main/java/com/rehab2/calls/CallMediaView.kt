@@ -74,7 +74,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
-            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review"))return
+            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection"))return
             val slow=action=="transcribe" || action=="review"
             val gate=if(action=="review")reviewBusy else transcriptionBusy
             if(slow && !gate.compareAndSet(false,true)) { activity.runOnUiThread { js("reply($ticket,null,true)") };return }
@@ -109,6 +109,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         offerFile("audio",file)
     }
     fun symbol(label:String,file:File?){
+        js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
         if(closed || call.role!="patient")return
         if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return
         js("sendLabel("+JSONObject.quote(label)+")")

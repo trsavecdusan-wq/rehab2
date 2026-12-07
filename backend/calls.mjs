@@ -115,7 +115,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     if(action==='accept'){
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');v.state='accepted';v.expires=now()+7200000;return {accepted:true};
     }
-    if(['consent','transcribe','review'].includes(action)){
+    if(['consent','transcribe','review','selection'].includes(action)){
       if(v.state!=='accepted')fail(409,'Call not accepted');
       v.capture??={patient:false,peer:false,epoch:0,rows:[],seq:0,jobs:new Map(),count:0,lastReview:-Infinity,lastAudio:{}};
       const t=v.capture;
@@ -126,6 +126,12 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
         return {consent:{patient:t.patient,peer:t.peer}};
       }
       if(!t.patient||!t.peer)fail(403,'Both participants must consent');
+      if(action==='selection'){
+        if(!device)fail(403,'Patient device required');
+        if(typeof b.text!=='string'||!b.text.trim()||b.text.length>2000)fail(400,'Invalid communicator text');
+        t.rows.push({seq:++t.seq,text:b.text.trim(),source:'communicator_text'});if(t.rows.length>100)t.rows.shift();
+        return {recorded:true};
+      }
       const jobKey=role+':'+action;
       if(t.jobs.has(jobKey))fail(429,'Processing in progress');
       if(action==='review'&&!device)fail(403,'Patient device required');
