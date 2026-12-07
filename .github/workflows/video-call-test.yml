@@ -1,7 +1,7 @@
 name: Video call transport tests
 on:
   push:
-    branches: [codex/video-call-prototype]
+    branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
 permissions:
   contents: read
 jobs:
