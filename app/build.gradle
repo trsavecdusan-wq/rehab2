@@ -10,6 +10,15 @@ def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [releaseKeystorePath, releaseKeystorePassword, releaseKeyAlias, releaseKeyPassword]
     .every { it != null && !it.trim().isEmpty() }
 
+// Firebase Android client configuration is public app metadata, not a server credential.
+// Keep server service-account keys exclusively on the backend.
+def firebaseJson = System.getenv("NOVAREHAB_FIREBASE_CONFIG_JSON")
+def localFirebaseConfig = rootProject.file("build/firebase-android-client.json")
+if (!firebaseJson && localFirebaseConfig.exists()) firebaseJson = localFirebaseConfig.getText("UTF-8")
+def firebaseConfig = firebaseJson ? new groovy.json.JsonSlurper().parseText(firebaseJson) : null
+def firebaseClient = firebaseConfig?.client?.find { it.client_info?.android_client_info?.package_name == "com.rehab2" }
+if (firebaseConfig && !firebaseClient) throw new GradleException("Firebase client package does not match com.rehab2")
+
 android {
     namespace "com.rehab2"
     buildFeatures { buildConfig true }
@@ -17,13 +26,19 @@ android {
 
     defaultConfig {
         applicationId "com.rehab2"
+        if (firebaseClient) {
+            resValue "string", "google_app_id", firebaseClient.client_info.mobilesdk_app_id
+            resValue "string", "gcm_defaultSenderId", firebaseConfig.project_info.project_number
+            resValue "string", "google_api_key", firebaseClient.api_key[0].current_key
+            resValue "string", "project_id", firebaseConfig.project_info.project_id
+        }
         minSdk 21
         targetSdk 34
         // Normal releases use even versionCode values only, for example 170, 172, 174.
         // Rollback releases use odd versionCode values only, for example 171, 173, 175.
         // A rollback APK may contain older stable code, but it must use a higher odd versionCode so Android allows install.
-        versionCode 11044
-        versionName "1.2.856"
+        versionCode 11046
+        versionName "1.2.858"
     }
 
     // Explicitly consented public test package for this release only.
@@ -83,6 +98,9 @@ gradle.taskGraph.whenReady { graph ->
         task.name.toLowerCase().contains("release")
     }
 
+    if (needsReleaseSigning && !firebaseClient) {
+        throw new GradleException("Firebase client configuration is required for release call notifications")
+    }
     if (needsReleaseSigning && !hasReleaseSigning) {
         throw new GradleException(
             "Release signing environment variables are missing. " +

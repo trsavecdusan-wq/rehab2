@@ -12,6 +12,9 @@ on:
 permissions:
   contents: write
 
+env:
+  NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
+
 jobs:
   observation-contract:
     runs-on: ubuntu-latest

@@ -47,3 +47,28 @@ test('provider failure is visible in call state without leaking provider details
  const result=await api('start',{contact:'friend'},owner,true);await new Promise(r=>setImmediate(r));
  const status=await api('poll',{id:result.id},owner,true);assert.equal(status.pushDelivery,'failed');assert.ok(!JSON.stringify(status).includes('private-provider-detail'));
 });
+
+
+test('FCM provider scopes credentials, caches authorization and sends only opaque call metadata',async()=>{
+ const {generateKeyPairSync,createVerify}=await import('node:crypto');
+ const {createCallPush}=await import('./call-push.mjs');
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ let auth=0;const messages=[];
+ const push=createCallPush({env:{CALL_FCM_PROJECT:'test-project',CALL_FCM_CLIENT_EMAIL:'test@example.invalid',CALL_FCM_PRIVATE_KEY_B64:Buffer.from(privateKey.export({type:'pkcs8',format:'pem'})).toString('base64')},fetcher:async(url,options)=>{
+  if(url==='https://oauth2.googleapis.com/token'){
+   auth++;const parts=options.body.get('assertion').split('.');
+   assert.ok(createVerify('RSA-SHA256').update(parts[0]+'.'+parts[1]).verify(publicKey,parts[2],'base64url'));
+   const claims=JSON.parse(Buffer.from(parts[1],'base64url'));
+   assert.equal(claims.scope,'https://www.googleapis.com/auth/firebase.messaging');
+   return {ok:true,json:async()=>({access_token:'test-access-token'})};
+  }
+  assert.equal(url,'https://fcm.googleapis.com/v1/projects/test-project/messages:send');
+  assert.equal(options.headers.Authorization,'Bearer test-access-token');
+  messages.push(JSON.parse(options.body).message);return {ok:true};
+ }});
+ await push('device-token','a'.repeat(48),'ring',1234);await push('device-token','a'.repeat(48),'end',1234);
+ assert.equal(auth,1);assert.deepEqual(Object.keys(messages[0].data).sort(),['event','expires','id','type']);
+ assert.equal(messages[0].android.ttl,'45s');assert.equal(messages[1].android.ttl,'0s');
+ assert.equal(messages[0].android.restricted_package_name,'com.rehab2');
+ assert.deepEqual(await push('', 'a'.repeat(48),'ring',1234),{sent:false,reason:'unregistered'});
+});
