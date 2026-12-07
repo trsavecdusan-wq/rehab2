@@ -65,3 +65,59 @@ Additional results
   navigation, then failed because the test did not re-unlock advanced settings
   after restart. Corrected test at 1fa6657 is running (47747656064).
 - Exact-head signed build 47747656069 succeeded. Production remains unchanged.
+
+2026-12-07 TURN provisioning and production deployment
+- User approved free account, accepted Metered terms manually, then explicitly
+  approved creating the EU test credential and storing it on existing Render.
+- Metered requires a card for 20 GB; selected its 500 MB/month global free trial
+  without a card instead. No paid upgrade or auto-reload enabled.
+- TURN credential NovaRehab-test created with EU region. URLs, username and
+  password stored only in Render environment (not APK/repository). During setup
+  a clipboard timing issue left the username incorrect; corrected from Metered
+  credential details, then redeployed environment successfully.
+- Render backend 179e9aec50b7315c55eaebc935c44e1e92965bd8 is live:
+  deployment dep-dcb759lg1s2s73atp7e0, 2026-12-07 09:47 GMT+1.
+  Public /call returns 200. Unauthenticated /health returns 401 as intended.
+- Actual two-client local-browser test using the newly provisioned TURN:
+  connected with nominated local candidate type relay, one-way test label
+  delivered. Both remained connected after requesting ICE restart. Synthetic
+  data only, no camera/microphone/real speech captured. Test server stopped.
+  This is NOT physical Wi-Fi/mobile handover or Android media verification.
+- UI test found a real 6x6 preview crash: minimum and maximum autosize both
+  7 sp. Fixed in 2b23914 by keeping minimum strictly below maximum.
+  Signed build 47782697701 passed; repeated UI job 47782697831 pending.
+- Physical tablet detected by ADB; baseline still 1.2.852 / 11040 before update.
+
+Physical tablet update
+- Signed APK from 2b23914 installed using adb install -r: SUCCESS.
+  Package manager confirms 1.2.854 / 11042. Certificate unchanged.
+  APK SHA-256 51f32632f4506bbbf0614ce1518715d1a403f2cab629ac72df8b2014f1fa842e.
+- Main communicator observed in portrait on SM-T575 with personal pictures.
+- All 1052 pre-existing externally accessible app files retain their SHA-256.
+  Private UUID/prefs preservation is verified on synthetic emulator, not fully
+  hash-audited on the non-root physical tablet.
+- Actual settings navigation through both existing PIN gates succeeded; test
+  calls enabled. No individual recipient was paired or authorized by this test.
+- App-to-live-call-server check pending: tablet relocked before the request.
+  Automatic approval review rejected keyguard dismissal/stay-awake command;
+  command not executed. Requested manual unlock instead.
+- 2b23914 emulator: upgrade and all 3x3/4x4/5x5/6x6 preview/restore checks passed.
+  Final contact test expected mixed-case label, but Android renders CI CONTACT.
+  Fixture corrected at 1a2b8db; full repeated run 47784988355 pending.
+
+Final verification and publication (supersedes pending notes above)
+- Full UI run 47784988355 SUCCESS: signed upgrade, synthetic UUID/private file/
+  contacts preserved, PIN navigation, all four grids and restore, contact call/
+  cancel screen. App/backend sources identical between signed 2b23914 and
+  test-fixture commit 1a2b8db.
+- User manually unlocked tablet and explicitly requested longer screen timeout.
+  Set system screen_off_timeout to 600000 ms (10 minutes); no keyguard bypass.
+- Actual authenticated request from physical tablet call settings to live backend
+  succeeded (phone-confirmation dialog displayed). No phone paired yet.
+- Published prerelease test-video-1.2.854 with signed rehab-release.apk. Stable
+  v1.2.852 and existing OTA/rollback rules unchanged. No paid service enabled.
+  https://github.com/trsavecdusan-wq/rehab2/releases/tag/test-video-1.2.854
+  https://github.com/trsavecdusan-wq/rehab2/releases/download/test-video-1.2.854/rehab-release.apk
+- Still unverified: actual tablet-to-phone video/audio, real speech/echo/latency,
+  physical mobile-to-mobile calls and Wi-Fi/mobile handover. Background ringing
+  and call transcription are not implemented. Both apps must remain open.
