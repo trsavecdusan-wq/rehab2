@@ -2,6 +2,11 @@
 from pathlib import Path
 exec(Path('tests/release-850/ui.py').read_text().split('try:\n adb(\'root\')')[0])
 import html
+import os
+# This destructive synthetic-profile suite is exclusively a disposable CI emulator test.
+# Refuse a physical device even if someone invokes the script locally by mistake.
+assert os.environ.get('GITHUB_ACTIONS') == 'true', 'CI emulator only'
+assert shell('getprop ro.kernel.qemu').strip() == '1', 'Refusing physical device'
 def call_settings(first=False):
  t=save('home-settings');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -41,6 +46,17 @@ try:
  restart();call_settings();tap(seek('PREDOGLED IZBIRE KONTAKTA'),'PREDOGLED IZBIRE KONTAKTA')
  tap(save('contacts'),'CI CONTACT');t=save('selected-contact');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None;assert node(t,'PREKLIČI / СКАСУВАТИ') is not None
  checks.append('Permitted synthetic contact has separate call/cancel selection screen')
+ # Runs only after the mandatory CI + qemu guards above; never on a physical tablet.
+ invite='novarehab://pair?invite='+'a'*64+'.'+'b'*48
+ adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
+ restart();assert node(save('existing-profile-ignores-clipboard'),'com.rehab2:id/txtStatusSpeed') is not None
+ checks.append('Existing patient profile is not redirected by a clipboard invitation')
+ adb('shell','am','force-stop',pkg);adb('shell','pm','clear',pkg)
+ adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
+ restart();time.sleep(3)
+ t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI / ПІДКЛЮЧИТИ') is not None
+ assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
+ checks.append('Fresh signed install opens copied personal invitation automatically, without claiming it')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical tablet','mobile networks','real voices','incoming background calls']},indent=2))
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
