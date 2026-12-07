@@ -37,5 +37,9 @@ object CallNetwork {
         ActivityCompat.requestPermissions(a,missing.toTypedArray(),854);return false
     }
     fun begin(a:Activity,call:Active){active=call;a.startActivity(Intent(a,if(peer(a)) com.rehab2.CallPhoneActivity::class.java else com.rehab2.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
-    fun stop(c:Context){val v=active;active=null;if(v!=null)Thread { runCatching { request(c.applicationContext,"end",JSONObject().put("id",v.id).put("contact",v.contact)) } }.start()}
+    fun stop(c:Context){val v=active;active=null;if(v!=null)Thread { runCatching { request(c.applicationContext,"end",JSONObject().put("id",v.id).put("contact",v.contact))
+        if(v.role=="patient" && CallContactStore.patient(c)==v.patient) {
+            val result=request(c.applicationContext,"finishReview",JSONObject().put("id",v.id).put("contact",v.contact).put("catalog",CallReview.catalog(c)))
+            CallReview.accept(c.applicationContext,v,result)
+        } } }.start()}
 }

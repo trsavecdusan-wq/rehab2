@@ -31,3 +31,17 @@ for(const action of ['end','revoke','consent'])test(`slow AI cannot block ${acti
 test('strict PCM rejects malformed headers and oversized audio',()=>{
  assert.equal(pcmWav(audio()).length,364);const b=Buffer.from(audio(),'base64');b.writeUInt16LE(2,22);assert.throws(()=>pcmWav(b.toString('base64')),{status:400});assert.throws(()=>pcmWav('A'.repeat(350001)),{status:400});
 });
+test('end keeps bounded text for patient-only final review without holding the call open',async()=>{
+ let resolve;const f=await fixture({transcribe:async()=> 'Prosim novo besedo.',review:async()=>new Promise(r=>resolve=r)});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});await f.peer('transcribe',{audio:audio()});
+ await f.peer('end');assert.equal((await f.patient('poll')).state,'idle');
+ await assert.rejects(f.peer('finishReview',{catalog:[]}),{status:403});
+ const pending=f.patient('finishReview',{catalog:[]});await new Promise(r=>setImmediate(r));
+ assert.equal((await f.patient('poll')).state,'idle');resolve([]);assert.equal((await pending).rows[0].text,'Prosim novo besedo.');
+ assert.deepEqual((await f.patient('finishReview',{catalog:[]})).rows,[]);
+});
+test('failed AI review still returns recognized text, never invented proposals',async()=>{
+ const f=await fixture({transcribe:async()=> 'Vprašanje.',review:async()=>{throw Error('offline')}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});await f.peer('transcribe',{audio:audio()});
+ const r=await f.patient('review',{catalog:[]});assert.equal(r.reviewUnavailable,true);assert.equal(r.rows[0].text,'Vprašanje.');assert.deepEqual(r.proposals,[]);
+});

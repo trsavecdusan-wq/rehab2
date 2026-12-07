@@ -19,7 +19,7 @@ function api(action,body={}){return new Promise((resolve,reject)=>{const n=++tic
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);error?p.reject(Error('request')):p.resolve(value);}
 function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
 function shutdown(){stopped=true;stopCapture();clearTimeout(timer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}
-$('end').onclick=()=>{api('end').catch(()=>{});shutdown();NativeCall.ended();};
+$('end').onclick=()=>{shutdown();NativeCall.ended();};
 async function offer(){if(!pc||pc.signalingState!=='stable')return;await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await api('signal',{kind:'offer',payload:pc.localDescription});}
 async function networkChanged(){if(!pc||stopped||Date.now()-lastRestart<3000)return;lastRestart=Date.now();if(!failedAt)failedAt=Date.now();status('Obnavljam povezavo / Відновлення…');try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch{}}
 async function displayAsset(hash,b,kind){if(kind==='image'&&cfg.showSymbols===false)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
@@ -75,9 +75,9 @@ function boot(config){cfg=config;document.documentElement.lang=cfg.language||'sl
 
 
 // Tap the existing WebRTC microphone; never open a competing recorder.
-let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false;
+let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false,lastReviewed=0,queuedAudio=null;
 function clearSamples(){samples=[];sampleCount=0;}
-function stopCapture(){captureEnabled=false;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
+function stopCapture(){captureEnabled=false;queuedAudio=null;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
 function wav16(parts,length,rate){
  const input=new Float32Array(length);let off=0;for(const p of parts){input.set(p,off);off+=p.length;}
  const count=Math.floor(length*16000/rate),out=new ArrayBuffer(44+count*2),v=new DataView(out);
@@ -87,15 +87,21 @@ function wav16(parts,length,rate){
  if(Math.sqrt(energy/count)<0.008)return null;
  const bytes=new Uint8Array(out);let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));return btoa(text);
 }
+async function pumpAudio(){
+ if(captureSending||!queuedAudio||!captureEnabled||stopped)return;
+ const audio=queuedAudio;queuedAudio=null;captureSending=true;
+ try{await api('transcribe',{audio});if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}
+ catch{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Частину не транскрибовано':'Dela govora ni bilo mogoče prepisati';}
+ finally{captureSending=false;if(captureEnabled)pumpAudio();}
+}
 async function startCapture(){
  if(audioContext||!stream?.getAudioTracks().length)return;
  audioContext=new AudioContext();await audioContext.resume();audioSource=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);silentGain=audioContext.createGain();silentGain.gain.value=0;
  processor.onaudioprocess=e=>{
-  if(!captureEnabled||stopped||localAudio||(remoteSound&&!remoteSound.paused)||captureSending){clearSamples();return;}
+  if(!captureEnabled||stopped||localAudio||(remoteSound&&!remoteSound.paused)){clearSamples();return;}
   const data=new Float32Array(e.inputBuffer.getChannelData(0));samples.push(data);sampleCount+=data.length;
-  if(sampleCount>=audioContext.sampleRate*7){const audio=wav16(samples,sampleCount,audioContext.sampleRate);clearSamples();if(!audio)return;captureSending=true;
-   api('transcribe',{audio}).then(()=>{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Частину не транскрибовано':'Dela govora ni bilo mogoče prepisati';}).finally(()=>{captureSending=false;});
-  }
+  if(sampleCount>=audioContext.sampleRate*7){const audio=wav16(samples,sampleCount,audioContext.sampleRate);clearSamples();if(audio){queuedAudio=audio;pumpAudio();}}
+
  };
  audioSource.connect(processor);processor.connect(silentGain);silentGain.connect(audioContext.destination);
 }
@@ -106,7 +112,7 @@ async function captureState(r){
  else if(!enabled&&captureEnabled)stopCapture();
  if(!enabled)$('captureStatus').textContent=myConsent?'Čakam sogovornikovo dovoljenje / Очікування згоди':'Prepis izključen / Транскрипцію вимкнено';
  for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
- if(enabled&&cfg.role==='patient'&&transcriptAfter>0&&Date.now()-lastReview>=60000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review').then(()=>{if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
+ if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
 }
 $('capture').onclick=async()=>{
  if(stopped)return;

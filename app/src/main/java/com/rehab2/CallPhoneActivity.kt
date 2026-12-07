@@ -19,7 +19,7 @@ class CallPhoneActivity:AppCompatActivity(){
         val active=CallNetwork.active
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
         if(active!=null){media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
-        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nKlicev ne snemamo. Prepisovanje klicev še ni vključeno.";textSize=21f};root.addView(status)
+        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nZvočnih posnetkov klicev ne shranjujemo. Med klicem lahko oba udeleženca dovolita prepis OpenAI, pregled osnutkov in e-pošto skrbniku.";textSize=21f};root.addView(status)
         root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
         root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
         val preferences=getSharedPreferences("call_role",MODE_PRIVATE)

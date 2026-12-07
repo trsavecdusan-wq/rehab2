@@ -8,11 +8,11 @@ const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 export function createCalls({store=createCallStore(),now=Date.now,push=createCallPush(),transcribe=createCallTranscriber(),review=createCallReviewer()}={}){
-  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
+  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map(),finished=new Map();
   function drop(key){const v=calls.get(key);for(const c of v?.capture?.jobs?.values()||[])c.abort();calls.delete(key);}
   async function record(owner,force=false){let c=cache.get(owner);if(!force && c && c.until>now())return structuredClone(c.value);const value=await store.get(owner);cache.set(owner,{value,until:now()+30000});return structuredClone(value);}
   async function save(owner,r){await store.put(owner,r);cache.delete(owner);}
-  function reap(){for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
+  function reap(){for(const [k,v] of finished)if(v.expires<=now())finished.delete(k);for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
   async function execute(action,b,token,device){
     reap();const owner=device?hash(token):String(token).split('.')[0];
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
@@ -47,6 +47,26 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
         for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_'))v.patientPush=b.token;
       }else {if(!entry[1].approved)fail(403,'Approval required');entry[1].peerPush=b.token;}
       await save(owner,r);return {registered:true};
+    }
+    if(action==='finishReview'){
+      if(!device)fail(403,'Patient device required');
+      const final=finished.get(b.id);
+      if(!final)return {rows:[],proposals:[]};
+      if(final.owner!==owner||final.contact!==contact)fail(403,'Forbidden');
+      const policy=r.contacts[contact];
+      if(!policy?.approved||policy.peerHash!==final.peerHash||!(final.caller==='patient'?policy.outgoing:policy.incoming))fail(403,'Call permission changed');
+      if(final.busy)fail(429,'Review in progress');
+      if(!Array.isArray(b.catalog)||b.catalog.length>300||b.catalog.some(x=>typeof x!=='string'||x.length>160))fail(400,'Invalid catalog');
+      final.busy=true;
+      return {deferred:async()=>{
+        let reviewUnavailable=false;
+        const proposals=await review({rows:final.rows.slice(-40),catalog:b.catalog,signal:AbortSignal.timeout(25000)}).catch(()=>{reviewUnavailable=true;return [];});
+        return enqueue(async()=>{
+          const p=(await record(owner,true)).contacts?.[contact];
+          if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming)){finished.delete(b.id);fail(403,'Call permission changed');}
+          finished.delete(b.id);return {rows:final.rows,proposals,reviewUnavailable};
+        });
+      }};
     }
     const c=r.contacts[contact] || (device && action==='poll'?{}:null);
     if(action==='status' && device)return {contacts:Object.entries(r.contacts).map(([contact,c])=>({contact,approved:c.approved===true,pending:!!c.peerHash&&!c.approved,confirmation:c.confirmation||'',outgoing:c.outgoing,incoming:c.incoming}))};
@@ -91,7 +111,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
-    if(action==='end'){drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now())).catch(()=>{});return {state:'idle'};}
+    if(action==='end'){if(v.capture?.patient&&v.capture?.peer&&v.capture.rows.length){if(finished.size>=100)finished.delete(finished.keys().next().value);finished.set(b.id,{owner,contact,caller:v.caller,rows:v.capture.rows.slice(),peerHash:c.peerHash,expires:now()+120000});}drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now())).catch(()=>{});return {state:'idle'};}
     if(action==='accept'){
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');v.state='accepted';v.expires=now()+7200000;return {accepted:true};
     }
@@ -106,7 +126,8 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
         return {consent:{patient:t.patient,peer:t.peer}};
       }
       if(!t.patient||!t.peer)fail(403,'Both participants must consent');
-      if(t.jobs.has(role))fail(429,'Processing in progress');
+      const jobKey=role+':'+action;
+      if(t.jobs.has(jobKey))fail(429,'Processing in progress');
       if(action==='review'&&!device)fail(403,'Patient device required');
       if(action==='review'&&(now()-t.lastReview<60000||!t.rows.length))fail(429,'Review not ready');
       if(action==='transcribe'&&t.count>=900)fail(429,'Call transcription limit');
@@ -114,9 +135,9 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const wav=action==='transcribe'?pcmWav(b.audio):null;
       if(wav){const budget=audioBudgets.get(owner)||{count:0,until:now()+3600000};if(budget.count>=420)fail(429,'Hourly transcription limit');budget.count++;audioBudgets.set(owner,budget);}
       const catalog=action==='review'?b.catalog:null;
-      if(action==='review'&&(!Array.isArray(catalog)||catalog.length>500||catalog.some(x=>typeof x!=='string'||x.length>200)))fail(400,'Invalid catalog');
+      if(action==='review'&&(!Array.isArray(catalog)||catalog.length>300||catalog.some(x=>typeof x!=='string'||x.length>160)))fail(400,'Invalid catalog');
       const rows=t.rows.filter(x=>x.seq>Number(b.after||0)).slice(-100),controller=new AbortController(),epoch=t.epoch;
-      t.jobs.set(role,controller);if(wav){t.count++;t.lastAudio[role]=now();}else t.lastReview=now();
+      t.jobs.set(jobKey,controller);if(wav){t.count++;t.lastAudio[role]=now();}else t.lastReview=now();
       // The provider runs outside the signaling queue. Hangup/revocation never wait for AI.
       return {deferred:async()=>{
         try{
@@ -128,7 +149,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
             if(wav){const text=String(value||'').trim().slice(0,2000);if(text){t.rows.push({seq:++t.seq,text,source:role+'_microphone'});if(t.rows.length>100)t.rows.shift();}return {processed:true};}
             return {rows,proposals:value,reviewUnavailable};
           });
-        }finally{if(t.jobs.get(role)===controller)t.jobs.delete(role);}
+        }finally{if(t.jobs.get(jobKey)===controller)t.jobs.delete(jobKey);}
       }};
     }
     if(action==='signal'){
