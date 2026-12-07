@@ -9,8 +9,11 @@ import org.json.JSONObject
 class CallPairActivity:AppCompatActivity(){
     override fun onCreate(b:Bundle?){super.onCreate(b)
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)};setContentView(root)
-        root.addView(TextView(this).apply{text="POVEŽI TELEFON / ПІДКЛЮЧИТИ ТЕЛЕФОН\nVnesite osebno povabilo s pacientove tablice. Nato mora skrbnik na tablici potrditi enako kodo. Kamera in mikrofon se vključita šele ob sprejetem klicu.";textSize=20f})
+        root.addView(TextView(this).apply{text="POVEŽI TELEFON / ПІДКЛЮЧИТИ ТЕЛЕФОН\nOdprite osebno povabilo s pacientove tablice. Skrbnik z novim povabilom že odobri povezavo. Kamera in mikrofon se vključita šele ob sprejetem klicu.";textSize=20f})
         val input=EditText(this).apply{hint="Povabilo / Запрошення";setText(intent.data?.getQueryParameter("invite").orEmpty())};root.addView(input)
+        val personalInvite=input.text.toString().matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}"))
+        if(personalInvite)input.visibility=android.view.View.GONE
+        root.addView(TextView(this).apply{text=if(personalInvite)"Osebno povabilo je pripravljeno. Pritisnite POVEŽI; nastavitev ni treba vpisovati. / Особисте запрошення готове. Натисніть ПІДКЛЮЧИТИ." else "Odprite povezavo, ki ste jo prejeli od skrbnika. / Відкрийте посилання від опікуна."})
         val status=TextView(this);root.addView(status)
         root.addView(Button(this).apply{text="POVEŽI / ПІДКЛЮЧИТИ";setOnClickListener{
             val raw=input.text.toString().trim();val code=if(raw.contains('#'))raw.substringAfter('#') else raw

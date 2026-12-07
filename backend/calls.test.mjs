@@ -9,11 +9,12 @@ test('durable pairing approval, direction enforcement, acceptance, isolation, re
   await patient('configure',{contact:'dusan',outgoing:true,incoming:false});
   const {invite}=await patient('invite',{contact:'dusan'});const secret='b'.repeat(64), credential=hash(owner)+'.'+secret;
   const peer=(a,b={})=>api(a,b,credential,false);
-  const claim=await peer('claim',{invite,secret});assert.equal(claim.pending,true);
+  const claim=await peer('claim',{invite,secret});assert.equal(claim.pending,false);assert.equal(claim.approved,true);
   await assert.rejects(peer('claim',{invite,secret}),{status:410});
+  await assert.rejects(peer('invite'),{status:403});
   await assert.rejects(peer('start'),{status:403});
   await assert.rejects(patient('approve',{contact:'dusan',confirmation:'BAD'}),{status:409});
-  await patient('approve',{contact:'dusan',confirmation:claim.confirmation});
+  // No second caregiver approval: the device-issued invitation grants access.
   api=createCalls({store,now:()=>time});assert.equal((await peer('status')).approved,true);
   await assert.rejects(peer('start'),{status:403});
   const call=await patient('start',{contact:'dusan'});assert.equal((await peer('poll')).id,call.id);
@@ -25,6 +26,20 @@ test('durable pairing approval, direction enforcement, acceptance, isolation, re
   await assert.rejects(api('poll',{},hash(owner)+'.'+'c'.repeat(64),false),{status:401});
   await patient('revoke',{contact:'dusan'});await assert.rejects(peer('poll'),{status:401});
   assert.equal((await patient('poll')).state,'idle');
+  const revoked=await patient('invite',{contact:'dusan'});
+  await patient('revoke',{contact:'dusan'});
+  await assert.rejects(peer('claim',{invite:revoked.invite,secret}),{status:410});
   const next=await patient('invite',{contact:'dusan'});time+=900001;
   await assert.rejects(peer('claim',{invite:next.invite,secret}),{status:410});
+});
+
+test('previously issued invitations keep explicit approval until reissued',async()=>{
+  const owner='legacy-device',hash=s=>createHash('sha256').update(s).digest('hex');
+  const invite=hash(owner)+'.'+'a'.repeat(48),secret='b'.repeat(64);
+  let value={contacts:{friend:{inviteHash:hash(invite),inviteExpires:2000,incoming:true,outgoing:true}}};
+  const store={get:async()=>structuredClone(value),put:async(k,v)=>{value=structuredClone(v)}};
+  const api=createCalls({store,now:()=>1000}),token=hash(owner)+'.'+secret;
+  const result=await api('claim',{invite,secret},token,false);
+  assert.equal(result.pending,true);assert.equal(result.approved,false);
+  await assert.rejects(api('start',{},token,false),{status:403});
 });

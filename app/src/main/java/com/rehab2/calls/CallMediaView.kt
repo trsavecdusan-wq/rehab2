@@ -48,7 +48,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             override fun onPageFinished(v:WebView,url:String){if(url=="$origin/call.html") {
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
-                js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("microphone",s.microphone).put("camera",s.camera).toString()+")")
+                js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
             }}
         }
         view.webChromeClient=object:WebChromeClient(){override fun onPermissionRequest(r:PermissionRequest){

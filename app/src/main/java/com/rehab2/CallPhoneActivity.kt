@@ -18,6 +18,16 @@ class CallPhoneActivity:AppCompatActivity(){
         val active=CallNetwork.active
         if(active!=null){media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
         val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nTestna različica: za sprejem klica pustite ta zaslon odprt.\nKlicev ne snemamo. Prepisovanje klicev še ni vključeno.";textSize=21f};root.addView(status)
+        val preferences=getSharedPreferences("call_role",MODE_PRIVATE)
+        root.addView(Switch(this).apply {
+            text="PRIKAZUJ PREJETE IKONE IN NAPISE / ПОКАЗУВАТИ ОТРИМАНІ СИМВОЛИ"
+            isChecked=preferences.getBoolean("show_received_symbols",true)
+            setOnCheckedChangeListener { _, checked ->
+                if(!preferences.edit().putBoolean("show_received_symbols",checked).commit())
+                    Toast.makeText(this@CallPhoneActivity,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show()
+            }
+        })
+        root.addView(TextView(this).apply { text="Govor se predvaja tudi, ko je prikaz ikon izključen. / Мовлення відтворюється також без символів." })
         val call=Button(this).apply{text="POKLIČI / ЗАТЕЛЕФОНУВАТИ";isEnabled=false};root.addView(call)
         Thread {val r=runCatching{CallNetwork.request(this,"status")}.getOrNull();runOnUiThread{
             if(isFinishing)return@runOnUiThread

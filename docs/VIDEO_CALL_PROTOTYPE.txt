@@ -121,3 +121,7 @@ Final verification and publication (supersedes pending notes above)
 - Still unverified: actual tablet-to-phone video/audio, real speech/echo/latency,
   physical mobile-to-mobile calls and Wi-Fi/mobile handover. Background ringing
   and call transcription are not implemented. Both apps must remain open.
+
+2026-12-07 — Simplified recipient onboarding (working tree, not deployed):
+New caregiver-issued invitations authorize pairing on claim; older invitations retain their previous approval policy. Single-use, 15-minute expiry, direction controls and revocation remain. Personal-link UI hides manual token entry. Landing page explains installation and returning to the same invitation; Android installation confirmation remains required. Recipient preference show_received_symbols persists locally and suppresses both images and labels while retaining audio. No signing, package, version or OTA changes. Backend regression tests: 27 passed; physical phone onboarding and new preference still untested.
+Validation: Kotlin compileDebugKotlin passed with --offline --no-problems-report (initial Gradle report writer timed out). Additional legacy-invitation test and recipient visual/audio separation test passed. Total 29 test cases across completed runs. New signed APK, backend deployment and physical recipient test remain pending.

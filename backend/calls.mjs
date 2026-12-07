@@ -23,9 +23,9 @@ export function createCalls({store=createCallStore(),now=Date.now}={}){
       const found=Object.entries(r.contacts).find(([,v])=>v.inviteHash===hash(b.invite)&&v.inviteExpires>now());
       if(!found)fail(410,'Invitation expired or used');
       const [key,c]=found; const credential=owner+'.'+b.secret;
-      c.peerHash=hash(credential);c.approved=false;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
+      c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
       await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)calls.delete(callId);
-      return {contact:key,confirmation:c.confirmation,pending:true};
+      return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved};
     }
     if(action==='configure'){
       if(!device || !valid(contact))fail(403,'Caregiver required');
@@ -40,13 +40,13 @@ export function createCalls({store=createCallStore(),now=Date.now}={}){
     if(!c)fail(404,'Contact missing');
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
-      const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+900000;
+      const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+900000;c.inviteApproved=true;
       await save(owner,r);return {invite:code,expiresIn:900};
     }
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');
       if(action==='approve') {if(!c.peerHash || b.confirmation!==c.confirmation)fail(409,'Confirm the phone code');c.approved=true;}
-      else {delete c.peerHash;delete c.confirmation;delete c.inviteHash;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)calls.delete(key);}
+      else {delete c.peerHash;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)calls.delete(key);}
       await save(owner,r);return {saved:true};
     }
     if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true};

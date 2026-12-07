@@ -22,7 +22,7 @@ function shutdown(){stopped=true;clearTimeout(timer);remoteSound?.pause();stream
 $('end').onclick=()=>{api('end').catch(()=>{});shutdown();NativeCall.ended();};
 async function offer(){if(!pc||pc.signalingState!=='stable')return;await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await api('signal',{kind:'offer',payload:pc.localDescription});}
 async function networkChanged(){if(!pc||stopped||Date.now()-lastRestart<3000)return;lastRestart=Date.now();if(!failedAt)failedAt=Date.now();status('Obnavljam povezavo / Відновлення…');try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch{}}
-async function displayAsset(hash,b,kind){const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
+async function displayAsset(hash,b,kind){if(kind==='image'&&cfg.showSymbols===false)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {remoteSound?.pause();const sound=new Audio(url);remoteSound=sound;$('remote').muted=true;const restore=()=>{if(remoteSound===sound)$('remote').muted=false;};sound.onended=restore;sound.onerror=restore;sound.play().catch(restore);}
 }
 async function digest(b){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');}
@@ -32,7 +32,7 @@ function bind(dc){channel=dc;dc.onmessage=async e=>{if(typeof e.data!=='string'|
   if(cfg.role==='patient'){if(['have','need'].includes(m.type)){const p=acknowledgements.get(m.request);if(p&&p.hash===m.hash){acknowledgements.delete(m.request);p.resolve(m.type);}}return;}
   if(!Number.isSafeInteger(m.seq)||m.seq<=lastSeq)return;lastSeq=m.seq;
   if(m.type==='cancel'){remoteGeneration=Math.max(remoteGeneration,Number(m.generation)||0);remoteSound?.pause();$('remote').muted=false;return;}
-  if(m.type==='label'){$('aac').style.display='flex';$('label').textContent=String(m.text).slice(0,2000);return;}
+  if(m.type==='label'){if(cfg.showSymbols===false)return;$('aac').style.display='flex';$('label').textContent=String(m.text).slice(0,2000);return;}
   if(m.type==='begin'){if(!['audio','image'].includes(m.kind)||!Number.isSafeInteger(m.bytes)||m.bytes<1||m.bytes>8*1024*1024||!/^[a-f0-9]{64}$/.test(m.hash))return;
     if(m.kind==='audio'&&m.generation<remoteGeneration){dc.send(JSON.stringify({call:cfg.id,type:'have',hash:m.hash,request:m.request}));return;}
     const cached=await cacheAsset(m.hash);const have=cached?.bytes?.byteLength===m.bytes&&await digest(cached.bytes)===m.hash;
