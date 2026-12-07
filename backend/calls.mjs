@@ -1,16 +1,18 @@
 import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
+import {pcmWav,createCallTranscriber,createCallReviewer} from './call-transcript.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-export function createCalls({store=createCallStore(),now=Date.now,push=createCallPush()}={}){
-  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();
+export function createCalls({store=createCallStore(),now=Date.now,push=createCallPush(),transcribe=createCallTranscriber(),review=createCallReviewer()}={}){
+  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
+  function drop(key){const v=calls.get(key);for(const c of v?.capture?.jobs?.values()||[])c.abort();calls.delete(key);}
   async function record(owner,force=false){let c=cache.get(owner);if(!force && c && c.until>now())return structuredClone(c.value);const value=await store.get(owner);cache.set(owner,{value,until:now()+30000});return structuredClone(value);}
   async function save(owner,r){await store.put(owner,r);cache.delete(owner);}
-  function reap(){for(const [k,c] of calls)if(c.expires<=now())calls.delete(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
+  function reap(){for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
   async function execute(action,b,token,device){
     reap();const owner=device?hash(token):String(token).split('.')[0];
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
@@ -26,7 +28,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(!found)fail(410,'Invitation expired or used');
       const [key,c]=found; const credential=owner+'.'+b.secret;
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
-      await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)calls.delete(callId);
+      await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)drop(callId);
       return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl'};
     }
     if(action==='configure'){
@@ -35,7 +37,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(b.language!==undefined && (typeof b.language!=='string'||! /^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(b.language)))fail(400,'Invalid language');
       r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
       await save(owner,r);
-      for(const [key,c] of calls)if(c.owner===owner&&c.contact===contact && !(c.caller==='patient'?b.outgoing:b.incoming))calls.delete(key);
+      for(const [key,c] of calls)if(c.owner===owner&&c.contact===contact && !(c.caller==='patient'?b.outgoing:b.incoming))drop(key);
       return {saved:true};
     }
     if(action==='registerPush'){
@@ -57,7 +59,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');
       if(action==='approve') {if(!c.peerHash || b.confirmation!==c.confirmation)fail(409,'Confirm the phone code');c.approved=true;}
-      else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)calls.delete(key);}
+      else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
     if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl'};
@@ -84,14 +86,50 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const found=b.id? [b.id,calls.get(b.id)]:[...calls].find(([,v])=>v.owner===owner && (device||v.contact===contact));
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
-      const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){calls.delete(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
+      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
-    if(action==='end'){calls.delete(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now())).catch(()=>{});return {state:'idle'};}
+    if(action==='end'){drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now())).catch(()=>{});return {state:'idle'};}
     if(action==='accept'){
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');v.state='accepted';v.expires=now()+7200000;return {accepted:true};
+    }
+    if(['consent','transcribe','review'].includes(action)){
+      if(v.state!=='accepted')fail(409,'Call not accepted');
+      v.capture??={patient:false,peer:false,epoch:0,rows:[],seq:0,jobs:new Map(),count:0,lastReview:-Infinity,lastAudio:{}};
+      const t=v.capture;
+      if(action==='consent'){
+        t[role]=b.enabled===true;t.epoch++;
+        for(const controller of t.jobs.values())controller.abort();t.jobs.clear();
+        if(!t[role])t.rows=[];
+        return {consent:{patient:t.patient,peer:t.peer}};
+      }
+      if(!t.patient||!t.peer)fail(403,'Both participants must consent');
+      if(t.jobs.has(role))fail(429,'Processing in progress');
+      if(action==='review'&&!device)fail(403,'Patient device required');
+      if(action==='review'&&(now()-t.lastReview<60000||!t.rows.length))fail(429,'Review not ready');
+      if(action==='transcribe'&&t.count>=900)fail(429,'Call transcription limit');
+      if(action==='transcribe'&&now()-(t.lastAudio[role]??-Infinity)<6000)fail(429,'Audio interval');
+      const wav=action==='transcribe'?pcmWav(b.audio):null;
+      if(wav){const budget=audioBudgets.get(owner)||{count:0,until:now()+3600000};if(budget.count>=420)fail(429,'Hourly transcription limit');budget.count++;audioBudgets.set(owner,budget);}
+      const catalog=action==='review'?b.catalog:null;
+      if(action==='review'&&(!Array.isArray(catalog)||catalog.length>500||catalog.some(x=>typeof x!=='string'||x.length>200)))fail(400,'Invalid catalog');
+      const rows=t.rows.filter(x=>x.seq>Number(b.after||0)).slice(-100),controller=new AbortController(),epoch=t.epoch;
+      t.jobs.set(role,controller);if(wav){t.count++;t.lastAudio[role]=now();}else t.lastReview=now();
+      // The provider runs outside the signaling queue. Hangup/revocation never wait for AI.
+      return {deferred:async()=>{
+        try{
+          let reviewUnavailable=false;
+          const value=wav?await transcribe({wav,language:v.language,signal:controller.signal}):await review({rows:rows.slice(-40),catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
+          return await enqueue(async()=>{
+            const policy=(await record(owner,true)).contacts?.[contact];
+            if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');
+            if(wav){const text=String(value||'').trim().slice(0,2000);if(text){t.rows.push({seq:++t.seq,text,source:role+'_microphone'});if(t.rows.length>100)t.rows.shift();}return {processed:true};}
+            return {rows,proposals:value,reviewUnavailable};
+          });
+        }finally{if(t.jobs.get(role)===controller)t.jobs.delete(role);}
+      }};
     }
     if(action==='signal'){
       if(v.state!=='accepted')fail(409,'Call not accepted');
@@ -101,5 +139,6 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     }
     fail(404,'Unknown call action');
   }
-  return (action,body,token,device)=>{const job=queue.then(()=>execute(action,body,token,device));queue=job.catch(()=>{});return job;};
+  function enqueue(work){const job=queue.then(work);queue=job.catch(()=>{});return job;}
+  return async(action,body,token,device)=>{const result=await enqueue(()=>execute(action,body,token,device));return result?.deferred?result.deferred():result;};
 }

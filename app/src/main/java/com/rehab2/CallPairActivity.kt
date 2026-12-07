@@ -22,15 +22,16 @@ class CallPairActivity:AppCompatActivity(){
             if(LiveBackend.url(this@CallPairActivity).isNotBlank()&&!com.rehab2.calls.CallNetwork.peer(this@CallPairActivity)){status.text="Ta naprava je že nastavljena kot pacientova. Povezavo odprite na telefonu.";return@setOnClickListener}
             isEnabled=false
             Thread {
-                val secret=java.security.SecureRandom().let{r->ByteArray(32).also(r::nextBytes).joinToString(""){"%02x".format(it)}}
+
                 val result=runCatching {
+                    val secret=com.rehab2.calls.CallPairPending.secret(this@CallPairActivity,code)
                     val token=code.substringBefore('.')+"."+secret
                     val response=runCatching{com.rehab2.calls.CallNetwork.pairRequest(token,"claim",JSONObject().put("invite",code).put("secret",secret))}
                         .getOrElse{com.rehab2.calls.CallNetwork.pairRequest(token,"status",JSONObject())}
                     LiveBackend.save(this@CallPairActivity,"https://novarehab-backend.onrender.com",token)
                     getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).putString("language",response.optString("language","sl")).commit();response
                 }
-                runOnUiThread{isEnabled=true;if(result.isSuccess){status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
+                runOnUiThread{isEnabled=true;if(result.isSuccess){com.rehab2.calls.CallPairPending.clear(this@CallPairActivity);com.rehab2.calls.CallInstallHandoff.completed(this@CallPairActivity,code);status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
             }.start()
         }})
     }

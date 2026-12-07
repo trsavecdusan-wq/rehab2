@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN npm install -g pnpm@11.25.0 && pnpm install --frozen-lockfile --prod
 COPY server.mjs delivery.mjs gmail.mjs mail-ledger.mjs cleanup.mjs public-pages.mjs ./
-COPY calls.mjs call-store.mjs call-page.mjs call-push.mjs ./
+COPY call-transcript.mjs calls.mjs call-store.mjs call-page.mjs call-push.mjs ./
 USER node
 EXPOSE 8080
 CMD ["node", "server.mjs"]

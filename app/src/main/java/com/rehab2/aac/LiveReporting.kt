@@ -59,6 +59,13 @@ object LiveReporting {
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila." } }
     }
+    fun callReview(c: Context, patient: String, id: String, text: String) {
+        worker.execute { runCatching {
+            if (owner(c) != patient) return@runCatching
+            put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text)
+            flushAndSend(c)
+        }.onFailure { status = "Napaka priprave poročila klica." } }
+    }
     private fun put(c: Context, patient: String, id: String, kind: String, text: String): Boolean {
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }

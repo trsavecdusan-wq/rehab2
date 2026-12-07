@@ -3,7 +3,7 @@ import http from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createCalls} from '../../backend/calls.mjs';
 import {createHash} from 'node:crypto';
-const records=new Map(),api=createCalls({store:{get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))}});
+const records=new Map(),api=createCalls({store:{get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))},transcribe:async()=> 'Synthetic transcript fixture',review:async()=>[]});
 const token='synthetic-test-owner-'.repeat(3),owner=createHash('sha256').update(token).digest('hex'),secret='c'.repeat(64),peer=owner+'.'+secret;
 const patient=(a,b={})=>api(a,b,token,true);
 await patient('configure',{contact:'synthetic',outgoing:true,incoming:true});
@@ -49,6 +49,15 @@ try{
   evidence.iceRestart=true; evidence.retriesLostHandoverNotification=true;
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
   if(relay&&evidence.candidates?.local!=='relay')throw Error('Relay not used');
+  // Actual WebAudio tap with synthetic browser microphone; this does not validate human recognition.
+  for(const page of pages){page.on('dialog',d=>d.accept());await page.locator('#capture').click();}
+  for(const page of pages)await page.waitForFunction(()=>captureEnabled&&!!audioContext,null,{timeout:15000});
+  await pages[0].waitForFunction(()=>transcriptAfter>0,null,{timeout:25000});
+  evidence.microphoneTap=true;
+  await pages[1].locator('#capture').click();
+  for(const page of pages)await page.waitForFunction(()=>!captureEnabled&&!audioContext,null,{timeout:10000});
+  for(const page of pages)if(!await page.evaluate(()=>stream.getAudioTracks()[0].readyState==='live'&&pc.connectionState==='connected'))throw Error('Transcription stop interrupted call');
+  evidence.consentStopsCaptureWithoutEndingCall=true;
   await pages[0].screenshot({path:'build/call-test-'+evidence.mode+'.png'});
   console.log('PASS',JSON.stringify(evidence));
 }catch(e){evidence.error=e.message;console.error('FAIL',JSON.stringify(evidence));process.exitCode=1;}

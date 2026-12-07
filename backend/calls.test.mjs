@@ -60,3 +60,6 @@ test('previously issued invitations keep explicit approval until reissued',async
   assert.equal(result.pending,true);assert.equal(result.approved,false);
   await assert.rejects(api('start',{},token,false),{status:403});
 });
+
+import './call-transcript.test.mjs';
+import './call-page.test.mjs';

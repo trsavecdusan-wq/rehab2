@@ -18,7 +18,7 @@ const $=id=>document.getElementById(id);
 function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Error('timeout'));},40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);error?p.reject(Error('request')):p.resolve(value);}
 function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
-function shutdown(){stopped=true;clearTimeout(timer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}
+function shutdown(){stopped=true;stopCapture();clearTimeout(timer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}
 $('end').onclick=()=>{api('end').catch(()=>{});shutdown();NativeCall.ended();};
 async function offer(){if(!pc||pc.signalingState!=='stable')return;await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await api('signal',{kind:'offer',payload:pc.localDescription});}
 async function networkChanged(){if(!pc||stopped||Date.now()-lastRestart<3000)return;lastRestart=Date.now();if(!failedAt)failedAt=Date.now();status('Obnavljam povezavo / Відновлення…');try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch{}}
@@ -63,8 +63,8 @@ async function media(){if(started)return;const servers=await api('ice');pc=new R
   else {pc.addTransceiver('audio',{direction:'recvonly'});pc.addTransceiver('video',{direction:'recvonly'});}
   if(cfg.role===cfg.caller){bind(pc.createDataChannel('aac'));await offer();}started=true;
 }
-async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after});if(r.state==='idle'){shutdown();NativeCall.ended();return;}
-  if(r.state==='accepted'){await media();for(const e of r.events||[]){
+async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(r.state==='idle'){shutdown();NativeCall.ended();return;}
+  if(r.state==='accepted'){await media();await captureState(r);for(const e of r.events||[]){
     if(e.kind==='restart'&&cfg.role===cfg.caller)await offer();
     if(e.kind==='offer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];await pc.setLocalDescription(await pc.createAnswer());await api('signal',{kind:'answer',payload:pc.localDescription});if(pc.connectionState==='connected')failedAt=0;}
     if(e.kind==='answer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];if(pc.connectionState==='connected')failedAt=0;}
@@ -73,3 +73,44 @@ async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('p
 }catch{status('Povezava ni uspela, ponavljam / Повтор…');if(!started){stream?.getTracks().forEach(t=>t.stop());pc?.close();pc=null;}if(!failedAt)failedAt=Date.now();}finally{busy=false;if(failedAt&&pc&&Date.now()-lastRestart>=5000)networkChanged();if(failedAt&&Date.now()-failedAt>60000){api('end').catch(()=>{});shutdown();NativeCall.ended();}if(!stopped)timer=setTimeout(poll,1500);}}
 function boot(config){cfg=config;document.documentElement.lang=cfg.language||'sl';$('end').textContent=cfg.language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status('Povezovanje / З’єднання…');poll();}
 
+
+// Tap the existing WebRTC microphone; never open a competing recorder.
+let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false;
+function clearSamples(){samples=[];sampleCount=0;}
+function stopCapture(){captureEnabled=false;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
+function wav16(parts,length,rate){
+ const input=new Float32Array(length);let off=0;for(const p of parts){input.set(p,off);off+=p.length;}
+ const count=Math.floor(length*16000/rate),out=new ArrayBuffer(44+count*2),v=new DataView(out);
+ function str(at,t){for(let i=0;i<t.length;i++)v.setUint8(at+i,t.charCodeAt(i));}
+ str(0,'RIFF');v.setUint32(4,36+count*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,count*2,true);
+ let energy=0;for(let i=0;i<count;i++){const start=Math.floor(i*rate/16000),end=Math.max(start+1,Math.floor((i+1)*rate/16000));let sum=0;for(let j=start;j<end&&j<input.length;j++)sum+=input[j];const x=Math.max(-1,Math.min(1,sum/(end-start)));energy+=x*x;v.setInt16(44+i*2,x<0?x*32768:x*32767,true);}
+ if(Math.sqrt(energy/count)<0.008)return null;
+ const bytes=new Uint8Array(out);let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));return btoa(text);
+}
+async function startCapture(){
+ if(audioContext||!stream?.getAudioTracks().length)return;
+ audioContext=new AudioContext();await audioContext.resume();audioSource=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);silentGain=audioContext.createGain();silentGain.gain.value=0;
+ processor.onaudioprocess=e=>{
+  if(!captureEnabled||stopped||localAudio||(remoteSound&&!remoteSound.paused)||captureSending){clearSamples();return;}
+  const data=new Float32Array(e.inputBuffer.getChannelData(0));samples.push(data);sampleCount+=data.length;
+  if(sampleCount>=audioContext.sampleRate*7){const audio=wav16(samples,sampleCount,audioContext.sampleRate);clearSamples();if(!audio)return;captureSending=true;
+   api('transcribe',{audio}).then(()=>{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Частину не транскрибовано':'Dela govora ni bilo mogoče prepisati';}).finally(()=>{captureSending=false;});
+  }
+ };
+ audioSource.connect(processor);processor.connect(silentGain);silentGain.connect(audioContext.destination);
+}
+async function captureState(r){
+ myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
+ $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'ДОЗВОЛИТИ ТРАНСКРИПЦІЮ':'DOVOLI PREPIS');
+ if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent='Prepis mikrofona ni na voljo / Транскрипція недоступна';}}
+ else if(!enabled&&captureEnabled)stopCapture();
+ if(!enabled)$('captureStatus').textContent=myConsent?'Čakam sogovornikovo dovoljenje / Очікування згоди':'Prepis izključen / Транскрипцію вимкнено';
+ for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
+ if(enabled&&cfg.role==='patient'&&transcriptAfter>0&&Date.now()-lastReview>=60000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review').then(()=>{if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
+}
+$('capture').onclick=async()=>{
+ if(stopped)return;
+ if(!myConsent&&!confirm(cfg.language==='uk'?'Звук мікрофона буде надіслано OpenAI для транскрипції. Текст і чернетки нових піктограм буде збережено для опікуна й надіслано на налаштовані адреси. Аудіозаписи не зберігаються в NovaRehab. Обидва учасники мають погодитися. Дозволити?':'Zvok mikrofona bo poslan OpenAI za prepis. Besedilo in osnutki novih ikon se shranijo za skrbnikov pregled in pošljejo na nastavljene e-poštne naslove. NovaRehab ne shranjuje zvočnih posnetkov klica. Potrebno je dovoljenje obeh udeležencev. Dovolite?'))return;
+ const enabled=!myConsent;if(!enabled)stopCapture();$('capture').disabled=true;
+ try{await api('consent',{enabled});myConsent=enabled;}catch{$('captureStatus').textContent='Sprememba ni potrjena / Зміну не підтверджено';}finally{$('capture').disabled=false;}
+};

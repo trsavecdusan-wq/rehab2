@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createCalls} from './calls.mjs';
+import {pcmWav} from './call-transcript.mjs';
+function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}
+async function fixture(options={}){
+ let record={contacts:{}},time=100000;
+ const api=createCalls({store:{get:async()=>structuredClone(record),put:async(k,v)=>{record=structuredClone(v)}},now:()=>time,...options});
+ const owner='synthetic-device',secret='a'.repeat(64),token=createHash('sha256').update(owner).digest('hex')+'.'+secret;
+ let id;const patient=(a,b={})=>api(a,{contact:'friend',id,...b},owner,true),peer=(a,b={})=>api(a,{id,...b},token,false);
+ await patient('configure',{incoming:true,outgoing:true,language:'uk'});const invitation=await patient('invite');await peer('claim',{invite:invitation.invite,secret});id=(await patient('start')).id;await peer('accept');
+ return {patient,peer,advance:ms=>time+=ms};
+}
+test('call audio is bounded PCM and requires consent from both parties',async()=>{
+ let hits=0;const f=await fixture({transcribe:async({language})=>{hits++;assert.equal(language,'uk');return 'Хочу чай.';},review:async()=>[]});
+ await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});await f.patient('consent',{enabled:true});await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});await f.peer('consent',{enabled:true});
+ await assert.rejects(f.patient('transcribe',{audio:'bad'}),{status:400});assert.equal(hits,0);
+ await f.peer('transcribe',{audio:audio()});const poll=await f.patient('poll');assert.equal(poll.transcripts[0].text,'Хочу чай.');assert.equal(poll.transcripts[0].source,'peer_microphone');assert.deepEqual((await f.peer('poll')).transcripts,[]);
+ assert.equal((await f.patient('poll',{transcriptAfter:1})).transcripts.length,0);
+ await assert.rejects(f.peer('review',{catalog:[]}),{status:403});const result=await f.patient('review',{catalog:['ЧАЙ']});assert.equal(result.rows.length,1);
+ await f.peer('consent',{enabled:false});assert.equal((await f.patient('poll')).transcripts.length,0);await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});
+});
+for(const action of ['end','revoke','consent'])test(`slow AI cannot block ${action}; late result is discarded`,async()=>{
+ let resolve,signal;let started;const ready=new Promise(r=>started=r);
+ const f=await fixture({transcribe:async args=>{signal=args.signal;started();return new Promise(r=>resolve=r);}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ const pending=f.peer('transcribe',{audio:audio()});await ready;
+ await f.patient(action,{enabled:false});assert.equal(signal.aborted,true);resolve('Do not retain this');await assert.rejects(pending,{status:409});
+});
+test('strict PCM rejects malformed headers and oversized audio',()=>{
+ assert.equal(pcmWav(audio()).length,364);const b=Buffer.from(audio(),'base64');b.writeUInt16LE(2,22);assert.throws(()=>pcmWav(b.toString('base64')),{status:400});assert.throws(()=>pcmWav('A'.repeat(350001)),{status:400});
+});

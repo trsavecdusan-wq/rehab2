@@ -14,6 +14,9 @@ import java.util.concurrent.Executors
 class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val ended:()->Unit) {
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
+    private val transcriptionWorker=Executors.newSingleThreadExecutor()
+    private val transcriptionBusy=java.util.concurrent.atomic.AtomicBoolean(false)
+    private var reviewedThrough=0
     private val files=java.util.LinkedHashMap<String,File>()
     @Volatile private var closed=false
     private val origin="https://novarehab.invalid"
@@ -51,7 +54,15 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
             }}
         }
-        view.webChromeClient=object:WebChromeClient(){override fun onPermissionRequest(r:PermissionRequest){
+        view.webChromeClient=object:WebChromeClient(){
+            override fun onJsConfirm(v:WebView,url:String,message:String,result:JsResult):Boolean {
+                if(closed || url!="$origin/call.html") { result.cancel();return true }
+                androidx.appcompat.app.AlertDialog.Builder(activity).setTitle("PREPIS KLICA / ТРАНСКРИПЦІЯ").setMessage(message)
+                    .setPositiveButton("DOVOLIM / ДОЗВОЛЯЮ") { _,_->result.confirm() }
+                    .setNegativeButton("NE / НІ") { _,_->result.cancel() }.setOnCancelListener { result.cancel() }.show()
+                return true
+            }
+            override fun onPermissionRequest(r:PermissionRequest){
             val s=CallContactStore.settings(activity)
             val allowed=r.resources.filter { (it==PermissionRequest.RESOURCE_AUDIO_CAPTURE && s.microphone && ContextCompat.checkSelfPermission(activity,android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) || (it==PermissionRequest.RESOURCE_VIDEO_CAPTURE && s.camera && ContextCompat.checkSelfPermission(activity,android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) }
             if(!closed && r.origin.toString().trimEnd('/')==origin && allowed.isNotEmpty())r.grant(allowed.toTypedArray()) else r.deny()
@@ -63,13 +74,34 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
-            if(closed || action !in setOf("poll","signal","ice","end"))return
-            worker.execute {
+            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review"))return
+            val slow=action=="transcribe" || action=="review"
+            if(slow && !transcriptionBusy.compareAndSet(false,true)) { activity.runOnUiThread { js("reply($ticket,null,true)") };return }
+            (if(slow)transcriptionWorker else worker).execute {
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
-                    CallNetwork.request(activity,action,b)
+                    if(action=="review") {
+                        check(call.role=="patient")
+                        b.put("after",reviewedThrough)
+                        b.put("catalog",org.json.JSONArray(com.rehab2.aac.LiveSuggestions.catalog(activity).flatMap { listOfNotNull(it.labelSl,it.labelUk) }.distinct().take(500).map { it.take(200) }))
+                    }
+                    CallNetwork.request(activity,action,b).also { result ->
+                        if(action=="review" && !closed && CallContactStore.patient(activity)==call.patient) {
+                            val rows=result.optJSONArray("rows")?:org.json.JSONArray()
+                            val fresh=(0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optInt("seq")>reviewedThrough }
+                            if(fresh.isNotEmpty()) {
+                                val proposals=result.optJSONArray("proposals")?:org.json.JSONArray()
+                                for(i in 0 until proposals.length())com.rehab2.aac.DevelopmentDrafts.proposeCall(activity,call.patient,proposals.getJSONObject(i),call.id)
+                                val last=fresh.maxOf { it.optInt("seq") }
+                                val text="Delni samodejni prepis. Lahko manjkajo odseki ob govoru komunikatorja, čakanju na obdelavo ali koncu klica.\n"+(if(result.optBoolean("reviewUnavailable"))"AI-pregled ni bil dosegljiv; posredovan je samo prepis.\n" else "")+fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text") }+"\n\nOSNUTKI ZA PREGLED:\n"+(0 until proposals.length()).joinToString("\n") { proposals.getJSONObject(it).toString() }
+                                com.rehab2.aac.LiveReporting.callReview(activity,call.patient,"call-"+call.id+"-"+last,text)
+                                reviewedThrough=last
+                            }
+                        }
+                    }
                 }
+                if(slow)transcriptionBusy.set(false)
                 activity.runOnUiThread { js("reply($ticket,"+(result.getOrNull()?.toString()?:"null")+","+if(result.isFailure)"true)" else "false)") }
             }
         }
@@ -93,5 +125,5 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         if(file==null || file.length()>2*1024*1024)return
         offerFile("image",file)
     }
-    fun close(){if(closed)return;js("shutdown()");closed=true;synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow()}
+    fun close(){if(closed)return;js("shutdown()");closed=true;synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow();transcriptionWorker.shutdownNow()}
 }

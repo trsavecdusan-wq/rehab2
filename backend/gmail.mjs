@@ -5,7 +5,7 @@ export const gmailConfigured=env=>!!(env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SEC
 
 export function gmailRaw({from,to,kind,text,createdAt,messageId}) {
   if(!mailbox(from)||!Array.isArray(to)||!to.length||to.length>3||!to.every(mailbox))throw fail(400,'Invalid mail address');
-  if(!['startup','events','test'].includes(kind)||typeof text!=='string'||text.length>24000||!Number.isFinite(createdAt)||!/^[a-f0-9]{64}$/.test(messageId))throw fail(400,'Invalid mail content');
+  if(!['startup','events','test','call'].includes(kind)||typeof text!=='string'||text.length>24000||!Number.isFinite(createdAt)||!/^[a-f0-9]{64}$/.test(messageId))throw fail(400,'Invalid mail content');
   const subject=Buffer.from(`NovaRehab — ${kind}`).toString('base64');
   const content=Buffer.from(text,'utf8').toString('base64').match(/.{1,76}/g)?.join('\r\n')||'';
   const mime=[`From: ${from}`,`To: ${to.join(', ')}`,`Subject: =?UTF-8?B?${subject}?=`,

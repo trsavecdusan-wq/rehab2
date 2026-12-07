@@ -61,7 +61,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     if(path==='/v1/delivery/report')return once(root,async()=>{
       if(!mailConfigured())throw fail(503,'Mail service not configured');
       if(!Array.isArray(body.to)||body.to.length<1||body.to.length>3||body.to.some(a=>typeof a!=='string'||a.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))throw fail(400,'Invalid recipients');
-      if(typeof body.text!=='string'||body.text.length>24000||typeof body.kind!=='string'||!['startup','events','test'].includes(body.kind))throw fail(400,'Invalid report');
+      if(typeof body.text!=='string'||body.text.length>24000||typeof body.kind!=='string'||!['startup','events','test','call'].includes(body.kind))throw fail(400,'Invalid report');
       if(!Number.isFinite(body.createdAt)||body.createdAt>now()+60000||now()-body.createdAt>23*3600000)throw fail(410,'Retry window expired; do not resend automatically');
       const key=root+'/mail.json', fingerprint=digest(JSON.stringify([body.to,body.kind,body.text]));
       let record=await s.get(key);

@@ -39,6 +39,16 @@ object DevelopmentDrafts {
             .put("parent","").put("motif","").put("labelSl","").put("labelUk","").put("speechSl","").put("speechUk","")
         write(c,patient,all+row)
     }
+    @Synchronized fun proposeCall(c:Context,patient:String,p:JSONObject,session:String) {
+        if(owner(c)!=patient)return
+        val question=p.optString("question");val label=p.optString("labelSl")
+        val all=rows(c,patient)
+        if(all.any { it.optString("labelSl").equals(label,true) || it.optString("missing").equals(label,true) })return
+        propose(c,patient,question,label,p.optString("reason"),"",session,0)
+        val row=rows(c,patient).firstOrNull { it.optString("question")==question && it.optString("missing")==label && it.optString("state")=="pending" }?:return
+        for(key in listOf("labelSl","labelUk","speechSl","speechUk","motif"))row.put(key,p.optString(key).take(1000))
+        save(c,patient,row,false)
+    }
     @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false) {
         val all=rows(c,patient);check(all.any { it.getString("id")==row.getString("id") })
         val old=all.first { it.getString("id")==row.getString("id") }
