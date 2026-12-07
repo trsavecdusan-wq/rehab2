@@ -25,6 +25,14 @@ test('illustration sends only motif, bounds output and rejects non-image provide
  await assert.rejects(illustrator(draft.motif,new AbortController().signal),{status:502});
  assert.equal(body.n,1);assert.equal(body.output_format,'jpeg');assert(!body.prompt.includes(draft.question));
 });
+test('image diagnostics expose status and code but never provider messages or keys',async()=>{
+ const logs=[],warn=console.warn;console.warn=x=>logs.push(x);
+ try{
+  const illustrate=createDraftIllustrator({apiKey:'synthetic-secret',fetcher:async()=>({ok:false,status:401,json:async()=>({error:{code:'insufficient_permissions',message:'synthetic-secret'}})})});
+  await assert.rejects(illustrate('symbol',new AbortController().signal),e=>e.providerStatus===401);
+  assert.equal(JSON.parse(logs[0]).code,'insufficient_permissions');assert(!logs.join('').includes('synthetic-secret'));
+ }finally{console.warn=warn;}
+});
 function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}
 test('review preserves multilingual originals and attaches only matched Slovenian translations',async()=>{
  const rows=[{seq:1,text:'Не хочу чаю.',source:'peer_microphone'},{seq:2,text:'Boli me.',source:'communicator_text'},{seq:3,text:'No coffee?',source:'peer_microphone'}];
