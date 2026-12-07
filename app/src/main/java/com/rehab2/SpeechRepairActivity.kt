@@ -113,6 +113,7 @@ class SpeechRepairActivity:AppCompatActivity(){
             AlertDialog.Builder(this).setView(note).setPositiveButton("SHRANI OCENO"){_,_->if(note.text.isNotBlank())LivePatientNotes.add(this,"${language.selectedItem}: ${phrase.text}\n${note.text}","SKRBNIK: ocena poslušanja")}.setNegativeButton("NAZAJ",null).show()
         }
         button("NAZAJ"){finish()};setContentView(ScrollView(this).apply { addView(root) })
+        SettingsGuide.install(this, SettingsGuideTopics.repair)
     }
     override fun onPause(){player.stopCurrentSpeech();super.onPause()}
     override fun onDestroy(){closed=true;player.release();worker.shutdown();comparisonFiles.forEach{it.delete()};super.onDestroy()}

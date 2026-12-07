@@ -109,6 +109,18 @@ object SettingsGuideTopics {
         Step("Poslušajte glas", "Pacientov glas in glas vprašanj sta ločeni vlogi. Izbiro preverite s poslušanjem, preden naročite nove posnetke."),
         Step("Potrdite posamezno spremembo", "Novo sliko uporabite šele po pregledu. Če ni ustrezna, jo zavrnite ali ponovite. Obstoječi razpored se z ogledom vodiča ne spremeni.", "NAZAJ")
     ))
+    val drafts = Topic("Pregled predlogov ikon", listOf(
+        Step("Izberite predlog", "Odprite obstoječi predlog na seznamu. NOV ROČNI PREDLOG uporabite samo za dodajanje novega. Predlog AI še ni potrjena pacientova želja.", "NOV ROČNI PREDLOG"),
+        Step("Preverite pomen in sliko", "V obrazcu preverite, kaj bi ikona izražala, kam bi sodila, napise, govor in sliko. Popravite neustrezen predlog, preden ga potrdite."),
+        Step("Osnutek ali potrditev", "SHRANI OSNUTEK ohrani predlog za nadaljnji pregled. POTRDI DODATEK spremeni dodatke tega profila. Potrdite šele po pregledu in nato preverite ikono v komunikatorju."),
+        Step("Preizkus poročila", "PREIZKUS AI-OSNUTKA IN E-POŠTE ustvari testno sliko prek storitve in pripravi poročilo prejemnikom. To je dejanski preizkus, ne samo ogled navodil.", "PREIZKUS AI-OSNUTKA IN E-POŠTE")
+    ))
+    val repair = Topic("Pregled govornega posnetka", listOf(
+        Step("Izberite izjavo", "Izberite jezik, vlogo glasu in točno besedilo. Besedilo lahko izberete tudi iz kataloga.", "IZBERI BESEDILO IZ KATALOGA"),
+        Step("Poslušajte trenutno različico", "Najprej poslušajte trenutni govor in ugotovite, kaj želite izboljšati.", "POSLUŠAJ IZBRANO BESEDILO"),
+        Step("Pripravite predogled", "Nov posnetek naročite samo za izbrano izjavo. Izdelava uporablja nastavljeno storitev; trenutni posnetek še ostane aktiven.", "PRIPRAVI NOV POSNETEK ZA PREDOGLED"),
+        Step("Poslušajte in potrdite", "Poslušajte pripravljeni predogled. Šele nato posebej potrdite zamenjavo. Tehnično preverjanje samo ne potrjuje naglasa ali zaznane glasnosti.", "POSLUŠAJ PRIPRAVLJENI PREDOGLED")
+    ))
     val music = Topic("Lokalna glasba", listOf(
         Step("Izberite datoteke", "Uporabite uvoz glasbe ali izberite mapo, do katere ima aplikacija dostop.", "btnImportLocalMusic"),
         Step("Mapa", "Pri izbiri mape potrdite dostop v Androidovem izbirniku. Izberite le mapo z želeno glasbo.", "btnPickLocalMusicFolder"),

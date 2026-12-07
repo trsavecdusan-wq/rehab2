@@ -51,6 +51,7 @@ class DevelopmentReviewActivity:AppCompatActivity() {
             }.setNegativeButton("NAZAJ",null).show()
         }
         button("NAZAJ") { finish() };setContentView(ScrollView(this).apply { addView(root) })
+        SettingsGuide.install(this, SettingsGuideTopics.drafts)
     }
     private fun edit(original:JSONObject) {
         val row=JSONObject(original.toString());val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8) }
