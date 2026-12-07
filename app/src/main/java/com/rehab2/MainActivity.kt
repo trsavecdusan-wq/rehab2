@@ -919,6 +919,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onSpeechCancelled() {
                 callMedia?.speaking(false)
+                callMedia?.cancelSpeech()
                 if(finishQuestionReply("cancelled"))return
                 recordLastAudioEvent("AAC callback onSpeechCancelled")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -927,6 +928,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onSpeechError() {
                 callMedia?.speaking(false)
+                callMedia?.cancelSpeech()
                 if(finishQuestionReply("error"))return
                 recordLastAudioEvent("AAC callback onSpeechError")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -3665,7 +3667,7 @@ class MainActivity : AppCompatActivity() {
         // Review-only entry: preserve the patient's stored catalogue and every existing ID.
         if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.id in setOf("family_group","friends_group","i_want")) {
             val group=when(item.id) { "family_group"->"family"; "friends_group"->"friends"; else->"all" }
-            val call=AacItem(id="call_preview_$group",labelSl="KLIC",labelUk="ДЗВІНОК",imagePath="",
+            val call=AacItem(id="call_preview_$group",labelSl="KLIC",labelUk="ДЗВІНОК",imagePath="system/action_call.png",
                 actionType="call_contacts",targetPageId=group,isRootItem=false,addsToSentence=false,speaksImmediately=false)
             return listOf(call)+existing
         }
