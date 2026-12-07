@@ -14,6 +14,7 @@ export function createCalls({store=createCallStore(),now=Date.now}={}){
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
     const bucket=limits.get(owner)||{count:0,until:now()+60000};if(++bucket.count>180)fail(429,'Slow down');limits.set(owner,bucket);
     const r=await record(owner, ['configure','invite','claim','approve','revoke'].includes(action));
+    r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
@@ -23,7 +24,8 @@ export function createCalls({store=createCallStore(),now=Date.now}={}){
       if(!found)fail(410,'Invitation expired or used');
       const [key,c]=found; const credential=owner+'.'+b.secret;
       c.peerHash=hash(credential);c.approved=false;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
-      await save(owner,r);return {contact:key,confirmation:c.confirmation,pending:true};
+      await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)calls.delete(callId);
+      return {contact:key,confirmation:c.confirmation,pending:true};
     }
     if(action==='configure'){
       if(!device || !valid(contact))fail(403,'Caregiver required');

@@ -14,12 +14,18 @@ import java.util.concurrent.Executors
 class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val ended:()->Unit) {
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
+    private val files=java.util.LinkedHashMap<String,File>()
     @Volatile private var closed=false
-    @Volatile private var audioEpoch=0
-    @Volatile private var symbolEpoch=0
     private val origin="https://novarehab.invalid"
     private val connectivity=activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private val callback=object:ConnectivityManager.NetworkCallback(){override fun onAvailable(network:Network){activity.runOnUiThread { js("window.networkChanged&&networkChanged()") }}}
+    private val callback=object:ConnectivityManager.NetworkCallback(){
+        private fun changed(){activity.runOnUiThread { js("window.networkChanged&&networkChanged()") }}
+        override fun onAvailable(network:Network){changed()}
+        override fun onLost(network:Network){changed()}
+        override fun onCapabilitiesChanged(network:Network,capabilities:NetworkCapabilities){
+            if(Build.VERSION.SDK_INT>=23 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))changed()
+        }
+    }
     init {
         com.rehab2.aac.LiveTestSession.stop()
         view.settings.javaScriptEnabled=true;view.settings.domStorageEnabled=true
@@ -30,6 +36,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
             override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse {
                 val path=r.url.path
+                if(r.url.toString().startsWith("$origin/asset/")){
+                    val file=synchronized(files){files[path?.substringAfterLast('/')]}
+                    val input=runCatching{file?.takeIf{it.isFile&&it.length()<=8*1024*1024}?.inputStream()}.getOrNull()
+                    return WebResourceResponse("application/octet-stream",null,input?:java.io.ByteArrayInputStream(byteArrayOf()))
+                }
                 return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js")
                     WebResourceResponse(if(path!!.endsWith(".js"))"application/javascript" else "text/html","UTF-8",activity.assets.open("calls/"+path.substringAfterLast('/')))
                 else WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
@@ -65,24 +76,22 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         @JavascriptInterface fun ended(){activity.runOnUiThread { if(!closed)ended.invoke() }}
     }
     fun speaking(value:Boolean){js("window.localSpeech&&localSpeech($value)")}
-    fun cancelSpeech(){audioEpoch++;js("cancelSpeech()")}
+    fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
+    private fun offerFile(kind:String,file:File){
+        val key=java.util.UUID.randomUUID().toString()
+        synchronized(files){files[key]=file;while(files.size>16)files.remove(files.keys.first())}
+        js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+")")
+    }
     fun audio(file:File){
         if(closed || call.role!="patient" || file.length()>8*1024*1024)return
-        val epoch=audioEpoch
-        worker.execute { val bytes=runCatching{file.readBytes()}.getOrNull()?:return@execute
-            val data=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
-            activity.runOnUiThread { if(epoch==audioEpoch)js("queueAsset('audio',"+JSONObject.quote(data)+")") }
-        }
+        offerFile("audio",file)
     }
     fun symbol(label:String,file:File?){
         if(closed || call.role!="patient")return
         if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return
-        val epoch=++symbolEpoch
         js("sendLabel("+JSONObject.quote(label)+")")
         if(file==null || file.length()>2*1024*1024)return
-        worker.execute { val data=runCatching{android.util.Base64.encodeToString(file.readBytes(),android.util.Base64.NO_WRAP)}.getOrNull()?:return@execute
-            activity.runOnUiThread { if(epoch==symbolEpoch)js("queueAsset('image',"+JSONObject.quote(data)+")") }
-        }
+        offerFile("image",file)
     }
-    fun close(){if(closed)return;js("shutdown()");closed=true;runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow()}
+    fun close(){if(closed)return;js("shutdown()");closed=true;synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow()}
 }

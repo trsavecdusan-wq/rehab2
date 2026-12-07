@@ -1069,6 +1069,11 @@ class MainActivity : AppCompatActivity() {
             resetMainAacRootOnResume()
         }
         if(enabled) {
+            if(callMedia==null){
+                val preview=findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader)
+                for(i in 0 until preview.childCount)preview.getChildAt(i).visibility=View.VISIBLE
+                preview.layoutParams=preview.layoutParams.apply{height=(220*resources.displayMetrics.density).toInt()}
+            }
             radioPlayerController.stop()
             activeStationKey=null
             updateRadioTileColors()

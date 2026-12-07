@@ -40,11 +40,13 @@ try{
   const chunks=await pages[0].evaluate(()=>window.chunkCount);
   await pages[0].evaluate(async data=>{queueAsset('image',data);await assetQueue;},png);
   if(await pages[0].evaluate(()=>window.chunkCount)!==chunks)throw Error('Cached asset retransmitted');evidence.verifiedPersistentCache=true;
+  // Lose the first handover notification: the periodic recovery must retry it.
+  await pages[1].evaluate(()=>{const original=NativeCall.request;let dropped=false;NativeCall.request=(n,a,b)=>{if(a==='signal'&&JSON.parse(b).kind==='restart'&&!dropped){dropped=true;reply(n,null,true);return;}original(n,a,b);};});
   const oldSdp=await pages[0].evaluate(()=>pc.localDescription.sdp);
   await pages[1].evaluate(()=>networkChanged());
   await pages[0].waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
   for(const page of pages)await page.waitForFunction(()=>pc.connectionState==='connected'&&pc.signalingState==='stable',null,{timeout:30000});
-  evidence.iceRestart=true;
+  evidence.iceRestart=true; evidence.retriesLostHandoverNotification=true;
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
   if(relay&&evidence.candidates?.local!=='relay')throw Error('Relay not used');
   await pages[0].screenshot({path:'build/call-test-'+evidence.mode+'.png'});

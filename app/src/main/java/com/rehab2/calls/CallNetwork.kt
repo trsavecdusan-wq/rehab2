@@ -8,8 +8,17 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.rehab2.aac.LiveBackend
 import org.json.JSONObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 object CallNetwork {
+    private val pairingClient=okhttp3.OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(60,java.util.concurrent.TimeUnit.SECONDS).build()
+    fun pairRequest(token:String,action:String,body:JSONObject):JSONObject {
+        require(action in setOf("claim","status"))
+        val request=okhttp3.Request.Builder().url("https://novarehab-backend.onrender.com/v1/calls/$action")
+            .header("Authorization","Bearer $token").post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        return pairingClient.newCall(request).execute().use{r->check(r.isSuccessful){"Pairing unavailable"};JSONObject(r.body?.string()?:"{}")}
+    }
     data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String)
     @Volatile var active:Active?=null
     fun peer(c:Context)=c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getBoolean("peer",false)
