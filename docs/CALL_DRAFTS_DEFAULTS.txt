@@ -57,7 +57,10 @@ show automatic transcription ON. Private UUID preservation was tested with
 synthetic data in the emulator, not directly read from the physical tablet.
 
 The device-only synthetic crossword test produced an AI text proposal but
-image generation returned HTTP 401. The test correctly refused to queue
+image generation returned HTTP 401. Live backend 731fd32 classified the
+provider error as missing_permission (invalid_request_error), confirming
+that image access must be enabled for the existing server credential.
+No key was copied out of Render or added to an APK. The test refused to queue
 an illustrated success report. This is a real unresolved failure, not a
 successful mail/illustration check. Release test-video-1.2.868 remains a
 draft pending resolution. Backend diagnostic logs contain only status,
