@@ -29,8 +29,25 @@ test('durable pairing approval, direction enforcement, acceptance, isolation, re
   const revoked=await patient('invite',{contact:'dusan'});
   await patient('revoke',{contact:'dusan'});
   await assert.rejects(peer('claim',{invite:revoked.invite,secret}),{status:410});
-  const next=await patient('invite',{contact:'dusan'});time+=900001;
+  const next=await patient('invite',{contact:'dusan'});time+=86400000;
   await assert.rejects(peer('claim',{invite:next.invite,secret}),{status:410});
+});
+
+test('invitation lasts 24 hours across restart and remains single use',async()=>{
+  let time=1000,value={contacts:{}};
+  const store={get:async()=>structuredClone(value),put:async(k,v)=>{value=structuredClone(v)}};
+  const owner='test-device',hash=s=>createHash('sha256').update(s).digest('hex');
+  let api=createCalls({store,now:()=>time});
+  await api('configure',{contact:'friend',incoming:true,outgoing:true},owner,true);
+  const issued=await api('invite',{contact:'friend'},owner,true);
+  assert.equal(issued.expiresIn,86400);
+  time+=86400000-1;
+  api=createCalls({store,now:()=>time});
+  const secret='a'.repeat(64),token=hash(owner)+'.'+secret;
+  assert.equal((await api('claim',{invite:issued.invite,secret},token,false)).approved,true);
+  await assert.rejects(api('claim',{invite:issued.invite,secret},token,false),{status:410});
+  time+=86400000;
+  assert.equal((await api('status',{},token,false)).approved,true);
 });
 
 test('previously issued invitations keep explicit approval until reissued',async()=>{

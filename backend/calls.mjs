@@ -3,6 +3,7 @@ import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const id=()=>randomBytes(24).toString('hex');
+const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 export function createCalls({store=createCallStore(),now=Date.now,push=createCallPush()}={}){
@@ -50,8 +51,8 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     if(!c)fail(404,'Contact missing');
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
-      const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+900000;c.inviteApproved=true;
-      await save(owner,r);return {invite:code,expiresIn:900};
+      const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+INVITATION_TTL_SECONDS*1000;c.inviteApproved=true;
+      await save(owner,r);return {invite:code,expiresIn:INVITATION_TTL_SECONDS};
     }
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');

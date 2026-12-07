@@ -115,7 +115,7 @@ class CallSettingsActivity : AppCompatActivity() {
         Thread{val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"invite",org.json.JSONObject().put("contact",com.rehab2.calls.CallNetwork.key(this,contact)))}
             runOnUiThread{if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
                 if(result.isSuccess){val url="https://novarehab-backend.onrender.com/call#"+result.getOrThrow().getString("invite")
-                    shareInvitation(contact,"NovaRehab — osebno povabilo za ${contact.name}. Velja 15 minut. Dostop je že odobren; povezave ne posredujte drugim.\n$url")
+                    shareInvitation(contact,"NovaRehab — osebno povabilo za ${contact.name}. Velja 24 ur. Dostop je že odobren; povezave ne posredujte drugim.\n$url")
                 }else Toast.makeText(this,"Povabilo ni ustvarjeno. Preverite povezavo s strežnikom.",Toast.LENGTH_LONG).show()
             }
         }.start()
