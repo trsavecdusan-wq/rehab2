@@ -28,9 +28,9 @@ test('illustration sends only motif, bounds output and rejects non-image provide
 test('image diagnostics expose status and code but never provider messages or keys',async()=>{
  const logs=[],warn=console.warn;console.warn=x=>logs.push(x);
  try{
-  const illustrate=createDraftIllustrator({apiKey:'synthetic-secret',fetcher:async()=>({ok:false,status:401,json:async()=>({error:{code:'insufficient_permissions',message:'synthetic-secret'}})})});
+  const illustrate=createDraftIllustrator({apiKey:'synthetic-secret',fetcher:async()=>({ok:false,status:401,json:async()=>({error:{code:'insufficient_permissions',message:'Missing scopes: image.write; synthetic-secret'}})})});
   await assert.rejects(illustrate('symbol',new AbortController().signal),e=>e.providerStatus===401);
-  assert.equal(JSON.parse(logs[0]).code,'insufficient_permissions');assert(!logs.join('').includes('synthetic-secret'));
+  assert.equal(JSON.parse(logs[0]).code,'insufficient_permissions');assert.equal(JSON.parse(logs[0]).reason,'missing_permission');assert(!logs.join('').includes('synthetic-secret'));assert(!logs.join('').includes('image.write'));
  }finally{console.warn=warn;}
 });
 function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}

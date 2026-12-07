@@ -26,7 +26,9 @@ export function createDraftIllustrator({apiKey=process.env.OPENAI_API_KEY,model=
    const rawCode=error.error?.code||error.error?.type||'unknown';
    const code=typeof rawCode==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(rawCode)?rawCode:'unknown';
    // Log only a provider status/code, never its message (which can echo keys).
-   console.warn(JSON.stringify({event:'call_icon_provider_error',status:r.status,code}));
+   const message=String(error.error?.message||'');
+   const reason=/missing scopes|insufficient permissions|permission.*required|not.*permission/i.test(message)?'missing_permission':/incorrect api key|invalid api key|revoked/i.test(message)?'invalid_key':/verif/i.test(message)?'verification_required':/model.*access|not.*access.*model/i.test(message)?'model_access':'unspecified';
+   console.warn(JSON.stringify({event:'call_icon_provider_error',status:r.status,code,reason}));
    throw Object.assign(new Error('Illustration unavailable'),{status:502,providerStatus:r.status});
   }
   const data=await r.json(),image=data.data?.[0]?.b64_json;
