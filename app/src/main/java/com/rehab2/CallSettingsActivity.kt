@@ -40,7 +40,12 @@ class CallSettingsActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { addView(root) })
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
-        text("Razvojni predogled: nastavitve se shranjujejo, povezovanje s telefonom in dejanski klici še niso vključeni.")
+        text("TESTNI VIDEO KLICI: obe napravi naj imata aplikacijo odprto. Klici se ne snemajo. Prepisovanje klicev še ni vključeno.")
+        button(if(com.rehab2.calls.CallNetwork.enabled(this)) "IZKLJUČI TESTNE KLICE" else "VKLJUČI TESTNE KLICE") {
+            com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()
+        }
+        button("POVEŽI TA TELEFON S POVABILOM") {startActivity(Intent(this,CallPairActivity::class.java))}
+        button("PREVERI IN POTRDI TELEFONE") {checkPhones()}
         button("PREDOGLED KLICNE MREŽE / ПЕРЕГЛЯД") {
             com.rehab2.calls.CallPreview.prepare(this)
             startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -65,6 +70,7 @@ class CallSettingsActivity : AppCompatActivity() {
         if(result.isFailure) { text("Podatkov kontaktov ni mogoče prebrati. Obstoječih podatkov ne prepisujem."); return }
         result.getOrThrow().sortedBy { it.name.lowercase() }.forEach { contact ->
             button("${contact.name}\n${if(contact.group=="family") "DRUŽINA" else "PRIJATELJI"} · kliče: ${if(contact.outgoing) "DA" else "NE"} · prejema: ${if(contact.incoming) "DA" else "NE"}") { edit(contact) }
+            button("POVABI: ${contact.name}") {invite(contact)}
         }
         text("Dovoljenja veljajo samo za ta pacientov profil. Kontakt je lahko v obeh smereh dovoljen, dovoljen samo v eni smeri ali blokiran. Za aktivacijo bo potrebna potrjena povezava z napravo sogovornika.")
     }
@@ -91,7 +97,30 @@ class CallSettingsActivity : AppCompatActivity() {
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val value=contact.copy(name=name.text.toString().trim(),group=if(family.isChecked)"family" else "friends",outgoing=outgoing.isChecked,incoming=incoming.isChecked,showSymbols=symbols.isChecked)
             val ok=runCatching { CallContactStore.save(this,patient,value) }.getOrDefault(false)
-            if(ok) { dialog.dismiss(); render() } else name.error="Ni shranjeno: preveri ime in aktivni profil."
+            if(ok) { dialog.dismiss(); render();Thread{val saved=runCatching{com.rehab2.calls.CallNetwork.configure(this,value)}.isSuccess;runOnUiThread{if(!saved)Toast.makeText(this,"Lokalno shranjeno; strežnik ni potrdil spremembe. Pred klicem ponovite shranjevanje.",Toast.LENGTH_LONG).show()}}.start() } else name.error="Ni shranjeno: preveri ime in aktivni profil."
         } }; dialog.show()
     }
+    private fun invite(contact:CallContactStore.Contact){
+        Thread{val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"invite",org.json.JSONObject().put("contact",com.rehab2.calls.CallNetwork.key(this,contact)))}
+            runOnUiThread{if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
+                if(result.isSuccess){val url="https://novarehab-backend.onrender.com/call#"+result.getOrThrow().getString("invite")
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"NovaRehab — osebno povabilo za ${contact.name}. Velja 15 minut. Po namestitvi mora skrbnik potrditi kodo telefona.\n$url"),"Pošlji povabilo"))
+                }else Toast.makeText(this,"Povabilo ni ustvarjeno. Preverite povezavo s strežnikom.",Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+    private fun checkPhones(){Thread{val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"status")};runOnUiThread{
+        if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
+        val list=result.getOrNull()?.optJSONArray("contacts")
+        if(list==null){Toast.makeText(this,"Strežnik ni dosegljiv.",Toast.LENGTH_LONG).show();return@runOnUiThread}
+        val contacts=CallContactStore.contacts(this,patient)
+        val rows=(0 until list.length()).map{list.getJSONObject(it)}.filter{row->contacts.any{com.rehab2.calls.CallNetwork.key(this,it)==row.optString("contact")}}
+        AlertDialog.Builder(this).setTitle("Telefoni — primerjajte kodo z zaslonom telefona")
+            .setItems(rows.map{row->val name=contacts.first{com.rehab2.calls.CallNetwork.key(this,it)==row.optString("contact")}.name;"$name: ${row.optString("confirmation")} ${if(row.optBoolean("approved")) "POTRJEN" else "ČAKA"}"}.toTypedArray()){_,index->
+                val row=rows[index]
+                AlertDialog.Builder(this).setTitle("${row.optString("confirmation")}").setMessage("Potrdite samo, če se ta koda ujema s telefonom sogovornika.")
+                    .setPositiveButton("POTRDI"){_,_->updatePhone("approve",row)}.setNeutralButton("PREKLIČI DOSTOP"){_,_->updatePhone("revoke",row)}.setNegativeButton("NAZAJ",null).show()
+            }.setNegativeButton("NAZAJ",null).show()
+    }}.start()}
+    private fun updatePhone(action:String,row:org.json.JSONObject){Thread{val ok=runCatching{com.rehab2.calls.CallNetwork.request(this,action,row)}.isSuccess;runOnUiThread{Toast.makeText(this,if(ok)"Shranjeno na strežniku." else "Sprememba ni potrjena.",Toast.LENGTH_LONG).show()}}.start()}
 }

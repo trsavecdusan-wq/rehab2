@@ -49,12 +49,23 @@ class CallContactsActivity : AppCompatActivity() {
                 else bitmap?.recycle()
             }
         }.start()
-        text("Razvojni predogled / Перегляд\nPovezava s telefonom še ni pripravljena.")
+        text("VIDEO KLIC / ВІДЕОДЗВІНОК\nKamera in mikrofon se vključita po sprejemu klica.")
         button("POKLIČI / ЗАТЕЛЕФОНУВАТИ") {
             val allowed=patient==CallContactStore.patient(this) && runCatching {
                 CallContactStore.contacts(this,patient).any { CallContactStore.identity(it.iconId)==CallContactStore.identity(contact.iconId) && it.outgoing }
             }.getOrDefault(false)
-            Toast.makeText(this,if(allowed) "Klic ni bil sprožen: telefon še ni povezan." else "Klic ni dovoljen.",Toast.LENGTH_LONG).show()
+            if(!allowed){Toast.makeText(this,"Klic ni dovoljen.",Toast.LENGTH_LONG).show();return@button}
+            if(!com.rehab2.calls.CallNetwork.enabled(this)){Toast.makeText(this,"Skrbnik mora vključiti testne klice.",Toast.LENGTH_LONG).show();return@button}
+            if(!com.rehab2.calls.CallNetwork.mediaPermissions(this))return@button
+            Thread {
+                val key=com.rehab2.calls.CallNetwork.key(this,contact)
+                val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"start",org.json.JSONObject().put("contact",key))}
+                runOnUiThread {
+                    if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
+                    if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient));finish()}
+                    else Toast.makeText(this,"Klic ni uspel. Preverite povezavo, zasedenost in potrditev telefona.",Toast.LENGTH_LONG).show()
+                }
+            }.start()
         }
         button("PREKLIČI / СКАСУВАТИ") { showContacts() }
     }

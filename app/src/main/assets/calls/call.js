@@ -1,0 +1,44 @@
+'use strict';
+let cfg,pc,stream,channel,after=0,stopped=false,busy=false,started=false,timer,seq=0,lastSeq=-1,failedAt=0,ice=[],assetQueue=Promise.resolve(),incoming=null,localAudio=false,lastRestart=0;
+const pending=new Map(),assets=new Map();let ticket=0;
+const $=id=>document.getElementById(id);
+function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Error('timeout'));},40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
+function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);error?p.reject(Error('request')):p.resolve(value);}
+function status(t){$('status').textContent=t;}
+function shutdown(){stopped=true;clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}
+$('end').onclick=()=>{api('end').catch(()=>{});shutdown();NativeCall.ended();};
+async function offer(){if(!pc||pc.signalingState!=='stable')return;await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await api('signal',{kind:'offer',payload:pc.localDescription});}
+async function networkChanged(){if(!pc||stopped||Date.now()-lastRestart<3000)return;lastRestart=Date.now();if(!failedAt)failedAt=Date.now();status('Obnavljam povezavo / Відновлення…');try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch{}}
+function bind(dc){channel=dc;dc.onmessage=async e=>{if(cfg.role!=='peer'||typeof e.data!=='string'||e.data.length>25000)return;try{
+  const m=JSON.parse(e.data);if(m.call!==cfg.id||!Number.isSafeInteger(m.seq)||m.seq<=lastSeq)return;lastSeq=m.seq;
+  if(m.type==='label'){$('aac').style.display='flex';$('label').textContent=String(m.text).slice(0,2000);return;}
+  if(m.type==='begin'){if(!['audio','image'].includes(m.kind)||!Number.isSafeInteger(m.bytes)||m.bytes<1||m.bytes>8*1024*1024||!/^[a-f0-9]{64}$/.test(m.hash))return;incoming={...m,parts:[],size:0};return;}
+  if(m.type==='chunk'&&incoming){incoming.size+=m.data.length;if(incoming.size>Math.ceil(incoming.bytes/3)*4+4){incoming=null;return;}incoming.parts.push(m.data);return;}
+  if(m.type==='finish'&&incoming){const a=incoming;incoming=null;const b=Uint8Array.from(atob(a.parts.join('')),c=>c.charCodeAt(0));if(b.length!==a.bytes)return;const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(hash!==a.hash||stopped)return;
+    const url=URL.createObjectURL(new Blob([b],{type:a.kind==='audio'?'audio/wav':'image/png'}));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
+    if(a.kind==='image')$('symbol').src=url;else {const sound=new Audio(url);$('remote').muted=true;const restore=()=>{$('remote').muted=false;};sound.onended=restore;sound.onerror=restore;sound.play().catch(restore);}
+  }
+}catch{incoming=null;}};}
+async function send(m){if(cfg.role!=='patient'||channel?.readyState!=='open')return false;while(channel.bufferedAmount>131072){if(stopped)return false;await new Promise(r=>setTimeout(r,25));}channel.send(JSON.stringify({...m,call:cfg.id,seq:++seq}));return true;}
+function sendLabel(text){send({type:'label',text}).catch(()=>{});}
+function queueAsset(kind,data){if(cfg.role!=='patient')return;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped)return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');await send({type:'begin',kind,bytes:bytes.length,hash});for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000)}))return;await send({type:'finish'});}).catch(()=>{});}
+function localSpeech(active){localAudio=active;stream?.getAudioTracks().forEach(t=>t.enabled=cfg.microphone&&!active);}
+async function media(){if(started)return;const servers=await api('ice');pc=new RTCPeerConnection(servers);if(!failedAt)failedAt=Date.now();
+  pc.onicecandidate=e=>{if(e.candidate)api('signal',{kind:'ice',payload:e.candidate}).catch(()=>{});};
+  pc.ontrack=e=>{$('remote').srcObject=e.streams[0];};
+  pc.ondatachannel=e=>bind(e.channel);
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){status('POVEZANO / З’ЄДНАНО');failedAt=0;}else if(['failed','disconnected'].includes(pc.connectionState)){if(!failedAt)failedAt=Date.now();networkChanged();}};
+  if(cfg.microphone||cfg.camera){stream=await navigator.mediaDevices.getUserMedia({audio:cfg.microphone?{echoCancellation:true,noiseSuppression:true}:false,video:cfg.camera?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20},facingMode:'user'}:false});$('local').srcObject=stream;stream.getTracks().forEach(t=>pc.addTrack(t,stream));localSpeech(localAudio);}
+  else {pc.addTransceiver('audio',{direction:'recvonly'});pc.addTransceiver('video',{direction:'recvonly'});}
+  if(cfg.role===cfg.caller){bind(pc.createDataChannel('aac'));await offer();}started=true;
+}
+async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after});if(r.state==='idle'){shutdown();NativeCall.ended();return;}
+  if(r.state==='accepted'){await media();for(const e of r.events||[]){
+    if(e.kind==='restart'&&cfg.role===cfg.caller)await offer();
+    if(e.kind==='offer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];await pc.setLocalDescription(await pc.createAnswer());await api('signal',{kind:'answer',payload:pc.localDescription});}
+    if(e.kind==='answer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];}
+    if(e.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(e.payload);else ice.push(e.payload);}after=e.seq;
+  }}else status('KLIČEM — čakam na sprejem / ВИКЛИК…');
+}catch{status('Povezava ni uspela, ponavljam / Повтор…');if(!started){stream?.getTracks().forEach(t=>t.stop());pc?.close();pc=null;}if(!failedAt)failedAt=Date.now();}finally{busy=false;if(failedAt&&Date.now()-failedAt>60000){api('end').catch(()=>{});shutdown();NativeCall.ended();}if(!stopped)timer=setTimeout(poll,1500);}}
+function boot(config){cfg=config;poll();}
+

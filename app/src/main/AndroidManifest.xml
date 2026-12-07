@@ -49,6 +49,15 @@
         <activity android:name=".LiveCaptureActivity" android:exported="false" />
         <activity android:name=".CallSettingsActivity" android:exported="false" />
         <activity android:name=".CallContactsActivity" android:exported="false" />
+        <activity android:name=".CallPhoneActivity" android:exported="false" />
+        <activity android:name=".CallPairActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="novarehab" android:host="pair" />
+            </intent-filter>
+        </activity>
         <activity android:name=".DevelopmentReviewActivity" android:exported="false" />
         <activity android:name=".SpeechRepairActivity" android:exported="false" />
         <activity android:name=".AdminSuggestionsActivity" android:exported="false" />

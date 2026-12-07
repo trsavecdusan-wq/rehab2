@@ -1,0 +1,33 @@
+package com.rehab2
+import android.os.Bundle
+import android.content.Intent
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import com.rehab2.aac.LiveBackend
+import org.json.JSONObject
+
+class CallPairActivity:AppCompatActivity(){
+    override fun onCreate(b:Bundle?){super.onCreate(b)
+        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)};setContentView(root)
+        root.addView(TextView(this).apply{text="POVEŽI TELEFON / ПІДКЛЮЧИТИ ТЕЛЕФОН\nVnesite osebno povabilo s pacientove tablice. Nato mora skrbnik na tablici potrditi enako kodo. Kamera in mikrofon se vključita šele ob sprejetem klicu.";textSize=20f})
+        val input=EditText(this).apply{hint="Povabilo / Запрошення";setText(intent.data?.getQueryParameter("invite").orEmpty())};root.addView(input)
+        val status=TextView(this);root.addView(status)
+        root.addView(Button(this).apply{text="POVEŽI / ПІДКЛЮЧИТИ";setOnClickListener{
+            val raw=input.text.toString().trim();val code=if(raw.contains('#'))raw.substringAfter('#') else raw
+            if(!code.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}"))){status.text="Povabilo ni veljavno.";return@setOnClickListener}
+            // Never replace an already configured patient backend from an external link.
+            if(LiveBackend.url(this@CallPairActivity).isNotBlank()&&!com.rehab2.calls.CallNetwork.peer(this@CallPairActivity)){status.text="Ta naprava je že nastavljena kot pacientova. Povezavo odprite na telefonu.";return@setOnClickListener}
+            isEnabled=false
+            Thread {
+                val secret=java.security.SecureRandom().let{r->ByteArray(32).also(r::nextBytes).joinToString(""){"%02x".format(it)}}
+                val result=runCatching {
+                    getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).commit()
+                    LiveBackend.save(this@CallPairActivity,"https://novarehab-backend.onrender.com",code.substringBefore('.')+"."+secret)
+                    val response=com.rehab2.calls.CallNetwork.request(this@CallPairActivity,"claim",JSONObject().put("invite",code).put("secret",secret))
+                    getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).commit();response
+                }
+                runOnUiThread{isEnabled=true;if(result.isSuccess){status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
+            }.start()
+        }})
+    }
+}

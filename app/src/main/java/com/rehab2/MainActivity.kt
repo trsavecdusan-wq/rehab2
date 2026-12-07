@@ -899,7 +899,9 @@ class MainActivity : AppCompatActivity() {
             recordLastAudioEvent(event)
         }
         aacAudioPlayer.setSpeechListener(object : AacAudioPlayer.SpeechListener {
+            override fun onAudioFileReady(file:java.io.File) { callMedia?.speaking(true);callMedia?.audio(file) }
             override fun onSpeechStarted() {
+                callMedia?.speaking(true)
                 recordLastAudioEvent("AAC callback onSpeechStarted lock=$shouldLockMainAacInputOnSpeechStart")
                 if (shouldLockMainAacInputOnSpeechStart) {
                     lockMainAacInput()
@@ -907,6 +909,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCompleted() {
+                callMedia?.speaking(false)
                 if(finishQuestionReply("completed"))return
                 recordLastAudioEvent("AAC callback onSpeechCompleted")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -915,6 +918,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCancelled() {
+                callMedia?.speaking(false)
                 if(finishQuestionReply("cancelled"))return
                 recordLastAudioEvent("AAC callback onSpeechCancelled")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -922,6 +926,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechError() {
+                callMedia?.speaking(false)
                 if(finishQuestionReply("error"))return
                 recordLastAudioEvent("AAC callback onSpeechError")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -1030,6 +1035,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var callLayoutPreview = false
+    private var callMedia:com.rehab2.calls.CallMediaView?=null
+    private var callLobby:com.rehab2.calls.CallLobby?=null
+    private fun attachVideoCall(){
+        val active=com.rehab2.calls.CallNetwork.active?:return
+        if(callMedia!=null)return
+        if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
+        radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
+        callLayoutPreview=true
+        val header=findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader)
+        header.visibility=View.VISIBLE
+        for(i in 0 until header.childCount)header.getChildAt(i).visibility=View.GONE
+        header.layoutParams=header.layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()}
+        findViewById<View>(R.id.radioAndStatusHeader).visibility=View.GONE
+        callMedia=com.rehab2.calls.CallMediaView(this,active){closeVideoCall()}
+        header.addView(callMedia!!.view,android.widget.LinearLayout.LayoutParams(-1,-1))
+        configureMainAacTiles();resetMainAacRootOnResume()
+    }
+    private fun closeVideoCall(){
+        val media=callMedia;callMedia=null
+        if(media!=null){findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader).removeView(media.view);media.close()}
+        com.rehab2.calls.CallNetwork.stop(this)
+        updateCallPreviewLayout(false);resetMainAacRootOnResume()
+    }
     private fun updateCallPreviewLayout(enabled: Boolean) {
         callLayoutPreview = enabled
         findViewById<View>(R.id.radioAndStatusHeader).visibility = if(enabled) View.GONE else View.VISIBLE
@@ -1066,6 +1094,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
         KioskPolicy.enter(this)
         if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(true)
         if(isHomeReturn()) {
@@ -1101,9 +1130,13 @@ class MainActivity : AppCompatActivity() {
             resetMainAacRootOnResume()
         }
         com.rehab2.patient.LanaIconOffer.showOnce(this)
+        attachVideoCall()
+        if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
     }
 
     override fun onPause() {
+        callLobby?.close();callLobby=null
+        if(callMedia!=null)closeVideoCall()
         if(callLayoutPreview) updateCallPreviewLayout(false)
         questionChoicePanel?.pause()
         questionReplyPending=false
@@ -1835,7 +1868,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleMainAacItemAction(item: AacItem) {
-        if(callLayoutPreview && item.actionType=="call_contacts") {
+        if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.actionType=="call_contacts") {
             aacAudioPlayer.interruptCurrentSpeechForNewInput()
             val destination=Intent(this,CallContactsActivity::class.java)
             if(item.targetPageId in setOf("family","friends")) destination.putExtra("group",item.targetPageId)
@@ -2354,6 +2387,7 @@ class MainActivity : AppCompatActivity() {
         languageCode: String,
         delayMs: Long = 0L
     ) {
+        if(callMedia!=null){val item=mainAacItemsById[itemId];callMedia?.symbol(text,item?.let{com.rehab2.aac.AacPatientImages.resolve(this,it)})}
         mainAacSpeakCallNumberForTap += 1
         recordLastAudioEvent(
             "AAC speakCall #$mainAacSpeakCallNumberForTap tapId=$mainAacTapId source=$source itemId=$itemId delayMs=$delayMs resolvedSpeechText='${text.take(80)}' language=$languageCode"
@@ -3629,7 +3663,7 @@ class MainActivity : AppCompatActivity() {
     private fun mainAacChildrenFor(item: AacItem): List<AacItem> {
         val existing=com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item))
         // Review-only entry: preserve the patient's stored catalogue and every existing ID.
-        if(callLayoutPreview && item.id in setOf("family_group","friends_group","i_want")) {
+        if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.id in setOf("family_group","friends_group","i_want")) {
             val group=when(item.id) { "family_group"->"family"; "friends_group"->"friends"; else->"all" }
             val call=AacItem(id="call_preview_$group",labelSl="KLIC",labelUk="ДЗВІНОК",imagePath="",
                 actionType="call_contacts",targetPageId=group,isRootItem=false,addsToSentence=false,speaksImmediately=false)

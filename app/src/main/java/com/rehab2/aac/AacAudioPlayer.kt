@@ -24,6 +24,7 @@ class AacAudioPlayer(
     private val audioDebug: (String) -> Unit = {}
 ) : TextToSpeech.OnInitListener {
     interface SpeechListener {
+        fun onAudioFileReady(file:File) {}
         fun onSpeechStarted()
         fun onSpeechCompleted()
         fun onSpeechCancelled()
@@ -443,6 +444,7 @@ class AacAudioPlayer(
                     requestMusicAudioFocus()
                     RadioDuckingCoordinator.duckForSpeech(context, this)
                     com.rehab2.aac.LiveTestSession.record("speech_will_start")
+                    speechListener?.onAudioFileReady(audioFile)
                     prepared.start()
                     traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
                     val playSerial=serial

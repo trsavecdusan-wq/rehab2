@@ -3,11 +3,13 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {createDelivery} from './delivery.mjs';
 import {publicPages} from './public-pages.mjs';
+import {createCalls} from './calls.mjs';
+import {callPage} from './call-page.mjs';
 
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
-  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery()}={}) {
+  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), calls=createCalls()}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
@@ -20,6 +22,9 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store'); res.setHeader('Content-Type','application/json');
     const send=(code,data)=>{res.writeHead(code);res.end(JSON.stringify(data));};
+    if(req.method==='GET' && req.url==='/call'){
+      res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Security-Policy',callPage.csp);res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.writeHead(200);return res.end(callPage.html);
+    }
     if(req.method==='GET' && publicPages.has(req.url)) {
       res.setHeader('Content-Type','text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy',"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
@@ -30,6 +35,12 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       reap();
       const token=(req.headers.authorization||'').replace(/^Bearer /,'');
       const owner=hash(token), device=token.length>=32 && deviceHashes.some(h=>equal(h,owner));
+      if(req.method==='POST' && /^\/v1\/calls\/[a-z]+$/.test(req.url||'')) {
+        const chunks=[];let size=0;
+        for await(const chunk of req){size+=chunk.length;if(size>70000)return send(413,{error:'Request too large'});chunks.push(chunk);}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
+        return send(200,await calls(req.url.split('/').pop(),body,token,device));
+      }
       const sessionEntry=[...sessions].find(([,s])=>equal(s.token,token));
       const session=sessionEntry?.[1];
       if(!device && !session) return send(401,{error:'Unauthorized'});
