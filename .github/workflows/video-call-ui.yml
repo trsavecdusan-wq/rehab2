@@ -1,5 +1,6 @@
 name: Signed video-call UI and upgrade
 on:
+  workflow_dispatch:
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
 permissions:

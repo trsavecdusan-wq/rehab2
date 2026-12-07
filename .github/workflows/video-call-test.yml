@@ -1,5 +1,6 @@
 name: Video call transport tests
 on:
+  workflow_dispatch:
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
 permissions:
