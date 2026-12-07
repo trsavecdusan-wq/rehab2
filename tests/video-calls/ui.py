@@ -6,8 +6,8 @@ def call_settings(first=False):
  t=save('home-settings');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
- if first:
-  tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('1604')
+ # Advanced access is deliberately session-scoped; unlock after every restart.
+ tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('1604')
  tap(seek('com.rehab2:id/btnSettingsModuleVideoCalls'),'com.rehab2:id/btnSettingsModuleVideoCalls');pin('0416')
  return save('call-settings')
 try:
