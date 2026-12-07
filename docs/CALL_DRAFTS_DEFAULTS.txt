@@ -39,14 +39,32 @@ Tests: call-transcript.test.mjs, gmail.test.mjs, video-calls/ui.py.
 No catalog, personal layout, signing, OTA, rollback or main changes.
 
 Validation: Android :app:compileDebugKotlin succeeds (offline, JDK 17).
-52 local backend/display/push tests pass, including mocked
+54 local backend/display/push tests pass, including mocked
 image generation success/failure, duplicate concepts, translated originals,
 MIME attachment validation and durable email deduplication after restart.
-The CI-only emulator script now checks default ON and saved OFF surviving
-reinstall; that updated UI scenario has not yet been executed.
-Real generated image quality, delivery of an illustrated report, phone UI
-and physical tablet behavior still require end-to-end testing. No new APK
-or server deployment is claimed by this document.
+Signed Android CI 47912368965, transport CI 47912569873 and emulator CI
+47912576691 all pass for APK commit af1d3e0. Emulator verifies signed
+852-to-868 upgrade preserving a synthetic UUID/private file/contact,
+protected settings navigation, default ON, saved OFF after reinstall and
+restart, saved ON after restart, all four grids, call/cancel selection and
+fresh versus existing-profile invitation handoff. The optional public TURN
+probe timed out; this does not verify the configured private TURN service.
+
+Physical SM-T575 was upgraded in place to 1.2.868 / 11056. Signature is
+unchanged. All 1052 external app files retained identical SHA256 hashes;
+main-grid texts and node bounds were unchanged. The protected call settings
+show automatic transcription ON. Private UUID preservation was tested with
+synthetic data in the emulator, not directly read from the physical tablet.
+
+The device-only synthetic crossword test produced an AI text proposal but
+image generation returned HTTP 401. The test correctly refused to queue
+an illustrated success report. This is a real unresolved failure, not a
+successful mail/illustration check. Release test-video-1.2.868 remains a
+draft pending resolution. Backend diagnostic logs contain only status,
+provider code and fixed reason classification, never keys/provider messages.
+Real generated image quality and illustrated delivery remain unverified.
+No physical two-party/mobile/background call or pronunciation test was
+performed in this iteration. No test proposal was inserted in patient drafts.
 
 API parameters checked against official reference:
 https://developers.openai.com/api/reference/resources/images/methods/generate
