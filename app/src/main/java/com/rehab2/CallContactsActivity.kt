@@ -62,7 +62,7 @@ class CallContactsActivity : AppCompatActivity() {
                 val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"start",org.json.JSONObject().put("contact",key))}
                 runOnUiThread {
                     if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
-                    if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient));finish()}
+                    if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}
                     else Toast.makeText(this,"Klic ni uspel. Preverite povezavo, zasedenost in potrditev telefona.",Toast.LENGTH_LONG).show()
                 }
             }.start()

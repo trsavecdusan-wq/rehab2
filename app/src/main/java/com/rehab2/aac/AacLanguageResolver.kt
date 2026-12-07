@@ -9,6 +9,7 @@ object AacLanguageResolver {
     const val DEFAULT_LANGUAGE_CODE = "sl"
 
     fun readSelectedLanguageCode(context: Context): String {
+        com.rehab2.calls.CallNetwork.active?.takeIf { it.patient==com.rehab2.calls.CallContactStore.patient(context) }?.language?.let { return normalize(it) }
         val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
             .getString(PREF_ACTIVE_SPEECH_LANGUAGE, DEFAULT_LANGUAGE_CODE)
         return normalize(raw)

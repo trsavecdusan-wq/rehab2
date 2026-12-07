@@ -30,7 +30,7 @@ class CallLobby(private val a:Activity,private val changed:()->Unit) {
                         .setPositiveButton("SPREJMI / ПРИЙНЯТИ"){_,_->
                             if(!CallNetwork.mediaPermissions(a)){shown="";return@setPositiveButton}
                             Thread { val ok=runCatching{CallNetwork.request(a,"accept",JSONObject().put("id",id).put("contact",key))}.isSuccess
-                                a.runOnUiThread { if(ok&&!stopped){CallPush.cancel(a,id);CallNetwork.active=CallNetwork.Active(id,key,contact?.name?:"NovaRehab",r.optString("caller"),role,patient);changed()}else shown="" }
+                                a.runOnUiThread { if(ok&&!stopped){CallPush.cancel(a,id);CallNetwork.active=CallNetwork.Active(id,key,contact?.name?:"NovaRehab",r.optString("caller"),role,patient,r.optString("language","sl"));changed()}else shown="" }
                             }.start()
                         }.setNegativeButton("ZAVRNI / ВІДХИЛИТИ"){_,_->CallPush.cancel(a,id);Thread{runCatching{CallNetwork.request(a,"end",JSONObject().put("id",id).put("contact",key))}}.start()}
                         .setCancelable(false).show()

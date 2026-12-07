@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCalls} from './calls.mjs';
 
+test('contact language follows invitation and both call directions without changing an active call',async()=>{
+ const records=new Map(),owner='language-owner',hash=s=>createHash('sha256').update(s).digest('hex'),secret='e'.repeat(64),token=hash(owner)+'.'+secret;
+ const api=createCalls({store:{get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))}});
+ const patient=(a,b={})=>api(a,b,owner,true),peer=(a,b={})=>api(a,b,token,false);
+ await patient('configure',{contact:'friend',incoming:true,outgoing:true,language:'pt-br'});
+ const {invite}=await patient('invite',{contact:'friend'});
+ assert.equal((await peer('claim',{invite,secret})).language,'pt-br');
+ assert.equal((await peer('status')).language,'pt-br');
+ const first=await patient('start',{contact:'friend'});
+ assert.equal(first.language,'pt-br');assert.equal((await peer('poll')).language,'pt-br');
+ await patient('configure',{contact:'friend',incoming:true,outgoing:true,language:'uk'});
+ assert.equal((await peer('poll')).language,'pt-br');
+ await peer('end',{id:first.id});
+ const second=await peer('start');assert.equal(second.language,'uk');
+ assert.equal((await patient('poll')).language,'uk');
+ await assert.rejects(patient('configure',{contact:'friend',language:'<script>'}),{status:400});
+ await patient('configure',{contact:'friend',incoming:true,outgoing:true});
+ assert.equal((await peer('status')).language,'uk');
+});
+
 test('push registration is authenticated, routed only to allowed recipient, and removed on re-pair',async()=>{
  const records=new Map(),sent=[];const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))};
  const owner='test-owner',hash=s=>createHash('sha256').update(s).digest('hex'),secret='c'.repeat(64),token=hash(owner)+'.'+secret;

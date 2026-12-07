@@ -9,7 +9,7 @@ class CallPhoneActivity:AppCompatActivity(){
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout
     override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};setContentView(root);render()}
-    override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()}}
+    override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()};CallUpdates.check(this)}
     override fun onPause(){lobby?.close();lobby=null;media?.close();media=null;CallNetwork.stop(this);super.onPause()}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}
     private fun render(){
@@ -18,8 +18,9 @@ class CallPhoneActivity:AppCompatActivity(){
         val active=CallNetwork.active
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
         if(active!=null){media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
-        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nTestna različica: za sprejem klica pustite ta zaslon odprt.\nKlicev ne snemamo. Prepisovanje klicev še ni vključeno.";textSize=21f};root.addView(status)
+        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nKlicev ne snemamo. Prepisovanje klicev še ni vključeno.";textSize=21f};root.addView(status)
         root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
+        root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
         val preferences=getSharedPreferences("call_role",MODE_PRIVATE)
         root.addView(Switch(this).apply {
             text="PRIKAZUJ PREJETE IKONE IN NAPISE / ПОКАЗУВАТИ ОТРИМАНІ СИМВОЛИ"
@@ -33,11 +34,12 @@ class CallPhoneActivity:AppCompatActivity(){
         val call=Button(this).apply{text="POKLIČI / ЗАТЕЛЕФОНУВАТИ";isEnabled=false};root.addView(call)
         Thread {val r=runCatching{CallNetwork.request(this,"status")}.getOrNull();runOnUiThread{
             if(isFinishing)return@runOnUiThread
+            if(r!=null)preferences.edit().putString("language",r.optString("language","sl")).apply()
             status.append(if(r?.optBoolean("approved")==true)"\nPovezava potrjena." else "\nČakam na potrditev skrbnika. Koda: "+r?.optString("confirmation").orEmpty())
             call.isEnabled=r?.optBoolean("approved")==true&&r.optBoolean("canCall")
         }}.start()
         call.setOnClickListener{if(!CallNetwork.mediaPermissions(this))return@setOnClickListener;call.isEnabled=false
-            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"","NovaRehab",v.getString("caller"),"peer",CallContactStore.patient(this));render()}else{call.isEnabled=true;Toast.makeText(this,"Klic ni uspel. Preverite povezavo in dovoljenje.",Toast.LENGTH_LONG).show()}}}.start()
+            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"","NovaRehab",v.getString("caller"),"peer",CallContactStore.patient(this),v.optString("language","sl"));render()}else{call.isEnabled=true;Toast.makeText(this,"Klic ni uspel. Preverite povezavo in dovoljenje.",Toast.LENGTH_LONG).show()}}}.start()
         }
         root.addView(Button(this).apply{text="OSVEŽI / ОНОВИТИ";setOnClickListener{render()}})
     }

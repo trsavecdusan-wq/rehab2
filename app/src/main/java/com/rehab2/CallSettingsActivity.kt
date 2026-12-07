@@ -90,15 +90,21 @@ class CallSettingsActivity : AppCompatActivity() {
         val name=EditText(this).apply { setText(contact.name); hint="Ime kontakta"; maxLines=1; filters=arrayOf(android.text.InputFilter.LengthFilter(100)) }
         val phone=EditText(this).apply { setText(contact.phone); hint="Telefon z mednarodno predpono, npr. +386 …"; inputType=android.text.InputType.TYPE_CLASS_PHONE; maxLines=1 }
         val email=EditText(this).apply { setText(contact.email); hint="E-poštni naslov / Електронна пошта"; inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; maxLines=1 }
+        val language=AutoCompleteTextView(this).apply {
+            hint="Jezik sporazumevanja: sl, uk, en, de, it …"
+            setText(contact.language); maxLines=1
+            setAdapter(ArrayAdapter(this@CallSettingsActivity,android.R.layout.simple_dropdown_item_1line,java.util.Locale.getAvailableLocales().map{it.toLanguageTag().lowercase(java.util.Locale.ROOT)}.filter{CallContactStore.validLanguage(it)}.distinct().sorted()))
+        }
         val family=Switch(this).apply { text="DRUŽINA (izključeno: PRIJATELJI)"; isChecked=contact.group=="family" }
         val outgoing=Switch(this).apply { text="PACIENT LAHKO KLIČE TO OSEBO"; isChecked=contact.outgoing }
         val incoming=Switch(this).apply { text="OSEBA LAHKO KLIČE PACIENTA"; isChecked=contact.incoming }
         val symbols=Switch(this).apply { text="SOGOVORNIKU PRIKAŽI IZBRANO IKONO IN NAPIS"; isChecked=contact.showSymbols }
-        listOf(name,phone,email,family,outgoing,incoming,symbols).forEach { form.addView(it) }
+        listOf(name,phone,email,language,family,outgoing,incoming,symbols).forEach { form.addView(it) }
         val dialog=AlertDialog.Builder(this).setTitle("Kontakt / Контакт").setView(ScrollView(this).apply{addView(form)})
             .setPositiveButton("SHRANI",null).setNegativeButton("PREKLIČI",null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val value=contact.copy(name=name.text.toString().trim(),group=if(family.isChecked)"family" else "friends",outgoing=outgoing.isChecked,incoming=incoming.isChecked,showSymbols=symbols.isChecked,phone=phone.text.toString().trim(),email=email.text.toString().trim())
+            val value=contact.copy(name=name.text.toString().trim(),group=if(family.isChecked)"family" else "friends",outgoing=outgoing.isChecked,incoming=incoming.isChecked,showSymbols=symbols.isChecked,phone=phone.text.toString().trim(),email=email.text.toString().trim(),language=AacLanguageResolver.normalize(language.text.toString()))
+            if(language.text.isBlank()||!CallContactStore.validLanguage(value.language)){language.error="Vnesite jezikovno kodo, npr. sl, uk, en ali de.";return@setOnClickListener}
             if(!CallContactStore.validPhone(value.phone)){phone.error="Preverite telefonsko številko.";return@setOnClickListener}
             if(value.email.isNotEmpty()&&!android.util.Patterns.EMAIL_ADDRESS.matcher(value.email).matches()){email.error="Preverite e-poštni naslov.";return@setOnClickListener}
             val ok=runCatching { CallContactStore.save(this,patient,value) }.getOrDefault(false)

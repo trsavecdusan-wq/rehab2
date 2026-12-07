@@ -28,7 +28,7 @@ class CallPairActivity:AppCompatActivity(){
                     val response=runCatching{com.rehab2.calls.CallNetwork.pairRequest(token,"claim",JSONObject().put("invite",code).put("secret",secret))}
                         .getOrElse{com.rehab2.calls.CallNetwork.pairRequest(token,"status",JSONObject())}
                     LiveBackend.save(this@CallPairActivity,"https://novarehab-backend.onrender.com",token)
-                    getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).commit();response
+                    getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).putString("language",response.optString("language","sl")).commit();response
                 }
                 runOnUiThread{isEnabled=true;if(result.isSuccess){status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
             }.start()

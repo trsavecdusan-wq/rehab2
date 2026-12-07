@@ -54,7 +54,7 @@ class CallIncomingActivity:AppCompatActivity(){
                 if(result.getOrNull()?.optBoolean("accepted")!=true){status.text="Klic ni več na voljo. / Дзвінок недоступний.";accepting=false;handler.post(refresh);return@runOnUiThread}
                 CallPush.cancel(this,id);done=true;handler.removeCallbacksAndMessages(null)
                 val role=if(CallNetwork.peer(this))"peer" else "patient"
-                CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),"NovaRehab",r.optString("caller"),role,CallContactStore.patient(this)))
+                CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),"NovaRehab",r.optString("caller"),role,CallContactStore.patient(this),r.optString("language","sl")))
                 finish()
             }
         }.start()

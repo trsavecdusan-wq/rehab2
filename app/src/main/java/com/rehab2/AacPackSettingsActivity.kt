@@ -2967,7 +2967,7 @@ class AacPackSettingsActivity : AppCompatActivity() {
 
     private fun normalizeAacLanguageCode(rawValue: String?): String? {
         val value = rawValue?.trim()?.lowercase(Locale.ROOT).orEmpty()
-        return value.takeIf { it.matches(Regex("[a-z]{2,5}")) }
+        return value.takeIf { it.matches(Regex("[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}")) }
     }
 
     private fun buildSourceActivationStatus(): String {

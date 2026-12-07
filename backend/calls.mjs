@@ -26,12 +26,13 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const [key,c]=found; const credential=owner+'.'+b.secret;
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
       await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)calls.delete(callId);
-      return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved};
+      return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl'};
     }
     if(action==='configure'){
       if(!device || !valid(contact))fail(403,'Caregiver required');
       if(!r.contacts[contact]&&Object.keys(r.contacts).length>=50)fail(429,'Contact limit');
-      r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true};
+      if(b.language!==undefined && (typeof b.language!=='string'||! /^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(b.language)))fail(400,'Invalid language');
+      r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
       await save(owner,r);
       for(const [key,c] of calls)if(c.owner===owner&&c.contact===contact && !(c.caller==='patient'?b.outgoing:b.incoming))calls.delete(key);
       return {saved:true};
@@ -58,7 +59,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)calls.delete(key);}
       await save(owner,r);return {saved:true};
     }
-    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true};
+    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl'};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
     if(action==='ice'){
       // Public Open Relay shared-auth service, explicitly documented for free use.
@@ -72,18 +73,18 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(!(device?c.outgoing:c.incoming))fail(403,'Call direction denied');
       if([...calls.values()].some(x=>x.owner===owner))fail(409,'Busy');
       if(calls.size>=100)fail(429,'Capacity');
-      const key=id(),expires=now()+45000;calls.set(key,{owner,contact,caller:role,state:'ringing',expires,events:[],seq:0});
+      const key=id(),expires=now()+45000;calls.set(key,{owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0});
       const target=device?c.peerPush:c.patientPush;
       // Do not block signaling or other contacts on an external push provider.
       if(target){calls.get(key).pushDelivery='pending';Promise.resolve().then(()=>push(target,key,'ring',expires)).then(result=>{const call=calls.get(key);if(call)call.pushDelivery=result.sent?'submitted':'unavailable';}).catch(()=>{const call=calls.get(key);if(call)call.pushDelivery='failed';});}else calls.get(key).pushDelivery='unregistered';
-      return {id:key,caller:role,pushRegistered:!!target};
+      return {id:key,caller:role,language:c.language||'sl',pushRegistered:!!target};
     }
     if(action==='poll'){
       const found=b.id? [b.id,calls.get(b.id)]:[...calls].find(([,v])=>v.owner===owner && (device||v.contact===contact));
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
       const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){calls.delete(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,pushDelivery:v.pushDelivery||'unregistered',events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');

@@ -5006,6 +5006,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getActiveSpeechLanguage(): String {
+        com.rehab2.calls.CallNetwork.active?.takeIf { it.patient==com.rehab2.calls.CallContactStore.patient(this) }?.language?.let { return it }
         return getRawActiveSpeechLanguage()
             ?.trim()
             ?.lowercase(Locale.ROOT)
@@ -5034,7 +5035,7 @@ class MainActivity : AppCompatActivity() {
             "de" -> "DE"
             "hr" -> "HR"
             "sr" -> "RS"
-            else -> "SI"
+            else -> languageCode.uppercase(Locale.ROOT)
         }
     }
 
@@ -5046,7 +5047,7 @@ class MainActivity : AppCompatActivity() {
             "de" -> getString(R.string.language_label_de)
             "hr" -> getString(R.string.language_label_hr)
             "sr" -> getString(R.string.language_label_sr)
-            else -> getString(R.string.language_label_sl)
+            else -> Locale.forLanguageTag(languageCode).getDisplayName(Locale.forLanguageTag(languageCode)).ifBlank { languageCode }
         }
     }
 

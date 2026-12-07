@@ -19,14 +19,14 @@ object CallNetwork {
             .header("Authorization","Bearer $token").post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return pairingClient.newCall(request).execute().use{r->check(r.isSuccessful){"Pairing unavailable"};JSONObject(r.body?.string()?:"{}")}
     }
-    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String)
+    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,val language:String="sl")
     @Volatile var active:Active?=null
     fun peer(c:Context)=c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getBoolean("peer",false)
     fun enabled(c:Context)=peer(c)||c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).getBoolean("enabled",false)
     fun enable(c:Context,value:Boolean){c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).edit().putBoolean("enabled",value).commit()}
     fun key(c:Context,contact:CallContactStore.Contact)=CallContactStore.patient(c)+"_"+CallContactStore.identity(contact.iconId)
     fun request(c:Context,action:String,body:JSONObject=JSONObject())=LiveBackend.request(c,"/v1/calls/$action",body,track=false)
-    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming)).also{CallPush.register(c)}
+    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language)).also{CallPush.register(c)}
     fun mediaPermissions(a:Activity):Boolean {
         val s=CallContactStore.settings(a)
         val needed=mutableListOf<String>()

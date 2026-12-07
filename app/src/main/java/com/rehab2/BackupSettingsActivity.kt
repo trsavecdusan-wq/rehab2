@@ -125,6 +125,7 @@ class BackupSettingsActivity : AppCompatActivity() {
 
         refreshRestoreButtonState()
         refreshPrimaryActionButtonState()
+        if(intent.getBooleanExtra("check_call_update",false) && com.rehab2.calls.CallNetwork.peer(this))checkForUpdate()
     }
 
     override fun onResume() {
