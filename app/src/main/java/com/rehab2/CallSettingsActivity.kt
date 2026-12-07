@@ -40,7 +40,7 @@ class CallSettingsActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { addView(root) })
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
-        text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi vključita oba udeleženca med klicem. Osnutke potrdi skrbnik.")
+        text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi je privzeto vključen; izklop je spodaj. Osnutke potrdi skrbnik.")
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) "IZKLJUČI TESTNE KLICE" else "VKLJUČI TESTNE KLICE") {
             com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()
         }
@@ -61,6 +61,10 @@ class CallSettingsActivity : AppCompatActivity() {
             if(!CallContactStore.saveSettings(this,patient,old.copy(microphone=mic?:old.microphone,camera=cam?:old.camera))) {
                 Toast.makeText(this,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show(); finish()
             }
+        }
+        text(com.rehab2.calls.CallTranscription.NOTICE)
+        toggle("SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ",com.rehab2.calls.CallTranscription.enabled(this)) {
+            if(!com.rehab2.calls.CallTranscription.save(this,it)) { Toast.makeText(this,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show();render() }
         }
         toggle("MIKROFON OB SPREJETEM KLICU / МІКРОФОН",settings.microphone) { save(mic=it) }
         toggle("KAMERA OB SPREJETEM KLICU / КАМЕРА",settings.camera) { save(cam=it) }

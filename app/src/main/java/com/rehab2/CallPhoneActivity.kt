@@ -8,20 +8,31 @@ import com.rehab2.calls.*
 class CallPhoneActivity:AppCompatActivity(){
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout
-    override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};setContentView(root);render()}
+    private lateinit var host:FrameLayout
+    override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};host=FrameLayout(this);setContentView(host);render()}
     override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()};CallUpdates.check(this)}
     override fun onPause(){lobby?.close();lobby=null;super.onPause()}
     override fun onStop(){if(media!=null){media?.close();media=null;CallNetwork.stop(this)};super.onStop()}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}
     private fun render(){
         if(media!=null)return
-        root.removeAllViews()
+        (root.parent as? android.view.ViewGroup)?.removeView(root)
+        host.removeAllViews();root.removeAllViews()
         val active=CallNetwork.active
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
-        if(active!=null){media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
-        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nZvočnih posnetkov klicev ne shranjujemo. Med klicem lahko oba udeleženca dovolita prepis OpenAI, pregled osnutkov in e-pošto skrbniku.";textSize=21f};root.addView(status)
+        if(active!=null){host.addView(root);media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
+        host.addView(ScrollView(this).apply { addView(root) })
+        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nZvočnih posnetkov klicev ne shranjujemo. Samodejni prepis OpenAI je privzeto vključen; spodaj ga lahko izključite.";textSize=21f};root.addView(status)
         root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
         root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
+        root.addView(TextView(this).apply { text=CallTranscription.NOTICE })
+        root.addView(Switch(this).apply {
+            text="SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ"
+            isChecked=CallTranscription.enabled(this@CallPhoneActivity)
+            setOnCheckedChangeListener { _, checked ->
+                if(!CallTranscription.save(this@CallPhoneActivity,checked)) { Toast.makeText(this@CallPhoneActivity,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show();render() }
+            }
+        })
         val preferences=getSharedPreferences("call_role",MODE_PRIVATE)
         root.addView(Switch(this).apply {
             text="PRIKAZUJ PREJETE IKONE IN NAPISE / ПОКАЗУВАТИ ОТРИМАНІ СИМВОЛИ"

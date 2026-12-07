@@ -50,7 +50,7 @@ try{
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
   if(relay&&evidence.candidates?.local!=='relay')throw Error('Relay not used');
   // Actual WebAudio tap with synthetic browser microphone; this does not validate human recognition.
-  for(const page of pages){page.on('dialog',d=>d.accept());await page.locator('#capture').click();}
+  // Defaults activate transcription without a confirmation dialog.
   for(const page of pages)await page.waitForFunction(()=>captureEnabled&&!!audioContext,null,{timeout:15000});
   await pages[0].waitForFunction(()=>transcriptAfter>0,null,{timeout:25000});
   evidence.microphoneTap=true;

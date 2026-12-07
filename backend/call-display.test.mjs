@@ -19,3 +19,19 @@ test('recipient can hide both visual channels without suppressing speech',async(
   await vm.runInContext("channel.onmessage({data:JSON.stringify({call:'test',seq:2,type:'label',text:'Boli me.'})})",context);
   assert.equal(nodes.label.textContent,'Boli me.');
 });
+
+
+test('automatic transcription honors persisted opt-out and has no modal confirmation',async()=>{
+ const nodes=Object.fromEntries(['end','capture','captureStatus'].map(id=>[id,{textContent:''}]));
+ const requests=[];const saved=[];
+ const context=vm.createContext({document:{getElementById:id=>nodes[id]},Map,Promise,setTimeout,clearTimeout,NativeCall:{setTranscription:v=>{saved.push(v);return true;}}});
+ vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+ context.requested=requests;
+ vm.runInContext("cfg={role:'patient',transcription:false};api=async(a,b)=>{requested.push(b.enabled);return {consent:{patient:b.enabled,peer:false}};};",context);
+ await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
+ assert.deepEqual(requests,[false]);
+ await nodes.capture.onclick();assert.deepEqual(saved,[true]);assert.deepEqual(requests,[false,true]);
+ vm.runInContext('preferenceSent=false;cfg={role:"patient"};',context);
+ await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
+ assert.deepEqual(requests,[false,true,true]);
+});

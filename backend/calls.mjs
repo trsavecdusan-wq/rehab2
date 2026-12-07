@@ -60,7 +60,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       final.busy=true;
       return {deferred:async()=>{
         let reviewUnavailable=false;
-        const proposals=await review({rows:final.rows.slice(-40),catalog:b.catalog,signal:AbortSignal.timeout(25000)}).catch(()=>{reviewUnavailable=true;return [];});
+        const proposals=await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(25000)}).catch(()=>{reviewUnavailable=true;return [];});
         return enqueue(async()=>{
           const p=(await record(owner,true)).contacts?.[contact];
           if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming)){finished.delete(b.id);fail(403,'Call permission changed');}
@@ -142,13 +142,13 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(wav){const budget=audioBudgets.get(owner)||{count:0,until:now()+3600000};if(budget.count>=420)fail(429,'Hourly transcription limit');budget.count++;audioBudgets.set(owner,budget);}
       const catalog=action==='review'?b.catalog:null;
       if(action==='review'&&(!Array.isArray(catalog)||catalog.length>300||catalog.some(x=>typeof x!=='string'||x.length>160)))fail(400,'Invalid catalog');
-      const rows=t.rows.filter(x=>x.seq>Number(b.after||0)).slice(-100),controller=new AbortController(),epoch=t.epoch;
+      const rows=t.rows.filter(x=>x.seq>Number(b.after||0)).slice(-100).map(x=>({...x})),controller=new AbortController(),epoch=t.epoch;
       t.jobs.set(jobKey,controller);if(wav){t.count++;t.lastAudio[role]=now();}else t.lastReview=now();
       // The provider runs outside the signaling queue. Hangup/revocation never wait for AI.
       return {deferred:async()=>{
         try{
           let reviewUnavailable=false;
-          const value=wav?await transcribe({wav,language:v.language,signal:controller.signal}):await review({rows:rows.slice(-40),catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
+          const value=wav?await transcribe({wav,language:v.language,signal:controller.signal}):await review({rows,catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
           return await enqueue(async()=>{
             const policy=(await record(owner,true)).contacts?.[contact];
             if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');

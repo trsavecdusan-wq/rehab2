@@ -20,7 +20,8 @@ object CallReview {
         val last=fresh.maxOf { it.optInt("seq") }
         val text="Delni samodejni prepis. Lahko manjkajo odseki ob govoru komunikatorja, čakanju na obdelavo ali koncu klica.\n"+
             (if(result.optBoolean("reviewUnavailable"))"AI-pregled ni bil dosegljiv; posredovan je samo prepis.\n" else "")+
-            fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text") }+
+            fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text")+
+                (if(it.optString("language")=="sl") "" else "\nSlovenski prevod (samodejni): "+it.optString("translationSl").ifBlank { "NI NA VOLJO — izvirnik je ohranjen." }) }+
             "\n\nOSNUTKI ZA PREGLED:\n"+(0 until proposals.length()).joinToString("\n") { proposals.getJSONObject(it).toString() }
         LiveReporting.callReview(c,call.patient,"call-"+call.id+"-"+last,text)
         cursors[call.id]=last;while(cursors.size>20)cursors.remove(cursors.keys.first())

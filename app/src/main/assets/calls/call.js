@@ -75,7 +75,7 @@ function boot(config){cfg=config;document.documentElement.lang=cfg.language||'sl
 
 
 // Tap the existing WebRTC microphone; never open a competing recorder.
-let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false,lastReviewed=0,queuedAudio=null;
+let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false,lastReviewed=0,queuedAudio=null,preferenceSent=false;
 function clearSamples(){samples=[];sampleCount=0;}
 function stopCapture(){captureEnabled=false;queuedAudio=null;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
 function wav16(parts,length,rate){
@@ -106,19 +106,22 @@ async function startCapture(){
  audioSource.connect(processor);processor.connect(silentGain);silentGain.connect(audioContext.destination);
 }
 async function captureState(r){
+ if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription!==false});r={...r,consent:result.consent};preferenceSent=true;}
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
- $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'ДОЗВОЛИТИ ТРАНСКРИПЦІЮ':'DOVOLI PREPIS');
+ $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'УВІМКНУТИ ТРАНСКРИПЦІЮ':'VKLJUČI PREPIS');
  if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent='Prepis mikrofona ni na voljo / Транскрипція недоступна';}}
  else if(!enabled&&captureEnabled)stopCapture();
- if(!enabled)$('captureStatus').textContent=myConsent?'Čakam sogovornikovo dovoljenje / Очікування згоди':'Prepis izključen / Транскрипцію вимкнено';
+ if(!enabled)$('captureStatus').textContent=myConsent?'Prepis na drugi napravi ni vključen / На іншому пристрої транскрипцію вимкнено':'Prepis izključen / Транскрипцію вимкнено';
  for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
  if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
 }
 $('capture').onclick=async()=>{
  if(stopped)return;
- if(!myConsent&&!confirm(cfg.language==='uk'?'Звук мікрофона буде надіслано OpenAI для транскрипції. Текст і чернетки нових піктограм буде збережено для опікуна й надіслано на налаштовані адреси. Аудіозаписи не зберігаються в NovaRehab. Обидва учасники мають погодитися. Дозволити?':'Zvok mikrofona bo poslan OpenAI za prepis. Besedilo in osnutki novih ikon se shranijo za skrbnikov pregled in pošljejo na nastavljene e-poštne naslove. NovaRehab ne shranjuje zvočnih posnetkov klica. Potrebno je dovoljenje obeh udeležencev. Dovolite?'))return;
- const enabled=!myConsent;if(!enabled)stopCapture();$('capture').disabled=true;
- try{await api('consent',{enabled});myConsent=enabled;}catch{$('captureStatus').textContent='Sprememba ni potrjena / Зміну не підтверджено';}finally{$('capture').disabled=false;}
+ const enabled=!myConsent;
+ if(NativeCall.setTranscription && !NativeCall.setTranscription(enabled)){$('captureStatus').textContent='Nastavitev ni shranjena / Налаштування не збережено';return;}
+ cfg.transcription=enabled;preferenceSent=false;
+ if(!enabled)stopCapture();$('capture').disabled=true;
+ try{await api('consent',{enabled});myConsent=enabled;preferenceSent=true;}catch{$('captureStatus').textContent='Sprememba ni potrjena / Зміну не підтверджено';}finally{$('capture').disabled=false;}
 };
 
 function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text}).catch(()=>{});}

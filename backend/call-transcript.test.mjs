@@ -2,8 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCalls} from './calls.mjs';
-import {pcmWav} from './call-transcript.mjs';
+import {pcmWav,createCallReviewer} from './call-transcript.mjs';
 function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}
+test('review preserves multilingual originals and attaches only matched Slovenian translations',async()=>{
+ const rows=[{seq:1,text:'Не хочу чаю.',source:'peer_microphone'},{seq:2,text:'Boli me.',source:'communicator_text'},{seq:3,text:'No coffee?',source:'peer_microphone'}];
+ const original=rows.map(r=>r.text);
+ const reviewer=createCallReviewer({apiKey:'synthetic',fetcher:async(url,request)=>{
+  const body=JSON.parse(request.body);assert.equal(body.store,false);
+  assert.deepEqual(JSON.parse(body.input).transcripts.map(r=>r.seq),[1,2,3]);
+  return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({proposals:[],translations:[
+   {seq:1,language:'uk',translationSl:'Nočem čaja.'},{seq:2,language:'sl',translationSl:'Boli me.'},
+   {seq:3,language:'en',translationSl:'Brez kave?'},{seq:3,language:'en',translationSl:'ambiguous duplicate'},
+   {seq:999,language:'en',translationSl:'must not appear'}]})}]}]})};
+ }});
+ assert.deepEqual(await reviewer({rows,catalog:[],signal:new AbortController().signal}),[]);
+ assert.deepEqual(rows.map(r=>r.text),original);assert.equal(rows[0].translationSl,'Nočem čaja.');
+ assert.equal(rows[1].language,'sl');assert.equal(rows[2].translationSl,undefined);assert.equal(rows.length,3);
+});
 async function fixture(options={}){
  let record={contacts:{}},time=100000;
  const api=createCalls({store:{get:async()=>structuredClone(record),put:async(k,v)=>{record=structuredClone(v)}},now:()=>time,...options});
