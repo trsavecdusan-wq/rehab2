@@ -1,0 +1,65 @@
+package com.rehab2
+
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import com.rehab2.calls.*
+import org.json.JSONObject
+
+/** Full-screen ringing surface; no camera/microphone until explicit acceptance. */
+class CallIncomingActivity:AppCompatActivity(){
+    private val handler=Handler(Looper.getMainLooper())
+    private var done=false
+    private var accepting=false
+    private lateinit var id:String
+    private lateinit var status:TextView
+    private lateinit var accept:Button
+    private var offer:JSONObject?=null
+    private val refresh=object:Runnable{override fun run(){
+        if(done||accepting)return
+        Thread{val r=runCatching{CallNetwork.request(this@CallIncomingActivity,"poll",JSONObject().put("id",id))}.getOrNull()
+            runOnUiThread{
+                if(done||isFinishing)return@runOnUiThread
+                val role=if(CallNetwork.peer(this@CallIncomingActivity))"peer" else "patient"
+                if(r==null){status.text="Preverjam povezavo … / Перевірка з’єднання …";accept.isEnabled=false}
+                else if(r.optString("id")!=id||r.optString("state")!="ringing"||r.optString("caller")==role){close();return@runOnUiThread}
+                else {
+                    val contact=runCatching{CallContactStore.contacts(this@CallIncomingActivity).firstOrNull{CallNetwork.key(this@CallIncomingActivity,it)==r.optString("contact")}}.getOrNull()
+                    if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
+                    offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+(contact?.name?:"NovaRehab");accept.isEnabled=true
+                    if(intent.getBooleanExtra("accept",false)){intent.removeExtra("accept");answer()}
+                }
+                handler.postDelayed(this,2000)
+            }
+        }.start()
+    }}
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state);id=intent.getStringExtra("callId").orEmpty()
+        if(!id.matches(Regex("[a-f0-9]{48}"))||!CallNetwork.enabled(this)){finish();return}
+        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
+        status=TextView(this).apply{text="Preverjam klic …";textSize=28f};root.addView(status)
+        accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
+        root.addView(Button(this).apply{text="ZAVRNI / ВІДХИЛИТИ";minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
+        setContentView(root);handler.post(refresh);handler.postDelayed({close()},45000)
+    }
+    private fun answer(){
+        val r=offer?:return;if(done||accepting)return
+        if(!CallNetwork.mediaPermissions(this))return
+        accepting=true;accept.isEnabled=false
+        Thread{val result=runCatching{CallNetwork.request(this,"accept",JSONObject().put("id",id).put("contact",r.optString("contact")))}
+            runOnUiThread{
+                if(done||isFinishing){if(result.getOrNull()?.optBoolean("accepted")==true)Thread{runCatching{CallNetwork.request(this,"end",JSONObject().put("id",id).put("contact",r.optString("contact")))}}.start();return@runOnUiThread}
+                if(result.getOrNull()?.optBoolean("accepted")!=true){status.text="Klic ni več na voljo. / Дзвінок недоступний.";accepting=false;handler.post(refresh);return@runOnUiThread}
+                CallPush.cancel(this,id);done=true;handler.removeCallbacksAndMessages(null)
+                val role=if(CallNetwork.peer(this))"peer" else "patient"
+                CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),"NovaRehab",r.optString("caller"),role,CallContactStore.patient(this)))
+                finish()
+            }
+        }.start()
+    }
+    override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){super.onRequestPermissionsResult(code,permissions,results);if(code==854&&results.isNotEmpty()&&results.all{it==android.content.pm.PackageManager.PERMISSION_GRANTED})answer()}
+    private fun close(){if(done)return;done=true;handler.removeCallbacksAndMessages(null);if(::id.isInitialized)CallPush.cancel(this,id);finish()}
+    override fun onDestroy(){handler.removeCallbacksAndMessages(null);done=true;super.onDestroy()}
+}

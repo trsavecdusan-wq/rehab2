@@ -1042,6 +1042,7 @@ class MainActivity : AppCompatActivity() {
     private fun attachVideoCall(){
         val active=com.rehab2.calls.CallNetwork.active?:return
         if(callMedia!=null)return
+        if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
         radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
         callLayoutPreview=true
@@ -1055,6 +1056,7 @@ class MainActivity : AppCompatActivity() {
         configureMainAacTiles();resetMainAacRootOnResume()
     }
     private fun closeVideoCall(){
+        if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(false)
         val media=callMedia;callMedia=null
         if(media!=null){findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader).removeView(media.view);media.close()}
         com.rehab2.calls.CallNetwork.stop(this)

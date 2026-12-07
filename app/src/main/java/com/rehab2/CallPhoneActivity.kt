@@ -16,8 +16,10 @@ class CallPhoneActivity:AppCompatActivity(){
         if(media!=null)return
         root.removeAllViews()
         val active=CallNetwork.active
+        if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
         if(active!=null){media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
         val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nTestna različica: za sprejem klica pustite ta zaslon odprt.\nKlicev ne snemamo. Prepisovanje klicev še ni vključeno.";textSize=21f};root.addView(status)
+        root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
         val preferences=getSharedPreferences("call_role",MODE_PRIVATE)
         root.addView(Switch(this).apply {
             text="PRIKAZUJ PREJETE IKONE IN NAPISE / ПОКАЗУВАТИ ОТРИМАНІ СИМВОЛИ"

@@ -9,10 +9,11 @@ import org.json.JSONObject
 /** Local caregiver choices are NOT network authorization or a pairing credential. */
 object CallContactStore {
     data class Contact(val iconId: String, val name: String, val group: String = "friends",
-        val outgoing: Boolean = false, val incoming: Boolean = false, val showSymbols: Boolean = true)
+        val outgoing: Boolean = false, val incoming: Boolean = false, val showSymbols: Boolean = true, val phone: String = "", val email: String = "")
     data class Settings(val microphone: Boolean = true, val camera: Boolean = true)
     fun patient(c: Context) = AacPatientImages.store(c).currentPatientId()
     private fun prefs(c: Context, patient: String) = c.getSharedPreferences("aac_calls_v1_$patient", Context.MODE_PRIVATE)
+    fun validPhone(value:String)=value.isEmpty() || value.replace(" ","").replace("(","").replace(")","").replace("-","").matches(Regex("[+]?[0-9]{3,15}"))
     fun identity(id: String): String = AacContactImageAliases.candidates(id).minOrNull() ?: id
     fun contacts(c: Context, patient: String = patient(c)): List<Contact> {
         // Corruption must never turn into permissive defaults or an overwrite.
@@ -21,19 +22,21 @@ object CallContactStore {
         return (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
             Contact(o.getString("iconId"), o.getString("name"), o.optString("group", "friends"),
-                o.optBoolean("outgoing", false), o.optBoolean("incoming", false), o.optBoolean("showSymbols", true))
+                o.optBoolean("outgoing", false), o.optBoolean("incoming", false), o.optBoolean("showSymbols", true), o.optString("phone", ""), o.optString("email", ""))
         }.also { list -> require(list.map { identity(it.iconId) }.distinct().size == list.size) }
     }
     fun save(c: Context, expectedPatient: String, contact: Contact): Boolean {
         require(contact.iconId.matches(Regex("[A-Za-z0-9_-]{1,160}")))
         require(contact.name.isNotBlank() && contact.name.length <= 100)
         require(contact.group in setOf("family", "friends"))
+        require(validPhone(contact.phone))
+        require(contact.email.isEmpty() || (contact.email.length<=254 && android.util.Patterns.EMAIL_ADDRESS.matcher(contact.email).matches()))
         if (patient(c) != expectedPatient) return false
         val existing = contacts(c, expectedPatient)
         val updated = existing.filterNot { identity(it.iconId) == identity(contact.iconId) } + contact
         val json = JSONArray().apply { updated.forEach { v -> put(JSONObject()
             .put("iconId", v.iconId).put("name", v.name).put("group", v.group)
-            .put("outgoing", v.outgoing).put("incoming", v.incoming).put("showSymbols", v.showSymbols)) } }
+            .put("outgoing", v.outgoing).put("incoming", v.incoming).put("showSymbols", v.showSymbols).put("phone",v.phone).put("email",v.email)) } }
         if (patient(c) != expectedPatient) return false
         return prefs(c, expectedPatient).edit().putString("contacts", json.toString()).commit()
     }

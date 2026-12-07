@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:name=".LiveApplication"
         android:allowBackup="true"
@@ -49,6 +52,9 @@
         <activity android:name=".LiveCaptureActivity" android:exported="false" />
         <activity android:name=".CallSettingsActivity" android:exported="false" />
         <activity android:name=".CallContactsActivity" android:exported="false" />
+        <service android:name=".calls.CallMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>
+        <receiver android:name=".calls.CallDeclineReceiver" android:exported="false" />
+        <activity android:name=".CallIncomingActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" />
         <activity android:name=".CallPhoneActivity" android:exported="false" />
         <activity android:name=".CallPairActivity" android:exported="true">
             <intent-filter>

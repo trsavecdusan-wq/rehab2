@@ -69,7 +69,7 @@ async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('p
     if(e.kind==='offer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];await pc.setLocalDescription(await pc.createAnswer());await api('signal',{kind:'answer',payload:pc.localDescription});if(pc.connectionState==='connected')failedAt=0;}
     if(e.kind==='answer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];if(pc.connectionState==='connected')failedAt=0;}
     if(e.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(e.payload);else ice.push(e.payload);}after=e.seq;
-  }}else status('KLIČEM — čakam na sprejem / ВИКЛИК…');
+  }}else status(r.pushDelivery==='failed'?'Obvestilo ni dostavljeno / Сповіщення не доставлено':'KLIČEM — čakam na sprejem / ВИКЛИК…');
 }catch{status('Povezava ni uspela, ponavljam / Повтор…');if(!started){stream?.getTracks().forEach(t=>t.stop());pc?.close();pc=null;}if(!failedAt)failedAt=Date.now();}finally{busy=false;if(failedAt&&pc&&Date.now()-lastRestart>=5000)networkChanged();if(failedAt&&Date.now()-failedAt>60000){api('end').catch(()=>{});shutdown();NativeCall.ended();}if(!stopped)timer=setTimeout(poll,1500);}}
 function boot(config){cfg=config;poll();}
 

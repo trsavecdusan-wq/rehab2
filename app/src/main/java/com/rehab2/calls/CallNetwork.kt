@@ -26,7 +26,7 @@ object CallNetwork {
     fun enable(c:Context,value:Boolean){c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).edit().putBoolean("enabled",value).commit()}
     fun key(c:Context,contact:CallContactStore.Contact)=CallContactStore.patient(c)+"_"+CallContactStore.identity(contact.iconId)
     fun request(c:Context,action:String,body:JSONObject=JSONObject())=LiveBackend.request(c,"/v1/calls/$action",body,track=false)
-    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming))
+    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming)).also{CallPush.register(c)}
     fun mediaPermissions(a:Activity):Boolean {
         val s=CallContactStore.settings(a)
         val needed=mutableListOf<String>()
