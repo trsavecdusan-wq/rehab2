@@ -25,6 +25,7 @@ class RadioSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_radio_settings)
+        SettingsGuide.install(this, SettingsGuideTopics.radio)
 
         store = RadioStationStore(this)
         pageLabel = findViewById(R.id.txtPageLabel)

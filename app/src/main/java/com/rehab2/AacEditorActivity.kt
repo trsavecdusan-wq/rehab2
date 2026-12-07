@@ -94,6 +94,7 @@ class AacEditorActivity : AppCompatActivity() {
             handleCameraCaptureResult(success)
         }
         setContentView(R.layout.activity_aac_editor)
+        SettingsGuide.install(this, SettingsGuideTopics.icons)
 
         pageButtons = findViewById(R.id.aacEditorPageButtons)
         pageTitle = findViewById(R.id.txtAacEditorPageTitle)

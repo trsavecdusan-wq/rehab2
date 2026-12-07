@@ -252,6 +252,7 @@ class AacPackSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_aac_pack_settings)
+        SettingsGuide.install(this, SettingsGuideTopics.pack)
 
         btnExport = findViewById(R.id.btnExportAacPack)
         btnShare = findViewById(R.id.btnShareAacPack)

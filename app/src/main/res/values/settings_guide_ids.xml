@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="settingsGuideController" type="id" />
+    <item name="btnSettingsGuide" type="id" />
+    <item name="btnGuideShowSetting" type="id" />
+    <item name="btnGuidePrevious" type="id" />
+    <item name="btnGuideNext" type="id" />
+</resources>

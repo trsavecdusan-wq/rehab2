@@ -15,6 +15,19 @@ def call_settings(first=False):
  tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('1604')
  tap(seek('com.rehab2:id/btnSettingsModuleVideoCalls'),'com.rehab2:id/btnSettingsModuleVideoCalls');pin('0416')
  return save('call-settings')
+
+def guide(name):
+ t=save('guide-entry-'+name);tap(t,'com.rehab2:id/btnSettingsGuide')
+ t=save('guide-first-'+name);assert node(t,'com.rehab2:id/btnGuideNext') is not None
+ tap(t,'com.rehab2:id/btnGuideNext');t=save('guide-next-'+name)
+ assert any(n.get('text','').startswith('2 / ') for n in t.iter('node'))
+ tap(t,'com.rehab2:id/btnGuidePrevious');t=save('guide-previous-'+name)
+ assert any(n.get('text','').startswith('1 / ') for n in t.iter('node'))
+ if node(t,'com.rehab2:id/btnGuideShowSetting') is not None:
+  tap(t,'com.rehab2:id/btnGuideShowSetting')
+ else:tap(t,'ZAPRI VODIČ')
+ assert node(save('guide-return-'+name),'com.rehab2:id/btnSettingsGuide') is not None
+ assert node(save('guide-dialog-closed-'+name),'ZAPRI VODIČ') is None
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk');adb('install','-r','build/ui850/inspector/inspector.apk')
  shell('settings put global window_animation_scale 0');shell('settings put global transition_animation_scale 0');shell('input keyevent KEYCODE_WAKEUP');shell('wm dismiss-keyguard')
@@ -30,6 +43,25 @@ try:
  assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> candidate preserves synthetic UUID, private file and contact choices')
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
+ # Read-only help must neither create a contact nor trigger an invitation or save a setting.
+ contacts_before=shell('cat '+pref);owner_before=shell(f'cat {root}/active.properties')
+ guide('calls');assert shell('cat '+pref)==contacts_before
+ shell('input keyevent KEYCODE_BACK');time.sleep(1)
+ guide('hub')
+ for key in ('Patient','Communicator','Speech','Orientation','Advanced'):
+  target='com.rehab2:id/btnSettingsHub'+key;tap(seek(target),target);guide(key.lower())
+  tap(seek('com.rehab2:id/btnBackSettings'),'com.rehab2:id/btnBackSettings')
+ for key in ('Icons','Backup'):
+  target='com.rehab2:id/btnSettingsHub'+key;tap(seek(target),target);guide(key.lower())
+  shell('input keyevent KEYCODE_BACK');time.sleep(1)
+ assert shell('cat '+pref)==contacts_before
+ assert shell(f'cat {root}/active.properties')==owner_before
+ # The simplified contact card reaches the real settings, retaining the existing admin gate.
+ for _ in range(4): shell('input swipe 2200 550 2200 1250 250')
+ tap(seek('com.rehab2:id/btnSettingsHubVideoMessages'),'com.rehab2:id/btnSettingsHubVideoMessages')
+ assert node(save('contact-card-pin'),'android:id/button1') is not None;pin('0416')
+ assert node(save('contact-card-destination'),'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
+ checks.append('Guides on hub, five main sections, icons, backup and calls navigate read-only; patient/contact preserved; contact card retains PIN gate')
  label='SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ'
  t=seek(label);assert node(t,label).get('checked')=='true'
  tap(t,label);assert node(save('transcription-off'),label).get('checked')=='false'

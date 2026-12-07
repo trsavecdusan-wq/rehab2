@@ -49,6 +49,7 @@ class PatientPersonalizationActivity : AppCompatActivity() {
         audio = AacAudioPlayer(this)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 24) }
         setContentView(ScrollView(this).apply { addView(content) })
+        SettingsGuide.install(this, SettingsGuideTopics.personal)
         text("OSEBNE IKONE IN GLASOVA", 24f)
         button("NAZAJ") { finish() }
         button("IZBERI ALI DODAJ PACIENTA") { if (!busy && candidate == null) choosePatient() }

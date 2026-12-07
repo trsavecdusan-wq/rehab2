@@ -75,6 +75,7 @@ class BackupSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_backup_settings)
+        SettingsGuide.install(this, SettingsGuideTopics.backup)
 
         downloadManager = ApkDownloadManager(this)
         txtCurrentVersion = findViewById(R.id.txtCurrentVersion)

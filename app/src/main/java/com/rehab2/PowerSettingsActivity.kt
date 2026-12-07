@@ -41,6 +41,7 @@ class PowerSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_power_settings)
+        SettingsGuide.install(this, SettingsGuideTopics.power)
 
         modeSpinner = findViewById(R.id.spinnerPowerMode)
         unplugSpinner = findViewById(R.id.spinnerAllowedUnplug)

@@ -46,5 +46,6 @@ class KioskSettingsActivity:AppCompatActivity() {
         button("SKRBNIŠKI IZHOD IZ KIOSKA") {KioskPolicy.disable(this);render()}
         text("Popolnoma ugasnjene tablice običajen APK ne more prižgati. Podpora zagonu ob polnilcu je odvisna od modela. Varnega zaklepa po zagonu ne obidemo. Brez rootanja, sprememb zagona ali ponastavljanja.")
         button("NAZAJ"){finish()};setContentView(ScrollView(this).apply{addView(root)})
+        SettingsGuide.install(this, SettingsGuideTopics.kiosk)
     }
 }

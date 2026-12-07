@@ -656,7 +656,11 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsHubVideoMessages).setOnClickListener {
-            showModulePlaceholder("VIDEO IN SPOROČILA")
+            if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) {
+                showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
+            } else {
+                confirmAdvancedSettingsMode { showAdminPinDialog { CallSettingsActivity.openAfterPin(this) } }
+            }
         }
 
         findViewById<Button>(R.id.btnSettingsHubOrientation).setOnClickListener {
@@ -919,6 +923,7 @@ class SettingsActivity : AppCompatActivity() {
         bindAudioDuckingSwitchListener()
         bindStatusOrientationSwitchListeners()
         applyKeepScreenOnWhileCharging()
+        styleSettingsCards()
         showSettingsHub()
     }
 
@@ -959,6 +964,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.txtSettingsSectionHelper).text = ""
         updateSettingsModeButtons()
+        SettingsGuide.install(this, SettingsGuideTopics.hub)
         scrollSettingsToTop()
     }
 
@@ -1017,7 +1023,42 @@ class SettingsActivity : AppCompatActivity() {
         }
         applyTherapistModeVisibility()
         updateSettingsModeButtons()
+        SettingsGuide.install(this, when (section) {
+            SettingsSection.PATIENT -> SettingsGuideTopics.patient
+            SettingsSection.COMMUNICATOR -> SettingsGuideTopics.communicator
+            SettingsSection.SPEECH -> SettingsGuideTopics.speech
+            SettingsSection.ORIENTATION -> SettingsGuideTopics.orientation
+            SettingsSection.ADVANCED -> SettingsGuideTopics.advanced
+        })
         scrollSettingsToTop()
+    }
+
+    private fun styleSettingsCards() {
+        data class Card(val id: Int, val title: String, val detail: String, val icon: Int)
+        val cards = listOf(
+            Card(R.id.btnSettingsHubPatient,"PACIENT","Ime, jezik in podatki skrbnika",android.R.drawable.ic_menu_myplaces),
+            Card(R.id.btnSettingsHubCommunicator,"KOMUNIKATOR","Mreža, DA / NE in podikone",android.R.drawable.ic_dialog_dialer),
+            Card(R.id.btnSettingsHubIcons,"IKONE IN SLIKE","Napisi, fotografije in razpored",android.R.drawable.ic_menu_gallery),
+            Card(R.id.btnSettingsHubSpeech,"GOVOR","Glas, hitrost in preizkus glasnosti",android.R.drawable.ic_btn_speak_now),
+            Card(R.id.btnSettingsHubVideoMessages,"STIKI IN KLICI","Osebe, dovoljenja in pošiljanje povabil",android.R.drawable.ic_menu_call),
+            Card(R.id.btnSettingsHubOrientation,"DATUM IN ORIENTACIJA","Pozdrav, datum, ura in vreme",android.R.drawable.ic_menu_today),
+            Card(R.id.btnSettingsHubBackup,"KOPIJE IN POSODOBITVE","Različica aplikacije, nadgradnja in obnova APK",android.R.drawable.ic_menu_save),
+            Card(R.id.btnSettingsHubAdvanced,"DODATNE NASTAVITVE","Radio, AI, napajanje in skrbniška orodja",android.R.drawable.ic_menu_preferences)
+        )
+        for (card in cards) findViewById<Button>(card.id).apply {
+            val label = card.title + "\n" + card.detail
+            text = android.text.SpannableString(label).apply {
+                setSpan(android.text.style.RelativeSizeSpan(0.75f),card.title.length+1,length,0)
+            }
+            gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+            minHeight = (100 * resources.displayMetrics.density).toInt()
+            layoutParams = layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            val density = resources.displayMetrics.density
+            setPadding((20*density).toInt(),(16*density).toInt(),(20*density).toInt(),(16*density).toInt())
+            setCompoundDrawablesWithIntrinsicBounds(card.icon,0,0,0)
+            compoundDrawablePadding = (16*resources.displayMetrics.density).toInt()
+            contentDescription = card.title + ". " + card.detail
+        }
     }
 
     private fun setSettingsDisplayMode(mode: SettingsDisplayMode) {
@@ -1030,7 +1071,7 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun confirmAdvancedSettingsMode() {
+    private fun confirmAdvancedSettingsMode(onUnlocked: () -> Unit = {}) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             transformationMethod = PasswordTransformationMethod.getInstance()
@@ -1045,6 +1086,7 @@ class SettingsActivity : AppCompatActivity() {
                 val enteredPin = input.text?.toString().orEmpty()
                 if (enteredPin == currentAdvancedSettingsPin() || isProgrammerPin(enteredPin)) {
                     unlockAdvancedSettingsMode()
+                    onUnlocked()
                 } else {
                     setSettingsDisplayMode(SettingsDisplayMode.THERAPIST)
                     Toast.makeText(this, "Napačen PIN", Toast.LENGTH_SHORT).show()

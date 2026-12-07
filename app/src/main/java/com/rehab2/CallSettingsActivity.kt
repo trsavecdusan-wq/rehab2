@@ -38,6 +38,7 @@ class CallSettingsActivity : AppCompatActivity() {
     private fun render() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,16,24,16) }
         setContentView(ScrollView(this).apply { addView(root) })
+        SettingsGuide.install(this, SettingsGuideTopics.calls)
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
         text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi je privzeto vključen. Skrbnik ga lahko s spodnjim stikalom izključi za ta pacientov profil. Shranjeni izklop se ohrani tudi po nadgradnji. Osnutke potrdi skrbnik.")

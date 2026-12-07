@@ -28,6 +28,7 @@ class LocalMusicActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_local_music)
+        SettingsGuide.install(this, SettingsGuideTopics.music)
 
         statusText = findViewById(R.id.txtLocalMusicStatus)
         resultsContainer = findViewById(R.id.localMusicResultsContainer)

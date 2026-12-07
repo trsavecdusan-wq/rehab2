@@ -110,6 +110,7 @@ class LiveTestActivity : AppCompatActivity() {
         button("IZBRIŠI PODATKE PREIZKUSA") { LiveTestSession.clear(); report.text = LiveTestSession.report() }
         button("NAZAJ") { finish() }
         setContentView(ScrollView(this).apply { addView(root) })
+        SettingsGuide.install(this, SettingsGuideTopics.live)
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("photoItem", photoItem); outState.putString("photoPatient", photoPatient)
