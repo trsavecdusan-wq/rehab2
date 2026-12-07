@@ -19,10 +19,10 @@ try:
  pref=data+'/shared_prefs/aac_calls_v1_'+owner+'.xml'
  push_text(pref,'<map><string name="contacts">'+html.escape(json.dumps(contacts))+'</string></map>')
  marker=root+'/'+owner+'/ci-upgrade-marker.txt';push_text(marker,'synthetic personal file - preserve across update')
- adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('upgraded-854')
+ adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('upgraded-candidate')
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
- assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> 854 preserves synthetic UUID, private file and contact choices')
+ assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> candidate preserves synthetic UUID, private file and contact choices')
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
  for grid in (3,4,5,6):

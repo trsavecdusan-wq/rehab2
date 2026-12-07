@@ -40,7 +40,7 @@ class CallSettingsActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { addView(root) })
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
-        text("TESTNI VIDEO KLICI: obe napravi naj imata aplikacijo odprto. Klici se ne snemajo. Prepisovanje klicev še ni vključeno.")
+        text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepisovanje klicev še ni vključeno.")
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) "IZKLJUČI TESTNE KLICE" else "VKLJUČI TESTNE KLICE") {
             com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()
         }
