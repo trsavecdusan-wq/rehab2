@@ -20,7 +20,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val callback=object:ConnectivityManager.NetworkCallback(){override fun onAvailable(network:Network){activity.runOnUiThread { js("window.networkChanged&&networkChanged()") }}}
     init {
         com.rehab2.aac.LiveTestSession.stop()
-        view.settings.javaScriptEnabled=true;view.settings.domStorageEnabled=false
+        view.settings.javaScriptEnabled=true;view.settings.domStorageEnabled=true
         view.settings.allowFileAccess=false;view.settings.allowContentAccess=false
         view.settings.mediaPlaybackRequiresUserGesture=false;view.settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
         view.addJavascriptInterface(Bridge(),"NativeCall")
@@ -34,7 +34,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             }
             override fun onPageFinished(v:WebView,url:String){if(url=="$origin/call.html") {
                 val s=CallContactStore.settings(activity)
-                js("boot("+JSONObject().put("id",call.id).put("role",call.role).put("caller",call.caller).put("microphone",s.microphone).put("camera",s.camera).toString()+")")
+                val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
+                js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("microphone",s.microphone).put("camera",s.camera).toString()+")")
             }}
         }
         view.webChromeClient=object:WebChromeClient(){override fun onPermissionRequest(r:PermissionRequest){
