@@ -8,9 +8,9 @@ async function cacheAsset(hash,bytes,kind){try{
   const db=await new Promise((ok,no)=>{const r=indexedDB.open('novarehab-aac-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('assets');r.onsuccess=()=>ok(r.result);r.onerror=no;});
   try{const existing=await new Promise((ok,no)=>{const r=db.transaction('assets').objectStore('assets').get(cfg.pairing+':'+hash);r.onsuccess=()=>ok(r.result);r.onerror=no;});
     if(!bytes)return existing;
-    if(existing)return existing;
+    if(existing && await digest(existing.bytes)===hash)return existing;
     const count=await new Promise((ok,no)=>{const r=db.transaction('assets').objectStore('assets').count();r.onsuccess=()=>ok(r.result);r.onerror=no;});
-    if(count>=16)return; // At most 16 verified files of at most 8 MiB each.
+    if(!existing&&count>=16)return; // At most 16 verified files of at most 8 MiB each.
     await new Promise((ok,no)=>{const t=db.transaction('assets','readwrite');t.objectStore('assets').put({bytes,kind},cfg.pairing+':'+hash);t.oncomplete=ok;t.onerror=no;});
   }finally{db.close();}
 }catch{}}

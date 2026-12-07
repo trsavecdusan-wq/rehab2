@@ -52,8 +52,8 @@ export function createCalls({store=createCallStore(),now=Date.now}={}){
     if(action==='ice'){
       // Public Open Relay shared-auth service, explicitly documented for free use.
       // Operators can replace URLs/secret server-side without an APK update.
-      const username=String(Math.floor(now()/1000)+3600);
-      const credential=createHmac('sha1',process.env.CALL_TURN_SECRET||'openrelayprojectsecret').update(username).digest('base64');
+      const username=process.env.CALL_TURN_USERNAME||String(Math.floor(now()/1000)+3600);
+      const credential=process.env.CALL_TURN_PASSWORD||createHmac('sha1',process.env.CALL_TURN_SECRET||'openrelayprojectsecret').update(username).digest('base64');
       return {iceServers:[{urls:(process.env.CALL_TURN_URLS||'turn:staticauth.openrelay.metered.ca:443?transport=tcp,turn:staticauth.openrelay.metered.ca:80?transport=udp').split(','),username,credential}],iceTransportPolicy:'relay'};
     }
     const allowed=call=>call.caller==='patient'?c.outgoing:c.incoming;

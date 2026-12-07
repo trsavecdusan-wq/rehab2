@@ -26,7 +26,7 @@ try{
     });
     await page.addInitScript(()=>{window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;}};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,role,caller:'patient',microphone:true,camera:true});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller:'patient',microphone:true,camera:true});
   }
   for(const page of pages)await page.waitForFunction(()=>typeof pc!=='undefined'&&pc?.connectionState==='connected',null,{timeout:55000});
   evidence.connected=true;
@@ -34,7 +34,15 @@ try{
   await pages[1].waitForFunction(()=>document.getElementById('label').textContent==='Test — samo iz tablice');
   await pages[1].evaluate(()=>sendLabel('REVERSE MUST NOT TRANSFER'));
   if(await pages[0].locator('#label').textContent())throw Error('Reverse transfer');evidence.oneWay=true;
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=';
+  await pages[0].evaluate(data=>{window.chunkCount=0;const original=channel.send.bind(channel);channel.send=m=>{if(JSON.parse(m).type==='chunk')window.chunkCount++;return original(m);};queueAsset('image',data);},png);
+  await pages[1].waitForFunction(()=>document.getElementById('symbol').src.startsWith('blob:'));
+  const chunks=await pages[0].evaluate(()=>window.chunkCount);
+  await pages[0].evaluate(async data=>{queueAsset('image',data);await assetQueue;},png);
+  if(await pages[0].evaluate(()=>window.chunkCount)!==chunks)throw Error('Cached asset retransmitted');evidence.verifiedPersistentCache=true;
+  const oldSdp=await pages[0].evaluate(()=>pc.localDescription.sdp);
   await pages[1].evaluate(()=>networkChanged());
+  await pages[0].waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
   for(const page of pages)await page.waitForFunction(()=>pc.connectionState==='connected'&&pc.signalingState==='stable',null,{timeout:30000});
   evidence.iceRestart=true;
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
