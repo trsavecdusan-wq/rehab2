@@ -52,3 +52,16 @@ Deployment blockers / outstanding acceptance
 Unchanged
 Patient UUID/data/personal images, existing offline speech, signature, OTA,
 rollback and production Gmail configuration. No paid service activated.
+
+Additional results
+- 179e9ae signed APK verified by apksigner. VersionName 1.2.854, code 11042.
+  Certificate SHA-256 b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b
+  matches previous release records. APK SHA-256
+  9d394ce5780665eafcf7c8c4fdd2d5ee02b7647ebf2ccc961964f5b134819886.
+- Browser CI 47747375176: direct call, one-way transfer, verified cache, actual
+  ICE restart and retry after deliberately lost first handover notification PASS.
+  Required-public-TURN FAILED (55-second timeout). No physical mobile test.
+- Earlier UI run 47746357818 passed upgrade preservation and first settings
+  navigation, then failed because the test did not re-unlock advanced settings
+  after restart. Corrected test at 1fa6657 is running (47747656064).
+- Exact-head signed build 47747656069 succeeded. Production remains unchanged.
