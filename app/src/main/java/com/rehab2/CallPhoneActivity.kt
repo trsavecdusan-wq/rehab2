@@ -10,7 +10,8 @@ class CallPhoneActivity:AppCompatActivity(){
     private lateinit var root:LinearLayout
     override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};setContentView(root);render()}
     override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()};CallUpdates.check(this)}
-    override fun onPause(){lobby?.close();lobby=null;media?.close();media=null;CallNetwork.stop(this);super.onPause()}
+    override fun onPause(){lobby?.close();lobby=null;super.onPause()}
+    override fun onStop(){if(media!=null){media?.close();media=null;CallNetwork.stop(this)};super.onStop()}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}
     private fun render(){
         if(media!=null)return

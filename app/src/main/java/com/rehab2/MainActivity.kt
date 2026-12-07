@@ -1143,10 +1143,15 @@ class MainActivity : AppCompatActivity() {
         if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
     }
 
+    override fun onStop() {
+        if(callMedia!=null)closeVideoCall()
+        super.onStop()
+    }
+
     override fun onPause() {
         callLobby?.close();callLobby=null
-        if(callMedia!=null)closeVideoCall()
-        if(callLayoutPreview) updateCallPreviewLayout(false)
+        // A lock-screen handoff can briefly pause without hiding this Activity.
+        if(callLayoutPreview && callMedia==null) updateCallPreviewLayout(false)
         questionChoicePanel?.pause()
         questionReplyPending=false
         cancelMainAacVoiceAssistantQuestion()
