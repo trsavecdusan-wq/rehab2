@@ -73,7 +73,6 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
-        @JavascriptInterface fun setTranscription(enabled:Boolean):Boolean = !closed && CallTranscription.save(activity,enabled)
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
             if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection"))return
             val slow=action=="transcribe" || action=="review"
@@ -83,6 +82,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
+                    if(action=="consent") b.put("enabled",CallTranscription.enabled(activity))
                     if(action=="review") {
                         check(call.role=="patient")
                         b.put("after",CallReview.cursor(call.id))

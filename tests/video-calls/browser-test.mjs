@@ -26,7 +26,7 @@ try{
     });
     await page.addInitScript(()=>{window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;}};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller:'patient',microphone:true,camera:true});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller:'patient',microphone:true,camera:true,transcription:true});
   }
   for(const page of pages)await page.waitForFunction(()=>typeof pc!=='undefined'&&pc?.connectionState==='connected',null,{timeout:55000});
   evidence.connected=true;
@@ -54,7 +54,7 @@ try{
   for(const page of pages)await page.waitForFunction(()=>captureEnabled&&!!audioContext,null,{timeout:15000});
   await pages[0].waitForFunction(()=>transcriptAfter>0,null,{timeout:25000});
   evidence.microphoneTap=true;
-  await pages[1].locator('#capture').click();
+  await pages[1].evaluate(async()=>{cfg.transcription=false;preferenceSent=false;await captureState({consent:{patient:true,peer:true}});});
   for(const page of pages)await page.waitForFunction(()=>!captureEnabled&&!audioContext,null,{timeout:10000});
   for(const page of pages)if(!await page.evaluate(()=>stream.getAudioTracks()[0].readyState==='live'&&pc.connectionState==='connected'))throw Error('Transcription stop interrupted call');
   evidence.consentStopsCaptureWithoutEndingCall=true;

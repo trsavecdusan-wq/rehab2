@@ -9,6 +9,7 @@ class CallPhoneActivity:AppCompatActivity(){
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout
     private lateinit var host:FrameLayout
+    private var noticeOpen=false
     override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};host=FrameLayout(this);setContentView(host);render()}
     override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()};CallUpdates.check(this)}
     override fun onPause(){lobby?.close();lobby=null;super.onPause()}
@@ -22,6 +23,15 @@ class CallPhoneActivity:AppCompatActivity(){
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
         if(active!=null){host.addView(root);media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
         host.addView(ScrollView(this).apply { addView(root) })
+        if(!CallTranscription.noticeShown(this) && !noticeOpen) {
+            noticeOpen=true
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("PREPIS KLICA / ТРАНСКРИПЦІЯ")
+                .setMessage(CallTranscription.NOTICE+"\nNa telefonu je nastavitev privzeto vključena. / На телефоні налаштування типово увімкнено.")
+                .setPositiveButton("V REDU / ГАРАЗД") { _,_->
+                    if(!CallTranscription.markNoticeShown(this)) Toast.makeText(this,"Obvestilo ni shranjeno.",Toast.LENGTH_LONG).show()
+                    noticeOpen=false;render()
+                }.setCancelable(false).show()
+        }
         val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nZvočnih posnetkov klicev ne shranjujemo. Samodejni prepis OpenAI je privzeto vključen; spodaj ga lahko izključite.";textSize=21f};root.addView(status)
         root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
         root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})

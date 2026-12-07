@@ -23,15 +23,15 @@ test('recipient can hide both visual channels without suppressing speech',async(
 
 test('automatic transcription honors persisted opt-out and has no modal confirmation',async()=>{
  const nodes=Object.fromEntries(['end','capture','captureStatus'].map(id=>[id,{textContent:''}]));
- const requests=[];const saved=[];
- const context=vm.createContext({document:{getElementById:id=>nodes[id]},Map,Promise,setTimeout,clearTimeout,NativeCall:{setTranscription:v=>{saved.push(v);return true;}}});
+ const requests=[];
+ const context=vm.createContext({document:{getElementById:id=>nodes[id]},Map,Promise,setTimeout,clearTimeout,NativeCall:{}});
  vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
  context.requested=requests;
  vm.runInContext("cfg={role:'patient',transcription:false};api=async(a,b)=>{requested.push(b.enabled);return {consent:{patient:b.enabled,peer:false}};};",context);
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false]);
- await nodes.capture.onclick();assert.deepEqual(saved,[true]);assert.deepEqual(requests,[false,true]);
- vm.runInContext('preferenceSent=false;cfg={role:"patient"};',context);
+ assert.equal(nodes.capture.onclick,undefined); // Call UI cannot enable the caregiver's setting.
+ vm.runInContext('preferenceSent=false;cfg={role:"patient",transcription:true};',context);
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
- assert.deepEqual(requests,[false,true,true]);
+ assert.deepEqual(requests,[false,true]);
 });

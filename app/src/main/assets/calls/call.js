@@ -106,7 +106,7 @@ async function startCapture(){
  audioSource.connect(processor);processor.connect(silentGain);silentGain.connect(audioContext.destination);
 }
 async function captureState(r){
- if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription!==false});r={...r,consent:result.consent};preferenceSent=true;}
+ if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription===true});r={...r,consent:result.consent};preferenceSent=true;}
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
  $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'УВІМКНУТИ ТРАНСКРИПЦІЮ':'VKLJUČI PREPIS');
  if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent='Prepis mikrofona ni na voljo / Транскрипція недоступна';}}
@@ -115,13 +115,5 @@ async function captureState(r){
  for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
  if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
 }
-$('capture').onclick=async()=>{
- if(stopped)return;
- const enabled=!myConsent;
- if(NativeCall.setTranscription && !NativeCall.setTranscription(enabled)){$('captureStatus').textContent='Nastavitev ni shranjena / Налаштування не збережено';return;}
- cfg.transcription=enabled;preferenceSent=false;
- if(!enabled)stopCapture();$('capture').disabled=true;
- try{await api('consent',{enabled});myConsent=enabled;preferenceSent=true;}catch{$('captureStatus').textContent='Sprememba ni potrjena / Зміну не підтверджено';}finally{$('capture').disabled=false;}
-};
 
 function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text}).catch(()=>{});}

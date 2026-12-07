@@ -30,6 +30,13 @@ try:
  assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> candidate preserves synthetic UUID, private file and contact choices')
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
+ label='SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ'
+ t=seek(label);assert node(t,label).get('checked')=='false'
+ tap(t,label);assert node(save('transcription-on'),label).get('checked')=='true'
+ restart();call_settings();assert node(seek(label),label).get('checked')=='true'
+ tap(seek(label),label);restart();call_settings();assert node(seek(label),label).get('checked')=='false'
+ checks.append('Patient transcription defaults off; caregiver toggle persists on and off across process restart')
+
  for grid in (3,4,5,6):
   if grid!=3:restart();call_settings()
   # Update only synthetic grid preference while stopped, then navigate normally.
