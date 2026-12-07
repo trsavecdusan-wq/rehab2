@@ -60,12 +60,15 @@ The device-only synthetic crossword test produced an AI text proposal but
 image generation returned HTTP 401. Live backend 731fd32 classified the
 provider error as missing_permission (invalid_request_error), confirming
 that image access must be enabled for the existing server credential.
-No key was copied out of Render or added to an APK. The test refused to queue
-an illustrated success report. This is a real unresolved failure, not a
-successful mail/illustration check. Release test-video-1.2.868 remains a
-draft pending resolution. Backend diagnostic logs contain only status,
-provider code and fixed reason classification, never keys/provider messages.
-Real generated image quality and illustrated delivery remain unverified.
+No key was copied out of Render or added to an APK. Failed tests refused to
+queue an illustrated success report. The user authorized Images -> Request;
+the existing NovaRehab Render key was subsequently observed with that saved
+permission. The next physical synthetic test generated one real JPEG and
+Android validated its dimensions/decodability. The tablet queued its report;
+the durable provider receipt confirms accepted=true for that test. Recipient
+inbox receipt and subjective illustration quality await user confirmation.
+Backend diagnostic logs contain only status, provider code and fixed reason
+classification, never keys/provider messages. The 401 blocker is resolved.
 No physical two-party/mobile/background call or pronunciation test was
 performed in this iteration. No test proposal was inserted in patient drafts.
 
