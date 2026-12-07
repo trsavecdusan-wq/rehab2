@@ -1399,7 +1399,7 @@ class MainActivity : AppCompatActivity() {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, labelTextSize)
                 TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                     this,
-                    7,
+                    minOf(7, labelTextSize.toInt() - 1).coerceAtLeast(1),
                     labelTextSize.toInt(),
                     1,
                     TypedValue.COMPLEX_UNIT_SP
