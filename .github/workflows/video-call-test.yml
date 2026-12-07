@@ -1,0 +1,32 @@
+name: Video call transport tests
+on:
+  push:
+    branches: [codex/video-call-prototype]
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p build && node tests/video-calls/browser-test.mjs
+      - name: Actual public TURN allocation
+        continue-on-error: true
+        run: node tests/video-calls/turn-probe.mjs
+      - name: Actual WebRTC through required TURN
+        continue-on-error: true
+        env:
+          TEST_RELAY: '1'
+        run: node tests/video-calls/browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-call-transport-evidence
+          path: build/call-test-*
+          retention-days: 7
