@@ -63,3 +63,4 @@ test('previously issued invitations keep explicit approval until reissued',async
 
 import './call-transcript.test.mjs';
 import './call-page.test.mjs';
+import './call-history.test.mjs';

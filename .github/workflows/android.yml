@@ -25,6 +25,10 @@ jobs:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
         run: node --test backend/test.mjs backend/calls.test.mjs backend/call-display.test.mjs backend/call-push.test.mjs backend/call-transcript.test.mjs backend/call-media.test.mjs
+      - name: Test missed call reminder policy
+        run: |
+          javac -d build/missed-policy app/src/main/java/com/rehab2/calls/MissedCallPolicy.java tests/video-calls/MissedCallPolicyTest.java
+          java -cp build/missed-policy MissedCallPolicyTest
 
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')

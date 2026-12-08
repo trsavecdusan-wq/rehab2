@@ -35,3 +35,16 @@ test('automatic transcription honors persisted opt-out and has no modal confirma
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false,true]);
 });
+
+test('icon speech mutes only the local microphone and restores it on end or failure',async()=>{
+ const nodes=Object.fromEntries(['end','aac','symbol','label','remote','capture','captureStatus'].map(id=>[id,{style:{},textContent:'',src:'',muted:false}]));
+ const track={enabled:true};let sound;
+ const context=vm.createContext({document:{getElementById:id=>nodes[id]},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Blob,crypto:webcrypto,Uint8Array,Map,Promise,setTimeout,clearTimeout,Audio:class{constructor(){sound=this}play(){return Promise.resolve()}pause(){}}});
+ vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+ context.track=track;vm.runInContext("cfg={id:'test',role:'peer',microphone:true};stream={getAudioTracks:()=>[track]};",context);
+ await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);
+ assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,false);
+ sound.onended();assert.equal(track.enabled,true);
+ await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);sound.onerror();assert.equal(track.enabled,true);
+ vm.runInContext('cfg.microphone=false',context);await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);sound.onended();assert.equal(track.enabled,false);
+});

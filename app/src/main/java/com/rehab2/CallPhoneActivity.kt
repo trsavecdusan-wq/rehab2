@@ -21,6 +21,19 @@ class CallPhoneActivity:AppCompatActivity(){
         if(KioskPolicy.enabled(this)||KioskPolicy.home(this)){Toast.makeText(this,"Izhod omejuje skrbniška nastavitev kioska.",Toast.LENGTH_LONG).show();return}
         finishAndRemoveTask()
     }
+    private fun initialPermissions(){
+        val p=getSharedPreferences("call_role",MODE_PRIVATE)
+        if(p.getBoolean("initial_permissions_requested",false))return
+        p.edit().putBoolean("initial_permissions_requested",true).apply()
+        val permissions=mutableListOf(android.Manifest.permission.CAMERA,android.Manifest.permission.RECORD_AUDIO)
+        if(android.os.Build.VERSION.SDK_INT>=33)permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        val missing=permissions.filter{checkSelfPermission(it)!=android.content.pm.PackageManager.PERMISSION_GRANTED}
+        if(missing.isNotEmpty())requestPermissions(missing.toTypedArray(),874)else CallPush.setup(this)
+    }
+    override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){
+        super.onRequestPermissionsResult(code,permissions,results)
+        if(code==874)CallPush.setup(this)
+    }
     private fun render(){
         if(media!=null)return
         (root.parent as? android.view.ViewGroup)?.removeView(root)
@@ -35,10 +48,11 @@ class CallPhoneActivity:AppCompatActivity(){
                 .setMessage(CallTranscription.NOTICE+"\nNa telefonu je nastavitev privzeto vključena. / На телефоні налаштування типово увімкнено.")
                 .setPositiveButton("V REDU / ГАРАЗД") { _,_->
                     if(!CallTranscription.markNoticeShown(this)) Toast.makeText(this,"Obvestilo ni shranjeno.",Toast.LENGTH_LONG).show()
-                    noticeOpen=false;render()
+                    noticeOpen=false;render();initialPermissions()
                 }.setCancelable(false).show()
         }
-        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник";textSize=21f};root.addView(status)
+        val status=TextView(this).apply{text="REHAB — sogovornik / співрозмовник";textSize=21f};root.addView(status)
+        root.addView(LinearLayout(this).apply{id=com.rehab2.R.id.missedCalls;orientation=LinearLayout.VERTICAL})
         root.addView(Button(this).apply{text="IZHOD / ВИХІД";minHeight=64;setOnClickListener{exitPhone()}})
         root.addView(Button(this).apply{text="DIAGNOSTIKA KLICEV";setOnClickListener{startActivity(Intent(this@CallPhoneActivity,CallDiagnosticsActivity::class.java))}})
         root.addView(Button(this).apply{text="ZASEBNOST IN PREPIS / ПРИВАТНІСТЬ";setOnClickListener{androidx.appcompat.app.AlertDialog.Builder(this@CallPhoneActivity).setTitle("Zasebnost").setMessage(CallTranscription.NOTICE).setPositiveButton("ZAPRI",null).show()}})
@@ -69,7 +83,7 @@ class CallPhoneActivity:AppCompatActivity(){
             call.isEnabled=r?.optBoolean("approved")==true&&r.optBoolean("canCall")
         }}.start()
         call.setOnClickListener{if(!CallNetwork.mediaPermissions(this))return@setOnClickListener;call.isEnabled=false
-            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"","NovaRehab",v.getString("caller"),"peer",CallContactStore.patient(this),v.optString("language","sl"));render()}else{call.isEnabled=true;Toast.makeText(this,"Klic ni uspel. Preverite povezavo in dovoljenje.",Toast.LENGTH_LONG).show()}}}.start()
+            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"",CallIdentity.remote(this),v.getString("caller"),"peer",CallContactStore.patient(this),v.optString("language","sl"));render()}else{call.isEnabled=true;Toast.makeText(this,"Klic ni uspel. Preverite povezavo in dovoljenje.",Toast.LENGTH_LONG).show()}}}.start()
         }
         root.addView(Button(this).apply{text="OSVEŽI / ОНОВИТИ";setOnClickListener{render()}})
     }

@@ -20,7 +20,7 @@ export function createCallStore({env=process.env,fetcher=fetch,now=Date.now}={})
     return fetcher(base+'/'+owner+query,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   }
   return {
-    async get(owner){const r=await request(owner,'GET');if(r.status===404)return {contacts:{},revision:null};if(!r.ok)throw new Error('Pairing read failed');const d=await r.json();return {contacts:JSON.parse(d.fields.record.stringValue),revision:d.updateTime};},
-    async put(owner,record){const r=await request(owner,'PATCH',{fields:{record:{stringValue:JSON.stringify(record.contacts)}}},record.revision);if([409,412].includes(r.status))throw Object.assign(new Error('Retry pairing update'),{status:409});if(!r.ok)throw new Error('Pairing write failed');return (await r.json()).updateTime;}
+    async get(owner){const r=await request(owner,'GET');if(r.status===404)return {contacts:{},history:[],revision:null};if(!r.ok)throw new Error('Pairing read failed');const d=await r.json();return {contacts:JSON.parse(d.fields.record.stringValue),history:JSON.parse(d.fields.history?.stringValue||'[]'),revision:d.updateTime};},
+    async put(owner,record){const r=await request(owner,'PATCH',{fields:{record:{stringValue:JSON.stringify(record.contacts)},history:{stringValue:JSON.stringify(record.history||[])}}},record.revision);if([409,412].includes(r.status))throw Object.assign(new Error('Retry pairing update'),{status:409});if(!r.ok)throw new Error('Pairing write failed');return (await r.json()).updateTime;}
   };
 }

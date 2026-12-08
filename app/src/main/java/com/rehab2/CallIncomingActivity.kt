@@ -13,6 +13,7 @@ class CallIncomingActivity:AppCompatActivity(){
     private val handler=Handler(Looper.getMainLooper())
     private var done=false
     private var accepting=false
+    private var ringtone:android.media.Ringtone?=null
     private lateinit var id:String
     private lateinit var status:TextView
     private lateinit var accept:Button
@@ -28,7 +29,7 @@ class CallIncomingActivity:AppCompatActivity(){
                 else {
                     val contact=runCatching{CallContactStore.contacts(this@CallIncomingActivity).firstOrNull{CallNetwork.key(this@CallIncomingActivity,it)==r.optString("contact")}}.getOrNull()
                     if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
-                    offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+(contact?.name?:"NovaRehab");accept.isEnabled=true
+                    offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
                     if(intent.getBooleanExtra("accept",false)){intent.removeExtra("accept");answer()}
                 }
                 handler.postDelayed(this,2000)
@@ -38,6 +39,12 @@ class CallIncomingActivity:AppCompatActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state);id=intent.getStringExtra("callId").orEmpty()
         if(!id.matches(Regex("[a-f0-9]{48}"))||!CallNetwork.enabled(this)){finish();return}
+        CallPush.presentedId=id
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(id.hashCode())
+        ringtone=runCatching{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)).also{
+            if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
+            it.play()
+        }}.getOrNull()
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
         status=TextView(this).apply{text="Preverjam klic …";textSize=28f};root.addView(status)
         accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
@@ -52,14 +59,21 @@ class CallIncomingActivity:AppCompatActivity(){
             runOnUiThread{
                 if(done||isFinishing){if(result.getOrNull()?.optBoolean("accepted")==true)Thread{runCatching{CallNetwork.request(this,"end",JSONObject().put("id",id).put("contact",r.optString("contact")))}}.start();return@runOnUiThread}
                 if(result.getOrNull()?.optBoolean("accepted")!=true){status.text="Klic ni več na voljo. / Дзвінок недоступний.";accepting=false;handler.post(refresh);return@runOnUiThread}
-                CallPush.cancel(this,id);done=true;handler.removeCallbacksAndMessages(null)
+                CallPush.cancel(this,id);ringtone?.stop();done=true;handler.removeCallbacksAndMessages(null)
                 val role=if(CallNetwork.peer(this))"peer" else "patient"
-                CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),"NovaRehab",r.optString("caller"),role,CallContactStore.patient(this),r.optString("language","sl")))
+                CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),CallIdentity.remote(this,r.optString("contact"),r),r.optString("caller"),role,CallContactStore.patient(this),r.optString("language","sl")))
                 finish()
             }
         }.start()
     }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){super.onRequestPermissionsResult(code,permissions,results);if(code==854&&results.isNotEmpty()&&results.all{it==android.content.pm.PackageManager.PERMISSION_GRANTED})answer()}
     private fun close(){if(done)return;done=true;handler.removeCallbacksAndMessages(null);if(::id.isInitialized)CallPush.cancel(this,id);finish()}
-    override fun onDestroy(){handler.removeCallbacksAndMessages(null);done=true;super.onDestroy()}
+    override fun onNewIntent(value:android.content.Intent){
+        super.onNewIntent(value)
+        if(value.getStringExtra("callId")==id && value.getBooleanExtra("accept",false)){
+            intent=value
+            if(offer!=null){intent.removeExtra("accept");answer()}
+        }
+    }
+    override fun onDestroy(){handler.removeCallbacksAndMessages(null);ringtone?.stop();if(::id.isInitialized&&CallPush.presentedId==id)CallPush.presentedId=null;done=true;super.onDestroy()}
 }

@@ -7,6 +7,52 @@ import org.json.JSONObject
 
 /** Same caregiver drafts and durable mail outbox; no automatic icon approval or speech. */
 object CallReview {
+    private data class Used(val label:String,val file:java.io.File?)
+    private val selections=linkedMapOf<String,MutableList<Used>>()
+    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,file:java.io.File?) {
+        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient)return
+        val list=selections.getOrPut(call.id){mutableListOf()}
+        if(list.size<100)list.add(Used(label.take(500),file))
+        while(selections.size>10)selections.remove(selections.keys.first())
+    }
+    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject) {
+        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient)return
+        val info=result.optJSONObject("call")?:JSONObject()
+        fun date(key:String)=info.optLong(key).takeIf{it>0}?.let{java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}?:"Ni potrjeno"
+        val patient=CallIdentity.patientName(c).ifBlank{"Pacient"}
+        val contact=CallIdentity.remote(c,call.contact)
+        val accepted=info.optLong("acceptedAt")
+        val duration=if(accepted>0)"${((info.optLong("endedAt")-accepted).coerceAtLeast(0))/1000} sekund od sprejema" else "Pogovor ni bil sprejet oziroma čas ni potrjen"
+        val used=selections.remove(call.id).orEmpty()
+        val header="REHAB — POROČILO KLICA\nKlical: ${if(call.caller=="patient")patient else contact}\nKlicani: ${if(call.caller=="patient")contact else patient}\nZačetek: ${date("startedAt")}\nSprejem: ${date("acceptedAt")}\nKonec: ${date("endedAt")}\nTrajanje: $duration\nČasovni pas: ${java.util.TimeZone.getDefault().id}\nPrepis: ${if(info.optBoolean("transcription"))"vključen; spodaj so prejeti odseki" else "izključen ali ni bil vzpostavljen"}\n\nIzbrane ikone (zaporedje, največ 100):\n${used.joinToString("\n"){it.label}.ifBlank{"Ni zabeleženih izbir."}}\n\n"
+        val rows=result.optJSONArray("rows")?:JSONArray()
+        val proposals=result.optJSONArray("proposals")?:JSONArray()
+        for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
+        val attachments=JSONArray()
+        if(proposals.length()==0 && used.isNotEmpty())runCatching {
+            val icons=used.distinctBy{it.file?.path?:it.label}.take(100)
+            val bitmap=android.graphics.Bitmap.createBitmap(640,((icons.size+3)/4)*160,android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas=android.graphics.Canvas(bitmap);canvas.drawColor(android.graphics.Color.WHITE)
+            val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLACK;textSize=14f}
+            icons.forEachIndexed{i,v->
+                val x=(i%4)*160f;val y=(i/4)*160f
+                v.file?.takeIf{it.isFile}?.let{file->
+                    val b=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,b)
+                    var sample=1;while(b.outWidth/sample>256||b.outHeight/sample>256)sample*=2
+                    android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})?.let{img->
+                        val scale=minOf(140f/img.width,120f/img.height);val w=img.width*scale;val h=img.height*scale
+                        canvas.drawBitmap(img,null,android.graphics.RectF(x+(160-w)/2,y,x+(160+w)/2,y+h),paint);img.recycle()
+                    }
+                }
+                canvas.drawText(v.label.take(22),x+5,y+145,paint)
+            }
+            val bytes=java.io.ByteArrayOutputStream();var quality=65
+            do {bytes.reset();bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,bytes);quality-=15}while(bytes.size()>210000&&quality>=20)
+            bitmap.recycle()
+            if(bytes.size()<=210000)attachments.put(JSONObject().put("filename","uporabljene-ikone.jpg").put("content",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)))
+        }
+        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=header,extra=attachments)
+    }
     private val cursors=linkedMapOf<String,Int>()
     @Synchronized fun cursor(id:String)=cursors[id]?:0
     fun catalog(c:Context):JSONArray {
@@ -43,8 +89,8 @@ object CallReview {
         sendReport(c,patient,"call-test-"+java.util.UUID.randomUUID(),(0 until rows.length()).map { rows.getJSONObject(it) },proposals,false,true)
         return proposals.length()
     }
-    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false) {
-        val attachments=JSONArray()
+    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:String="",extra:JSONArray=JSONArray()) {
+        val attachments=extra
         val drafts=(0 until proposals.length()).joinToString("\n\n") { i ->
             val p=proposals.getJSONObject(i);val filename="draft-${i+1}.jpg"
             val image=p.optString("imageJpeg").takeIf { it.isNotBlank() && it.length<=280000 }
@@ -64,6 +110,6 @@ object CallReview {
             fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text")+
                 (if(it.optString("language")=="sl") "" else "\nSlovenski prevod (samodejni): "+it.optString("translationSl").ifBlank { "NI NA VOLJO — izvirnik je ohranjen." }) }+
             "\n"
-        LiveReporting.callReview(c,patient,id,text,attachments)
+        LiveReporting.callReview(c,patient,id,prefix+text,attachments)
     }
 }

@@ -29,10 +29,12 @@ class CallPairActivity:AppCompatActivity(){
                     val response=runCatching{com.rehab2.calls.CallNetwork.pairRequest(token,"claim",JSONObject().put("invite",code).put("secret",secret))}
                         .getOrElse{com.rehab2.calls.CallNetwork.pairRequest(token,"status",JSONObject())}
                     LiveBackend.save(this@CallPairActivity,"https://novarehab-backend.onrender.com",token)
+                    com.rehab2.calls.CallIdentity.remember(this@CallPairActivity,response)
                     getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).putString("language",response.optString("language","sl")).commit();response
                 }
                 runOnUiThread{isEnabled=true;if(result.isSuccess){com.rehab2.calls.CallPairPending.clear(this@CallPairActivity);com.rehab2.calls.CallInstallHandoff.completed(this@CallPairActivity,code);status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
             }.start()
         }})
+        if(personalInvite && b==null)root.getChildAt(root.childCount-1).post{root.getChildAt(root.childCount-1).performClick()}
     }
 }

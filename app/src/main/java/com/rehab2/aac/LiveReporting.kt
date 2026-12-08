@@ -66,6 +66,20 @@ object LiveReporting {
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila klica." } }
     }
+    /** Stable call ID plus a durable receipt prevents re-queuing after outbox cleanup/restart. */
+    fun missedCall(c:Context,patient:String,id:String,text:String) {
+        worker.execute { runCatching {
+            if(owner(c)!=patient)return@runCatching
+            val receipts=c.getSharedPreferences("call_mail_$patient",Context.MODE_PRIVATE)
+            val stored=JSONArray(receipts.getString("queued_ids","[]"))
+            val sent=(0 until stored.length()).map{stored.getString(it)}
+            if(id in sent)return@runCatching
+            if(put(c,patient,"missed-$id","call",text)){
+                check(receipts.edit().putString("queued_ids",JSONArray((sent+id).takeLast(200)).toString()).commit())
+                flushAndSend(c)
+            }
+        }.onFailure { status="Poročilo zgrešenega klica še ni pripravljeno." } }
+    }
     private fun put(c: Context, patient: String, id: String, kind: String, text: String, attachments: JSONArray = JSONArray()): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()

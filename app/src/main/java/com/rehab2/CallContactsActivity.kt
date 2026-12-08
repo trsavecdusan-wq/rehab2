@@ -11,7 +11,10 @@ class CallContactsActivity : AppCompatActivity() {
     private lateinit var patient: String
     private lateinit var root: LinearLayout
     private var screenSerial=0
-    override fun onCreate(state: Bundle?) { super.onCreate(state); patient=CallContactStore.patient(this); showContacts() }
+    override fun onCreate(state: Bundle?) { super.onCreate(state); patient=CallContactStore.patient(this); showContacts()
+        val selected=intent.getStringExtra("contactIcon")
+        runCatching{CallContactStore.contacts(this,patient).firstOrNull{it.iconId==selected&&it.outgoing}}.getOrNull()?.let{choose(it)}
+    }
     override fun onResume() { super.onResume(); if(::patient.isInitialized && patient!=CallContactStore.patient(this)) finish() }
     private fun screen() {
         screenSerial++
@@ -59,7 +62,7 @@ class CallContactsActivity : AppCompatActivity() {
             if(!com.rehab2.calls.CallNetwork.mediaPermissions(this))return@button
             Thread {
                 val key=com.rehab2.calls.CallNetwork.key(this,contact)
-                val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"start",org.json.JSONObject().put("contact",key))}
+                val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"start",org.json.JSONObject().put("contact",key))}
                 runOnUiThread {
                     if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
                     if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}

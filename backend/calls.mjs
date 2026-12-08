@@ -22,6 +22,13 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
+    if(action==='history'){
+      if(!device&&!entry[1].approved)fail(403,'Approval required');
+      if(device&&!valid(b.profile))fail(400,'Invalid profile');
+      const rows=(r.history||[]).filter(h=>now()-h.startedAt<30*86400000 &&
+        (device ? valid(b.profile)&&h.contact.startsWith(b.profile+'_') : h.contact===contact&&h.peerHash===entry[1].peerHash));
+      return {history:rows.map(({peerHash,...h})=>({...h,outcome:h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome}))};
+    }
     if(action==='testReview'){
       if(!device)fail(403,'Patient device required');
       const key='draft-test-'+owner;
@@ -40,13 +47,15 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const [key,c]=found; const credential=owner+'.'+b.secret;
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
       await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)drop(callId);
-      return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl'};
+      return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl',patientName:c.patientName||''};
     }
     if(action==='configure'){
       if(!device || !valid(contact))fail(403,'Caregiver required');
       if(!r.contacts[contact]&&Object.keys(r.contacts).length>=50)fail(429,'Contact limit');
       if(b.language!==undefined && (typeof b.language!=='string'||! /^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(b.language)))fail(400,'Invalid language');
+      if(b.patientName!==undefined && (typeof b.patientName!=='string'||b.patientName.length>100||/[\x00-\x1f\x7f]/.test(b.patientName)))fail(400,'Invalid name');
       r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
+      if(b.patientName!==undefined)r.contacts[contact].patientName=b.patientName.trim();
       await save(owner,r);
       for(const [key,c] of calls)if(c.owner===owner&&c.contact===contact && !(c.caller==='patient'?b.outgoing:b.incoming))drop(key);
       return {saved:true};
@@ -55,7 +64,10 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(typeof b.token!=='string'||b.token.length>4096||!/^[-_A-Za-z0-9:]{20,4096}$/.test(b.token))fail(400,'Invalid push token');
       if(device){
         if(!valid(b.profile))fail(400,'Invalid profile');
-        for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_'))v.patientPush=b.token;
+        for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_')){
+          v.patientPush=b.token;
+          if(typeof b.patientName==='string'&&b.patientName.length<=100&&!/[\x00-\x1f\x7f]/.test(b.patientName))v.patientName=b.patientName.trim();
+        }
       }else {if(!entry[1].approved)fail(403,'Approval required');entry[1].peerPush=b.token;}
       await save(owner,r);return {registered:true};
     }
@@ -71,11 +83,11 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       final.busy=true;
       return {deferred:async()=>{
         let reviewUnavailable=false;
-        const proposals=await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];});
+        const proposals=final.rows.length?await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];}):[];
         return enqueue(async()=>{
           const p=(await record(owner,true)).contacts?.[contact];
           if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming)){finished.delete(b.id);fail(403,'Call permission changed');}
-          finished.delete(b.id);return {rows:final.rows,proposals,reviewUnavailable};
+          finished.delete(b.id);return {rows:final.rows,proposals,reviewUnavailable,call:final.call};
         });
       }};
     }
@@ -93,7 +105,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
-    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl'};
+    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
     if(action==='ice'){
       // Public Open Relay shared-auth service, explicitly documented for free use.
@@ -107,10 +119,13 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(!(device?c.outgoing:c.incoming))fail(403,'Call direction denied');
       if([...calls.values()].some(x=>x.owner===owner))fail(409,'Busy');
       if(calls.size>=100)fail(429,'Capacity');
-      const key=id(),expires=now()+45000;calls.set(key,{owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0});
+      const key=id(),expires=now()+45000;
+      r.history=[...(r.history||[]).filter(h=>now()-h.startedAt<30*86400000),{id:key,contact,caller:role,startedAt:now(),ringUntil:expires,outcome:'ringing',peerHash:c.peerHash}].slice(-100);
+      await save(owner,r);
+      calls.set(key,{owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0});
       const target=device?c.peerPush:c.patientPush;
       // Do not block signaling or other contacts on an external push provider.
-      if(target){calls.get(key).pushDelivery='pending';Promise.resolve().then(()=>push(target,key,'ring',expires)).then(result=>{const call=calls.get(key);if(call)call.pushDelivery=result.sent?'submitted':'unavailable';}).catch(()=>{const call=calls.get(key);if(call)call.pushDelivery='failed';});}else calls.get(key).pushDelivery='unregistered';
+      if(target){calls.get(key).pushDelivery='pending';Promise.resolve().then(()=>push(target,key,'ring',expires,contact)).then(result=>{const call=calls.get(key);if(call)call.pushDelivery=result.sent?'submitted':'unavailable';}).catch(()=>{const call=calls.get(key);if(call)call.pushDelivery='failed';});}else calls.get(key).pushDelivery='unregistered';
       return {id:key,caller:role,language:c.language||'sl',pushRegistered:!!target};
     }
     if(action==='poll'){
@@ -118,13 +133,18 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
       const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
-    if(action==='end'){if(v.capture?.patient&&v.capture?.peer&&v.capture.rows.length){if(finished.size>=100)finished.delete(finished.keys().next().value);finished.set(b.id,{owner,contact,caller:v.caller,rows:v.capture.rows.slice(),peerHash:c.peerHash,expires:now()+120000});}drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now())).catch(()=>{});return {state:'idle'};}
+    if(action==='end'){
+      const h=(r.history||[]).find(h=>h.id===b.id);
+      if(h){h.endedAt=now();h.outcome=v.state==='accepted'?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
+      if(finished.size>=100)finished.delete(finished.keys().next().value);finished.set(b.id,{owner,contact,caller:v.caller,rows:v.capture?.patient&&v.capture?.peer?v.capture.rows.slice():[],call:{startedAt:h?.startedAt||0,acceptedAt:h?.acceptedAt||0,endedAt:now(),transcription:!!(v.capture?.patient&&v.capture?.peer)},peerHash:c.peerHash,expires:now()+300000});drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now(),contact)).catch(()=>{});return {state:'idle'};}
     if(action==='accept'){
-      if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');v.state='accepted';v.expires=now()+7200000;return {accepted:true};
+      if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');
+      const h=(r.history||[]).find(h=>h.id===b.id);if(h){h.outcome='accepted';h.acceptedAt=now();await save(owner,r);}
+      v.state='accepted';v.expires=now()+7200000;return {accepted:true};
     }
     if(['consent','transcribe','review','selection'].includes(action)){
       if(v.state!=='accepted')fail(409,'Call not accepted');

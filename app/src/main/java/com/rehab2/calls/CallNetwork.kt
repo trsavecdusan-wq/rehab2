@@ -30,12 +30,13 @@ object CallNetwork {
         val start=android.os.SystemClock.elapsedRealtime()
         try {
             val result=LiveBackend.request(c,"/v1/calls/$action",body,track=false,onCall=onCall)
+            if(peer(c))CallIdentity.remember(c,result)
             if(action=="poll") { val state=result.optString("state");if(state!=lastPollState){lastPollState=state;CallDiagnostics.event(c,"CALL_STATE",JSONObject().put("state",state))} }
             else if(action !in setOf("transcribe","selection","review","finishReview"))CallDiagnostics.event(c,"REQUEST_OK",JSONObject().put("stage",action).put("ms",android.os.SystemClock.elapsedRealtime()-start))
             return result
         }catch(e:Exception){CallDiagnostics.failure(c,action,e);throw e}
     }
-    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language)).also{CallPush.register(c)}
+    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language).put("patientName",CallIdentity.patientName(c))).also{CallPush.register(c)}
     fun mediaPermissions(a:Activity):Boolean {
         val s=CallContactStore.settings(a)
         val needed=mutableListOf<String>()
@@ -49,6 +50,6 @@ object CallNetwork {
     fun stop(c:Context){val v=active;active=null;if(v!=null)Thread { runCatching { request(c.applicationContext,"end",JSONObject().put("id",v.id).put("contact",v.contact))
         if(v.role=="patient" && CallContactStore.patient(c)==v.patient) {
             val result=request(c.applicationContext,"finishReview",JSONObject().put("id",v.id).put("contact",v.contact).put("catalog",CallReview.catalog(c)))
-            CallReview.accept(c.applicationContext,v,result)
+            CallReview.finish(c.applicationContext,v,result)
         } } }.start()}
 }

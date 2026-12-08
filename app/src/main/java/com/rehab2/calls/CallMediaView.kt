@@ -122,6 +122,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         offerFile("audio",file)
     }
     fun symbol(label:String,file:File?){
+        CallReview.selection(activity,call,label,file)
         js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
         if(closed || call.role!="patient")return
         if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return

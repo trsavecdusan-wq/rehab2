@@ -13,6 +13,7 @@ import org.json.JSONObject
 
 /** Push wakes only the ringing UI. It never grants access or starts capture. */
 object CallPush {
+    @Volatile var presentedId:String?=null
     const val CHANNEL="novarehab_incoming_calls"
     fun initialize(c:Context){
         if(Build.VERSION.SDK_INT>=26){
@@ -24,6 +25,7 @@ object CallPush {
     }
     fun register(c:Context){
         val app=c.applicationContext
+        if(CallNetwork.enabled(app))CallPushWork.history(app)
         if(!CallNetwork.enabled(app)||FirebaseApp.getApps(app).isEmpty())return
         CallPushWork.schedule(app,"register")
     }
@@ -41,11 +43,13 @@ object CallPush {
         if(data["type"]!="novarehab_call")return
         val id=data["id"]?:return
         if(!id.matches(Regex("[a-f0-9]{48}")))return
-        if(data["event"]=="end"){cancel(c,id);return}
+        if(data["event"]=="end"){cancel(c,id);CallPushWork.schedule(c,"history",id);return}
+        if(presentedId==id)return
         val ignored=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
         if(ignored.getString("ignored","")==id && ignored.getLong("ignoredUntil",0)>System.currentTimeMillis())return
         val remaining=(data["expires"]?.toLongOrNull()?:0)-System.currentTimeMillis()
         if(data["event"]!="ring"||remaining !in 1..60000||!CallNetwork.enabled(c)||CallNetwork.active!=null)return
+        CallPushWork.schedule(c,"history",id)
         initialize(c)
         if(!NotificationManagerCompat.from(c).areNotificationsEnabled())return
         fun action(accept:Boolean)=PendingIntent.getActivity(c,(id+accept).hashCode(),Intent(c,com.rehab2.CallIncomingActivity::class.java)
@@ -53,10 +57,10 @@ object CallPush {
         val decline=PendingIntent.getBroadcast(c,id.hashCode(),Intent(c,CallDeclineReceiver::class.java).setData(Uri.parse("novarehab://decline/"+id)).putExtra("callId",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val open=action(false)
         val notification=NotificationCompat.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("NovaRehab — dohodni klic").setContentText("Sprejmi ali zavrni / Прийняти або відхилити")
+            .setContentTitle(CallIdentity.remote(c,data["contact"].orEmpty())+" — dohodni klic").setContentText("Sprejmi ali zavrni / Прийняти або відхилити")
             .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setContentIntent(open).setFullScreenIntent(open,true)
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName("NovaRehab").setImportant(true).build(),decline,action(true)))
+            .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName(CallIdentity.remote(c,data["contact"].orEmpty())).setImportant(true).build(),decline,action(true)))
             .setTimeoutAfter(remaining).setOnlyAlertOnce(true).build()
         notification.flags=notification.flags or Notification.FLAG_INSISTENT
         runCatching {NotificationManagerCompat.from(c).notify(id.hashCode(),notification)}
