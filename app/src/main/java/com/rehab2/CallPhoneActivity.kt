@@ -75,7 +75,7 @@ class CallPhoneActivity:AppCompatActivity(){
             }
         })
         root.addView(TextView(this).apply { text="Govor se predvaja tudi, ko je prikaz ikon izključen. / Мовлення відтворюється також без символів." })
-        val call=Button(this).apply{text="POKLIČI / ЗАТЕЛЕФОНУВАТИ";isEnabled=false};root.addView(call)
+        val call=Button(this).apply{text="POKLIČI / ЗАТЕЛЕФОНУВАТИ";isEnabled=false;minHeight=96};root.addView(call,2)
         Thread {val r=runCatching{CallNetwork.request(this,"status")}.getOrNull();runOnUiThread{
             if(isFinishing)return@runOnUiThread
             if(r!=null)preferences.edit().putString("language",r.optString("language","sl")).apply()

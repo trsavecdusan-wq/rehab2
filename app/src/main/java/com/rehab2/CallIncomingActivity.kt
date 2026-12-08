@@ -70,6 +70,7 @@ class CallIncomingActivity:AppCompatActivity(){
     private fun close(){if(done)return;done=true;handler.removeCallbacksAndMessages(null);if(::id.isInitialized)CallPush.cancel(this,id);finish()}
     override fun onNewIntent(value:android.content.Intent){
         super.onNewIntent(value)
+        if(value.getStringExtra("callId")!=id){close();startActivity(value);return}
         if(value.getStringExtra("callId")==id && value.getBooleanExtra("accept",false)){
             intent=value
             if(offer!=null){intent.removeExtra("accept");answer()}
