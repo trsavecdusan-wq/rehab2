@@ -1,5 +1,11 @@
 'use strict';
 let cfg,pc,stream,channel,after=0,stopped=false,busy=false,started=false,timer,seq=0,lastSeq=-1,failedAt=0,ice=[],assetQueue=Promise.resolve(),incoming=null,localAudio=false,lastRestart=0;
+let booted=false,mediaPromise=null,epoch=0,retries=0,generation=0,negotiating=false,captureUpdating=false,watchdog,statsTimer,setupAt=0,lastStats=0;
+const MAX_RETRIES=3,SETUP_LIMIT=60000;
+function diag(event,details={}){try{NativeCall.diagnostic?.(event,JSON.stringify(details));}catch{}}
+function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|TimeoutError)$/.test(name)?name:/^HTTP_[1-5][0-9]{2}$/.test(e?.code)?e.code:'UNKNOWN';}
+function permanent(e){return ['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError','SecurityError','TypeError'].includes(e?.name)||/^HTTP_(400|401|403|404|409|410|422)$/.test(e?.code);}
+function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('Klic ni vzpostavljen: '+code+' — odprite diagnostiko / Не вдалося з’єднати: '+code);}
 const pending=new Map(),assets=new Map(),acknowledgements=new Map();let ticket=0,transfer=0,speechGeneration=0,remoteGeneration=0,remoteSound=null;
 // Private WebView origin persists across APK upgrades. Verified immutable hashes
 // are scoped to this pairing; quota errors retain previous files and use memory.
@@ -15,13 +21,21 @@ async function cacheAsset(hash,bytes,kind){try{
   }finally{db.close();}
 }catch{}}
 const $=id=>document.getElementById(id);
-function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Error('timeout'));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
-function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);error?p.reject(Error('request')):p.resolve(value);}
+function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Object.assign(Error('timeout'),{name:'TimeoutError'}));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
+function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);if(error){const e=Error('request');e.code=typeof error==='object'?error.code:'BACKEND_FAILURE';p.reject(e);}else p.resolve(value);}
 function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
-function shutdown(){stopped=true;stopCapture();clearTimeout(timer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());pc?.close();for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();}
+function shutdown(){stopped=true;epoch++;stopCapture();clearTimeout(timer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
-async function offer(){if(!pc||pc.signalingState!=='stable')return;await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await api('signal',{kind:'offer',payload:pc.localDescription});}
-async function networkChanged(){if(!pc||stopped||Date.now()-lastRestart<3000)return;lastRestart=Date.now();if(!failedAt)failedAt=Date.now();status('Obnavljam povezavo / Відновлення…');try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch{}}
+async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
+ if(pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'});}
+ if(pc.signalingState!=='stable')return;
+ generation++;await pc.setLocalDescription(await pc.createOffer({iceRestart:started}));
+ await api('signal',{kind:'offer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});diag('SDP_SENT',{stage:'offer',generation});
+ }finally{negotiating=false;}}
+async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestart<5000)return;
+ if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
+ diag('RECONNECT',{attempt:retries});status('Obnavljam povezavo '+retries+'/'+MAX_RETRIES+' / Відновлення '+retries+'/'+MAX_RETRIES);
+ try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
 async function displayAsset(hash,b,kind){if(kind==='image'&&cfg.showSymbols===false)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {remoteSound?.pause();const sound=new Audio(url);remoteSound=sound;$('remote').muted=true;const restore=()=>{if(remoteSound===sound)$('remote').muted=false;};sound.onended=restore;sound.onerror=restore;sound.play().catch(restore);}
 }
@@ -54,24 +68,67 @@ async function queueNativeAsset(kind,url){const generation=speechGeneration,imag
 }
 function queueAsset(kind,data){if(cfg.role!=='patient')return;const generation=speechGeneration;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped||(kind==='audio'&&generation!==speechGeneration))return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));const hash=await digest(bytes),request=++transfer;const ack=new Promise(resolve=>{acknowledgements.set(request,{hash,resolve});setTimeout(()=>{if(acknowledgements.has(request)){acknowledgements.delete(request);resolve('need');}},3000);});await send({type:'begin',kind,bytes:bytes.length,hash,request,generation});if(await ack==='have')return;for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000)}))return;await send({type:'finish'});}).catch(()=>{});}
 function localSpeech(active){localAudio=active;stream?.getAudioTracks().forEach(t=>t.enabled=cfg.microphone&&!active);}
-async function media(){if(started)return;const servers=await api('ice');pc=new RTCPeerConnection(servers);if(!failedAt)failedAt=Date.now();
-  pc.onicecandidate=e=>{if(e.candidate)api('signal',{kind:'ice',payload:e.candidate}).catch(()=>{});};
-  pc.ontrack=e=>{$('remote').srcObject=e.streams[0];};
+function connected(){if(pc?.connectionState!=='connected')return;status('POVEZANO / З’ЄДНАНО');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;}
+async function media(){if(started)return;if(mediaPromise)return mediaPromise;const token=epoch;
+ mediaPromise=(async()=>{diag('MEDIA_REQUEST',{audio:cfg.microphone,video:cfg.camera});
+  if(cfg.microphone||cfg.camera){
+   if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(Error('media unavailable'),{name:'TypeError'});
+   const acquired=await navigator.mediaDevices.getUserMedia({audio:cfg.microphone?{echoCancellation:true,noiseSuppression:true}:false,video:cfg.camera?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20},facingMode:'user'}:false});
+   if(stopped||token!==epoch){acquired.getTracks().forEach(t=>t.stop());return;}
+   stream=acquired;$('local').srcObject=stream;localSpeech(localAudio);diag('LOCAL_MEDIA',{audio:stream.getAudioTracks().length,video:stream.getVideoTracks().length});
+   for(const t of stream.getTracks())t.onended=()=>{diag('LOCAL_TRACK_ENDED',{stage:t.kind});if(!stopped)fatal('MEDIA_UNAVAILABLE');};
+  }
+  const servers=await api('ice');if(stopped||token!==epoch)return;
+  if(!Array.isArray(servers.iceServers))throw Object.assign(Error('ice config'),{name:'TypeError'});
+  diag('ICE_CONFIG',{turn:servers.iceServers.some(s=>[].concat(s.urls||[]).some(u=>/^turns?:/.test(u))),state:servers.iceTransportPolicy||'all'});
+  pc=new RTCPeerConnection(servers);const owner=pc;
+  pc.onicecandidate=e=>{if(e.candidate&&!stopped&&owner===pc){diag('LOCAL_CANDIDATE',{state:e.candidate.type,protocol:e.candidate.protocol});api('signal',{kind:'ice',payload:{...e.candidate.toJSON(),generation}}).catch(e=>{diag('SIGNAL_ERROR',{error:errorCode(e)});if(!failedAt)failedAt=Date.now();});}};
+  pc.onicecandidateerror=e=>diag('ICE_ERROR',{code:e.errorCode});
+  pc.onsignalingstatechange=()=>diag('SIGNALING_STATE',{signaling:owner.signalingState});
+  pc.onicegatheringstatechange=()=>diag('ICE_GATHERING',{gathering:owner.iceGatheringState});
+  pc.oniceconnectionstatechange=()=>{diag('ICE_STATE',{ice:owner.iceConnectionState});if(['connected','completed'].includes(owner.iceConnectionState))connected();};
+  pc.ontrack=e=>{if(stopped||owner!==pc)return;let remote=$('remote').srcObject;if(!remote){remote=new MediaStream();$('remote').srcObject=remote;}if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);$('remote').play().catch(e=>diag('PLAYBACK_ERROR',{error:errorCode(e)}));diag('REMOTE_TRACK',{stage:e.track.kind,state:e.track.readyState});};
   pc.ondatachannel=e=>bind(e.channel);
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){status('POVEZANO / З’ЄДНАНО');failedAt=0;}else if(['failed','disconnected'].includes(pc.connectionState)){if(!failedAt)failedAt=Date.now();networkChanged();}};
-  if(cfg.microphone||cfg.camera){stream=await navigator.mediaDevices.getUserMedia({audio:cfg.microphone?{echoCancellation:true,noiseSuppression:true}:false,video:cfg.camera?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20},facingMode:'user'}:false});$('local').srcObject=stream;stream.getTracks().forEach(t=>pc.addTrack(t,stream));localSpeech(localAudio);}
-  else {pc.addTransceiver('audio',{direction:'recvonly'});pc.addTransceiver('video',{direction:'recvonly'});}
+  pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){if(!failedAt)failedAt=Date.now();networkChanged();}};
+  stream?.getTracks().forEach(t=>pc.addTrack(t,stream));
+  if(!stream?.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
+  if(!stream?.getVideoTracks().length)pc.addTransceiver('video',{direction:'recvonly'});
   if(cfg.role===cfg.caller){bind(pc.createDataChannel('aac'));await offer();}started=true;
+ })();try{await mediaPromise;}finally{mediaPromise=null;}
 }
-async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(r.state==='idle'){shutdown();NativeCall.ended();return;}
-  if(r.state==='accepted'){await media();await captureState(r);for(const e of r.events||[]){
-    if(e.kind==='restart'&&cfg.role===cfg.caller)await offer();
-    if(e.kind==='offer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];await pc.setLocalDescription(await pc.createAnswer());await api('signal',{kind:'answer',payload:pc.localDescription});if(pc.connectionState==='connected')failedAt=0;}
-    if(e.kind==='answer'){await pc.setRemoteDescription(e.payload);for(const c of ice)await pc.addIceCandidate(c);ice=[];if(pc.connectionState==='connected')failedAt=0;}
-    if(e.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(e.payload);else ice.push(e.payload);}after=e.seq;
-  }}else status(r.pushDelivery==='failed'?'Obvestilo ni dostavljeno / Сповіщення не доставлено':'KLIČEM — čakam na sprejem / ВИКЛИК…');
-}catch{status('Povezava ni uspela, ponavljam / Повтор…');if(!started){stream?.getTracks().forEach(t=>t.stop());pc?.close();pc=null;}if(!failedAt)failedAt=Date.now();}finally{busy=false;if(failedAt&&pc&&Date.now()-lastRestart>=5000)networkChanged();if(failedAt&&Date.now()-failedAt>60000){api('end').catch(()=>{});shutdown();NativeCall.ended();}if(!stopped)timer=setTimeout(poll,1500);}}
-function boot(config){cfg=config;document.documentElement.lang=cfg.language||'sl';$('end').textContent=cfg.language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status('Povezovanje / З’єднання…');poll();}
+async function candidate(c){if(c.generation!==undefined&&c.generation<generation)return;
+ if(!pc.remoteDescription||(c.generation!==undefined&&c.generation>generation)){if(ice.length<256)ice.push(c);return;}
+ await pc.addIceCandidate(c);
+}
+async function flushIce(){const queued=ice;ice=[];for(const c of queued)await candidate(c);}
+async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')return;try{
+ const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');
+ if(pair)diag('SELECTED_PAIR',{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType,bytesSent:pair.bytesSent,bytesReceived:pair.bytesReceived,rtt:Math.round((pair.currentRoundTripTime||0)*1000)});
+ for(const r of stats.values())if(r.type==='inbound-rtp')diag('RECEIVED_MEDIA',{stage:r.kind,bytesReceived:r.bytesReceived,frames:r.framesDecoded||0});
+ }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
+async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
+ if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}
+ if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();await media();if(stopped)return;
+  for(const e of r.events||[]){if(e.seq<=after)continue;
+   if(e.kind==='restart'&&cfg.role===cfg.caller)await networkChanged();
+   if(e.kind==='offer'){
+    const g=e.payload.generation??0;
+    if(g>=generation){generation=g;if(pc.remoteDescription?.sdp!==e.payload.sdp){await pc.setRemoteDescription({type:'offer',sdp:e.payload.sdp});await flushIce();await pc.setLocalDescription(await pc.createAnswer());}
+     await api('signal',{kind:'answer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});diag('SDP_SENT',{stage:'answer',generation});}
+   }
+   if(e.kind==='answer'&&(e.payload.generation===undefined||e.payload.generation===generation)&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription({type:'answer',sdp:e.payload.sdp});await flushIce();diag('SDP_RECEIVED',{stage:'answer',generation});}
+   if(e.kind==='ice')await candidate(e.payload);after=e.seq;
+  }
+  // AI/consent is optional and never awaited by SDP, ICE or the polling loop.
+  if(pc.connectionState==='connected'&&!captureUpdating){captureUpdating=true;Promise.resolve().then(()=>captureState(r)).catch(e=>diag('TRANSCRIPTION_ERROR',{error:errorCode(e)})).finally(()=>{captureUpdating=false;});}
+ }else status(r.pushDelivery==='failed'?'Obvestilo ni dostavljeno / Сповіщення не доставлено':'KLIČEM — čakam na sprejem / ВИКЛИК…');
+ }catch(e){diag('CALL_ERROR',{error:errorCode(e),attempt:retries});if(permanent(e)){fatal(errorCode(e));return;}
+  if(!started){stopCapture();stream?.getTracks().forEach(t=>t.stop());stream=null;pc?.close();pc=null;retries++;if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}}
+  if(!failedAt)failedAt=Date.now();status('Začasna napaka povezave / Тимчасова помилка з’єднання');
+ }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
+function boot(config){if(booted)return;booted=true;cfg=config;setupAt=Date.now();document.documentElement.lang=cfg.language||'sl';$('end').textContent=cfg.language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status('Povezovanje / З’єднання…');diag('BOOT',{state:cfg.role});
+ watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(failedAt&&started&&Date.now()-failedAt>=10000&&Date.now()-lastRestart>=10000)networkChanged();},1000);
+ statsTimer=setInterval(mediaStats,10000);poll();}
 
 
 // Tap the existing WebRTC microphone; never open a competing recorder.
@@ -95,7 +152,7 @@ async function pumpAudio(){
  finally{captureSending=false;if(captureEnabled)pumpAudio();}
 }
 async function startCapture(){
- if(audioContext||!stream?.getAudioTracks().length)return;
+ if(stopped||audioContext||!stream?.getAudioTracks().length)return;
  audioContext=new AudioContext();await audioContext.resume();audioSource=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);silentGain=audioContext.createGain();silentGain.gain.value=0;
  processor.onaudioprocess=e=>{
   if(!captureEnabled||stopped||localAudio||(remoteSound&&!remoteSound.paused)){clearSamples();return;}
@@ -106,7 +163,9 @@ async function startCapture(){
  audioSource.connect(processor);processor.connect(silentGain);silentGain.connect(audioContext.destination);
 }
 async function captureState(r){
+ if(stopped)return;
  if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription===true});r={...r,consent:result.consent};preferenceSent=true;}
+ if(stopped)return;
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
  $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'УВІМКНУТИ ТРАНСКРИПЦІЮ':'VKLJUČI PREPIS');
  if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent='Prepis mikrofona ni na voljo / Транскрипція недоступна';}}

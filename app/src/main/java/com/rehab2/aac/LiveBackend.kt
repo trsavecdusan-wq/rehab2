@@ -63,12 +63,13 @@ object LiveBackend {
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
     fun cancel() { current?.cancel() }
-    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String = deviceToken(c), track: Boolean = true): JSONObject {
+    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String = deviceToken(c), track: Boolean = true, onCall: ((Call) -> Unit)? = null): JSONObject {
         val base = url(c); check(base.startsWith("https://")) { "Backend ni nastavljen." }
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $token")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
         val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client
         val call = selected.newCall(request.build()); if (track) current = call
+        onCall?.invoke(call)
         try { return call.execute().use { response ->
             if(!response.isSuccessful)throw HttpFailure(response.code)
             JSONObject(response.body?.string() ?: "{}")

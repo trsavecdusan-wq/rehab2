@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -51,11 +52,12 @@
         <activity android:name=".LiveTestActivity" android:exported="false" />
         <activity android:name=".LiveCaptureActivity" android:exported="false" />
         <activity android:name=".CallSettingsActivity" android:exported="false" />
+        <activity android:name=".CallDiagnosticsActivity" android:exported="false" />
         <activity android:name=".CallContactsActivity" android:exported="false" />
         <service android:name=".calls.CallMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>
         <receiver android:name=".calls.CallDeclineReceiver" android:exported="false" />
         <activity android:name=".CallIncomingActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" />
-        <activity android:name=".CallPhoneActivity" android:exported="false" />
+        <activity android:name=".CallPhoneActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".CallPairActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -85,6 +87,7 @@
         <activity android:name=".SettingsActivity" />
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize"
             android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>

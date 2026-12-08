@@ -42,6 +42,11 @@ try:
  assert 'synthetic personal file' in shell('cat '+marker)
  assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> candidate preserves synthetic UUID, private file and contact choices')
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
+ tap(seek('DIAGNOSTIKA KLICEV'),'DIAGNOSTIKA KLICEV');t=save('call-diagnostics')
+ assert node(t,'KOPIRAJ DIAGNOSTIKO') is not None and node(t,'IZVOZI DIAGNOSTIKO') is not None
+ assert any('MODIFY_AUDIO_SETTINGS=true' in n.get('text','') for n in t.iter('node'))
+ tap(t,'KOPIRAJ DIAGNOSTIKO');shell('input keyevent KEYCODE_BACK');time.sleep(1)
+ checks.append('Call diagnostics opens with version, network, granted audio routing permission and copy/export controls')
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
  # Read-only help must neither create a contact nor trigger an invitation or save a setting.
  contacts_before=shell('cat '+pref);owner_before=shell(f'cat {root}/active.properties')

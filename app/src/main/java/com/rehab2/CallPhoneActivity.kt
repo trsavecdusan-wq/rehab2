@@ -11,10 +11,16 @@ class CallPhoneActivity:AppCompatActivity(){
     private lateinit var host:FrameLayout
     private var noticeOpen=false
     override fun onCreate(b:Bundle?){super.onCreate(b);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12)};host=FrameLayout(this);setContentView(host);render()}
-    override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby=CallLobby(this){render()};CallUpdates.check(this)}
+    override fun onResume(){super.onResume();if(!CallNetwork.peer(this)){finish();return};render();lobby?.close();lobby=CallLobby(this){render()};CallUpdates.check(this)}
     override fun onPause(){lobby?.close();lobby=null;super.onPause()}
     override fun onStop(){if(media!=null){media?.close();media=null;CallNetwork.stop(this)};super.onStop()}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}
+    override fun onBackPressed(){exitPhone()}
+    private fun exitPhone(){
+        if(media!=null){androidx.appcompat.app.AlertDialog.Builder(this).setMessage("Končam klic? / Завершити дзвінок?").setPositiveButton("KONČAJ KLIC"){_,_->media?.close();media=null;CallNetwork.stop(this);render()}.setNegativeButton("PREKLIČI",null).show();return}
+        if(KioskPolicy.enabled(this)||KioskPolicy.home(this)){Toast.makeText(this,"Izhod omejuje skrbniška nastavitev kioska.",Toast.LENGTH_LONG).show();return}
+        finishAndRemoveTask()
+    }
     private fun render(){
         if(media!=null)return
         (root.parent as? android.view.ViewGroup)?.removeView(root)
@@ -32,10 +38,12 @@ class CallPhoneActivity:AppCompatActivity(){
                     noticeOpen=false;render()
                 }.setCancelable(false).show()
         }
-        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник\nZa dohodne klice vključite zvonjenje v ozadju in dovolite obvestila.\nZvočnih posnetkov klicev ne shranjujemo. Samodejni prepis OpenAI je privzeto vključen; spodaj ga lahko izključite.";textSize=21f};root.addView(status)
+        val status=TextView(this).apply{text="NovaRehab — sogovornik / співрозмовник";textSize=21f};root.addView(status)
+        root.addView(Button(this).apply{text="IZHOD / ВИХІД";minHeight=64;setOnClickListener{exitPhone()}})
+        root.addView(Button(this).apply{text="DIAGNOSTIKA KLICEV";setOnClickListener{startActivity(Intent(this@CallPhoneActivity,CallDiagnosticsActivity::class.java))}})
+        root.addView(Button(this).apply{text="ZASEBNOST IN PREPIS / ПРИВАТНІСТЬ";setOnClickListener{androidx.appcompat.app.AlertDialog.Builder(this@CallPhoneActivity).setTitle("Zasebnost").setMessage(CallTranscription.NOTICE).setPositiveButton("ZAPRI",null).show()}})
         root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
         root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
-        root.addView(TextView(this).apply { text=CallTranscription.NOTICE })
         root.addView(Switch(this).apply {
             text="SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ"
             isChecked=CallTranscription.enabled(this@CallPhoneActivity)

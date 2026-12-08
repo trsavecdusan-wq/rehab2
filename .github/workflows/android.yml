@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
-        run: node --test backend/test.mjs backend/calls.test.mjs backend/call-display.test.mjs backend/call-push.test.mjs
+        run: node --test backend/test.mjs backend/calls.test.mjs backend/call-display.test.mjs backend/call-push.test.mjs backend/call-transcript.test.mjs backend/call-media.test.mjs
 
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')

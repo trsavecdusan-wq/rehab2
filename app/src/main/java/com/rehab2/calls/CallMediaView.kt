@@ -17,25 +17,30 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val transcriptionWorker=Executors.newFixedThreadPool(2)
     private val transcriptionBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val reviewBusy=java.util.concurrent.atomic.AtomicBoolean(false)
+    private val consentBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val files=java.util.LinkedHashMap<String,File>()
+    private val requests=java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
     @Volatile private var closed=false
     private val origin="https://novarehab.invalid"
     private val connectivity=activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var lastNetwork:Network?=if(Build.VERSION.SDK_INT>=23)connectivity.activeNetwork else null
     private val callback=object:ConnectivityManager.NetworkCallback(){
-        private fun changed(){activity.runOnUiThread { js("window.networkChanged&&networkChanged()") }}
-        override fun onAvailable(network:Network){changed()}
-        override fun onLost(network:Network){changed()}
+        private fun changed(network:Network?){activity.runOnUiThread { if(network!=lastNetwork){lastNetwork=network;CallDiagnostics.event(activity,"NETWORK_CHANGED");js("window.networkChanged&&networkChanged()")} }}
+        override fun onAvailable(network:Network){changed(network)}
+        override fun onLost(network:Network){if(network==lastNetwork)changed(null)}
         override fun onCapabilitiesChanged(network:Network,capabilities:NetworkCapabilities){
-            if(Build.VERSION.SDK_INT>=23 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))changed()
+            if(Build.VERSION.SDK_INT>=23 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))changed(network)
         }
     }
     init {
         com.rehab2.aac.LiveTestSession.stop()
+        CallDiagnostics.event(activity,"MEDIA_VIEW_CREATED",JSONObject().put("state",call.role))
         view.settings.javaScriptEnabled=true;view.settings.domStorageEnabled=true
         view.settings.allowFileAccess=false;view.settings.allowContentAccess=false
         view.settings.mediaPlaybackRequiresUserGesture=false;view.settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
         view.addJavascriptInterface(Bridge(),"NativeCall")
         view.webViewClient=object:WebViewClient(){
+            override fun onReceivedError(v:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame){CallDiagnostics.event(activity,"WEBVIEW_ERROR");js("window.fatal&&fatal('WEBVIEW_ERROR')")}}
             override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
             override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse {
                 val path=r.url.path
@@ -49,6 +54,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 else WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
             }
             override fun onPageFinished(v:WebView,url:String){if(url=="$origin/call.html") {
+                CallDiagnostics.event(activity,"PAGE_READY")
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
@@ -65,7 +71,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             override fun onPermissionRequest(r:PermissionRequest){
             val s=CallContactStore.settings(activity)
             val allowed=r.resources.filter { (it==PermissionRequest.RESOURCE_AUDIO_CAPTURE && s.microphone && ContextCompat.checkSelfPermission(activity,android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) || (it==PermissionRequest.RESOURCE_VIDEO_CAPTURE && s.camera && ContextCompat.checkSelfPermission(activity,android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) }
-            if(!closed && r.origin.toString().trimEnd('/')==origin && allowed.isNotEmpty())r.grant(allowed.toTypedArray()) else r.deny()
+            CallDiagnostics.event(activity,"WEB_PERMISSION",JSONObject().put("audio",PermissionRequest.RESOURCE_AUDIO_CAPTURE in allowed).put("video",PermissionRequest.RESOURCE_VIDEO_CAPTURE in allowed))
+            if(!closed && r.origin.toString().trimEnd('/')==origin && allowed.size==r.resources.size)r.grant(allowed.toTypedArray()) else r.deny()
         }}
         if(Build.VERSION.SDK_INT>=24)connectivity.registerDefaultNetworkCallback(callback)
         else connectivity.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),callback)
@@ -73,12 +80,14 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
+        @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw))}}
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
             if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection"))return
-            val slow=action=="transcribe" || action=="review"
-            val gate=if(action=="review")reviewBusy else transcriptionBusy
+            val slow=action=="transcribe" || action=="review" || action=="consent"
+            val gate=when(action){"review"->reviewBusy;"consent"->consentBusy;else->transcriptionBusy}
             if(slow && !gate.compareAndSet(false,true)) { activity.runOnUiThread { js("reply($ticket,null,true)") };return }
-            (if(slow)transcriptionWorker else worker).execute {
+            try{(if(slow)transcriptionWorker else worker).execute {
+                var running:okhttp3.Call?=null
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
@@ -88,13 +97,16 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                         b.put("after",CallReview.cursor(call.id))
                         b.put("catalog",CallReview.catalog(activity))
                     }
-                    CallNetwork.request(activity,action,b).also { result ->
+                    CallNetwork.request(activity,action,b,onCall={running=it;requests.add(it);if(closed)it.cancel()}).also { result ->
                         if(action=="review" && !closed)CallReview.accept(activity,call,result)
                     }
                 }
+                running?.let{requests.remove(it)}
                 if(slow)gate.set(false)
-                activity.runOnUiThread { js("reply($ticket,"+(result.getOrNull()?.toString()?:"null")+","+if(result.isFailure)"true)" else "false)") }
-            }
+                result.exceptionOrNull()?.let { CallDiagnostics.failure(activity,action,it) }
+                val error=result.exceptionOrNull()?.let { JSONObject().put("code",if(it is com.rehab2.aac.LiveBackend.HttpFailure)"HTTP_${it.code}" else "BACKEND_FAILURE").toString() }?:"false"
+                activity.runOnUiThread { js("reply($ticket,"+(result.getOrNull()?.toString()?:"null")+","+error+")") }
+            }}catch(_:java.util.concurrent.RejectedExecutionException){if(slow)gate.set(false)}
         }
         @JavascriptInterface fun ended(){activity.runOnUiThread { if(!closed)ended.invoke() }}
     }
@@ -117,5 +129,5 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         if(file==null || file.length()>2*1024*1024)return
         offerFile("image",file)
     }
-    fun close(){if(closed)return;js("shutdown()");closed=true;synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow();transcriptionWorker.shutdownNow()}
+    fun close(){if(closed)return;js("shutdown()");closed=true;requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow();transcriptionWorker.shutdownNow()}
 }

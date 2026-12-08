@@ -41,6 +41,7 @@ class CallSettingsActivity : AppCompatActivity() {
         SettingsGuide.install(this, SettingsGuideTopics.calls)
         text("VIDEO KLICI / ВІДЕОДЗВІНКИ")
         button("NAZAJ / НАЗАД") { finish() }
+        button("DIAGNOSTIKA KLICEV") { startActivity(Intent(this,CallDiagnosticsActivity::class.java)) }
         text("TESTNI VIDEO KLICI: za dohodne klice vključite zvonjenje v ozadju in dovolite obvestila. Klici se ne snemajo. Prepis z obdelavo OpenAI in e-poštnimi predlogi je privzeto vključen. Skrbnik ga lahko s spodnjim stikalom izključi za ta pacientov profil. Shranjeni izklop se ohrani tudi po nadgradnji. Osnutke potrdi skrbnik.")
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) "IZKLJUČI TESTNE KLICE" else "VKLJUČI TESTNE KLICE") {
             com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()

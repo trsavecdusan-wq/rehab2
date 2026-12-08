@@ -9,11 +9,13 @@ const patient=(a,b={})=>api(a,b,token,true);
 await patient('configure',{contact:'synthetic',outgoing:true,incoming:true});
 const {invite}=await patient('invite',{contact:'synthetic'}),claim=await api('claim',{invite,secret},peer,false);
 await patient('approve',{contact:'synthetic',confirmation:claim.confirmation});
-const call=await patient('start',{contact:'synthetic'});await api('accept',{id:call.id},peer,false);
+const caller=process.env.TEST_CALLER==='peer'?'peer':'patient',transcription=process.env.TEST_TRANSCRIPTION!=='0';
+const call=caller==='patient'?await patient('start',{contact:'synthetic'}):await api('start',{},peer,false);
+if(caller==='patient')await api('accept',{id:call.id},peer,false);else await patient('accept',{id:call.id,contact:'synthetic'});
 const server=http.createServer(async(req,res)=>{const file=req.url==='/call.js'?'call.js':'call.html';res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const relay=process.env.TEST_RELAY==='1';const browser=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
-const evidence={mode:relay?'required-public-TURN':'direct-loopback',connected:false,oneWay:false,iceRestart:false};
+const evidence={mode:(relay?'required-public-TURN':'direct-loopback')+'-'+caller+'-transcript-'+transcription,caller,transcription,connected:false,oneWay:false,iceRestart:false};
 try{
   const pages=[];
   for(const role of ['patient','peer']){
@@ -26,10 +28,12 @@ try{
     });
     await page.addInitScript(()=>{window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;}};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller:'patient',microphone:true,camera:true,transcription:true});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,microphone:true,camera:true,transcription});
   }
   for(const page of pages)await page.waitForFunction(()=>typeof pc!=='undefined'&&pc?.connectionState==='connected',null,{timeout:55000});
   evidence.connected=true;
+  for(const page of pages)await page.waitForFunction(async()=>{const s=[...(await pc.getStats()).values()];return s.some(x=>x.type==='inbound-rtp'&&x.kind==='video'&&x.framesDecoded>0)&&s.some(x=>x.type==='inbound-rtp'&&x.kind==='audio'&&x.bytesReceived>0);},null,{timeout:15000});
+  evidence.bidirectionalAudioAndVideoFrames=true;
   await pages[0].evaluate(()=>sendLabel('Test — samo iz tablice'));
   await pages[1].waitForFunction(()=>document.getElementById('label').textContent==='Test — samo iz tablice');
   await pages[1].evaluate(()=>sendLabel('REVERSE MUST NOT TRANSFER'));
@@ -41,16 +45,18 @@ try{
   await pages[0].evaluate(async data=>{queueAsset('image',data);await assetQueue;},png);
   if(await pages[0].evaluate(()=>window.chunkCount)!==chunks)throw Error('Cached asset retransmitted');evidence.verifiedPersistentCache=true;
   // Lose the first handover notification: the periodic recovery must retry it.
-  await pages[1].evaluate(()=>{const original=NativeCall.request;let dropped=false;NativeCall.request=(n,a,b)=>{if(a==='signal'&&JSON.parse(b).kind==='restart'&&!dropped){dropped=true;reply(n,null,true);return;}original(n,a,b);};});
-  const oldSdp=await pages[0].evaluate(()=>pc.localDescription.sdp);
-  await pages[1].evaluate(()=>networkChanged());
-  await pages[0].waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
+  const callerPage=pages[caller==='patient'?0:1],calleePage=pages[caller==='patient'?1:0];
+  await calleePage.evaluate(()=>{const original=NativeCall.request;let dropped=false;NativeCall.request=(n,a,b)=>{if(a==='signal'&&JSON.parse(b).kind==='restart'&&!dropped){dropped=true;reply(n,null,true);return;}original(n,a,b);};});
+  const oldSdp=await callerPage.evaluate(()=>pc.localDescription.sdp);
+  await calleePage.evaluate(()=>networkChanged());
+  await callerPage.waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
   for(const page of pages)await page.waitForFunction(()=>pc.connectionState==='connected'&&pc.signalingState==='stable',null,{timeout:30000});
   evidence.iceRestart=true; evidence.retriesLostHandoverNotification=true;
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
   if(relay&&evidence.candidates?.local!=='relay')throw Error('Relay not used');
   // Actual WebAudio tap with synthetic browser microphone; this does not validate human recognition.
   // Defaults activate transcription without a confirmation dialog.
+  if(transcription){
   for(const page of pages)await page.waitForFunction(()=>captureEnabled&&!!audioContext,null,{timeout:15000});
   await pages[0].waitForFunction(()=>transcriptAfter>0,null,{timeout:25000});
   evidence.microphoneTap=true;
@@ -58,6 +64,14 @@ try{
   for(const page of pages)await page.waitForFunction(()=>!captureEnabled&&!audioContext,null,{timeout:10000});
   for(const page of pages)if(!await page.evaluate(()=>stream.getAudioTracks()[0].readyState==='live'&&pc.connectionState==='connected'))throw Error('Transcription stop interrupted call');
   evidence.consentStopsCaptureWithoutEndingCall=true;
+  }else{for(const page of pages)if(!await page.evaluate(()=>!captureEnabled&&!audioContext&&stream.getAudioTracks()[0].readyState==='live'&&pc.connectionState==='connected'))throw Error('Call without transcription failed');evidence.callWithoutTranscription=true;}
+  for(const page of pages){for(const size of [{width:360,height:800},{width:800,height:360}]){await page.setViewportSize(size);const layout=await page.evaluate(()=>{const a=document.getElementById('remote').getBoundingClientRect(),b=document.getElementById('local').getBoundingClientRect(),e=document.getElementById('end').getBoundingClientRect();return a.width>b.width&&a.height>b.height&&e.height>=48&&e.bottom<=innerHeight+1&&getComputedStyle(document.getElementById('remote')).objectFit==='contain';});if(!layout)throw Error('Video layout clipped');}}
+  evidence.portraitLandscapeLayout=true;
+  await pages[0].evaluate(()=>document.getElementById('end').click());
+  await patient('end',{id:call.id,contact:'synthetic'});
+  await pages[1].waitForFunction(()=>stopped&&window.testEnded===true,null,{timeout:10000});
+  if(!await pages[0].evaluate(()=>stream.getTracks().every(t=>t.readyState==='ended')&&pc.connectionState==='closed'))throw Error('Tracks not released');
+  evidence.hangupReleasesMedia=true;
   await pages[0].screenshot({path:'build/call-test-'+evidence.mode+'.png'});
   console.log('PASS',JSON.stringify(evidence));
 }catch(e){evidence.error=e.message;console.error('FAIL',JSON.stringify(evidence));process.exitCode=1;}

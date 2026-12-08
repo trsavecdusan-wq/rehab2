@@ -885,6 +885,7 @@ class MainActivity : AppCompatActivity() {
         prepareHomeWindow()
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if(callMedia!=null){closeVideoCall();return}
                 if (KioskPolicy.home(this@MainActivity) || KioskPolicy.enabled(this@MainActivity)) {
                     if (mainAacHistory.isNotEmpty()) resetMainAacRootOnResume()
                     return
@@ -1045,6 +1046,11 @@ class MainActivity : AppCompatActivity() {
     private var callLayoutPreview = false
     private var callMedia:com.rehab2.calls.CallMediaView?=null
     private var callLobby:com.rehab2.calls.CallLobby?=null
+    override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
+        super.onConfigurationChanged(newConfig)
+        if(callMedia==null){recreate();return}
+        if(callMedia!=null){findViewById<View>(R.id.callPreviewHeader).layoutParams=findViewById<View>(R.id.callPreviewHeader).layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()};configureMainAacTiles()}
+    }
     private fun attachVideoCall(){
         val active=com.rehab2.calls.CallNetwork.active?:return
         if(callMedia!=null)return
