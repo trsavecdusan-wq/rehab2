@@ -10,9 +10,14 @@ import java.io.File
 
 /** Optional clipboard handoff from the download page, only on an unconfigured new install. */
 object CallInstallHandoff {
+    private var initialized=false
     private var pendingFirstFocus=false
     private fun prefs(c:Context)=c.getSharedPreferences("call_install_handoff",Context.MODE_PRIVATE)
     fun initialize(c:Context) {
+        // Application initializes before creating the profile; MainActivity calls
+        // this again. Do not consume the first-focus opportunity a second time.
+        if(initialized)return
+        initialized=true
         val p=prefs(c)
         // Consume eligibility at the first launch, not when a future clipboard happens
         // to contain an invitation. Older builds persisted eligible=true indefinitely.

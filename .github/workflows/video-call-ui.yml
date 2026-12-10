@@ -6,6 +6,11 @@ on:
         description: Signed Android build run for the upgrade baseline (empty = legacy 852)
         required: false
         default: ''
+      scenario:
+        description: full = all UI checks; handoff = upgrade, image codecs and invitation regression only
+        type: choice
+        options: [full, handoff]
+        default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
 permissions:
@@ -49,6 +54,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VIDEO_UI_SCENARIO: ${{ inputs.scenario || 'full' }}
         with:
           api-level: 30
           target: google_apis

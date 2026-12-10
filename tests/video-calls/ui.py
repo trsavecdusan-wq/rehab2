@@ -28,6 +28,20 @@ def guide(name):
  else:tap(t,'ZAPRI VODIČ')
  assert node(save('guide-return-'+name),'com.rehab2:id/btnSettingsGuide') is not None
  assert node(save('guide-dialog-closed-'+name),'ZAPRI VODIČ') is None
+
+def invitation_handoff():
+ invite='novarehab://pair?invite='+'a'*64+'.'+'b'*48
+ adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
+ restart();assert node(save('existing-profile-ignores-clipboard'),'com.rehab2:id/txtStatusSpeed') is not None
+ checks.append('Existing patient profile is not redirected by a clipboard invitation')
+ # Disposable CI emulator only, guarded above. Never on a physical tablet.
+ adb('shell','am','force-stop',pkg);adb('shell','pm','clear',pkg)
+ adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
+ restart();time.sleep(3)
+ t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI / ПІДКЛЮЧИТИ') is not None
+ assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
+ checks.append('Fresh signed install opens copied personal invitation automatically; app network blocked by emulator firewall')
+
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk');adb('install','-r','build/ui850/inspector/inspector.apk')
  # Pairing auto-starts for a personal link. Block this synthetic app's network at
@@ -51,6 +65,10 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='handoff':
+  invitation_handoff()
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused handoff regression; other UI scenarios not rerun'},indent=2))
+  raise SystemExit(0)
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  tap(seek('DIAGNOSTIKA KLICEV'),'DIAGNOSTIKA KLICEV');t=save('call-diagnostics')
  assert node(t,'KOPIRAJ DIAGNOSTIKO') is not None and node(t,'IZVOZI DIAGNOSTIKO') is not None
@@ -101,17 +119,7 @@ try:
  restart();call_settings();tap(seek('PREDOGLED IZBIRE KONTAKTA'),'PREDOGLED IZBIRE KONTAKTA')
  tap(save('contacts'),'CI CONTACT');t=save('selected-contact');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None;assert node(t,'PREKLIČI / СКАСУВАТИ') is not None
  checks.append('Permitted synthetic contact has separate call/cancel selection screen')
- # Runs only after the mandatory CI + qemu guards above; never on a physical tablet.
- invite='novarehab://pair?invite='+'a'*64+'.'+'b'*48
- adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
- restart();assert node(save('existing-profile-ignores-clipboard'),'com.rehab2:id/txtStatusSpeed') is not None
- checks.append('Existing patient profile is not redirected by a clipboard invitation')
- adb('shell','am','force-stop',pkg);adb('shell','pm','clear',pkg)
- adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
- restart();time.sleep(3)
- t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI / ПІДКЛЮЧИТИ') is not None
- assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
- checks.append('Fresh signed install opens copied personal invitation automatically; app network blocked by emulator firewall')
+ invitation_handoff()
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical tablet','mobile networks','real voices','incoming background calls']},indent=2))
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
