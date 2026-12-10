@@ -10,14 +10,20 @@ import java.io.File
 
 /** Optional clipboard handoff from the download page, only on an unconfigured new install. */
 object CallInstallHandoff {
+    private var pendingFirstFocus=false
     private fun prefs(c:Context)=c.getSharedPreferences("call_install_handoff",Context.MODE_PRIVATE)
     fun initialize(c:Context) {
         val p=prefs(c)
-        if(!p.contains("eligible"))p.edit().putBoolean("eligible",!File(c.noBackupFilesDir,"aac-patients").exists() && LiveBackend.url(c).isBlank() && !CallNetwork.peer(c)).commit()
+        // Consume eligibility at the first launch, not when a future clipboard happens
+        // to contain an invitation. Older builds persisted eligible=true indefinitely.
+        pendingFirstFocus=!p.contains("eligible") && !File(c.noBackupFilesDir,"aac-patients").exists() && LiveBackend.url(c).isBlank() && !CallNetwork.peer(c)
+        p.edit().putBoolean("eligible",false).commit()
     }
     fun offer(a:Activity) {
         val p=prefs(a)
-        if(!p.getBoolean("eligible",false)||p.getBoolean("offered",false)||LiveBackend.url(a).isNotBlank()||CallNetwork.peer(a))return
+        if(!pendingFirstFocus)return
+        pendingFirstFocus=false
+        if(p.getBoolean("offered",false)||LiveBackend.url(a).isNotBlank()||CallNetwork.peer(a))return
         val cm=a.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val raw=runCatching { cm.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull()?:return
         val code=code(raw)?:return

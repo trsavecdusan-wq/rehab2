@@ -30,6 +30,11 @@ def guide(name):
  assert node(save('guide-dialog-closed-'+name),'ZAPRI VODIČ') is None
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk');adb('install','-r','build/ui850/inspector/inspector.apk')
+ # Pairing auto-starts for a personal link. Block this synthetic app's network at
+ # the disposable emulator firewall rather than ever contacting a live backend.
+ uid=re.search(r'userId=(\d+)',shell('dumpsys package '+pkg)).group(1)
+ for command in ('iptables','ip6tables'):
+  shell(f'{command} -I OUTPUT -m owner --uid-owner {uid} -j REJECT')
  shell('settings put global window_animation_scale 0');shell('settings put global transition_animation_scale 0');shell('input keyevent KEYCODE_WAKEUP');shell('wm dismiss-keyguard')
  baseline_version=re.search(r'versionName=(\S+)',shell('dumpsys package '+pkg)).group(1)
  restart();save('baseline');adb('shell','am','force-stop',pkg)
@@ -106,7 +111,7 @@ try:
  restart();time.sleep(3)
  t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI / ПІДКЛЮЧИТИ') is not None
  assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
- checks.append('Fresh signed install opens copied personal invitation automatically, without claiming it')
+ checks.append('Fresh signed install opens copied personal invitation automatically; app network blocked by emulator firewall')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical tablet','mobile networks','real voices','incoming background calls']},indent=2))
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
