@@ -62,16 +62,35 @@ def clinical_ui(active):
  t=save('clinical-report-review');assert 'CI_ONLY_PRIVATE_NOTE' not in ET.tostring(t,encoding='unicode')
  assert node(t,'POTRDI IN IZVOZI PDF') is not None and node(t,'POTRDI IN IZVOZI CSV') is not None
  tap(t,'POTRDI IN IZVOZI PDF');t=save('clinical-saf-pdf')
- assert 'com.android.documentsui' in ET.tostring(t,encoding='unicode')
- shell('input keyevent KEYCODE_BACK');time.sleep(1)
+ assert any(n.get('package','').endswith('.documentsui') for n in t.iter('node'))
+ tap(t,'android:id/button1');time.sleep(2)
+ pdf=shell('ls /sdcard/Download/REHAB-*-porocilo.pdf').strip();assert pdf.endswith('.pdf')
+ adb('pull',pdf,str(out/'synthetic-clinical-report.pdf'))
+ assert (out/'synthetic-clinical-report.pdf').read_bytes().startswith(b'%PDF-')
+ tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
+ tap(save('clinical-csv-review'),'POTRDI IN IZVOZI CSV');tap(save('clinical-saf-csv'),'android:id/button1');time.sleep(2)
+ csv=shell('cat /sdcard/Download/REHAB-*-porocilo.csv')
+ assert csv.startswith('record_number,start_epoch_ms,actual_ms,status') and 'CI_ONLY_PRIVATE_NOTE' not in csv
+ assert re.search(r'\n\d+,\d+,[1-9]\d*,complete',csv),csv
  tap(seek('VSA OBDOBJA'),'VSA OBDOBJA');tap(seek('PACIENT'),'PACIENT')
  tap(seek('ARHIVIRAJ PACIENTA'),'ARHIVIRAJ PACIENTA')
  assert node(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA') is not None
  tap(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA')
+ tap(seek('ŠIFRIRANA KOPIJA TERAPEVTSKIH ZAPISOV'),'ŠIFRIRANA KOPIJA TERAPEVTSKIH ZAPISOV')
+ pin('ci-only-password-1234');time.sleep(3)
+ tap(save('clinical-encrypted-saf'),'android:id/button1');time.sleep(2)
+ adb('pull','/sdcard/Download/REHAB-terapija.rhb',str(out/'synthetic-clinical-backup.rhb'))
+ encrypted=(out/'synthetic-clinical-backup.rhb').read_bytes()
+ assert encrypted[:4]==b'RHBK' and b'CI_ONLY_PRIVATE_NOTE' not in encrypted
+ for password,success in [('wrong-password-1234',False),('ci-only-password-1234',True)]:
+  tap(seek('OBNOVI TERAPEVTSKE ZAPISE TEGA PACIENTA'),'OBNOVI TERAPEVTSKE ZAPISE TEGA PACIENTA')
+  pin(password);tap(seek('REHAB-terapija.rhb'),'REHAB-terapija.rhb');time.sleep(3)
+  t=save('clinical-restored-'+str(success));text=ET.tostring(t,encoding='unicode')
+  assert ('Terapevtski zapisi so obnovljeni.' in text) if success else ('Dejanje ni uspelo.' in text)
  tap(seek('OBDOBJA IN OBISKI'),'OBDOBJA IN OBISKI')
  assert any(' • zaključeno • ' in n.get('text','').lower() for n in save('clinical-history-retained').iter('node'))
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
- checks.append('Protected clinical UI: plan, measured session, private note, complete period, number-only report review, PDF SAF chooser, archive/reactivate with retained history and unchanged communicator UUID')
+ checks.append('Protected clinical UI: plan, measured session, private note, complete period, reviewed PDF/CSV SAF exports, encrypted SAF backup, wrong password rejected, valid restore, archive/reactivate with retained history and unchanged communicator UUID')
  restart()
 
 try:
@@ -126,7 +145,7 @@ try:
   checks.append('Camera permission cancellation leaves communicator available')
   clinical_ui(active)
   invitation_handoff()
-  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','SAF actual file export/restore and removable SD']},indent=2))
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','physical removable SD and full patient backup']},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='handoff':
   invitation_handoff()
