@@ -84,9 +84,26 @@ def clinical_ui(active):
  assert encrypted[:4]==b'RHBK' and b'CI_ONLY_PRIVATE_NOTE' not in encrypted
  for password,success in [('wrong-password-1234',False),('ci-only-password-1234',True)]:
   tap(seek('OBNOVI TERAPEVTSKE ZAPISE TEGA PACIENTA'),'OBNOVI TERAPEVTSKE ZAPISE TEGA PACIENTA')
-  pin(password);tap(seek('REHAB-terapija.rhb'),'REHAB-terapija.rhb');time.sleep(3)
-  t=save('clinical-restored-'+str(success));text=ET.tostring(t,encoding='unicode')
-  assert ('Terapevtski zapisi so obnovljeni.' in text) if success else ('Dejanje ni uspelo.' in text)
+  pin(password)
+  t=seek('REHAB-terapija.rhb')
+  # DocumentsUI grid tiles have separate preview/nameplate hit targets.
+  # Use its visible list control, then tap the containing file row, never Preview.
+  if node(t,'List view') is not None:
+   tap(t,'List view');t=seek('REHAB-terapija.rhb')
+  parents={child:parent for parent in t.iter() for child in parent}
+  row=node(t,'REHAB-terapija.rhb')
+  while row is not None and not row.get('resource-id','').endswith(':id/item_root'):
+   row=parents.get(row)
+  assert row is not None,'Missing DocumentsUI file row'
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',row.get('bounds')))
+  shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}')
+  expected='Terapevtski zapisi so obnovljeni.' if success else 'Dejanje ni uspelo.'
+  deadline=time.monotonic()+30
+  while True:
+   t=save('clinical-restored-'+str(success));text=ET.tostring(t,encoding='unicode')
+   if expected in text:break
+   assert time.monotonic()<deadline,('Restore did not complete',expected)
+   time.sleep(1)
  tap(seek('OBDOBJA IN OBISKI'),'OBDOBJA IN OBISKI')
  assert any(' • zaključeno • ' in n.get('text','').lower() for n in save('clinical-history-retained').iter('node'))
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
