@@ -3,17 +3,17 @@
 ## Aktivni paket C + D – EXTRA HIGH
 
 - **IN_PROGRESS**: zaključena je preverljiva lokalna osnova C/D, celotna večnapravna arhitektura še ni dokončana. Veja `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`.
-- **IN_PROGRESS**: kandidat **1.2.880 / 11068**, `87ec5fe2`, osveži napise spodnjih modulov takoj po izbiri zastave; dodan SL/UK preizkus. Do uspešne nove gradnje in nadgradnje ostaja na napravah 878. Nova številka preprečuje dve različni vsebini istega APK.
-- **VERIFIED**: testna **1.2.878 / 11066**, koda APK `2451b1d9dbe50d2806ea7505fbca451fbaa39e5e`, nameščena na SM-T575 (Android 13) in VOG-L29 (Android 10), isti podpis. 1052 + 1013 dostopnih zunanjih datotek po nadgradnji nespremenjenih.
-- **VERIFIED**: fizičnih 100 odprtij/zapiranj ogledala + 100 menjav kamere, 30-sekundni samodejni povratek, zasebna fotografija, dohodni klic med ogledalom, povezanost obeh naprav, ena kamera na napravo, povratek v ogledalo in izhod. To ni novo poslušanje zvoka.
+- **VERIFIED**: testna **1.2.880 / 11068**, koda APK `87ec5fe25b912998aabdaf76638d61559a4e3063`, nameščena na SM-T575 (Android 13) in VOG-L29 (Android 10), isti podpis. 1052 + 1013 dostopnih zunanjih datotek po nadgradnjah 876 → 878 → 880 nespremenjenih; 25 glavnih ikon na istih položajih. Tablica je na mreži, telefon na zaslonu sogovornika, aktivnih kamer ni.
+- **VERIFIED**: 880 osveži napise spodnjih modulov takoj po izbiri zastave; preklop SL/UK in ukrajinske kontrole ogledala preverjeni na emulatorju. Glede na 878 je to edina sprememba kode aplikacije; nova številka loči različni vsebini APK.
+- **VERIFIED na 878**: fizičnih 100 odprtij/zapiranj ogledala + 100 menjav kamere, 30-sekundni samodejni povratek, zasebna fotografija, dohodni klic med ogledalom, povezanost obeh naprav, ena kamera na napravo, povratek v ogledalo in izhod. Koda kamere v 880 je enaka. To ni novo poslušanje zvoka.
 - **VERIFIED**: Android Keystore/SQLite na obeh fizičnih napravah v ločenem testnem UID; 146 strežniških testov, 309 preverjanj profilov/slik/migracij, 2003 kontrol kamere/časovnikov, 14 šifriranja, 16 vsebine/aktivnosti.
-- [Podpisana gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48653407951) uspešna. Nadgradnja, UUID, osnovna kamera in prava baza na emulatorju preverjeni. Razširjeni terapevtski UI/SAF test istega APK je v izvajanju po popravkih testne skripte (velike črke, različica sistemskega izbirnika).
+- **VERIFIED**: [podpisana/debug gradnja 880](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48661879743) in [10 sklopov UI/emulatorja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48663678325). Dejansko izvoženi PDF/CSV/šifrirana kopija, napačno geslo zavrnjeno, pravilna obnova uspešna, zgodovina po arhivu/ponovni aktivaciji ohranjena. Testna koda `381b4664`; prejšnji neuspehi izbirnika dokumentirani in odpravljeni v orodju z dogodkom dotika prsta.
 - **WAITING_FOR_USER_ACTION**: vizualna potrditev ostrine, orientacije in zrcaljenja v osvetljenem prostoru. Uporabnik potrjuje, da je tablica trenutno v temi oziroma je kamera zakrita. Tehnično odpiranje kamere ni potrditev kakovosti slike.
 - Lokalno: ogledalo, moduli, zasebna galerija, zaščitena terapevtska evidenca, pregled PDF/CSV in šifrirana kopija terapevtskih zapisov. Nedokončane igre/učenje ostajajo skriti.
 - Odprto: popolna šifrirana migracija starih podatkov in prenosna kopija celotnega pacienta; trajni adapter in integracija več naprav/vlog/sinhronizacije; aktivacija/vračanje vsebinskih paketov; fizična SD/izpad/obnovitev. Ti temelji niso omogočeni na produkcijskem strežniku.
 - Paket B je **razvojno predan z odprtimi preverjanji**. Zvok in preostala fizična matrika ostaneta za H. Faktor 0,7 / −3 dB ni vgrajen; govor, radio, skupni drsnik, podpis, OTA in rollback niso spremenjeni. Produkcijska objava ostaja **BLOCKED**.
 - Naslednji razvojni paket: **E – EXTRA HIGH**, na potrjenih lokalnih vmesnikih; odprta integracija D ostaja obvezna in ne dobi oznake READY_FOR_NEXT_PACKAGE zgolj zaradi napredovanja.
-- [Podrobno poročilo in omejitve C + D](docs/DEVELOPMENT_PACKAGE_CD_REVIEW.md). Posodobljeno 2026-12-10, Europe/Ljubljana.
+- [Podrobno poročilo in omejitve C + D](docs/DEVELOPMENT_PACKAGE_CD_REVIEW.md), [kratka navodila](docs/PACKAGE_CD_QUICK_START_SL.md). Posodobljeno 2026-12-10 ob 23:46 (UTC+01:00).
 
 ## Predaja paketa B – odprta preverjanja za H
 

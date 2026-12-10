@@ -1,4 +1,4 @@
-# REHAB 1.2.878 – kratka navodila za preizkus
+# REHAB 1.2.880 – kratka navodila za preizkus
 
 To je razvojna različica. Nastavitve obstoječega komunikatorja in položaji glavnih ikon ostanejo ohranjeni. Kakovost zvoka in končne teste klicev obravnavamo v paketu H.
 
@@ -10,6 +10,8 @@ To je razvojna različica. Nastavitve obstoječega komunikatorja in položaji gl
 4. **● FOTOGRAFIJA** shrani fotografijo v zasebno galerijo tega pacienta. Samodejnega pošiljanja ni.
 5. **◀ NAZAJ** vrne glavno mrežo. Izhod omogoča tudi Androidov gumb nazaj.
 6. Fotografijo si ogledate s spodnjim gumbom **GALERIJA**.
+
+Ta novi pogled trenutno prikazuje fotografije, posnete v ogledalu. Povezava z urejevalnikom osebnih ikon in združitev s fotografijami klicnega modula še sledita.
 
 Ob klicu ima kamera klica prednost. Po zaključenem klicu se predhodno odprto ogledalo obnovi. Pri preizkusu preverite tudi, ali sta pokončna slika in zrcaljenje sprednje kamere pravilna.
 
