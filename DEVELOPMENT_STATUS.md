@@ -1,12 +1,14 @@
 # Razvojno stanje REHAB
 
 - Paket: **A** – odzivnost, profil, zasebnost, diagnostika in lokalni testi.
-- Status: **IN_PROGRESS**.
+- Status: **READY_FOR_NEXT_PACKAGE** – programski obseg paketa A zaključen; spodaj so posebej navedena praktična preverjanja in odprte napake.
 - Veja: `codex/development-package-a`.
 - Kandidat: **1.2.874 / 11062**, ni produkcijska izdaja.
 - Osnova: `4204cd2` na `codex/call-media-fix-872`; lokalna koda je bila pred začetkom čista in usklajena z oddaljeno vejo.
 - Kontrolna točka: `codex/checkpoint-package-a-20261210`.
-- Zadnja posodobitev: 2026-12-10, Europe/Ljubljana.
+- Zadnja posodobitev: 2026-12-10 ob 15:35, Europe/Ljubljana.
+- Preverjena programska koda: `bc51aa25d7c05230b86b43b7c69620fd21f3ce38`.
+- [Tehnična predaja in ugotovitve za paket B](docs/DEVELOPMENT_PACKAGE_A_REVIEW.md).
 
 ## Zaključeni programski sklopi
 
@@ -16,6 +18,7 @@
 - Glavni zaslon je pokončen; statusna vrstica se skrije tudi po vrnitvi/fokusu. Indikator spremljanja ima svoje mesto v postavitvi in omogoča takojšnjo ustavitev. Androidovi sistemski indikatorji zasebnosti ostanejo.
 - Obstoječi profil ima dodatna polja za slovnični spol, prizadeto stran, upravljalno roko, ročni položaj statusnih kontrol in ločene jezike. Ni novega kataloga profilov in ni zrcaljenja mreže.
 - Nastavitve aktivnosti in AI-opazovanja so vezane na UUID. Stara globalna izbira se prenese samo izvirnemu profilu. Tekoči dogodki se ob spremembi profila/nastavitve zavržejo.
+- Števci uporabe in spomin prehodov upoštevajo izklop spremljanja. Datoteke diagnostike klicev so ločene po pacientih.
 - Govorni predpomnilnik novih pacientov je ločen; izvirni pacient obdrži svoje datoteke in delovanje brez interneta. Ključi generiranega govora že vključujejo besedilo, jezik, glas, hitrost in identiteto generiranja.
 - Diagnostika govora ne shranjuje izgovorjenega besedila, ID-jev ikon ali poti. Novi prikaz diagnostike je vezan na profil; stare datoteke niso izbrisane in se ne prenesejo drugim pacientom.
 - Klici: odprtje telefonske zgodovine označi prikazane neodgovorjene klice kot pregledane. Opomniki za vrnitev klica na tablici ostanejo do vrnitve klica ali polnoči.
@@ -24,13 +27,27 @@
 
 ## Preverjanje
 
-- **VERIFIED**: 2012 preverjanj politike zadnje izbire in redakcije diagnostike; 12 TTS; 31 SL/UK slovnice/glasov; 8 pravil zgrešenih klicev.
+- **VERIFIED**: 2012 preverjanj politike zadnje izbire in redakcije diagnostike; 12 TTS; 33 SL/UK slovnice/glasov; 8 pravil zgrešenih klicev. Gre za programska preverjanja, ne poslušanje.
 - **VERIFIED**: 103 preverjanja slik, varnostnih kopij, migracij in menjave profilov z obnovitvijo po prekinitvi.
-- **VERIFIED**: 81 testov strežnika/klicev pred zadnjo dopolnitvijo; dodan test zapore mikrofona bo ponovno izveden.
-- **FAILED_TEST**, odpravljeno: prvo prevajanje je odkrilo napačen `this` znotraj Android Switch; popravljeno na kontekst aktivnosti.
-- Lokalna polna gradnja brez omrežja se je ustavila pri dveh manjkajočih obstoječih JAR-ih. Naslednja gradnja sme prenesti iste različice; odvisnosti niso spremenjene.
-- ADB je med delom zaznal dve napravi z nameščeno 1.2.872 in dovoljenji za kamero/mikrofon. To je pregled obstoječe namestitve, ne preizkus 1.2.874.
-- **WAITING_FOR_DEVICE**: odziv do 50/150 ms, dejanska SL/UK izgovorjava, nič prekrivanja zvoka, mreža na novem APK, posamezne nastavitve konkretnega pacienta in celotna matrika klicev niso potrjeni.
+- **VERIFIED**: 82 testov strežnika/klicev, vključno z zaporo in obnovitvijo mikrofona ter ohranitvijo izklopljenega mikrofona. Ponudniki so simulirani; brez plačljivih AI klicev.
+- **FAILED_TEST**, odpravljeno: napačen `this` znotraj Android Switch ter nedostopen razredni logger iz vgnezdenega adapterja. Vmesni CI gradnji `48561703753` in `48562408490` nista uspeli; ne štejeta kot uspešna testa.
+- **VERIFIED**: lokalni `assembleDebug` je po odpravi napak uspel. Predhodni poskus brez omrežja ni imel dveh že obstoječih JAR-ov; različice odvisnosti niso bile spremenjene.
+- **VERIFIED**: [končna podpisana in debug gradnja ter CI testi](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48567033322) za `bc51aa2`. Produkcijska objava se ni izvedla.
+- **VERIFIED**: [emulator / podpisana nadgradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48564283345) za `5dbccda`: 12 sklopov preverjanja, sintetični UUID/datoteka/kontakt ohranjeni po nadgradnji iz 852, zaščitena navigacija in diagnostika, vodiči, shranjevanje izbire prepisovanja, mreže 3/4/5/6 in povabilo nove namestitve. Zadnja dopolnitev po tem testu ločuje pot datoteke diagnostike, brez spremembe UI.
+- **VERIFIED**: vizualni pregled slike emulatorja – pokončna glavna mreža, trak glasnosti na vrhu, prikaz baterije/omrežja in brez zgornje sistemske vrstice. To je sintetični profil.
+- **VERIFIED**: lokalna skripta je samodejno razlikovala obe fizični napravi in pregledala obstoječo 872 z dovoljenji kamere/mikrofona. Pred nadgradnjo zajetih 1052 oziroma 1013 kontrolnih vsot zunanjih datotek.
+- **VERIFIED**: fizični SM-T575 (Android 13) in VOG-L29 (Android 10) sta nadgrajena iz 872 na **1.2.874 / 11062** z `install -r` in istim podpisom. Vseh 1052 oziroma 1013 dostopnih zunanjih datotek je po nadgradnji nespremenjenih; manjkajočih datotek ni. Zasebnega UUID na fizičnih napravah s tem nismo neposredno prebrali; ohranitev UUID je preverjena v sintetičnem emulatorju.
+- **VERIFIED**: na fizični tablici je vidna pokončna osebna mreža, glasnost na vrhu in notranji prikaz baterije/omrežja; zgornja Androidova vrstica ni vidna. Telefon je odprl povezani zaslon sogovornika v pokončni orientaciji. Zagon in izgled nista test medijskega klica.
+- **FAILED_TEST**, odpravljeno v testnem orodju: prvi pregled ospredja ni prepoznal Androidovega `topResumedActivity`, čeprav je bila tablična mreža vidna. Skripta zdaj upošteva zapisa Android 10/13, počaka na zagon, jasno navede različico po nadgradnji in ob neuspehu vrne neuspešno izhodno stanje. Ponovni pregled obeh naprav je **VERIFIED**.
+- Naročene tri nastavitve konkretnega profila so po uporabnikovi potrditvi istovetnosti zapisane; druga JSON polja so ohranjena in izvirnik zasebno varnostno kopiran. To ni potrditev dejanske izgovorjave.
+- **WAITING_FOR_DEVICE**: odziv do 50/150 ms, dejanska SL/UK izgovorjava, nič prekrivanja zvoka in celotna matrika klicev niso potrjeni.
+
+## Testni APK
+
+- Izvor: `bc51aa25d7c05230b86b43b7c69620fd21f3ce38`, artefakt `rehab2-main-release-apk` zgoraj navedene gradnje.
+- APK SHA-256: `398c8b7635ec1eac26836d397294defc7c10d35059ab46f8dc63c28116e45b07`, 186143213 bajtov.
+- Podpisni certifikat SHA-256: `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`, enak obema nameščenima 872.
+- APK je namenjen testiranju. Nova produkcijska izdaja/tag, sprememba `main` ali namestitev strežniške kode se v paketu A ni izvedla. Kasnejši dokumentacijski/testni commit ne spreminja kode APK.
 
 ## Znane omejitve / naslednji paket
 

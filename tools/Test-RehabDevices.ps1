@@ -66,12 +66,22 @@ try {
             $install=Run-Adb $serial @('install','-r',$candidate)
             if ($install -notmatch 'Success') { throw 'Namestitev ni potrjena.' }
             $report.Add('VERIFIED: nadgradnja z istim podpisom; podatki niso brisani. Vsebino preverite ločeno.')
+            $updated=Run-Adb $serial @('shell','dumpsys','package','com.rehab2')
+            $report.Add('Različica po nadgradnji:')
+            $report.Add(($updated -split "`n" | Where-Object { $_ -match 'versionCode=|versionName=' }) -join "`n")
         }
         if ($Launch) {
             Run-Adb $serial @('shell','am','start','-n','com.rehab2/.MainActivity') | Out-Null
-            $foreground=Run-Adb $serial @('shell','dumpsys','activity','activities')
-            $report.Add(($foreground -split "`n" | Where-Object { $_ -match 'mResumedActivity.*com.rehab2' }) -join "`n")
-            if ($foreground -notmatch 'mResumedActivity.*com.rehab2') { $report.Add('FAILED_TEST: aplikacija ni potrjena v ospredju (preverite zaklep).') }
+            # Android 13 reports topResumedActivity; older builds use mResumedActivity.
+            # Ignore mLastResumedActivity and allow Main -> companion redirection to settle.
+            $foregroundPattern='(?m)^\s*(?:topResumedActivity=|mResumedActivity:|ResumedActivity:).*com\.rehab2/'
+            for($attempt=0;$attempt -lt 6;$attempt++) {
+                Start-Sleep -Milliseconds 500
+                $foreground=Run-Adb $serial @('shell','dumpsys','activity','activities')
+                if($foreground -match $foregroundPattern){break}
+            }
+            $report.Add(($foreground -split "`n" | Where-Object { $_ -match $foregroundPattern }) -join "`n")
+            if ($foreground -notmatch $foregroundPattern) { $report.Add('FAILED_TEST: aplikacija ni potrjena v ospredju (preverite zaklep).') }
         }
         if ($OfflineRapidTaps -and $serial -eq $TabletSerial) {
             $net=Run-Adb $serial @('shell','dumpsys','connectivity')
@@ -96,3 +106,4 @@ try {
     $report.Add('WAITING_FOR_DEVICE: rezultate medijskih testov vpišite po dejanskem preizkusu. DIAGNOSTIKA KLICEV → IZVOZI na obeh napravah; izvoz kopirajte v to zasebno mapo.')
 } catch { $report.Add('FAILED_TEST: ' + $_.Exception.Message); throw }
 finally { $report | Set-Content -Encoding utf8 (Join-Path $out 'POROCILO.md'); Write-Output "Poročilo: $out\POROCILO.md" }
+if (@($report | Where-Object { $_ -like 'FAILED_TEST:*' }).Count) { throw 'FAILED_TEST: glejte lokalno poročilo.' }
