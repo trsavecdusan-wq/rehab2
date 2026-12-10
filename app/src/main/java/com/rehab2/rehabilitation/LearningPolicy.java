@@ -25,7 +25,7 @@ public final class LearningPolicy {
         }
         if(recent.size()<3)return new Proposal(base,"NEED_THREE_COMPLETED");
         boolean independent=true;int difficult=0;
-        for(Sample s:recent){if(s.correct<3||s.incorrect>0||s.help>0||s.repeats>0)independent=false;
+        for(Sample s:recent){if(s.correct<1||s.incorrect>0||s.help>0||s.repeats>0)independent=false;
             if(s.help>0||s.incorrect>=2||s.repeats>=2)difficult++;}
         if(independent&&base<maximum)return new Proposal(base+1,"THREE_INDEPENDENT_SUCCESSES");
         if(difficult>=2&&base>2)return new Proposal(base-1,"HELP_OR_RETRIES_IN_TWO_OF_THREE");

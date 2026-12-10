@@ -10,7 +10,7 @@ import com.rehab2.aac.*
 import java.io.File
 
 /** Local-only learning audio; imported voices never leave the device, communicator cache is read-only. */
-class LearningSpeech(private val c:Context,private val owner:String,private val error:()->Unit) {
+class LearningSpeech(private val c:Context,private val owner:String,private val requireActivePatient:Boolean=true,private val error:()->Unit) {
     private val ui=android.os.Handler(android.os.Looper.getMainLooper())
     private var generation=0L;private var closed=false;private var ready=false;private var player:MediaPlayer?=null
     private var pending:(()->Unit)?=null
@@ -19,7 +19,7 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
     private var held=false
     private lateinit var tts:TextToSpeech
     init {tts=TextToSpeech(c){state->ui.post {ready=state==TextToSpeech.SUCCESS;if(!closed){val action=pending;pending=null;action?.invoke()}}}}
-    private fun valid(token:Long)=!closed&&token==generation&&AacPatientImages.store(c).currentPatientId()==owner&&com.rehab2.calls.CallNetwork.active==null
+    private fun valid(token:Long)=!closed&&token==generation&&(!requireActivePatient||AacPatientImages.store(c).currentPatientId()==owner)&&com.rehab2.calls.CallNetwork.active==null
     fun stop(){generation++;pending=null;tts.stop();player?.release();player=null;if(held){audio.abandonAudioFocus(focus);held=false}}
     fun voices()=if(ready)tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired}.map{it.name}.sorted() else emptyList()
     fun play(text:String,language:String,voice:String,recording:File?=null,recordingRequired:Boolean=false) {
@@ -36,7 +36,7 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
         if(recording!=null){playFile(recording);return}
         if(recordingRequired){fail();return}
         val config=AacSpeechApiConfig.read(c)
-        val existing=if(voice.isBlank())AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
+        val existing=if(voice.isBlank()&&AacPatientImages.store(c).currentPatientId()==owner)AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
         if(existing!=null){playFile(existing);return}
         val generate={
             if(valid(token)) {

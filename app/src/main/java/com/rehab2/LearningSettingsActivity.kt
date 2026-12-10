@@ -46,7 +46,7 @@ class LearningSettingsActivity:AppCompatActivity() {
         }){status.text=t("Posnetek je shranjen samo na tej napravi. Izvirnik je ohranjen.","Запис збережено лише на цьому пристрої. Оригінал не змінено.")}
     }
     override fun onCreate(saved:Bundle?){super.onCreate(saved);owner=consume()?:run{finish();return};repo=LearningRepository(this)
-        speech=LearningSpeech(this,owner){status.text=t("Lokalni govor ni na voljo. Uvozite posnetek ali namestite ustrezni glas Android.","Локальне мовлення недоступне. Додайте запис або відповідний голос Android.")}
+        speech=LearningSpeech(this,owner,false){status.text=t("Lokalni govor ni na voljo. Uvozite posnetek ali namestite ustrezni glas Android.","Локальне мовлення недоступне. Додайте запис або відповідний голос Android.")}
         page(t("UČENJE — NASTAVITVE","НАВЧАННЯ — НАЛАШТУВАННЯ"));work({repo.settings(owner)}){data=it;menu()}
     }
     private fun page(title:String){screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)};setContentView(ScrollView(this).apply{addView(root)})
@@ -127,7 +127,7 @@ class LearningSettingsActivity:AppCompatActivity() {
         val source=choice(t("Vir govora","Джерело мовлення"),listOf(t("Obstoječi sintetizirani / lokalni glas","Синтезоване / локальне мовлення"),t("Dodan lokalni posnetek","Доданий локальний запис"),t("Izrecno dodan glas znane osebe","Доданий голос знайомої людини")),listOf("synth","recording","familiar").indexOf(data.optString("source","synth")))
         val voiceNames=listOf("")+speech.voices();val voices=choice(t("Lokalni glas (prazno = privzeti)","Локальний голос (порожнє = типовий)"),voiceNames,voiceNames.indexOf(data.optString("voice")))
         button(t("SHRANI VIR IN GLAS","ЗБЕРЕГТИ ДЖЕРЕЛО ТА ГОЛОС")){data.put("source",listOf("synth","recording","familiar")[source.selectedItemPosition]).put("voice",voiceNames[voices.selectedItemPosition]);work({repo.saveSettings(owner,data)}){status.text=t("Shranjeno. Komunikacijski govor ni spremenjen.","Збережено. Комунікаційне мовлення не змінено.")}}
-        work({repo.photos(owner)}){p->val all=LearningCatalog.objects+p.map{LearningCatalog.Item(it.id,it.value.getString("sl"),it.value.getString("uk"))}
+        work({repo.photos(owner)}){p->val personal=p.map{LearningCatalog.Item(it.id,it.value.getString("sl"),it.value.getString("uk"))};val all=LearningCatalog.categories.flatMap{LearningCatalog.items(it,data.getString("wordLanguage"),personal)}.distinctBy{it.id}
             all.forEach{item->button(item.word(data.getString("wordLanguage"))){val lang=data.getString("wordLanguage")
                 AlertDialog.Builder(this).setItems(arrayOf(t("POSLUŠAJ SINTETIZIRANO","СЛУХАТИ СИНТЕЗОВАНЕ"),t("POSLUŠAJ POSNETEK","СЛУХАТИ ЗАПИС"),t("DODAJ / ZAMENJAJ POSNETEK","ДОДАТИ / ЗАМІНИТИ ЗАПИС"))){_,i->when(i){
                     0->speech.play(item.word(lang),lang,data.optString("voice"))
