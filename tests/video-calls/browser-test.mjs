@@ -30,12 +30,27 @@ try{
     });
     await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,microphone:true,camera:true,transcription});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',language:role==='patient'?'sl':'uk',leftControls:true,microphone:true,camera:true,transcription});
+    if(role==='patient'){
+      if(!await page.locator('#portrait').isVisible())throw Error('Missing pre-video portrait fallback');
+      await page.evaluate(()=>chooseLanguage('uk'));
+      if(await page.evaluate(()=>cfg.language)!=='uk')throw Error('Preconnection language switch failed');
+      evidence.preconnectionPortraitAndLanguage=true;
+    }
   }
   for(const page of pages)await page.waitForFunction(()=>typeof pc!=='undefined'&&pc?.connectionState==='connected',null,{timeout:55000});
   evidence.connected=true;
   for(const page of pages)await page.waitForFunction(async()=>{const s=[...(await pc.getStats()).values()];return s.some(x=>x.type==='inbound-rtp'&&x.kind==='video'&&x.framesDecoded>0)&&s.some(x=>x.type==='inbound-rtp'&&x.kind==='audio'&&x.bytesReceived>0);},null,{timeout:15000});
   evidence.bidirectionalAudioAndVideoFrames=true;
+  for(const page of pages)await page.waitForFunction(()=>document.getElementById('portrait').hidden,null,{timeout:10000});
+  evidence.portraitWaitsForDecodedFrame=true;
+  for(const page of pages)await page.evaluate(()=>{window.originalPeer=pc;window.originalVideo=stream.getVideoTracks()[0];});
+  await pages[0].evaluate(()=>chooseLanguage('sl'));
+  await pages[1].waitForFunction(()=>cfg.language==='sl',null,{timeout:10000});
+  await pages[1].evaluate(async()=>{await chooseLanguage('uk');await chooseLanguage('sl');await chooseLanguage('uk');});
+  await pages[0].waitForFunction(()=>cfg.language==='uk',null,{timeout:10000});
+  for(const page of pages)if(!await page.evaluate(()=>pc===window.originalPeer&&stream.getVideoTracks()[0]===window.originalVideo&&pc.connectionState==='connected'))throw Error('Language switch replaced camera or connection');
+  evidence.manualLanguageBothWaysWithoutCameraReset=true;
   await pages[0].evaluate(()=>sendLabel('Test — samo iz tablice'));
   await pages[1].waitForFunction(()=>document.getElementById('label').textContent==='Test — samo iz tablice');
   await pages[1].evaluate(()=>sendLabel('REVERSE MUST NOT TRANSFER'));

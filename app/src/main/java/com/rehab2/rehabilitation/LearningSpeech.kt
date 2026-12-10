@@ -36,7 +36,7 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
         if(recording!=null){playFile(recording);return}
         if(recordingRequired){fail();return}
         val config=AacSpeechApiConfig.read(c)
-        val existing=AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed())
+        val existing=if(voice.isBlank())AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
         if(existing!=null){playFile(existing);return}
         val generate={
             if(valid(token)) {
@@ -50,12 +50,13 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
                     val file=File(directory,"$hash.wav")
                     if(file.isFile&&file.length()>44)playFile(file) else {
                         val part=File(directory,"$hash-$token.pending")
+                        val utterance="learning-$token"
                         tts.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                             override fun onStart(id:String?){}
-                            override fun onError(id:String?){part.delete();ui.post{fail()}}
-                            override fun onDone(id:String?){ui.post{if(valid(token)&&part.length()>44){if(part.renameTo(file))playFile(file) else fail()}else part.delete()}}
+                            override fun onError(id:String?){if(id!=utterance)return;part.delete();ui.post{fail()}}
+                            override fun onDone(id:String?){if(id!=utterance)return;ui.post{if(valid(token)&&part.length()>44){if(part.renameTo(file))playFile(file) else fail()}else part.delete()}}
                         })
-                        if(tts.synthesizeToFile(text,android.os.Bundle(),part,"learning-$token")!=TextToSpeech.SUCCESS){part.delete();fail()}
+                        if(tts.synthesizeToFile(text,android.os.Bundle(),part,utterance)!=TextToSpeech.SUCCESS){part.delete();fail()}
                     }
                 }
             };Unit
