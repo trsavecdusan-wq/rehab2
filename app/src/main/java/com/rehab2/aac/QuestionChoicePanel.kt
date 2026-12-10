@@ -69,7 +69,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
         }
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
-        val selectedLanguage=AacLanguageResolver.readSelectedLanguageCode(activity)
+        val selectedLanguage=AacLanguageResolver.displayLanguage(activity)
         if(batch?.patient!=null && batch.patient!=AacPatientImages.store(activity).currentPatientId())LiveQuestionChoices.clear("patient_changed")
         if(selectedLanguage!=language && rendered!=-1L)LiveQuestionChoices.clear("display_language_changed")
         val current=LiveQuestionChoices.state.current
@@ -109,7 +109,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
                             } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
                                 LiveQuestionChoices.selected(it,id)
                                 view.performClick()
-                                select(item,lang) // Only this committed touch can call the existing speech player.
+                                select(item,AacLanguageResolver.readSelectedLanguageCode(activity)) // Display and speech languages are independent.
                             }
                         }
                     }

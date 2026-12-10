@@ -12,7 +12,7 @@ object AacPatientVoiceSettings {
         val file = java.io.File(context.noBackupFilesDir, "aac-patients/$id/images.properties")
         val digest = if (file.isFile) java.security.MessageDigest.getInstance("SHA-256")
             .digest(file.readBytes()).joinToString("") { "%02x".format(it) } else "empty"
-        "$id:${male(context)}:$digest"
+        "$id:${male(context)}:$digest:display=${AacLanguageResolver.displayLanguage(context)}"
     }.getOrDefault("unavailable")
     fun itemText(item: AacItem, text: String, language: String): String {
         if (item.userEdited || item.locked || item.translationManualOverride) return text

@@ -50,6 +50,11 @@ import com.rehab2.aac.AacV2PageAdapter
 import com.rehab2.aac.AacVendingScenario
 import java.io.File
 
+private fun logTechnical(tag: String, message: String) {
+    val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
+    if (safe.isNotBlank()) android.util.Log.d(tag, safe)
+}
+
 class AacCommunicatorActivity : AppCompatActivity() {
     // Speech modes stay separate so tile feedback, sentence composition, and future
     // learning/message flows can share AAC items without double-speaking one tap.
@@ -121,10 +126,6 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private var waterAdapterBindChildrenCount: Int = -1
     private var waterClickItemChildrenCount: Int = -1
 
-    private fun logTechnical(tag: String, message: String) {
-        val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
-        if (safe.isNotBlank()) android.util.Log.d(tag, safe)
-    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AacHomeLayout.initialize(this)
@@ -1797,7 +1798,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
                     debugLog("TRACE water adapter bind children=${item.children.size} ids=${item.children}")
                     onWaterBindTrace(item)
                 }
-                val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, languageCode)
+                val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, AacLanguageResolver.displayLanguage(itemView.context))
                 label.text = if (item.id in suggestionIds) "\u2B50 $resolvedLabel" else resolvedLabel
                 label.gravity = Gravity.CENTER
                 label.setTypeface(label.typeface, Typeface.BOLD)
