@@ -67,7 +67,7 @@ async function queueNativeAsset(kind,url){const generation=speechGeneration,imag
   }catch{status('Datoteka ni bila prenesena / Файл не передано');}
 }
 function queueAsset(kind,data){if(cfg.role!=='patient')return;const generation=speechGeneration;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped||(kind==='audio'&&generation!==speechGeneration))return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));const hash=await digest(bytes),request=++transfer;const ack=new Promise(resolve=>{acknowledgements.set(request,{hash,resolve});setTimeout(()=>{if(acknowledgements.has(request)){acknowledgements.delete(request);resolve('need');}},3000);});await send({type:'begin',kind,bytes:bytes.length,hash,request,generation});if(await ack==='have')return;for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000)}))return;await send({type:'finish'});}).catch(()=>{});}
-function localSpeech(active){localAudio=active;stream?.getAudioTracks().forEach(t=>t.enabled=cfg.microphone&&!active);}
+function localSpeech(active){localAudio=active;stream?.getAudioTracks().forEach(t=>t.enabled=cfg.microphone&&!active);diag('AAC_MIC_GATE',{audio:!active&&!!cfg.microphone});}
 function connected(){if(pc?.connectionState!=='connected')return;status('POVEZANO / З’ЄДНАНО');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;}
 async function media(){if(started)return;if(mediaPromise)return mediaPromise;const token=epoch;
  mediaPromise=(async()=>{diag('MEDIA_REQUEST',{audio:cfg.microphone,video:cfg.camera});

@@ -91,6 +91,10 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 class MainActivity : AppCompatActivity() {
+    private fun logTechnical(tag: String, message: String) {
+        val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
+        if (safe.isNotBlank()) android.util.Log.d(tag, safe)
+    }
     companion object {
         private const val TAG = "MainActivity"
         private const val RADIO_TILE_BLUE = 0xFF2F5F9E.toInt()
@@ -642,6 +646,7 @@ class MainActivity : AppCompatActivity() {
     private var questionChoicePanel: com.rehab2.aac.QuestionChoicePanel? = null
     private var questionReplyPending = false
     private fun speakQuestionAnswer(item:AacItem, language:String) {
+        mainAacTapId++
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         cancelMainAacVoiceAssistantQuestion()
         cancelMainAacGuidedAutoComplete()
@@ -790,7 +795,7 @@ class MainActivity : AppCompatActivity() {
     private var lastMainAacFinalOrderedItemCount = 0
     private var lastMainAacFinalItemCountAfterCap = 0
     private val mainAacHistory = ArrayDeque<MainAacHistoryEntry>()
-    private val pendingMainAacTranslationKeys = mutableSetOf<String>()
+    private val pendingMainAacTranslationKeys = com.rehab2.aac.LatestSelectionRequests()
     private val pendingMainAacPretranslationLanguages = mutableSetOf<String>()
     private var mainAacAutoSentenceMaySpeakSingle = false
     private var isMainAacInputLocked = false
@@ -841,7 +846,7 @@ class MainActivity : AppCompatActivity() {
     // TODO 1.0.54+: derive daily/weekly/monthly/yearly/total GPS distance from these updates with distanceTo() and ignore unrealistic jumps.
 
     private val speedLocationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
+    override fun onLocationChanged(location: Location) {
             currentSpeedKmh = resolveSpeedKmh(previousTrackedLocation, location)
             hasCurrentSpeedData = hasUsableSpeedLocation(location)
             trackDistance(location)
@@ -876,7 +881,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus:Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if(hasFocus)com.rehab2.calls.CallInstallHandoff.offer(this)
+        if(hasFocus){
+            WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
+            com.rehab2.calls.CallInstallHandoff.offer(this)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -906,6 +914,7 @@ class MainActivity : AppCompatActivity() {
             recordLastAudioEvent(event)
         }
         aacAudioPlayer.setSpeechListener(object : AacAudioPlayer.SpeechListener {
+            override fun onAudioStopped() { callMedia?.speaking(false); callMedia?.cancelSpeech() }
             override fun onAudioFileReady(file:java.io.File) { callMedia?.speaking(true);callMedia?.audio(file) }
             override fun onSpeechStarted() {
                 callMedia?.speaking(true)
@@ -1117,6 +1126,16 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
         KioskPolicy.enter(this)
+        WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
+        val controlsSide = com.rehab2.patient.PatientProfileStore.load(this).controlsSide
+        val statusControls = findViewById<View>(R.id.statusModule)
+        val controlsHost = statusControls.parent as? LinearLayout
+        if (controlsHost != null && controlsSide in setOf("left", "right")) {
+            val wanted = if (controlsSide == "left") 0 else controlsHost.childCount - 1
+            if (controlsHost.indexOfChild(statusControls) != wanted) {
+                controlsHost.removeView(statusControls); controlsHost.addView(statusControls, wanted)
+            }
+        }
         if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(true)
         if(isHomeReturn()) {
             intent.removeExtra("power_return")
@@ -1264,13 +1283,13 @@ class MainActivity : AppCompatActivity() {
         auditIds.forEach { itemId ->
             val item = mainAacItemsById[itemId]
             if (item == null) {
-                Log.d(TAG, "AAC_SPEECH_SOURCE_AUDIT id=$itemId missing=true")
+                logTechnical(TAG, "AAC_SPEECH_SOURCE_AUDIT id=$itemId missing=true")
                 return@forEach
             }
             val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, "sl")
             val resolvedSpeech = AacLocalizedTextResolver.resolveSpeakText(item, "sl")
             val builderSpeech = AacSentenceBuilder.buildSlovenianSentence(listOf(item)).trim()
-            Log.d(
+            logTechnical(
                 TAG,
                 "AAC_SPEECH_SOURCE_AUDIT id=${item.id} label='$resolvedLabel' " +
                     "speechText='${item.speakTextSl.orEmpty().ifBlank { item.speechText.orEmpty() }}' " +
@@ -1283,7 +1302,7 @@ class MainActivity : AppCompatActivity() {
         val questionDelayRaw = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
             .all[KEY_AAC_VOICE_ASSISTANT_QUESTION_DELAY_MS]
         val questionDelayMs = mainAacVoiceAssistantQuestionDelayMs()
-        Log.d(
+        logTechnical(
             TAG,
             "AAC_TIMING_AUDIT questionDelayKey=$KEY_AAC_VOICE_ASSISTANT_QUESTION_DELAY_MS " +
                 "raw=$questionDelayRaw runtimeMs=$questionDelayMs defaultMs=$DEFAULT_AAC_VOICE_ASSISTANT_QUESTION_DELAY_MS " +
@@ -1295,14 +1314,14 @@ class MainActivity : AppCompatActivity() {
         val guidedPrefs = getSharedPreferences(PREFS_AAC_GRID_SETTINGS, MODE_PRIVATE)
         val speechPrefs = getSharedPreferences(AacSpeechTimingSettings.PREFS_FILE, MODE_PRIVATE)
         val timingSettings = AacSpeechTimingSettings.read(this)
-        Log.d(
+        logTechnical(
             TAG,
             "AAC_AUTO_RETURN_AUDIT guidedKey=$KEY_AAC_GUIDED_AUTO_COMPLETE_TIMEOUT_MS " +
                 "guidedRaw=${guidedPrefs.all[KEY_AAC_GUIDED_AUTO_COMPLETE_TIMEOUT_MS]} " +
                 "guidedRuntimeMs=${mainAacGuidedAutoCompleteTimeoutMs()} " +
                 "guidedDefaultMs=$DEFAULT_AAC_GUIDED_AUTO_COMPLETE_TIMEOUT_MS"
         )
-        Log.d(
+        logTechnical(
             TAG,
             "AAC_AUTO_RETURN_AUDIT partialEnabledKey=${AacSpeechTimingSettings.PREF_PARTIAL_SENTENCE_AUTO_RETURN_ENABLED} " +
                 "partialEnabled=${timingSettings.partialSentenceAutoReturnEnabled} " +
@@ -1437,7 +1456,7 @@ class MainActivity : AppCompatActivity() {
         val visibleItems = mainAacVisiblePageItems(items)
         lastMainAacFinalItemCountAfterCap = visibleItems.size
         currentMainAacItems = visibleItems
-        val languageCode = getActiveSpeechLanguage()
+        val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
         val topSuggestionItemId = mainAacTopSuggestionItemId(visibleItems)
         val displaySlots = mainAacDisplaySlots(visibleItems)
@@ -1489,7 +1508,7 @@ class MainActivity : AppCompatActivity() {
 
     private var lastObservedMainPage = ""
     private fun observeMainAac(type: AacEventType, itemId: String? = null, page: String = currentMainAacPageDebugId) {
-        if (!AacObservation.enabled) return
+        if (!AacObservation.isEnabled(this)) return
         runCatching {
             AacObservation.record(this, "MainActivity", type, itemId, page, mainAacSelectedGridSize(), getActiveSpeechLanguage(),
                 if (type == AacEventType.SENTENCE_SPOKEN) mainAacSentenceManager.getItems().map { it.conceptId } else emptyList())
@@ -1497,7 +1516,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun observeMainPageOpened() {
-        if (!AacObservation.enabled) return
+        if (!AacObservation.isEnabled(this)) return
         val key = "$currentMainAacPageDebugId:$currentMainAacGridPageIndex"
         if (key != lastObservedMainPage) { observeMainAac(AacEventType.PAGE_OPENED, page = key); lastObservedMainPage = key }
     }
@@ -1565,7 +1584,7 @@ class MainActivity : AppCompatActivity() {
         mainAacVisiblePageItems(page.items) // Restore the content page count/index for navigation.
         currentMainAacItems = page.displaySlots.filterNotNull()
         lastMainAacFinalItemCountAfterCap = currentMainAacItems.size
-        val languageCode = getActiveSpeechLanguage()
+        val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
         val topSuggestionItemId = mainAacTopSuggestionItemId(currentMainAacItems)
         mainAacTileBindings.forEachIndexed { index, binding ->
@@ -1625,10 +1644,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun lockMainAacInput() {
-        recordLastAudioEvent("AAC input locked")
-        isMainAacInputLocked = true
+        // Speech is interruptible. Keep selection feedback without disabling navigation.
+        isMainAacInputLocked = false
         mainHandler.removeCallbacks(mainAacInputUnlockRunnable)
-        mainHandler.postDelayed(mainAacInputUnlockRunnable, MAIN_AAC_INPUT_LOCK_TIMEOUT_MS)
         refreshMainAacInputLockVisualState()
     }
 
@@ -2418,12 +2436,7 @@ class MainActivity : AppCompatActivity() {
         recordLastAudioEvent(
             "AAC speakCall #$mainAacSpeakCallNumberForTap tapId=$mainAacTapId source=$source itemId=$itemId delayMs=$delayMs resolvedSpeechText='${text.take(80)}' language=$languageCode"
         )
-        if (delayMs > 0L) {
-            mainHandler.postDelayed({
-                aacAudioPlayer.speakPatientText(text, languageCode)
-            }, delayMs)
-            return
-        }
+        // A selected utterance starts immediately; do not retain anonymous delayed requests.
         aacAudioPlayer.speakPatientText(text, languageCode)
     }
 
@@ -2513,12 +2526,9 @@ class MainActivity : AppCompatActivity() {
         if (!AacStoredTranslationCache.needsTranslationRefresh(item, normalizedLanguage)) {
             return false
         }
-        val translationKey = "${item.id}:$normalizedLanguage:question"
-        synchronized(pendingMainAacTranslationKeys) {
-            if (!pendingMainAacTranslationKeys.add(translationKey)) {
-                return true
-            }
-        }
+        val translationOwner = com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val translationKey = "$translationOwner:${item.id}:$normalizedLanguage:question"
+        if (!pendingMainAacTranslationKeys.begin(translationKey, mainAacTapId.toLong())) return true
         Thread {
             val translation = AacStoredTranslationCache.ensureTranslation(
                 context = applicationContext,
@@ -2526,9 +2536,8 @@ class MainActivity : AppCompatActivity() {
                 languageCode = normalizedLanguage
             )
             mainHandler.post {
-                synchronized(pendingMainAacTranslationKeys) {
-                    pendingMainAacTranslationKeys.remove(translationKey)
-                }
+                if (!pendingMainAacTranslationKeys.complete(translationKey, mainAacTapId.toLong()) || isFinishing || isDestroyed ||
+                    translationOwner != com.rehab2.aac.AacPatientImages.store(this).currentPatientId() || normalizedLanguage != getActiveSpeechLanguage()) return@post
                 val questionText = translation?.questionText?.trim().orEmpty()
                 if (translation == null || questionText.isBlank()) {
                     recordLastAudioEvent("AAC missing translated question itemId=${item.id} language=$normalizedLanguage")
@@ -3039,13 +3048,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun translateMainAacItemForAction(item: AacItem, languageCode: String) {
         val normalizedLanguage = languageCode.trim().lowercase(Locale.ROOT)
-        val translationTap = mainAacTapId
-        val translationKey = "${item.id}:$normalizedLanguage"
-        synchronized(pendingMainAacTranslationKeys) {
-            if (!pendingMainAacTranslationKeys.add(translationKey)) {
-                return
-            }
-        }
+        val translationOwner = com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val translationKey = "$translationOwner:${item.id}:$normalizedLanguage"
+        if (!pendingMainAacTranslationKeys.begin(translationKey, mainAacTapId.toLong())) return
         Thread {
             val translation = AacStoredTranslationCache.ensureTranslation(
                 context = applicationContext,
@@ -3053,10 +3058,8 @@ class MainActivity : AppCompatActivity() {
                 languageCode = normalizedLanguage
             )
             mainHandler.post {
-                synchronized(pendingMainAacTranslationKeys) {
-                    pendingMainAacTranslationKeys.remove(translationKey)
-                }
-                if (translationTap != mainAacTapId || isFinishing || isDestroyed) return@post
+                if (!pendingMainAacTranslationKeys.complete(translationKey, mainAacTapId.toLong()) || isFinishing || isDestroyed ||
+                    translationOwner != com.rehab2.aac.AacPatientImages.store(this).currentPatientId() || normalizedLanguage != getActiveSpeechLanguage()) return@post
                 if (translation == null) {
                     val resolvedSpeech = AacLocalizedTextResolver.resolveSpeakTextResult(item, normalizedLanguage)
                     handleMainAacResolvedSpeech(
@@ -3143,7 +3146,7 @@ class MainActivity : AppCompatActivity() {
                 if (result.translatedCount > 0) {
                     refreshMainAacLanguageText()
                 }
-                Log.d(
+                logTechnical(
                     "MainAAC",
                     "AAC_PRETRANSLATION language=${result.languageCode} missing=${result.missingCount} translated=${result.translatedCount} failed=${result.failedCount}"
                 )
@@ -3358,7 +3361,7 @@ class MainActivity : AppCompatActivity() {
         lastMainAacNormalItemCount = placedItems.size + fillItems.size
         lastMainAacFinalOrderedItemCount = finalOrderedItems.size
         lastMainAacFinalItemCountAfterCap = finalOrderedItems.take(mainAacVisibleContentCapacity()).size
-        Log.d(
+        logTechnical(
             "MainAAC",
             "PAGE FILL DEBUG pageId=$normalizedPageId totalItems=${items.size} placed=${placedItems.size} fixed=${fixedItems.size} rootFill=${rootFillItems.size} terminalFill=${terminalFillItems.size} finalOrdered=${finalOrderedItems.size} capacity=${mainAacVisibleContentCapacity()} excluded=${items.size - finalOrderedItems.size}"
         )
@@ -3444,7 +3447,7 @@ class MainActivity : AppCompatActivity() {
         }
         val isClippedOrScrollable = containerHeight > 0 && rowsHeight > containerHeight
         val emptySlots = (expectedSlotCount - boundItemCount).coerceAtLeast(0)
-        Log.d(
+        logTechnical(
             "MainAAC",
             "GRID DEBUG selectedGridSize=$selectedGridSize runtimeGridSize=$configuredMainAacGridSize expectedSlotCount=$expectedSlotCount createdTileViewCount=$createdTileViewCount attachedChildCount=$attachedChildCount visibleTileCount=$visibleTileCount gridRowCount=$gridRowCount gridColumnCount=$gridColumnCount containerHeight=$containerHeight tileHeight=$tileHeight isClippedOrScrollable=$isClippedOrScrollable currentPageId=$currentMainAacPageDebugId pageItemCountBeforeFixed=$lastMainAacPageItemCountBeforeFixed fixedRowItemCount=$lastMainAacFixedRowItemCount normalItemCount=$lastMainAacNormalItemCount finalOrderedItemCountBeforeTake=$lastMainAacFinalOrderedItemCount finalItemCountAfterTake=$lastMainAacFinalItemCountAfterCap boundItemCount=$boundItemCount cappedAtOldLimit=${boundItemCount < expectedSlotCount && createdTileViewCount < expectedSlotCount} emptySlots=$emptySlots pageIndex=${currentMainAacGridPageIndex + 1} pageCount=$lastMainAacGridPageCount"
         )
@@ -3966,7 +3969,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearMainAacSentenceState(clearConversationContext: Boolean = true) {
-        val observedNonEmpty = AacObservation.enabled && !mainAacSentenceManager.isEmpty()
+        val observedNonEmpty = AacObservation.isEnabled(this) && !mainAacSentenceManager.isEmpty()
         mainAacSentenceManager.clear()
         if (observedNonEmpty) observeMainAac(AacEventType.SENTENCE_CLEARED)
         if (clearConversationContext) {
@@ -4901,7 +4904,7 @@ class MainActivity : AppCompatActivity() {
         val activeLanguage = getActiveSpeechLanguage()
         if (::mainAacTileBindings.isInitialized &&
             currentMainAacItems.isNotEmpty() &&
-            activeLanguage != lastMainAacRenderedLanguage
+            AacLanguageResolver.displayLanguage(this) != lastMainAacRenderedLanguage
         ) {
             refreshMainAacLanguageText()
             startMainAacPretranslation(activeLanguage)
@@ -4968,7 +4971,7 @@ class MainActivity : AppCompatActivity() {
         val languageCode=getActiveSpeechLanguage()
         val speechText=StatusOrientationSpeaker.buildSpeechText(this,
             weatherSentence=com.rehab2.aac.OrientationWeatherCache.fresh(this,languageCode),languageCode=languageCode)
-        Log.d(TAG,"STATUS_TIMING eventReceivedMs=$tapped textPreparedMs=${android.os.SystemClock.elapsedRealtime()-tapped}")
+        logTechnical(TAG,"STATUS_TIMING eventReceivedMs=$tapped textPreparedMs=${android.os.SystemClock.elapsedRealtime()-tapped}")
         if(speechText.isBlank()) {
             Toast.makeText(this,"Statusni govor je izklopljen.",Toast.LENGTH_SHORT).show();return
         }
@@ -5023,12 +5026,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getActiveSpeechLanguage(): String {
-        com.rehab2.calls.CallNetwork.active?.takeIf { it.patient==com.rehab2.calls.CallContactStore.patient(this) }?.language?.let { return it }
-        return getRawActiveSpeechLanguage()
-            ?.trim()
-            ?.lowercase(Locale.ROOT)
-            ?.takeIf { it.isNotBlank() }
-            ?: "sl"
+        return AacLanguageResolver.readSelectedLanguageCode(this)
     }
 
     private fun getRawActiveSpeechLanguage(): String? {
@@ -5086,6 +5084,8 @@ class MainActivity : AppCompatActivity() {
 
         configuredLanguages.forEach { languageCode ->
             container.addView(createLanguageOptionView(languageCode) {
+                val profile = com.rehab2.patient.PatientProfileStore.load(this)
+                if (!com.rehab2.patient.PatientProfileStore.save(this, profile.copy(speechLanguage=languageCode))) return@createLanguageOptionView
                 prefs.edit().putString(PREF_ACTIVE_SPEECH_LANGUAGE, languageCode).apply()
                 refreshStatusModule()
                 refreshMainAacLanguageText()
@@ -5289,7 +5289,7 @@ class MainActivity : AppCompatActivity() {
         rawDistanceMeters: Float = -1f
     ) {
         val accuracyMeters = if (location.hasAccuracy()) location.accuracy else -1f
-        Log.d(
+        logTechnical(
             "Rehab2Gps",
             "decision=${if (ignoredReason == GPS_REASON_NONE) "ACCEPTED" else "REJECTED"} " +
                 "signal=$signal accuracy=$accuracyMeters rawDistance=$rawDistanceMeters reason=$ignoredReason"
@@ -5708,15 +5708,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun recordLastAudioEvent(event: String) {
-        val safeEvent = event.trim()
+        val safeEvent = com.rehab2.aac.TechnicalAudioEvent.redact(event)
         if (safeEvent.isBlank()) return
         val storedEvent = safeEvent.take(180)
         appendAudioDiagnosticEvent(storedEvent)
-        Log.d(TAG, "AUDIO EVENT: $storedEvent")
+        logTechnical(TAG, "AUDIO EVENT: $storedEvent")
     }
 
     private fun appendAudioDiagnosticEvent(event: String) {
-        val prefs = getSharedPreferences(PREFS_AUDIO_DIAGNOSTICS, MODE_PRIVATE)
+        val prefs = com.rehab2.aac.TechnicalAudioPreferences.forPatient(this)
         val existing = prefs.getString(KEY_AUDIO_EVENTS, "[]").orEmpty()
         val sourceArray = runCatching { JSONArray(existing) }.getOrElse { JSONArray() }
         val events = mutableListOf<JSONObject>()

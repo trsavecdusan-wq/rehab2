@@ -71,6 +71,7 @@ class PatientPersonalizationActivity : AppCompatActivity() {
         text("Ženska: njene izjave z ženskim glasom, vprašanja z moškim. Pri moškem obratno. Vprašanja slovnično nagovarjajo pacienta. Glasova lahko poslušaš in spremeniš.")
         voiceButton(false)
         voiceButton(true)
+        button("UPRAVLJANJE, SLOVNIČNI SPOL IN JEZIKI") { if (!busy) com.rehab2.patient.PatientAccessSettings.show(this) }
         text("Izbira glasov velja za spletni govor. Androidov nadomestni govor uporablja razpoložljiv glas naprave; razlika med glasovoma tam ni zagotovljena.")
         button("IZBERI FOTOGRAFIJO IZ GALERIJE") {
             if (!busy) { clearCandidate(); queue.clear(); pickerPatient = patientId(); picker.launch("image/*") }

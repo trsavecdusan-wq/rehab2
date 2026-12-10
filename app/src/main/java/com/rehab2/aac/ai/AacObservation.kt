@@ -14,32 +14,52 @@ object AacObservation {
         { job -> Thread(job, "aac-observation").apply { isDaemon = true } }, ThreadPoolExecutor.DiscardPolicy())
     @Volatile var enabled = false
         private set
+    @Volatile private var owner = ""
+    @Volatile private var revision = 0L
+    private fun key(context: Context) = "usage_observation." + com.rehab2.aac.AacPatientImages.store(context).currentPatientId()
+    @Synchronized fun isEnabled(context: Context): Boolean {
+        val id = com.rehab2.aac.AacPatientImages.store(context).currentPatientId()
+        val prefs = context.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE)
+        val scoped = "usage_observation.$id"
+        // Only the original profile may inherit the old device-wide choice.
+        if (!prefs.contains(scoped)) prefs.edit().putBoolean(scoped,
+            com.rehab2.aac.AacPatientImages.store(context).ownsLegacyImages(id) && prefs.getBoolean("usage_observation", false)).commit()
+        val value = prefs.getBoolean(scoped, false)
+        if (owner != id || enabled != value) revision++
+        owner = id; enabled = value
+        return value
+    }
     private val sessionId = UUID.randomUUID().toString()
     fun directory(context: Context) = File(File(context.noBackupFilesDir, "aac_ai_v1"),
         com.rehab2.aac.AacPatientImages.store(context).currentPatientId())
     fun initialize(context: Context) {
         val app = context.applicationContext
         runCatching { worker.execute { runCatching {
-            enabled = app.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE).getBoolean("usage_observation", false)
+            isEnabled(app)
             val dir = directory(app)
             if (dir.exists()) AacEventRepository(dir).deleteOlderThan(System.currentTimeMillis() - 30 * 86400000L)
         } } }
     }
-    fun setEnabled(context: Context, value: Boolean) {
-        context.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE).edit().putBoolean("usage_observation", value).apply()
-        enabled = value
+    @Synchronized fun setEnabled(context: Context, value: Boolean) {
+        context.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE).edit().putBoolean(key(context), value).commit()
+        revision++
+        isEnabled(context)
     }
     fun record(context: Context, screen: String, type: AacEventType, itemId: String? = null,
                pageId: String, gridSize: Int, languageCode: String, sentenceIds: List<String> = emptyList()) {
+        if (!isEnabled(context)) return
         com.rehab2.aac.LiveTestSession.record("communicator_event", "$screen $type item=$itemId page=$pageId language=$languageCode")
-        if (!enabled) return
         runCatching {
             val app = context.applicationContext
             val patientDirectory = directory(app)
+            val expectedRevision = revision
+            val expectedOwner = owner
             val event = AacInteractionEvent(sessionId = sessionId, sourceScreen = screen, itemId = itemId,
                 pageId = pageId, gridSize = gridSize, languageCode = languageCode,
                 isFixedRow = itemId in AacFixedTopRow.rowIds(gridSize), eventType = type, itemIdsInSentence = sentenceIds.toList())
-            worker.execute { runCatching { if (enabled) AacEventRepository(patientDirectory).append(event) } }
+            worker.execute { runCatching { synchronized(this) {
+                if (isEnabled(app) && owner == expectedOwner && revision == expectedRevision) AacEventRepository(patientDirectory).append(event)
+            } } }
         }
     }
 }

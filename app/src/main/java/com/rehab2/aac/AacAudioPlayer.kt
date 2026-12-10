@@ -25,6 +25,7 @@ class AacAudioPlayer(
 ) : TextToSpeech.OnInitListener {
     interface SpeechListener {
         fun onAudioFileReady(file:File) {}
+        fun onAudioStopped() {}
         fun onSpeechStarted()
         fun onSpeechCompleted()
         fun onSpeechCancelled()
@@ -64,6 +65,10 @@ class AacAudioPlayer(
     private var speechListener: SpeechListener? = null
     private var requestStartedAt=0L
 
+    private fun logTechnical(tag: String, message: String) {
+        val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
+        if (safe.isNotBlank()) android.util.Log.d(tag, safe)
+    }
     override fun onInit(status: Int) {
         if (released) return
         traceAudio("TTS onInit status=$status")
@@ -350,7 +355,7 @@ class AacAudioPlayer(
 
                 if (playAudioFileIfAvailable(generatedAudioFile)) {
                     if (generatedAudioFile == legacy) traceAudio("legacy fallback: speed/settings unverified")
-                    else Log.d(TAG, generatedLog)
+                    else logTechnical(TAG, generatedLog)
                     traceAudio("selected path=generated audio file=${generatedAudioFile?.absolutePath}")
                     return@post
                 }
@@ -369,14 +374,14 @@ class AacAudioPlayer(
         val configFile = AacSpeechApiConfig.getConfigFile(context)
         if (!configFile.exists() || !configFile.isFile || configFile.length() <= 0L) {
             AacSpeechApiConfig.ensureExampleConfigFile(context)
-            Log.d(TAG, AacSpeechApiConfig.readDiagnostics(context))
+            logTechnical(TAG, AacSpeechApiConfig.readDiagnostics(context))
             traceAudio("Speech API config missing")
             Toast.makeText(context, "Speech API config manjka", Toast.LENGTH_SHORT).show()
             return
         }
 
         val config = AacSpeechApiConfig.read(context)
-        Log.d(TAG, AacSpeechApiConfig.readDiagnostics(context))
+        logTechnical(TAG, AacSpeechApiConfig.readDiagnostics(context))
         if (config.enabled && config.apiKey.isBlank()) {
             traceAudio("Speech API enabled but API key missing")
             Toast.makeText(context, "Speech API key manjka", Toast.LENGTH_SHORT).show()
@@ -480,7 +485,7 @@ class AacAudioPlayer(
                 ?.maxByOrNull { it.quality }?.let { tts.voice=it }
             tts.setPitch(1f)
         }
-        Log.d(TAG, "TTS language selected=$normalizedLanguage tag=$ttsLanguageTag result=$selectedResult")
+        logTechnical(TAG, "TTS language selected=$normalizedLanguage tag=$ttsLanguageTag result=$selectedResult")
         traceAudio("TTS language selected=$normalizedLanguage tag=$ttsLanguageTag result=$selectedResult")
         traceAudio("TTS voice selected=${tts.voice?.name ?: "unknown"} locale=${tts.voice?.locale?.toLanguageTag() ?: "unknown"}")
         if (isLanguageUsable(selectedResult)) {
@@ -493,7 +498,7 @@ class AacAudioPlayer(
         }
 
         val slovenianResult = tts.setLanguage(Locale("sl"))
-        Log.d(TAG, "TTS language sl result=$slovenianResult")
+        logTechnical(TAG, "TTS language sl result=$slovenianResult")
         traceAudio("TTS language sl result=$slovenianResult")
         if (isLanguageUsable(slovenianResult)) {
             return true
@@ -548,7 +553,7 @@ class AacAudioPlayer(
         }, STATUS_SPEECH_GENERATION_TIMEOUT_MS)
         when (result) {
             TextToSpeech.SUCCESS -> {
-                Log.d(TAG, "TTS speak OK: $text")
+                logTechnical(TAG, "TTS synthesis accepted")
                 traceAudio("TTS speak OK")
             }
             TextToSpeech.ERROR -> {
@@ -635,6 +640,8 @@ class AacAudioPlayer(
         val shouldNotifyCancelled = notifyCancellation && hadActiveSpeech
         mediaPlayer?.stopSafely()
         releaseMediaPlayer()
+        // Silent UI interruption must still release the call microphone gate.
+        speechListener?.onAudioStopped()
         if (shouldNotifyCancelled) {
             notifySpeechCancelled()
         } else {
@@ -677,7 +684,7 @@ class AacAudioPlayer(
         com.rehab2.aac.LiveTestSession.record("sound_start")
         isSpeechActive = true
         runCatching { RadioDuckingCoordinator.duckForSpeech(context, this) }
-        Log.d(TAG, "SPEECH_STARTED")
+        logTechnical(TAG, "SPEECH_STARTED")
         traceAudio("onSpeechStarted")
         postSpeechCallback { it.onSpeechStarted() }
     }
@@ -688,7 +695,7 @@ class AacAudioPlayer(
         isSpeechActive = false
         abandonMusicAudioFocus()
         runCatching { RadioDuckingCoordinator.restoreAfterSpeech(this) }
-        Log.d(TAG, "SPEECH_COMPLETED")
+        logTechnical(TAG, "SPEECH_COMPLETED")
         traceAudio("onSpeechCompleted")
         postSpeechCallback { it.onSpeechCompleted() }
     }
@@ -698,7 +705,7 @@ class AacAudioPlayer(
         isSpeechActive = false
         abandonMusicAudioFocus()
         runCatching { RadioDuckingCoordinator.restoreAfterSpeech(this) }
-        Log.d(TAG, "SPEECH_CANCELLED")
+        logTechnical(TAG, "SPEECH_CANCELLED")
         traceAudio("onSpeechCancelled")
         postSpeechCallback { it.onSpeechCancelled() }
     }
@@ -708,20 +715,22 @@ class AacAudioPlayer(
         isSpeechActive = false
         abandonMusicAudioFocus()
         runCatching { RadioDuckingCoordinator.restoreAfterSpeech(this) }
-        Log.d(TAG, "SPEECH_ERROR")
+        logTechnical(TAG, "SPEECH_ERROR")
         traceAudio("notifySpeechError called")
         postSpeechCallback { it.onSpeechError() }
     }
 
     private fun traceAudio(message: String) {
-        Log.d(TAG, message)
-        val event = "AAC $message"
+        val safe = TechnicalAudioEvent.redact(message)
+        if (safe.isBlank()) return
+        logTechnical(TAG, safe)
+        val event = "AAC $safe"
         appendAudioDiagnosticEvent(event)
         audioDebug(event)
     }
 
     private fun appendAudioDiagnosticEvent(event: String) {
-        val prefs = context.getSharedPreferences(PREFS_AUDIO_DIAGNOSTICS, Context.MODE_PRIVATE)
+        val prefs = TechnicalAudioPreferences.forPatient(context)
         val existing = prefs.getString(KEY_AUDIO_EVENTS, "[]").orEmpty()
         val sourceArray = runCatching { JSONArray(existing) }.getOrElse { JSONArray() }
         val events = mutableListOf<JSONObject>()
@@ -738,9 +747,10 @@ class AacAudioPlayer(
 
     private fun postSpeechCallback(callback: (SpeechListener) -> Unit) {
         val serial = speechRequestSerial
-        mainHandler.post {
+        val deliver = {
             if (!released && serial == speechRequestSerial) speechListener?.let(callback)
         }
+        if (Looper.myLooper() == Looper.getMainLooper()) deliver() else mainHandler.post { deliver() }
     }
 
     private fun MediaPlayer.stopSafely() {

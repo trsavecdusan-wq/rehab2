@@ -2299,7 +2299,7 @@ class SettingsActivity : AppCompatActivity() {
     )
 
     private fun readAudioDiagnosticEvents(): List<AudioDiagnosticEvent> {
-        val raw = getSharedPreferences(PREFS_AUDIO_DIAGNOSTICS, MODE_PRIVATE)
+        val raw = com.rehab2.aac.TechnicalAudioPreferences.forPatient(this)
             .getString(KEY_AUDIO_EVENTS, "[]")
             .orEmpty()
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }

@@ -10,10 +10,20 @@ object AacLanguageResolver {
 
     fun readSelectedLanguageCode(context: Context): String {
         com.rehab2.calls.CallNetwork.active?.takeIf { it.patient==com.rehab2.calls.CallContactStore.patient(context) }?.language?.let { return normalize(it) }
+        val profile = com.rehab2.patient.PatientProfileStore.load(context)
+        profile.speechLanguage.takeIf { it.isNotBlank() }?.let { return normalize(it) }
+        val store = AacPatientImages.store(context)
+        if (!store.ownsLegacyImages(store.currentPatientId())) return normalize(profile.primaryLanguage)
         val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
             .getString(PREF_ACTIVE_SPEECH_LANGUAGE, DEFAULT_LANGUAGE_CODE)
         return normalize(raw)
     }
+
+    fun displayLanguage(context: Context): String = com.rehab2.patient.PatientProfileStore.load(context).displayLanguage
+        .takeIf { it.isNotBlank() }?.let(::normalize) ?: readSelectedLanguageCode(context)
+
+    fun learningLanguage(context: Context): String = com.rehab2.patient.PatientProfileStore.load(context).learningLanguage
+        .takeIf { it.isNotBlank() }?.let(::normalize) ?: readSelectedLanguageCode(context)
 
     fun normalize(value: String?): String {
         val code = value?.trim()?.lowercase(Locale.ROOT).orEmpty()

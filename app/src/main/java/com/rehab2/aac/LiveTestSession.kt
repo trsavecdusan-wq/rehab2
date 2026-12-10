@@ -15,12 +15,14 @@ object LiveTestSession {
     private var tap = 0
     private var patient = ""
     private var expires = 0L
+    private var app: Context? = null
     var sessionId = ""
         private set
     @Volatile var active = false
         private set
     @Synchronized fun start(context: Context) {
         clear()
+        app = context.applicationContext
         patient = AacPatientImages.store(context).currentPatientId()
         sessionId = java.util.UUID.randomUUID().toString()
         started = SystemClock.elapsedRealtime()
@@ -32,11 +34,13 @@ object LiveTestSession {
     @Synchronized fun clear() { active = false; LiveCapture.stop(); events.clear(); tap = 0; patient = ""; expires = 0L }
     @Synchronized fun elapsedMs():Long = if(started==0L)0L else SystemClock.elapsedRealtime()-started
     @Synchronized fun annotate(kind:String,detail:String) {
+        app?.let { validate(it) }
         if(patient.isEmpty() || SystemClock.elapsedRealtime()>=expires)return
         if(events.size>=2000)events.removeAt(0)
         append(Event(elapsedMs(),kind,detail.take(2000),tap))
     }
     @Synchronized fun observation(kind:String,detail:String,startMs:Long) {
+        app?.let { validate(it) }
         if(!active || startMs<0 || startMs>elapsedMs())return
         if(events.size>=2000)events.removeAt(0)
         append(Event(startMs,kind,detail.take(2000),tap))
@@ -48,6 +52,11 @@ object LiveTestSession {
     @Synchronized fun record(kind: String, detail: String = "") {
         LiveCapture.speechEvent(kind)
         if (!active) return
+        val context = app ?: return
+        validate(context)
+        if (!active) return
+        if (kind in setOf("tap", "communicator_event", "page_shown", "input_ready") &&
+            !com.rehab2.aac.ai.AacObservation.isEnabled(context)) return
         if (SystemClock.elapsedRealtime() >= expires) { clear(); return }
         if (kind == "tap") tap++
         if (events.size >= 2000) events.removeAt(0)
@@ -55,6 +64,7 @@ object LiveTestSession {
     }
     private fun append(event: Event) { events += event; LiveReporting.record(patient, sessionId, event) }
     @Synchronized fun snapshot(): List<Event> {
+        app?.let { validate(it) }
         if (expires > 0 && SystemClock.elapsedRealtime() >= expires) clear()
         return events.sortedBy { it.elapsedMs }
     }
@@ -76,14 +86,16 @@ object LiveTestSession {
                 setBackgroundColor(0xE6203039.toInt())
                 setPadding(6, 2, 6, 2)
                 isClickable = false
-                val density = activity.resources.displayMetrics.density
-                content.addView(this, android.widget.FrameLayout.LayoutParams(-2, -2,
-                    android.view.Gravity.TOP or android.view.Gravity.END).apply {
-                    topMargin = (54 * density).toInt(); rightMargin = (28 * density).toInt()
-                })
+                // Reserve layout space instead of covering flags or communication tiles.
+                val host = content.getChildAt(0) as? android.widget.LinearLayout
+                if (host != null) host.addView(this, 1.coerceAtMost(host.childCount), android.widget.LinearLayout.LayoutParams(-1, -2))
             }
-        badge.text = LiveCapture.indicator()
-        badge.contentDescription = "Stanje spremljanja. Ustavitev je v nastavitvah spremljanja. ${badge.text}"
+        val state = LiveCapture.indicator()
+        badge.text = "SPREMLJANJE VKLOPLJENO"
+        badge.visibility = if (active) View.VISIBLE else View.GONE
+        badge.setOnClickListener { stop(); attach(activity) }
+        badge.isClickable = true
+        badge.contentDescription = "Spremljanje je vključeno. Dotaknite se za takojšnjo ustavitev. $state"
     }
     fun report(): String {
         val rows = snapshot()

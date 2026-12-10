@@ -36,7 +36,8 @@ class CallMissed(private val a:Activity) {
         host.removeAllViews()
         if(role=="peer"){
             host.visibility=View.VISIBLE
-            host.addView(Button(a).apply{text="ZGREŠENI KLICI: ${missed.size} · ZGODOVINA";setOnClickListener{history(all)}})
+            val read = prefs(a).getStringSet("read_missed", emptySet()).orEmpty()
+            host.addView(Button(a).apply{text="ZGREŠENI KLICI: ${missed.count { it.id !in read }} · ZGODOVINA";setOnClickListener{history(all)}})
             return
         }
         host.visibility=if(missed.isEmpty())View.GONE else View.VISIBLE
@@ -71,6 +72,10 @@ class CallMissed(private val a:Activity) {
             "${CallIdentity.remote(a,r.optString("contact"))} — ${if(r.optString("caller")==role)"odhodni" else "dohodni"}\n${date(r.optLong("startedAt"))} · $outcome"
         }.ifBlank{"Ni klicev."}
         androidx.appcompat.app.AlertDialog.Builder(a).setTitle("ZGODOVINA KLICEV (do 30 dni)").setMessage(text).setPositiveButton("ZAPRI",null).show()
+        // Acknowledge only this snapshot, not calls arriving while history is open.
+        val read = prefs(a).getStringSet("read_missed", emptySet()).orEmpty() + all.filter { it.optString("outcome")=="missed" }.map { it.optString("id") }
+        prefs(a).edit().putStringSet("read_missed", read.intersect(all.map { it.optString("id") }.toSet())).apply()
+        draw()
     }
     companion object {
         private fun prefs(c:Context):android.content.SharedPreferences {

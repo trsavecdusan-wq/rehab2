@@ -9,6 +9,13 @@ function fixture(){
  vm.runInContext(code,c);vm.runInContext("cfg={id:'call',role:'peer',caller:'patient',microphone:true,camera:true,transcription:false};setupAt=Date.now();",c);
  return {c,events,nodes,run:s=>vm.runInContext(s,c)};
 }
+test('AAC microphone gate restores capture after interruption without enabling a disabled microphone',()=>{
+ const {run,events}=fixture();run("track={enabled:true};stream={getAudioTracks:()=>[track]};localSpeech(true)");
+ assert.equal(run('track.enabled'),false);run('localSpeech(false)');assert.equal(run('track.enabled'),true);
+ run('cfg.microphone=false;localSpeech(true);localSpeech(false)');assert.equal(run('track.enabled'),false);
+ assert(events.filter(([e])=>e==='AAC_MIC_GATE').length===4);
+});
+
 test('permanent microphone startup failure terminates once, before ICE and without repeated acquisition',async()=>{
  const {run,events}=fixture();run("attempts=0;requests=[];api=async(a)=>{requests.push(a);return {id:'call',state:'accepted',events:[]}};navigator.mediaDevices.getUserMedia=async()=>{attempts++;throw Object.assign(Error('private content must never be logged'),{name:'NotReadableError'})};");
  await run('poll()');await run('poll()');assert.equal(run('attempts'),1);assert.equal(run('stopped'),true);assert.equal(run("requests.includes('ice')"),false);

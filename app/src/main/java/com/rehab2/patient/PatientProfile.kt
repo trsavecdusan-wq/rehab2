@@ -8,5 +8,11 @@ data class PatientProfile(
     val communicationLevel: String = "",
     val primaryLanguage: String = "sl",
     val secondaryLanguage: String = "",
-    val personalityMode: String = ""
+    val personalityMode: String = "",
+    val grammarGender: String = "",
+    val controlHand: String = "",
+    val controlsSide: String = "",
+    val displayLanguage: String = "",
+    val speechLanguage: String = "",
+    val learningLanguage: String = ""
 )

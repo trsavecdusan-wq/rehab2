@@ -121,6 +121,10 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private var waterAdapterBindChildrenCount: Int = -1
     private var waterClickItemChildrenCount: Int = -1
 
+    private fun logTechnical(tag: String, message: String) {
+        val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
+        if (safe.isNotBlank()) android.util.Log.d(tag, safe)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AacHomeLayout.initialize(this)
@@ -134,7 +138,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         audioPlayer.setSpeechListener(object : AacAudioPlayer.SpeechListener {
             override fun onSpeechStarted() {
                 activeSpeechMode = pendingSpeechMode
-                Log.d(TAG, "AAC_INPUT speech_started inputLocked=false mode=$activeSpeechMode")
+                logTechnical(TAG, "AAC_INPUT speech_started inputLocked=false mode=$activeSpeechMode")
                 when (activeSpeechMode) {
                     SpeechMode.SENTENCE -> {
                         isSpeakingSentence = true
@@ -146,7 +150,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
                     }
                     null -> Unit
                 }
-                Log.d(TAG, "AAC_SPEECH SPEECH_STARTED mode=$activeSpeechMode")
+                logTechnical(TAG, "AAC_SPEECH SPEECH_STARTED mode=$activeSpeechMode")
             }
 
             override fun onSpeechCompleted() {
@@ -155,8 +159,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
                 com.rehab2.aac.LiveTestSession.record("input_ready")
                 val completedMode = activeSpeechMode
                 lastSpeechEndedAt = System.currentTimeMillis()
-                Log.d(TAG, "AAC_INPUT speech_completed inputLocked=false mode=$completedMode")
-                Log.d(TAG, "AAC_SPEECH SPEECH_COMPLETED mode=$completedMode")
+                logTechnical(TAG, "AAC_INPUT speech_completed inputLocked=false mode=$completedMode")
+                logTechnical(TAG, "AAC_SPEECH SPEECH_COMPLETED mode=$completedMode")
                 val keepFollowUpOpen = activeSentenceKeepsFollowUpOpen
                 resetSpeechState("completed")
                 if (completedMode == SpeechMode.SENTENCE) {
@@ -167,7 +171,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
                         return
                     }
                     if (speechTimingSettings.clearSentenceAfterSentenceEnabled) {
-                        Log.d(TAG, "AAC_SENTENCE CLEAR_AFTER_SENTENCE_COMPLETED")
+                        logTechnical(TAG, "AAC_SENTENCE CLEAR_AFTER_SENTENCE_COMPLETED")
                         sentenceManager.clear()
                         updateSentenceBar()
                     }
@@ -184,8 +188,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
                 if(finishQuestionReply("cancelled"))return
                 if (finishTerminalSelection()) return
                 lastSpeechEndedAt = System.currentTimeMillis()
-                Log.d(TAG, "AAC_INPUT speech_cancelled inputLocked=false mode=$activeSpeechMode")
-                Log.d(TAG, "AAC_SPEECH SPEECH_CANCELLED mode=$activeSpeechMode")
+                logTechnical(TAG, "AAC_INPUT speech_cancelled inputLocked=false mode=$activeSpeechMode")
+                logTechnical(TAG, "AAC_SPEECH SPEECH_CANCELLED mode=$activeSpeechMode")
                 pendingVendingDigitsSpeech = null
                 resetSpeechState("cancelled")
             }
@@ -195,8 +199,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
                 if (finishTerminalSelection()) return
                 val errorMode = activeSpeechMode
                 lastSpeechEndedAt = System.currentTimeMillis()
-                Log.d(TAG, "AAC_INPUT speech_error inputLocked=false mode=$errorMode")
-                Log.d(TAG, "AAC_SPEECH SPEECH_ERROR mode=$errorMode")
+                logTechnical(TAG, "AAC_INPUT speech_error inputLocked=false mode=$errorMode")
+                logTechnical(TAG, "AAC_SPEECH SPEECH_ERROR mode=$errorMode")
                 pendingVendingDigitsSpeech = null
                 resetSpeechState("error")
                 if (errorMode == SpeechMode.SINGLE_ICON) {
@@ -205,9 +209,9 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
         })
 
-        Log.d(TAG, "AAC_STORAGE ensureStructure=${AacLocalStorage.ensureStructure(this)}")
-        Log.d(TAG, "AAC_STORAGE seedBundledDefaultPages=${AacLocalStorage.seedBundledDefaultPages(this)}")
-        Log.d(TAG, "AAC_STORAGE seedBundledAudio=${AacLocalStorage.seedBundledTestAudio(this)}")
+        logTechnical(TAG, "AAC_STORAGE ensureStructure=${AacLocalStorage.ensureStructure(this)}")
+        logTechnical(TAG, "AAC_STORAGE seedBundledDefaultPages=${AacLocalStorage.seedBundledDefaultPages(this)}")
+        logTechnical(TAG, "AAC_STORAGE seedBundledAudio=${AacLocalStorage.seedBundledTestAudio(this)}")
 
         txtTitle = findViewById(R.id.txtAacTitle)
         txtPath = findViewById(R.id.txtAacPath)
@@ -450,7 +454,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     private var lastObservedAacPage = ""
     private fun observeAac(type: AacEventType, itemId: String? = null, page: String = currentPageId) {
-        if (!AacObservation.enabled) return
+        if (!AacObservation.isEnabled(this)) return
         runCatching {
             AacObservation.record(this, "AacCommunicatorActivity", type, itemId, page, getAacGridSize(), languageCode,
                 if (type == AacEventType.SENTENCE_SPOKEN) sentenceManager.getItems().map { it.conceptId } else emptyList())
@@ -458,7 +462,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun observeAacPageOpened(items: List<AacItem>) {
-        if (!AacObservation.enabled) return
+        if (!AacObservation.isEnabled(this)) return
         // Submenus share currentPageId in the existing renderer; include displayed IDs for deduplication.
         val key = "$currentPageId:$contentPageIndex:" + items.joinToString(",") { it.id }
         if (key != lastObservedAacPage) {
@@ -506,7 +510,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         // A newer tap owns navigation; an interrupted older utterance must not close it.
         returnHomeAfterSelection = false
         com.rehab2.aac.LiveTestSession.record("tap", item.id)
-        Log.d(
+        logTechnical(
             TAG,
             "AAC_INPUT handle_click item=${item.id} inputLocked=false " +
                 "isSpeakingSentence=$isSpeakingSentence isSpeakingSingleIcon=$isSpeakingSingleIcon"
@@ -636,7 +640,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
                     role = item.sentenceRole
                 )
             )
-            Log.d(TAG, "AAC_SENTENCE ITEM_ADDED count=${sentenceManager.getItems().size} item=${item.id}")
+            logTechnical(TAG, "AAC_SENTENCE ITEM_ADDED count=${sentenceManager.getItems().size} item=${item.id}")
             updateSentenceBar()
             val singleIconText = sentenceText
             maybeShowVendingNumber(item)
@@ -822,7 +826,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             updateWaterTraceDebug("PIJAČE")
             openTargetPage(DRINKS_CATEGORY_PAGE_ID)
         } else {
-            Log.d(TAG, "DRINKS CATEGORY REFRESH FAILED")
+            logTechnical(TAG, "DRINKS CATEGORY REFRESH FAILED")
         }
     }
 
@@ -866,7 +870,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun debugLog(message: String) {
-        Log.d(TAG, message)
+        logTechnical(TAG, message)
     }
 
     private fun addWaterTraceDebugView() {
@@ -949,7 +953,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private fun recordBackCorrection() {
         com.rehab2.aac.LiveTestSession.record("correction")
         AacUsageStats.recordBackCorrection(this)
-        Log.d(TAG, "AAC_CORRECTION BACK count=${AacUsageStats.backCorrectionCount(this)}")
+        logTechnical(TAG, "AAC_CORRECTION BACK count=${AacUsageStats.backCorrectionCount(this)}")
     }
 
     private fun clearV2State() {
@@ -969,12 +973,12 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun returnToRootMenuAfterSentence() {
-        Log.d(TAG, "AAC_NAV RETURN_TO_ROOT_AFTER_SENTENCE")
+        logTechnical(TAG, "AAC_NAV RETURN_TO_ROOT_AFTER_SENTENCE")
         returnToRootMenu()
     }
 
     private fun returnToRootMenuAfterClear() {
-        Log.d(TAG, "AAC_NAV RETURN_TO_ROOT_AFTER_CLEAR")
+        logTechnical(TAG, "AAC_NAV RETURN_TO_ROOT_AFTER_CLEAR")
         returnToRootMenu()
     }
 
@@ -1125,24 +1129,8 @@ class AacCommunicatorActivity : AppCompatActivity() {
             return
         }
 
-        val delayMs = if (speechTimingSettings.delayedSingleIconSpeakEnabled) {
-            selectedIconSpeakDelayMs(item, isSubIconTap)
-        } else {
-            0L
-        }
-
-        if (isSpeakingSingleIcon) {
-            deferredSingleIconSpeech = DeferredSingleIconSpeech(trimmed, requestId, delayMs)
-            Log.d(TAG, "AAC_SPEECH SINGLE_ICON_DEFERRED_UNTIL_CURRENT_END requestId=$requestId delayMs=$delayMs")
-            return
-        }
-
-        if (delayMs <= 0L) {
-            startSingleIconSpeech(trimmed, requestId)
-            return
-        }
-
-        scheduleSingleIconSpeech(trimmed, requestId, delayMs)
+        deferredSingleIconSpeech = null
+        startSingleIconSpeech(trimmed, requestId)
     }
 
     private fun scheduleSingleIconSpeech(text: String, requestId: Int, delayMs: Long) {
@@ -1150,7 +1138,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             pendingSingleIconSpeak = null
             startSingleIconSpeech(text, requestId)
         }
-        Log.d(
+        logTechnical(
             TAG,
             "AAC_INPUT single_icon_delay requestId=$requestId delayMs=$delayMs"
         )
@@ -1162,7 +1150,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         val deferred = deferredSingleIconSpeech ?: return
         deferredSingleIconSpeech = null
         val delayMs = effectiveSingleIconSpeakDelayMs(deferred.delayMs)
-        Log.d(TAG, "AAC_SPEECH SINGLE_ICON_DEFERRED_SCHEDULED requestId=${deferred.requestId} delayMs=$delayMs")
+        logTechnical(TAG, "AAC_SPEECH SINGLE_ICON_DEFERRED_SCHEDULED requestId=${deferred.requestId} delayMs=$delayMs")
         if (delayMs <= 0L) {
             startSingleIconSpeech(deferred.text, deferred.requestId)
         } else {
@@ -1188,16 +1176,16 @@ class AacCommunicatorActivity : AppCompatActivity() {
         }
         // A single tile already has its own speech path; auto-sentence is reserved for composed phrases.
         if (itemCount <= 1 && speechTimingSettings.speakSingleIconEnabled && !allowSingleItem) {
-            Log.d(TAG, "AAC_SENTENCE AUTO_SKIP_SINGLE_ITEM_DUPLICATE requestId=$requestId")
+            logTechnical(TAG, "AAC_SENTENCE AUTO_SKIP_SINGLE_ITEM_DUPLICATE requestId=$requestId")
             return
         }
 
-        Log.d(TAG, "AAC_SENTENCE AUTO_SCHEDULED count=$itemCount requestId=$requestId")
+        logTechnical(TAG, "AAC_SENTENCE AUTO_SCHEDULED count=$itemCount requestId=$requestId")
         pendingSentenceKeepsFollowUpOpen = keepFollowUpOpenAfterSpeech
 
         val pending = Runnable {
             pendingAutoSpeakSentence = null
-            Log.d(TAG, "AAC_SENTENCE AUTO_SPEAK_START count=$itemCount requestId=$requestId")
+            logTechnical(TAG, "AAC_SENTENCE AUTO_SPEAK_START count=$itemCount requestId=$requestId")
             startSentenceSpeech(sentence, requestId)
         }
         pendingAutoSpeakSentence = pending
@@ -1206,15 +1194,15 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     private fun startSingleIconSpeech(text: String, requestId: Int) {
         if (requestId != lastSpeechRequestId) {
-            Log.d(TAG, "AAC_SPEECH REQUEST_IGNORED_OLD_ID single_icon requestId=$requestId active=$lastSpeechRequestId")
+            logTechnical(TAG, "AAC_SPEECH REQUEST_IGNORED_OLD_ID single_icon requestId=$requestId active=$lastSpeechRequestId")
             return
         }
         if (isSpeakingSentence) {
-            Log.d(TAG, "AAC_SPEECH SINGLE_ICON_INTERRUPT sentence_active requestId=$requestId")
+            logTechnical(TAG, "AAC_SPEECH SINGLE_ICON_INTERRUPT sentence_active requestId=$requestId")
             interruptActiveSpeechForNewInput()
         }
         if (shouldSkipFastCompositionLastIcon()) {
-            Log.d(TAG, "AAC_SPEECH FAST_COMPOSITION_SKIP_LAST_ICON requestId=$requestId text=$text")
+            logTechnical(TAG, "AAC_SPEECH FAST_COMPOSITION_SKIP_LAST_ICON requestId=$requestId text=$text")
             isSpeakingSingleIcon = false
             return
         }
@@ -1223,18 +1211,18 @@ class AacCommunicatorActivity : AppCompatActivity() {
         pendingSpeechMode = SpeechMode.SINGLE_ICON
         activeSpeechMode = SpeechMode.SINGLE_ICON
         singleIconSpeechOccurredInCurrentSentence = true
-        Log.d(TAG, "AAC_SPEECH SINGLE_ICON_OCCURRED_IN_SENTENCE requestId=$requestId")
-        Log.d(TAG, "AAC_SPEECH SINGLE_ICON_START requestId=$requestId text=$text")
+        logTechnical(TAG, "AAC_SPEECH SINGLE_ICON_OCCURRED_IN_SENTENCE requestId=$requestId")
+        logTechnical(TAG, "AAC_SPEECH SINGLE_ICON_START requestId=$requestId text=$text")
         audioPlayer.speakPatientText(text, languageCode)
     }
 
     private fun startSentenceSpeech(text: String, requestId: Int) {
         if (requestId != lastSpeechRequestId) {
-            Log.d(TAG, "AAC_SPEECH REQUEST_IGNORED_OLD_ID sentence requestId=$requestId active=$lastSpeechRequestId")
+            logTechnical(TAG, "AAC_SPEECH REQUEST_IGNORED_OLD_ID sentence requestId=$requestId active=$lastSpeechRequestId")
             return
         }
         if (isSpeakingSentence) {
-            Log.d(TAG, "AAC_SPEECH SENTENCE_CANCEL previous requestId=$requestId")
+            logTechnical(TAG, "AAC_SPEECH SENTENCE_CANCEL previous requestId=$requestId")
         }
 
         cancelPendingSingleIconSpeak()
@@ -1244,7 +1232,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         pendingSentenceKeepsFollowUpOpen = false
         pendingSpeechMode = SpeechMode.SENTENCE
         activeSpeechMode = SpeechMode.SENTENCE
-        Log.d(TAG, "AAC_SPEECH SENTENCE_START requestId=$requestId text=$text")
+        logTechnical(TAG, "AAC_SPEECH SENTENCE_START requestId=$requestId text=$text")
         audioPlayer.speakPatientText(text, languageCode)
         observeAac(AacEventType.SENTENCE_SPOKEN)
     }
@@ -1252,7 +1240,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private fun cancelPendingAutoSpeakSentence() {
         pendingAutoSpeakSentence?.let { pending ->
             autoSpeakHandler.removeCallbacks(pending)
-            Log.d(TAG, "AAC_SPEECH SENTENCE_CANCEL pending requestId=$lastSpeechRequestId")
+            logTechnical(TAG, "AAC_SPEECH SENTENCE_CANCEL pending requestId=$lastSpeechRequestId")
         }
         pendingAutoSpeakSentence = null
         pendingSentenceKeepsFollowUpOpen = false
@@ -1266,7 +1254,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         val delayMs = speechTimingSettings.partialSentenceAutoReturnMs
         val pending = Runnable {
             pendingPartialAutoReturn = null
-            Log.d(TAG, "AAC_NAV PARTIAL_AUTO_RETURN delayMs=$delayMs")
+            logTechnical(TAG, "AAC_NAV PARTIAL_AUTO_RETURN delayMs=$delayMs")
             AacUsageStats.recordAutoReturnAfterPartial(this)
             returnToRootMenu()
         }
@@ -1277,7 +1265,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private fun cancelPendingPartialAutoReturn() {
         pendingPartialAutoReturn?.let { pending ->
             autoSpeakHandler.removeCallbacks(pending)
-            Log.d(TAG, "AAC_NAV PARTIAL_AUTO_RETURN_CANCEL")
+            logTechnical(TAG, "AAC_NAV PARTIAL_AUTO_RETURN_CANCEL")
         }
         pendingPartialAutoReturn = null
     }
@@ -1291,7 +1279,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
     private fun cancelPendingSingleIconRunnable() {
         pendingSingleIconSpeak?.let { pending ->
             autoSpeakHandler.removeCallbacks(pending)
-            Log.d(TAG, "AAC_SPEECH SINGLE_ICON_CANCEL pending requestId=$lastSpeechRequestId")
+            logTechnical(TAG, "AAC_SPEECH SINGLE_ICON_CANCEL pending requestId=$lastSpeechRequestId")
         }
         pendingSingleIconSpeak = null
     }
@@ -1311,20 +1299,16 @@ class AacCommunicatorActivity : AppCompatActivity() {
     }
 
     private fun interruptActiveSpeechForNewInput() {
-        if (isSpeakingSingleIcon && !isSpeakingSentence) {
-            Log.d(TAG, "AAC_SPEECH KEEP_CURRENT_SINGLE_ICON_FOR_NEW_INPUT")
-            return
-        }
-        if (!isSpeakingSentence && !isSpeakingSingleIcon) {
-            return
-        }
+        // Also invalidate a pending cloud/TTS request which has not started yet.
+        deferredSingleIconSpeech = null
+        cancelPendingSingleIconRunnable()
         isSpeakingSentence = false
         isSpeakingSingleIcon = false
         pendingSpeechMode = null
         activeSpeechMode = null
         lastSpeechEndedAt = System.currentTimeMillis()
         audioPlayer.interruptCurrentSpeechForNewInput()
-        Log.d(TAG, "AAC_SPEECH INTERRUPT_FOR_NEW_INPUT")
+        logTechnical(TAG, "AAC_SPEECH INTERRUPT_FOR_NEW_INPUT")
     }
 
     private fun effectiveSingleIconSpeakDelayMs(configuredDelayMs: Long): Long {
@@ -1357,7 +1341,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
         pendingSpeechMode = null
         activeSpeechMode = null
         activeSentenceKeepsFollowUpOpen = false
-        Log.d(TAG, "AAC_SPEECH STATE_RESET reason=$reason")
+        logTechnical(TAG, "AAC_SPEECH STATE_RESET reason=$reason")
     }
 
     private fun shouldAllowParentAutoSentence(item: AacItem): Boolean {
@@ -1686,7 +1670,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
 
     private fun nextSpeechRequestId(reason: String): Int {
         lastSpeechRequestId += 1
-        Log.d(TAG, "AAC_SPEECH $reason requestId=$lastSpeechRequestId")
+        logTechnical(TAG, "AAC_SPEECH $reason requestId=$lastSpeechRequestId")
         return lastSpeechRequestId
     }
 
@@ -1745,7 +1729,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
 
             fun debugLog(message: String) {
-                Log.d(IMAGE_LOG_TAG, message)
+                logTechnical(IMAGE_LOG_TAG, message)
             }
         }
 
@@ -1930,7 +1914,7 @@ class AacCommunicatorActivity : AppCompatActivity() {
             }
 
             private fun debugLog(message: String) {
-                Log.d("AacCommunicatorActivity", message)
+                logTechnical("AacCommunicatorActivity", message)
             }
 
             private fun decodeTileBitmap(imageFile: File): android.graphics.Bitmap? {

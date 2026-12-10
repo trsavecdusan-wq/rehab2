@@ -24,7 +24,8 @@ object AacPatientVoiceSettings {
         val id = runCatching { store.currentPatientId() }.getOrDefault("unavailable")
         val saved = context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE).getString("$id.gender", null)
         val legacy = runCatching { store.ownsLegacyImages(id) }.getOrDefault(false)
-        val gender = saved ?: if (legacy) PatientProfileSettings.load(context).gender else PatientProfileSettings.GENDER_FEMALE
+        val grammar = com.rehab2.patient.PatientProfileStore.load(context).grammarGender
+        val gender = grammar.takeIf { it in setOf("MALE", "FEMALE") } ?: saved ?: if (legacy) PatientProfileSettings.load(context).gender else PatientProfileSettings.GENDER_FEMALE
         return gender == PatientProfileSettings.GENDER_MALE
     }
     fun saveGender(context: Context, gender: String) {

@@ -29,6 +29,10 @@ jobs:
         run: |
           javac -d build/missed-policy app/src/main/java/com/rehab2/calls/MissedCallPolicy.java tests/video-calls/MissedCallPolicyTest.java
           java -cp build/missed-policy MissedCallPolicyTest
+      - name: Test package A latest selection and diagnostic privacy
+        run: |
+          javac -encoding UTF-8 -d build/package-a-policy app/src/main/java/com/rehab2/aac/LatestSelectionRequests.java app/src/main/java/com/rehab2/aac/TechnicalAudioEvent.java app/src/main/java/com/rehab2/aac/AacSpeechRequestPolicy.java tests/package-a/PackageARegressionTest.java
+          java -cp build/package-a-policy PackageARegressionTest
 
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')

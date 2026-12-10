@@ -68,7 +68,15 @@ object AiObservationSettings {
 
     fun settingsFile(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, SETTINGS_FILE)
+        val store = AacPatientImages.store(context)
+        val id = store.currentPatientId()
+        val scoped = File(context.noBackupFilesDir, "aac-patients/$id/ai_observation_settings.json")
+        val legacy = File(externalFilesDir, SETTINGS_FILE)
+        if (!scoped.exists() && store.ownsLegacyImages(id) && legacy.isFile) {
+            scoped.parentFile?.mkdirs()
+            legacy.copyTo(scoped, overwrite = false)
+        }
+        return scoped
     }
 
     private fun sanitize(settings: Settings): Settings {

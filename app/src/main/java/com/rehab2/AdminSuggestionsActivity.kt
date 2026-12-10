@@ -45,7 +45,7 @@ class AdminSuggestionsActivity : AppCompatActivity() {
         root.addView(TextView(this).apply { text = "Odobritev shrani samo status. Predlog se ne doda v pacientkin AAC." })
         root.addView(Switch(this).apply {
             text = "Usage observation (samo lokalni AAC dogodki)"
-            isChecked = AacObservation.enabled
+            isChecked = AacObservation.isEnabled(this@AdminSuggestionsActivity)
             setOnCheckedChangeListener { _, value -> AacObservation.setEnabled(this@AdminSuggestionsActivity, value) }
         })
         val statuses = listOf(null, SuggestionStatus.ADMIN_REVIEW, SuggestionStatus.APPROVED, SuggestionStatus.REJECTED, SuggestionStatus.MERGED_WITH_EXISTING)

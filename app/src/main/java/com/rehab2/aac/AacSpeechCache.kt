@@ -7,7 +7,10 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 class AacSpeechCache(private val context: Context) {
-    internal val namespace: String get() = context.filesDir.absolutePath
+    private val owner = AacPatientImages.store(context).currentPatientId()
+    private val legacyOwner = AacPatientImages.store(context).ownsLegacyImages(owner)
+    internal val namespace: String get() = "${context.filesDir.absolutePath}:$owner"
+    private fun currentOwner() = AacPatientImages.store(context).currentPatientId() == owner
     internal fun generationIdentity(language: String) = AacSpeechApiConfig.read(context).generationIdentity(language)
     fun getCacheMp3File(itemId: String): File? = getCacheFile(itemId, "mp3")
 
@@ -17,6 +20,7 @@ class AacSpeechCache(private val context: Context) {
         itemId: String,
         languageCode: String = AacLanguageResolver.DEFAULT_LANGUAGE_CODE
     ): File? {
+        if (!legacyOwner || !currentOwner()) return null
         if (AacLanguageResolver.normalize(languageCode) != AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
             return null
         }
@@ -140,6 +144,7 @@ class AacSpeechCache(private val context: Context) {
         legacy: Boolean = false,
         previous: Boolean = false
     ): File? {
+        if (!currentOwner()) return null
         val normalizedText = text.trim()
         if (normalizedText.isBlank()) return null
 
@@ -155,7 +160,8 @@ class AacSpeechCache(private val context: Context) {
         val hash = sha256(cacheIdentity)
         val audioDir = File(
             context.filesDir,
-            "NovaRehab2/aac/audio/generated/$normalizedLanguage/$normalizedVoice"
+            if (legacyOwner) "NovaRehab2/aac/audio/generated/$normalizedLanguage/$normalizedVoice"
+            else "NovaRehab2/aac/patients/$owner/audio/generated/$normalizedLanguage/$normalizedVoice"
         )
         return File(audioDir, "$hash.mp3")
     }

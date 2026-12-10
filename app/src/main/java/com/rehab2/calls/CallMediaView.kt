@@ -119,6 +119,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     fun audio(file:File){
         if(closed || call.role!="patient" || file.length()>8*1024*1024)return
+        CallDiagnostics.event(activity,"AAC_AUDIO_OFFER",JSONObject().put("bytesSent",file.length()))
         offerFile("audio",file)
     }
     fun symbol(label:String,file:File?){
@@ -127,7 +128,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         if(closed || call.role!="patient")return
         if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return
         js("sendLabel("+JSONObject.quote(label)+")")
-        if(file==null || file.length()>2*1024*1024)return
+        if(file==null || file.length()>2*1024*1024){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
         offerFile("image",file)
     }
     fun close(){if(closed)return;js("shutdown()");closed=true;requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow();transcriptionWorker.shutdownNow()}

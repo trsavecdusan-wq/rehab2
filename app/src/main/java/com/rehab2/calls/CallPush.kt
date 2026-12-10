@@ -41,17 +41,18 @@ object CallPush {
     fun cancel(c:Context,id:String){c.getSharedPreferences("call_push",Context.MODE_PRIVATE).edit().putString("ignored",id).putLong("ignoredUntil",System.currentTimeMillis()+120000).apply();NotificationManagerCompat.from(c).cancel(id.hashCode())}
     fun receive(c:Context,data:Map<String,String>){
         if(data["type"]!="novarehab_call")return
+        CallDiagnostics.event(c,"PUSH_RECEIVED")
         val id=data["id"]?:return
         if(!id.matches(Regex("[a-f0-9]{48}")))return
         if(data["event"]=="end"){cancel(c,id);CallPushWork.schedule(c,"history",id);return}
-        if(presentedId==id)return
+        if(presentedId==id){CallDiagnostics.event(c,"PUSH_ALREADY_PRESENTED");return}
         val ignored=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
         if(ignored.getString("ignored","")==id && ignored.getLong("ignoredUntil",0)>System.currentTimeMillis())return
         val remaining=(data["expires"]?.toLongOrNull()?:0)-System.currentTimeMillis()
         if(data["event"]!="ring"||remaining !in 1..60000||!CallNetwork.enabled(c)||CallNetwork.active!=null)return
         CallPushWork.schedule(c,"history",id)
         initialize(c)
-        if(!NotificationManagerCompat.from(c).areNotificationsEnabled())return
+        if(!NotificationManagerCompat.from(c).areNotificationsEnabled()){CallDiagnostics.event(c,"PUSH_NOTIFICATIONS_DISABLED");return}
         fun action(accept:Boolean)=PendingIntent.getActivity(c,(id+accept).hashCode(),Intent(c,com.rehab2.CallIncomingActivity::class.java)
             .setData(Uri.parse("novarehab://incoming/"+id+"/"+accept)).putExtra("callId",id).putExtra("accept",accept),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val decline=PendingIntent.getBroadcast(c,id.hashCode(),Intent(c,CallDeclineReceiver::class.java).setData(Uri.parse("novarehab://decline/"+id)).putExtra("callId",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -63,7 +64,8 @@ object CallPush {
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName(CallIdentity.remote(c,data["contact"].orEmpty())).setImportant(true).build(),decline,action(true)))
             .setTimeoutAfter(remaining).setOnlyAlertOnce(true).build()
         notification.flags=notification.flags or Notification.FLAG_INSISTENT
-        runCatching {NotificationManagerCompat.from(c).notify(id.hashCode(),notification)}
+        runCatching {NotificationManagerCompat.from(c).notify(id.hashCode(),notification);CallDiagnostics.event(c,"PUSH_NOTIFICATION_POSTED")}
+            .onFailure { CallDiagnostics.event(c,"PUSH_NOTIFICATION_FAILED") }
     }
 }
 class CallMessagingService:com.google.firebase.messaging.FirebaseMessagingService(){
