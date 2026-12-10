@@ -23,7 +23,7 @@ def learning_ui(active):
  tap(seek('voda'),'voda')
  # An answered round survives background pause without another answer being counted.
  shell('input keyevent KEYCODE_HOME');time.sleep(1)
- shell('am start -n com.rehab2/.LearningActivity');time.sleep(2)
+ restart();open_learning()
  t=save('learning-explicit-resume')
  if node(t,'NADALJUJ PREKINJENO UČENJE') is not None:tap(t,'NADALJUJ PREKINJENO UČENJE')
  tap(seek('NADALJUJ'),'NADALJUJ')
