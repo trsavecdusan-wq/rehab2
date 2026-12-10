@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(learningTest){result.putString("learningTest",testLearning());finish(-1,result);return;}
             if(databaseTest){result.putString("databaseTest",testDatabase());finish(-1,result);return;}
             if(imageTest){result.putString("imageTest",testImages());finish(-1,result);return;}
             UiAutomation automation=getUiAutomation();
@@ -127,6 +128,38 @@ public class DumpInstrumentation extends Instrumentation {
         check(((org.json.JSONObject)snapshot.invoke(db,a)).toString().equals(saved.toString()),"Reopen/decrypt failed");
         ((android.database.sqlite.SQLiteOpenHelper)db).close();
         return "PASS: real Android Keystore AES-GCM, encrypted SQLite, stable numbers, profile isolation, stale revisions, idempotent and transactional restore, reopen. Synthetic inspector sandbox only.";
+    }
+    /** Real installed learning repository, two synthetic patients, inspector's own UID and Keystore. */
+    private String testLearning()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
+        String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
+        ClassLoader loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        Class<?> type=loader.loadClass("com.rehab2.rehabilitation.LearningRepository");Object repo=type.getConstructor(android.content.Context.class).newInstance(getContext());
+        java.lang.reflect.Method save=type.getMethod("saveSettings",String.class,org.json.JSONObject.class),settings=type.getMethod("settings",String.class),
+            write=type.getMethod("writeResult",String.class,String.class,org.json.JSONObject.class),results=type.getMethod("results",String.class),
+            proposal=type.getMethod("proposal",String.class,String.class,String.class,org.json.JSONObject.class),close=type.getMethod("close");
+        String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
+        org.json.JSONObject cfg=new org.json.JSONObject().put("enabled",true).put("instructionLanguage","uk").put("wordLanguage","uk").put("level",2).put("maximum",4).put("rounds",3).put("minutes",10).put("manual",false).put("responseDelayMs",300).put("suggestionMinutes",0).put("source","synth").put("voice","").put("controlHand","left");
+        save.invoke(repo,a,cfg);org.json.JSONObject cfgB=new org.json.JSONObject(cfg.toString()).put("wordLanguage","sl").put("instructionLanguage","sl").put("controlHand","right");save.invoke(repo,b,cfgB);
+        check(((org.json.JSONObject)settings.invoke(repo,a)).getString("wordLanguage").equals("uk"),"A language");check(((org.json.JSONObject)settings.invoke(repo,b)).getString("wordLanguage").equals("sl"),"B language");
+        org.json.JSONObject event=new org.json.JSONObject().put("module","learning").put("exercise","objects_same_image").put("language","uk").put("level",2).put("correct",3).put("incorrect",0).put("help",0).put("repeats",0).put("outcome","ACTIVE").put("generation",4).put("sequence",1).put("at",1000);
+        for(int i=0;i<3;i++){org.json.JSONObject done=new org.json.JSONObject(event.toString()).put("outcome","COMPLETED").put("at",1000+i);check((Boolean)write.invoke(repo,a,"finished_"+i,done),"Save result");check((Boolean)write.invoke(repo,a,"finished_"+i,done),"Idempotent result");check(!(Boolean)write.invoke(repo,a,"finished_"+i,event),"Terminal replay blocked");}
+        check(((java.util.List<?>)results.invoke(repo,a)).size()==3,"Duplicate results");check(((java.util.List<?>)results.invoke(repo,b)).isEmpty(),"Cross-patient results");
+        Object p=proposal.invoke(repo,a,"objects_same_image","uk",cfg);check(p.getClass().getField("level").getInt(p)==3,"Independent progress");
+        p=proposal.invoke(repo,a,"objects_same_image","sl",cfg);check(p.getClass().getField("level").getInt(p)==2,"Cross-language progress");p=proposal.invoke(repo,b,"objects_same_image","sl",cfgB);check(p.getClass().getField("level").getInt(p)==2,"Cross-patient progress");
+        check((Boolean)write.invoke(repo,a,"paused",event),"Active write");org.json.JSONObject paused=new org.json.JSONObject(event.toString()).put("outcome","PAUSED").put("generation",5).put("sequence",2);
+        check((Boolean)write.invoke(repo,a,"paused",paused),"Pause write");check(!(Boolean)write.invoke(repo,a,"paused",event),"Stale generation blocked");
+        org.json.JSONObject newer=new org.json.JSONObject(paused.toString()).put("sequence",3);check((Boolean)write.invoke(repo,a,"paused",newer),"New sequence");check(!(Boolean)write.invoke(repo,a,"paused",paused),"Stale sequence blocked");
+        type.getMethod("recover",String.class).invoke(repo,a);check(((java.util.List<?>)results.invoke(repo,a)).size()==4,"Pause retained");
+        File gallery=new File(getContext().getNoBackupFilesDir(),"patient-gallery/"+a);gallery.mkdirs();File source=new File(gallery,"synthetic.jpg");
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(120,80,android.graphics.Bitmap.Config.ARGB_8888);image.eraseColor(0xff336699);try(FileOutputStream out=new FileOutputStream(source)){image.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,out);}image.recycle();byte[] before=digest(source);
+        java.lang.reflect.Method add=type.getMethod("addPhoto",String.class,File.class,String.class,String.class,String.class),photos=type.getMethod("photos",String.class);
+        String photo=(String)add.invoke(repo,a,source,"TEST_PRIVATE_PHOTO","ТЕСТ","water");check(java.util.Arrays.equals(before,digest(source)),"Gallery original changed");check(((java.util.List<?>)photos.invoke(repo,b)).isEmpty(),"Cross-patient photo");
+        boolean rejected=false;try{add.invoke(repo,b,source,"test","test","water");}catch(java.lang.reflect.InvocationTargetException e){rejected=true;}check(rejected,"Wrong gallery owner accepted");
+        type.getMethod("removePhoto",String.class,String.class).invoke(repo,a,photo);check(((java.util.List<?>)photos.invoke(repo,a)).isEmpty()&&source.isFile()&&java.util.Arrays.equals(before,digest(source)),"Removal must retain original");
+        close.invoke(repo);repo=type.getConstructor(android.content.Context.class).newInstance(getContext());check(((java.util.List<?>)results.invoke(repo,a)).size()==4,"Offline reopen lost results");check(((org.json.JSONObject)settings.invoke(repo,b)).getString("controlHand").equals("right"),"Profile configuration changed");close.invoke(repo);
+        File db=new File(getContext().getNoBackupFilesDir(),"rehab-private-v1.db");byte[] raw=new byte[(int)db.length()];try(java.io.FileInputStream in=new java.io.FileInputStream(db)){int offset=0,n;while(offset<raw.length&&(n=in.read(raw,offset,raw.length-offset))>0)offset+=n;}check(!new String(raw,"ISO-8859-1").contains("TEST_PRIVATE_PHOTO"),"Unencrypted content");
+        return "PASS: installed learning repository; two synthetic SL/UK profiles, left/right configuration, separate progress, adaptation, idempotent/terminal/stale writes, pause, offline reopen, immutable private-gallery work copy, owner rejection and encrypted content. No real patient records accessed.";
     }
     private AccessibilityNodeInfo find(AccessibilityNodeInfo root,String value) {
         if(root==null)return null;

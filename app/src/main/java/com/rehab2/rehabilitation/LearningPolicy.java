@@ -38,5 +38,15 @@ public final class LearningPolicy {
         result.addAll(available);
         List<String> out=new ArrayList<>(result);return new ArrayList<>(out.subList(0,Math.min(Math.max(0,limit),out.size())));
     }
+    /** Priorities: caregiver goals, then categories with no completed practice, then least practiced.
+     * Only the selected patient's current learning language is counted; refusal is not failure. */
+    public static List<String> plan(String patient,String language,List<String> available,List<String> preferred,int limit,List<Sample> history){
+        Map<String,Integer> counts=new HashMap<>();
+        for(Sample s:history)if(s.patient.equals(patient)&&s.language.equals(language)&&s.outcome.equals("COMPLETED")) {
+            String category=s.kind.split("_",2)[0];counts.put(category,counts.getOrDefault(category,0)+1);
+        }
+        List<String> ordered=new ArrayList<>(available);ordered.sort(Comparator.comparingInt(id->counts.getOrDefault(id,0)));
+        return plan(ordered,preferred,limit);
+    }
     public static boolean canSuggest(long now,long last,long deferredUntil,long interval){return interval>0&&now>=deferredUntil&&now>=last&&now-last>=interval;}
 }

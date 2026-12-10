@@ -141,7 +141,7 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
- if os.environ.get('VIDEO_UI_SCENARIO')=='package_cd':
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('package_cd','package_e'):
   database=adb('shell','am','instrument','-w','-e','databaseTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'database-test.txt').write_text(database)
   assert 'databaseTest=PASS:' in database,database
@@ -171,6 +171,9 @@ try:
   shell('input keyevent KEYCODE_BACK');assert node(save('mirror-permission-cancel'),'com.rehab2:id/mainAacGridContainer') is not None
   checks.append('Camera permission cancellation leaves communicator available')
   clinical_ui(active)
+  if os.environ.get('VIDEO_UI_SCENARIO')=='package_e':
+   exec(Path('tests/package-e/learning_ui.py').read_text())
+   learning_ui(active)
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','physical removable SD and full patient backup']},indent=2))
   raise SystemExit(0)

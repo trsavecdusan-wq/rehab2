@@ -78,22 +78,28 @@ class LearningSettingsActivity:AppCompatActivity() {
         val delay=choice(t("Zaščita pred nenamernim dvojnim dotikom (ms)","Захист від випадкового подвійного дотику (мс)"),delayValues.map{"$it"},delayValues.indexOf(data.optInt("responseDelayMs",300)))
         val intervalValues=listOf(0,30,60,120,240)
         val interval=choice(t("Predlog ob odprtju učenja; najmanj minut med predlogi (0 = izključeno)","Пропозиція при відкритті навчання; інтервал у хвилинах (0 = вимкнено)"),intervalValues.map{"$it"},intervalValues.indexOf(data.optInt("suggestionMinutes")))
+        label(t("Dovoljene učne vsebine","Дозволені навчальні матеріали"))
+        val allowed=data.optJSONArray("allowed")?:JSONArray(LearningCatalog.categories)
+        val permissions=LearningCatalog.categories.associateWith{id->CheckBox(this).apply{text=LearningCatalog.category(id,uk());isChecked=(0 until allowed.length()).any{allowed.optString(it)==id};root.addView(this)}}
         button(t("SHRANI","ЗБЕРЕГТИ")){val new=JSONObject(data.toString()).put("enabled",enabled.isChecked).put("instructionLanguage",if(instructions.selectedItemPosition==1)"uk" else "sl")
             .put("wordLanguage",if(words.selectedItemPosition==1)"uk" else "sl").put("level",level.selectedItemPosition+2).put("maximum",maximum.selectedItemPosition+2).put("manual",manual.isChecked)
             .put("rounds",rounds.selectedItemPosition+1).put("minutes",minutes.selectedItemPosition+1).put("responseDelayMs",delayValues[delay.selectedItemPosition]).put("suggestionMinutes",intervalValues[interval.selectedItemPosition])
+            new.put("allowed",JSONArray(permissions.filterValues{it.isChecked}.keys.toList()))
             work({repo.saveSettings(owner,new)}){data=new;menu()}
         }
     }
     private fun plan(){page(t("DNEVNI PROGRAM","ПРОГРАМА НА ДЕНЬ"));button(t("MENI","МЕНЮ")){menu()}
-        work({val counts=repo.samples(owner).groupBy{it.kind.substringBefore('_')};val available=LearningCatalog.categories.filter{it!="personal"||repo.photos(owner).size>=2}
-            val preferred=data.optJSONArray("preferred")?:JSONArray();LearningPolicy.plan(available,(0 until preferred.length()).map{preferred.getString(it)},6) to counts}){(suggested,counts)->
-            label(t("Predlog: najprej izbrani interesi, nato razpoložljive vsebine. Vsaka aktivnost zahteva pacientov sprejem.","Пропозиція: спочатку інтереси, потім доступні матеріали. Кожна активність потребує вибору пацієнта."))
+        val allowed=data.optJSONArray("allowed")?:JSONArray(LearningCatalog.categories)
+        val permitted=LearningCatalog.categories.filter{id->(0 until allowed.length()).any{allowed.optString(it)==id}}
+        work({val history=repo.samples(owner);val counts=history.filter{it.language==data.getString("wordLanguage")&&it.outcome=="COMPLETED"}.groupBy{it.kind.substringBefore('_')};val available=permitted.filter{it!="personal"||repo.photos(owner).size>=2}
+            val preferred=data.optJSONArray("preferred")?:JSONArray();LearningPolicy.plan(owner,data.getString("wordLanguage"),available,(0 until preferred.length()).map{preferred.getString(it)},6,history) to counts}){(suggested,counts)->
+            label(t("Predlog: najprej izbrani cilji/interesi, nato najmanj vadene dovoljene vsebine v učnem jeziku. Število v oklepaju pomeni zaključene aktivnosti. Pacient vsako sprejme sam.","Спочатку цілі та інтереси, потім найменш практиковані дозволені теми мовою навчання. У дужках — завершені заняття. Пацієнт сам обирає кожне заняття."))
             val order=suggested.toMutableList();val selected=order.associateWith{true}.toMutableMap();val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
             fun render(){list.removeAllViews();order.forEachIndexed{i,id->list.addView(LinearLayout(this).apply{
                 addView(CheckBox(this@LearningSettingsActivity).apply{text=LearningCatalog.category(id,uk())+" (${counts[id]?.size?:0})";isChecked=selected[id]==true;setOnCheckedChangeListener{_,v->selected[id]=v}},LinearLayout.LayoutParams(0,-2,1f))
                 addView(Button(this@LearningSettingsActivity).apply{text="↑";isEnabled=i>0;setOnClickListener{java.util.Collections.swap(order,i,i-1);render()}})
             })}}
-            render();button(t("DODAJ VRSTO NALOGE","ДОДАТИ ТИП ЗАВДАННЯ")){val others=LearningCatalog.categories.filter{it !in order};AlertDialog.Builder(this).setItems(others.map{LearningCatalog.category(it,uk())}.toTypedArray()){_,i->order.add(others[i]);selected[others[i]]=true;render()}.show()}
+            render();button(t("DODAJ VRSTO NALOGE","ДОДАТИ ТИП ЗАВДАННЯ")){val others=permitted.filter{it !in order};AlertDialog.Builder(this).setItems(others.map{LearningCatalog.category(it,uk())}.toTypedArray()){_,i->order.add(others[i]);selected[others[i]]=true;render()}.show()}
             button(t("POTRDI ZA DANES","ПІДТВЕРДИТИ НА СЬОГОДНІ")){val chosen=order.filter{selected[it]==true};if(chosen.isEmpty())return@button
                 val date=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(java.util.Date())
                 work({repo.write(owner,"state","learning_plan",JSONObject().put("date",date).put("approved",true).put("items",JSONArray(chosen)).put("minutes",data.getInt("minutes")).put("reason","CAREGIVER_REVIEWED_INTERESTS_AND_AVAILABLE_CONTENT"))}){status.text=t("Program potrjen. Pacient ga lahko zavrne ali odloži.","Програму підтверджено. Пацієнт може відмовитися або відкласти.")}}
@@ -133,13 +139,15 @@ class LearningSettingsActivity:AppCompatActivity() {
         label(t("Dodan posnetek se ne pošilja v oblak. Največ 30 sekund in 8 MiB. Za nov jezik ga dodajte posebej.","Додані записи не надсилаються в хмару. До 30 секунд і 8 МіБ. Для іншої мови додайте окремий запис."))
     }
     private fun results(){page(t("UČNI REZULTATI","РЕЗУЛЬТАТИ НАВЧАННЯ"));button(t("MENI","МЕНЮ")){menu()}
-        work({repo.results(owner)}){records->
+        work({repo.results(owner) to repo.db.list(owner,"observation").filter{it.value.optString("module")=="learning"}}){(records,observations)->
+            label(t("Izvedene aktivnosti:","Виконані заняття:")+" "+records.count{it.value.optString("outcome")=="COMPLETED"})
             val filter=EditText(this).apply{hint=t("Filter: datum, vrsta, sl/uk, stopnja, pomoč","Фільтр: дата, тип, sl/uk, рівень, допомога")};root.addView(filter)
             val list=TextView(this).apply{textSize=18f};root.addView(list)
             val rows=records.map{r->val v=r.value;val date=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.ROOT).format(java.util.Date(v.optLong("at")))
                 "$date • ${v.optString("exercise")} • ${v.optString("language")} • ${t("stopnja","рівень")} ${v.optInt("level")}\n${t("Pravilno / napačno / pomoč / ponovitve","Правильно / неправильно / допомога / повтори")}: ${v.optInt("correct")} / ${v.optInt("incorrect")} / ${v.optInt("help")} / ${v.optInt("repeats")} • ${v.optLong("durationMs")/1000}s • ${v.optString("outcome")}"}
             fun show(q:String){list.text=rows.filter{it.contains(q,true)}.joinToString("\n\n").ifBlank{t("Zapisov še ni.","Записів ще немає.")}}
             filter.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){show(s.toString())};override fun afterTextChanged(e:android.text.Editable?){}});show("")
+            observations.forEach{label(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.value.optLong("at")))+"\n"+it.value.optString("text"))}
             button(t("DODAJ STROKOVNO OPAŽANJE","ДОДАТИ СПОСТЕРЕЖЕННЯ ФАХІВЦЯ")){val field=EditText(this);AlertDialog.Builder(this).setTitle(t("Zasebno opažanje","Приватне спостереження")).setView(field).setPositiveButton(t("SHRANI","ЗБЕРЕГТИ")){_,_->val text=field.text.toString().take(4000);work({repo.write(owner,"observation",UUID.randomUUID().toString(),JSONObject().put("module","learning").put("at",System.currentTimeMillis()).put("text",text))}){status.text=t("Opažanje shranjeno v zaščiteni evidenci.","Спостереження збережено в захищених записах.")}}.setNegativeButton(t("NAZAJ","НАЗАД"),null).show()}
         }
     }

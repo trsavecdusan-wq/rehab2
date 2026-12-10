@@ -33,7 +33,20 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     fun write(owner:String,kind:String,id:String,value:JSONObject) = db.atomic {
         val old=db.list(owner,kind).firstOrNull{it.id==id};db.put(owner,kind,id,old?.revision?:0,value)
     }
-    fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}
+    /** A late write from a destroyed screen cannot overwrite a resumed or terminal session. */
+    fun writeResult(owner:String,id:String,value:JSONObject):Boolean = db.atomic {
+        require(value.getString("module")=="learning"&&value.getLong("generation")>0&&value.getLong("sequence")>0)
+        val old=db.list(owner,"result").firstOrNull{it.id==id}
+        if(old!=null) {
+            val prior=old.value
+            if(prior.toString()==value.toString())return@atomic true
+            if(prior.optString("outcome") in listOf("COMPLETED","DECLINED","STOPPED","INTERRUPTED"))return@atomic false
+            val generation=value.getLong("generation");val before=prior.optLong("generation")
+            if(generation<before||(generation==before&&value.getLong("sequence")<=prior.optLong("sequence")))return@atomic false
+        }
+        db.put(owner,"result",id,old?.revision?:0,value);true
+    }
+    fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}.sortedBy{it.value.optLong("at")}
     fun samples(owner:String)=results(owner).map {r->val v=r.value
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
     fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
@@ -66,7 +79,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     fun removePhoto(owner:String,id:String){val old=photos(owner).first{it.id==id};write(owner,"content",id,old.value.put("removed",true))}
     fun recording(owner:String,item:String,lang:String)=db.list(owner,"content").firstOrNull{it.id=="audio_${item}_$lang"}?.value
     fun recover(owner:String) {db.atomic {results(owner).filter{it.value.optString("outcome")=="ACTIVE"}.forEach {
-        db.put(owner,"result",it.id,it.revision,it.value.put("outcome","INTERRUPTED").put("reason","PROCESS_OR_ACTIVITY_ENDED"))
+        db.put(owner,"result",it.id,it.revision,it.value.put("outcome","INTERRUPTED").put("generation",it.value.optLong("generation")+1).put("reason","PROCESS_OR_ACTIVITY_ENDED"))
     }}}
     override fun close(){db.close()}
 }

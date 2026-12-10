@@ -25,6 +25,7 @@ class LearningActivity:AppCompatActivity() {
     private var lobby:CallLobby?=null;private var busy=false;private var programSpent=0L
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun uk()=com.rehab2.aac.AacLanguageResolver.displayLanguage(this)=="uk"
+    private fun wordLanguage()=session?.language()?:settings.getString("wordLanguage")
     private fun instruction(sl:String,uk:String)=if(settings.optString("instructionLanguage")=="uk")uk else sl
     private fun t(sl:String,uk:String)=if(uk())uk else sl
     private fun current()=::owner.isInitialized&&owner==AacPatientImages.store(this).currentPatientId()&&!closed
@@ -94,7 +95,7 @@ class LearningActivity:AppCompatActivity() {
     private fun transition(){val s=session?:return;record.optJSONArray("transitions")?.put(JSONObject().put("state",s.state().name).put("generation",s.generation()).put("at",System.currentTimeMillis()))}
     private fun restorePaused(id:String,value:JSONObject){runCatching {
         category=value.getString("category");mode=value.getString("mode");level=value.getInt("level");check(level<=settings.getInt("maximum"))
-        val language=value.getString("language");settings.put("wordLanguage",language)
+        val language=value.getString("language")
         items=LearningCatalog.items(category,language,personal);target=items.first{it.id==value.getString("target")}
         val ids=value.getJSONArray("choices");choices=(0 until ids.length()).map{i->items.first{it.id==ids.getString(i)}}
         round=value.getInt("round");helped=value.optBoolean("helped");answered=value.optBoolean("answered");wordPlayed=value.optBoolean("wordPlayed");duration=value.getLong("durationMs");responseElapsed=value.optLong("responseElapsed");activeAt=0
@@ -102,7 +103,7 @@ class LearningActivity:AppCompatActivity() {
     }.onFailure{message.text=t("Ta naloga se je spremenila. Izberite novo; prejšnji rezultati so ohranjeni.","Завдання змінилося. Оберіть нове; попередні результати збережено.")}}
     private fun nextQuestion(){val s=session?:return;if(s.state()!=ActivitySession.State.ACTIVE)return
         if(round>=settings.getInt("rounds")){complete();return}
-        items=LearningCatalog.items(category,settings.getString("wordLanguage"),personal)
+        items=LearningCatalog.items(category,wordLanguage(),personal)
         if(mode=="object_photo")items=items.distinctBy{it.reference}
         if(items.size<2){message.text=t("Potrebni sta vsaj dve različni vsebini. Doda ju skrbnik.","Потрібні принаймні два різні матеріали. Їх додає опікун.");stopSession();return}
         level=level.coerceAtMost(items.size);record.put("level",level)
@@ -110,7 +111,7 @@ class LearningActivity:AppCompatActivity() {
         helped=false;answered=false;wordPlayed=false;responseElapsed=0;shown=SystemClock.elapsedRealtime();renderQuestion();persist("ACTIVE")
     }
     private fun image(item:LearningCatalog.Item,parent:LinearLayout){
-        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{text=item.glyph.ifBlank{item.word(settings.getString("wordLanguage"))};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
+        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
         val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(120)))
         val token=screen;worker.execute{val bitmap=runCatching {
             val options=BitmapFactory.Options().apply{inSampleSize=2}
@@ -121,15 +122,15 @@ class LearningActivity:AppCompatActivity() {
         page("${LearningCatalog.category(category,uk())} • ${round+1}/${settings.getInt("rounds")}")
         message.text=instruction("Izberite ustrezno možnost. Ni časovne omejitve.","Оберіть відповідний варіант. Обмеження часу немає.")
         if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root)
-        else if(mode!="spoken_image")root.addView(TextView(this).apply{text=item.word(settings.getString("wordLanguage"));textSize=38f;gravity=android.view.Gravity.CENTER})
-        button(t("🔊 PONOVI NAVODILO / BESEDO","🔊 ПОВТОРИТИ СЛОВО")){if(s.resultAllowed(owner,token)){if(wordPlayed)record.put("repeats",record.getInt("repeats")+1);wordPlayed=true;speak(item)}}
+        else if(mode!="spoken_image")root.addView(TextView(this).apply{text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
+        button(t("🔊 POSLUŠAJ / PONOVI BESEDO","🔊 СЛУХАТИ / ПОВТОРИТИ СЛОВО")){if(s.resultAllowed(owner,token)){if(wordPlayed)record.put("repeats",record.getInt("repeats")+1);wordPlayed=true;speak(item)}}
         val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid)
         val left=com.rehab2.patient.PatientProfileStore.load(this).controlHand=="left"
         choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row)
             (if(left)rowItems else rowItems.reversed()).forEach{option->val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(0xffe6eef4.toInt());minimumHeight=dp(140);isClickable=true;isFocusable=true}
                 row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
-                if(mode=="image_word")card.addView(TextView(this).apply{text=option.word(settings.getString("wordLanguage"));textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
-                card.contentDescription=option.word(settings.getString("wordLanguage"))
+                if(mode=="image_word")card.addView(TextView(this).apply{text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
+                card.contentDescription=option.word(wordLanguage())
                 card.setOnClickListener{if(!current()||!foreground||busy||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
                     speech.stop();answered=true;val correct=option.id==item.id;val key=if(correct)"correct" else "incorrect";record.put(key,record.getInt(key)+1)
                     record.getJSONArray("responses").put(JSONObject().put("correct",correct).put("help",helped).put("ms",responseElapsed+SystemClock.elapsedRealtime()-shown).put("item",item.id))
@@ -139,11 +140,16 @@ class LearningActivity:AppCompatActivity() {
                 }
             }
         }
-        button(t("POMOČ","ДОПОМОГА")){if(!answered&&s.resultAllowed(owner,token)){helped=true;record.put("help",record.getInt("help")+1);message.text=t("Poiščite:","Знайдіть:")+" "+item.word(settings.getString("wordLanguage"));image(item,root)}}
+        button(t("POMOČ","ДОПОМОГА")){if(!answered&&s.resultAllowed(owner,token)){helped=true;record.put("help",record.getInt("help")+1);message.text=t("Poiščite:","Знайдіть:")+" "+item.word(wordLanguage());image(item,root)}}
+        button(t("🔊 PONOVI NAVODILO","🔊 ПОВТОРИТИ ІНСТРУКЦІЮ")){if(s.resultAllowed(owner,token)){
+            record.put("repeats",record.getInt("repeats")+1)
+            val language=record.getString("instructionLanguage")
+            speech.play(if(language=="uk")"Оберіть відповідний варіант. Обмеження часу немає." else "Izberite ustrezno možnost. Ni časovne omejitve.",language,settings.optString("voice"))
+        }}
         if(answered)button(t("NAPREJ","ДАЛІ")){if(round==index&&s.resultAllowed(owner,token)){round++;nextQuestion()}}
         button(t("PREMOR","ПАУЗА")){pauseSession()};button(t("KONČAJ","ЗАВЕРШИТИ")){stopSession();home()}
     }
-    private fun speak(item:LearningCatalog.Item){val token=session?.generation();val s=session?:return;val lang=settings.getString("wordLanguage")
+    private fun speak(item:LearningCatalog.Item){val token=session?.generation();val s=session?:return;val lang=wordLanguage()
         work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground&&s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth")}
     }
     private fun accountTime(){if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
@@ -151,7 +157,7 @@ class LearningActivity:AppCompatActivity() {
     private fun pausedPage(){page(t("PREMOR","ПАУЗА"));message.text=t("Nadaljevanje izberete sami.","Ви самі обираєте, коли продовжити.")
         button(t("NADALJUJ","ПРОДОВЖИТИ")){if(CallNetwork.active==null&&session?.resumeByPatient(owner)==true){transition();activeAt=SystemClock.elapsedRealtime();shown=activeAt;renderQuestion()}}
         button(t("KONČAJ","ЗАВЕРШИТИ")){stopSession();home()}}
-    private fun persist(outcome:String){val s=session?:return;val value=JSONObject(record.toString()).put("outcome",outcome).put("durationMs",duration+if(activeAt>0)SystemClock.elapsedRealtime()-activeAt else 0)
+    private fun persist(outcome:String){val s=session?:return;record.put("sequence",record.optLong("sequence")+1);val value=JSONObject(record.toString()).put("outcome",outcome).put("durationMs",duration+if(activeAt>0)SystemClock.elapsedRealtime()-activeAt else 0)
         value.put("category",category).put("mode",mode).put("round",round).put("target",target?.id.orEmpty()).put("choices",JSONArray(choices.map{it.id}))
             .put("generation",s.generation()).put("helped",helped).put("answered",answered).put("wordPlayed",wordPlayed).put("responseElapsed",responseElapsed)
         val responses=value.getJSONArray("responses");val correct=value.getInt("correct");val incorrect=value.getInt("incorrect")
@@ -159,7 +165,7 @@ class LearningActivity:AppCompatActivity() {
         ExerciseResult(s.activity(),owner,s.activity(),value.getString("exercise"),s.language(),level,System.currentTimeMillis(),null,value.getLong("durationMs"),correct+incorrect,correct,incorrect,
             (0 until responses.length()).count{!responses.getJSONObject(it).getBoolean("help")},(0 until responses.length()).count{responses.getJSONObject(it).getBoolean("help")},
             (0 until responses.length()).map{responses.getJSONObject(it).getLong("ms")},value.getInt("pauses"),outcome=="STOPPED",ExerciseResult.Outcome.valueOf(outcome),settings.getString("instructionLanguage"),mode,value.getInt("repeats"),if(helped)"image" else "none")
-        worker.execute{val result=runCatching{repo.write(owner,"result",s.activity(),value)};if(result.isFailure)runOnUiThread{if(current())message.text=t("Rezultat ni shranjen; ne šteje v napredek.","Результат не збережено; його не враховано.")}}
+        worker.execute{val result=runCatching{check(repo.writeResult(owner,s.activity(),value))};if(result.isFailure)runOnUiThread{if(current())message.text=t("Rezultat ni shranjen; ne šteje v napredek.","Результат не збережено; його не враховано.")}}
     }
     private fun complete(){accountTime();session?.complete();transition();persist("COMPLETED");programSpent+=duration;if(programSpent>=settings.getInt("minutes")*60000L)pendingPlan=emptyList();speech.stop();page(t("ZAKLJUČENO","ЗАВЕРШЕНО"));message.text=t("Hvala za sodelovanje. Izberite naslednji korak.","Дякуємо за участь. Оберіть наступний крок.")
         if(pendingPlan.isNotEmpty())button(t("NASLEDNJA AKTIVNOST","НАСТУПНА АКТИВНІСТЬ")){nextProgram()}

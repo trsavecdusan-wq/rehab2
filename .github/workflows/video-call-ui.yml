@@ -13,7 +13,7 @@ on:
       scenario:
         description: full = all UI checks; handoff = upgrade, image codecs and invitation regression only
         type: choice
-        options: [full, handoff, package_cd]
+        options: [full, handoff, package_cd, package_e]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
