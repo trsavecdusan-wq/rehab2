@@ -728,11 +728,17 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsModuleGallery).setOnClickListener {
-            showModulePlaceholder("GALERIJA")
+            showAdminPinDialog { com.rehab2.camera.PatientGallery.show(this) }
         }
 
+        findViewById<Button>(R.id.btnTherapyRecords).setOnClickListener {
+            showAdminPinDialog { TherapyActivity.openAfterPin(this) }
+        }
         findViewById<Button>(R.id.btnSettingsModuleMirror).setOnClickListener {
-            showModulePlaceholder("OGLEDALO")
+            showAdminPinDialog { AlertDialog.Builder(this).setTitle("MODULI / МОДУЛІ")
+                .setItems(arrayOf("OGLEDALO / ДЗЕРКАЛО", "SPODNJI GUMBI / НИЖНІ КНОПКИ")) { _,which->
+                    if(which==0)com.rehab2.camera.MirrorSettings.show(this) else com.rehab2.camera.PatientModules.show(this)
+                }.setNegativeButton("NAZAJ / НАЗАД",null).show() }
         }
 
         findViewById<Button>(R.id.btnSettingsModuleSystem).setOnClickListener {
@@ -996,9 +1002,12 @@ class SettingsActivity : AppCompatActivity() {
 
         when (section) {
             SettingsSection.PATIENT -> {
+                setSettingsChildVisible(R.id.btnTherapyRecords)
                 setSettingsRangeVisible(content, R.id.txtPatientProfileTitle, R.id.btnSavePatientProfile)
             }
             SettingsSection.COMMUNICATOR -> {
+                setSettingsChildVisible(R.id.btnSettingsModuleMirror)
+                setSettingsChildVisible(R.id.btnSettingsModuleGallery)
                 setSettingsRangeVisible(content, R.id.subgroupCommunicatorAudit, R.id.switchSpeakDigitsSeparatelyEnabled)
                 setSettingsRangeVisible(content, R.id.subgroupCommunicatorRealWorld, R.id.editVendingCodes)
                 setSettingsRangeVisible(content, R.id.subgroupCommunicatorProfile, R.id.switchRealWorldHelpersEnabled)

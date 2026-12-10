@@ -10,7 +10,7 @@ object PatientProfileStore {
         val owner = com.rehab2.aac.AacPatientImages.store(context).currentPatientId()
         val file = AacStoragePaths.getPatientProfileFile(context) ?: return PatientProfile()
         if (!file.isFile && !java.io.File(file.path + ".bak").isFile) return PatientProfile()
-        val identity = "$owner:${file.path}:${file.lastModified()}:${file.length()}"
+        val identity = "${ProfileDocument.revision.get()}:$owner:${file.path}:${file.lastModified()}:${file.length()}"
         if (!java.io.File(file.path + ".bak").exists()) cached?.takeIf { it.first == identity }?.let { return it.second }
 
         return try {
@@ -38,23 +38,12 @@ object PatientProfileStore {
 
     fun save(context: Context, profile: PatientProfile): Boolean {
         cached = null
-        val file = AacStoragePaths.getPatientProfileFile(context) ?: return false
-        val parent = file.parentFile ?: return false
-        if (!parent.exists() && !parent.mkdirs()) return false
-
-        return try {
-            val json = if (file.isFile || java.io.File(file.path + ".bak").isFile)
-                JSONObject(android.util.AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }) else JSONObject()
-            val updates = profile.toJson()
-            updates.keys().forEach { key -> json.put(key, updates.get(key)) }
-            val atomic = android.util.AtomicFile(file)
-            val output = atomic.startWrite()
-            try { output.write(json.toString(2).toByteArray(Charsets.UTF_8)); atomic.finishWrite(output) }
-            catch (e: Exception) { atomic.failWrite(output); throw e }
-            true
-        } catch (_: Exception) {
-            false
-        }
+        return runCatching {
+            ProfileDocument.update(context) { json ->
+                val updates=profile.toJson()
+                updates.keys().forEach { key -> json.put(key,updates.get(key)) }
+            }
+        }.isSuccess
     }
 
     private fun PatientProfile.toJson(): JSONObject {

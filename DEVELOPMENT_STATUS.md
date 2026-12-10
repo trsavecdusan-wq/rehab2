@@ -1,6 +1,17 @@
 # Razvojno stanje REHAB
 
-## Aktivni paket B – EXTRA HIGH
+## Aktivni paket C + D – EXTRA HIGH
+
+- **IN_PROGRESS** na `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`. Lokalno drevo in oddaljeni B sta bila pred razvejitvijo čista/usklajena.
+- Paket B je **razvojno predan z odprtimi preverjanji**. To ni oznaka popolnoma preverjene izdaje. Produkcijska objava ostaja blokirana.
+- Kakovost zvoka in neizvedena fizična matrika sta odloženi v H. Nepotrjeni faktor 0,7 / −3 dB se ne vgradi; radio, govor, skupni drsnik in podpisovanje se ne spreminjajo.
+- Nameščena različica ostaja **1.2.876 / 11064** na SM-T575 in VOG-L29; obe napravi sta dosegljivi prek ADB.
+- Trenutni sklop: ogledalo, lastništvo kamere, zasebne fotografije, moduli; lokalna šifrirana terapevtska evidenca ter neobjavljeni temelji več naprav/vsebine/E/F.
+- **VERIFIED**: lokalno prevajanje, 2003 kontrol kamere/časovnikov, 14 šifriranja, 16 vsebine/aktivnosti, 306 slik/migracij/profilov ter 3 nove strežniške simulacije. Android Keystore, nov UI in fizična nadgradnja še čakajo preverjanje.
+- Kandidat **1.2.878 / 11066**, še ni nameščen. Stare fotografije/profil in govor ostajajo na obstoječih mestih; nova evidenca je dodana brez destruktivne migracije. Celovita šifrirana migracija in sinhronizacija sta odprti.
+- [Obseg, preverjanja in odprte naloge C + D](docs/DEVELOPMENT_PACKAGE_CD_REVIEW.md).
+
+## Predaja paketa B – odprta preverjanja za H
 
 - **IN_PROGRESS**, veja `codex/development-package-b`, osnova `36dbd985ed87655d11f7ce1fae3e52a4eb89ea67` iz paketa A. Delovno drevo je bilo čisto; oddaljeni A je bil preverjen pred razvejitvijo.
 - Kandidat **1.2.876 / 11064**, koda `ef88b7a6`, je ponovno nameščen na SM-T575 in VOG-L29 z istim certifikatom. Produkcijski APK ni objavljen. Uporabnik je potrdil zapiranje zaključene ikone in en čist telefonski govor pri izoliranem poslušanju; celotna fizična matrika ostaja odprta.
@@ -24,7 +35,7 @@
 - **VERIFIED**: številčne meritve preverjenega prejetega PCM po koncu predvajanja, brez vsebine ali zvoka mikrofona. Napaka dekoderja se loči od uspešnega konca; zabeleži se obnova poti. Backend 142/142, matrika klicev in podpisana gradnja uspešni. Debug je najprej ustavil Maven HTTP 429; ponovitev istega commita je uspela. Fizični HVALA: 24 kHz mono, 1176 ms, vzorčni vrh približno −3 dBFS, nič vzorcev na polni skali, hitrost 1×. Mikrofon in zvok klica obnovljena 253 ms po zaključku.
 - **VERIFIED, omejena primerjava**: uporabnik je pri sočasno slišnih napravah poročal o odmevu, nato potrdil, da sta bili v istem prostoru. Pri začasno utišanem tabličnem izhodu je isti telefonski posnetek zvenel enkrat in čisto. Glasnost tablice obnovljena z 0 na prvotnih 15/15. To podpira razlago sočasno slišanih lokalnega in zamaknjenega oddaljenega predvajanja; ne potrjuje celotne matrike odmeva na različnih omrežjih.
 - **FAILED_TEST / IN_PROGRESS**: tablični HVALA pri 15/15 uporabnik sliši hreščeče tudi zunaj klica; pri začasnih 12/15 ga je ocenil kot čistega. Prvotnih 15/15 je obnovljenih. Digitalni izhod ima vrh −2,15 dBFS, nič polnoskalnih vzorcev in zanemarljiv odmik; fizična kakovost izhoda ostaja ločena od teh meritev. Pripravljen začasni preizkus istega posnetka z internim faktorjem 0,7; še ni vgrajen v REHAB in ocena čaka. Radio in skupni drsnik ostajata nespremenjena.
-- **WAITING_FOR_USER_ACTION**: fizična primerjava hreščanja na telefonu in tablici še ni opravljena. Obe napravi sta ponovno dosegljivi prek ADB. Mobilni scenariji so odloženi po uporabnikovem navodilu »Za zdaj preveri samo Wi-Fi«. Zaklep, fizični izpad omrežja, radio in celotne meritve še niso potrjeni. Paket **ni READY_FOR_NEXT_PACKAGE** in nima odobritve produkcijske objave.
+- **WAITING_FOR_USER_ACTION**: fizična primerjava hreščanja na telefonu in tablici še ni opravljena. Obe napravi sta ponovno dosegljivi prek ADB. Mobilni scenariji so odloženi po uporabnikovem navodilu »Za zdaj preveri samo Wi-Fi«. Zaklep, fizični izpad omrežja, radio in celotne meritve še niso potrjeni. Paket je po novem navodilu razvojno predan v C + D; odprti testi se nadaljujejo v H in produkcijska objava ni odobrena.
 - [Podrobni rezultati, matrika in omejitve](docs/DEVELOPMENT_PACKAGE_B_REVIEW.md).
 - Posodobljeno 2026-12-10, Europe/Ljubljana.
 

@@ -38,6 +38,13 @@ jobs:
           javac -encoding UTF-8 -d build/package-b-policy app/src/main/java/com/rehab2/calls/SpeechStartGate.java tests/package-b/SpeechStartGateTest.java
           java -cp build/package-b-policy SpeechStartGateTest
 
+      - name: Test package C D camera, backup and content policies
+        run: |
+          javac -encoding UTF-8 -d build/package-cd-policy app/src/main/java/com/rehab2/camera/CameraArbiter.java app/src/main/java/com/rehab2/camera/MirrorPolicy.java app/src/main/java/com/rehab2/data/ProtectedEnvelope.java app/src/main/java/com/rehab2/content/ContentPackageStage.java app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java tests/package-cd/CameraPolicyTest.java tests/package-cd/ProtectedEnvelopeTest.java tests/package-cd/ContentActivityTest.java
+          java -cp build/package-cd-policy CameraPolicyTest
+          java -cp build/package-cd-policy ProtectedEnvelopeTest
+          java -cp build/package-cd-policy ContentActivityTest
+
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')
     runs-on: ubuntu-latest

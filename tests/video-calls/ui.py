@@ -72,6 +72,29 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='package_cd':
+  database=adb('shell','am','instrument','-w','-e','databaseTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'database-test.txt').write_text(database)
+  assert 'databaseTest=PASS:' in database,database
+  checks.append('Installed APK real Android Keystore and SQLite transactions, encrypted payload, reopen, profile isolation, conflict rejection, idempotent restore')
+  shell('pm grant com.rehab2 android.permission.CAMERA')
+  restart();before_grid=node(save('mirror-before'),'com.rehab2:id/mainAacGridContainer')
+  positions=[(n.get('resource-id'),n.get('text')) for n in before_grid.iter('node')]
+  tap(save('mirror-open'),'com.rehab2:id/btnMirror');time.sleep(3)
+  mirror=save('mirror-front');assert node(mirror,'↻ KAMERA').get('enabled')=='true'
+  assert node(mirror,'com.rehab2:id/volumeSeek') is not None or node(mirror,'com.rehab2:id/radioAndStatusHeader') is not None
+  tap(mirror,'↻ KAMERA');time.sleep(2);assert node(save('mirror-back'),'↻ KAMERA').get('enabled')=='true'
+  tap(save('mirror-capture'),'● FOTOGRAFIJA');time.sleep(2);assert node(save('mirror-saved'),'✓ Fotografija shranjena') is not None
+  photos=shell(f'find {data}/no_backup/patient-gallery/{owner} -type f').splitlines();assert len(photos)==1
+  tap(save('mirror-exit'),'◀ NAZAJ');after_grid=node(save('mirror-restored'),'com.rehab2:id/mainAacGridContainer')
+  assert positions==[(n.get('resource-id'),n.get('text')) for n in after_grid.iter('node')]
+  checks.append('Emulator front/rear mirror, preserved header, private photograph, immediate return with unchanged grid identities and text')
+  shell('pm revoke com.rehab2 android.permission.CAMERA');restart();tap(save('mirror-denied'),'com.rehab2:id/btnMirror');time.sleep(1)
+  shell('input keyevent KEYCODE_BACK');assert node(save('mirror-permission-cancel'),'com.rehab2:id/mainAacGridContainer') is not None
+  checks.append('Camera permission cancellation leaves communicator available')
+  invitation_handoff()
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','clinical UI and SAF end-to-end']},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='handoff':
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused handoff regression; other UI scenarios not rerun'},indent=2))

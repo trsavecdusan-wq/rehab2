@@ -893,6 +893,7 @@ class MainActivity : AppCompatActivity() {
         prepareHomeWindow()
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if(mirrorPanel!=null){closeMirror();return}
                 if(callMedia!=null){closeVideoCall();return}
                 if (KioskPolicy.home(this@MainActivity) || KioskPolicy.enabled(this@MainActivity)) {
                     if (mainAacHistory.isNotEmpty()) resetMainAacRootOnResume()
@@ -1049,6 +1050,8 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, CallContactsActivity::class.java))
             }
         }
+        findViewById<View>(R.id.btnMirror).setOnClickListener { openMirror() }
+        findViewById<View>(R.id.btnPatientGallery).setOnClickListener { com.rehab2.camera.PatientGallery.show(this) }
         powerOverlay.setOnLongClickListener {
             showAdminPinDialog {
                 activatePowerBypass()
@@ -1064,6 +1067,32 @@ class MainActivity : AppCompatActivity() {
         evaluatePowerState()
     }
 
+    private var mirrorPanel:com.rehab2.camera.MirrorPanel?=null
+    private var mirrorHostResumed=false
+    private var mirrorPending=false
+    private var resumeMirrorAfterCall=false
+    private fun openMirror() {
+        if(callMedia!=null || mirrorPanel!=null)return
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
+            mirrorPending=true
+            androidx.core.app.ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.CAMERA),782)
+            return
+        }
+        val grid=findViewById<View>(R.id.mainAacGridContainer)
+        val host=grid.parent as LinearLayout
+        val panel=com.rehab2.camera.MirrorPanel(this){closeMirror()}
+        mirrorPanel=panel
+        host.addView(panel,host.indexOfChild(grid),LinearLayout.LayoutParams(-1,0,1f))
+        grid.visibility=View.GONE
+        panel.resume()
+    }
+    private fun closeMirror() {
+        mirrorPending=false;resumeMirrorAfterCall=false
+        val panel=mirrorPanel;mirrorPanel=null
+        panel?.destroy();(panel?.parent as? ViewGroup)?.removeView(panel)
+        findViewById<View>(R.id.mainAacGridContainer).visibility=View.VISIBLE
+    }
+
     private var callLayoutPreview = false
     private var callMedia:com.rehab2.calls.CallMediaView?=null
     private var callLobby:com.rehab2.calls.CallLobby?=null
@@ -1077,6 +1106,9 @@ class MainActivity : AppCompatActivity() {
         if(callMedia!=null)return
         if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
+        val hadMirror=mirrorPanel!=null
+        if(hadMirror)closeMirror()
+        resumeMirrorAfterCall=hadMirror
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
         callLayoutPreview=true
@@ -1095,6 +1127,7 @@ class MainActivity : AppCompatActivity() {
         if(media!=null){findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader).removeView(media.view);media.close()}
         com.rehab2.calls.CallNetwork.stop(this)
         updateCallPreviewLayout(false);resetMainAacRootOnResume()
+        if(resumeMirrorAfterCall && mirrorHostResumed && !isFinishing) {resumeMirrorAfterCall=false;openMirror()}
     }
     private fun updateCallPreviewLayout(enabled: Boolean) {
         callLayoutPreview = enabled
@@ -1137,6 +1170,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        mirrorHostResumed=true
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
         KioskPolicy.enter(this)
         WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
@@ -1163,6 +1197,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.btnAllowedApps).setOnClickListener { startActivity(Intent(this,AllowedAppsActivity::class.java)) }
+        com.rehab2.camera.PatientModules.apply(this)
         // Monitoring is for caregiver review; never reserve space in the patient's grid.
         questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
@@ -1183,6 +1218,8 @@ class MainActivity : AppCompatActivity() {
             resetMainAacRootOnResume()
         }
         com.rehab2.patient.LanaIconOffer.showOnce(this)
+        if(resumeMirrorAfterCall && com.rehab2.calls.CallNetwork.active==null){resumeMirrorAfterCall=false;openMirror()}
+        mirrorPanel?.resume()
         attachVideoCall()
         if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
     }
@@ -1193,6 +1230,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        mirrorHostResumed=false
+        mirrorPanel?.pause()
         callLobby?.close();callLobby=null
         // A lock-screen handoff can briefly pause without hiding this Activity.
         if(callLayoutPreview && callMedia==null) updateCallPreviewLayout(false)
@@ -1218,6 +1257,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        mirrorPanel?.destroy();mirrorPanel=null
         questionChoicePanel?.close()
         mainAacIconLoader.close()
         stopStatusUpdates()
@@ -4894,6 +4934,11 @@ class MainActivity : AppCompatActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if(requestCode==782) {
+            val pending=mirrorPending;mirrorPending=false
+            if(pending && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)openMirror()
+            return
+        }
         if (requestCode == REQUEST_LOCATION_PERMISSION_CODE && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
             startSpeedUpdates()
         } else if (requestCode == REQUEST_LOCATION_PERMISSION_CODE) {

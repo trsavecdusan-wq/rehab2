@@ -23,6 +23,10 @@ public final class PatientProfileSwitcher {
     }
     private File journal() { return new File(root,"profile-switch.pending"); }
     private byte[] read(File file) throws IOException {
+        File backup=new File(file.getPath()+".bak");
+        if(backup.isFile()) { // Recover a legacy Android AtomicFile transaction before switching/updating.
+            try {replace.replace(backup,file);}catch(Exception e){throw new IOException("Cannot recover profile backup",e);}
+        }
         if (!file.exists()) return "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         try (InputStream input=new FileInputStream(file); ByteArrayOutputStream output=new ByteArrayOutputStream()) {
             byte[] buffer=new byte[8192]; int n;
@@ -67,6 +71,16 @@ public final class PatientProfileSwitcher {
     }
     public byte[] profileFor(String id) throws Exception {
         synchronized (LOCK) { recover(); return read(id.equals(images.currentPatientId())?profile:snapshot(id)); }
+    }
+    public interface ProfileUpdate { byte[] apply(byte[] current) throws Exception; }
+    /** Same lock and atomic replacement as profile switching: no read/modify/write lost fields. */
+    public void updateProfile(String id, boolean requireActive, ProfileUpdate update) throws Exception {
+        synchronized (LOCK) {
+            recover(); String active=images.currentPatientId();
+            if (requireActive && !id.equals(active)) throw new IOException("Patient changed");
+            File target=id.equals(active)?profile:snapshot(id);
+            write(target,update.apply(read(target)));
+        }
     }
     public String createPatient(byte[] initialProfile) throws Exception {
         synchronized (LOCK) {

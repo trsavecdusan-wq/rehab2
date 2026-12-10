@@ -49,6 +49,13 @@ public class PatientProfileSwitcherTest {
         fail[0]=false;manager.recover();
         check(Arrays.equals(Files.readAllBytes(profile.toPath()),second));check(!journal.exists());
         check(Arrays.equals(Files.readAllBytes(original.toPath()),new byte[]{10,20,30}));
+        for(int i=0;i<100;i++){manager.selectPatient(a);check(images.resolve(a,"thank_you").equals(original));manager.selectPatient(b);check(images.resolve(b,"thank_you")==null);}
+        manager.updateProfile(b,true,bytes->"{\"synthetic\":2}".getBytes("UTF-8"));
+        check(new String(manager.profileFor(b),"UTF-8").contains("synthetic"));
+        try {manager.updateProfile(a,true,bytes->new byte[]{0});throw new AssertionError();} catch(IOException expected){check(images.currentPatientId().equals(b));}
+        byte[] before=manager.profileFor(b);fail[0]=true;
+        try {manager.updateProfile(b,true,bytes->new byte[]{0});throw new AssertionError();}catch(IOException expected){check(Arrays.equals(before,manager.profileFor(b)));}
+        fail[0]=false;
         System.out.println("PASS: "+checks+" patient switch, new profile, image isolation and recovery assertions");
     }
 }

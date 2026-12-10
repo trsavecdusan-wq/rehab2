@@ -236,6 +236,9 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <Button android:id="@+id/btnTherapyRecords" android:layout_width="match_parent" android:layout_height="76dp"
+            android:text="TERAPEVTSKA EVIDENCA / ТЕРАПІЯ" android:textSize="22sp" android:backgroundTint="#214A78" android:textColor="#F4F7FA" />
+
         <Button
             android:id="@+id/btnSettingsModuleMirror"
             android:layout_width="match_parent"

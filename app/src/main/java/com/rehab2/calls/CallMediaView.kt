@@ -12,6 +12,7 @@ import java.util.concurrent.Executors
 
 /** Only bundled, fixed-origin content can invoke this bridge. No device credential enters JS. */
 class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val ended:()->Unit) {
+    private var cameraLease:com.rehab2.camera.CameraArbiter.Ticket?=null
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
     private val transcriptionWorker=Executors.newFixedThreadPool(2)
@@ -85,7 +86,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }}
         if(Build.VERSION.SDK_INT>=24)connectivity.registerDefaultNetworkCallback(callback)
         else connectivity.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),callback)
-        view.loadUrl("$origin/call.html")
+        cameraLease=com.rehab2.camera.CameraOwnership.request(com.rehab2.camera.CameraOwnership.CALL,
+            {if(!closed)view.loadUrl("$origin/call.html")}, {_,released->released()})
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
@@ -173,6 +175,6 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     fun close(){if(closed)return;speechGate.cancel();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
         try { view.removeJavascriptInterface("NativeCall");view.destroy() }
-        finally { CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
+        finally { com.rehab2.camera.CameraOwnership.cancel(cameraLease);cameraLease=null;CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
     }
 }

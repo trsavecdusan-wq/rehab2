@@ -1,0 +1,171 @@
+package com.rehab2.camera
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.hardware.camera2.*
+import android.media.ImageReader
+import android.os.*
+import android.view.*
+import android.widget.*
+import androidx.core.content.ContextCompat
+import com.rehab2.aac.AacPatientImages
+
+/** Replaces only the grid's visible area; the original views and their positions are retained. */
+class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout(a),TextureView.SurfaceTextureListener {
+    private val owner=AacPatientImages.store(a).currentPatientId()
+    private val uk=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(a)=="uk"
+    private fun t(sl:String,ua:String)=if(uk)ua else sl
+    private val policy=MirrorPolicy()
+    private val main=Handler(Looper.getMainLooper())
+    private val io=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val texture=TextureView(a)
+    private val message=TextView(a)
+    private var ticket:CameraArbiter.Ticket?=null
+    private var leaseToken=0L
+    private var camera:CameraDevice?=null
+    private var session:CameraCaptureSession?=null
+    private var reader:ImageReader?=null
+    private var surface:Surface?=null
+    private var opening=false
+    private var releasing:(()->Unit)?=null
+    private var resumed=false
+    private var destroyed=false
+    private var capturePending=false
+    private var sensor=90
+    private var preview=android.util.Size(640,480)
+    private var idleToken=0L
+    private val photo:Button
+    private val switch:Button
+    init {
+        orientation=VERTICAL;setBackgroundColor(Color.BLACK)
+        texture.surfaceTextureListener=this
+        addView(texture,LayoutParams(-1,0,1f))
+        message.apply {setTextColor(Color.WHITE);gravity=Gravity.CENTER;textSize=16f;text=t("Odpiram kamero …","Відкриваю камеру …")}
+        addView(message,LayoutParams(-1,-2))
+        val controls=LinearLayout(a).apply {orientation=HORIZONTAL}
+        fun button(label:String,action:()->Unit)=Button(a).apply {text=label;textSize=16f;minHeight=64;setOnClickListener{touch();action()}}
+        val back=button(t("◀ NAZAJ","◀ НАЗАД"),exit)
+        photo=button(t("● FOTOGRAFIJA","● ФОТО")){capture()}
+        switch=button(t("↻ KAMERA","↻ КАМЕРА")){policy.switchLens();restart()}
+        val p=com.rehab2.patient.PatientProfileStore.load(a)
+        val right=(p.controlsSide.ifBlank {p.controlHand})=="right"
+        val buttons=if(right)listOf(switch to 1f,photo to 1.4f,back to 1.8f) else listOf(back to 1.8f,photo to 1.4f,switch to 1f)
+        buttons.forEach{(b,w)->controls.addView(b,LayoutParams(0,-1,w))}
+        addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
+        policy.open();photo.isEnabled=false;switch.isEnabled=false
+        texture.setOnTouchListener {_,e->if(e.action==MotionEvent.ACTION_DOWN)touch();true}
+    }
+    fun resume() {if(destroyed)return;resumed=true;if(owner!=AacPatientImages.store(a).currentPatientId()){exit();return};touch();start()}
+    fun pause() {resumed=false;idleToken++;main.removeCallbacksAndMessages(null);release()}
+    fun destroy() {destroyed=true;pause();policy.close();io.shutdown()}
+    private fun valid(token:Long)=!destroyed&&resumed&&policy.current(token)&&owner==AacPatientImages.store(a).currentPatientId()
+    private fun touch() {
+        val token=++idleToken
+        val seconds=MirrorSettings.prefs(a,owner).getInt("idle_seconds",0)
+        if(MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(resumed&&token==idleToken)exit()},seconds*1000L)
+    }
+    private fun restart() {release();main.post{start()}}
+    private fun release() {val old=ticket;ticket=null;CameraOwnership.cancel(old)}
+    private fun start() {
+        if(destroyed||!resumed||!texture.isAvailable||ticket!=null)return
+        if(ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
+            message.text=t("Kamera ni dovoljena. Vrnite se z NAZAJ.","Камеру не дозволено. Натисніть НАЗАД.");return
+        }
+        val token=policy.generation()
+        ticket=CameraOwnership.request(CameraOwnership.MIRROR,{lease->leaseToken=lease;if(valid(token))open(token) else release()}, {_,done->
+            photo.isEnabled=false;switch.isEnabled=false;capturePending=false
+            releasing=done
+            runCatching{session?.close()};session=null
+            val device=camera;camera=null
+            if(device!=null)device.close() else if(!opening)closed()
+        })
+    }
+    private fun closed() {
+        camera=null;session=null
+        reader?.close();reader=null;surface?.release();surface=null;opening=false
+        val done=releasing;releasing=null;done?.invoke()
+    }
+    private fun fail() {
+        message.text=t("Kamera ni na voljo. NAZAJ in poskusite znova.","Камера недоступна. Натисніть НАЗАД і спробуйте ще раз.")
+        release()
+    }
+    @Suppress("MissingPermission","DEPRECATION")
+    private fun open(token:Long) {
+        try {
+            val manager=a.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val facing=if(policy.isFront())CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+            val id=manager.cameraIdList.firstOrNull{manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING)==facing}?:error("NO_CAMERA")
+            val chars=manager.getCameraCharacteristics(id)
+            sensor=chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:90
+            val map=chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?:error("NO_STREAMS")
+            preview=map.getOutputSizes(SurfaceTexture::class.java).filter {it.width<=1920&&it.height<=1080}.maxByOrNull{it.width*it.height}?:error("NO_PREVIEW")
+            val size=map.getOutputSizes(ImageFormat.JPEG).filter{it.width.toLong()*it.height<=5_000_000}.maxByOrNull{it.width*it.height}?:error("NO_PHOTO")
+            texture.surfaceTexture!!.setDefaultBufferSize(preview.width,preview.height)
+            surface=Surface(texture.surfaceTexture)
+            reader=ImageReader.newInstance(size.width,size.height,ImageFormat.JPEG,2).also {images->
+                images.setOnImageAvailableListener({source->
+                    val bytes=runCatching {source.acquireLatestImage()?.use {image-> ByteArray(image.planes[0].buffer.remaining()).also{image.planes[0].buffer.get(it)}}}.getOrNull()
+                    if(bytes==null||!valid(token)){capturePending=false;return@setOnImageAvailableListener}
+                    io.execute {
+                        val result=runCatching{check(valid(token));PatientGallery.save(a,owner,bytes)}
+                        main.post {capturePending=false;if(valid(token)) {photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true)
+                            message.text=if(result.isSuccess)t("✓ Fotografija shranjena","✓ Фото збережено") else t("Shranjevanje ni uspelo. Preverite prostor.","Не вдалося зберегти. Перевірте вільне місце.")
+                        }}
+                    }
+                },main)
+            }
+            transform();opening=true
+            manager.openCamera(id,object:CameraDevice.StateCallback(){
+                override fun onOpened(device:CameraDevice) {
+                    if(!valid(token)||ticket?.active(leaseToken)!=true){device.close();return}
+                    camera=device
+                    try {device.createCaptureSession(listOf(surface!!,reader!!.surface),object:CameraCaptureSession.StateCallback(){
+                        override fun onConfigured(s:CameraCaptureSession) {
+                            if(!valid(token)||ticket?.active(leaseToken)!=true){s.close();device.close();return}
+                            session=s
+                            try {s.setRepeatingRequest(device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(surface!!);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)}.build(),null,main)
+                                photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true);switch.isEnabled=true;message.text=""
+                                val seconds=MirrorSettings.prefs(a,owner).getInt("rear_seconds",30)
+                                if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(valid(token)&&policy.returnToFront(token))restart()},seconds*1000L)
+                            }catch(_:Exception){fail()}
+                        }
+                        override fun onConfigureFailed(s:CameraCaptureSession){s.close();if(valid(token))fail()}
+                    },main)}catch(_:Exception){fail()}
+                }
+                override fun onClosed(device:CameraDevice){closed()}
+                override fun onDisconnected(device:CameraDevice){device.close();if(valid(token))fail()}
+                override fun onError(device:CameraDevice,error:Int){device.close();if(valid(token))fail()}
+            },main)
+        }catch(_:Exception){opening=false;fail()}
+    }
+    @Suppress("DEPRECATION")
+    private fun rotation():Int {
+        val display=when(a.windowManager.defaultDisplay.rotation){Surface.ROTATION_90->90;Surface.ROTATION_180->180;Surface.ROTATION_270->270;else->0}
+        return (sensor+(if(policy.isFront())display else -display)+360)%360
+    }
+    private fun transform() {
+        if(texture.width<=0||texture.height<=0)return
+        val w=texture.width.toFloat();val h=texture.height.toFloat();val r=rotation()
+        val bw=preview.width.toFloat();val bh=preview.height.toFloat()
+        val fit=if(r%180==0)minOf(w/bw,h/bh) else minOf(w/bh,h/bw)
+        texture.setTransform(Matrix().apply {setTranslate(-w/2,-h/2);postScale(bw/w,bh/h);postRotate(r.toFloat());postScale(if(policy.isFront())-fit else fit,fit);postTranslate(w/2,h/2)})
+    }
+    private fun capture() {
+        if(capturePending||!MirrorSettings.prefs(a,owner).getBoolean("photo",true))return
+        val device=camera?:return;val s=session?:return;val images=reader?:return
+        capturePending=true;photo.isEnabled=false
+        try {
+            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,rotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
+                override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){capturePending=false;if(!destroyed){photo.isEnabled=true;message.text=t("Fotografija ni uspela.","Не вдалося зробити фото.")}}
+            },main)
+            if(MirrorSettings.prefs(a,owner).getBoolean("sound",false))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
+        }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("Fotografija ni uspela.","Не вдалося зробити фото.")}
+    }
+    override fun onSurfaceTextureAvailable(s:SurfaceTexture,w:Int,h:Int){start()}
+    override fun onSurfaceTextureSizeChanged(s:SurfaceTexture,w:Int,h:Int){transform()}
+    override fun onSurfaceTextureDestroyed(s:SurfaceTexture):Boolean {release();return true}
+    override fun onSurfaceTextureUpdated(s:SurfaceTexture){}
+}

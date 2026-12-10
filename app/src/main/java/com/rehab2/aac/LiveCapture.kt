@@ -46,6 +46,16 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     @Volatile private var mic = false
     @Volatile private var camera = false
     @Volatile private var recording: AudioRecord? = null
+    private var cameraLease:com.rehab2.camera.CameraArbiter.Ticket?=null
+    private var cameraOpening=false
+    private var cameraReleased:(()->Unit)?=null
+    private fun releaseCameraLease() {val old=cameraLease;cameraLease=null;com.rehab2.camera.CameraOwnership.cancel(old)}
+    private fun cameraClosed() {
+        cameraDevice=null;cameraSession=null
+        runCatching {reader?.close()};reader=null
+        cameraThread?.quitSafely();cameraThread=null;cameraOpening=false
+        val done=cameraReleased;cameraReleased=null;done?.invoke()
+    }
     private var cameraDevice: CameraDevice? = null
     private var cameraSession: CameraCaptureSession? = null
     private var reader: ImageReader? = null
@@ -177,10 +187,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         cameraSerial++
         EventVideo.cancel()
         val rec=recording;recording=null;runCatching { rec?.stop() }
-        runCatching { cameraSession?.close() };cameraSession=null
-        runCatching { cameraDevice?.close() };cameraDevice=null
-        runCatching { reader?.close() };reader=null
-        cameraThread?.quitSafely();cameraThread=null
+        releaseCameraLease()
     }
     private fun startAudio(epoch:Int) {
         audioWorker.execute {
@@ -222,6 +229,17 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     @Suppress("DEPRECATION", "MissingPermission")
     private fun startCamera(c:Context,epoch:Int) {
+        if(cameraLease!=null)return
+        cameraLease=com.rehab2.camera.CameraOwnership.request(com.rehab2.camera.CameraOwnership.OBSERVATION,
+            {if(valid(epoch)&&camera)openOwnedCamera(c,epoch) else releaseCameraLease()}, {_,done->
+                cameraSerial++;cameraReleased=done
+                runCatching{cameraSession?.close()};cameraSession=null
+                val device=cameraDevice;cameraDevice=null
+                if(device!=null)device.close() else if(!cameraOpening)cameraClosed()
+            })
+    }
+    @Suppress("MissingPermission","DEPRECATION")
+    private fun openOwnedCamera(c:Context,epoch:Int) {
         val cameraToken=++cameraSerial
         fun cameraValid()=valid(epoch)&&cameraToken==cameraSerial
         try {
@@ -248,7 +266,9 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                     }
                 } }
             },handler)
+            cameraOpening=true
             manager.openCamera(id,object:CameraDevice.StateCallback(){
+                override fun onClosed(device:CameraDevice){cameraClosed()}
                 override fun onOpened(device:CameraDevice){
                     if(!cameraValid()){device.close();return}
                     if(!resources.open(epoch) { runCatching {
@@ -278,7 +298,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 override fun onError(device:CameraDevice,error:Int){device.close();if(cameraValid()){cameraVerified=false;status="Napaka kamere; komunikator ostaja uporaben."}}
             },main)
             }
-        }catch(_:Exception){cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
+        }catch(_:Exception){cameraOpening=false;releaseCameraLease();cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
     }
     fun eventVideo(owner:String,sessionId:String,done:(EventVideo.Result?)->Unit) {
         main.post {
@@ -287,12 +307,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 EventClips.prefs(c,owner).getBoolean("capture",false)&&EventClips.prefs(c,owner).getBoolean("video",false)&&
                 visible.get()?.let{allowed(it)&&unlocked(it)}==true
             if(!permitted()||EventVideo.active){done(null);return@post}
-            // Invalidate pending JPEG callbacks without stopping the shared microphone.
-            cameraSerial++
-            runCatching { cameraSession?.close() };cameraSession=null
-            runCatching { cameraDevice?.close() };cameraDevice=null
-            runCatching { reader?.close() };reader=null
-            cameraThread?.quitSafely();cameraThread=null
+            // The coordinator waits for onClosed before granting the event recorder.
+            releaseCameraLease()
             EventVideo.start(c!!,::permitted){result->
                 done(result)
                 if(valid(epoch)&&camera&&visible.get()?.let{allowed(it)&&unlocked(it)}==true)startCamera(c,epoch)

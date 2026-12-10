@@ -23,14 +23,8 @@ data class PatientProfileSettings(
 
         fun load(context: Context): PatientProfileSettings {
             AacPatientImages.store(context) // Complete an interrupted UUID/profile switch first.
-            val file = AacStoragePaths.getPatientProfileFile(context) ?: return PatientProfileSettings()
-            if (!file.exists() || !file.isFile) {
-                save(context, PatientProfileSettings())
-                return PatientProfileSettings()
-            }
-
             return try {
-                val json = JSONObject(file.readText(Charsets.UTF_8))
+                val json = com.rehab2.patient.ProfileDocument.read(context)
                 PatientProfileSettings(
                     firstName = json.optString("firstName", ""),
                     lastName = json.optString("lastName", ""),
@@ -50,11 +44,10 @@ data class PatientProfileSettings(
         }
 
         fun save(context: Context, settings: PatientProfileSettings): Boolean {
-            val file = AacStoragePaths.getPatientProfileFile(context) ?: return false
             return try {
-                file.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
                 val normalized = settings.normalized()
-                val json = (if (file.isFile) JSONObject(file.readText(Charsets.UTF_8)) else JSONObject())
+                com.rehab2.patient.ProfileDocument.update(context) { json ->
+                    json
                     .put("firstName", normalized.firstName)
                     .put("lastName", normalized.lastName)
                     .put("gender", normalized.gender)
@@ -66,7 +59,7 @@ data class PatientProfileSettings(
                     .put("caregiverContact", normalized.caregiverContact)
                     .put("therapistContact", normalized.therapistContact)
                     .put("shortDescription", normalized.shortDescription)
-                file.writeText(json.toString(2), Charsets.UTF_8)
+                }
                 AacPatientVoiceSettings.saveGender(context, normalized.gender)
                 true
             } catch (_: Exception) {

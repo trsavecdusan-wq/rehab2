@@ -21,6 +21,10 @@ object EventVideo {
     @Volatile private var serial=0
     @Volatile var active=false
         private set
+    private var cameraLease:com.rehab2.camera.CameraArbiter.Ticket?=null
+    @Volatile private var cameraOpening=false
+    private var releaseAcknowledgement:(()->Unit)?=null
+    private fun releaseLease(){val old=cameraLease;cameraLease=null;com.rehab2.camera.CameraOwnership.cancel(old)}
     private var device:CameraDevice?=null
     private var session:CameraCaptureSession?=null
     private var recorder:MediaRecorder?=null
@@ -51,8 +55,22 @@ object EventVideo {
     @Suppress("DEPRECATION","MissingPermission")
     fun start(c:Context,stillAllowed:()->Boolean,done:(Result?)->Unit) {
         if(active||(lastStarted>0&&android.os.SystemClock.elapsedRealtime()-lastStarted<60000)){done(null);return};active=true;val token=++serial
+        main.post {
+            cameraLease=com.rehab2.camera.CameraOwnership.request(com.rehab2.camera.CameraOwnership.EVENT, {
+                openOwned(c,token,stillAllowed,done)
+            }, {_,released->
+                handler.post {
+                    releaseAcknowledgement=released
+                    finish(false)
+                    if(!cameraOpening&&device==null){val ack=releaseAcknowledgement;releaseAcknowledgement=null;ack?.invoke()}
+                }
+            })
+        }
+    }
+    @Suppress("MissingPermission","DEPRECATION")
+    private fun openOwned(c:Context,token:Int,stillAllowed:()->Boolean,done:(Result?)->Unit) {
         handler.post {
-            if(token!=serial||!stillAllowed()){active=false;main.post{done(null)};return@post}
+            if(token!=serial||!stillAllowed()){active=false;releaseLease();main.post{done(null)};return@post}
             completion=done
             try {
                 val manager=c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -72,7 +90,9 @@ object EventVideo {
                     setOnInfoListener { _,what,_->if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)handler.post { if(token==serial)finish(stillAllowed()) } }
                     setOnErrorListener { _,_,_->handler.post { if(token==serial)finish(false) } };prepare()
                 }
+                cameraOpening=true
                 manager.openCamera(id,object:CameraDevice.StateCallback(){
+                    override fun onClosed(camera:CameraDevice){cameraOpening=false;val ack=releaseAcknowledgement;releaseAcknowledgement=null;ack?.invoke()}
                     override fun onOpened(camera:CameraDevice){
                         if(token!=serial||!stillAllowed()){camera.close();if(token==serial)finish(false);return};device=camera
                         try { camera.createCaptureSession(listOf(recorder!!.surface),object:CameraCaptureSession.StateCallback(){
@@ -98,7 +118,7 @@ object EventVideo {
                     override fun onError(camera:CameraDevice,error:Int){camera.close();if(token==serial)finish(false)}
                 },handler)
                 handler.postDelayed({if(token==serial&&!recording)finish(false)},5000)
-            }catch(_:Exception){finish(false)}
+            }catch(_:Exception){cameraOpening=false;finish(false)}
         }
     }
     private fun finish(keep:Boolean) {
@@ -111,7 +131,7 @@ object EventVideo {
         runCatching { session?.close() };session=null
         runCatching { device?.close() };device=null
         runCatching { recorder?.release() };recorder=null
-        val video=file;file=null;active=false
+        val video=file;file=null;active=false;releaseLease()
         val valid=keep&&stopped&&wasRecording&&video!=null&&video.length() in 1..900000&&runCatching {
             val m=MediaMetadataRetriever();try {m.setDataSource(video!!.path);m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)=="yes" && (m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0) in 1..9000}finally{m.release()}
         }.getOrDefault(false)

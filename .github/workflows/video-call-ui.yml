@@ -9,7 +9,7 @@ on:
       scenario:
         description: full = all UI checks; handoff = upgrade, image codecs and invitation regression only
         type: choice
-        options: [full, handoff]
+        options: [full, handoff, package_cd]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
@@ -62,7 +62,7 @@ jobs:
           arch: x86_64
           profile: Nexus 10
           ram-size: 2048M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
           script: python3 tests/video-calls/ui.py
       - uses: actions/upload-artifact@v4

@@ -13,11 +13,12 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); imageTest=args!=null && args.containsKey("imageTest"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private boolean imageTest, databaseTest;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(databaseTest){result.putString("databaseTest",testDatabase());finish(-1,result);return;}
             if(imageTest){result.putString("imageTest",testImages());finish(-1,result);return;}
             UiAutomation automation=getUiAutomation();
             AccessibilityServiceInfo info=automation.getServiceInfo();
@@ -77,6 +78,36 @@ public class DumpInstrumentation extends Instrumentation {
         try{prepare.invoke(target,source,new File(dir,"invalid.dat"));}catch(java.lang.reflect.InvocationTargetException e){rejected=true;}check(rejected,"Invalid image rejected");
         for(File f:dir.listFiles())f.delete();dir.delete();
         return "PASS: 8 EXIF orientations, metadata removal, >2 MiB source immutable, byte/dimension/aspect bounds, invalid and same-file rejection; single large decode ms="+elapsed;
+    }
+    /** Uses only this test APK's sandbox and Keystore, never the patient's application data. */
+    private String testDatabase()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
+        ClassLoader loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        Class<?> type=loader.loadClass("com.rehab2.data.RehabDatabase");
+        Object db=type.getConstructor(android.content.Context.class).newInstance(getContext());
+        java.lang.reflect.Method number=type.getMethod("number",String.class), list=type.getMethod("list",String.class,String.class),
+            put=type.getMethod("put",String.class,String.class,String.class,long.class,org.json.JSONObject.class),
+            snapshot=type.getMethod("snapshot",String.class),restore=type.getMethod("restore",org.json.JSONObject.class);
+        String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
+        long n=((Number)number.invoke(db,a)).longValue();check(n==((Number)number.invoke(db,a)).longValue(),"Stable number");
+        check(((Number)number.invoke(db,b)).longValue()>n,"Never reused sequence");
+        org.json.JSONObject value=new org.json.JSONObject().put("synthetic_secret","TEST_ONLY_NO_PATIENT").put("actualMs",1234);
+        check(((Number)put.invoke(db,a,"session","s1",0L,value)).longValue()==1,"First revision");
+        check(((java.util.List<?>)list.invoke(db,b,"session")).isEmpty(),"Cross-patient leak");
+        boolean rejected=false;try{put.invoke(db,a,"session","s1",0L,value);}catch(java.lang.reflect.InvocationTargetException e){rejected=true;}check(rejected,"Stale revision rejected");
+        org.json.JSONObject saved=(org.json.JSONObject)snapshot.invoke(db,a);restore.invoke(db,saved);check(((java.util.List<?>)list.invoke(db,a,"session")).size()==1,"Idempotent restore");
+        org.json.JSONObject conflict=new org.json.JSONObject(saved.toString());conflict.getJSONArray("session").getJSONObject(0).getJSONObject("value").put("actualMs",9999);
+        rejected=false;try{restore.invoke(db,conflict);}catch(java.lang.reflect.InvocationTargetException e){rejected=true;}check(rejected,"Conflicting restore rejected");
+        check(((org.json.JSONObject)snapshot.invoke(db,a)).toString().equals(saved.toString()),"Failed restore rolls back");
+        ((android.database.sqlite.SQLiteOpenHelper)db).close();
+        File file=new File(getContext().getNoBackupFilesDir(),"rehab-private-v1.db");
+        byte[] raw=new byte[(int)file.length()];try(java.io.FileInputStream in=new java.io.FileInputStream(file)){int offset=0,r;while(offset<raw.length&&(r=in.read(raw,offset,raw.length-offset))>0)offset+=r;}
+        check(!new String(raw,"ISO-8859-1").contains("TEST_ONLY_NO_PATIENT"),"Plaintext payload leaked to database");
+        db=type.getConstructor(android.content.Context.class).newInstance(getContext());
+        check(((org.json.JSONObject)snapshot.invoke(db,a)).toString().equals(saved.toString()),"Reopen/decrypt failed");
+        ((android.database.sqlite.SQLiteOpenHelper)db).close();
+        return "PASS: real Android Keystore AES-GCM, encrypted SQLite, stable numbers, profile isolation, stale revisions, idempotent and transactional restore, reopen. Synthetic inspector sandbox only.";
     }
     private void attr(XmlSerializer x,String key,CharSequence value)throws Exception{x.attribute(null,key,value==null?"":value.toString());}
     private void node(XmlSerializer x,AccessibilityNodeInfo n,int index)throws Exception {
