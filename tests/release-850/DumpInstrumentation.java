@@ -14,7 +14,8 @@ import java.io.FileOutputStream;
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
     private boolean imageTest, databaseTest, mirrorCycles;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private String documentTap;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
@@ -28,6 +29,23 @@ public class DumpInstrumentation extends Instrumentation {
             AccessibilityNodeInfo root=null;
             for(int i=0;i<20 && root==null;i++){Thread.sleep(100);root=automation.getRootInActiveWindow();}
             if(root==null)throw new IllegalStateException("No current accessibility root");
+            if(documentTap!=null) {
+                check(root.getPackageName().toString().endsWith(".documentsui"),"Not DocumentsUI");
+                String[] xy=documentTap.split(",");check(xy.length==2,"Coordinates");
+                float x=Float.parseFloat(xy[0]),y=Float.parseFloat(xy[1]);
+                Rect bounds=new Rect();root.getBoundsInScreen(bounds);check(bounds.contains((int)x,(int)y),"Outside picker");
+                // DocumentsUI SelectionTracker filters gesture tool types. Match AOSP's
+                // DirectoryListBot.openDocument: SOURCE_TOUCHSCREEN alone does not set FINGER.
+                android.view.MotionEvent.PointerProperties p=new android.view.MotionEvent.PointerProperties();p.id=0;p.toolType=android.view.MotionEvent.TOOL_TYPE_FINGER;
+                android.view.MotionEvent.PointerCoords c=new android.view.MotionEvent.PointerCoords();c.x=x;c.y=y;c.pressure=1;c.size=1;
+                long down=android.os.SystemClock.uptimeMillis();
+                for(int action:new int[]{android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP}) {
+                    android.view.MotionEvent event=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,1,new android.view.MotionEvent.PointerProperties[]{p},new android.view.MotionEvent.PointerCoords[]{c},0,0,1,1,0,0,android.view.InputDevice.SOURCE_TOUCHSCREEN,0);
+                    try{check(automation.injectInputEvent(event,true),"Finger event not delivered");}finally{event.recycle();}
+                    if(action==android.view.MotionEvent.ACTION_DOWN)Thread.sleep(60);
+                }
+                root.recycle();result.putString("documentTap","PASS");finish(-1,result);return;
+            }
             File target=new File(getContext().getExternalFilesDir(null),"tree.xml");
             try(FileOutputStream output=new FileOutputStream(target)) {
                 XmlSerializer xml=Xml.newSerializer();xml.setOutput(output,"UTF-8");xml.startDocument("UTF-8",true);

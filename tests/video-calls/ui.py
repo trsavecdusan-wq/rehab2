@@ -96,7 +96,8 @@ def clinical_ui(active):
    row=parents.get(row)
   assert row is not None,'Missing DocumentsUI file row'
   x1,y1,x2,y2=map(int,re.findall(r'\d+',row.get('bounds')))
-  shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}')
+  click=adb('shell','am','instrument','-w','-e','documentTap',f'{(x1+x2)//2},{(y1+y2)//2}','com.novarehab.ui850/.DumpInstrumentation')
+  assert 'documentTap=PASS' in click,click
   expected='Terapevtski zapisi so obnovljeni.' if success else 'Dejanje ni uspelo.'
   deadline=time.monotonic()+30
   while True:
