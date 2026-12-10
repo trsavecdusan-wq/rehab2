@@ -69,8 +69,12 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
                 js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
-                imageWorker.execute {val photo=runCatching{if(CallNetwork.peer(activity))runCatching{CallNetwork.request(activity,"status")};CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait.img"))}}.getOrNull()
-                    activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
+                imageWorker.execute {
+                    fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
+                        activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
+                    }
+                    displayCached() // Cached portrait never waits for a sleeping/offline server.
+                    if(CallNetwork.peer(activity)&&runCatching{CallNetwork.request(activity,"status")}.isSuccess)displayCached()
                 }
             }}
         }

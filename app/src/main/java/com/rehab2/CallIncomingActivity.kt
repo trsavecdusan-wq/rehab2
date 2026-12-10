@@ -33,12 +33,14 @@ class CallIncomingActivity:AppCompatActivity(){
                     if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
                     offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
                     if(!portraitStarted){portraitStarted=true;val owner=CallContactStore.patient(this@CallIncomingActivity)
-                        Thread {val bitmap=runCatching{if(CallNetwork.peer(this@CallIncomingActivity))runCatching{CallNetwork.request(this@CallIncomingActivity,"status")}
+                        Thread {fun displayCached(){val bitmap=runCatching{
                             CallPortrait.remote(this@CallIncomingActivity,owner,r.optString("contact"))?.let{file->
                                 val b=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,b);var sample=1
                                 while(b.outWidth/sample>512||b.outHeight/sample>512)sample*=2
                                 android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})}
-                        }.getOrNull();runOnUiThread{if(!done&&!isFinishing&&owner==CallContactStore.patient(this@CallIncomingActivity))portrait.setImageBitmap(bitmap) else bitmap?.recycle()}}.start()
+                        }.getOrNull();runOnUiThread{if(!done&&!isFinishing&&owner==CallContactStore.patient(this@CallIncomingActivity))portrait.setImageBitmap(bitmap) else bitmap?.recycle()}}
+                            displayCached();if(CallNetwork.peer(this@CallIncomingActivity)&&runCatching{CallNetwork.request(this@CallIncomingActivity,"status")}.isSuccess)displayCached()
+                        }.start()
                     }
                     if(intent.getBooleanExtra("accept",false)){intent.removeExtra("accept");answer()}
                 }
