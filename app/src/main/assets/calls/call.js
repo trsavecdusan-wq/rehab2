@@ -40,6 +40,7 @@ function holdRemoteOutput(){
 function releaseRemoteOutput(token){clearTimeout(remoteOutputTimer);remoteOutputTimer=setTimeout(()=>{
  if(token!==remotePlaybackToken||remoteSound)return;
  if(remoteOutputHeld)$('remote').muted=remoteOutputWasMuted;remoteOutputHeld=false;
+ diag('AAC_OUTPUT_RESTORED',{audio:!$('remote').muted,local:!!stream?.getAudioTracks?.().every(t=>t.enabled)});
 },SPEECH_OUTPUT_TAIL_MS);}
 function stopRemoteSpeech(){const token=remotePlaybackToken;clearTimeout(remoteLoadTimer);remoteSound?.pause();remoteSound=null;
  microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);}
@@ -81,12 +82,45 @@ async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestar
   try{const config=await api('ice');if(!stopped&&pc&&Array.isArray(config.iceServers))pc.setConfiguration?.(config);}catch(e){diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
   if(stopped)return;if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});
  }catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
+// Numerical properties of the already verified AAC asset, never microphone data.
+// Scan only after playback, in bounded batches; no waveform/text/hash is logged.
+// A sample peak is not a true-peak or perceptual distortion measurement.
+async function pcm16Levels(b,current=()=>true,pause=()=>new Promise(r=>setTimeout(r,0))){
+ if(!b||b.byteLength<44||b.byteLength>8*1024*1024)return null;
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength),tag=p=>String.fromCharCode(...b.subarray(p,p+4));
+ if(tag(0)!=='RIFF'||tag(8)!=='WAVE')return null;
+ const end=v.getUint32(4,true)+8;if(end>b.byteLength||end<44)return null;
+ let channels=0,rate=0,data=-1,bytes=0;
+ for(let p=12;p<end;){
+  if(p+8>end)return null;const length=v.getUint32(p+4,true),at=p+8,next=at+length+(length%2);
+  if(next>end)return null;
+  if(tag(p)==='fmt '){
+   if(channels||length<16||v.getUint16(at,true)!==1||v.getUint16(at+14,true)!==16)return null;
+   channels=v.getUint16(at+2,true);rate=v.getUint32(at+4,true);
+   if(![1,2].includes(channels)||rate<8000||rate>192000||v.getUint16(at+12,true)!==channels*2||v.getUint32(at+8,true)!==rate*channels*2)return null;
+  }else if(tag(p)==='data'){if(data>=0)return null;data=at;bytes=length;}
+  p=next;
+ }
+ if(!channels||data<0||!bytes||bytes%(channels*2))return null;
+ let peak=0,energy=0,clipped=0;const sums=new Array(channels).fill(0),count=bytes/2;
+ for(let start=0;start<count;start+=32768){
+  if(!current())return null;
+  for(let i=start;i<Math.min(count,start+32768);i++){const n=v.getInt16(data+i*2,true);peak=Math.max(peak,Math.abs(n));energy+=n*n;sums[i%channels]+=n;if(n===32767||n===-32768)clipped++;}
+  await pause();
+ }
+ if(!current())return null;
+ const ppm=x=>Math.round(x/32768*1000000);
+ return {sampleRate:rate,channels,samples:count,ms:Math.round(count/channels/rate*1000),peakPpm:ppm(peak),rmsPpm:ppm(Math.sqrt(energy/count)),dcPpm:ppm(Math.max(...sums.map(n=>Math.abs(n)/(count/channels)))),clippedSamples:clipped};
+}
 async function displayAsset(hash,b,kind,g=remoteGeneration){if(kind==='image'&&(cfg.showSymbols===false||g<=completedRemoteGeneration))return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {
     stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;holdRemoteOutput();
     if(!microphoneGate.hold('remote',token)){stopRemoteSpeech();clearRemoteSymbol();diag('REMOTE_AUDIO_FAILED');return;}
-    const restore=()=>{if(remoteSound===sound){remoteSound=null;completedRemoteGeneration=Math.max(completedRemoteGeneration,g);clearRemoteSymbol();microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);diag('REMOTE_AAC_FINISHED');}};
-    sound.onended=restore;sound.onerror=restore;try{await sound.play();diag('REMOTE_AAC_STARTED',{audio:!$('remote').muted,local:microphoneGate.isHeld()});}catch{restore();diag('REMOTE_AUDIO_FAILED');}
+    const restore=failed=>{if(remoteSound===sound){remoteSound=null;completedRemoteGeneration=Math.max(completedRemoteGeneration,g);clearRemoteSymbol();microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);
+      diag(failed?'REMOTE_AUDIO_FAILED':'REMOTE_AAC_FINISHED',failed?{code:sound.error?.code||0}:{});
+      if(!failed)pcm16Levels(b,()=>!stopped&&token===remotePlaybackToken).then(levels=>{if(levels)diag('REMOTE_AAC_PCM',levels);}).catch(()=>{});
+    }};
+    sound.onended=()=>restore(false);sound.onerror=()=>restore(true);try{await sound.play();if(remoteSound!==sound||stopped)return;diag('REMOTE_AAC_STARTED',{audio:!$('remote').muted,local:microphoneGate.isHeld(),volumePermille:Math.round(sound.volume*1000),ratePermille:Math.round(sound.playbackRate*1000)});}catch{restore(true);}
   }
 }
 async function digest(b){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');}

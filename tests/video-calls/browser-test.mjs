@@ -28,7 +28,7 @@ try{
         await page.evaluate(({n,value})=>reply(n,value,false),{n,value});
       }catch{await page.evaluate(n=>reply(n,null,true),n);}
     });
-    await page.addInitScript(()=>{window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;}};});
+    await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
     await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,microphone:true,camera:true,transcription});
   }
@@ -60,6 +60,10 @@ try{
   if(!await pages[1].evaluate(()=>document.getElementById('remote').muted&&!stream.getAudioTracks()[0].enabled&&stream.getVideoTracks()[0].enabled))throw Error('AAC output/microphone isolation failed');
   await pages[1].waitForFunction(()=>!remoteSound&&!document.getElementById('remote').muted&&stream.getAudioTracks()[0].enabled,null,{timeout:8000});
   if(await pages[1].locator('#aac').isVisible())throw Error('Finished AAC overlay remains visible');
+  await pages[1].waitForFunction(()=>window.testDiagnostics.some(d=>d.event==='REMOTE_AAC_PCM'),null,{timeout:5000});
+  const level=await pages[1].evaluate(()=>window.testDiagnostics.find(d=>d.event==='REMOTE_AAC_PCM').details);
+  if(level.sampleRate!==16000||level.samples!==32000||level.clippedSamples!==0||Math.abs(level.peakPpm-122070)>2)throw Error('Received PCM diagnostic measurement failed');
+  evidence.receivedPcmDiagnostics=true;
   evidence.aacOutputIsolationAndOverlayCleanup=true;
   // Lose the first handover notification: the periodic recovery must retry it.
   const callerPage=pages[caller==='patient'?0:1],calleePage=pages[caller==='patient'?1:0];

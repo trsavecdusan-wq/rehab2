@@ -93,3 +93,51 @@ test('a pending output tail cannot reopen a newer speech lease or a manually dis
  tick(250);assert.equal(run('track.enabled'),false);
  run('cfg.microphone=false;releaseNativeSpeech(2)');tick(250);assert.equal(run('track.enabled'),false);
 });
+
+function pcmFixture(samples,channels=1,junk=false){
+ const extra=junk?10:0,b=new Uint8Array(44+extra+samples.length*2),v=new DataView(b.buffer);
+ const tag=(p,s)=>{for(let i=0;i<s.length;i++)b[p+i]=s.charCodeAt(i);};
+ tag(0,'RIFF');v.setUint32(4,b.length-8,true);tag(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,16000,true);v.setUint32(28,32000*channels,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);
+ if(junk){tag(36,'JUNK');v.setUint32(40,1,true);b[44]=123;}
+ tag(36+extra,'data');v.setUint32(40+extra,samples.length*2,true);samples.forEach((n,i)=>v.setInt16(44+extra+2*i,n,true));return b;
+}
+test('received PCM diagnostics measure exact samples without changing the source or exposing content',async()=>{
+ const f=fixture(),b=pcmFixture([-16384,16384,-16384,16384],1,true),before=b.slice();f.c.pcm=b;
+ const levels=JSON.parse(JSON.stringify(await f.run('pcm16Levels(pcm,()=>true,async()=>{})')));
+ assert.deepEqual(levels,{sampleRate:16000,channels:1,samples:4,ms:0,peakPpm:500000,rmsPpm:500000,dcPpm:0,clippedSamples:0});assert.deepEqual(b,before);
+ assert(!('bytes' in levels));assert(!('hash' in levels));assert(!('text' in levels));
+});
+test('PCM diagnostics retain per-channel DC and distinguish full scale from normal peaks',async()=>{
+ const f=fixture();f.c.pcm=pcmFixture([32767,-32768,32767,-32768],2);
+ const levels=await f.run('pcm16Levels(pcm,()=>true,async()=>{})');
+ assert.equal(levels.clippedSamples,4);assert.equal(levels.peakPpm,1000000);assert.equal(levels.dcPpm,1000000);assert.equal(levels.channels,2);
+});
+test('PCM diagnostics reject malformed chunks, unsupported encoding and oversized assets',async()=>{
+ const f=fixture(),valid=pcmFixture([1,2]);
+ const truncated=valid.slice(0,-1),format=valid.slice(),align=valid.slice(),hugeChunk=valid.slice(),trailer=valid.slice();
+ new DataView(format.buffer).setUint16(20,3,true);new DataView(align.buffer).setUint16(32,4,true);new DataView(hugeChunk.buffer).setUint32(40,0xffffffff,true);new DataView(trailer.buffer).setUint32(4,37,true);
+ for(const b of [truncated,format,align,hugeChunk,trailer,new Uint8Array(8*1024*1024+1)]){f.c.pcm=b;assert.equal(await f.run('pcm16Levels(pcm,()=>true,async()=>{})'),null);}
+});
+test('PCM diagnostics yield bounded work and abandon stale playback analysis',async()=>{
+ const f=fixture();f.c.pcm=pcmFixture(new Array(70000).fill(100));
+ const result=await f.run('analysisCurrent=true;analysisBatches=0;pcm16Levels(pcm,()=>analysisCurrent,async()=>{analysisBatches++;analysisCurrent=false})');
+ assert.equal(result,null);assert.equal(f.run('analysisBatches'),1);
+});
+function audioFixture(){
+ const f=fixture();f.c.Blob=Blob;f.c.URL.createObjectURL=()=> 'blob:synthetic';
+ f.c.Audio=class{volume=1;playbackRate=1;error={code:3};async play(){}pause(){}};
+ f.run('track={enabled:true};stream={getAudioTracks:()=>[track]};');return f;
+}
+test('decoder error restores audio and clears the icon without reporting successful completion',async()=>{
+ const f=audioFixture();f.c.pcm=pcmFixture([1,2]);await f.run("displayAsset('synthetic',pcm,'audio',1)");
+ f.run('remoteSound.onerror()');assert.equal(f.nodes.aac.style.display,'none');assert.equal(f.nodes.remote.muted,true);f.tick(250);
+ assert.equal(f.run('track.enabled'),true);assert.equal(f.nodes.remote.muted,false);
+ assert.equal(f.events.filter(([e])=>e==='REMOTE_AUDIO_FAILED').length,1);assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_FINISHED').length,0);
+ assert(f.events.some(([e,d])=>e==='AAC_OUTPUT_RESTORED'&&d.audio&&d.local));
+});
+test('a late successful play promise after cancellation cannot log a new active utterance',async()=>{
+ const f=audioFixture();f.c.Audio=class{play(){return new Promise(r=>f.c.finishPlay=r);}pause(){}};f.c.pcm=pcmFixture([1,2]);
+ const work=f.run("displayAsset('synthetic',pcm,'audio',1)");f.run('stopRemoteSpeech();finishPlay()');await work;
+ assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,0);
+});

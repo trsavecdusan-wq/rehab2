@@ -65,6 +65,19 @@ Ponovitev okoli 20.05 je na telefonu v ozadju dejansko prikazala SPREJMI. Spreje
 | Radio pred/med/po klicu | Nepreizkušeno v B. Obstoječa logika ustavi radio med klicem; radijskega drsnika nismo spreminjali. |
 | Končno poročilo dejanskega klica v e-pošti | VERIFIED: tablična diagnostika po skrbniškem odklepu potrjuje »Poročilo je varno v čakalni vrsti e-pošte.« Dostava prejemniku še ni potrjena. |
 
+### Ponovitev cdd47c82 ob 20.40
+
+**FAILED_TEST: rahlo hreščanje ostaja**, kot ga je opisal uporabnik. Uporabnik še ni primerjal iste besede na tablici zunaj klica. Odsotnosti odmeva in izginotja ikone ni posebej potrdil. Klic je končal sam zaradi odklopljenega USB; to ni napaka povezave, USB pa za sam klic ni potreben.
+
+Telefonska diagnostika po ponovnem priklopu potrjuje:
+
+- Eno `REMOTE_AAC_STARTED` ob 20.40.44,234 z `audio=false` (utišan zvok oddaljenega video elementa) in `local=true` (aktivna zapora mikrofona); `REMOTE_AAC_FINISHED` ob 20.40.45,505. Medij se sprosti šele ob 20.40.50,874 po uporabnikovi prekinitvi.
+- Lokalni mediji 765 ms, povezava 4299 ms, prva oddaljena sličica 4724 ms od zagona WebView; n=1, mediana in p95 sta posamezna vzorca. To niso akustične meritve.
+- Neposredni Wi-Fi host/host. Ob 20.40.45 je oddaljeni video napredoval na 522 sličic; audio RTP šteje 27 izgubljenih paketov, jitter 10 ms in 51664 nadomeščenih vzorcev od 1712640. AAC se predvaja iz zgoščeno preverjene datoteke prek podatkovnega kanala, zato RTP izgub ne pripisujemo samodejno hreščanju datoteke.
+- Ni ponovnega povezovanja ali zabeležene HTTP 413 v tem klicu. To samo po sebi ne dokazuje uspešnega prepisa, saj ni potrjenega dogodka dejanskega prepoznanega odseka.
+
+Za določitev naslednjega popravka dodana diagnostika preverjenega PCM po predvajanju: frekvenca, kanali, število vzorcev, trajanje, vzorčni vrh/RMS/absolutni odmik po kanalu in število vzorcev na polni skali. Analiza odstopi izvajanje vsakih 32768 vzorcev in zavrže rezultat preklicanega predvajanja. Ne analizira mikrofona, ne zapisuje vsebine, identitete datoteke ali pogovora in ne spreminja zvoka. Vzorčni vrh ni true-peak ali dokaz zaznane kakovosti. Dekoderska napaka se zdaj beleži kot napaka, ne kot uspešno zaključen govor; zapis obnove potrdi stanje poti. **142/142 lokalnih testov uspešnih**, med njimi meritve PCM, stereo odmik, poškodovane/prevelike datoteke, preklic analize, napaka predvajanja in zastarela obljuba začetka. Podpisana gradnja in fizični vzorci nove diagnostike še sledijo.
+
 ## Meritve odzivnosti
 
 Pri n=1 sta mediana in najbližji rang p95 enaka vzorcu; tak vzorec **ne opisuje zanesljivosti ali mejne latence**. `tests/package-b/diagnostic-metrics.py` povzema samo dovoljena tehnična polja izvoza, brez prepisov, imen ali ključev.
@@ -102,7 +115,7 @@ Samodejni varnostni pregled je zavrnil predlagan neposreden pregled nedavnih por
 - Nameščena koda `cdd47c82e85b1148f53b21227ef4bb91a6a69dec`, [gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48625621529), artefakt `rehab2-main-release-apk`. Oba testna APK nadgrajena ob 20.31–20.33 z `install -r`; glavna aktivnost se zažene.
 - APK SHA-256 `2ba809b725cba818912ba58f298bc8b626799e16074e2721f0fc29107903192e`, 186155859 bajtov.
 - Certifikat SHA-256 `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`, enak 874 in že nameščeni prvi gradnji 876.
-- Dodatni zvočni popravek `cdd47c82` je programsko preverjen; novo fizično poslušanje še ni potrjeno. Testni APK ni produkcijski tag in ni ponujen stabilnemu OTA.
+- Dodatni zvočni popravek `cdd47c82` je programsko preverjen; fizično poslušanje okoli 20.40 je še vedno FAILED_TEST zaradi rahlega hreščanja. Testni APK ni produkcijski tag in ni ponujen stabilnemu OTA.
 
 ## Kratki naslednji praktični koraki
 
