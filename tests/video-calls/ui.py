@@ -61,6 +61,13 @@ try:
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
  assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade '+baseline_version+' -> candidate preserves synthetic UUID, private file and contact choices')
+ tap(save('video-menu-entry'),'com.rehab2:id/btnVideoCalls')
+ tap(save('video-menu-contacts'),'CI CONTACT')
+ t=save('video-menu-selected');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None
+ tap(t,'PREKLIČI / СКАСУВАТИ');tap(save('video-menu-cancelled'),'NAZAJ / НАЗАД')
+ assert node(save('video-menu-home'),'com.rehab2:id/txtStatusSpeed') is not None
+ assert shell('cat '+pref).find('CI Contact')>=0 and shell(f'cat {root}/active.properties')==active
+ checks.append('Existing bottom VIDEO opens permitted contacts, call/cancel selection and returns home without moving grid or modifying profile')
  images=adb('shell','am','instrument','-w','-e','imageTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images

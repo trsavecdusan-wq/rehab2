@@ -1041,6 +1041,14 @@ class MainActivity : AppCompatActivity() {
             showAdminPinDialog()
             true
         }
+        findViewById<View>(R.id.btnVideoCalls).setOnClickListener {
+            if (callMedia != null) {
+                Toast.makeText(this, "Najprej končajte trenutni klic. / Спочатку завершіть поточний дзвінок.", Toast.LENGTH_SHORT).show()
+            } else {
+                aacAudioPlayer.interruptCurrentSpeechForNewInput()
+                startActivity(Intent(this, CallContactsActivity::class.java))
+            }
+        }
         powerOverlay.setOnLongClickListener {
             showAdminPinDialog {
                 activatePowerBypass()
