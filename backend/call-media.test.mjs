@@ -31,8 +31,8 @@ test('native and received speech have independent leases and do not touch video'
 });
 
 test('late microphone acquisition inherits an existing lease; shutdown never re-enables it',()=>{
- const {run}=fixture();run("prepareNativeSpeech(1);track={enabled:true};stream={getAudioTracks:()=>[track]};microphoneGate.refresh()");
- assert.equal(run('track.enabled'),false);run('stopped=true;releaseNativeSpeech(1)');assert.equal(run('track.enabled'),false);
+ const {run,tick}=fixture();run("prepareNativeSpeech(1);track={enabled:true};stream={getAudioTracks:()=>[track]};microphoneGate.refresh()");
+ assert.equal(run('track.enabled'),false);run('stopped=true;releaseNativeSpeech(1)');tick(250);assert.equal(run('track.enabled'),false);
 });
 
 test('failed capture mute is not acknowledged as ready for native playback',()=>{

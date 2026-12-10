@@ -111,3 +111,26 @@ test('HTTP call route registers push tokens and still rejects unauthorized peers
   assert.equal(record.contacts.profile_test.patientPush,'synthetic-push-token-123456');
  }finally{await new Promise(r=>server.close(r));}
 });
+
+test('bounded PCM survives Android slash escaping at the actual HTTP boundary; oversized requests still fail',async()=>{
+ const {pcmWav}=await import('./call-transcript.mjs');
+ const count=16000*7,wav=Buffer.alloc(44+count*2);
+ wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+ wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(count*2,40);
+ // Quiet signed PCM followed by audible synthetic signal: no real conversation.
+ for(let i=0;i<count;i++)wav.writeInt16LE(i<80000?-1:Math.round(Math.sin(i*2*Math.PI*227/16000)*1600),44+2*i);
+ const body=JSON.stringify({id:'a'.repeat(48),audio:wav.toString('base64')}).replaceAll('/','\\/');
+ assert(body.length>350500&&body.length<700500);assert.deepEqual(pcmWav(JSON.parse(body).audio),wav);
+ let dispatched=0;
+ const server=createBackend({deviceHashes:[hash(token)],apiKey:'TEST',calls:async(action,b,key,device)=>{
+   assert.equal(action,'transcribe');assert(device);assert.equal(key,token);assert.deepEqual(pcmWav(b.audio),wav);dispatched++;return {processed:true};
+ }});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const send=(path,b)=>fetch(base+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:b});
+ try{
+   assert.equal((await send('/v1/calls/transcribe',body)).status,200);
+   assert.equal((await send('/v1/calls/transcribe',JSON.stringify({audio:'a'.repeat(700501)}))).status,413);
+   assert.equal((await send('/v1/calls/signal',body)).status,413);
+   assert.equal(dispatched,1);
+ }finally{await new Promise(r=>server.close(r));}
+});
