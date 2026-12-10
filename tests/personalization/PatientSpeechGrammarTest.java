@@ -14,6 +14,8 @@ public class PatientSpeechGrammarTest {
         equal(PatientSpeechGrammar.resolve("Rada bi govorila z Julijo.", "sl", true), "Rad bi govoril z Julijo.");
         equal(PatientSpeechGrammar.resolve("Prebolela sem možgansko kap.", "sl", true), "Prebolel sem možgansko kap.");
         equal(PatientSpeechGrammar.resolve("SAMA BOM IZBRALA", "sl", true), "SAM BOM IZBRAL");
+        equal(PatientSpeechGrammar.resolve("Sama bom.", "sl", true), "Sam bom.");
+        equal(PatientSpeechGrammar.resolve("Sama bom.", "sl", false), "Sama bom.");
         equal(PatientSpeechGrammar.resolve("UTRUJENA SEM", "sl", true), "UTRUJEN SEM");
         equal(PatientSpeechGrammar.resolve("Kaj bi jedla?", "sl", true), "Kaj bi jedel?");
         equal(PatientSpeechGrammar.resolve("Kaj bi jedla?", "sl", false), "Kaj bi jedla?");

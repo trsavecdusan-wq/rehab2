@@ -88,7 +88,7 @@ object LiveTestSession {
                 isClickable = false
                 // Reserve layout space instead of covering flags or communication tiles.
                 val host = content.getChildAt(0) as? android.widget.LinearLayout
-                if (host != null) host.addView(this, 1.coerceAtMost(host.childCount), android.widget.LinearLayout.LayoutParams(-1, -2))
+                if (host != null) host.addView(this, 2.coerceAtMost(host.childCount), android.widget.LinearLayout.LayoutParams(-1, -2))
             }
         val state = LiveCapture.indicator()
         badge.text = "SPREMLJANJE VKLOPLJENO"

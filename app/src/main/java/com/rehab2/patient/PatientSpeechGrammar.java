@@ -20,6 +20,7 @@ public final class PatientSpeechGrammar {
                 {"rada bi šla", "rad bi šel"}, {"rada te imam", "rad te imam"},
                 {"rada imam", "rad imam"}, {"rada bi", "rad bi"},
                 {"sama bom izbrala", "sam bom izbral"}, {"sama izbrala", "sam izbral"},
+                {"sama bom", "sam bom"},
                 {"utrujena sem", "utrujen sem"}, {"lačna sem", "lačen sem"},
                 {"žejna sem", "žejen sem"}, {"zaspana sem", "zaspan sem"},
                 {"vesela sem", "vesel sem"}, {"žalostna sem", "žalosten sem"},

@@ -5,10 +5,13 @@ import com.rehab2.aac.AacStoragePaths
 import org.json.JSONObject
 
 object PatientProfileStore {
+    @Volatile private var cached: Pair<String, PatientProfile>? = null
     fun load(context: Context): PatientProfile {
-        com.rehab2.aac.AacPatientImages.store(context)
+        val owner = com.rehab2.aac.AacPatientImages.store(context).currentPatientId()
         val file = AacStoragePaths.getPatientProfileFile(context) ?: return PatientProfile()
         if (!file.isFile && !java.io.File(file.path + ".bak").isFile) return PatientProfile()
+        val identity = "$owner:${file.path}:${file.lastModified()}:${file.length()}"
+        if (!java.io.File(file.path + ".bak").exists()) cached?.takeIf { it.first == identity }?.let { return it.second }
 
         return try {
             val json = JSONObject(android.util.AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
@@ -27,13 +30,14 @@ object PatientProfileStore {
                 displayLanguage = json.optString("displayLanguage").trim(),
                 speechLanguage = json.optString("speechLanguage").trim(),
                 learningLanguage = json.optString("learningLanguage").trim()
-            )
+            ).also { cached = identity to it }
         } catch (_: Exception) {
             PatientProfile()
         }
     }
 
     fun save(context: Context, profile: PatientProfile): Boolean {
+        cached = null
         val file = AacStoragePaths.getPatientProfileFile(context) ?: return false
         val parent = file.parentFile ?: return false
         if (!parent.exists() && !parent.mkdirs()) return false

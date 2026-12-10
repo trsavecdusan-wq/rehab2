@@ -132,7 +132,9 @@ class AacSpeechCache(private val context: Context) {
             return null
         }
 
-        val audioDir = AacLocalStorage.getAudioSlDir(context) ?: return null
+        if (!currentOwner()) return null
+        val audioDir = if (legacyOwner) AacLocalStorage.getAudioSlDir(context) ?: return null
+            else File(context.filesDir, "NovaRehab2/aac/patients/$owner/audio/sl")
         return File(audioDir, "$normalizedItemId.$extension")
     }
 
