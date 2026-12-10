@@ -92,7 +92,7 @@ def clinical_ui(active):
    tap(t,'List view');t=seek('REHAB-terapija.rhb')
   parents={child:parent for parent in t.iter() for child in parent}
   row=node(t,'REHAB-terapija.rhb')
-  while row is not None and not row.get('resource-id','').endswith(':id/item_root'):
+  while row is not None and not parents.get(row,ET.Element('missing')).get('resource-id','').endswith(':id/dir_list'):
    row=parents.get(row)
   assert row is not None,'Missing DocumentsUI file row'
   x1,y1,x2,y2=map(int,re.findall(r'\d+',row.get('bounds')))
