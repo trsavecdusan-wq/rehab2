@@ -2,14 +2,17 @@
 
 ## Aktivni paket C + D – EXTRA HIGH
 
-- **IN_PROGRESS** na `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`. Lokalno drevo in oddaljeni B sta bila pred razvejitvijo čista/usklajena.
-- Paket B je **razvojno predan z odprtimi preverjanji**. To ni oznaka popolnoma preverjene izdaje. Produkcijska objava ostaja blokirana.
-- Kakovost zvoka in neizvedena fizična matrika sta odloženi v H. Nepotrjeni faktor 0,7 / −3 dB se ne vgradi; radio, govor, skupni drsnik in podpisovanje se ne spreminjajo.
-- Nameščena različica ostaja **1.2.876 / 11064** na SM-T575 in VOG-L29; obe napravi sta dosegljivi prek ADB.
-- Trenutni sklop: ogledalo, lastništvo kamere, zasebne fotografije, moduli; lokalna šifrirana terapevtska evidenca ter neobjavljeni temelji več naprav/vsebine/E/F.
-- **VERIFIED**: lokalno prevajanje, 2003 kontrol kamere/časovnikov, 14 šifriranja, 16 vsebine/aktivnosti, 306 slik/migracij/profilov ter 3 nove strežniške simulacije. Android Keystore, nov UI in fizična nadgradnja še čakajo preverjanje.
-- Kandidat **1.2.878 / 11066**, še ni nameščen. Stare fotografije/profil in govor ostajajo na obstoječih mestih; nova evidenca je dodana brez destruktivne migracije. Celovita šifrirana migracija in sinhronizacija sta odprti.
-- [Obseg, preverjanja in odprte naloge C + D](docs/DEVELOPMENT_PACKAGE_CD_REVIEW.md).
+- **IN_PROGRESS**: zaključena je preverljiva lokalna osnova C/D, celotna večnapravna arhitektura še ni dokončana. Veja `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`.
+- **VERIFIED**: testna **1.2.878 / 11066**, koda APK `2451b1d9dbe50d2806ea7505fbca451fbaa39e5e`, nameščena na SM-T575 (Android 13) in VOG-L29 (Android 10), isti podpis. 1052 + 1013 dostopnih zunanjih datotek po nadgradnji nespremenjenih.
+- **VERIFIED**: fizičnih 100 odprtij/zapiranj ogledala + 100 menjav kamere, 30-sekundni samodejni povratek, zasebna fotografija, dohodni klic med ogledalom, povezanost obeh naprav, ena kamera na napravo, povratek v ogledalo in izhod. To ni novo poslušanje zvoka.
+- **VERIFIED**: Android Keystore/SQLite na obeh fizičnih napravah v ločenem testnem UID; 146 strežniških testov, 309 preverjanj profilov/slik/migracij, 2003 kontrol kamere/časovnikov, 14 šifriranja, 16 vsebine/aktivnosti.
+- [Podpisana gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48653407951) uspešna. Nadgradnja, UUID, osnovna kamera in prava baza na emulatorju preverjeni. Razširjeni terapevtski UI/SAF test istega APK je v izvajanju po popravkih testne skripte (velike črke, različica sistemskega izbirnika).
+- **WAITING_FOR_USER_ACTION**: vizualna potrditev ostrine, orientacije in zrcaljenja v osvetljenem prostoru. Uporabnik potrjuje, da je tablica trenutno v temi oziroma je kamera zakrita. Tehnično odpiranje kamere ni potrditev kakovosti slike.
+- Lokalno: ogledalo, moduli, zasebna galerija, zaščitena terapevtska evidenca, pregled PDF/CSV in šifrirana kopija terapevtskih zapisov. Nedokončane igre/učenje ostajajo skriti.
+- Odprto: popolna šifrirana migracija starih podatkov in prenosna kopija celotnega pacienta; trajni adapter in integracija več naprav/vlog/sinhronizacije; aktivacija/vračanje vsebinskih paketov; fizična SD/izpad/obnovitev. Ti temelji niso omogočeni na produkcijskem strežniku.
+- Paket B je **razvojno predan z odprtimi preverjanji**. Zvok in preostala fizična matrika ostaneta za H. Faktor 0,7 / −3 dB ni vgrajen; govor, radio, skupni drsnik, podpis, OTA in rollback niso spremenjeni. Produkcijska objava ostaja **BLOCKED**.
+- Naslednji razvojni paket: **E – EXTRA HIGH**, na potrjenih lokalnih vmesnikih; odprta integracija D ostaja obvezna in ne dobi oznake READY_FOR_NEXT_PACKAGE zgolj zaradi napredovanja.
+- [Podrobno poročilo in omejitve C + D](docs/DEVELOPMENT_PACKAGE_CD_REVIEW.md). Posodobljeno 2026-12-10, Europe/Ljubljana.
 
 ## Predaja paketa B – odprta preverjanja za H
 
