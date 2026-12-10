@@ -14,6 +14,7 @@ def hierarchy():
  raw=adb('shell','cat',remote)
  return ET.fromstring(raw),raw
 def save(name):
+ print('UI checkpoint:',name,flush=True)
  for _ in range(3):
   try:tree,raw=hierarchy();break
   except ET.ParseError:time.sleep(2)
@@ -38,11 +39,19 @@ def speech_tap(tree,label,expected_calls):
  log=log.split(marker,1)[1]
  (out/f'speech-request-{speech_checks}.txt').write_text(log)
  assert log.count('speakText called text=')==expected_calls,(label,expected_calls,log)
+def scroll_page(tree,down=True):
+ candidates=[n for n in tree.iter('node') if n.get('scrollable')=='true' and n.get('visible')!='false']
+ assert candidates,'No visible scroll container'
+ n=max(candidates,key=lambda n:len(list(n.iter())))
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+ x=(x1+x2)//2;top=y1+(y2-y1)//4;bottom=y1+3*(y2-y1)//4
+ shell(f'input swipe {x} {bottom if down else top} {x} {top if down else bottom} 350')
+
 def seek(label):
  for i in range(18):
   t=save('scroll-current')
   if node(t,label) is not None:return t
-  shell('input swipe 2200 1250 2200 550 350');time.sleep(.4)
+  scroll_page(t);time.sleep(.4)
  raise AssertionError('Cannot scroll to '+label)
 def enter(text):adb('shell','input','text',text)
 def hide_keyboard():

@@ -67,7 +67,7 @@ try:
  assert shell('cat '+pref)==contacts_before
  assert shell(f'cat {root}/active.properties')==owner_before
  # The simplified contact card reaches the real settings, retaining the existing admin gate.
- for _ in range(4): shell('input swipe 2200 550 2200 1250 250')
+ for _ in range(4): scroll_page(hierarchy()[0],False)
  tap(seek('com.rehab2:id/btnSettingsHubVideoMessages'),'com.rehab2:id/btnSettingsHubVideoMessages')
  assert node(save('contact-card-pin'),'android:id/button1') is not None;pin('0416')
  assert node(save('contact-card-destination'),'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
@@ -111,5 +111,6 @@ try:
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
 finally:
+ (out/'completed-checks.json').write_text(json.dumps(checks,indent=2))
  (out/'logcat.txt').write_text(adb('logcat','-d',check=False))
 
