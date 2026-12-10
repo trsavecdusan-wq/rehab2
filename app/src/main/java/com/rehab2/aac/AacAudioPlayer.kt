@@ -24,6 +24,8 @@ class AacAudioPlayer(
     private val audioDebug: (String) -> Unit = {}
 ) : TextToSpeech.OnInitListener {
     interface SpeechListener {
+        fun beforeAudioPlayback(ready: (Boolean) -> Unit) { ready(true) }
+        fun handlesCommunicationAudio(): Boolean = false
         fun onAudioFileReady(file:File) {}
         fun onAudioStopped() {}
         fun onSpeechStarted()
@@ -444,9 +446,35 @@ class AacAudioPlayer(
             }
             player.setOnPreparedListener { prepared ->
                 if (mediaPlayer !== prepared || serial != speechRequestSerial || released) return@setOnPreparedListener
-                try {
+                val decided = AtomicBoolean(false)
+                val allowedToStart: (Boolean) -> Unit = { allowed ->
+                    if (decided.compareAndSet(false, true)) {
+                        val deliver = Runnable {
+                            if (mediaPlayer === prepared && serial == speechRequestSerial && !released) {
+                                if (allowed) startPreparedSpeech(prepared, audioFile, serial)
+                                else { releaseMediaPlayer(); notifySpeechError() }
+                            }
+                        }
+                        if (Looper.myLooper() == Looper.getMainLooper()) deliver.run() else mainHandler.post(deliver)
+                    }
+                }
+                try { speechListener?.beforeAudioPlayback(allowedToStart) ?: allowedToStart(true) }
+                catch (_: Exception) { allowedToStart(false) }
+            }
+            player.prepareAsync()
+            true
+        } catch (error: Exception) {
+            traceAudio("audio file play error=${error.javaClass.simpleName}")
+            releaseMediaPlayer()
+            false
+        }
+    }
+
+    private fun startPreparedSpeech(prepared: MediaPlayer, audioFile: File, serial: Int) {
+        try {
                     applySpeechLoudness(prepared)
-                    requestMusicAudioFocus()
+                    // The call owns communication focus; transient media focus must not duck it.
+                    if (speechListener?.handlesCommunicationAudio() != true) requestMusicAudioFocus()
                     RadioDuckingCoordinator.duckForSpeech(context, this)
                     com.rehab2.aac.LiveTestSession.record("speech_will_start")
                     speechListener?.onAudioFileReady(audioFile)
@@ -465,14 +493,6 @@ class AacAudioPlayer(
                     releaseMediaPlayer()
                     notifySpeechError()
                 }
-            }
-            player.prepareAsync()
-            true
-        } catch (error: Exception) {
-            traceAudio("audio file play error=${error.javaClass.simpleName}")
-            releaseMediaPlayer()
-            false
-        }
     }
 
     private fun configureTtsLanguage(languageCode: String): Boolean {
@@ -563,7 +583,7 @@ class AacAudioPlayer(
                 Toast.makeText(context, "TTS speak ERROR", Toast.LENGTH_SHORT).show()
             }
             else -> {
-                Log.e(TAG, "TTS speak unavailable: $text")
+            Log.e(TAG, "TTS speak unavailable")
                 traceAudio("TTS speak unavailable result=$result")
                 notifySpeechError()
                 Toast.makeText(context, "TTS speak ERROR", Toast.LENGTH_SHORT).show()

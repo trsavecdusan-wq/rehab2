@@ -1,4 +1,5 @@
-import {randomBytes,createHash,createHmac} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
+import {callIce} from './call-ice.mjs';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
 import {pcmWav,createCallTranscriber,createCallReviewer} from './call-transcript.mjs';
@@ -108,11 +109,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
     if(action==='ice'){
-      // Public Open Relay shared-auth service, explicitly documented for free use.
-      // Operators can replace URLs/secret server-side without an APK update.
-      const username=process.env.CALL_TURN_USERNAME||String(Math.floor(now()/1000)+3600);
-      const credential=process.env.CALL_TURN_PASSWORD||createHmac('sha1',process.env.CALL_TURN_SECRET||'openrelayprojectsecret').update(username).digest('base64');
-      return {iceServers:[{urls:(process.env.CALL_TURN_URLS||'turn:staticauth.openrelay.metered.ca:443?transport=tcp,turn:staticauth.openrelay.metered.ca:80?transport=udp').split(','),username,credential}],iceTransportPolicy:'relay'};
+      return callIce({now});
     }
     const allowed=call=>call.caller==='patient'?c.outgoing:c.incoming;
     if(action==='start'){
@@ -142,6 +139,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       if(h){h.endedAt=now();h.outcome=v.state==='accepted'?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
       if(finished.size>=100)finished.delete(finished.keys().next().value);finished.set(b.id,{owner,contact,caller:v.caller,rows:v.capture?.patient&&v.capture?.peer?v.capture.rows.slice():[],call:{startedAt:h?.startedAt||0,acceptedAt:h?.acceptedAt||0,endedAt:now(),transcription:!!(v.capture?.patient&&v.capture?.peer)},peerHash:c.peerHash,expires:now()+300000});drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now(),contact)).catch(()=>{});return {state:'idle'};}
     if(action==='accept'){
+      if(v.state==='accepted'&&v.caller!==role)return {accepted:true};
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');
       const h=(r.history||[]).find(h=>h.id===b.id);if(h){h.outcome='accepted';h.acceptedAt=now();await save(owner,r);}
       v.state='accepted';v.expires=now()+7200000;return {accepted:true};

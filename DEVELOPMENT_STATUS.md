@@ -1,5 +1,20 @@
 # Razvojno stanje REHAB
 
+## Aktivni paket B – EXTRA HIGH
+
+- **IN_PROGRESS**, veja `codex/development-package-b`, osnova `36dbd985ed87655d11f7ce1fae3e52a4eb89ea67` iz paketa A. Delovno drevo je bilo čisto; oddaljeni A je bil preverjen pred razvejitvijo.
+- Kandidat **1.2.876 / 11064**; še ni objavljen ali nameščen. Napravi trenutno uporabljata preverjeno 874.
+- P0: domače predvajanje zdaj čaka na potrditev utišanih zvočnih skladb iz WebView. Generacijska zapora zavrne stare/ponovljene potrditve; ločeni zapori domačega in prejetega govora preprečujeta napačno obnovitev mikrofona. Video se ne utiša. Časovna omejitev zapore prepreči predvajanje brez potrditve.
+- Android: klicna seja upravlja komunikacijski način in zvočnik, ohrani zunanje slušalke ter obnovi prejšnjo pot. Glasnosti tokov in ročnega izklopa mikrofona ne spreminja. AAC med klicem ne zahteva dodatnega medijskega fokusa, ki bi lahko stišal WebRTC.
+- **VERIFIED**: 3013 determinističnih preverjanj potrjevanja začetka govora in 124 testov strežnika/medijske politike; podedovani testi A uspešni. Lokalni `compileDebugKotlin` uspešen. To ni dokaz odprave slišnega odmeva.
+- P0: prenos AAC uporablja zaporedno obdelavo datotek in takojšen preklic; stare slike/zvočne datoteke po novi izbiri ne smejo več začeti predvajanja. Lokalni predogled se pripravi že med čakanjem na sprejem. Stari ICE kandidati se preverjajo po generaciji in ufrag. Sprejem istega klica je idempotenten.
+- TURN: javni rezervni strežnik je odstranjen iz nove strežniške kode. Privzeta politika `all` dopušča neposredno povezavo; zasebni TURN ostane na voljo, če je nastavljen. Izrecni `relay` ostane podprt in brez poverilnic vrne jasno napako. Produkcijska konfiguracija še ni spremenjena.
+- **IN_PROGRESS**: Android gradnja, povezljivost/TURN, signalizacija, trajna poročila, transport slik, merjenje in fizična matrika.
+- Napravi sta dosegljivi prek ADB; produkcijska konfiguracija in stabilna izdaja nista spremenjeni. Končnega fizičnega rezultata še ni.
+- Posodobljeno 2026-12-10, Europe/Ljubljana.
+
+## Arhiv – zaključek paketa A
+
 - Paket: **A** – odzivnost, profil, zasebnost, diagnostika in lokalni testi.
 - Status: **READY_FOR_NEXT_PACKAGE** – programski obseg paketa A zaključen; spodaj so posebej navedena praktična preverjanja in odprte napake.
 - Veja: `codex/development-package-a`.

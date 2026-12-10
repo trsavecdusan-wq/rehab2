@@ -4,16 +4,38 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const code=readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8');
 function fixture(){
- const events=[],nodes=Object.fromEntries(['end','local','remote','status','capture','captureStatus'].map(id=>[id,{textContent:'',srcObject:null,play:async()=>{},style:{}}]));
- const c=vm.createContext({document:{getElementById:id=>nodes[id],documentElement:{}},NativeCall:{diagnostic:(n,s)=>events.push([n,JSON.parse(s)]),ended(){}},Map,Promise,Date,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},URL:{revokeObjectURL(){}},navigator:{mediaDevices:{}},MediaStream:class{getTracks(){return []}addTrack(){}},events});
+ const events=[],nodes=Object.fromEntries(['end','local','remote','status','capture','captureStatus','aac','label','symbol'].map(id=>[id,{textContent:'',srcObject:null,play:async()=>{},style:{}}]));
+ const c=vm.createContext({document:{getElementById:id=>nodes[id],documentElement:{}},NativeCall:{diagnostic:(n,s)=>events.push([n,JSON.parse(s)]),speechGateReady:(token,allowed)=>events.push(['ACK',{token,allowed}]),ended(){}},Map,Promise,Date,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},URL:{revokeObjectURL(){}},navigator:{mediaDevices:{}},MediaStream:class{getTracks(){return []}addTrack(){}},events});
  vm.runInContext(code,c);vm.runInContext("cfg={id:'call',role:'peer',caller:'patient',microphone:true,camera:true,transcription:false};setupAt=Date.now();",c);
  return {c,events,nodes,run:s=>vm.runInContext(s,c)};
 }
 test('AAC microphone gate restores capture after interruption without enabling a disabled microphone',()=>{
- const {run,events}=fixture();run("track={enabled:true};stream={getAudioTracks:()=>[track]};localSpeech(true)");
- assert.equal(run('track.enabled'),false);run('localSpeech(false)');assert.equal(run('track.enabled'),true);
- run('cfg.microphone=false;localSpeech(true);localSpeech(false)');assert.equal(run('track.enabled'),false);
- assert(events.filter(([e])=>e==='AAC_MIC_GATE').length===4);
+ const {run,events}=fixture();run("track={enabled:true};stream={getAudioTracks:()=>[track]};prepareNativeSpeech(1)");
+ assert.equal(run('track.enabled'),false);run('releaseNativeSpeech(1)');assert.equal(run('track.enabled'),true);
+ run('cfg.microphone=false;prepareNativeSpeech(2);releaseNativeSpeech(2)');assert.equal(run('track.enabled'),false);
+ assert.deepEqual(events.filter(([e])=>e==='ACK').map(([,d])=>d.allowed),[true,true]);
+});
+
+test('stale release and stale prepare cannot reopen or close a newer microphone lease',()=>{
+ const {run,events}=fixture();run("track={enabled:true};stream={getAudioTracks:()=>[track]};prepareNativeSpeech(1);prepareNativeSpeech(2);releaseNativeSpeech(1)");
+ assert.equal(run('track.enabled'),false);run('releaseNativeSpeech(2);prepareNativeSpeech(1);prepareNativeSpeech(2)');
+ assert.equal(run('track.enabled'),true);assert.equal(events.at(-1)[1].allowed,false);
+});
+
+test('native and received speech have independent leases and do not touch video',()=>{
+ const {run}=fixture();run("track={enabled:true};video={enabled:true};stream={getAudioTracks:()=>[track],getVideoTracks:()=>[video]};prepareNativeSpeech(1);microphoneGate.hold('remote',1);releaseNativeSpeech(1)");
+ assert.equal(run('track.enabled'),false);assert.equal(run('video.enabled'),true);
+ run("microphoneGate.release('remote',1)");assert.equal(run('track.enabled'),true);
+});
+
+test('late microphone acquisition inherits an existing lease; shutdown never re-enables it',()=>{
+ const {run}=fixture();run("prepareNativeSpeech(1);track={enabled:true};stream={getAudioTracks:()=>[track]};microphoneGate.refresh()");
+ assert.equal(run('track.enabled'),false);run('stopped=true;releaseNativeSpeech(1)');assert.equal(run('track.enabled'),false);
+});
+
+test('failed capture mute is not acknowledged as ready for native playback',()=>{
+ const {run,events}=fixture();run("track={get enabled(){return true},set enabled(v){throw Error('unavailable')}};stream={getAudioTracks:()=>[track]};prepareNativeSpeech(1)");
+ assert.equal(events.at(-1)[1].allowed,false);
 });
 
 test('permanent microphone startup failure terminates once, before ICE and without repeated acquisition',async()=>{
@@ -40,4 +62,26 @@ test('stale SDP answer from a previous ICE generation cannot replace the current
 });
 test('events for another call are rejected before media acquisition',async()=>{
  const {run}=fixture();run("created=0;media=async()=>{created++};api=async()=>({id:'other',state:'accepted'});");await run('poll()');assert.equal(run('created'),0);assert.equal(run('stopped'),true);
+});
+
+test('old ICE generations and mismatched ufrags are discarded; future generations wait',async()=>{
+ const {run}=fixture();run("generation=2;added=[];pc={remoteDescription:{sdp:'a=ice-ufrag:new\\r\\n'},addIceCandidate:async c=>added.push(c)}");
+ await run("candidate({generation:1,usernameFragment:'old'})");await run("candidate({generation:2,usernameFragment:'old'})");
+ await run("candidate({generation:3,usernameFragment:'future'})");await run("candidate({generation:2,usernameFragment:'new'})");
+ assert.equal(run('added.length'),1);assert.equal(run('ice.length'),1);
+});
+
+test('cancel bypasses slow cache and prevents a stale cached utterance from playing',async()=>{
+ const {run}=fixture();run("played=[];digest=async()=> 'a'.repeat(64);cacheAsset=()=>new Promise(r=>resolveCache=r);displayAsset=async(...a)=>played.push(a);dc={send(){}};bind(dc);dc.onmessage({data:JSON.stringify({call:'call',seq:1,type:'begin',kind:'audio',bytes:1,hash:'a'.repeat(64),request:1,generation:0})})");
+ await new Promise(r=>setImmediate(r));run("dc.onmessage({data:JSON.stringify({call:'call',seq:2,type:'cancel',generation:1})});resolveCache({bytes:new Uint8Array([1])})");
+ await new Promise(r=>setImmediate(r));assert.equal(run('played.length'),0);assert.equal(run('incoming'),null);
+});
+
+test('ordered receive queue retains chunks arriving during asynchronous cache lookup',async()=>{
+ const {run}=fixture();run("atob=s=>s==='AQ=='?'\\x01':'';played=[];digest=async()=> 'a'.repeat(64);cacheAsset=(h,b)=>b?Promise.resolve():new Promise(r=>resolveCache=r);displayAsset=async(...a)=>played.push(a);dc={send(){}};bind(dc);messages=[{type:'begin',kind:'audio',bytes:1,hash:'a'.repeat(64),request:1,generation:0},{type:'chunk',data:'AQ==',request:1,generation:0},{type:'finish',request:1,generation:0}];messages.forEach((m,i)=>dc.onmessage({data:JSON.stringify({...m,call:'call',seq:i+1})}))");
+ await new Promise(r=>setImmediate(r));run('resolveCache(null)');await new Promise(r=>setImmediate(r));assert.equal(run('played.length'),1);
+});
+
+test('transcription sample filter uses the same acknowledged microphone leases',()=>{
+ const {run}=fixture();assert.equal(run('microphoneGate.isHeld()'),false);run('prepareNativeSpeech(1)');assert.equal(run('microphoneGate.isHeld()'),true);run('releaseNativeSpeech(1)');assert.equal(run('microphoneGate.isHeld()'),false);
 });

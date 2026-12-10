@@ -914,10 +914,14 @@ class MainActivity : AppCompatActivity() {
             recordLastAudioEvent(event)
         }
         aacAudioPlayer.setSpeechListener(object : AacAudioPlayer.SpeechListener {
-            override fun onAudioStopped() { callMedia?.speaking(false); callMedia?.cancelSpeech() }
-            override fun onAudioFileReady(file:java.io.File) { callMedia?.speaking(true);callMedia?.audio(file) }
+            override fun beforeAudioPlayback(ready: (Boolean) -> Unit) {
+                val media=callMedia
+                if(media==null)ready(true) else media.beforeSpeech(ready)
+            }
+            override fun handlesCommunicationAudio() = callMedia != null
+            override fun onAudioStopped() { callMedia?.finishSpeech(); callMedia?.cancelSpeech() }
+            override fun onAudioFileReady(file:java.io.File) { callMedia?.audio(file) }
             override fun onSpeechStarted() {
-                callMedia?.speaking(true)
                 recordLastAudioEvent("AAC callback onSpeechStarted lock=$shouldLockMainAacInputOnSpeechStart")
                 if (shouldLockMainAacInputOnSpeechStart) {
                     lockMainAacInput()
@@ -925,7 +929,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCompleted() {
-                callMedia?.speaking(false)
+                callMedia?.finishSpeech()
                 if(finishQuestionReply("completed"))return
                 recordLastAudioEvent("AAC callback onSpeechCompleted")
                 shouldLockMainAacInputOnSpeechStart = true
@@ -934,7 +938,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechCancelled() {
-                callMedia?.speaking(false)
+                callMedia?.finishSpeech()
                 callMedia?.cancelSpeech()
                 if(finishQuestionReply("cancelled"))return
                 recordLastAudioEvent("AAC callback onSpeechCancelled")
@@ -943,7 +947,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSpeechError() {
-                callMedia?.speaking(false)
+                callMedia?.finishSpeech()
                 callMedia?.cancelSpeech()
                 if(finishQuestionReply("error"))return
                 recordLastAudioEvent("AAC callback onSpeechError")
@@ -1065,6 +1069,7 @@ class MainActivity : AppCompatActivity() {
         if(callMedia!=null)return
         if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
         radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
         callLayoutPreview=true
         val header=findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader)

@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
-        run: node --test backend/test.mjs backend/calls.test.mjs backend/call-display.test.mjs backend/call-push.test.mjs backend/call-transcript.test.mjs backend/call-media.test.mjs
+        run: node --test backend/test.mjs backend/*.test.mjs
       - name: Test missed call reminder policy
         run: |
           javac -d build/missed-policy app/src/main/java/com/rehab2/calls/MissedCallPolicy.java tests/video-calls/MissedCallPolicyTest.java
@@ -33,6 +33,10 @@ jobs:
         run: |
           javac -encoding UTF-8 -d build/package-a-policy app/src/main/java/com/rehab2/aac/LatestSelectionRequests.java app/src/main/java/com/rehab2/aac/TechnicalAudioEvent.java app/src/main/java/com/rehab2/aac/AacSpeechRequestPolicy.java tests/package-a/PackageARegressionTest.java
           java -cp build/package-a-policy PackageARegressionTest
+      - name: Test package B acknowledged speech start gate
+        run: |
+          javac -encoding UTF-8 -d build/package-b-policy app/src/main/java/com/rehab2/calls/SpeechStartGate.java tests/package-b/SpeechStartGateTest.java
+          java -cp build/package-b-policy SpeechStartGateTest
 
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')

@@ -21,6 +21,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val files=java.util.LinkedHashMap<String,File>()
     private val requests=java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
     @Volatile private var closed=false
+    private val ui=android.os.Handler(android.os.Looper.getMainLooper())
+    private val speechGate=SpeechStartGate(object:SpeechStartGate.Driver {
+        override fun prepare(token:Long) { js("window.prepareNativeSpeech ? prepareNativeSpeech($token) : NativeCall.speechGateReady($token,false)") }
+        override fun release(token:Long) { js("window.releaseNativeSpeech&&releaseNativeSpeech($token)") }
+    })
     private val origin="https://novarehab.invalid"
     private val connectivity=activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var lastNetwork:Network?=if(Build.VERSION.SDK_INT>=23)connectivity.activeNetwork else null
@@ -34,6 +39,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     init {
         com.rehab2.aac.LiveTestSession.stop()
+        CallAudioSession.acquire(activity,this)
         CallDiagnostics.event(activity,"MEDIA_VIEW_CREATED",JSONObject().put("state",call.role))
         view.settings.javaScriptEnabled=true;view.settings.domStorageEnabled=true
         view.settings.allowFileAccess=false;view.settings.allowContentAccess=false
@@ -80,6 +86,14 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
+        @JavascriptInterface fun speechGateReady(token:Long,allowed:Boolean){activity.runOnUiThread {
+            if(!closed){
+                val failedCurrent=!allowed&&speechGate.isPending(token)
+                CallDiagnostics.event(activity,"NATIVE_GATE_ACK",JSONObject().put("generation",token).put("audio",allowed))
+                speechGate.acknowledge(token,allowed)
+                if(failedCurrent){CallDiagnostics.event(activity,"NATIVE_GATE_FAILED");ended.invoke()}
+            }
+        }}
         @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw))}}
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
             if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection"))return
@@ -110,7 +124,21 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }
         @JavascriptInterface fun ended(){activity.runOnUiThread { if(!closed)ended.invoke() }}
     }
-    fun speaking(value:Boolean){js("window.localSpeech&&localSpeech($value)")}
+    fun beforeSpeech(ready:(Boolean)->Unit){
+        if(closed){ready(false);return}
+        val started=android.os.SystemClock.elapsedRealtime()
+        val token=speechGate.begin { allowed ->
+            CallDiagnostics.event(activity,"NATIVE_GATE_DECISION",JSONObject().put("audio",allowed).put("ms",android.os.SystemClock.elapsedRealtime()-started))
+            ready(allowed)
+        }
+        ui.postDelayed({if(speechGate.isPending(token)){
+            CallDiagnostics.event(activity,"NATIVE_GATE_TIMEOUT")
+            speechGate.acknowledge(token,false)
+            // A frozen WebView cannot prove capture restoration; close its media resources.
+            if(!closed)ended.invoke()
+        }},2000)
+    }
+    fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
     private fun offerFile(kind:String,file:File){
         val key=java.util.UUID.randomUUID().toString()
@@ -131,5 +159,5 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         if(file==null || file.length()>2*1024*1024){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
         offerFile("image",file)
     }
-    fun close(){if(closed)return;js("shutdown()");closed=true;requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();worker.shutdownNow();transcriptionWorker.shutdownNow()}
+    fun close(){if(closed)return;speechGate.cancel();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow()}
 }
