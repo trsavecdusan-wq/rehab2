@@ -35,10 +35,20 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
     private fun patient(id:String){require(UUID.fromString(id).toString()==id)}
     private fun type(kind:String){require(kind in setOf("state","period","session","result","observation","report","content","sync","archive"))}
     private fun aad(patient:String,kind:String,id:String,revision:Long)="$patient:$kind:$id:$revision:v1".toByteArray(Charsets.UTF_8)
+    @Synchronized fun <T> atomic(block:()->T):T {
+        val db=writableDatabase;db.beginTransaction()
+        try {val result=block();db.setTransactionSuccessful();return result}finally{db.endTransaction()}
+    }
     @Synchronized fun number(patient:String):Long {
-        patient(patient);val db=writableDatabase
-        db.execSQL("INSERT OR IGNORE INTO patients(uuid) VALUES (?)",arrayOf(patient))
-        return db.rawQuery("SELECT number FROM patients WHERE uuid=?",arrayOf(patient)).use{check(it.moveToFirst());it.getLong(0)}
+        patient(patient)
+        return atomic {
+            val db=writableDatabase
+            val old=db.rawQuery("SELECT number FROM patients WHERE uuid=?",arrayOf(patient)).use{if(it.moveToFirst())it.getLong(0) else null}
+            old ?: run {
+                db.execSQL("INSERT INTO patients(uuid) VALUES (?)",arrayOf(patient))
+                db.rawQuery("SELECT number FROM patients WHERE uuid=?",arrayOf(patient)).use{check(it.moveToFirst());it.getLong(0)}
+            }
+        }
     }
     data class Record(val id:String,val revision:Long,val value:JSONObject)
     @Synchronized fun list(patient:String,kind:String):List<Record> {
@@ -60,12 +70,12 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
             db.setTransactionSuccessful();return rev
         }finally{db.endTransaction()}
     }
-    @Synchronized fun snapshot(patient:String):JSONObject {
+    @Synchronized fun snapshot(patient:String):JSONObject = atomic {
         val root=JSONObject().put("schema",1).put("patient",patient).put("number",number(patient))
         for(kind in listOf("state","period","session","result","observation","report","archive")) {
             val array=org.json.JSONArray();list(patient,kind).forEach{array.put(JSONObject().put("id",it.id).put("revision",it.revision).put("value",it.value))};root.put(kind,array)
         }
-        return root
+        root
     }
     /** All-or-nothing merge, accepts only identical repeats or new records. Conflicts require review. */
     @Synchronized fun restore(root:JSONObject) {

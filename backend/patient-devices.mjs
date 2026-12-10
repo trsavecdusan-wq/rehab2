@@ -5,7 +5,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 const digest = value => createHash('sha256').update(value).digest('hex');
 const equal = (a,b) => typeof a==='string' && typeof b==='string' && a.length===b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const requireValue = (ok, code) => {if(!ok) throw new Error(code);};
-const safeId = v => typeof v==='string' && /^(?!__|constructor$|prototype$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v);
+const safeId = v => typeof v==='string' && !Object.hasOwn(Object.prototype,v) && /^(?!__|constructor$|prototype$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v);
 const allowedRoles = new Set(['patient','contact','caregiver','therapist']);
 const synchronizedKinds = new Set(['profile','contact','learning','statistics','progress','callHistory','contentManifest']);
 export class PatientDevices {
@@ -24,7 +24,7 @@ export class PatientDevices {
     p.invites[digest(secret)]={expires:this.now()+24*60*60*1000,name:String(name).slice(0,100),used:false};return {code:secret,expires:p.invites[digest(secret)].expires};});}
   async enroll(patient,code){return this.tx(s=>{const p=this.patient(s,patient),i=p.invites[digest(code??'')];requireValue(i&&!i.used&&i.expires>this.now(),'EXPIRED_OR_USED');
     i.used=true;const id=randomUUID(),token=randomBytes(32).toString('base64url');p.devices[id]={hash:digest(token),name:i.name,incoming:true,revoked:false};return {id,token};});}
-  async revoke(patient,principal,id){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['caregiver']);requireValue(p.devices[id],'UNKNOWN_DEVICE');p.devices[id].revoked=true;
+  async revoke(patient,principal,id){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['caregiver']);requireValue(safeId(id)&&Object.hasOwn(p.devices,id),'UNKNOWN_DEVICE');p.devices[id].revoked=true;
     for(const c of Object.values(p.calls)) {c.ringing=c.ringing.filter(v=>v!==id);if(c.accepted===id)c.state='ended';}});}
   async incoming(patient,callId,principal){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['contact','caregiver','therapist']);
     requireValue(safeId(callId),'INVALID_ID');requireValue(!p.calls[callId],'DUPLICATE_CALL');const ringing=Object.entries(p.devices).filter(([,d])=>!d.revoked&&d.incoming).map(([id])=>id);

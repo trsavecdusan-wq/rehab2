@@ -53,6 +53,9 @@
 
 ## Dosedanji rezultati
 
+- **VERIFIED**: [podpisana CI gradnja c4610b3](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48650072223) in [emulator nadgradnje iz 876](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48650176496). Emulator je preveril pravi Android Keystore/SQLite v ločenem testnem UID, obe kameri, zasebno fotografijo, ohranitev mreže in preklic dovoljenja. To še ni fizični preizkus.
+- Dopolnitve po prvem emulatorju: transakcijska celota sprememb obdobja/arhiva, zaporedne številke brez preskakovanja ob branju, časovna omejitev zajema in zavračanje zapoznelih fotografskih dogodkov, dodatni ukrajinski napisi ter ločena testna aplikacija za 100 fizičnih ponovitev. Preverjanje teh dopolnitev še teče.
+
 - **VERIFIED**: lokalni `compileDebugKotlin` za ogledalo in terapevtsko osnovo; po zadnjih dopolnitvah sledi končna CI gradnja.
 - **VERIFIED**: 2003 preverjanja kamere/časovnikov, 14 šifriranja, 16 vsebine/življenjskega cikla.
 - **VERIFIED**: 306 preverjanj slik, migracij in profilov, vključno s 100 menjavami tja/nazaj ter zavrnitvijo starega lastnika in neuspelim atomskim zapisom.

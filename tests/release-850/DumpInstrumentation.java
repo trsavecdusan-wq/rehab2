@@ -13,8 +13,8 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private boolean imageTest, databaseTest, mirrorCycles;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
@@ -24,6 +24,7 @@ public class DumpInstrumentation extends Instrumentation {
             AccessibilityServiceInfo info=automation.getServiceInfo();
             info.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             automation.setServiceInfo(info);
+            if(mirrorCycles){result.putString("mirrorCycles",testMirrorCycles(automation));finish(-1,result);return;}
             AccessibilityNodeInfo root=null;
             for(int i=0;i<20 && root==null;i++){Thread.sleep(100);root=automation.getRootInActiveWindow();}
             if(root==null)throw new IllegalStateException("No current accessibility root");
@@ -81,7 +82,7 @@ public class DumpInstrumentation extends Instrumentation {
     }
     /** Uses only this test APK's sandbox and Keystore, never the patient's application data. */
     private String testDatabase()throws Exception {
-        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        check((getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe")),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
         ClassLoader loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
         Class<?> type=loader.loadClass("com.rehab2.data.RehabDatabase");
@@ -91,7 +92,7 @@ public class DumpInstrumentation extends Instrumentation {
             snapshot=type.getMethod("snapshot",String.class),restore=type.getMethod("restore",org.json.JSONObject.class);
         String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
         long n=((Number)number.invoke(db,a)).longValue();check(n==((Number)number.invoke(db,a)).longValue(),"Stable number");
-        check(((Number)number.invoke(db,b)).longValue()>n,"Never reused sequence");
+        check(((Number)number.invoke(db,b)).longValue()==n+1,"Sequential stable numbers without gaps on read");
         org.json.JSONObject value=new org.json.JSONObject().put("synthetic_secret","TEST_ONLY_NO_PATIENT").put("actualMs",1234);
         check(((Number)put.invoke(db,a,"session","s1",0L,value)).longValue()==1,"First revision");
         check(((java.util.List<?>)list.invoke(db,b,"session")).isEmpty(),"Cross-patient leak");
@@ -108,6 +109,36 @@ public class DumpInstrumentation extends Instrumentation {
         check(((org.json.JSONObject)snapshot.invoke(db,a)).toString().equals(saved.toString()),"Reopen/decrypt failed");
         ((android.database.sqlite.SQLiteOpenHelper)db).close();
         return "PASS: real Android Keystore AES-GCM, encrypted SQLite, stable numbers, profile isolation, stale revisions, idempotent and transactional restore, reopen. Synthetic inspector sandbox only.";
+    }
+    private AccessibilityNodeInfo find(AccessibilityNodeInfo root,String value) {
+        if(root==null)return null;
+        if(root.isVisibleToUser()&&(value.equals(root.getViewIdResourceName())||value.contentEquals(root.getText()==null?"":root.getText())))return root;
+        for(int i=0;i<root.getChildCount();i++){AccessibilityNodeInfo result=find(root.getChild(i),value);if(result!=null)return result;}
+        return null;
+    }
+    private AccessibilityNodeInfo waitNode(UiAutomation ui,String value)throws Exception {
+        long until=android.os.SystemClock.elapsedRealtime()+8000;
+        do {AccessibilityNodeInfo n=find(ui.getRootInActiveWindow(),value);if(n!=null&&n.isEnabled())return n;Thread.sleep(100);}while(android.os.SystemClock.elapsedRealtime()<until);
+        throw new IllegalStateException("Expected mirror control not ready: "+value);
+    }
+    private String testMirrorCycles(UiAutomation ui)throws Exception {
+        int opened=0,switched=0;
+        try {
+            for(int i=0;i<100;i++) {
+                check(waitNode(ui,"com.rehab2:id/btnMirror").performAction(AccessibilityNodeInfo.ACTION_CLICK),"Open click failed");
+                waitNode(ui,"↻ KAMERA");opened++;
+                check(waitNode(ui,"◀ NAZAJ").performAction(AccessibilityNodeInfo.ACTION_CLICK),"Back click failed");
+                waitNode(ui,"com.rehab2:id/mainAacGridContainer");Thread.sleep(100);
+            }
+            check(waitNode(ui,"com.rehab2:id/btnMirror").performAction(AccessibilityNodeInfo.ACTION_CLICK),"Last open failed");
+            for(int i=0;i<100;i++) {
+                check(waitNode(ui,"↻ KAMERA").performAction(AccessibilityNodeInfo.ACTION_CLICK),"Lens click failed");
+                Thread.sleep(700);waitNode(ui,"↻ KAMERA");switched++;
+            }
+            return "PASS: openClose="+opened+", lensSwitch="+switched+"; camera session ready each cycle. No photographs, microphone, speech or network requests by this test.";
+        }finally {
+            AccessibilityNodeInfo back=find(ui.getRootInActiveWindow(),"◀ NAZAJ");if(back!=null)back.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
     }
     private void attr(XmlSerializer x,String key,CharSequence value)throws Exception{x.attribute(null,key,value==null?"":value.toString());}
     private void node(XmlSerializer x,AccessibilityNodeInfo n,int index)throws Exception {

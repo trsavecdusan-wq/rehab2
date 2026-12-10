@@ -42,6 +42,38 @@ def invitation_handoff():
  assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
  checks.append('Fresh signed install opens copied personal invitation automatically; app network blocked by emulator firewall')
 
+def clinical_ui(active):
+ # Synthetic CI profile only. Use the existing PIN UI, never a production bypass.
+ t=save('clinical-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
+ tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+ tap(seek('ZAČNI TERAPEVTSKO OBDOBJE'),'ZAČNI TERAPEVTSKO OBDOBJE')
+ tap(save('clinical-plan'),'android:id/button1')
+ t=save('clinical-period-list');label=next(n.get('text') for n in t.iter('node') if ' • aktivno • ' in n.get('text',''))
+ tap(t,label);tap(seek('ZAČNI OBISK'),'ZAČNI OBISK')
+ assert node(save('clinical-session-running'),'KONČAJ OBISK') is not None
+ assert node(save('clinical-no-double-start'),'ZAČNI OBISK') is None
+ tap(seek('KONČAJ OBISK'),'KONČAJ OBISK')
+ enter('CI_ONLY_PRIVATE_NOTE');tap(save('clinical-note'),'android:id/button1')
+ tap(seek('ZAKLJUČI OBDOBJE'),'ZAKLJUČI OBDOBJE')
+ tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
+ t=save('clinical-report-review');assert 'CI_ONLY_PRIVATE_NOTE' not in ET.tostring(t,encoding='unicode')
+ assert node(t,'POTRDI IN IZVOZI PDF') is not None and node(t,'POTRDI IN IZVOZI CSV') is not None
+ tap(t,'POTRDI IN IZVOZI PDF');t=save('clinical-saf-pdf')
+ assert 'com.android.documentsui' in ET.tostring(t,encoding='unicode')
+ shell('input keyevent KEYCODE_BACK');time.sleep(1)
+ tap(seek('VSA OBDOBJA'),'VSA OBDOBJA');tap(seek('PACIENT'),'PACIENT')
+ tap(seek('ARHIVIRAJ PACIENTA'),'ARHIVIRAJ PACIENTA')
+ assert node(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA') is not None
+ tap(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA')
+ tap(seek('OBDOBJA IN OBISKI'),'OBDOBJA IN OBISKI')
+ assert any(' • zaključeno • ' in n.get('text','') for n in save('clinical-history-retained').iter('node'))
+ assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
+ checks.append('Protected clinical UI: plan, measured session, private note, complete period, number-only report review, PDF SAF chooser, archive/reactivate with retained history and unchanged communicator UUID')
+ restart()
+
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk');adb('install','-r','build/ui850/inspector/inspector.apk')
  # Pairing auto-starts for a personal link. Block this synthetic app's network at
@@ -84,7 +116,7 @@ try:
   mirror=save('mirror-front');assert node(mirror,'↻ KAMERA').get('enabled')=='true'
   assert node(mirror,'com.rehab2:id/volumeSeek') is not None or node(mirror,'com.rehab2:id/radioAndStatusHeader') is not None
   tap(mirror,'↻ KAMERA');time.sleep(2);assert node(save('mirror-back'),'↻ KAMERA').get('enabled')=='true'
-  tap(save('mirror-capture'),'● FOTOGRAFIJA');time.sleep(2);assert node(save('mirror-saved'),'✓ Fotografija shranjena') is not None
+  tap(save('mirror-capture'),'● FOTOGRAFIJA');time.sleep(2);assert node(save('mirror-saved'),'● FOTOGRAFIJA').get('enabled')=='true'
   photos=shell(f'find {data}/no_backup/patient-gallery/{owner} -type f').splitlines();assert len(photos)==1
   tap(save('mirror-exit'),'◀ NAZAJ');after_grid=node(save('mirror-restored'),'com.rehab2:id/mainAacGridContainer')
   assert positions==[(n.get('resource-id'),n.get('text')) for n in after_grid.iter('node')]
@@ -92,8 +124,9 @@ try:
   shell('pm revoke com.rehab2 android.permission.CAMERA');restart();tap(save('mirror-denied'),'com.rehab2:id/btnMirror');time.sleep(1)
   shell('input keyevent KEYCODE_BACK');assert node(save('mirror-permission-cancel'),'com.rehab2:id/mainAacGridContainer') is not None
   checks.append('Camera permission cancellation leaves communicator available')
+  clinical_ui(active)
   invitation_handoff()
-  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','clinical UI and SAF end-to-end']},indent=2))
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','SAF actual file export/restore and removable SD']},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='handoff':
   invitation_handoff()

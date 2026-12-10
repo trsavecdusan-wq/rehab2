@@ -34,6 +34,8 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
     private var resumed=false
     private var destroyed=false
     private var capturePending=false
+    private var captureSerial=0L
+    private var noticeSerial=0L
     private var sensor=90
     private var preview=android.util.Size(640,480)
     private var idleToken=0L
@@ -76,7 +78,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         }
         val token=policy.generation()
         ticket=CameraOwnership.request(CameraOwnership.MIRROR,{lease->leaseToken=lease;if(valid(token))open(token) else release()}, {_,done->
-            photo.isEnabled=false;switch.isEnabled=false;capturePending=false
+            photo.isEnabled=false;switch.isEnabled=false;capturePending=false;captureSerial++
             releasing=done
             runCatching{session?.close()};session=null
             val device=camera;camera=null
@@ -108,11 +110,14 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
             reader=ImageReader.newInstance(size.width,size.height,ImageFormat.JPEG,2).also {images->
                 images.setOnImageAvailableListener({source->
                     val bytes=runCatching {source.acquireLatestImage()?.use {image-> ByteArray(image.planes[0].buffer.remaining()).also{image.planes[0].buffer.get(it)}}}.getOrNull()
-                    if(bytes==null||!valid(token)){capturePending=false;return@setOnImageAvailableListener}
+                    if(bytes==null||!valid(token)||!capturePending)return@setOnImageAvailableListener
+                    val capture=captureSerial
                     io.execute {
-                        val result=runCatching{check(valid(token));PatientGallery.save(a,owner,bytes)}
-                        main.post {capturePending=false;if(valid(token)) {photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true)
+                        val result=runCatching{check(valid(token)&&capture==captureSerial);PatientGallery.save(a,owner,bytes)}
+                        main.post {if(valid(token)&&capture==captureSerial) {capturePending=false;photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true)
                             message.text=if(result.isSuccess)t("✓ Fotografija shranjena","✓ Фото збережено") else t("Shranjevanje ni uspelo. Preverite prostor.","Не вдалося зберегти. Перевірте вільне місце.")
+                            val notice=++noticeSerial
+                            if(result.isSuccess)main.postDelayed({if(valid(token)&&notice==noticeSerial)message.text=""},1800)
                         }}
                     }
                 },main)
@@ -156,10 +161,12 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
     private fun capture() {
         if(capturePending||!MirrorSettings.prefs(a,owner).getBoolean("photo",true))return
         val device=camera?:return;val s=session?:return;val images=reader?:return
+        val token=policy.generation();val capture=++captureSerial
         capturePending=true;photo.isEnabled=false
+        main.postDelayed({if(valid(token)&&capturePending&&capture==captureSerial){capturePending=false;fail()}},5000)
         try {
             s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,rotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
-                override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){capturePending=false;if(!destroyed){photo.isEnabled=true;message.text=t("Fotografija ni uspela.","Не вдалося зробити фото.")}}
+                override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial){capturePending=false;fail()}}
             },main)
             if(MirrorSettings.prefs(a,owner).getBoolean("sound",false))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
         }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("Fotografija ni uspela.","Не вдалося зробити фото.")}

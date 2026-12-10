@@ -14,7 +14,7 @@ object PatientProfileStore {
         if (!java.io.File(file.path + ".bak").exists()) cached?.takeIf { it.first == identity }?.let { return it.second }
 
         return try {
-            val json = JSONObject(android.util.AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val json = ProfileDocument.read(context, owner)
             PatientProfile(
                 gender = json.optString("gender").trim(),
                 paralyzedSide = json.optString("paralyzedSide").trim(),
