@@ -1,6 +1,11 @@
 name: Signed video-call UI and upgrade
 on:
   workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Signed Android build run for the upgrade baseline (empty = legacy 852)
+        required: false
+        default: ''
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
 permissions:
@@ -23,9 +28,15 @@ jobs:
       - name: Download baseline and exact signed candidate
         env:
           GH_TOKEN: ${{ github.token }}
+          BASELINE_RUN: ${{ inputs.baseline_run }}
         run: |
           mkdir -p build/ui850/baseline build/ui850/candidate build/ui850/evidence
-          gh release download v1.2.852 --pattern rehab-release.apk --dir build/ui850/baseline
+          if [ -n "$BASELINE_RUN" ]; then
+            [[ "$BASELINE_RUN" =~ ^[0-9]+$ ]]
+            gh run download "$BASELINE_RUN" --name rehab2-main-release-apk --dir build/ui850/baseline
+          else
+            gh release download v1.2.852 --pattern rehab-release.apk --dir build/ui850/baseline
+          fi
           for attempt in $(seq 1 100); do
             run=$(gh run list --workflow android.yml --branch "$GITHUB_REF_NAME" --limit 15 --json databaseId,headSha,status,conclusion --jq '.[] | select(.headSha=="'"$GITHUB_SHA"'" and .status=="completed" and .conclusion=="success") | .databaseId' | head -1)
             if [ -n "$run" ]; then gh run download "$run" --name rehab2-main-release-apk --dir build/ui850/candidate; break; fi

@@ -31,7 +31,8 @@ def guide(name):
 try:
  adb('root');adb('wait-for-device');adb('install','-r','build/ui850/baseline/rehab-release.apk');adb('install','-r','build/ui850/inspector/inspector.apk')
  shell('settings put global window_animation_scale 0');shell('settings put global transition_animation_scale 0');shell('input keyevent KEYCODE_WAKEUP');shell('wm dismiss-keyguard')
- restart();save('baseline-852');adb('shell','am','force-stop',pkg)
+ baseline_version=re.search(r'versionName=(\S+)',shell('dumpsys package '+pkg)).group(1)
+ restart();save('baseline');adb('shell','am','force-stop',pkg)
  root=data+'/no_backup/aac-patients';active=shell(f'cat {root}/active.properties');owner=re.search(r'patientId=(.*)',active).group(1).strip()
  contacts=[dict(iconId='person_dusan',name='CI Contact',group='family',outgoing=True,incoming=False,showSymbols=True)]
  pref=data+'/shared_prefs/aac_calls_v1_'+owner+'.xml'
@@ -40,7 +41,11 @@ try:
  adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('upgraded-candidate')
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
- assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade 852 -> candidate preserves synthetic UUID, private file and contact choices')
+ assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade '+baseline_version+' -> candidate preserves synthetic UUID, private file and contact choices')
+ images=adb('shell','am','instrument','-w','-e','imageTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'image-transport.txt').write_text(images)
+ assert 'imageTest=PASS:' in images,images
+ checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
  tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
  tap(seek('DIAGNOSTIKA KLICEV'),'DIAGNOSTIKA KLICEV');t=save('call-diagnostics')
  assert node(t,'KOPIRAJ DIAGNOSTIKO') is not None and node(t,'IZVOZI DIAGNOSTIKO') is not None
