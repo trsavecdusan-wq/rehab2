@@ -3,6 +3,7 @@
 ## Aktivni paket C + D – EXTRA HIGH
 
 - **IN_PROGRESS**: zaključena je preverljiva lokalna osnova C/D, celotna večnapravna arhitektura še ni dokončana. Veja `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`.
+- **IN_PROGRESS**: kandidat **1.2.880 / 11068**, `87ec5fe2`, osveži napise spodnjih modulov takoj po izbiri zastave; dodan SL/UK preizkus. Do uspešne nove gradnje in nadgradnje ostaja na napravah 878. Nova številka preprečuje dve različni vsebini istega APK.
 - **VERIFIED**: testna **1.2.878 / 11066**, koda APK `2451b1d9dbe50d2806ea7505fbca451fbaa39e5e`, nameščena na SM-T575 (Android 13) in VOG-L29 (Android 10), isti podpis. 1052 + 1013 dostopnih zunanjih datotek po nadgradnji nespremenjenih.
 - **VERIFIED**: fizičnih 100 odprtij/zapiranj ogledala + 100 menjav kamere, 30-sekundni samodejni povratek, zasebna fotografija, dohodni klic med ogledalom, povezanost obeh naprav, ena kamera na napravo, povratek v ogledalo in izhod. To ni novo poslušanje zvoka.
 - **VERIFIED**: Android Keystore/SQLite na obeh fizičnih napravah v ločenem testnem UID; 146 strežniških testov, 309 preverjanj profilov/slik/migracij, 2003 kontrol kamere/časovnikov, 14 šifriranja, 16 vsebine/aktivnosti.
