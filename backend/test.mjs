@@ -100,7 +100,7 @@ test('microphone-only health does not depend on camera model; combined health st
 
 
 test('HTTP call route registers push tokens and still rejects unauthorized peers',async()=>{
- const {createCalls}=await import('./calls.mjs');let record={contacts:{profile_test:{incoming:true,outgoing:true}}};
+ const {createCalls}=await import('./call-test-fixture.mjs');let record={contacts:{profile_test:{incoming:true,outgoing:true}}};
  const calls=createCalls({store:{get:async()=>structuredClone(record),put:async(k,v)=>{record=structuredClone(v)}}});
  const server=createBackend({deviceHashes:[hash(token)],apiKey:'TEST',calls});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port;

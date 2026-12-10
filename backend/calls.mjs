@@ -8,12 +8,20 @@ const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-export function createCalls({store=createCallStore(),now=Date.now,push=createCallPush(),transcribe=createCallTranscriber(),review=createCallReviewer()}={}){
-  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map(),finished=new Map();
+export function createCalls({store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),transcribe=createCallTranscriber(),review=createCallReviewer()}={}){
+  const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
+  async function snapshot(id,v,c,h,ended=false){
+    const previous=await reports.get(v.owner,id);
+    if(previous&&previous.state!=='active')return;
+    const active=!!(v.capture?.patient&&v.capture?.peer);
+    await reports.put(v.owner,id,{revision:previous?.revision,owner:v.owner,contact:v.contact,caller:v.caller,peerHash:c.peerHash,
+      rows:active?v.capture.rows.slice():[],call:{startedAt:h?.startedAt||previous?.call.startedAt||now(),acceptedAt:h?.acceptedAt||previous?.call.acceptedAt||0,endedAt:ended?now():0,transcription:active},
+      state:ended?'pending':'active',updatedAt:now(),expires:previous?.expires||now()+7*86400000});
+  }
   function drop(key){const v=calls.get(key);for(const c of v?.capture?.jobs?.values()||[])c.abort();calls.delete(key);}
   async function record(owner,force=false){let c=cache.get(owner);if(!force && c && c.until>now())return structuredClone(c.value);const value=await store.get(owner);cache.set(owner,{value,until:now()+30000});return structuredClone(value);}
   async function save(owner,r){await store.put(owner,r);cache.delete(owner);}
-  function reap(){for(const [k,v] of finished)if(v.expires<=now())finished.delete(k);for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
+  function reap(){for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
   async function execute(action,b,token,device){
     reap();const owner=device?hash(token):String(token).split('.')[0];
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
@@ -23,6 +31,8 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
+    // Bounded maintenance after authenticated use; never logs report content.
+    reports.cleanup?.().catch(()=>{});
     if(action==='history'){
       if(!device&&!entry[1].approved)fail(403,'Approval required');
       if(device&&!valid(b.profile))fail(400,'Invalid profile');
@@ -72,23 +82,45 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       }else {if(!entry[1].approved)fail(403,'Approval required');entry[1].peerPush=b.token;}
       await save(owner,r);return {registered:true};
     }
-    if(action==='finishReview'){
+    if(action==='finishReview'||action==='ackReview'){
       if(!device)fail(403,'Patient device required');
-      const final=finished.get(b.id);
-      if(!final)return {rows:[],proposals:[]};
+      if(!/^[a-f0-9]{48}$/.test(b.id||''))fail(400,'Invalid call');
+      let final=await reports.get(owner,b.id);
+      if(!final){
+        // Additive migration: pre-B history remains readable, but lost RAM text
+        // cannot be reconstructed or silently claimed as a complete transcript.
+        const h=(r.history||[]).find(x=>x.id===b.id&&x.contact===contact);
+        if(!h)fail(404,'Call report not retained');
+        if(now()-h.startedAt>7*86400000)fail(410,'Call report retention expired');
+        final={owner,contact,caller:h.caller,peerHash:h.peerHash,rows:[],state:h.reportDelivered?'delivered':'pending',updatedAt:now(),expires:now()+7*86400000,
+          call:{startedAt:h.startedAt,acceptedAt:h.acceptedAt||0,endedAt:h.endedAt||now(),transcription:false,timingEstimated:!h.endedAt,transcriptUnavailable:true}};
+        final.revision=await reports.put(owner,b.id,final);
+      }
       if(final.owner!==owner||final.contact!==contact)fail(403,'Forbidden');
       const policy=r.contacts[contact];
       if(!policy?.approved||policy.peerHash!==final.peerHash||!(final.caller==='patient'?policy.outgoing:policy.incoming))fail(403,'Call permission changed');
-      if(final.busy)fail(429,'Review in progress');
+      if(action==='ackReview') {
+        if(!['ready','delivered'].includes(final.state))fail(409,'Report not ready');
+        if(final.state!=='delivered')await reports.put(owner,b.id,{...final,state:'delivered',rows:[],result:null,deliveredAt:now()});
+        const h=(r.history||[]).find(x=>x.id===b.id);if(h&&!h.reportDelivered){h.reportDelivered=true;await save(owner,r);}
+        return {acknowledged:true};
+      }
+      if(final.state==='delivered')return {delivered:true,rows:[],proposals:[]};
+      if(final.state==='ready')return final.result;
+      if(calls.has(b.id))fail(409,'Call still active');
+      if(final.state==='processing'&&final.leaseUntil>now())fail(429,'Review in progress');
       if(!Array.isArray(b.catalog)||b.catalog.length>300||b.catalog.some(x=>typeof x!=='string'||x.length>160))fail(400,'Invalid catalog');
-      final.busy=true;
+      if(!final.call.endedAt){final.call.endedAt=final.updatedAt;final.call.timingEstimated=true;}
+      final.state='processing';final.leaseUntil=now()+180000;
+      final.revision=await reports.put(owner,b.id,final);
       return {deferred:async()=>{
         let reviewUnavailable=false;
         const proposals=final.rows.length?await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];}):[];
         return enqueue(async()=>{
           const p=(await record(owner,true)).contacts?.[contact];
-          if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming)){finished.delete(b.id);fail(403,'Call permission changed');}
-          finished.delete(b.id);return {rows:final.rows,proposals,reviewUnavailable,call:final.call};
+          if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming))fail(403,'Call permission changed');
+          const result={rows:final.rows,proposals,reviewUnavailable,call:final.call};
+          await reports.put(owner,b.id,{...final,state:'ready',leaseUntil:0,result});return result;
         });
       }};
     }
@@ -119,7 +151,8 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
       const key=id(),expires=now()+45000;
       r.history=[...(r.history||[]).filter(h=>now()-h.startedAt<30*86400000),{id:key,contact,caller:role,startedAt:now(),ringUntil:expires,outcome:'ringing',peerHash:c.peerHash}].slice(-100);
       await save(owner,r);
-      calls.set(key,{owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0});
+      const created={owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0};
+      await snapshot(key,created,c,r.history.at(-1));calls.set(key,created);
       const target=device?c.peerPush:c.patientPush;
       // Do not block signaling or other contacts on an external push provider.
       if(target){calls.get(key).pushDelivery='pending';Promise.resolve().then(()=>push(target,key,'ring',expires,contact)).then(result=>{const call=calls.get(key);if(call)call.pushDelivery=result.sent?'submitted':'unavailable';}).catch(()=>{const call=calls.get(key);if(call)call.pushDelivery='failed';});}else calls.get(key).pushDelivery='unregistered';
@@ -136,12 +169,14 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
     if(action==='end'){
       const h=(r.history||[]).find(h=>h.id===b.id);
+      await snapshot(b.id,v,c,h,true);
       if(h){h.endedAt=now();h.outcome=v.state==='accepted'?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
-      if(finished.size>=100)finished.delete(finished.keys().next().value);finished.set(b.id,{owner,contact,caller:v.caller,rows:v.capture?.patient&&v.capture?.peer?v.capture.rows.slice():[],call:{startedAt:h?.startedAt||0,acceptedAt:h?.acceptedAt||0,endedAt:now(),transcription:!!(v.capture?.patient&&v.capture?.peer)},peerHash:c.peerHash,expires:now()+300000});drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now(),contact)).catch(()=>{});return {state:'idle'};}
+      drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now(),contact)).catch(()=>{});return {state:'idle'};}
     if(action==='accept'){
       if(v.state==='accepted'&&v.caller!==role)return {accepted:true};
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');
       const h=(r.history||[]).find(h=>h.id===b.id);if(h){h.outcome='accepted';h.acceptedAt=now();await save(owner,r);}
+      await snapshot(b.id,v,c,h);
       v.state='accepted';v.expires=now()+7200000;return {accepted:true};
     }
     if(['consent','transcribe','review','selection'].includes(action)){
@@ -152,6 +187,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
         t[role]=b.enabled===true;t.epoch++;
         for(const controller of t.jobs.values())controller.abort();t.jobs.clear();
         if(!t[role])t.rows=[];
+        await snapshot(b.id,v,c,(r.history||[]).find(h=>h.id===b.id));
         return {consent:{patient:t.patient,peer:t.peer}};
       }
       if(!t.patient||!t.peer)fail(403,'Both participants must consent');
@@ -159,6 +195,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
         if(!device)fail(403,'Patient device required');
         if(typeof b.text!=='string'||!b.text.trim()||b.text.length>2000)fail(400,'Invalid communicator text');
         t.rows.push({seq:++t.seq,text:b.text.trim(),source:'communicator_text'});if(t.rows.length>100)t.rows.shift();
+        await snapshot(b.id,v,c,(r.history||[]).find(h=>h.id===b.id));
         return {recorded:true};
       }
       const jobKey=role+':'+action;
@@ -181,7 +218,7 @@ export function createCalls({store=createCallStore(),now=Date.now,push=createCal
           return await enqueue(async()=>{
             const policy=(await record(owner,true)).contacts?.[contact];
             if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');
-            if(wav){const text=String(value||'').trim().slice(0,2000);if(text){t.rows.push({seq:++t.seq,text,source:role+'_microphone'});if(t.rows.length>100)t.rows.shift();}return {processed:true};}
+            if(wav){const text=String(value||'').trim().slice(0,2000);if(text){t.rows.push({seq:++t.seq,text,source:role+'_microphone'});if(t.rows.length>100)t.rows.shift();await snapshot(b.id,v,policy,(await record(owner)).history?.find(h=>h.id===b.id));}return {processed:true};}
             return {rows,proposals:value,reviewUnavailable};
           });
         }finally{if(t.jobs.get(jobKey)===controller)t.jobs.delete(jobKey);}

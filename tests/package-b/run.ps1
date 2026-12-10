@@ -10,3 +10,5 @@ New-Item -ItemType Directory -Force $out | Out-Null
 if($LASTEXITCODE){throw 'FAILED_TEST: prevajanje zvočne zapore'}
 & $java -cp $out SpeechStartGateTest
 if($LASTEXITCODE){throw 'FAILED_TEST: potrjevanje zvočne zapore'}
+& $Node --test backend/test.mjs backend/*.test.mjs
+if($LASTEXITCODE){throw 'FAILED_TEST: celotni backend paketa B'}

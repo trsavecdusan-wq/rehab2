@@ -45,6 +45,6 @@ object CallDiagnostics {
     @Synchronized fun report(c:Context):String {
         fun permission(p:String)=androidx.core.content.ContextCompat.checkSelfPermission(c,p)==PackageManager.PERMISSION_GRANTED
         val web=if(Build.VERSION.SDK_INT>=26)android.webkit.WebView.getCurrentWebViewPackage()?.versionName else "unavailable"
-        return "NovaRehab — DIAGNOSTIKA KLICEV\nApp ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}; Android ${Build.VERSION.SDK_INT}; WebView $web\nNetwork ${network(c)}\nCAMERA=${permission(android.Manifest.permission.CAMERA)} RECORD_AUDIO=${permission(android.Manifest.permission.RECORD_AUDIO)} MODIFY_AUDIO_SETTINGS=${permission(android.Manifest.permission.MODIFY_AUDIO_SETTINGS)}\nSamo tehnični dogodki; brez posnetkov, prepisov, imen, naslovov in ključev. Zadnjih največ 400 dogodkov.\n\n"+runCatching{file(c).readText()}.getOrDefault("Ni dogodkov klica.")
+        return "NovaRehab — DIAGNOSTIKA KLICEV\nApp ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}; Android ${Build.VERSION.SDK_INT}; WebView $web\nNetwork ${network(c)}\nCAMERA=${permission(android.Manifest.permission.CAMERA)} RECORD_AUDIO=${permission(android.Manifest.permission.RECORD_AUDIO)} MODIFY_AUDIO_SETTINGS=${permission(android.Manifest.permission.MODIFY_AUDIO_SETTINGS)}\nPoročila: ${CallReportQueue.status}\nSamo tehnični dogodki; brez posnetkov, prepisov, imen, naslovov in ključev. Zadnjih največ 400 dogodkov.\n\n"+runCatching{file(c).readText()}.getOrDefault("Ni dogodkov klica.")
     }
 }

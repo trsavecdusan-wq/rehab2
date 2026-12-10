@@ -9,7 +9,10 @@
 - **VERIFIED**: 3013 determinističnih preverjanj potrjevanja začetka govora in 124 testov strežnika/medijske politike; podedovani testi A uspešni. Lokalni `compileDebugKotlin` uspešen. To ni dokaz odprave slišnega odmeva.
 - P0: prenos AAC uporablja zaporedno obdelavo datotek in takojšen preklic; stare slike/zvočne datoteke po novi izbiri ne smejo več začeti predvajanja. Lokalni predogled se pripravi že med čakanjem na sprejem. Stari ICE kandidati se preverjajo po generaciji in ufrag. Sprejem istega klica je idempotenten.
 - TURN: javni rezervni strežnik je odstranjen iz nove strežniške kode. Privzeta politika `all` dopušča neposredno povezavo; zasebni TURN ostane na voljo, če je nastavljen. Izrecni `relay` ostane podprt in brez poverilnic vrne jasno napako. Produkcijska konfiguracija še ni spremenjena.
-- **IN_PROGRESS**: Android gradnja, povezljivost/TURN, signalizacija, trajna poročila, transport slik, merjenje in fizična matrika.
+- **VERIFIED**: vseh 130 aktualnih testov strežnika, vključno z obnovitvijo poročila po ponovnem zagonu, opt-out, idempotenco in ločitvijo profilov. Dejanski zasebni Firestore uspešno preverjen s sintetičnim zapisom, brez dostopa do pacientovih zapisov.
+- **VERIFIED**: dva lokalna brskalniška WebRTC preizkusa (obe smeri, prepis vključen/izključen), sintetični zvok/video, AAC in ICE restart. Ne pomenita potrditve fizičnega odmeva.
+- Trajna poročila, zasebna vrsta na tablici in transportne slike so pripravljeni za končno gradnjo. [Sprotno poročilo B](docs/DEVELOPMENT_PACKAGE_B_REVIEW.md).
+- **IN_PROGRESS**: končna podpisana gradnja, preverjanje zasebnega TURN, uvedba strežniške kode po preverjanju, merjenje in fizična matrika. Render je še na `41f603e`; zasebni evropski TURN je nastavljen.
 - Napravi sta dosegljivi prek ADB; produkcijska konfiguracija in stabilna izdaja nista spremenjeni. Končnega fizičnega rezultata še ni.
 - Posodobljeno 2026-12-10, Europe/Ljubljana.
 

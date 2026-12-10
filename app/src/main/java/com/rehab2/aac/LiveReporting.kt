@@ -43,6 +43,7 @@ object LiveReporting {
         main.post(object : Runnable { override fun run() {
             if(flushing.compareAndSet(false,true))worker.execute { try { runCatching { flushAndSend(c.applicationContext) }.onFailure { status = "Napaka zasebne čakalne vrste." } }finally{flushing.set(false)} }
             EventClips.tick(c.applicationContext)
+            com.rehab2.calls.CallReportQueue.retry(c.applicationContext)
             main.postDelayed(this, 30000)
         } })
     }
@@ -59,12 +60,15 @@ object LiveReporting {
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila." } }
     }
-    fun callReview(c: Context, patient: String, id: String, text: String, attachments: JSONArray = JSONArray()) {
-        worker.execute { runCatching {
-            if (owner(c) != patient) return@runCatching
-            put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text, attachments)
-            flushAndSend(c)
-        }.onFailure { status = "Napaka priprave poročila klica." } }
+    fun callReview(c: Context, patient: String, id: String, text: String, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
+        worker.execute {
+            val stored=runCatching {
+                check(owner(c)==patient)
+                put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text, attachments)
+            }.getOrElse { status="Napaka priprave poročila klica.";false }
+            onStored(stored)
+            if(stored)runCatching { flushAndSend(c) }.onFailure { status="Poročilo čaka v zasebni vrsti." }
+        }
     }
     /** Stable call ID plus a durable receipt prevents re-queuing after outbox cleanup/restart. */
     fun missedCall(c:Context,patient:String,id:String,text:String) {
@@ -85,8 +89,8 @@ object LiveReporting {
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }
         val folder = dir(c, patient)
-        if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
         val file = File(folder, "mail-$id.json"); if (file.exists()) return true
+        if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
         save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
             .put("to", JSONArray(to)).put("text", if(text.length>24000)text.take(23800)+"\n[POROČILO SKRAJŠANO zaradi omejitve velikosti.]" else text).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = "Čaka na pošiljanje."

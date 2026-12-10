@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createCalls} from './calls.mjs';
+import {createCalls} from './call-test-fixture.mjs';
 import {pcmWav,createCallReviewer,createDraftIllustrator} from './call-transcript.mjs';
 const draft={question:'Želim odejo.',labelSl:'ODEJA',labelUk:'КОВДРА',speechSl:'Prosim odejo.',speechUk:'Прошу ковдру.',motif:'Zložena modra odeja.',reason:'Izrecno omenjena odeja.',placementSl:'Predlog pod ŽELIM; umestitev preveri skrbnik.',meaningSl:'Z izbiro bi lahko prosila za odejo.'};
 test('review supplies placement, meaning and illustration, excluding duplicate concepts',async()=>{
@@ -91,7 +91,8 @@ test('end keeps bounded text for patient-only final review without holding the c
  await assert.rejects(f.peer('finishReview',{catalog:[]}),{status:403});
  const pending=f.patient('finishReview',{catalog:[]});await new Promise(r=>setImmediate(r));
  assert.equal((await f.patient('poll')).state,'idle');resolve([]);assert.equal((await pending).rows[0].text,'Prosim novo besedo.');
- assert.deepEqual((await f.patient('finishReview',{catalog:[]})).rows,[]);
+ assert.equal((await f.patient('finishReview',{catalog:[]})).rows[0].text,'Prosim novo besedo.');
+ await f.patient('ackReview');assert.equal((await f.patient('finishReview',{catalog:[]})).delivered,true);
 });
 test('failed AI review still returns recognized text, never invented proposals',async()=>{
  const f=await fixture({transcribe:async()=> 'Vprašanje.',review:async()=>{throw Error('offline')}});

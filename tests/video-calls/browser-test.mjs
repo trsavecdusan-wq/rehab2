@@ -1,7 +1,8 @@
-import {chromium} from 'playwright';
+import {pathToFileURL} from 'node:url';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 import http from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
-import {createCalls} from '../../backend/calls.mjs';
+import {createCalls} from '../../backend/call-test-fixture.mjs';
 import {createHash} from 'node:crypto';
 const records=new Map(),api=createCalls({store:{get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))},transcribe:async()=> 'Synthetic transcript fixture',review:async()=>[]});
 const token='synthetic-test-owner-'.repeat(3),owner=createHash('sha256').update(token).digest('hex'),secret='c'.repeat(64),peer=owner+'.'+secret;
@@ -14,8 +15,9 @@ const call=caller==='patient'?await patient('start',{contact:'synthetic'}):await
 if(caller==='patient')await api('accept',{id:call.id},peer,false);else await patient('accept',{id:call.id,contact:'synthetic'});
 const server=http.createServer(async(req,res)=>{const file=req.url==='/call.js'?'call.js':'call.html';res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const relay=process.env.TEST_RELAY==='1';const browser=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
-const evidence={mode:(relay?'required-public-TURN':'direct-loopback')+'-'+caller+'-transcript-'+transcription,caller,transcription,connected:false,oneWay:false,iceRestart:false};
+const relay=process.env.TEST_RELAY==='1';const browser=await chromium.launch({...(process.env.TEST_BROWSER_PATH?{executablePath:process.env.TEST_BROWSER_PATH}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
+if(relay&&!process.env.CALL_TURN_URLS)throw Error('Private TURN configuration is required for a relay test');
+const evidence={mode:(relay?'required-private-TURN':'direct-loopback')+'-'+caller+'-transcript-'+transcription,caller,transcription,connected:false,oneWay:false,iceRestart:false};
 try{
   const pages=[];
   for(const role of ['patient','peer']){

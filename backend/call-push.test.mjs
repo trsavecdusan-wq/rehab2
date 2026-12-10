@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createCalls} from './calls.mjs';
+import {createCalls} from './call-test-fixture.mjs';
 
 test('contact language follows invitation and both call directions without changing an active call',async()=>{
  const records=new Map(),owner='language-owner',hash=s=>createHash('sha256').update(s).digest('hex'),secret='e'.repeat(64),token=hash(owner)+'.'+secret;

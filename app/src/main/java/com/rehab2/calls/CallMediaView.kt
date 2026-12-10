@@ -15,6 +15,9 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
     private val transcriptionWorker=Executors.newFixedThreadPool(2)
+    private val imageWorker=Executors.newSingleThreadExecutor()
+    private val imageGeneration=java.util.concurrent.atomic.AtomicLong()
+    private val transportFolder=File(activity.cacheDir,"call-transport/"+java.util.UUID.randomUUID())
     private val transcriptionBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val reviewBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val consentBusy=java.util.concurrent.atomic.AtomicBoolean(false)
@@ -142,7 +145,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
     private fun offerFile(kind:String,file:File){
         val key=java.util.UUID.randomUUID().toString()
-        synchronized(files){files[key]=file;while(files.size>16)files.remove(files.keys.first())}
+        synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}
         js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+")")
     }
     fun audio(file:File){
@@ -151,13 +154,25 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         offerFile("audio",file)
     }
     fun symbol(label:String,file:File?){
+        if(closed || call.role!="patient")return
         CallReview.selection(activity,call,label,file)
         js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
-        if(closed || call.role!="patient")return
         if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return
         js("sendLabel("+JSONObject.quote(label)+")")
-        if(file==null || file.length()>2*1024*1024){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
-        offerFile("image",file)
+        val generation=imageGeneration.incrementAndGet()
+        if(file==null){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
+        imageWorker.execute {
+            if(closed || generation!=imageGeneration.get())return@execute
+            val result=runCatching { CallImageTransport.prepare(file,File(transportFolder,"$generation.img")) }
+            activity.runOnUiThread {
+                if(closed || generation!=imageGeneration.get() || CallContactStore.patient(activity)!=call.patient){result.getOrNull()?.delete();return@runOnUiThread}
+                result.onSuccess { CallDiagnostics.event(activity,"AAC_IMAGE_READY",JSONObject().put("bytesSent",it.length()));offerFile("image",it) }
+                    .onFailure { CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE") }
+            }
+        }
     }
-    fun close(){if(closed)return;speechGate.cancel();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) };view.removeJavascriptInterface("NativeCall");view.destroy();CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow()}
+    fun close(){if(closed)return;speechGate.cancel();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
+        try { view.removeJavascriptInterface("NativeCall");view.destroy() }
+        finally { CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
+    }
 }

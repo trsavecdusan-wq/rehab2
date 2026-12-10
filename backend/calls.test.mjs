@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCalls} from './calls.mjs';
+import {createCalls} from './call-test-fixture.mjs';
 import {createHash} from 'node:crypto';
 test('durable pairing approval, direction enforcement, acceptance, isolation, revocation and expiry',async()=>{
   const records=new Map();const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))};

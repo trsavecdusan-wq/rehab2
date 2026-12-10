@@ -11,19 +11,21 @@ object CallReview {
     private val selections=linkedMapOf<String,MutableList<Used>>()
     @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,file:java.io.File?) {
         if(call.role!="patient"||CallContactStore.patient(c)!=call.patient)return
+        CallReportQueue.selection(c,call,label,file)
         val list=selections.getOrPut(call.id){mutableListOf()}
         if(list.size<100)list.add(Used(label.take(500),file))
         while(selections.size>10)selections.remove(selections.keys.first())
     }
-    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject) {
-        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient)return
+    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,onStored:(Boolean)->Unit={}) {
+        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient){onStored(false);return}
         val info=result.optJSONObject("call")?:JSONObject()
         fun date(key:String)=info.optLong(key).takeIf{it>0}?.let{java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}?:"Ni potrjeno"
         val patient=CallIdentity.patientName(c).ifBlank{"Pacient"}
         val contact=CallIdentity.remote(c,call.contact)
         val accepted=info.optLong("acceptedAt")
         val duration=if(accepted>0)"${((info.optLong("endedAt")-accepted).coerceAtLeast(0))/1000} sekund od sprejema" else "Pogovor ni bil sprejet oziroma čas ni potrjen"
-        val used=selections.remove(call.id).orEmpty()
+        val persisted=CallReportQueue.selections(c,call)
+        val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optString("file").takeIf{it.isNotBlank()}?.let{java.io.File(it)}) }else selections[call.id].orEmpty()
         val header="REHAB — POROČILO KLICA\nKlical: ${if(call.caller=="patient")patient else contact}\nKlicani: ${if(call.caller=="patient")contact else patient}\nZačetek: ${date("startedAt")}\nSprejem: ${date("acceptedAt")}\nKonec: ${date("endedAt")}\nTrajanje: $duration\nČasovni pas: ${java.util.TimeZone.getDefault().id}\nPrepis: ${if(info.optBoolean("transcription"))"vključen; spodaj so prejeti odseki" else "izključen ali ni bil vzpostavljen"}\n\nIzbrane ikone (zaporedje, največ 100):\n${used.joinToString("\n"){it.label}.ifBlank{"Ni zabeleženih izbir."}}\n\n"
         val rows=result.optJSONArray("rows")?:JSONArray()
         val proposals=result.optJSONArray("proposals")?:JSONArray()
@@ -51,7 +53,8 @@ object CallReview {
             bitmap.recycle()
             if(bytes.size()<=210000)attachments.put(JSONObject().put("filename","uporabljene-ikone.jpg").put("content",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)))
         }
-        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=header,extra=attachments)
+        val recovery=if(info.optBoolean("timingEstimated"))"OPOZORILO: strežnik ali povezava sta se prekinila. Konec in trajanje nista potrjena; čas označuje zadnji shranjeni dogodek. Prepis je lahko nepopoln.\n\n" else ""
+        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=recovery+header,extra=attachments,onStored=onStored)
     }
     private val cursors=linkedMapOf<String,Int>()
     @Synchronized fun cursor(id:String)=cursors[id]?:0
@@ -89,7 +92,7 @@ object CallReview {
         sendReport(c,patient,"call-test-"+java.util.UUID.randomUUID(),(0 until rows.length()).map { rows.getJSONObject(it) },proposals,false,true)
         return proposals.length()
     }
-    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:String="",extra:JSONArray=JSONArray()) {
+    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:String="",extra:JSONArray=JSONArray(),onStored:(Boolean)->Unit={}) {
         val attachments=extra
         val drafts=(0 until proposals.length()).joinToString("\n\n") { i ->
             val p=proposals.getJSONObject(i);val filename="draft-${i+1}.jpg"
@@ -110,6 +113,6 @@ object CallReview {
             fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text")+
                 (if(it.optString("language")=="sl") "" else "\nSlovenski prevod (samodejni): "+it.optString("translationSl").ifBlank { "NI NA VOLJO — izvirnik je ohranjen." }) }+
             "\n"
-        LiveReporting.callReview(c,patient,id,prefix+text,attachments)
+        LiveReporting.callReview(c,patient,id,prefix+text,attachments,onStored)
     }
 }

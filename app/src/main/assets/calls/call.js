@@ -52,7 +52,12 @@ async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
 async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestart<5000)return;
  if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
  diag('RECONNECT',{attempt:retries});status('Obnavljam povezavo '+retries+'/'+MAX_RETRIES+' / Відновлення '+retries+'/'+MAX_RETRIES);
- try{if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});}catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
+ try{
+  // Refresh operator-issued TURN credentials on handover; do not discard the
+  // current working path when the configuration endpoint is temporarily offline.
+  try{const config=await api('ice');if(!stopped&&pc&&Array.isArray(config.iceServers))pc.setConfiguration?.(config);}catch(e){diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
+  if(stopped)return;if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});
+ }catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
 async function displayAsset(hash,b,kind){if(kind==='image'&&cfg.showSymbols===false)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {
     stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;
@@ -88,12 +93,12 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
   if(++queued>1024){queued--;diag('ASSET_QUEUE_FULL');return;}
   receiveQueue=receiveQueue.then(()=>receive(m)).finally(()=>queued--);
 }catch{incoming=null;}};}
-async function send(m){const dc=channel,deadline=Date.now()+5000;const valid=()=>!stopped&&dc===channel&&dc?.readyState==='open'&&(m.generation===undefined||m.generation===speechGeneration);if(cfg.role!=='patient'||!valid())return false;while(dc.bufferedAmount>131072){if(!valid()||Date.now()>deadline){diag('ASSET_SEND_TIMEOUT');return false;}await new Promise(r=>setTimeout(r,25));}if(!valid())return false;dc.send(JSON.stringify({...m,call:cfg.id,seq:++seq}));return true;}
+async function send(m){const dc=channel,deadline=Date.now()+5000;const valid=()=>!stopped&&dc===channel&&dc?.readyState==='open'&&(m.generation===undefined||m.generation===speechGeneration);if(cfg.role!=='patient'||!valid())return false;while(m.type!=='cancel'&&dc.bufferedAmount>32768){if(!valid()||Date.now()>deadline){diag('ASSET_SEND_TIMEOUT');return false;}await new Promise(r=>setTimeout(r,25));}if(!valid())return false;dc.send(JSON.stringify({...m,call:cfg.id,seq:++seq}));return true;}
 function sendLabel(text){send({type:'label',text,generation:speechGeneration}).catch(()=>{});}
-function cancelSpeech(){speechGeneration++;send({type:'cancel',generation:speechGeneration}).catch(()=>{});}
+function cancelSpeech(){speechGeneration++;for(const p of acknowledgements.values())p.resolve('cancel');acknowledgements.clear();send({type:'cancel',generation:speechGeneration}).catch(()=>{});}
 let imageFetchGeneration=0;
 async function queueNativeAsset(kind,url){const generation=speechGeneration,imageGeneration=kind==='image'?++imageFetchGeneration:0;
-  try{const r=await fetch(url);const bytes=new Uint8Array(await r.arrayBuffer());if(!bytes.length||bytes.length>8*1024*1024||stopped||(kind==='audio'&&generation!==speechGeneration)||(kind==='image'&&imageGeneration!==imageFetchGeneration))return;
+  try{const r=await fetch(url);const bytes=new Uint8Array(await r.arrayBuffer());if(!bytes.length||bytes.length>8*1024*1024||stopped||generation!==speechGeneration||(kind==='image'&&imageGeneration!==imageFetchGeneration))return;
     let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));queueAsset(kind,btoa(text));
   }catch{status('Datoteka ni bila prenesena / Файл не передано');}
 }
@@ -127,7 +132,9 @@ async function media(){if(started)return;if(mediaPromise)return mediaPromise;con
   pc.onsignalingstatechange=()=>diag('SIGNALING_STATE',{signaling:owner.signalingState});
   pc.onicegatheringstatechange=()=>diag('ICE_GATHERING',{gathering:owner.iceGatheringState});
   pc.oniceconnectionstatechange=()=>{diag('ICE_STATE',{ice:owner.iceConnectionState});if(['connected','completed'].includes(owner.iceConnectionState))connected();};
-  pc.ontrack=e=>{if(stopped||owner!==pc)return;let remote=$('remote').srcObject;if(!remote){remote=new MediaStream();$('remote').srcObject=remote;}if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);$('remote').play().catch(e=>diag('PLAYBACK_ERROR',{error:errorCode(e)}));diag('REMOTE_TRACK',{stage:e.track.kind,state:e.track.readyState});};
+  pc.ontrack=e=>{if(stopped||owner!==pc)return;let remote=$('remote').srcObject;if(!remote){remote=new MediaStream();$('remote').srcObject=remote;}if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);$('remote').play().catch(e=>diag('PLAYBACK_ERROR',{error:errorCode(e)}));diag('REMOTE_TRACK',{stage:e.track.kind,state:e.track.readyState,ms:Date.now()-setupAt});
+   if(e.track.kind==='video'&&$('remote').requestVideoFrameCallback)$('remote').requestVideoFrameCallback(()=>{if(!stopped&&owner===pc)diag('FIRST_REMOTE_VIDEO_FRAME',{ms:Date.now()-setupAt});});
+  };
   pc.ondatachannel=e=>bind(e.channel);
   pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){if(!failedAt)failedAt=Date.now();networkChanged();}};
   stream?.getTracks().forEach(t=>pc.addTrack(t,stream));

@@ -47,8 +47,8 @@ class CallIncomingActivity:AppCompatActivity(){
         }}.getOrNull()
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
         status=TextView(this).apply{text="Preverjam klic …";textSize=28f};root.addView(status)
-        accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
-        root.addView(Button(this).apply{text="ZAVRNI / ВІДХИЛИТИ";minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
+        accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(android.graphics.Color.DKGRAY,android.graphics.Color.rgb(27,125,55)));isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
+        root.addView(Button(this).apply{text="ZAVRNI / ВІДХИЛИТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(179,38,30));minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
         setContentView(root);handler.post(refresh);handler.postDelayed({close()},45000)
     }
     private fun answer(){

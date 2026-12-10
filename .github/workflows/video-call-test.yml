@@ -2,7 +2,7 @@ name: Video call transport tests
 on:
   workflow_dispatch:
   push:
-    branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
+    branches: [codex/video-call-prototype, codex/call-transcript-defaults-866, codex/development-package-b]
 permissions:
   contents: read
 jobs:
@@ -23,14 +23,8 @@ jobs:
               TEST_CALLER=$caller TEST_TRANSCRIPTION=$transcription node tests/video-calls/browser-test.mjs
             done
           done
-      - name: Actual public TURN allocation
-        continue-on-error: true
-        run: node tests/video-calls/turn-probe.mjs
-      - name: Actual WebRTC through required TURN
-        continue-on-error: true
-        env:
-          TEST_RELAY: '1'
-        run: node tests/video-calls/browser-test.mjs
+      - name: Private TURN test scope
+        run: echo 'Direct synthetic media tests only. Private TURN and mobile networks require the separately authorized device probe; no public test TURN fallback.'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

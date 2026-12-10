@@ -1,0 +1,72 @@
+package com.rehab2.calls
+
+import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Private profile-scoped recovery journal, independent of APK version and process lifetime. */
+object CallReportQueue {
+    private val working=AtomicBoolean(false)
+    @Volatile var status="Ni čakajočega poročila klica."
+        private set
+    private fun file(c:Context,call:CallNetwork.Active):File {
+        require(call.id.matches(Regex("[a-f0-9]{48}")) && call.patient.matches(Regex("[A-Za-z0-9_-]+")))
+        return File(c.noBackupFilesDir,"call-reports/${call.patient}/${call.id}.json").also{it.parentFile?.mkdirs()}
+    }
+    private fun read(f:File)=JSONObject(AtomicFile(f).openRead().bufferedReader().use{it.readText()})
+    private fun save(f:File,row:JSONObject){val a=AtomicFile(f);val out=a.startWrite();try{out.write(row.toString().toByteArray(Charsets.UTF_8));a.finishWrite(out)}catch(e:Exception){a.failWrite(out);throw e}}
+    @Synchronized fun remember(c:Context,call:CallNetwork.Active) {
+        if(call.role!="patient")return
+        runCatching { val f=file(c,call);if(!f.exists())save(f,JSONObject().put("id",call.id).put("contact",call.contact).put("name",call.name).put("caller",call.caller).put("patient",call.patient).put("language",call.language).put("createdAt",System.currentTimeMillis()).put("selections",JSONArray())) }
+            .onFailure{status="Shranjevanje poročila klica ni uspelo."}
+    }
+    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,image:File?) {
+        remember(c,call);runCatching { val f=file(c,call);val r=read(f);val a=r.optJSONArray("selections")?:JSONArray();if(a.length()<100)a.put(JSONObject().put("label",label.take(500)).put("file",image?.path?:""));r.put("selections",a);save(f,r) }.onFailure{status="Izbira za poročilo ni shranjena."}
+    }
+    @Synchronized fun selections(c:Context,call:CallNetwork.Active):JSONArray=runCatching{read(file(c,call)).optJSONArray("selections")?:JSONArray()}.getOrDefault(JSONArray())
+    fun finish(c:Context,call:CallNetwork.Active){remember(c,call);retry(c)}
+    fun retry(c:Context){
+        if(CallNetwork.peer(c)||!working.compareAndSet(false,true))return
+        val app=c.applicationContext
+        Thread {
+            try {
+                val patient=CallContactStore.patient(app)
+                val folder=File(app.noBackupFilesDir,"call-reports/$patient")
+                val now=System.currentTimeMillis()
+                val file=folder.listFiles().orEmpty().filter{it.extension=="json"}.sortedBy{it.lastModified()}.firstOrNull{f->
+                    runCatching{val r=read(f);r.optString("id")!=CallNetwork.active?.id&&!r.optBoolean("expired")&&r.optLong("nextAt")<=now}.getOrDefault(false)
+                }?:return@Thread
+                val row=read(file)
+                if(now-row.getLong("createdAt")>7*86400000L){row.remove("result");row.remove("selections");row.put("expired",true);save(file,row);status="Poročilo je preseglo 7 dni; prevzem ni potrjen.";return@Thread}
+                val call=CallNetwork.Active(row.getString("id"),row.getString("contact"),row.optString("name"),row.getString("caller"),"patient",patient,row.optString("language","sl"))
+                try {
+                    check(CallContactStore.patient(app)==patient)
+                    val body=JSONObject().put("id",call.id).put("contact",call.contact)
+                    if(!row.optBoolean("mailQueued")) {
+                        CallNetwork.request(app,"end",body)
+                        val result=row.optJSONObject("result")?:CallNetwork.request(app,"finishReview",JSONObject(body.toString()).put("catalog",CallReview.catalog(app)))
+                        if(result.optBoolean("delivered")){file.delete();status="Poročilo je že prevzeto.";return@Thread}
+                        row.put("result",result);save(file,row)
+                        check(CallContactStore.patient(app)==patient)
+                        val latch=CountDownLatch(1);var stored=false
+                        CallReview.finish(app,call,result){ok->stored=ok;latch.countDown()}
+                        check(latch.await(45,TimeUnit.SECONDS)&&stored)
+                        row.put("mailQueued",true);row.remove("result");row.remove("selections");save(file,row)
+                    }
+                    check(CallContactStore.patient(app)==patient)
+                    check(CallNetwork.request(app,"ackReview",body).optBoolean("acknowledged"))
+                    file.delete();status="Poročilo je varno v čakalni vrsti e-pošte."
+                }catch(_:Exception){
+                    val attempts=row.optInt("attempts")+1;row.put("attempts",attempts).put("nextAt",now+minOf(3600000L,30000L*(1L shl minOf(attempts,6))));save(file,row)
+                    status="Poročilo klica čaka na ponovitev ($attempts).";CallDiagnostics.event(app,"FINAL_REPORT_PENDING",JSONObject().put("attempt",attempts))
+                }
+            }catch(_:Exception){status="Čakalna vrsta poročil ni dosegljiva."}
+            finally {working.set(false)}
+        }.start()
+    }
+}
