@@ -7,23 +7,46 @@ function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableEr
 function permanent(e){return ['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError','SecurityError','TypeError'].includes(e?.name)||/^HTTP_(400|401|403|404|409|410|422)$/.test(e?.code);}
 function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('Klic ni vzpostavljen: '+code+' — odprite diagnostiko / Не вдалося з’єднати: '+code);}
 const pending=new Map(),assets=new Map(),acknowledgements=new Map();let ticket=0,transfer=0,speechGeneration=0,remoteGeneration=0,remoteSound=null;
-let remotePlaybackToken=0;
+let remotePlaybackToken=0,remoteOutputTimer,remoteLoadTimer,remoteOutputHeld=false,remoteOutputWasMuted=false,completedRemoteGeneration=-1;
+// Device output buffers may still be audible after the media ended callback.
+// This only delays restoring capture; video and a new AAC selection never wait.
+const SPEECH_OUTPUT_TAIL_MS=250;
 // Separate leases: an old end/error/cancel cannot unmute a newer or overlapping utterance.
 function createMicrophoneGate(read){
- const versions=new Map(),holds=new Map();
+ const versions=new Map(),holds=new Map(),ending=new Map();
  function refresh(){const s=read(),enabled=!s.stopped&&!!s.microphone&&holds.size===0;
   try{for(const t of s.tracks)t.enabled=enabled;return s.tracks.every(t=>t.enabled===enabled);}catch{return false;}}
  return {refresh,isHeld:()=>holds.size>0,
   hold(kind,token){if(!Number.isSafeInteger(token)||token<1)return false;const last=versions.get(kind)||0;
-   if(token<=last)return holds.get(kind)===token&&refresh();versions.set(kind,token);holds.set(kind,token);return refresh();},
+   if(token<=last)return holds.get(kind)===token&&ending.get(kind)!==token&&refresh();versions.set(kind,token);ending.delete(kind);holds.set(kind,token);return refresh();},
   release(kind,token){if(!Number.isSafeInteger(token)||token<1||token<(versions.get(kind)||0))return false;
-   versions.set(kind,token);holds.delete(kind);return refresh();}
+   versions.set(kind,token);ending.delete(kind);holds.delete(kind);return refresh();},
+  releaseAfter(kind,token,delay){if(!Number.isSafeInteger(token)||token<1||token<(versions.get(kind)||0))return false;
+   versions.set(kind,token);ending.set(kind,token);
+   setTimeout(()=>{if(versions.get(kind)!==token||ending.get(kind)!==token)return;ending.delete(kind);holds.delete(kind);refresh();},delay);return true;}
  };
 }
 const microphoneGate=createMicrophoneGate(()=>({tracks:stream?.getAudioTracks?.()||[],microphone:cfg?.microphone,stopped}));
 function prepareNativeSpeech(token){const allowed=!stopped&&microphoneGate.hold('native',token);diag('AAC_MIC_GATE',{audio:false,generation:token});NativeCall.speechGateReady(token,allowed);}
-function releaseNativeSpeech(token){microphoneGate.release('native',token);diag('AAC_MIC_RELEASE',{generation:token});}
-function stopRemoteSpeech(){const token=remotePlaybackToken;remoteSound?.pause();remoteSound=null;microphoneGate.release('remote',token);}
+function releaseNativeSpeech(token){microphoneGate.releaseAfter('native',token,SPEECH_OUTPUT_TAIL_MS);diag('AAC_MIC_RELEASE',{generation:token});}
+function clearRemoteSymbol(){$('aac').style.display='none';$('symbol').src='';$('label').textContent='';}
+function holdRemoteOutput(){
+ clearTimeout(remoteOutputTimer);clearTimeout(remoteLoadTimer);
+ if(!remoteOutputHeld){remoteOutputWasMuted=!!$('remote').muted;remoteOutputHeld=true;}
+ // The received AAC file and incoming microphone audio must not play together.
+ // Mute the element's audio only: the remote camera remains visible and live.
+ $('remote').muted=true;
+}
+function releaseRemoteOutput(token){clearTimeout(remoteOutputTimer);remoteOutputTimer=setTimeout(()=>{
+ if(token!==remotePlaybackToken||remoteSound)return;
+ if(remoteOutputHeld)$('remote').muted=remoteOutputWasMuted;remoteOutputHeld=false;
+},SPEECH_OUTPUT_TAIL_MS);}
+function stopRemoteSpeech(){const token=remotePlaybackToken;clearTimeout(remoteLoadTimer);remoteSound?.pause();remoteSound=null;
+ microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);}
+function awaitingRemoteAudio(g){holdRemoteOutput();const token=remotePlaybackToken;
+ // A missing/corrupt transfer must never leave the conversation muted forever.
+ remoteLoadTimer=setTimeout(()=>{if(!stopped&&g>=remoteGeneration&&token===remotePlaybackToken&&!remoteSound){clearRemoteSymbol();releaseRemoteOutput(token);diag('REMOTE_AUDIO_FAILED');}},15000);
+}
 // Private WebView origin persists across APK upgrades. Verified immutable hashes
 // are scoped to this pairing; quota errors retain previous files and use memory.
 async function cacheAsset(hash,bytes,kind){try{
@@ -41,7 +64,7 @@ const $=id=>document.getElementById(id);
 function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Object.assign(Error('timeout'),{name:'TimeoutError'}));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);if(error){const e=Error('request');e.code=typeof error==='object'?error.code:'BACKEND_FAILURE';p.reject(e);}else p.resolve(value);}
 function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
-function shutdown(){stopped=true;epoch++;stopCapture();clearTimeout(timer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
+function shutdown(){stopped=true;epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
 async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
  if(pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'});}
@@ -58,12 +81,12 @@ async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestar
   try{const config=await api('ice');if(!stopped&&pc&&Array.isArray(config.iceServers))pc.setConfiguration?.(config);}catch(e){diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
   if(stopped)return;if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});
  }catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
-async function displayAsset(hash,b,kind){if(kind==='image'&&cfg.showSymbols===false)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
+async function displayAsset(hash,b,kind,g=remoteGeneration){if(kind==='image'&&(cfg.showSymbols===false||g<=completedRemoteGeneration))return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {
-    stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;
-    if(!microphoneGate.hold('remote',token)){stopRemoteSpeech();diag('REMOTE_AUDIO_FAILED');return;}
-    const restore=()=>{if(remoteSound===sound){remoteSound=null;microphoneGate.release('remote',token);}};
-    sound.onended=restore;sound.onerror=restore;try{await sound.play();diag('REMOTE_AAC_STARTED');}catch{restore();diag('REMOTE_AUDIO_FAILED');}
+    stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;holdRemoteOutput();
+    if(!microphoneGate.hold('remote',token)){stopRemoteSpeech();clearRemoteSymbol();diag('REMOTE_AUDIO_FAILED');return;}
+    const restore=()=>{if(remoteSound===sound){remoteSound=null;completedRemoteGeneration=Math.max(completedRemoteGeneration,g);clearRemoteSymbol();microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);diag('REMOTE_AAC_FINISHED');}};
+    sound.onended=restore;sound.onerror=restore;try{await sound.play();diag('REMOTE_AAC_STARTED',{audio:!$('remote').muted,local:microphoneGate.isHeld()});}catch{restore();diag('REMOTE_AUDIO_FAILED');}
   }
 }
 async function digest(b){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');}
@@ -71,17 +94,18 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
  async function receive(m){try{
   if(stopped||dc!==channel)return;
   if(m.generation<remoteGeneration)return;
-  if(m.type==='label'){if(cfg.showSymbols===false)return;$('aac').style.display='flex';$('label').textContent=String(m.text).slice(0,2000);return;}
+  if(m.type==='label'){if(cfg.showSymbols===false||m.generation<=completedRemoteGeneration)return;$('aac').style.display='flex';$('label').textContent=String(m.text).slice(0,2000);return;}
   if(m.type==='begin'){if(!['audio','image'].includes(m.kind)||!Number.isSafeInteger(m.bytes)||m.bytes<1||m.bytes>8*1024*1024||!/^[a-f0-9]{64}$/.test(m.hash))return;
+    if(m.kind==='audio')awaitingRemoteAudio(m.generation??remoteGeneration);
     const cached=await Promise.race([cacheAsset(m.hash),new Promise(r=>setTimeout(r,500))]);
     const have=cached?.bytes?.byteLength===m.bytes&&await digest(cached.bytes)===m.hash;
     if(stopped||dc!==channel||m.generation<remoteGeneration)return;
     incoming=have?null:{...m,parts:[],size:0};dc.send(JSON.stringify({call:cfg.id,type:have?'have':'need',hash:m.hash,request:m.request}));
-    if(have)await displayAsset(m.hash,new Uint8Array(cached.bytes),m.kind);return;}
+    if(have)await displayAsset(m.hash,new Uint8Array(cached.bytes),m.kind,m.generation??remoteGeneration);return;}
   if(m.type==='chunk'&&incoming&&(m.request===undefined||m.request===incoming.request)){if(typeof m.data!=='string')return;incoming.size+=m.data.length;if(incoming.size>Math.ceil(incoming.bytes/3)*4+4){incoming=null;return;}incoming.parts.push(m.data);return;}
   if(m.type==='finish'&&incoming&&(m.request===undefined||m.request===incoming.request)){const a=incoming;incoming=null;const b=Uint8Array.from(atob(a.parts.join('')),c=>c.charCodeAt(0));if(b.length!==a.bytes)return;const hash=await digest(b);if(hash!==a.hash||stopped||a.generation<remoteGeneration)return;
     // Saving is optional; a slow IndexedDB transaction must not delay speech.
-    cacheAsset(hash,b,a.kind).catch(()=>{});await displayAsset(hash,b,a.kind);
+    cacheAsset(hash,b,a.kind).catch(()=>{});await displayAsset(hash,b,a.kind,a.generation??remoteGeneration);
   }
  }catch{incoming=null;}}
  dc.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>25000||stopped)return;try{
@@ -89,7 +113,7 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
   // The phone may acknowledge cache availability, but may never send an icon or speech.
   if(cfg.role==='patient'){if(['have','need'].includes(m.type)){const p=acknowledgements.get(m.request);if(p&&p.hash===m.hash){acknowledgements.delete(m.request);p.resolve(m.type);}}return;}
   if(!Number.isSafeInteger(m.seq)||m.seq<=lastSeq)return;lastSeq=m.seq;
-  if(m.type==='cancel'){remoteGeneration=Math.max(remoteGeneration,Number(m.generation)||0);incoming=null;stopRemoteSpeech();return;}
+  if(m.type==='cancel'){remoteGeneration=Math.max(remoteGeneration,Number(m.generation)||0);incoming=null;stopRemoteSpeech();clearRemoteSymbol();return;}
   if(++queued>1024){queued--;diag('ASSET_QUEUE_FULL');return;}
   receiveQueue=receiveQueue.then(()=>receive(m)).finally(()=>queued--);
 }catch{incoming=null;}};}
@@ -155,7 +179,7 @@ async function flushIce(){const queued=ice;ice=[];for(const c of queued)await ca
 async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')return;try{
  const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');
  if(pair)diag('SELECTED_PAIR',{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType,bytesSent:pair.bytesSent,bytesReceived:pair.bytesReceived,rtt:Math.round((pair.currentRoundTripTime||0)*1000)});
- for(const r of stats.values())if(r.type==='inbound-rtp')diag('RECEIVED_MEDIA',{stage:r.kind,bytesReceived:r.bytesReceived,frames:r.framesDecoded||0});
+ for(const r of stats.values())if(r.type==='inbound-rtp')diag('RECEIVED_MEDIA',{stage:r.kind,bytesReceived:r.bytesReceived,frames:r.framesDecoded||0,packetsLost:r.packetsLost,jitterMs:Math.round((r.jitter||0)*1000),concealedSamples:r.concealedSamples,totalSamplesReceived:r.totalSamplesReceived});
  }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
 async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
  if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}

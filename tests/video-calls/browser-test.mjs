@@ -46,6 +46,21 @@ try{
   const chunks=await pages[0].evaluate(()=>window.chunkCount);
   await pages[0].evaluate(async data=>{queueAsset('image',data);await assetQueue;},png);
   if(await pages[0].evaluate(()=>window.chunkCount)!==chunks)throw Error('Cached asset retransmitted');evidence.verifiedPersistentCache=true;
+  // Actual browser AAC playback must not mix with incoming microphone audio.
+  // Synthetic PCM verifies routing/lifecycle only, never human pronunciation.
+  await pages[0].evaluate(()=>{
+    const rate=16000,count=rate*2,b=new ArrayBuffer(44+count*2),v=new DataView(b);
+    const str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};
+    str(0,'RIFF');v.setUint32(4,36+count*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,count*2,true);
+    for(let i=0;i<count;i++)v.setInt16(44+2*i,Math.sin(i*2*Math.PI*440/rate)*4000,true);
+    let data='';for(const n of new Uint8Array(b))data+=String.fromCharCode(n);queueAsset('audio',btoa(data));
+  });
+  await pages[1].waitForFunction(()=>remoteSound&&!remoteSound.paused,null,{timeout:10000});
+  if(!await pages[1].evaluate(()=>document.getElementById('remote').muted&&!stream.getAudioTracks()[0].enabled&&stream.getVideoTracks()[0].enabled))throw Error('AAC output/microphone isolation failed');
+  await pages[1].waitForFunction(()=>!remoteSound&&!document.getElementById('remote').muted&&stream.getAudioTracks()[0].enabled,null,{timeout:8000});
+  if(await pages[1].locator('#aac').isVisible())throw Error('Finished AAC overlay remains visible');
+  evidence.aacOutputIsolationAndOverlayCleanup=true;
   // Lose the first handover notification: the periodic recovery must retry it.
   const callerPage=pages[caller==='patient'?0:1],calleePage=pages[caller==='patient'?1:0];
   await calleePage.evaluate(()=>{const original=NativeCall.request;let dropped=false;NativeCall.request=(n,a,b)=>{if(a==='signal'&&JSON.parse(b).kind==='restart'&&!dropped){dropped=true;reply(n,null,true);return;}original(n,a,b);};});

@@ -36,15 +36,46 @@ test('automatic transcription honors persisted opt-out and has no modal confirma
  assert.deepEqual(requests,[false,true]);
 });
 
-test('icon speech mutes only the local microphone and restores it on end or failure',async()=>{
+function playbackFixture(){
  const nodes=Object.fromEntries(['end','aac','symbol','label','remote','capture','captureStatus'].map(id=>[id,{style:{},textContent:'',src:'',muted:false}]));
- const track={enabled:true};let sound;
- const context=vm.createContext({document:{getElementById:id=>nodes[id]},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Blob,crypto:webcrypto,Uint8Array,Map,Promise,setTimeout,clearTimeout,Audio:class{constructor(){sound=this}play(){return Promise.resolve()}pause(){}}});
+ const track={enabled:true},video={enabled:true},sounds=[],timers=new Map();let timerId=0;
+ const tick=delay=>{for(const [id,t] of [...timers])if(t.delay===delay){timers.delete(id);t.f();}};
+ const context=vm.createContext({document:{getElementById:id=>nodes[id]},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Blob,crypto:webcrypto,Uint8Array,Map,Promise,setTimeout:(f,delay)=>{timers.set(++timerId,{f,delay});return timerId;},clearTimeout:id=>timers.delete(id),Audio:class{constructor(){sounds.push(this)}play(){return Promise.resolve()}pause(){this.paused=true;}}});
  vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
- context.track=track;vm.runInContext("cfg={id:'test',role:'peer',microphone:true};stream={getAudioTracks:()=>[track]};",context);
- await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);
- assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,false);
- sound.onended();assert.equal(track.enabled,true);
- await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);sound.onerror();assert.equal(track.enabled,true);
- vm.runInContext('cfg.microphone=false',context);await vm.runInContext("displayAsset('audio',new Uint8Array([82,73]),'audio')",context);sound.onended();assert.equal(track.enabled,false);
+ context.track=track;context.video=video;vm.runInContext("cfg={id:'test',role:'peer',microphone:true};stream={getAudioTracks:()=>[track],getVideoTracks:()=>[video]};",context);
+ return {nodes,track,video,sounds,tick,run:s=>vm.runInContext(s,context)};
+}
+
+test('received AAC exclusively owns audio output, hides its icon on end and restores capture after output tail',async()=>{
+ const {run,nodes,track,video,sounds,tick}=playbackFixture();
+ await run("displayAsset('image',new Uint8Array([1]),'image',0)");
+ await run("displayAsset('audio',new Uint8Array([82,73]),'audio',0)");
+ assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,true);assert.equal(video.enabled,true);
+ sounds[0].onended();assert.equal(nodes.aac.style.display,'none');assert.equal(nodes.symbol.src,'');
+ assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,true);
+ tick(250);assert.equal(track.enabled,true);assert.equal(nodes.remote.muted,false);
+ await run("displayAsset('late-image',new Uint8Array([1]),'image',0)");assert.equal(nodes.aac.style.display,'none');
+});
+
+test('old audio completion and output-tail timers cannot clear or unmute a newer selection',async()=>{
+ const {run,nodes,track,sounds,tick}=playbackFixture();
+ await run("displayAsset('audio1',new Uint8Array([82,73]),'audio',0)");sounds[0].onended();
+ await run("displayAsset('image2',new Uint8Array([1]),'image',1)");
+ await run("displayAsset('audio2',new Uint8Array([82,73]),'audio',1)");
+ tick(250);sounds[0].onended();assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,true);assert.equal(nodes.aac.style.display,'flex');
+ sounds[1].onended();tick(250);assert.equal(track.enabled,true);assert.equal(nodes.remote.muted,false);
+});
+
+test('audio failure and cancellation restore output without overriding manual microphone mute',async()=>{
+ const {run,nodes,track,sounds,tick}=playbackFixture();
+ run('cfg.microphone=false');await run("displayAsset('audio',new Uint8Array([82,73]),'audio',0)");
+ sounds[0].onerror();tick(250);assert.equal(track.enabled,false);assert.equal(nodes.remote.muted,false);
+ await run("displayAsset('audio2',new Uint8Array([82,73]),'audio',1)");run('stopRemoteSpeech();clearRemoteSymbol()');
+ assert.equal(sounds[1].paused,true);tick(250);assert.equal(nodes.remote.muted,false);assert.equal(track.enabled,false);assert.equal(nodes.aac.style.display,'none');
+});
+
+test('a missing audio transfer restores output after a bounded timeout and keeps a pre-existing mute',()=>{
+ const {run,nodes,tick}=playbackFixture();run('awaitingRemoteAudio(0)');assert.equal(nodes.remote.muted,true);
+ tick(15000);tick(250);assert.equal(nodes.remote.muted,false);
+ nodes.remote.muted=true;run('awaitingRemoteAudio(0)');tick(15000);tick(250);assert.equal(nodes.remote.muted,true);
 });
