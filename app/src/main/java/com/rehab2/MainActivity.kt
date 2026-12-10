@@ -5145,6 +5145,7 @@ class MainActivity : AppCompatActivity() {
                 val profile = com.rehab2.patient.PatientProfileStore.load(this)
                 if (!com.rehab2.patient.PatientProfileStore.save(this, profile.copy(speechLanguage=languageCode))) return@createLanguageOptionView
                 prefs.edit().putString(PREF_ACTIVE_SPEECH_LANGUAGE, languageCode).apply()
+                com.rehab2.camera.PatientModules.apply(this)
                 refreshStatusModule()
                 refreshMainAacLanguageText()
                 startMainAacPretranslation(languageCode)

@@ -157,6 +157,15 @@ try:
   tap(save('mirror-exit'),'◀ NAZAJ');after_grid=node(save('mirror-restored'),'com.rehab2:id/mainAacGridContainer')
   assert positions==[(n.get('resource-id'),n.get('text')) for n in after_grid.iter('node')]
   checks.append('Emulator front/rear mirror, preserved header, private photograph, immediate return with unchanged grid identities and text')
+  tap(save('language-picker-entry'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('language-picker-uk'),'UA')
+  assert node(save('modules-uk-immediate'),'com.rehab2:id/btnMirror').get('text')=='ДЗЕРКАЛО'
+  tap(save('mirror-uk-open'),'com.rehab2:id/btnMirror');time.sleep(2)
+  t=save('mirror-uk-controls')
+  assert all(node(t,label) is not None for label in ['◀ НАЗАД','● ФОТО','↻ КАМЕРА'])
+  tap(t,'◀ НАЗАД')
+  tap(save('language-picker-return'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('language-picker-sl'),'SI')
+  assert node(save('modules-sl-immediate'),'com.rehab2:id/btnMirror').get('text')=='OGLEDALO'
+  checks.append('SL/UK flag changes bottom module labels immediately; mirror controls shown in Ukrainian; return to Slovenian')
   shell('pm revoke com.rehab2 android.permission.CAMERA');restart();tap(save('mirror-denied'),'com.rehab2:id/btnMirror');time.sleep(1)
   shell('input keyevent KEYCODE_BACK');assert node(save('mirror-permission-cancel'),'com.rehab2:id/mainAacGridContainer') is not None
   checks.append('Camera permission cancellation leaves communicator available')
