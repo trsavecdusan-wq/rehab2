@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.novarehab.ui850">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30" />
+    <queries><package android:name="com.rehab2" /></queries>
     <application android:label="NovaRehab CI UI inspector" />
     <instrumentation android:name="com.novarehab.ui850.DumpInstrumentation" android:targetPackage="com.novarehab.ui850" />
 </manifest>
