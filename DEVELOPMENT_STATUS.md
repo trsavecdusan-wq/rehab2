@@ -1,5 +1,15 @@
 # Razvojno stanje REHAB
 
+## Aktivni paket E – EXTRA HIGH
+
+- **IN_PROGRESS**: veja `codex/development-package-e`, osnova `6fec8f43`, kontrolna veja `codex/checkpoint-package-cd-20261210`; začetno delovno drevo čisto in oddaljena osnova enaka.
+- **IMPLEMENTED, preverjanje v teku**: dejanski lokalni modul UČENJE, skupni ActivitySession/ExerciseResult, razložljivi predlogi 2–6 možnosti, ločeni jeziki, osebne fotografije, lokalni posnetki, zaščitene nastavitve/dnevni program in rezultati v isti šifrirani terapevtski bazi. Predlog ne začne govora ali aktivnosti sam.
+- **VERIFIED**: 1817 determinističnih kontrol sprejema/zavrnitve/premora, generacij, ločitve dveh pacientov in jezikov, pomoči in zahtevnosti; prvi 3 testi fotografije/jezika klica uspešni. Prva lokalna gradnja učnega modula uspešna; končna razširjena gradnja še sledi.
+- **IMPLEMENTED, preverjanje v teku**: fotografija klica do prve videosličice, zastava SL/UK in začasni klicni jezik; majhna strežniška razširitev za overjeno fotografijo/jezik še ni nameščena v produkcijo.
+- Kandidat **1.2.882 / 11070** še ni nameščen. Na napravah ostaja preverjena 880. Fizična demonstracija ne bo zapisovala testnih odgovorov v Lanino statistiko.
+- **D odprto**: popolna kopija/migracija, več naprav, oddaljene vloge in aktivacija vsebinskih paketov ostajajo nedokončani. **H**: kakovost zvoka in končna fizična matrika ostajata odloženi. Produkcijska izdaja ni dovoljena.
+- Posodobljeno 2026-12-11 (UTC+01:00). [Poročilo E](docs/DEVELOPMENT_PACKAGE_E_REVIEW.md).
+
 ## Aktivni paket C + D – EXTRA HIGH
 
 - **IN_PROGRESS**: zaključena je preverljiva lokalna osnova C/D, celotna večnapravna arhitektura še ni dokončana. Veja `codex/development-package-c-d`, osnova `bb77c2c6`; kontrolna veja `codex/checkpoint-package-b-20261210`.

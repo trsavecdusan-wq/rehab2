@@ -65,8 +65,10 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       if(!r.contacts[contact]&&Object.keys(r.contacts).length>=50)fail(429,'Contact limit');
       if(b.language!==undefined && (typeof b.language!=='string'||! /^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(b.language)))fail(400,'Invalid language');
       if(b.patientName!==undefined && (typeof b.patientName!=='string'||b.patientName.length>100||/[\x00-\x1f\x7f]/.test(b.patientName)))fail(400,'Invalid name');
+      if(b.patientPhoto!==undefined&&(typeof b.patientPhoto!=='string'||b.patientPhoto.length>44000||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.patientPhoto)))fail(400,'Invalid portrait');
       r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
       if(b.patientName!==undefined)r.contacts[contact].patientName=b.patientName.trim();
+      if(b.patientPhoto!==undefined)r.contacts[contact].patientPhoto=b.patientPhoto;
       await save(owner,r);
       for(const [key,c] of calls)if(c.owner===owner&&c.contact===contact && !(c.caller==='patient'?b.outgoing:b.incoming))drop(key);
       return {saved:true};
@@ -138,7 +140,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
-    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||''};
+    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
     if(action==='ice'){
       return callIce({now});
@@ -163,7 +165,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
       const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
@@ -178,6 +180,12 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       const h=(r.history||[]).find(h=>h.id===b.id);if(h){h.outcome='accepted';h.acceptedAt=now();await save(owner,r);}
       await snapshot(b.id,v,c,h);
       v.state='accepted';v.expires=now()+7200000;return {accepted:true};
+    }
+    if(action==='language'){
+      if(!['sl','uk'].includes(b.language))fail(400,'Unsupported call language');
+      if(v.language!==b.language){v.language=b.language;v.languageRevision=(v.languageRevision||0)+1;
+        if(v.capture){v.capture.epoch++;for(const job of v.capture.jobs.values())job.abort();v.capture.jobs.clear();}}
+      return {language:v.language,languageRevision:v.languageRevision||0};
     }
     if(['consent','transcribe','review','selection'].includes(action)){
       if(v.state!=='accepted')fail(409,'Call not accepted');
@@ -203,6 +211,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       if(action==='review'&&!device)fail(403,'Patient device required');
       if(action==='review'&&(now()-t.lastReview<60000||!t.rows.length))fail(429,'Review not ready');
       if(action==='transcribe'&&t.count>=900)fail(429,'Call transcription limit');
+      if(action==='transcribe'&&b.language!==undefined&&b.language!==v.language)fail(409,'Call language changed');
       if(action==='transcribe'&&now()-(t.lastAudio[role]??-Infinity)<6000)fail(429,'Audio interval');
       const wav=action==='transcribe'?pcmWav(b.audio):null;
       if(wav){const budget=audioBudgets.get(owner)||{count:0,until:now()+3600000};if(budget.count>=420)fail(429,'Hourly transcription limit');budget.count++;audioBudgets.set(owner,budget);}

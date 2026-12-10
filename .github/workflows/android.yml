@@ -44,6 +44,10 @@ jobs:
           java -cp build/package-cd-policy CameraPolicyTest
           java -cp build/package-cd-policy ProtectedEnvelopeTest
           java -cp build/package-cd-policy ContentActivityTest
+      - name: Test package E voluntary learning and explainable adaptation
+        run: |
+          javac -encoding UTF-8 -d build/package-e-policy app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java app/src/main/java/com/rehab2/rehabilitation/LearningPolicy.java tests/package-e/LearningPolicyTest.java
+          java -cp build/package-e-policy LearningPolicyTest
 
   build-debug:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')

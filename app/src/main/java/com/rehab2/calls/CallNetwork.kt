@@ -36,7 +36,7 @@ object CallNetwork {
             return result
         }catch(e:Exception){CallDiagnostics.failure(c,action,e);throw e}
     }
-    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language).put("patientName",CallIdentity.patientName(c))).also{CallPush.register(c)}
+    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language).put("patientName",CallIdentity.patientName(c)).put("patientPhoto",if(contact.outgoing||contact.incoming)CallPortrait.outgoing(c) else "")).also{CallPush.register(c)}
     fun mediaPermissions(a:Activity):Boolean {
         val s=CallContactStore.settings(a)
         val needed=mutableListOf<String>()

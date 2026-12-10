@@ -1117,7 +1117,12 @@ class MainActivity : AppCompatActivity() {
         for(i in 0 until header.childCount)header.getChildAt(i).visibility=View.GONE
         header.layoutParams=header.layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()}
         findViewById<View>(R.id.radioAndStatusHeader).visibility=View.GONE
-        callMedia=com.rehab2.calls.CallMediaView(this,active){closeVideoCall()}
+        callMedia=com.rehab2.calls.CallMediaView(this,active,{
+            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelMainAacVoiceAssistantQuestion();cancelMainAacGuidedAutoComplete()
+            mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
+            configureMainAacTiles();refreshStatusModule()
+        }){closeVideoCall()}
         header.addView(callMedia!!.view,android.widget.LinearLayout.LayoutParams(-1,-1))
         configureMainAacTiles();resetMainAacRootOnResume()
     }
@@ -5142,6 +5147,7 @@ class MainActivity : AppCompatActivity() {
 
         configuredLanguages.forEach { languageCode ->
             container.addView(createLanguageOptionView(languageCode) {
+                if(callMedia!=null){callMedia?.selectLanguage(languageCode);dialog.dismiss();return@createLanguageOptionView}
                 val profile = com.rehab2.patient.PatientProfileStore.load(this)
                 if (!com.rehab2.patient.PatientProfileStore.save(this, profile.copy(speechLanguage=languageCode))) return@createLanguageOptionView
                 prefs.edit().putString(PREF_ACTIVE_SPEECH_LANGUAGE, languageCode).apply()

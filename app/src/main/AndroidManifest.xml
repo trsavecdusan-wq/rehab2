@@ -52,6 +52,8 @@
         <activity android:name=".LiveTestActivity" android:exported="false" />
         <activity android:name=".LiveCaptureActivity" android:exported="false" />
         <activity android:name=".TherapyActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".LearningActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".LearningSettingsActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".CallSettingsActivity" android:exported="false" />
         <activity android:name=".CallDiagnosticsActivity" android:exported="false" />
         <activity android:name=".CallContactsActivity" android:exported="false" />

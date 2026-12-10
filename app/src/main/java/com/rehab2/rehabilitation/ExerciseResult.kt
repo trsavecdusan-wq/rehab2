@@ -19,9 +19,13 @@ data class ExerciseResult(
     val responseTimesMs:List<Long>,
     val pauses:Int,
     val voluntarilyStopped:Boolean,
-    val outcome:Outcome
+    val outcome:Outcome,
+    val instructionLanguage:String=language,
+    val presentation:String="recognition",
+    val repetitions:Int=0,
+    val helpType:String="none"
 ) {
-    enum class Outcome { COMPLETED, DECLINED, STOPPED, INTERRUPTED_BY_CALL }
+    enum class Outcome { ACTIVE, PAUSED, COMPLETED, DECLINED, STOPPED, INTERRUPTED_BY_CALL, INTERRUPTED }
     init {
         java.util.UUID.fromString(patientId)
         require(eventId.isNotBlank()&&exerciseId.isNotBlank()&&language.isNotBlank())
@@ -29,6 +33,7 @@ data class ExerciseResult(
         require(listOf(attempts,correct,incorrect,independent,assisted).all{it>=0})
         require(correct.toLong()+incorrect<=attempts&&independent.toLong()+assisted<=attempts)
         require(responseTimesMs.size<=attempts&&responseTimesMs.all{it>=0})
+        require(instructionLanguage.isNotBlank()&&presentation.isNotBlank()&&repetitions>=0&&helpType in setOf("none","word","image","caregiver"))
         if(outcome==Outcome.DECLINED)require(attempts==0&&incorrect==0)
     }
 }

@@ -18,7 +18,7 @@ public class ContentActivityTest {
         }
         File bomb=new File(parent,"bomb");try{ContentPackageStage.verify(new ByteArrayInputStream(zip("big.png",new byte[(int)ContentPackageStage.FILE_LIMIT+1])),bomb,Map.of("big.png",hash(image)));throw new AssertionError();}catch(IOException expected){check(!bomb.exists());}
         String owner=UUID.randomUUID().toString();ActivitySession session=new ActivitySession(owner,"memory","uk");long old=session.generation();
-        check(!session.resultAllowed(owner,old));check(session.accept(owner,old));check(!session.resultAllowed(owner,old));
+        check(!session.resultAllowed(owner,old));check(session.accept(owner,old));check(!session.resultAllowed(owner,old));check(session.start(owner,session.generation()));
         long running=session.generation();session.incomingCall();check(!session.resultAllowed(owner,running));check(!session.resumeByPatient(UUID.randomUUID().toString()));check(session.resumeByPatient(owner));session.stop();check(!session.resultAllowed(owner,session.generation()));
         ActivitySession decline=new ActivitySession(owner,"memory","sl");decline.decline();check(!decline.accept(owner,decline.generation()));check(decline.state()==ActivitySession.State.DECLINED);
         System.out.println("VERIFIED: "+checks+" content staging and voluntary activity lifecycle checks.");

@@ -9,11 +9,11 @@ import android.widget.*
 import com.rehab2.R
 import com.rehab2.aac.AacPatientImages
 
-/** Registry exposes implemented modules only. Learning/drawing/exercises/games stay hidden until usable. */
+/** Registry exposes implemented modules only. Drawing/games stay hidden until usable. */
 object PatientModules {
-    private val ids=listOf("video","gallery","mirror","apps","music")
-    private val labels=mapOf("video" to "VIDEO","gallery" to "GALERIJA","mirror" to "OGLEDALO","apps" to "APLIKACIJE","music" to "GLASBA")
-    private val ukrainian=mapOf("video" to "ВІДЕО","gallery" to "ГАЛЕРЕЯ","mirror" to "ДЗЕРКАЛО","apps" to "ДОДАТКИ","music" to "МУЗИКА")
+    private val ids=listOf("video","gallery","mirror","apps","music","learning")
+    private val labels=mapOf("video" to "VIDEO","gallery" to "GALERIJA","mirror" to "OGLEDALO","apps" to "APLIKACIJE","music" to "GLASBA","learning" to "UČENJE")
+    private val ukrainian=mapOf("video" to "ВІДЕО","gallery" to "ГАЛЕРЕЯ","mirror" to "ДЗЕРКАЛО","apps" to "ДОДАТКИ","music" to "МУЗИКА","learning" to "НАВЧАННЯ")
     private fun prefs(a:Context,owner:String)=a.getSharedPreferences("modules_$owner",Context.MODE_PRIVATE)
     private fun order(a:Context,owner:String):List<String> =
         (prefs(a,owner).getString("order",ids.joinToString(",")).orEmpty().split(",").filter{it in ids}+ids).distinct()
@@ -23,10 +23,11 @@ object PatientModules {
         val owner=AacPatientImages.store(a).currentPatientId();val p=prefs(a,owner)
         val uk=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(a)=="uk"
         val views=mapOf("video" to video,"gallery" to a.findViewById(R.id.btnPatientGallery),"mirror" to a.findViewById(R.id.btnMirror),"apps" to a.findViewById<View>(R.id.btnAllowedApps),
-            "music" to Button(a).apply {setOnClickListener{a.startActivity(Intent(a,com.rehab2.LocalMusicActivity::class.java))}})
+            "music" to Button(a).apply {setOnClickListener{a.startActivity(Intent(a,com.rehab2.LocalMusicActivity::class.java))}},
+            "learning" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.LearningActivity::class.java)) else Toast.makeText(a,if(uk)"Навчання доступне після дзвінка." else "Učenje je na voljo po klicu.",Toast.LENGTH_SHORT).show()}})
         val height=p.getInt("height",58).coerceIn(58,96)
         host.layoutParams=host.layoutParams.apply{this.height=(height*a.resources.displayMetrics.density).toInt()}
-        val visible=order(a,owner).filter{p.getBoolean(it,it!="music")}
+        val visible=order(a,owner).filter{p.getBoolean(it,it!="music")&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
         val capacity=(a.resources.displayMetrics.widthPixels/a.resources.displayMetrics.density/96).toInt().coerceIn(2,6)
         val direct=if(visible.size>capacity)visible.take(capacity-1) else visible
         host.removeAllViews()

@@ -18,6 +18,8 @@ class CallIncomingActivity:AppCompatActivity(){
     private lateinit var status:TextView
     private lateinit var accept:Button
     private var offer:JSONObject?=null
+    private lateinit var portrait:ImageView
+    private var portraitStarted=false
     private val refresh=object:Runnable{override fun run(){
         if(done||accepting)return
         Thread{val r=runCatching{CallNetwork.request(this@CallIncomingActivity,"poll",JSONObject().put("id",id))}.getOrNull()
@@ -30,6 +32,14 @@ class CallIncomingActivity:AppCompatActivity(){
                     val contact=runCatching{CallContactStore.contacts(this@CallIncomingActivity).firstOrNull{CallNetwork.key(this@CallIncomingActivity,it)==r.optString("contact")}}.getOrNull()
                     if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
                     offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
+                    if(!portraitStarted){portraitStarted=true;val owner=CallContactStore.patient(this@CallIncomingActivity)
+                        Thread {val bitmap=runCatching{if(CallNetwork.peer(this@CallIncomingActivity))runCatching{CallNetwork.request(this@CallIncomingActivity,"status")}
+                            CallPortrait.remote(this@CallIncomingActivity,owner,r.optString("contact"))?.let{file->
+                                val b=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,b);var sample=1
+                                while(b.outWidth/sample>512||b.outHeight/sample>512)sample*=2
+                                android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})}
+                        }.getOrNull();runOnUiThread{if(!done&&!isFinishing&&owner==CallContactStore.patient(this@CallIncomingActivity))portrait.setImageBitmap(bitmap) else bitmap?.recycle()}}.start()
+                    }
                     if(intent.getBooleanExtra("accept",false)){intent.removeExtra("accept");answer()}
                 }
                 handler.postDelayed(this,2000)
@@ -47,6 +57,7 @@ class CallIncomingActivity:AppCompatActivity(){
         }}.getOrNull()
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
         status=TextView(this).apply{text="Preverjam klic …";textSize=28f};root.addView(status)
+        portrait=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription="Sogovornik / Співрозмовник"};root.addView(portrait,LinearLayout.LayoutParams(-1,(resources.displayMetrics.heightPixels*0.25).toInt()))
         accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(android.graphics.Color.DKGRAY,android.graphics.Color.rgb(27,125,55)));isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
         root.addView(Button(this).apply{text="ZAVRNI / ВІДХИЛИТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(179,38,30));minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
         setContentView(root);handler.post(refresh);handler.postDelayed({close()},45000)

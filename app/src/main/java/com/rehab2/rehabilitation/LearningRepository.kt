@@ -1,0 +1,72 @@
+package com.rehab2.rehabilitation
+
+import android.content.Context
+import com.rehab2.data.RehabDatabase
+import com.rehab2.patient.ProfileDocument
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+/** Uses the existing encrypted clinical database. No names, photographs or microphone data in results. */
+class LearningRepository(private val c:Context):java.io.Closeable {
+    val db=RehabDatabase(c)
+    fun settings(owner:String):JSONObject {
+        val saved=db.list(owner,"state").firstOrNull{it.id=="learning_settings"}?.value
+        if(saved!=null)return saved
+        val profile=ProfileDocument.read(c,owner)
+        val language=profile.optString("learningLanguage").ifBlank{profile.optString("primaryLanguage","sl")}.let{if(it=="uk")"uk" else "sl"}
+        return JSONObject().put("enabled",true).put("instructionLanguage",language).put("wordLanguage",language)
+            .put("level",2).put("maximum",4).put("manual",false).put("rounds",3).put("minutes",10)
+            .put("responseDelayMs",300).put("suggestionMinutes",0).put("voice","").put("source","synth")
+            .put("preferred",JSONArray(listOf("objects"))).put("allowed",JSONArray(LearningCatalog.categories))
+    }
+    fun saveSettings(owner:String,value:JSONObject) {
+        require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
+        require(value.getInt("minutes") in 1..60&&value.getInt("responseDelayMs") in 0..3000)
+        require(value.getInt("suggestionMinutes") in listOf(0,30,60,120,240))
+        require(value.getString("instructionLanguage") in listOf("sl","uk")&&value.getString("wordLanguage") in listOf("sl","uk"))
+        require(value.getString("source") in listOf("synth","recording","familiar"))
+        require(value.optString("voice").length<=200)
+        write(owner,"state","learning_settings",value)
+    }
+    fun write(owner:String,kind:String,id:String,value:JSONObject) = db.atomic {
+        val old=db.list(owner,kind).firstOrNull{it.id==id};db.put(owner,kind,id,old?.revision?:0,value)
+    }
+    fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}
+    fun samples(owner:String)=results(owner).map {r->val v=r.value
+        LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
+    fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
+        val last=if(s.optBoolean("manual"))s.getInt("level") else db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"}?.value?.optInt("level")?:s.getInt("level")
+        return LearningPolicy.propose(owner,kind,lang,last.coerceIn(2,6),s.getInt("maximum"),s.optBoolean("manual"),samples(owner))
+    }
+    fun acceptLevel(owner:String,kind:String,lang:String,proposal:LearningPolicy.Proposal) {
+        val id="learning_level_${kind}_$lang";val old=db.list(owner,"state").firstOrNull{it.id==id}?.value
+        write(owner,"state",id,JSONObject().put("level",proposal.level).put("previous",old?.optInt("level")?:settings(owner).getInt("level"))
+            .put("reason",proposal.reason).put("at",System.currentTimeMillis()))
+    }
+    fun rollbackLevels(owner:String) {db.atomic {db.list(owner,"state").filter{it.id.startsWith("learning_level_")}.forEach {
+        val current=it.value.getInt("level");val prior=it.value.optInt("previous",current)
+        db.put(owner,"state",it.id,it.revision,it.value.put("level",prior).put("previous",current).put("reason","CAREGIVER_RESTORE"))
+    }}}
+    fun plan(owner:String)=db.list(owner,"state").firstOrNull{it.id=="learning_plan"}?.value
+    fun photos(owner:String)=db.list(owner,"content").filter{it.value.optString("module")=="learning"&&!it.value.optBoolean("removed")}
+    fun directory(owner:String):File {require(UUID.fromString(owner).toString()==owner);return File(c.noBackupFilesDir,"learning/$owner").apply{check(isDirectory||mkdirs())}}
+    fun file(owner:String,name:String):File? {if(!name.matches(Regex("[a-zA-Z0-9_-]+\\.(jpg|audio|wav)")))return null;return File(directory(owner),name).takeIf{it.isFile}}
+    fun addPhoto(owner:String,source:File,sl:String,uk:String,reference:String):String {
+        require(sl.trim().length in 1..80&&uk.trim().length in 1..80)
+        val gallery=com.rehab2.camera.PatientGallery.folder(c,owner).canonicalFile
+        require(source.canonicalFile.parentFile==gallery&&source.isFile&&source.length() in 1..16L*1024*1024)
+        require(reference in LearningCatalog.objects.map{it.id})
+        val id=UUID.randomUUID().toString();val target=File(directory(owner),"$id.jpg")
+        try {com.rehab2.calls.CallImageTransport.prepare(source,target)
+            write(owner,"content",id,JSONObject().put("module","learning").put("file",target.name).put("sl",sl.trim()).put("uk",uk.trim()).put("reference",reference))
+        }catch(e:Exception){target.delete();throw e};return id
+    }
+    fun removePhoto(owner:String,id:String){val old=photos(owner).first{it.id==id};write(owner,"content",id,old.value.put("removed",true))}
+    fun recording(owner:String,item:String,lang:String)=db.list(owner,"content").firstOrNull{it.id=="audio_${item}_$lang"}?.value
+    fun recover(owner:String) {db.atomic {results(owner).filter{it.value.optString("outcome")=="ACTIVE"}.forEach {
+        db.put(owner,"result",it.id,it.revision,it.value.put("outcome","INTERRUPTED").put("reason","PROCESS_OR_ACTIVITY_ENDED"))
+    }}}
+    override fun close(){db.close()}
+}

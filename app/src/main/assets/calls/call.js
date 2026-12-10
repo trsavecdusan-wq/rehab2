@@ -64,7 +64,26 @@ async function cacheAsset(hash,bytes,kind){try{
 const $=id=>document.getElementById(id);
 function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Object.assign(Error('timeout'),{name:'TimeoutError'}));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);if(error){const e=Error('request');e.code=typeof error==='object'?error.code:'BACKEND_FAILURE';p.reject(e);}else p.resolve(value);}
-function status(t){const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
+let lastStatus='',languageRevision=0,languageRequest=0,languagePending=false,portraitEpoch=0;
+function status(t){lastStatus=t;const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
+function setPortrait(url){if(stopped||typeof url!=='string'||!url.startsWith(location.origin+'/asset/'))return;$('portraitImage').src=url;$('portraitImage').hidden=false;$('neutral').hidden=true;}
+function showPortrait(){portraitEpoch++;$('portrait').hidden=false;}
+function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');const before=video.currentTime;
+ const valid=()=>!stopped&&owner===pc&&token===portraitEpoch;
+ const ready=()=>{if(valid()&&video.videoWidth>0&&video.videoHeight>0){$('portrait').hidden=true;diag('FIRST_REMOTE_VIDEO_FRAME',{ms:Date.now()-setupAt});}};
+ if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(()=>ready());
+ else {const check=()=>{if(!valid())return;if(video.readyState>=2&&video.currentTime>before)ready();else setTimeout(check,150);};setTimeout(check,150);}
+}
+function applyLanguage(language){if(!['sl','uk'].includes(language))return;const changed=cfg.language!==language;cfg.language=language;
+ document.documentElement.lang=language;$('language').textContent=language==='uk'?'🇺🇦 UK':'🇸🇮 SL';$('end').textContent=language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status(lastStatus);
+ if(changed){cancelSpeech();stopRemoteSpeech();clearRemoteSymbol();clearSamples();queuedAudio=null;try{NativeCall.language?.(language);}catch{}}
+}
+async function chooseLanguage(selected){if(stopped||!cfg)return;const request=++languageRequest,language=['sl','uk'].includes(selected)?selected:cfg.language==='uk'?'sl':'uk';languagePending=true;applyLanguage(language);
+ try{const r=await api('language',{language});if(!stopped&&request===languageRequest){languageRevision=r.languageRevision||0;applyLanguage(r.language);}}
+ catch{if(request===languageRequest)status('Jezik lokalno spremenjen; uskladitev ni uspela / Мову змінено локально; синхронізація не вдалася');}
+ finally{if(request===languageRequest)languagePending=false;}
+}
+if($('language'))$('language').onclick=chooseLanguage;
 function shutdown(){stopped=true;epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
 async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
@@ -166,7 +185,7 @@ function queueAsset(kind,data){if(cfg.role!=='patient')return;const generation=s
  if(await ack==='have'||stopped||generation!==speechGeneration)return;
  for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000),request,generation}))return;
  await send({type:'finish',request,generation});}).catch(()=>{diag('ASSET_SEND_FAILED');});}
-function connected(){if(pc?.connectionState!=='connected')return;status('POVEZANO / З’ЄДНАНО');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;}
+function connected(){if(pc?.connectionState!=='connected')return;status('POVEZANO / З’ЄДНАНО');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;if($('portrait')&&!$('portrait').hidden)awaitRemoteFrame(pc);}
 let capturePromise=null;
 async function localPreview(){if(stream||stopped)return;if(capturePromise)return capturePromise;const token=epoch;
  capturePromise=(async()=>{diag('MEDIA_REQUEST',{audio:cfg.microphone,video:cfg.camera});
@@ -191,10 +210,10 @@ async function media(){if(started)return;if(mediaPromise)return mediaPromise;con
   pc.onicegatheringstatechange=()=>diag('ICE_GATHERING',{gathering:owner.iceGatheringState});
   pc.oniceconnectionstatechange=()=>{diag('ICE_STATE',{ice:owner.iceConnectionState});if(['connected','completed'].includes(owner.iceConnectionState))connected();};
   pc.ontrack=e=>{if(stopped||owner!==pc)return;let remote=$('remote').srcObject;if(!remote){remote=new MediaStream();$('remote').srcObject=remote;}if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);$('remote').play().catch(e=>diag('PLAYBACK_ERROR',{error:errorCode(e)}));diag('REMOTE_TRACK',{stage:e.track.kind,state:e.track.readyState,ms:Date.now()-setupAt});
-   if(e.track.kind==='video'&&$('remote').requestVideoFrameCallback)$('remote').requestVideoFrameCallback(()=>{if(!stopped&&owner===pc)diag('FIRST_REMOTE_VIDEO_FRAME',{ms:Date.now()-setupAt});});
+   if(e.track.kind==='video'){awaitRemoteFrame(owner);e.track.onunmute=()=>{if(owner===pc&&!stopped)awaitRemoteFrame(owner);};}
   };
   pc.ondatachannel=e=>bind(e.channel);
-  pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){if(!failedAt)failedAt=Date.now();networkChanged();}};
+  pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){showPortrait();if(!failedAt)failedAt=Date.now();networkChanged();}};
   stream?.getTracks().forEach(t=>pc.addTrack(t,stream));
   if(!stream?.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
   if(!stream?.getVideoTracks().length)pc.addTransceiver('video',{direction:'recvonly'});
@@ -217,6 +236,7 @@ async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')re
  }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
 async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
  if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}
+ if(!languagePending&&Number.isSafeInteger(r.languageRevision)&&r.languageRevision>languageRevision){languageRevision=r.languageRevision;applyLanguage(r.language);}
  if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();await media();if(stopped)return;
   for(const e of r.events||[]){if(e.seq<=after)continue;
    if(e.kind==='restart'&&cfg.role===cfg.caller)await networkChanged();
@@ -235,7 +255,7 @@ async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('p
   if(!started){stopCapture();stream?.getTracks().forEach(t=>t.stop());stream=null;pc?.close();pc=null;retries++;if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}}
   if(!failedAt)failedAt=Date.now();status('Začasna napaka povezave / Тимчасова помилка з’єднання');
  }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
-function boot(config){if(booted)return;booted=true;cfg=config;setupAt=Date.now();document.documentElement.lang=cfg.language||'sl';$('end').textContent=cfg.language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status('Povezovanje / З’єднання…');diag('BOOT',{state:cfg.role});
+function boot(config){if(booted)return;booted=true;cfg=config;setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';showPortrait();applyLanguage(cfg.language||'sl');status('Povezovanje / З’єднання…');diag('BOOT',{state:cfg.role});
  watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(failedAt&&started&&Date.now()-failedAt>=10000&&Date.now()-lastRestart>=10000)networkChanged();},1000);
  statsTimer=setInterval(mediaStats,10000);
  // Show the caller's preview while ringing; one shared acquisition promise.
@@ -258,7 +278,7 @@ function wav16(parts,length,rate){
 async function pumpAudio(){
  if(captureSending||!queuedAudio||!captureEnabled||stopped)return;
  const audio=queuedAudio;queuedAudio=null;captureSending=true;
- try{await api('transcribe',{audio});if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}
+ try{await api('transcribe',{audio,language:cfg.language});if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}
  catch{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Частину не транскрибовано':'Dela govora ni bilo mogoče prepisati';}
  finally{captureSending=false;if(captureEnabled)pumpAudio();}
 }

@@ -11,7 +11,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /** Only bundled, fixed-origin content can invoke this bridge. No device credential enters JS. */
-class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val ended:()->Unit) {
+class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val languageChanged:()->Unit={}, private val ended:()->Unit) {
     private var cameraLease:com.rehab2.camera.CameraArbiter.Ticket?=null
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
@@ -67,7 +67,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 CallDiagnostics.event(activity,"PAGE_READY")
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
-                js("boot("+JSONObject().put("id",call.id).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
+                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                imageWorker.execute {val photo=runCatching{if(CallNetwork.peer(activity))runCatching{CallNetwork.request(activity,"status")};CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait.img"))}}.getOrNull()
+                    activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
+                }
             }}
         }
         view.webChromeClient=object:WebChromeClient(){
@@ -91,6 +95,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
+        @JavascriptInterface fun language(value:String){activity.runOnUiThread {
+            if(!closed&&value in listOf("sl","uk")&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
+                imageGeneration.incrementAndGet();speechGate.cancel();CallNetwork.active=CallNetwork.active?.copy(language=value);languageChanged()
+            }
+        }}
         @JavascriptInterface fun speechGateReady(token:Long,allowed:Boolean){activity.runOnUiThread {
             if(!closed){
                 val failedCurrent=!allowed&&speechGate.isPending(token)
@@ -101,7 +110,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }}
         @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw))}}
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
-            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection"))return
+            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection","language"))return
             val slow=action=="transcribe" || action=="review" || action=="consent"
             val gate=when(action){"review"->reviewBusy;"consent"->consentBusy;else->transcriptionBusy}
             if(slow && !gate.compareAndSet(false,true)) { activity.runOnUiThread { js("reply($ticket,null,true)") };return }
@@ -145,6 +154,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
+    fun selectLanguage(language:String){if(language in listOf("sl","uk"))js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
     private fun offerFile(kind:String,file:File){
         val key=java.util.UUID.randomUUID().toString()
         synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}

@@ -12,6 +12,7 @@ object CallIdentity {
         return clean(listOf(p.firstName,p.lastName).filter { it.isNotBlank() }.joinToString(" "))
     }
     fun remember(c:Context,response:JSONObject) {
+        CallPortrait.remember(c,response)
         if(response.has("patientName"))c.getSharedPreferences("call_role",Context.MODE_PRIVATE).edit()
             .putString("patient_name",clean(response.optString("patientName"))).apply()
     }

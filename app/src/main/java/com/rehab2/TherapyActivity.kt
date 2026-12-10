@@ -120,6 +120,7 @@ class TherapyActivity:AppCompatActivity() {
                 work({db.atomic {check(state(owner)?.value?.optBoolean("archived")!=true);check(db.list(owner,"period").none{it.value.optString("state")=="active"});db.put(owner,"period",UUID.randomUUID().toString(),0,JSONObject().put("state","active").put("start",System.currentTimeMillis()).put("plannedDays",days));Unit}}){periods()}
             }}
             button("OBDOBJA IN OBISKI"){periods()}
+            button(t("UČENJE — NASTAVITVE IN REZULTATI","НАВЧАННЯ — НАЛАШТУВАННЯ ТА РЕЗУЛЬТАТИ")){LearningSettingsActivity.openAfterPin(this,owner)}
             button("ŠIFRIRANA KOPIJA TERAPEVTSKIH ZAPISOV"){password(false)}
             button("OBNOVI TERAPEVTSKE ZAPISE TEGA PACIENTA"){password(true)}
             title("Zapisi so lokalni. Ta kopija še ne vključuje osebnih fotografij, govora ali celotne mreže. Samodejnega pošiljanja ni.")
