@@ -19,6 +19,7 @@ object AacMemoryEngine {
         rootId: String,
         nextItemId: String
     ): Boolean {
+        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return false
         val safeRootId = rootId.trim()
         val safeNextItemId = nextItemId.trim()
         if (safeRootId.isBlank() || safeNextItemId.isBlank()) {
@@ -90,6 +91,9 @@ object AacMemoryEngine {
     }
 
     fun memoryFile(context: Context): File? {
+        val store = AacPatientImages.store(context)
+        val owner = store.currentPatientId()
+        if (!store.ownsLegacyImages(owner)) return File(context.noBackupFilesDir, "aac-patients/$owner/aac_memory.json")
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
         return File(externalFilesDir, MEMORY_FILE)
     }

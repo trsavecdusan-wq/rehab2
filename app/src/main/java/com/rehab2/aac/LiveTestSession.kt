@@ -55,7 +55,7 @@ object LiveTestSession {
         val context = app ?: return
         validate(context)
         if (!active) return
-        if (kind in setOf("tap", "communicator_event", "page_shown", "input_ready") &&
+        if ((kind in setOf("tap", "communicator_event", "page_shown", "input_ready", "question_selected", "question_rejected") || kind.startsWith("question_answer_")) &&
             !com.rehab2.aac.ai.AacObservation.isEnabled(context)) return
         if (SystemClock.elapsedRealtime() >= expires) { clear(); return }
         if (kind == "tap") tap++

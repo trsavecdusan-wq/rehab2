@@ -21,6 +21,7 @@ object AacUsageStats {
     )
 
     fun recordUse(context: Context, itemId: String, now: Long = System.currentTimeMillis()): Boolean {
+        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return false
         val safeItemId = itemId.trim()
         if (safeItemId.isEmpty()) {
             return false
@@ -87,7 +88,8 @@ object AacUsageStats {
     }
 
     fun recordBackCorrection(context: Context, now: Long = System.currentTimeMillis()) {
-        val prefs = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return
+        val prefs = preferences(context)
         val currentCount = prefs.getLong(PREF_CORRECTION_BACK_COUNT, 0L).coerceAtLeast(0L)
         prefs.edit()
             .putLong(PREF_CORRECTION_BACK_COUNT, currentCount + 1L)
@@ -96,13 +98,14 @@ object AacUsageStats {
     }
 
     fun backCorrectionCount(context: Context): Long {
-        return context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        return preferences(context)
             .getLong(PREF_CORRECTION_BACK_COUNT, 0L)
             .coerceAtLeast(0L)
     }
 
     fun recordAutoReturnAfterPartial(context: Context, now: Long = System.currentTimeMillis()) {
-        val prefs = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return
+        val prefs = preferences(context)
         val currentCount = prefs.getLong(PREF_AUTO_RETURN_AFTER_PARTIAL_COUNT, 0L).coerceAtLeast(0L)
         prefs.edit()
             .putLong(PREF_AUTO_RETURN_AFTER_PARTIAL_COUNT, currentCount + 1L)
@@ -111,12 +114,21 @@ object AacUsageStats {
     }
 
     fun autoReturnAfterPartialCount(context: Context): Long {
-        return context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        return preferences(context)
             .getLong(PREF_AUTO_RETURN_AFTER_PARTIAL_COUNT, 0L)
             .coerceAtLeast(0L)
     }
 
+    private fun preferences(context: Context): android.content.SharedPreferences {
+        val store = AacPatientImages.store(context)
+        val owner = store.currentPatientId()
+        return context.getSharedPreferences(if(store.ownsLegacyImages(owner)) PREFS_FILE else "aac_usage_$owner", Context.MODE_PRIVATE)
+    }
+
     private fun usageStatsFile(context: Context): File? {
+        val store = AacPatientImages.store(context)
+        val owner = store.currentPatientId()
+        if (!store.ownsLegacyImages(owner)) return File(context.noBackupFilesDir, "aac-patients/$owner/aac_usage_stats.json")
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
         return File(externalFilesDir, USAGE_STATS_FILE)
     }
