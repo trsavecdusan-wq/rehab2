@@ -30,7 +30,17 @@ try {
     $report.Add("Zaznanih dovoljenih naprav: $($devices.Count)")
     foreach ($line in $devices) { $report.Add($line) }
     if (!$devices.Count) { $report.Add('WAITING_FOR_DEVICE: priklopite odklenjeni napravi in potrdite razhroščevanje USB.'); return }
-    if (!$TabletSerial -and !$PhoneSerial) { $report.Add('WAITING_FOR_DEVICE: izberite TabletSerial in PhoneSerial iz zgornjega seznama; skripta vloge ne ugiba.'); return }
+    if (!$TabletSerial -and !$PhoneSerial) {
+        $tablets=@(); $phones=@()
+        foreach ($line in $devices) {
+            $id=($line -split '\s+')[0]
+            $kind=Run-Adb $id @('shell','getprop','ro.build.characteristics')
+            if ($kind -match 'tablet') { $tablets+= $id }
+            elseif ($kind -match 'phone|default|nosdcard') { $phones+= $id }
+        }
+        if ($tablets.Count -eq 1 -and $phones.Count -eq 1) { $TabletSerial=$tablets[0]; $PhoneSerial=$phones[0] }
+        else { $report.Add('WAITING_FOR_DEVICE: vlog ni mogoče enolično določiti; podajte TabletSerial in PhoneSerial iz zgornjega seznama.'); return }
+    }
     if ($TabletSerial -and $TabletSerial -eq $PhoneSerial) { throw 'Telefon in tablica morata imeti različna identifikatorja.' }
     foreach ($serial in @($TabletSerial,$PhoneSerial) | Where-Object { $_ }) {
         if (!($devices | Where-Object { ($_ -split '\s+')[0] -eq $serial })) { throw 'Izbrana naprava ni dovoljena/dosegljiva.' }

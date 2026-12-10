@@ -12,7 +12,13 @@ import java.io.File
 object CallDiagnostics {
     private val fields=setOf("state","signaling","ice","gathering","stage","error","attempt","ms","audio","video","turn","relay","local","remote","rtt","bytesSent","bytesReceived","frames","width","height","protocol","code","configured","version","generation")
     private val words=setOf("new","checking","connected","completed","failed","disconnected","closed","stable","have-local-offer","have-remote-offer","gathering","complete","host","srflx","prflx","relay","udp","tcp","tls","unknown","live","ended","muted","off","on","patient","peer","poll","signal","ice","consent","transcribe","review","selection","offer","answer","restart","media","audio","video","permission","page","stats","start","accept","end","idle","ringing","accepted","all","local-test","NotAllowedError","NotReadableError","NotFoundError","OverconstrainedError","SecurityError","AbortError","InvalidStateError","OperationError","TypeError","TimeoutError","SocketTimeoutException","UnknownHostException","ConnectException","SSLHandshakeException","IOException","CancellationException","UNKNOWN","AUDIO_SOURCE_START_FAILED","MEDIA_UNAVAILABLE","RETRY_LIMIT","CONNECT_TIMEOUT","SESSION_MISMATCH","PROTOCOL_MISMATCH","WEBVIEW_ERROR","ICE_CONFIG_INVALID","BACKEND_FAILURE","NETWORK_TIMEOUT","SIGNAL_FAILURE")
-    private fun file(c:Context)=File(c.noBackupFilesDir,"call-diagnostics.jsonl")
+    private fun file(c:Context):File {
+        val store=com.rehab2.aac.AacPatientImages.store(c)
+        val owner=store.currentPatientId()
+        // Historical diagnostics belong only to the original patient, never to a new profile.
+        if(store.ownsLegacyImages(owner))return File(c.noBackupFilesDir,"call-diagnostics.jsonl")
+        return File(c.noBackupFilesDir,"aac-patients/$owner/call-diagnostics.jsonl").also { it.parentFile?.mkdirs() }
+    }
     fun network(c:Context):String=runCatching {
         val m=c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if(Build.VERSION.SDK_INT>=23){val n=m.getNetworkCapabilities(m.activeNetwork)?:return@runCatching "OFFLINE"
