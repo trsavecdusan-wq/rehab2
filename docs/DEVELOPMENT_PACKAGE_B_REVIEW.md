@@ -80,6 +80,20 @@ Za določitev naslednjega popravka dodana diagnostika preverjenega PCM po predva
 
 ## Meritve odzivnosti
 
+### Dopolnitev po namestitvi ef88b7a6
+
+Obe napravi sta nadgrajeni z istim podpisom na `ef88b7a61a26b3fe3423b3dff063db9dad813e40`. Ponovna primerjava zunanjih datotek: tablica 1052/1052, telefon 1013/1013; nič manjkajočih, dodanih ali spremenjenih. [Podpisana/debug gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48634533018) in [transportna matrika](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48634532964) sta uspešni. Prvi debug poskus je ustavil zunanji Maven HTTP 429; ponovljen je bil samo neuspešni poskus brez spremembe odvisnosti. APK SHA-256 `11356cb3e3e12ea8b2dee797f8750474918bae9375e25b0f9d693179d6b5e8fc`, 186156492 bajtov. Produkcijska izdaja ni objavljena.
+
+Fizični HVALA ob 21.14.18,993–21.14.20,258: eno predvajanje, glasnost predvajalnika 1, hitrost 1; oddaljeni video zvok utišan, zapora mikrofona aktivna. PCM: 24000 Hz, mono, 28224 vzorcev / 1176 ms, peak 707916 ppm (približno −3 dBFS), RMS 189728 ppm, absolutni DC 54 ppm, polnoskalnih vzorcev 0. Ob 21.14.20,511 sta mikrofon in oddaljeni zvok obnovljena. Uporabnik je potrdil, da ikona izgine. Sprva je še poročal o odmevu; nato je potrdil, da je slišal oba zvočnika v istem prostoru.
+
+Pri naslednjem klicu je bila samo za eno HVALA tablična medijska glasnost začasno 0, nato v `finally` vrnjena in preverjena na prvotnih 15/15. Uporabnik je tokrat telefonski govor ocenil **»Enkrat in čisto«**. To je uspešen izoliran preizkus prejetega govora, ne razlog za trajno utišanje pacientovega povratnega govora. Običajni preizkus obeh delujočih zvočnikov zahteva ločena prostora ali slušalke; celotne matrike ne označujemo kot uspešne.
+
+Ločena težava tabličnega izhoda: uporabnik sliši rahlo hreščanje tudi zunaj klica pri 15/15, pri začasni primerjavi 12/15 pa **»Zdaj je čisto«**. Prvotna glasnost je vedno obnovljena. Digitalni zajem izhoda znane HVALA, brez mikrofona ali klica: 48 kHz stereo, vrh −2,1466 dBFS, polnoskalnih vzorcev 0, RMS aktivnih vzorcev −12,07 dBFS, absolutni DC 0,00000547. To ni meritev zvočnika v prostoru ali dokaz, da je izvirna sinteza brez artefaktov. Prvi način podvojenega zajema je Samsung zavrnil z `registerAudioPolicy() returned -1`; drugi dokumentirani način preusmeritve izhoda je uspel in se pravilno končal.
+
+Za utemeljeno primerjavo pripravljen začasni ločeni predvajalnik iste zajete HVALA z notranjim faktorjem 0,7 pri skupnem 15/15. Gre za približno −3,1 dB, brez spremembe radia, izvirnikov, hitrosti ali vsebine. Ta faktor **še ni v REHAB APK** in uporabnikova ocena še čaka. Testni `AudioLevelProbe` prek javnega Android API samo bere krivuljo. Na tej tablici je API, ki je [dokumentiran v dB](https://developer.android.com/reference/android/media/AudioManager#getStreamVolumeDb(int,int,int)), vrnil 0,2371 / 0,2985 / 0,3758 / 0,5623 / 1 za indekse 11–15. Teh nenavadnih vrednosti ne uporabljamo kot potrjeno pretvorbo dB v produkcijski kodi. Probe nima dovoljenj za snemanje ali dostopa do pacientovih podatkov.
+
+### Predhodne časovne meritve
+
 Pri n=1 sta mediana in najbližji rang p95 enaka vzorcu; tak vzorec **ne opisuje zanesljivosti ali mejne latence**. `tests/package-b/diagnostic-metrics.py` povzema samo dovoljena tehnična polja izvoza, brez prepisov, imen ali ključev.
 
 | Meritev v zgornjem Wi-Fi klicu | Naprava | n | Mediana | p95 | Omejitev |
