@@ -7,7 +7,7 @@ $android=Join-Path $Sdk 'platforms/android-34/android.jar'
 $env:JAVA_HOME=$JavaHome
 New-Item -ItemType Directory -Force (Join-Path $out 'classes'),(Join-Path $out 'dex') | Out-Null
 # Separate test-only package; cannot access REHAB's private data or replace its APK.
-$manifest='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehab2.cdprobe"><uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30"/><queries><package android:name="com.rehab2"/></queries><application android:label="REHAB test C D"/><instrumentation android:name="com.novarehab.ui850.DumpInstrumentation" android:targetPackage="com.rehab2.cdprobe"/></manifest>'
+$manifest='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehab2.cdprobe"><uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/><queries><package android:name="com.rehab2"/></queries><application android:label="REHAB test C D"/><instrumentation android:name="com.novarehab.ui850.DumpInstrumentation" android:targetPackage="com.rehab2.cdprobe"/></manifest>'
 [IO.File]::WriteAllText((Join-Path $out 'AndroidManifest.xml'),$manifest)
 & (Join-Path $JavaHome 'bin/javac.exe') -encoding UTF-8 -source 8 -target 8 -bootclasspath $android -d (Join-Path $out 'classes') (Join-Path $root 'tests/release-850/DumpInstrumentation.java')
 if($LASTEXITCODE){throw 'Inspector compilation failed'}

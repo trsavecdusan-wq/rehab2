@@ -6,6 +6,10 @@ on:
         description: Signed Android build run for the upgrade baseline (empty = legacy 852)
         required: false
         default: ''
+      candidate_run:
+        description: Reuse successful Android build only when APK sources are identical (test-only changes)
+        required: false
+        default: ''
       scenario:
         description: full = all UI checks; handoff = upgrade, image codecs and invitation regression only
         type: choice
@@ -34,6 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASELINE_RUN: ${{ inputs.baseline_run }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: |
           mkdir -p build/ui850/baseline build/ui850/candidate build/ui850/evidence
           if [ -n "$BASELINE_RUN" ]; then
@@ -42,11 +47,24 @@ jobs:
           else
             gh release download v1.2.852 --pattern rehab-release.apk --dir build/ui850/baseline
           fi
+          if [ -n "$CANDIDATE_RUN" ]; then
+            [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" > build/ui850/build-run.json
+            test "$(jq -r '.conclusion' build/ui850/build-run.json)" = success
+            test "$(jq -r '.path' build/ui850/build-run.json)" = .github/workflows/android.yml
+            candidate_sha=$(jq -r '.head_sha' build/ui850/build-run.json)
+            [[ "$candidate_sha" =~ ^[a-f0-9]{40}$ ]]
+            git fetch --depth=1 origin "$candidate_sha"
+            git diff --exit-code "$candidate_sha" "$GITHUB_SHA" -- app build.gradle settings.gradle gradle.properties gradle
+            gh run download "$CANDIDATE_RUN" --name rehab2-main-release-apk --dir build/ui850/candidate
+            echo "$candidate_sha" > build/ui850/evidence/apk-source-commit.txt
+          else
           for attempt in $(seq 1 100); do
             run=$(gh run list --workflow android.yml --branch "$GITHUB_REF_NAME" --limit 15 --json databaseId,headSha,status,conclusion --jq '.[] | select(.headSha=="'"$GITHUB_SHA"'" and .status=="completed" and .conclusion=="success") | .databaseId' | head -1)
             if [ -n "$run" ]; then gh run download "$run" --name rehab2-main-release-apk --dir build/ui850/candidate; break; fi
             sleep 10
           done
+          fi
           test -s build/ui850/candidate/rehab-release.apk
       - name: Enable KVM
         run: |

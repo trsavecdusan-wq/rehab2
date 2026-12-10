@@ -56,6 +56,12 @@ public class PatientProfileSwitcherTest {
         byte[] before=manager.profileFor(b);fail[0]=true;
         try {manager.updateProfile(b,true,bytes->new byte[]{0});throw new AssertionError();}catch(IOException expected){check(Arrays.equals(before,manager.profileFor(b)));}
         fail[0]=false;
+        // A previous Android AtomicFile writer may have died after preserving .bak.
+        File legacyBackup=new File(profile.getPath()+".bak");
+        Files.write(legacyBackup.toPath(),before);Files.write(profile.toPath(),new byte[]{0});
+        check(Arrays.equals(before,manager.profileFor(b)));
+        check(!legacyBackup.exists());
+        check(Arrays.equals(before,manager.profileFor(b)));
         System.out.println("PASS: "+checks+" patient switch, new profile, image isolation and recovery assertions");
     }
 }

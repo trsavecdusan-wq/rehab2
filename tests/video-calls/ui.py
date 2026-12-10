@@ -51,7 +51,7 @@ def clinical_ui(active):
  tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
  tap(seek('ZAČNI TERAPEVTSKO OBDOBJE'),'ZAČNI TERAPEVTSKO OBDOBJE')
  tap(save('clinical-plan'),'android:id/button1')
- t=save('clinical-period-list');label=next(n.get('text') for n in t.iter('node') if ' • aktivno • ' in n.get('text',''))
+ t=save('clinical-period-list');label=next(n.get('text') for n in t.iter('node') if ' • aktivno • ' in n.get('text','').lower())
  tap(t,label);tap(seek('ZAČNI OBISK'),'ZAČNI OBISK')
  assert node(save('clinical-session-running'),'KONČAJ OBISK') is not None
  assert node(save('clinical-no-double-start'),'ZAČNI OBISK') is None
@@ -69,7 +69,7 @@ def clinical_ui(active):
  assert node(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA') is not None
  tap(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA')
  tap(seek('OBDOBJA IN OBISKI'),'OBDOBJA IN OBISKI')
- assert any(' • zaključeno • ' in n.get('text','') for n in save('clinical-history-retained').iter('node'))
+ assert any(' • zaključeno • ' in n.get('text','').lower() for n in save('clinical-history-retained').iter('node'))
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  checks.append('Protected clinical UI: plan, measured session, private note, complete period, number-only report review, PDF SAF chooser, archive/reactivate with retained history and unchanged communicator UUID')
  restart()

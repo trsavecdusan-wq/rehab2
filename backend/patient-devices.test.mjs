@@ -31,3 +31,14 @@ test('offline replay is idempotent; stale revision/data conflict rejected; devic
  await api.provision('patient-b','caregiver',['caregiver']);await assert.rejects(api.sync('patient-b',devices[0],event),/UNAUTHORIZED/);
  assert.deepEqual(await api.read('patient-b','caregiver','statistics'),{});
 });
+
+test('prototype names cannot become patient, principal, device or event identities',async()=>{
+ const {api,devices}=await setup();
+ for(const name of ['__proto__','constructor','prototype','toString','valueOf']){
+  await assert.rejects(api.provision(name,'caregiver',['caregiver']),/INVALID_ID/);
+  await assert.rejects(api.grantRoles('patient-a','caregiver',name,['therapist']),/INVALID_ID/);
+  await assert.rejects(api.revoke('patient-a','caregiver',name),/UNKNOWN_DEVICE/);
+  await assert.rejects(api.sync('patient-a',devices[0],{kind:'statistics',id:name,eventId:'safe',expected:0,value:{}}),/INVALID_ID/);
+ }
+ assert.deepEqual(await api.read('patient-a','caregiver','statistics'),{});
+});
