@@ -1,0 +1,47 @@
+"""Disposable signed CI emulator: voluntary entry, actual controls and process-death resume."""
+def games_ui(active):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ probe=adb('shell','am','instrument','-w','-e','gamesTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'games-repository.txt').write_text(probe)
+ assert 'gamesTest=PASS:' in probe,probe
+ checks.append('Signed game repository: encrypted common storage, atomic mixed-module settings and rollback, offline reopen, profile/module isolation, duplicate/stale/terminal write rejection')
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
+ def click_node(n):
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');time.sleep(1)
+ def open_games(pack):
+  t=save('games-menu-entry')
+  if node(t,pack['screen.modules.label.games']) is None:
+   tap(t,pack['screen.modules.more']);t=save('games-overflow')
+  tap(t,pack['screen.modules.label.games']);return save('games-home')
+ restart();t=save('games-before-opt-in');assert node(t,sl['screen.modules.label.games']) is None
+ grid_before=ET.tostring(node(t,'com.rehab2:id/mainAacGridContainer'),encoding='unicode')
+ n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+ tap(seek('▦ '+sl['ui.category.games']),'▦ '+sl['ui.category.games'])
+ tap(seek(sl['setting.games.gamesEnabled.title']),sl['setting.games.gamesEnabled.title'])
+ t=save('games-opt-in');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='false';click_node(control)
+ tap(save('games-opt-in-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('games-save-confirm'),sl['ui.confirm'])
+ restart();t=save('games-after-opt-in');assert ET.tostring(node(t,'com.rehab2:id/mainAacGridContainer'),encoding='unicode')==grid_before
+ t=open_games(sl);assert node(t,sl['games.start']) is None # entry never starts a game
+ tap(t,sl['games.memory.title']);tap(save('games-memory-choice'),sl['games.start']);t=save('games-memory-start-sl')
+ assert len([n for n in t.iter('node') if n.get('text')=='?'])==4
+ tap(t,sl['games.hiddenCard'].replace('{count}','1'));t=save('games-memory-first')
+ assert len([n for n in t.iter('node') if n.get('text')=='?'])==3
+ tap(t,sl['games.exit']);assert node(save('games-exit-main'),'com.rehab2:id/mainAacGridContainer') is not None
+ restart();tap(open_games(sl),sl['games.resumeSaved']);t=save('games-paused-after-process');assert node(t,sl['games.resume']) is not None
+ assert node(t,sl['games.start']) is None
+ tap(t,sl['games.resume']);t=save('games-memory-restored');assert len([n for n in t.iter('node') if n.get('text')=='?'])==3
+ # Android Home pauses; returning to the app must not silently resume an activity.
+ shell('input keyevent KEYCODE_HOME');restart();tap(open_games(sl),sl['games.resumeSaved']);assert node(save('games-home-paused'),sl['games.resume']) is not None
+ tap(seek(sl['games.stop']),sl['games.stop']);assert node(save('games-voluntary-stop'),sl['games.resumeSaved']) is None
+ tap(save('games-home-exit'),sl['games.exit'])
+ tap(save('games-language-change'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('games-language-uk'),'UA')
+ t=open_games(uk);tap(t,uk['games.blocks.title']);tap(save('games-blocks-choice-uk'),uk['games.start']);t=save('games-blocks-start-uk')
+ assert node(t,uk['games.blocks.manualHelp']) is not None and node(t,sl['games.blocks.manualHelp']) is None
+ assert node(t,uk['games.exit']) is not None
+ tap(seek(uk['games.drop']),uk['games.drop']);tap(seek(uk['games.pause']),uk['games.pause']);t=save('games-blocks-paused-uk');assert node(t,uk['games.resume']) is not None
+ tap(t,uk['games.resume']);t=save('games-blocks-resumed-uk');assert node(t,uk['games.blocks.manualHelp']) is not None
+ shell('input keyevent KEYCODE_BACK');assert node(save('games-android-back'),'com.rehab2:id/mainAacGridContainer') is not None
+ assert shell(f'cat {root}/active.properties')==active
+ checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')

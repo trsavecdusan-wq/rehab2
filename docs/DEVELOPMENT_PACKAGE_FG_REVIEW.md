@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 908 — prvi igri in skupna shramba
+
+Novi `GamesActivity`, `rehabilitation/MemoryGame`, `FallingBlocks` in `GameRecord` sestavijo dejansko uporabna spomin in padajoče oblike. `LearningRepository` ohranja stare učne metode in ločeno filtriranje, igralni zapisi pa uporabljajo isto šifrirano tabelo z zaščito pred poznim prepisom. `SettingsCatalog`/`SettingsCsv`, centralni SL/UK slovarji, `PatientModules` in manifest dodajo zaščiteno vključitev, stopnje in hitrost. Podpisovanje, zvočna pot, radio, klicna koda, osebne fotografije in glavna mreža niso predelani.
+
+Spomin meri število izbranih parov in neujemanj; razkritje za pomoč izključi igro iz dokaza za predlagano zvišanje. Ne meri diagnoze ali samostojne jezikovne tvorbe. Oblike merijo postavitve in zapolnjene vrstice; zavrnjen premik ni klinična napaka, vrstice niso dokaz motoričnega okrevanja. Shranjeni čas temelji na monotoni uri v ospredju, ob izgubi procesa se zadnji neshranjeni interval izgubi, ne dopolni. Ti podatki še niso vključeni v celoviti terapevtski izvoz in novo evidenco aktivnih intervalov.
+
+Lokalno uspejo Kotlin/Java, celotni JVM sklop, 48 testov centralnih prevodov in Java instrumentacija. `GamesTest` vključuje 150 spominskih in 360 simuliranih potekov oblik, validacijo posnetkov, profil/jezik, ponovljivost in trije-primerljivi-rezultati pogoj. Veliko število posameznih kontrol celic ni veliko število različnih scenarijev. CSV fixture je bilo treba omejiti na resnične stare kategorije; stare izvoze še beremo, novih nastavitev pod staro oznako ne sprejmemo. Pripravljen dejanski podpisani CI scenarij `games`; izvedba še čaka. Ne trdimo, da sta igri fizično preizkušeni ali paket končan.
+
+906 je medtem potrjen: gradnja 48797787562, podpisani `call_speech` 48797848129 in transport 48797854097. Android preveri dejanske štiri izbire različnega sintetičnega zvoka ter enkratno dostavo/preklic/izvirnik; brskalnik obe smeri in prepis on/off. Naglas in odmev na fizičnih napravah ostajata nepreverjena.
+
 ## Neodvisni govorni jeziki — testna 1.2.906 / 11094
 
 - **IMPLEMENTED; preverjanje še poteka – LANG-CALL-005**: vsaka stran klica ima svojo začasno izbiro jezika izgovorjave ikon. Izbira ne piše skupne strežniške nastavitve in ne spreminja jezika druge naprave, menijev ali prepoznavanja govora. Ob novem klicu se ponovno uporabi kontaktna nastavitev. Vsebinske datoteke še vedno potujejo samo s tablice na telefon; obratno gre le različica protokola, želena lokalna izgovorjava in potrditev predpomnilnika.

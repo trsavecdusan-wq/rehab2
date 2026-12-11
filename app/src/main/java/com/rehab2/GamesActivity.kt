@@ -1,0 +1,199 @@
+package com.rehab2
+
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.View
+import android.widget.*
+import com.rehab2.aac.AacPatientImages
+import com.rehab2.calls.CallLobby
+import com.rehab2.calls.CallNetwork
+import com.rehab2.rehabilitation.*
+import com.rehab2.settings.L10n
+import com.rehab2.settings.SettingsStore
+import org.json.JSONObject
+import java.util.UUID
+
+/** Local, voluntary activities. No microphone, generated speech, ads or parallel patient database. */
+class GamesActivity:com.rehab2.settings.LocalizedActivity() {
+    private lateinit var owner:String
+    private lateinit var repo:LearningRepository
+    private lateinit var root:LinearLayout
+    private lateinit var message:TextView
+    private var settings=JSONObject()
+    private var session:ActivitySession?=null
+    private var record=JSONObject()
+    private var memory:MemoryGame?=null
+    private var blocks:FallingBlocks?=null
+    private var history=emptyList<JSONObject>()
+    private var preferences=emptyMap<String,JSONObject>()
+    private var settingsRevision=0L
+    private var closed=false
+    private var foreground=false
+    private var busy=false
+    private var screen=0L
+    private var activeAt=0L
+    private var duration=0L
+    private var helpShowing=false
+    private var lobby:CallLobby?=null
+    private var boardView:View?=null
+    private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val handler=Handler(Looper.getMainLooper())
+    private val fall=object:Runnable {override fun run(){
+        val g=blocks
+        if(!active()||g==null||!settings.optBoolean("automaticFall")||g.level==1)return
+        g.down();persist("ACTIVE");if(g.finished)complete() else {boardView?.invalidate();scheduleFall()}
+    }}
+    private fun current()=::owner.isInitialized&&!closed&&owner==AacPatientImages.store(this).currentPatientId()
+    private fun active()=current()&&foreground&&CallNetwork.active==null&&session?.state()==ActivitySession.State.ACTIVE
+    private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+    private fun t(key:String,vararg args:Pair<String,String>)=L10n.text("games.$key",L10n.ui(this),*args)
+    private fun number(n:Int)=L10n.number(n,L10n.ui(this))
+    override fun onCreate(saved:Bundle?){super.onCreate(saved)
+        if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
+        owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
+        page(t("title"));loadHome()
+    }
+    private fun page(title:String){screen++;boardView=null
+        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))}
+        shell.addView(Button(this).apply{text=t("exit");textSize=21f;isAllCaps=false;minHeight=dp(60);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
+        root.addView(TextView(this).apply{text=title;textSize=26f})
+        message=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+    }
+    private fun button(label:String,parent:LinearLayout=root,action:()->Unit):Button {
+        val token=screen
+        return Button(this).apply{text=label;textSize=20f;isAllCaps=false;minHeight=dp(60)
+            setOnClickListener{if(current()&&this@GamesActivity.foreground&&!busy&&token==screen&&CallNetwork.active==null)action()}
+            parent.addView(this,if(parent==root)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))}
+    }
+    private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
+        worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
+    }
+    private fun loadHome(){session=null;memory=null;blocks=null;page(t("title"));message.text=t("loading")
+        work({repo.db.atomic{Triple(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
+            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value})}}){(snapshot,records,prefs)->
+            val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=prefs
+            if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
+            message.text=t("homeHelp")
+            records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
+                button(t("resumeSaved")){restore(value)}
+            }
+            button(t("memory.title")){choose("memory")}
+            button(t("blocks.title")){choose("blocks")}
+            button(t("notNow")){finish()}
+        }
+    }
+    private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
+        val levels=if(kind=="memory")(2..6).toList() else (1..6).toList()
+        val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "blocksLevel")
+        val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
+        val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
+        root.addView(select,LinearLayout.LayoutParams(-1,dp(64)))
+        if(kind=="memory"){
+            val suggested=GameRecord.memoryProposal(history,owner,L10n.ui(this),default)
+            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
+        }
+        button(t("start")){start(kind,levels[select.selectedItemPosition])}
+        button(t("notNow")){loadHome()}
+    }
+    private fun start(kind:String,level:Int){
+        val id=UUID.randomUUID().toString();val language=L10n.ui(this)
+        session=ActivitySession(owner,id,language).also{check(it.accept(owner,it.generation()));check(it.start(owner,it.generation()))}
+        memory=if(kind=="memory")MemoryGame(level,java.security.SecureRandom().nextLong())else null
+        blocks=if(kind=="blocks")FallingBlocks(level,java.security.SecureRandom().nextLong())else null
+        duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false
+        record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
+            .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
+        val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision).put("at",System.currentTimeMillis())
+        worker.execute{runCatching{repo.write(owner,"state","games_preference_$kind",preference)}}
+        persist("ACTIVE");render()
+    }
+    private fun restore(value:JSONObject){runCatching {
+        GameRecord.validate(owner,value.getString("session"),value)
+        record=JSONObject(value.toString());val kind=value.getString("exercise")
+        memory=if(kind=="memory")MemoryGame.restore(value.getJSONObject("game"))else null
+        blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
+        session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
+        duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing")
+        persist("PAUSED");pausedPage()
+    }.onFailure{message.text=t("storageError")}}
+    private fun render(){if(!active())return
+        val kind=record.getString("exercise");page(t("$kind.title"))
+        memory?.let{g->
+            message.text=when{helpShowing->t("helpVisible");g.awaitingNext->t("memory.nextHelp");else->t("memory.choose")}
+            (0 until g.size).toList().chunked(if(g.pairs<=3)2 else 3).forEach{indices->
+                val row=LinearLayout(this);root.addView(row)
+                indices.forEach{i->button(if(g.visible(i)||helpShowing)glyphs[g.symbol(i)] else "?",row){
+                    if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete() else render()}
+                }.apply{minHeight=dp(84);textSize=38f;contentDescription=if(g.visible(i)||helpShowing)t("symbol.${g.symbol(i)}") else t("hiddenCard","count" to number(i+1));isEnabled=!g.visible(i)&&!g.awaitingNext&&!helpShowing}}
+            }
+            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+        }
+        blocks?.let{g->
+            message.text=t(if(settings.optBoolean("automaticFall")&&g.level>1)"blocks.autoHelp" else "blocks.manualHelp")
+            boardView=object:View(this){private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(canvas:Canvas){super.onDraw(canvas)
+                    val cell=minOf(width.toFloat()/g.columns,height.toFloat()/g.rows);val offset=(width-cell*g.columns)/2
+                    fun tile(col:Int,row:Int,color:Int,outline:Boolean=false){paint.color=color;paint.style=if(outline)Paint.Style.STROKE else Paint.Style.FILL;paint.strokeWidth=dp(2).toFloat()
+                        canvas.drawRoundRect(offset+col*cell+2,row*cell+2,offset+(col+1)*cell-2,(row+1)*cell-2,4f,4f,paint)}
+                    for(r in 0 until g.rows)for(c in 0 until g.columns)tile(c,r,if(g.cell(c,r)==0)0xffe6edf2.toInt() else colors[(g.cell(c,r)-1)%colors.size])
+                    if(!g.finished){g.cells().forEach{(dx,dy)->tile(g.x+dx,g.landing()+dy,0xff293a48.toInt(),true)};g.cells().forEach{(dx,dy)->tile(g.x+dx,g.y+dy,colors[g.shape])}}
+                }
+            }.apply{contentDescription=t("blocks.board");importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES}
+            root.addView(boardView,LinearLayout.LayoutParams(-1,dp(if(g.level<=2)300 else 390)))
+            val row=LinearLayout(this);root.addView(row)
+            button("←",row){if(active()){g.move(-1);persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("left")
+            button("↻",row){if(active()){g.rotate();persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("rotate")
+            button("→",row){if(active()){g.move(1);persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("right")
+            button(t("down")){if(active()){g.down();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
+            button(t("drop")){if(active()){g.drop();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
+            scheduleFall()
+        }
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null;persist("ACTIVE");if(memory!=null)render() else message.text=t("blocks.help")}}
+        button(t("pause")){pause()}
+        button(t("stop")){stop();loadHome()}
+    }
+    private fun scheduleFall(){handler.removeCallbacks(fall);if(active()&&blocks?.level?.let{it>1}==true&&settings.optBoolean("automaticFall"))handler.postDelayed(fall,settings.getInt("fallIntervalMs").toLong())}
+    private fun account(){handler.removeCallbacks(fall);if(activeAt>0){duration+=(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0);activeAt=0}}
+    private fun pause(){val s=session?:return
+        if(s.state()==ActivitySession.State.ACTIVE){account();s.incomingCall();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")}
+        if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()
+    }
+    private fun pausedPage(){page(t("pause"));message.text=t("pausedHelp")
+        button(t("resume")){if(session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true)complete() else render()}}
+        button(t("stop")){stop();loadHome()}
+    }
+    private fun persist(outcome:String){val s=session?:return
+        record.put("sequence",record.optLong("sequence")+1)
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks!!.snapshot())
+            .put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
+        GameRecord.validate(owner,s.activity(),value)
+        worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
+            if(!ok)runOnUiThread{if(current())message.text=t("storageError")}}
+    }
+    private fun complete(){account();session?.complete();persist("COMPLETED");page(t("complete"));message.text=t("resultMeaning")
+        memory?.let{g->root.addView(TextView(this).apply{text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
+        blocks?.let{g->root.addView(TextView(this).apply{text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
+        button(t("home")){loadHome()}
+    }
+    private fun stop(){account();session?.let{if(it.state() in listOf(ActivitySession.State.ACTIVE,ActivitySession.State.PAUSED)){it.stop();persist("STOPPED")}}}
+    private fun exit(){if(::repo.isInitialized)pause();finish()}
+    override fun onBackPressed(){exit()}
+    override fun onResume(){super.onResume();foreground=true
+        if(::owner.isInitialized&&!current()){finish();return}
+        if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED)pausedPage();if(CallNetwork.enabled(this))lobby=CallLobby(this){pause()}}
+    }
+    override fun onPause(){foreground=false;if(::repo.isInitialized)pause();lobby?.close();lobby=null;super.onPause()}
+    override fun onDestroy(){handler.removeCallbacksAndMessages(null);if(::repo.isInitialized){pause();closed=true;worker.execute{repo.close()}}else closed=true
+        worker.shutdown();super.onDestroy()}
+    companion object {
+        private val glyphs=listOf("●","■","▲","◆","✚","★")
+        private val colors=listOf(0xff2671a5.toInt(),0xffb76b26.toInt(),0xff38805d.toInt(),0xff8a55a0.toInt(),0xffb04152.toInt(),0xff52718b.toInt())
+    }
+}

@@ -59,6 +59,16 @@ class LocalizationTest(unittest.TestCase):
             for name in ['LearningActivity.kt','TherapyActivity.kt','settings/PatientUsageReports.kt','patient/PatientOverview.kt']:
                 for key in re.findall(r'"(usage\.[a-zA-Z0-9_.]+)"',(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')):
                     if not key.endswith('.'):self.assertIn(key,pack)
+    def test_games_catalog(self):
+        for pack in self.packs.values():
+            for name in ['gamesEnabled','memoryPairs','blocksLevel','automaticFall','fallIntervalMs']:
+                for part in ['title','help']:self.assertIn(f'setting.games.{name}.{part}',pack)
+            source=(ROOT/'app/src/main/java/com/rehab2/GamesActivity.kt').read_text(encoding='utf-8')
+            for key in re.findall(r'\bt\("([a-zA-Z0-9_.]+)"',source):self.assertTrue('games.'+key in pack,key)
+            for kind in ['memory','blocks']:
+                for part in ['title','help','result']:self.assertIn(f'games.{kind}.{part}',pack)
+            for symbol in range(6):self.assertIn(f'games.symbol.{symbol}',pack)
+            self.assertIn('ui.category.games',pack)
     def test_placeholder_parity(self):
         placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
         for lang,d in self.packs.items():

@@ -1,5 +1,13 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Igre — testni kandidat 908
+
+Po obstoječem PIN-u odprite NASTAVITVE, POMOČ IN POROČILA → Igre. Vključite Igre omogočene, potrdite vrednost in shranite skupino sprememb. Nastavite lahko začetno število parov in stopnjo oblik; samodejno padanje je privzeto izključeno in se na prvi stopnji nikoli ne vključi. Spremembe je mogoče povrniti v zgodovini centralnih nastavitev.
+
+V komunikatorju odprite IGRE v spodnji vrstici oziroma pod VEČ. Izberite spomin ali padajoče oblike in ZAČNI. Spomin po neujemajočem paru počaka na NAPREJ. Pri oblikah uporabite puščici, vrtenje in POLOŽI; obris pokaže mesto pristanka. POMOČ razkrije kartice oziroma pojasni upravljanje. Ni samodejnega govora.
+
+KOMUNIKATOR in Android Nazaj ohranita premor. Ob naslednjem vstopu izberite Nadaljuj shranjeno igro in NADALJUJ. KONČAJ IGRO zabeleži prostovoljen konec, ne napake. Igre ne dajejo zdravstvene ocene. Drugi zahtevani igralni moduli še niso na voljo. Ta kandidat še čaka dejanski emulator in fizični preizkus.
+
 ## Govor ikon med klicem — testna 906
 
 Zastava v oknu klica izbira jezik, ki ga poslušate na tej napravi. Ne spremeni jezika druge naprave ali jezika menijev. Primer: tablica ukrajinsko, telefon slovensko. Izbira velja samo do konca klica; naslednji klic uporabi nastavitev kontakta. Za to potrebujeta obe napravi novo testno različico.

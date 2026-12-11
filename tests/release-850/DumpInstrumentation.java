@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(gamesTest){result.putString("gamesTest",testGames());finish(-1,result);return;}
             if(callSpeechTest){result.putString("callSpeechTest",testCallSpeech());finish(-1,result);return;}
             if(localizationTest){result.putString("localizationTest",testLocalization());finish(-1,result);return;}
             if(learningTest){result.putString("learningTest",testLearning());finish(-1,result);return;}
@@ -239,6 +240,39 @@ public class DumpInstrumentation extends Instrumentation {
         close.invoke(repo);repo=type.getConstructor(android.content.Context.class).newInstance(getContext());check(((java.util.List<?>)results.invoke(repo,a)).size()==4,"Offline reopen lost results");check(((org.json.JSONObject)settings.invoke(repo,b)).getString("controlHand").equals("right"),"Profile configuration changed");close.invoke(repo);
         File db=new File(getContext().getNoBackupFilesDir(),"rehab-private-v1.db");byte[] raw=new byte[(int)db.length()];try(java.io.FileInputStream in=new java.io.FileInputStream(db)){int offset=0,n;while(offset<raw.length&&(n=in.read(raw,offset,raw.length-offset))>0)offset+=n;}check(!new String(raw,"ISO-8859-1").contains("TEST_PRIVATE_PHOTO"),"Unencrypted content");
         return "PASS: installed learning repository; two synthetic SL/UK profiles, left/right configuration, separate progress, adaptation, idempotent/terminal/stale writes, pause, offline reopen, immutable private-gallery work copy, owner rejection and encrypted content. No real patient records accessed.";
+    }
+    private String testGames()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        String a=syntheticProfile(loader,"sl"),b=syntheticProfile(loader,"uk"),id=java.util.UUID.randomUUID().toString();
+        Object db=invoke(repo,"getDb");Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        Object snapshot=invoke(store,"read",a);org.json.JSONObject defaults=(org.json.JSONObject)invoke(snapshot,"getValues");
+        check(!defaults.getBoolean("gamesEnabled")&&defaults.getInt("memoryPairs")==2&&!defaults.getBoolean("automaticFall"),"Game defaults must be voluntary and untimed");
+        java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("games.gamesEnabled","true");values.put("games.memoryPairs","4");values.put("learning.level","3");
+        String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,invoke(snapshot,"getRevision"),values,"manual","local_pin","",transaction);
+        check(((java.util.List<?>)invoke(store,"history",a)).size()==1,"Atomic game settings history");
+        Object after=invoke(store,"read",a);check(((org.json.JSONObject)invoke(after,"getValues")).getInt("memoryPairs")==4,"Game setting lost");
+        check(!((org.json.JSONObject)invoke(invoke(store,"read",b),"getValues")).getBoolean("gamesEnabled"),"Other patient enabled");
+        invoke(store,"rollback",a,transaction,invoke(after,"getRevision"));
+        check(!((org.json.JSONObject)invoke(invoke(store,"read",a),"getValues")).getBoolean("gamesEnabled"),"Rollback game settings");
+        Object game=loader.loadClass("com.rehab2.rehabilitation.MemoryGame").getConstructor(int.class,long.class).newInstance(2,7L);
+        invoke(game,"choose",0);
+        org.json.JSONObject event=new org.json.JSONObject().put("module","games").put("patient",a).put("session",id).put("exercise","memory").put("language","sl")
+            .put("level",2).put("at",1000).put("help",0).put("pauses",0).put("durationMs",1200).put("outcome","ACTIVE").put("sequence",1).put("generation",3).put("game",invoke(game,"snapshot"));
+        check((Boolean)invoke(repo,"writeGameResult",a,id,event),"Game save");check((Boolean)invoke(repo,"writeGameResult",a,id,event),"Idempotent game save");
+        check(((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Games contaminated learning adaptation");
+        check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty(),"Cross-patient game results");
+        org.json.JSONObject paused=new org.json.JSONObject(event.toString()).put("outcome","PAUSED").put("sequence",2).put("generation",4).put("pauses",1);
+        check((Boolean)invoke(repo,"writeGameResult",a,id,paused),"Game pause");check(!(Boolean)invoke(repo,"writeGameResult",a,id,event),"Old game writer accepted");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        java.util.List<?> rows=(java.util.List<?>)invoke(repo,"gameResults",a);check(rows.size()==1,"Offline reopen game count");
+        org.json.JSONObject saved=(org.json.JSONObject)invoke(rows.get(0),"getValue");check(saved.getLong("durationMs")==1200&&saved.getJSONObject("game").getJSONArray("open").getInt(0)==0,"Paused progress lost");
+        org.json.JSONObject stopped=new org.json.JSONObject(saved.toString()).put("outcome","STOPPED").put("sequence",3).put("generation",5);
+        check((Boolean)invoke(repo,"writeGameResult",a,id,stopped),"Stop recorded");check(!(Boolean)invoke(repo,"writeGameResult",a,id,paused),"Stopped game reopened by stale callback");
+        boolean rejected=false;try{invoke(repo,"writeGameResult",b,id,stopped);}catch(Exception e){rejected=true;}check(rejected,"Wrong game owner accepted");
+        rejected=false;try{invoke(repo,"writeResult",a,id,new org.json.JSONObject(stopped.toString()).put("module","learning"));}catch(Exception e){rejected=true;}check(rejected,"Result module collision accepted");
+        invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection; synthetic UID only";
     }
     private static Object invoke(Object target,String name,Object... arguments)throws Exception {
         for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length){

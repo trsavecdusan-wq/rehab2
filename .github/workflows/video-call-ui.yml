@@ -13,7 +13,7 @@ on:
       scenario:
         description: full = call UI; package_fg = full package; localization = focused language and export checks
         type: choice
-        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech]
+        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech, games]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]

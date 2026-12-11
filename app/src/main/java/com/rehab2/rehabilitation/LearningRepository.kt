@@ -31,11 +31,20 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         val old=db.list(owner,kind).firstOrNull{it.id==id};db.put(owner,kind,id,old?.revision?:0,value)
     }
     /** A late write from a destroyed screen cannot overwrite a resumed or terminal session. */
-    fun writeResult(owner:String,id:String,value:JSONObject):Boolean = db.atomic {
-        require(value.getString("module")=="learning"&&value.getLong("generation")>0&&value.getLong("sequence")>0)
+    fun writeResult(owner:String,id:String,value:JSONObject):Boolean {
+        require(value.getString("module")=="learning");return writeActivityResult(owner,id,value)
+    }
+    /** Games share the encrypted result table and stale-write rules, but never enter learning scores. */
+    fun writeGameResult(owner:String,id:String,value:JSONObject):Boolean {
+        GameRecord.validate(owner,id,value);return writeActivityResult(owner,id,value)
+    }
+    fun gameResults(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="games"}.sortedBy{it.value.optLong("at")}
+    private fun writeActivityResult(owner:String,id:String,value:JSONObject):Boolean = db.atomic {
+        require(value.getLong("generation")>0&&value.getLong("sequence")>0)
         val old=db.list(owner,"result").firstOrNull{it.id==id}
         if(old!=null) {
             val prior=old.value
+            require(prior.getString("module")==value.getString("module")){"RESULT_MODULE_CONFLICT"}
             if(prior.toString()==value.toString())return@atomic true
             if(prior.optString("outcome") in listOf("COMPLETED","DECLINED","STOPPED","INTERRUPTED"))return@atomic false
             val generation=value.getLong("generation");val before=prior.optLong("generation")

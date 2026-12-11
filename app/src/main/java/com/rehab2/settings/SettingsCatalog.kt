@@ -9,8 +9,9 @@ import org.json.JSONObject
 /** Shared metadata; each setting identifies its authoritative encrypted record. */
 object SettingsCatalog {
     const val SCHEMA=1
-    const val VERSION="fg-catalog-2"
-    val compatibleVersions=setOf("fg-learning-1",VERSION)
+    const val VERSION="fg-catalog-3"
+    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2",VERSION)
+    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");VERSION->setOf("learning","usage","games");else->emptySet()}
     enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE }
     data class Text(val key:String) {fun get(language:String)=L10n.text(key,language)}
     data class Spec(val key:String,val category:String,val title:Text,val help:Text,val kind:Kind,
@@ -34,6 +35,8 @@ object SettingsCatalog {
     }
     private fun s(key:String,category:String,kind:Kind,value:Any,min:Int=0,max:Int=0,choices:List<String> = emptyList(),unit:String="")=
         Spec(key,category,Text("setting.learning.$key.title"),Text("setting.learning.$key.help"),kind,value,min,max,choices,unit)
+    private fun game(key:String,kind:Kind,value:Any,min:Int=0,max:Int=0,unit:String="")=
+        Spec(key,"games",Text("setting.games.$key.title"),Text("setting.games.$key.help"),kind,value,min,max,unit=unit,namespace="games",storage="games_settings")
     val all get()=listOf(
         s("enabled","learning",Kind.BOOLEAN,true),
         s("instructionLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
@@ -52,7 +55,12 @@ object SettingsCatalog {
         Spec("tracking","usage",Text("setting.usage.tracking.title"),Text("setting.usage.tracking.help"),Kind.BOOLEAN,false,
             namespace="usage",storage="usage_settings",templateAllowed=false),
         Spec("startedOn","usage",Text("setting.usage.startedOn.title"),Text("setting.usage.startedOn.help"),Kind.DATE,"",
-            namespace="usage",storage="usage_settings",templateAllowed=false)
+            namespace="usage",storage="usage_settings",templateAllowed=false),
+        game("gamesEnabled",Kind.BOOLEAN,false),
+        game("memoryPairs",Kind.INTEGER,2,2,6),
+        game("blocksLevel",Kind.INTEGER,1,1,6),
+        game("automaticFall",Kind.BOOLEAN,false),
+        game("fallIntervalMs",Kind.INTEGER,3000,800,10000,"ms")
     )
     val byId get()=all.associateBy{it.id}
     fun defaults(c:Context,owner:String):JSONObject {
