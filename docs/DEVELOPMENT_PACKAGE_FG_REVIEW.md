@@ -33,6 +33,10 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+Dopolnitev 2312 ključev: osebni ZIP-uvoz in pregled ohranita iste profile/ID-je/potrditve, izvirne opombe so ločeno označene. Lokalizirani so primerjava glasov, ogledalo/galerija in spodnji moduli. Učni katalog uporablja centralne prevode pojmov/navodil, lokalno oblikovane dneve/datume/čas ter stabilne ID-je vaj. Izbor učnih jezikov bere manifest. Osebni učni pojmi imajo razširljiv zemljevid prevodov, stari polji SL/UK ostajata ohranjeni. Neznan jezik osebne besede ne dobi tihe slovenske zamenjave. Lokalna kompilacija in 16 testov uspejo; novi instrumentacijski testi še niso izvedeni.
+
+Emulator `48700191929` s podpisanim APK `1f73d44b` (`48699762609`) preveri prejšnje sklope, jezikovne profile/CSV/PDF in dejansko UK shranjevanje spola. Ustavi se pred govornimi nastavitvami: test pričakuje vidno kartico pod robom zaslona. Zajeta hierarhija in slika potrjujeta pravilno UK kartico; dodan je korak pomikanja. Trije izvoženi PDF-ji ponovno prestanejo preverjanje jezikov, Unicode, A4 in vdelanih pisav. Celotni emulator ostaja **FAILED_TEST**, dokler ponovitev ne uspe. Ni še namestitve F/G na fizični napravi.
+
 Dopolnitev lokalizacije: 1945 ključev. Dodatno so migrirani radio/lokalna glasba/kiosk, priprava pacientovega profila, osebni prikaz ikon in pregled AI-predlogov. Stanje radia je tipiziran enum; preveden napis ne odloča več o predvajanju. Imena postaj, osebna imena, izvirniki predlogov in strojne vrednosti ostajajo nespremenjeni. Lokalna kompilacija in 14 testov slovarja uspejo. Zvočno ojačenje/usmerjanje ni spremenjeno.
 
 Podpisana gradnja `f05e29f0` (`48697696516`) uspe. Emulator `48697733298` je obstal pred novimi testi nastavitev, ker je orodje še iskalo »NAZAJ / НАЗАД«; artefakt XML potrjuje dejanski »NAZAJ«. Popravljeno je pričakovanje testa, preverjanje znova sledi. Tega zagona ne štejemo za uspešno preverjanje celotne lokalizacije.

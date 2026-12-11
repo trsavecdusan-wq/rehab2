@@ -12,6 +12,7 @@ import java.util.UUID
 
 /** Review journal is private to one UUID. Approval never edits the bundled or legacy catalogue. */
 object DevelopmentDrafts {
+    private fun t(c:Context,key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(c,"screen.draft.$key",*args)
     private fun directory(c:Context,owner:String)=File(c.noBackupFilesDir,"live-patients/$owner/drafts").also { check(it.isDirectory||it.mkdirs()) }
     private fun owner(c:Context)=AacPatientImages.store(c).currentPatientId()
     @Synchronized fun rows(c:Context,patient:String=owner(c)):List<JSONObject> {
@@ -21,7 +22,7 @@ object DevelopmentDrafts {
         val array=JSONArray(text);return (0 until array.length()).map { array.getJSONObject(it) }
     }
     private fun write(c:Context,patient:String,rows:List<JSONObject>) {
-        check(owner(c)==patient) { "Profil se je spremenil." }
+        check(owner(c)==patient) { t(c,"profileChanged") }
         val atomic=AtomicFile(File(directory(c,patient),"journal.json"));val out=atomic.startWrite()
         try { out.write(JSONArray(rows).toString().toByteArray());atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out);throw e }
     }
@@ -62,13 +63,13 @@ object DevelopmentDrafts {
         val old=all.first { it.getString("id")==row.getString("id") }
         if(!approve && old.optString("state")=="approved") { backup(c,patient);row.put("hadApproval",true);if(row.optString("state")=="approved")row.put("state","pending") }
         if(approve) {
-            for(key in listOf("missing","reason","motif","labelSl","labelUk","speechSl","speechUk"))check(row.optString(key).isNotBlank()) { "Manjka polje $key." }
+            for(key in listOf("missing","reason","motif","labelSl","labelUk","speechSl","speechUk"))check(row.optString(key).isNotBlank()) { t(c,"missingField","field" to key) }
             val catalog=LiveSuggestions.catalog(c).filter { it.id!=row.getString("id") }
             val labels=setOf(row.getString("labelSl").trim().lowercase(),row.getString("labelUk").trim().lowercase())
             val duplicate=catalog.firstOrNull { it.labelSl.trim().lowercase() in labels || it.labelUk?.trim()?.lowercase() in labels }
-            check(duplicate==null) { "Podoben obstoječi pojem: ${duplicate?.labelSl}. Najprej uporabite ali preverite njegovo pot." }
-            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { "Neveljaven nadrejeni ID." }
-            check(image(c,patient,row.getString("id"))!=null) { "Najprej izberite preverjeno lokalno sliko." }
+            check(duplicate==null) { t(c,"duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,com.rehab2.settings.L10n.ui(c))}.orEmpty()) }
+            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { t(c,"invalidParent") }
+            check(image(c,patient,row.getString("id"))!=null) { t(c,"chooseImage") }
             if(!row.optBoolean("hadApproval"))backup(c,patient)
             row.put("state","approved").put("approvedAt",System.currentTimeMillis())
             row.remove("hadApproval")
@@ -89,11 +90,11 @@ object DevelopmentDrafts {
         try {
             c.contentResolver.openInputStream(uri)!!.use { input -> pending.outputStream().use { out ->
                 val buffer=ByteArray(8192);var count=0
-                while(true){val n=input.read(buffer);if(n<0)break;count+=n;check(count<=8*1024*1024){"Slika je prevelika."};out.write(buffer,0,n)}
+                while(true){val n=input.read(buffer);if(n<0)break;count+=n;check(count<=8*1024*1024){t(c,"imageTooLarge")};out.write(buffer,0,n)}
                 out.fd.sync()
             } }
             val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true };BitmapFactory.decodeFile(pending.path,bounds)
-            check(bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192){"Slika ni berljiva."}
+            check(bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192){t(c,"imageUnreadable")}
             android.system.Os.rename(pending.path,target.path)
             val row=rows(c,patient).first { it.getString("id")==id };row.put("image",target.name);save(c,patient,row)
         } finally { pending.delete() }

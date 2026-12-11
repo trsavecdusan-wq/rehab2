@@ -35,7 +35,7 @@ def localization_ui(active):
  gender=node(seek('com.rehab2:id/editPatientGender'),'com.rehab2:id/editPatientGender')
  assert gender.get('text')==uk['screen.settings.genderMale'],'Translated gender changed on save'
  shell('input keyevent KEYCODE_BACK')
- tap(save('fg-uk-speech-entry'),'com.rehab2:id/btnSettingsHubSpeech')
+ save('fg-uk-speech-entry');tap(seek('com.rehab2:id/btnSettingsHubSpeech'),'com.rehab2:id/btnSettingsHubSpeech')
  tap(seek('com.rehab2:id/editSpeechApiKey'),'com.rehab2:id/editSpeechApiKey');enter('ci-only-not-a-real-key');hide_keyboard()
  tap(seek('com.rehab2:id/editSpeechApiSpeed'),'com.rehab2:id/editSpeechApiSpeed')
  slow=uk['screen.settings.speed.0'].replace('{value}','0,75')
@@ -59,7 +59,7 @@ def localization_ui(active):
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
  gender=node(seek('com.rehab2:id/editPatientGender'),'com.rehab2:id/editPatientGender')
  assert gender.get('text')==sl['screen.settings.genderMale'],'Stored enum did not survive language switch'
- shell('input keyevent KEYCODE_BACK');tap(save('fg-sl-speech-entry'),'com.rehab2:id/btnSettingsHubSpeech')
+ shell('input keyevent KEYCODE_BACK');save('fg-sl-speech-entry');tap(seek('com.rehab2:id/btnSettingsHubSpeech'),'com.rehab2:id/btnSettingsHubSpeech')
  speed=node(seek('com.rehab2:id/editSpeechApiSpeed'),'com.rehab2:id/editSpeechApiSpeed')
  assert speed.get('text')==sl['screen.settings.speed.0'].replace('{value}','0,75')
  restart()

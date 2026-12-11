@@ -12,6 +12,7 @@ import java.io.File
 
 /** Caregiver flow. Existing UUID, IDs, fixed row and system assets remain unchanged. */
 class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private lateinit var service: PatientIconPersonalizer
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -29,13 +30,13 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val patient = pickerPatient; pickerPatient = null
         if (uri != null && patient != null) {
-            busy = true; status.text = "Shranjujem fotografijo …"
+            busy = true; status.text = t("screen.personal.856a7058e4f6")
             Thread {
                 val result = runCatching { service.importReference(patient, uri) }
                 runOnUiThread {
                     if (!closed) {
                         busy = false
-                        result.fold({ status.text = "Fotografija je pripravljena."; showReference() }, { status.text = "Fotografije ni mogoče uvoziti: ${it.message}" })
+                        result.fold({ status.text = t("screen.personal.68d875155cd7"); showReference() }, { status.text = t("screen.personal.f3775538c71a", "p0" to (it.message).toString()) })
                     }
                 }
             }.start()
@@ -50,42 +51,42 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 24) }
         setContentView(ScrollView(this).apply { addView(content) })
         SettingsGuide.install(this, SettingsGuideTopics.personal)
-        text("OSEBNE IKONE IN GLASOVA", 24f)
-        button("NAZAJ") { finish() }
-        button("IZBERI ALI DODAJ PACIENTA") { if (!busy && candidate == null) choosePatient() }
-        button("UVOZI OSEBNE IKONE IZ ZIP-a") {
+        text(t("screen.personal.cb3cf5e8d4b9"), 24f)
+        button(t("screen.personal.0d434e303c42")) { finish() }
+        button(t("screen.personal.6825b5570ae3")) { if (!busy && candidate == null) choosePatient() }
+        button(t("screen.personal.ae59e5654031")) {
             if (!busy && candidate == null) startActivity(android.content.Intent(this, PersonalIconImportActivity::class.java))
         }
-        button("PRIKAZ BREZ NAPISOV / VRNI PREJŠNJE SLIKE") { if (!busy && candidate == null) startActivity(android.content.Intent(this, PersonalIconDisplayActivity::class.java)) }
-        text("Aktivni profil: ${patientId().take(8)}. Osebne slike in podatki pripadajo temu profilu.")
-        text("Izberi pacientovo fotografijo in ikone. Sistem ostane nespremenjen; nove slike se uporabijo samo pri tem pacientu po tvoji potrditvi.")
-        button("SPOL PACIENTA: ${if (AacPatientVoiceSettings.male(this)) "Moški" else "Ženska"}") {
+        button(t("screen.personal.38aea7b0f2a5")) { if (!busy && candidate == null) startActivity(android.content.Intent(this, PersonalIconDisplayActivity::class.java)) }
+        text(t("screen.personal.e863a0c4ab84", "p0" to (patientId().take(8)).toString()))
+        text(t("screen.personal.5c378e8df175"))
+        button(t("screen.personal.361f28840e99", "p0" to (if (AacPatientVoiceSettings.male(this)) t("screen.personal.83ed367eaf38") else t("screen.personal.0d312bf56b4e")).toString())) {
             if (busy) return@button
-            AlertDialog.Builder(this).setTitle("Spol pacienta")
-                .setItems(arrayOf("ŽENSKA", "MOŠKI")) { _, selected ->
+            AlertDialog.Builder(this).setTitle(t("screen.personal.6363a36c9a83"))
+                .setItems(arrayOf(t("screen.personal.4aeadb75e400"), t("screen.personal.f2d0837678ca"))) { _, selected ->
                     val profile = PatientProfileSettings.load(this)
                     if (PatientProfileSettings.save(this, profile.copy(gender = if (selected == 0) "FEMALE" else "MALE"))) recreate()
-                    else status.text = "Spola ni mogoče shraniti."
+                    else status.text = t("screen.personal.4dd89926835f")
                 }.show()
         }
-        text("Ženska: njene izjave z ženskim glasom, vprašanja z moškim. Pri moškem obratno. Vprašanja slovnično nagovarjajo pacienta. Glasova lahko poslušaš in spremeniš.")
+        text(t("screen.personal.dafb44fd1f51"))
         voiceButton(false)
         voiceButton(true)
-        button("UPRAVLJANJE, SLOVNIČNI SPOL IN JEZIKI") { if (!busy) com.rehab2.patient.PatientAccessSettings.show(this) }
-        text("Izbira glasov velja za spletni govor. Androidov nadomestni govor uporablja razpoložljiv glas naprave; razlika med glasovoma tam ni zagotovljena.")
-        button("IZBERI FOTOGRAFIJO IZ GALERIJE") {
+        button(t("screen.personal.9fa2b47ac14e")) { if (!busy) com.rehab2.patient.PatientAccessSettings.show(this) }
+        text(t("screen.personal.29188defa15d"))
+        button(t("screen.personal.8537540e2eb4")) {
             if (!busy) { clearCandidate(); queue.clear(); pickerPatient = patientId(); picker.launch("image/*") }
         }
         preview = ImageView(this).apply { adjustViewBounds = true; maxHeight = 360 }
         content.addView(preview, LinearLayout.LayoutParams(-1, 360))
         status = text("")
-        button("UPORABI OSEBNO HVALA KOT PREDLOGO") { if (!busy && candidate == null) useThankYouReference() }
-        text("Najprej preglej: HVALA, RAZUMEM, NE RAZUMEM, BOLI ME, MRZLO, VROČE, SLABO, DOBRO, UTRUJENA, SPATI in JEZNA. Preveri, da podoba jasno izraža izbrani pomen; podobnost obraza sama ne zadostuje.")
-        button("IZBERI IKONE ZA IZDELAVO") { if (!busy && candidate == null) chooseIcons() }
-        button("PREKLIČI IZDELAVO") { generationSerial++; queue.clear(); service.cancel(); busy = false; clearCandidate(); status.text = "Izdelava preklicana." }
-        button("NASTAVITEV STORITVE ZA SLIKE") { if (!busy) configureService() }
+        button(t("screen.personal.572ee411f853")) { if (!busy && candidate == null) useThankYouReference() }
+        text(t("screen.personal.3147ea1b6415"))
+        button(t("screen.personal.2075126733d5")) { if (!busy && candidate == null) chooseIcons() }
+        button(t("screen.personal.43df73f86d45")) { generationSerial++; queue.clear(); service.cancel(); busy = false; clearCandidate(); status.text = t("screen.personal.6183de5eb2cc") }
+        button(t("screen.personal.b69907fa5bc9")) { if (!busy) configureService() }
         showReference()
-        if (service.configuration().optString("endpoint").isBlank()) status.text = "Storitev za izdelavo slik še ni nastavljena. Galerija in nastavitev spola/glasov sta na voljo."
+        if (service.configuration().optString("endpoint").isBlank()) status.text = t("screen.personal.3c63a9444625")
     }
     private fun patientId() = AacPatientImages.store(this).currentPatientId()
     private fun choosePatient() {
@@ -96,28 +97,28 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
             val labels = ids.map { id ->
                 val data = org.json.JSONObject(String(profiles.profileFor(id), Charsets.UTF_8))
                 val name = listOf(data.optString("firstName"), data.optString("lastName")).filter { it.isNotBlank() }.joinToString(" ")
-                "${name.ifBlank { "Pacient" }} · ${id.take(8)}${if (id == current) " (aktiven)" else ""}"
+                "${name.ifBlank { t("screen.personal.1590a197a469") }} · ${id.take(8)}${if (id == current) t("screen.personal.48664627b3f8") else ""}"
             }
-            AlertDialog.Builder(this).setTitle("Pacient")
+            AlertDialog.Builder(this).setTitle(t("screen.personal.1590a197a469"))
                 .setItems(labels.toTypedArray()) { _, which ->
-                    if (ids[which] != current) AlertDialog.Builder(this).setTitle("Preklopi pacienta?")
-                        .setMessage("${labels[which]}\nSpremljanje se ustavi. Osebne slike, glasova in podatki se preklopijo na izbrani profil.")
-                        .setPositiveButton("PREKLOPI") { _, _ -> switchPatient(ids[which], null) }
-                        .setNegativeButton("PREKLIČI", null).show()
+                    if (ids[which] != current) AlertDialog.Builder(this).setTitle(t("screen.personal.4df77ebd7714"))
+                        .setMessage(t("screen.personal.d4c92a9263ca", "p0" to (labels[which]).toString()))
+                        .setPositiveButton(t("screen.personal.3f5c80555983")) { _, _ -> switchPatient(ids[which], null) }
+                        .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
                 }
-                .setNeutralButton("NOV PACIENT") { _, _ ->
-                    val name = EditText(this).apply { hint = "Ime ali oznaka pacienta"; maxLines = 1; filters = arrayOf(android.text.InputFilter.LengthFilter(100)) }
-                    AlertDialog.Builder(this).setTitle("Nov pacient").setView(name)
-                        .setMessage("Nov profil dobi splošne slike in izključeno spremljanje. Obstoječe osebne slike se ohranijo pri prvotnem pacientu.")
-                        .setPositiveButton("USTVARI") { _, _ -> switchPatient(null, name.text.toString().trim()) }
-                        .setNegativeButton("PREKLIČI", null).show()
-                }.setNegativeButton("ZAPRI", null).show()
-        }.onFailure { status.text = "Profilov ni mogoče prebrati: ${it.message}" }
+                .setNeutralButton(t("screen.personal.041bd09f6106")) { _, _ ->
+                    val name = EditText(this).apply { hint = t("screen.personal.738c5dada633"); maxLines = 1; filters = arrayOf(android.text.InputFilter.LengthFilter(100)) }
+                    AlertDialog.Builder(this).setTitle(t("screen.personal.ee43f0d3c911")).setView(name)
+                        .setMessage(t("screen.personal.75ec00d92a76"))
+                        .setPositiveButton(t("screen.personal.0d96b70d84d3")) { _, _ -> switchPatient(null, name.text.toString().trim()) }
+                        .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
+                }.setNegativeButton(t("screen.personal.e9f0f9850b98"), null).show()
+        }.onFailure { status.text = t("screen.personal.c763b8f576e5", "p0" to (it.message).toString()) }
     }
     private fun switchPatient(id: String?, name: String?) {
         LiveTestSession.stop()
         generationSerial++; service.cancel(); queue.clear(); clearCandidate(); audio.release()
-        busy = true; status.text = "Preklapljam pacienta …"
+        busy = true; status.text = t("screen.personal.e6d92aadd3a8")
         Thread {
             val result = runCatching {
                 val profiles = AacPatientImages.profiles(this)
@@ -132,7 +133,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                         startActivity(android.content.Intent(this, MainActivity::class.java)
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
                         finish()
-                    }, { audio = AacAudioPlayer(this); status.text = "Preklop ni uspel: ${it.message}" })
+                    }, { audio = AacAudioPlayer(this); status.text = t("screen.personal.ab340634aeaa", "p0" to (it.message).toString()) })
                 }
             }
         }.start()
@@ -144,13 +145,13 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         content.addView(Button(this).apply { text = label; minHeight = 64; setOnClickListener { action() } })
     }
     private fun voiceButton(guide: Boolean) {
-        button(if (guide) "GLAS VPRAŠANJ TABLICE — POSLUŠAJ / SPREMENI" else "GLAS PACIENTA — POSLUŠAJ / SPREMENI") {
+        button(if (guide) t("screen.personal.68833f130410") else t("screen.personal.43df90efc790")) {
             val voices = AacPatientVoiceSettings.voices
-            AlertDialog.Builder(this).setTitle(if (guide) "Glas vprašanj" else "Glas pacienta")
+            AlertDialog.Builder(this).setTitle(if (guide) t("screen.personal.961e60c4b3cc") else t("screen.personal.ad7ad8396250"))
                 .setSingleChoiceItems(voices.toTypedArray(), voices.indexOf(AacPatientVoiceSettings.voice(this, guide))) { _, which ->
                     AacPatientVoiceSettings.saveVoice(this, guide, voices[which])
-                    if (guide) audio.speakGuideText("Kako se počutiš?", "sl") else audio.speakPatientText("Rada bi povedala, kako se počutim.", "sl")
-                }.setPositiveButton("KONČANO", null).show()
+                    if (guide) audio.speakGuideText(t("screen.personal.f1ff10fea100"), com.rehab2.settings.L10n.ui(this)) else audio.speakPatientText(t("screen.personal.7c33b0365ae0"), com.rehab2.settings.L10n.ui(this))
+                }.setPositiveButton(t("screen.personal.c5952dede32f"), null).show()
         }
     }
     private fun showReference() { preview.setImageURI(android.net.Uri.fromFile(service.reference(patientId()))) }
@@ -158,73 +159,73 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         val patient = patientId()
         val source = AacPatientImages.personalFile(this, "thank_you", includeAliases = false)
         if (source == null) {
-            status.text = "Ta pacient še nima zasebne slike HVALA. Uvozi njegov izvirnik iz galerije."
+            status.text = t("screen.personal.7adb9eb61dc9")
             return
         }
         val image = ImageView(this).apply { adjustViewBounds = true; setImageURI(android.net.Uri.fromFile(source)) }
-        AlertDialog.Builder(this).setTitle("Je to prava oseba?").setView(image)
-            .setMessage("Potrdi, da osebna HVALA pripada trenutno izbranemu pacientu. Slika bo lokalna predloga; pošiljanje storitvi potrdiš ločeno pred izdelavo. Če podobnost ni ustrezna, uporabi izvirno fotografijo iz galerije.")
-            .setPositiveButton("UPORABI PREDLOGO") { _, _ ->
-                if (patient != patientId()) { status.text = "Pacient je spremenjen. Ponovi izbiro."; return@setPositiveButton }
+        AlertDialog.Builder(this).setTitle(t("screen.personal.51f28a051cf6")).setView(image)
+            .setMessage(t("screen.personal.f9d1a4a684a5"))
+            .setPositiveButton(t("screen.personal.34f774089144")) { _, _ ->
+                if (patient != patientId()) { status.text = t("screen.personal.45d7f5cf5302"); return@setPositiveButton }
                 busy = true
                 Thread {
                     val result = runCatching { service.importReference(patient, android.net.Uri.fromFile(source)) }
                     runOnUiThread {
                         if (!closed) {
                             busy = false
-                            result.fold({ status.text = "Zasebna predloga je pripravljena."; showReference() },
-                                { status.text = "Predloge ni mogoče uvoziti: ${it.message}" })
+                            result.fold({ status.text = t("screen.personal.cb2679766568"); showReference() },
+                                { status.text = t("screen.personal.4c90ed5633ac", "p0" to (it.message).toString()) })
                         }
                     }
                 }.start()
-            }.setNegativeButton("PREKLIČI", null).show()
+            }.setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
     }
     private fun chooseIcons() {
-        if (!service.reference(patientId()).isFile) { status.text = "Najprej izberi fotografijo iz galerije."; return }
-        if (service.configuration().optString("endpoint").isBlank()) { status.text = "Najprej nastavi storitev za izdelavo slik."; return }
+        if (!service.reference(patientId()).isFile) { status.text = t("screen.personal.44b909f46db5"); return }
+        if (service.configuration().optString("endpoint").isBlank()) { status.text = t("screen.personal.fd35d2e2a1f5"); return }
         val patient = patientId()
         val items = service.eligible().sortedWith(compareBy<AacItem> {
             PatientIconPersonalizer.priorityIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index }
-        }.thenBy { it.labelSl })
+        }.thenBy { AacLocalizedTextResolver.resolveLabel(it, com.rehab2.settings.L10n.ui(this)) })
         val selected = BooleanArray(items.size)
-        AlertDialog.Builder(this).setTitle("Izberi osebne ikone")
-            .setMultiChoiceItems(items.map { it.labelSl }.toTypedArray(), selected) { _, which, checked -> selected[which] = checked }
-            .setNeutralButton("VSE") { _, _ -> confirmGeneration(patient, items.map { it.id }) }
-            .setPositiveButton("NAPREJ") { _, _ -> confirmGeneration(patient, items.filterIndexed { i, _ -> selected[i] }.map { it.id }) }
-            .setNegativeButton("PREKLIČI", null).show()
+        AlertDialog.Builder(this).setTitle(t("screen.personal.cb2d70489a90"))
+            .setMultiChoiceItems(items.map { AacLocalizedTextResolver.resolveLabel(it, com.rehab2.settings.L10n.ui(this)) }.toTypedArray(), selected) { _, which, checked -> selected[which] = checked }
+            .setNeutralButton(t("screen.personal.3356eccbbc14")) { _, _ -> confirmGeneration(patient, items.map { it.id }) }
+            .setPositiveButton(t("screen.personal.f96f3856be79")) { _, _ -> confirmGeneration(patient, items.filterIndexed { i, _ -> selected[i] }.map { it.id }) }
+            .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
     }
     private fun confirmGeneration(patient: String, ids: List<String>) {
-        if (patient != patientId()) { status.text = "Pacient je spremenjen. Ponovno izberi ikone."; return }
+        if (patient != patientId()) { status.text = t("screen.personal.93e6e7ae7381"); return }
         if (ids.isEmpty()) return
         val host = java.net.URI(service.configuration().getString("endpoint")).host
-        AlertDialog.Builder(this).setTitle("Izdelaj ${ids.size} osebnih ikon?")
-            .setMessage("Fotografija in sistemske ikone bodo poslane storitvi $host za izdelavo osebnih različic. Izdelava potrebuje internet in lahko povzroči strošek storitve. Vsako novo ikono boš pred uporabo pregledal. Obstoječe osebne slike se zamenjajo samo ob potrditvi posamezne nove ikone.")
-            .setPositiveButton("IZDELAJ") { _, _ -> batchPatient = patient; queue = ArrayDeque(ids); next() }
-            .setNegativeButton("PREKLIČI", null).show()
+        AlertDialog.Builder(this).setTitle(t("screen.personal.0425f6b4424b", "p0" to (ids.size).toString()))
+            .setMessage(t("screen.personal.80574de5f808", "p0" to (host).toString()))
+            .setPositiveButton(t("screen.personal.5b18a1a5284c")) { _, _ -> batchPatient = patient; queue = ArrayDeque(ids); next() }
+            .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
     }
     private fun next() {
-        if (queue.isEmpty()) { status.text = "Pregled izbranih ikon je končan."; return }
+        if (queue.isEmpty()) { status.text = t("screen.personal.30eb0af2a744"); return }
         val patient = batchPatient
         if (patient == null || patient != patientId()) {
-            queue.clear(); clearCandidate(); status.text = "Pacient je spremenjen. Izdelava je ustavljena."; return
+            queue.clear(); clearCandidate(); status.text = t("screen.personal.3395879b3bb1"); return
         }
         val item = queue.removeFirst()
         val serial = ++generationSerial
-        busy = true; status.text = "Izdelujem $item … Preostalih: ${queue.size}"
+        busy = true; status.text = t("screen.personal.cdfeffb575b8", "p0" to (item).toString(), "p1" to (queue.size).toString())
         Thread {
             val result = runCatching { service.generate(patient, item) { closed || serial != generationSerial } }
             runOnUiThread {
                 if (closed || serial != generationSerial) { result.getOrNull()?.delete(); return@runOnUiThread }
                 if (patient != patientId()) {
                     result.getOrNull()?.delete(); queue.clear(); busy = false
-                    status.text = "Pacient je spremenjen. Predlog je zavržen."; return@runOnUiThread
+                    status.text = t("screen.personal.cb8c4b249e5d"); return@runOnUiThread
                 }
                 busy = false
                 result.fold({ file ->
                     candidate = file; candidateItem = item; candidatePatient = patient
                     preview.setImageURI(android.net.Uri.fromFile(file))
                     review()
-                }, { queue.clear(); status.text = "Izdelava ni uspela: ${it.message ?: "preveri povezavo in nastavitev storitve"}" })
+                }, { queue.clear(); status.text = t("screen.personal.b05fb69ed37d", "p0" to (it.message ?: t("screen.personal.ebc365a3ca08")).toString()) })
             }
         }.start()
     }
@@ -233,39 +234,39 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         val image = ImageView(this).apply { adjustViewBounds = true; setImageURI(android.net.Uri.fromFile(file)) }
         val comparison = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val original = ImageView(this).apply {
-            adjustViewBounds = true; contentDescription = "Sistemska ikona"
+            adjustViewBounds = true; contentDescription = t("screen.personal.79a1df0e01e7")
             setImageURI(android.net.Uri.fromFile(service.systemPreview(requireNotNull(candidateItem))))
         }
-        image.contentDescription = "Nova osebna ikona"
+        image.contentDescription = t("screen.personal.90fa34cae913")
         comparison.addView(original, LinearLayout.LayoutParams(0, 320, 1f))
         comparison.addView(image, LinearLayout.LayoutParams(0, 320, 1f))
-        AlertDialog.Builder(this).setTitle("SISTEMSKA  |  OSEBNA: $candidateItem").setView(comparison)
-            .setMessage("Preveri podobnost, slog, pomen in stran telesa. RAZUMEM in NE RAZUMEM morata biti jasno različna; BOLI ME naj kaže mesto bolečine, SPATI spanec in UTRUJENA utrujenost. Če pomen ni jasen, sliko zavrni. Uporaba zamenja samo to osebno ikono; stara datoteka ostane shranjena.")
-            .setPositiveButton("UPORABI") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("screen.personal.0f957b7cb5af", "p0" to (candidateItem).toString())).setView(comparison)
+            .setMessage(t("screen.personal.df606ee9fbbd"))
+            .setPositiveButton(t("screen.personal.e43d010065cb")) { _, _ ->
                 runCatching { service.approve(requireNotNull(candidatePatient), requireNotNull(candidateItem), file) }
-                    .fold({ clearCandidate(); next() }, { queue.clear(); clearCandidate(); status.text = "Ikone ni mogoče uporabiti: ${it.message}" })
-            }.setNeutralButton("PONOVI") { _, _ ->
+                    .fold({ clearCandidate(); next() }, { queue.clear(); clearCandidate(); status.text = t("screen.personal.2cd2bfdd01ec", "p0" to (it.message).toString()) })
+            }.setNeutralButton(t("screen.personal.d4358850b90a")) { _, _ ->
                 candidateItem?.let { queue.addFirst(it) }; clearCandidate(); next()
-            }.setNegativeButton("ZAVRNI") { _, _ -> clearCandidate(); next() }
+            }.setNegativeButton(t("screen.personal.f743d006ca20")) { _, _ -> clearCandidate(); next() }
             .setOnCancelListener { queue.clear(); clearCandidate() }.show()
     }
     private fun clearCandidate() { candidate?.delete(); candidate = null; candidateItem = null; candidatePatient = null }
     private fun configureService() {
         val config = service.configuration()
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val endpoint = EditText(this).apply { hint = "HTTPS naslov storitve"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(config.optString("endpoint")) }
-        val token = EditText(this).apply { hint = "Dostop do te storitve"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val endpoint = EditText(this).apply { hint = t("screen.personal.7f7232f72b3c"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(config.optString("endpoint")) }
+        val token = EditText(this).apply { hint = t("screen.personal.586284121695"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         layout.addView(endpoint); layout.addView(token)
-        AlertDialog.Builder(this).setTitle("Storitev za osebne ikone").setView(layout)
-            .setMessage("Vnesi naslov in dostopni žeton namenske storitve. Ključ ponudnika slik ostane na strežniku.")
-            .setPositiveButton("SHRANI") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("screen.personal.160ab8803b31")).setView(layout)
+            .setMessage(t("screen.personal.57b8f46b4d2f"))
+            .setPositiveButton(t("screen.personal.4c8cd7d9b5c7")) { _, _ ->
                 runCatching {
                     val address = endpoint.text.toString().trim()
                     val access = token.text.toString().ifBlank { if (address == config.optString("endpoint")) config.optString("token") else "" }
                     service.configure(address, access)
                 }
-                    .fold({ status.text = "Storitev je nastavljena; povezava še ni preverjena." }, { status.text = "Potreben je veljaven HTTPS naslov in dostopni žeton." })
-            }.setNegativeButton("PREKLIČI", null).show()
+                    .fold({ status.text = t("screen.personal.e98a52a39e74") }, { status.text = t("screen.personal.3e499b04402e") })
+            }.setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
     }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("pickerPatient", pickerPatient); super.onSaveInstanceState(outState) }
     override fun onDestroy() { closed = true; generationSerial++; service.cancel(); clearCandidate(); audio.release(); super.onDestroy() }

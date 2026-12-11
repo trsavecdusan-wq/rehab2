@@ -1,29 +1,53 @@
 package com.rehab2.rehabilitation
 
-/** Small reviewed concept set; extensions are data. Recognition is not copying or free production. */
+import com.rehab2.settings.L10n
+import java.text.DateFormat
+import java.text.DateFormatSymbols
+import java.util.Calendar
+
+/** Stable concept IDs; user-facing words share the central language packs.
+ * Existing personal SL/UK fields are originals, never overwritten by a UI translation. */
 object LearningCatalog {
-    data class Item(val id:String,val sl:String,val uk:String,val glyph:String="",val asset:String="",val file:String="",val reference:String="") {
-        fun word(language:String)=if(language=="uk")uk else sl
+    data class Item(val id:String,val sl:String="",val uk:String="",val glyph:String="",val asset:String="",val file:String="",val reference:String="",
+        val key:String="",val translations:Map<String,String> = emptyMap()) {
+        fun word(language:String):String = if(key.isNotBlank())L10n.text("content.learning.word.$key",language)
+            else (mapOf("sl" to sl,"uk" to uk)+translations)[language].orEmpty()
     }
     val categories=listOf("objects","letters","numbers","colors","shapes","days","date","clock","sequence","personal")
     val modes=listOf("word_image","spoken_image","image_word","same_image","object_photo")
-    fun category(id:String,uk:Boolean)= (if(uk)mapOf("objects" to "Предмети","letters" to "Літери","numbers" to "Числа","colors" to "Кольори","shapes" to "Форми","days" to "Дні тижня","date" to "Дата","clock" to "Час","sequence" to "Послідовність","personal" to "Мої фотографії") else mapOf("objects" to "Predmeti","letters" to "Črke","numbers" to "Številke","colors" to "Barve","shapes" to "Oblike","days" to "Dnevi","date" to "Datum","clock" to "Ura","sequence" to "Zaporedje","personal" to "Moje fotografije"))[id]?:id
-    fun mode(id:String,uk:Boolean)=(if(uk)mapOf("word_image" to "Слово → зображення","spoken_image" to "Почуте слово → зображення","image_word" to "Зображення → слово","same_image" to "Два однакові зображення","object_photo" to "Предмет → моє фото","sequence_next" to "Що далі?") else mapOf("word_image" to "Beseda → slika","spoken_image" to "Govorjena beseda → slika","image_word" to "Slika → beseda","same_image" to "Dve enaki sliki","object_photo" to "Predmet → moja fotografija","sequence_next" to "Kaj sledi?"))[id]?:id
-    val objects=listOf(
-        Item("water","voda","вода",asset="drink_water.png"),Item("bread","kruh","хліб",asset="breakfast_bread.png"),
-        Item("fish","riba","риба",asset="food_fish.png"),Item("cheese","sir","сир",asset="food_cheese.png"),
-        Item("grapes","grozdje","виноград",asset="food_grapes.png"),Item("icecream","sladoled","морозиво",asset="food_icecream.png"))
-    fun items(category:String,language:String,personal:List<Item>):List<Item> = when(category) {
+    fun personal(id:String,value:org.json.JSONObject):Item {
+        val words=value.optJSONObject("words")
+        return Item(id,value.optString("sl"),value.optString("uk"),file=value.optString("file"),reference=value.optString("reference"),
+            translations=words?.keys()?.asSequence()?.associateWith{words.getString(it)}.orEmpty())
+    }
+    fun category(id:String,language:String)=if(id in categories)L10n.text("content.learning.category.$id",language) else id
+    fun mode(id:String,language:String)=if(id in modes||id=="sequence_next")L10n.text("content.learning.mode.$id",language) else id
+    fun exercise(id:String,language:String):String {
+        val category=categories.firstOrNull{id.startsWith(it+"_")}?:return id
+        return category(category,language)+" · "+mode(id.removePrefix(category+"_"),language)
+    }
+    fun outcome(code:String,language:String)=L10n.text("content.learning.outcome."+(code.takeIf{it in setOf("ACTIVE","PAUSED","COMPLETED","DECLINED","STOPPED","INTERRUPTED")}?:"UNKNOWN"),language)
+    private fun concept(id:String,glyph:String="",asset:String="")=Item(id,glyph=glyph,asset=asset,key=id)
+    private fun literal(id:String,value:String,language:String,glyph:String=value)=Item(id,glyph=glyph,translations=mapOf(language to value))
+    val objects=listOf(concept("water",asset="drink_water.png"),concept("bread",asset="breakfast_bread.png"),
+        concept("fish",asset="food_fish.png"),concept("cheese",asset="food_cheese.png"),
+        concept("grapes",asset="food_grapes.png"),concept("icecream",asset="food_icecream.png"))
+    fun items(category:String,language:String,personal:List<Item>):List<Item> {
+        L10n.requireLanguage(language)
+        return when(category) {
         "objects"->objects
-        "personal"->personal
-        "letters"->(if(language=="uk")listOf("А","Б","В","Г","Д","Е","Є","Ж","З","И","І","Ї") else listOf("A","B","C","Č","D","E","F","G","H","I","J","K")).mapIndexed{i,v->Item("letter_$i",v,v,v)}
-        "numbers"->(1..10).map{Item("number_$it","$it","$it","$it")}
-        "colors"->listOf(Item("red","rdeča","червоний","🔴"),Item("blue","modra","синій","🔵"),Item("green","zelena","зелений","🟢"),Item("yellow","rumena","жовтий","🟡"),Item("white","bela","білий","⚪"),Item("black","črna","чорний","⚫"))
-        "shapes"->listOf(Item("circle","krog","коло","●"),Item("square","kvadrat","квадрат","■"),Item("triangle","trikotnik","трикутник","▲"),Item("diamond","romb","ромб","◆"))
-        "days"->listOf("ponedeljek","torek","sreda","četrtek","petek","sobota","nedelja").zip(listOf("понеділок","вівторок","середа","четвер","п’ятниця","субота","неділя")).mapIndexed{i,v->Item("day_$i",v.first,v.second,if(language=="uk")v.second else v.first)}
-        "date"->{val today=java.util.Calendar.getInstance();(0..5).map{i->val day=today.clone() as java.util.Calendar;day.add(java.util.Calendar.DAY_OF_MONTH,i);val text=java.text.SimpleDateFormat("dd. MM. yyyy",java.util.Locale.ROOT).format(day.time);Item("date_$i",text,text,text)}}
-        "clock"->listOf("🕐","🕑","🕒","🕓","🕔","🕕").mapIndexed{i,v->Item("clock_$i","${i+1}:00","${i+1}:00",v)}
-        "sequence"->listOf(Item("morning","jutro","ранок","🌅"),Item("daytime","dan","день","☀"),Item("evening","večer","вечір","🌇"),Item("night","noč","ніч","🌙"))
+        "personal"->personal.filter{it.word(language).isNotBlank()}
+        "letters"->L10n.text("content.learning.letters",language).split('|').mapIndexed{i,v->literal("letter_$i",v,language)}
+        "numbers"->(1..10).map{literal("number_$it",L10n.number(it,language),language)}
+        "colors"->listOf(concept("red","🔴"),concept("blue","🔵"),concept("green","🟢"),concept("yellow","🟡"),concept("white","⚪"),concept("black","⚫"))
+        "shapes"->listOf(concept("circle","●"),concept("square","■"),concept("triangle","▲"),concept("diamond","◆"))
+        "days"->{val names=DateFormatSymbols(L10n.locale(language)).weekdays;(0..6).map{i->literal("day_$i",names[(i+1)%7+1],language)}}
+        "date"->{val today=Calendar.getInstance();(0..5).map{i->val day=today.clone() as Calendar;day.add(Calendar.DAY_OF_MONTH,i)
+            literal("date_$i",DateFormat.getDateInstance(DateFormat.SHORT,L10n.locale(language)).format(day.time),language)}}
+        "clock"->listOf("🕐","🕑","🕒","🕓","🕔","🕕").mapIndexed{i,v->val clock=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,i+1);set(Calendar.MINUTE,0);set(Calendar.SECOND,0)}
+            literal("clock_$i",DateFormat.getTimeInstance(DateFormat.SHORT,L10n.locale(language)).format(clock.time),language,v)}
+        "sequence"->listOf(concept("morning","🌅"),concept("daytime","☀"),concept("evening","🌇"),concept("night","🌙"))
         else->emptyList()
+        }
     }
 }

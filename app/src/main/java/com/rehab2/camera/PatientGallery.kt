@@ -47,20 +47,20 @@ object PatientGallery {
         } finally {pending.delete();if(rotated!==bitmap)rotated?.recycle();bitmap?.recycle()}
     }
     fun show(a:Activity) {
+        fun t(key:String)=com.rehab2.settings.L10n.uiText(a,key)
         val owner=AacPatientImages.store(a).currentPatientId()
-        val uk=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(a)=="uk"
-        val files=folder(a,owner).listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.name}
-        AlertDialog.Builder(a).setTitle(if(uk)"МОЇ ФОТОГРАФІЇ" else "MOJE FOTOGRAFIJE")
-            .setItems(files.map {java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.lastModified()))}.toTypedArray()) {_,i->
+            val files=folder(a,owner).listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.name}
+        AlertDialog.Builder(a).setTitle(t("screen.camera.ea3d4d502933"))
+            .setItems(files.map {com.rehab2.settings.L10n.date(it.lastModified(),com.rehab2.settings.L10n.ui(a))}.toTypedArray()) {_,i->
                 if(owner!=AacPatientImages.store(a).currentPatientId())return@setItems
                 val image=ImageView(a).apply {adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER}
-                val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(if(uk)"НАЗАД" else "NAZAJ",null).create()
+                val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(t("screen.camera.0d434e303c42"),null).create()
                 dialog.show()
                 Thread {
                     val b=BitmapFactory.decodeFile(files[i].path,BitmapFactory.Options().apply{inSampleSize=2})
                     a.runOnUiThread {if(dialog.isShowing&&owner==AacPatientImages.store(a).currentPatientId())image.setImageBitmap(b) else b?.recycle()}
                 }.start()
-            }.setNegativeButton(if(uk)"НАЗАД" else "NAZAJ",null)
-            .apply {if(files.isEmpty())setMessage(if(uk)"Фотографій ще немає. Зробіть фото в дзеркалі." else "Fotografij še ni. Posnemite jo v ogledalu.")}.show()
+            }.setNegativeButton(t("screen.camera.0d434e303c42"),null)
+            .apply {if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
     }
 }

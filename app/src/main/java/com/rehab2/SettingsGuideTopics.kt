@@ -104,22 +104,22 @@ object SettingsGuideTopics {
         Step("guide.capture.5.title", "guide.capture.5.help", "btnLiveTestStop")
     ))
     val personal = Topic("guide.personal.title", listOf(
-        Step("guide.personal.1.title", "guide.personal.1.help", "IZBERI ALI DODAJ PACIENTA"),
+        Step("guide.personal.1.title", "guide.personal.1.help", "screen.personal.6825b5570ae3"),
         Step("guide.personal.2.title", "guide.personal.2.help"),
         Step("guide.personal.3.title", "guide.personal.3.help"),
         Step("guide.personal.4.title", "guide.personal.4.help", "call.back")
     ))
     val drafts = Topic("guide.drafts.title", listOf(
-        Step("guide.drafts.1.title", "guide.drafts.1.help", "NOV ROČNI PREDLOG"),
+        Step("guide.drafts.1.title", "guide.drafts.1.help", "screen.review.554c4265ea32"),
         Step("guide.drafts.2.title", "guide.drafts.2.help"),
         Step("guide.drafts.3.title", "guide.drafts.3.help"),
-        Step("guide.drafts.4.title", "guide.drafts.4.help", "PREIZKUS AI-OSNUTKA IN E-POŠTE")
+        Step("guide.drafts.4.title", "guide.drafts.4.help", "screen.review.d91aea65b33a")
     ))
     val repair = Topic("guide.repair.title", listOf(
-        Step("guide.repair.1.title", "guide.repair.1.help", "IZBERI BESEDILO IZ KATALOGA"),
-        Step("guide.repair.2.title", "guide.repair.2.help", "POSLUŠAJ IZBRANO BESEDILO"),
-        Step("guide.repair.3.title", "guide.repair.3.help", "PRIPRAVI NOV POSNETEK ZA PREDOGLED"),
-        Step("guide.repair.4.title", "guide.repair.4.help", "POSLUŠAJ PRIPRAVLJENI PREDOGLED")
+        Step("guide.repair.1.title", "guide.repair.1.help", "screen.review.c5a340cd9901"),
+        Step("guide.repair.2.title", "guide.repair.2.help", "screen.review.a31fae688a54"),
+        Step("guide.repair.3.title", "guide.repair.3.help", "screen.review.61b427097d5a"),
+        Step("guide.repair.4.title", "guide.repair.4.help", "screen.review.6b25a8e3f1ad")
     ))
     val music = Topic("guide.music.title", listOf(
         Step("guide.music.1.title", "guide.music.1.help", "btnImportLocalMusic"),

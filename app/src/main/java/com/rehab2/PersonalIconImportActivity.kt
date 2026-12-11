@@ -13,6 +13,8 @@ import java.io.File
 
 /** Private review; optional consented HTTPS package download. No generator or catalogue writes. */
 class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
+    private fun label(item: AacItem) = AacLocalizedTextResolver.resolveLabel(item, com.rehab2.settings.L10n.ui(this))
     private lateinit var patient: String
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -31,31 +33,31 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
     private fun readPackage(input: java.io.InputStream): PersonalIconZip = PersonalIconZip.read(input,
         File(applicationContext.noBackupFilesDir, "aac-patients/$patient/import-staging"))
     private fun prepare(load: () -> PersonalIconZip) {
-        busy = true; cancelled = false; status.text = "Preverjam paket, kontrolne vsote in slike …"
+        busy = true; cancelled = false; status.text = t("screen.personal.8d0016b2fbe9")
         val app = applicationContext
         Thread {
             val result = runCatching {
-                check(AacPatientImages.store(app).currentPatientId() == patient) { "Pacient se je spremenil. Uvoz začni znova." }
+                check(AacPatientImages.store(app).currentPatientId() == patient) { t("screen.personal.d41aea2197ba") }
                 val prepared = load()
                 try {
-                    check(prepared.archiveSha256 !in LanaGridImportActivity.HASHES) { "Paket v4 odpri z gumbom PRENESI LANINE OSEBNE IKONE — V4 in preveri oba paketa skupaj." }
+                    check(prepared.archiveSha256 !in LanaGridImportActivity.HASHES) { t("screen.personal.73682faa10f9") }
                     prepared.entries.forEach { entry ->
-                        check(!closed && !cancelled) { "Prenos preklican." }
+                        check(!closed && !cancelled) { t("screen.personal.02b50724b80d") }
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(entry.file.path, options)
-                        check(options.outMimeType == "image/png" && options.outWidth == entry.width && options.outHeight == entry.height) { "Napačen format ali mere: ${entry.motif}" }
+                        check(options.outMimeType == "image/png" && options.outWidth == entry.width && options.outHeight == entry.height) { t("screen.personal.5bc9dc2c8ec0", "p0" to (entry.motif).toString()) }
                         val bitmap = BitmapFactory.decodeFile(entry.file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
-                        check(bitmap != null) { "Slike ni mogoče odpreti: ${entry.motif}" }
+                        check(bitmap != null) { t("screen.personal.12facc63bb29", "p0" to (entry.motif).toString()) }
                         if (prepared.archiveSha256 == com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256) {
-                            check(bitmap.hasAlpha()) { "Slika v3 nima alfa kanala." }
+                            check(bitmap.hasAlpha()) { t("screen.personal.908525648d71") }
                             val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
-                            check(pixels.any { (it ushr 24)==0 }) { "Slika v3 nima prosojnega ozadja." }
+                            check(pixels.any { (it ushr 24)==0 }) { t("screen.personal.78303af3a577") }
                         }
                         bitmap.recycle()
                     }
-                    check(AacPatientImages.store(app).currentPatientId() == patient) { "Pacient se je spremenil. Slike niso uvožene." }
+                    check(AacPatientImages.store(app).currentPatientId() == patient) { t("screen.personal.211837593d08") }
                     if (prepared.archiveSha256 == com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256) {
-                        check(prepared.entries.map { it.candidates.singleOrNull() } == AacHomeLayout.ids) { "Povezave paketa v3 niso skladne s prvo stranjo." }
+                        check(prepared.entries.map { it.candidates.singleOrNull() } == AacHomeLayout.ids) { t("screen.personal.fe306a19a9c7") }
                         checkLanaOwner()
                     }
                     prepared
@@ -64,7 +66,7 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
             runOnUiThread {
                 busy = false
                 if (closed) result.getOrNull()?.close()
-                else result.fold({ pack?.close(); pack = it; review() }, { status.text = "Uvoz ni izveden: ${it.message}\nObstoječe slike so ohranjene. Prenos lahko ponoviš." })
+                else result.fold({ pack?.close(); pack = it; review() }, { status.text = t("screen.personal.6c3c5d721395", "p0" to (it.message).toString()) })
             }
         }.start()
     }
@@ -75,7 +77,7 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun checkLanaOwner() {
         val owner=lanaOwner()
-        check(owner==null || owner==patient) { "Paket pripada drugemu potrjenemu Laninemu profilu." }
+        check(owner==null || owner==patient) { t("screen.personal.899ed125a0df") }
     }
     private fun downloadLana() {
         if (busy || pickerPending || !samePatient()) return
@@ -83,22 +85,22 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
         val hash = com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256
         val owner = lanaOwner()
         if (owner != null && owner != patient) {
-            status.text = "Ta osebni paket je potrjen za drug profil. Preklopi na potrjeni Lanin profil; slike se drugim pacientom ne dodajo."
+            status.text = t("screen.personal.aa40bd57619d")
             return
         }
         val profile = org.json.JSONObject(String(AacPatientImages.profiles(this).profileFor(patient), Charsets.UTF_8))
-        AlertDialog.Builder(this).setTitle("Je izbran Lanin profil?")
-            .setMessage("${profile.optString("firstName")} ${profile.optString("lastName")}\nUUID: $patient\nPotrjujem, da ta profil pripada Lani. Preneslo se bo približno 32 MB z GitHuba. Paket je začasno javno dostopen. Novi paket v3 ima 25 slik. Prenos ne spremeni ikon; povezave in zamenjave potrdiš pozneje. POPRAVI ostane neizbran.")
-            .setNegativeButton("PREKLIČI",null)
-            .setPositiveButton("POTRJUJEM PROFIL IN PRENOS") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("screen.personal.c84942bffe79"))
+            .setMessage(t("screen.personal.2d059fb53cb3", "p0" to (profile.optString("firstName")).toString(), "p1" to (profile.optString("lastName")).toString(), "p2" to (patient).toString()))
+            .setNegativeButton(t("screen.personal.245fb6f29e34"),null)
+            .setPositiveButton(t("screen.personal.9c3f43e665e2")) { _, _ ->
                 if (!busy && samePatient()) {
-                    runCatching { store.confirmSeedPatient(hash,patient) }.onFailure { status.text = "Profila ni mogoče potrditi: ${it.message}" }.onSuccess {
+                    runCatching { store.confirmSeedPatient(hash,patient) }.onFailure { status.text = t("screen.personal.772e2ec5c25d", "p0" to (it.message).toString()) }.onSuccess {
                         prepare {
                             val file = com.rehab2.patient.VerifiedPackageDownload().download(
                                 com.rehab2.patient.VerifiedPackageDownload.LANA_URL,hash,
                                 com.rehab2.patient.VerifiedPackageDownload.LANA_BYTES,
                                 File(applicationContext.noBackupFilesDir,"aac-patients/$patient/downloads"),
-                                { closed || cancelled }, { bytes,total -> runOnUiThread { if (!closed) status.text = "Prenašam Lanine ikone: ${bytes * 100 / total} % — nato preverim SHA-256." } })
+                                { closed || cancelled }, { bytes,total -> runOnUiThread { if (!closed) status.text = t("screen.personal.1f948b3c8f57", "p0" to (bytes * 100 / total).toString()) } })
                             try { file.inputStream().use { readPackage(it) } } finally { file.delete() }
                         }
                     }
@@ -112,13 +114,13 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,16,24,24) }
         setContentView(ScrollView(this).apply { addView(content) })
         header()
-        status = text(if (state != null) "Za nov pregled znova izberi ZIP; že dokončan uvoz ostane shranjen." else "Pripravljeni PNG-ji se uvozijo brez interneta ali storitve za izdelavo slik.")
-        button("PRIKAZ BREZ NAPISOV / VRNI PREJŠNJE SLIKE") { if (!busy) startActivity(Intent(this,PersonalIconDisplayActivity::class.java)) }
-        button("PRENESI LANINE OSEBNE IKONE — V4") { if(!busy) startActivity(Intent(this,LanaGridImportActivity::class.java)) }
-        button("PREJŠNJI PAKET v3") { downloadLana() }
-        button("PREKLIČI PRENOS") { cancelled = true }
+        status = text(if (state != null) t("screen.personal.537c5c8ee4a8") else t("screen.personal.6ce5f1aa72d9"))
+        button(t("screen.personal.38aea7b0f2a5")) { if (!busy) startActivity(Intent(this,PersonalIconDisplayActivity::class.java)) }
+        button(t("screen.personal.04712e74a598")) { if(!busy) startActivity(Intent(this,LanaGridImportActivity::class.java)) }
+        button(t("screen.personal.5c8d3738a8e3")) { downloadLana() }
+        button(t("screen.personal.db4befca4a49")) { cancelled = true }
         if (state == null && intent.getBooleanExtra("offerLana",false)) content.post { if (!closed) downloadLana() }
-        button("IZBERI ZIP Z OSEBNIMI IKONAMI") {
+        button(t("screen.personal.7010a318c6e3")) {
             if (!busy && !pickerPending && samePatient()) {
                 pickerPending = true
                 picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
@@ -126,19 +128,19 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
     private fun header() {
-        text("UVOZ OSEBNIH IKON", 24f)
+        text(t("screen.personal.a6d85a8aaef2"), 24f)
         val data = org.json.JSONObject(String(AacPatientImages.profiles(this).profileFor(patient), Charsets.UTF_8))
-        text("Izbrani pacient: ${data.optString("firstName")} ${data.optString("lastName")}\nUUID: $patient")
-        button("NAZAJ / PREKLIČI PREGLED") { if (!busy) finish() }
+        text(t("screen.personal.cc12e1b66cd0", "p0" to (data.optString("firstName")).toString(), "p1" to (data.optString("lastName")).toString(), "p2" to (patient).toString()))
+        button(t("screen.personal.5f1328db16a2")) { if (!busy) finish() }
     }
     private fun samePatient(): Boolean {
         if (AacPatientImages.store(this).currentPatientId() == patient) return true
-        status.text = "Pacient se je spremenil. Ta uvoz je ustavljen. Zapri pregled in ga začni pri pravem pacientu."
+        status.text = t("screen.personal.bae9b688fbfd")
         return false
     }
     private fun review() {
         content.removeAllViews(); choices.clear(); header()
-        status = text("Preverjene slike: ${pack!!.entries.size}. Nič še ni uvoženo. Označi samo povezave, katerih pomen, podobnost in kretnjo potrjuješ. Nobena ni izbrana vnaprej. Neoznačena povezava ohrani trenutno sliko. Izvirniki ostanejo zasebni. Razpored 25 ikon se ne spremeni.")
+        status = text(t("screen.personal.281e6f529769", "p0" to (pack!!.entries.size).toString()))
         val catalog = AacHomeLayout.catalog(this, AacEditorStorage.loadItems(this)).associateBy { it.id }
         pack!!.entries.forEach { entry ->
             text(entry.motif.uppercase(), 21f)
@@ -146,17 +148,17 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(0xff35404b.toInt()); adjustViewBounds = true
                 setImageBitmap(BitmapFactory.decodeFile(entry.file.path, BitmapFactory.Options().apply { inSampleSize = 8 }))
-                contentDescription = "Predogled ${entry.motif}"
+                contentDescription = t("screen.personal.2f6dd7dc2682", "p0" to (entry.motif).toString())
                 setOnClickListener { setBackgroundColor(if (tag == true) 0xff35404b.toInt() else 0xfff4f4f4.toInt()); tag = tag != true }
             }
             if (entry.candidates.size == 1) {
                 val target = catalog[entry.candidates[0]]
-                text("LEVO: TRENUTNA SLIKA · DESNO: NOVI PREDLOG")
+                text(t("screen.personal.7cdccae56930"))
                 val comparison=LinearLayout(this)
                 val oldFile=target?.let { AacPatientImages.resolve(this,it) }
                 comparison.addView(ImageView(this).apply {
                     scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(0xff35404b.toInt())
-                    contentDescription="Trenutna slika ${target?.labelSl.orEmpty()}"
+                    contentDescription=t("screen.personal.aa70f771f314", "p0" to (target?.let(::label).orEmpty()).toString())
                     oldFile?.let { setImageBitmap(BitmapFactory.decodeFile(it.path,BitmapFactory.Options().apply{inSampleSize=8})) }
                 },LinearLayout.LayoutParams(180,180))
                 comparison.addView(preview,LinearLayout.LayoutParams(180,180))
@@ -166,42 +168,42 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 content.addView(comparison)
             } else content.addView(preview, LinearLayout.LayoutParams(180,180))
-            text("Dotakni se slike za svetlo/temno ozadje. Preveri robove in razumljivost na majhnem gumbu.")
+            text(t("screen.personal.74ab417cc818"))
             val warning = when(entry.motif) {
-                "popravi" -> "ZA PREGLED: telesni položaj/blazina. Ne povezujemo s POPRAVI SPOROČILO (correct_message)."
-                "boli_me" -> "ZA PREGLED: roka na trebuhu lahko pomeni trebušno, ne splošne bolečine."
-                "slabo" -> "ZA PREGLED: posoda in roka pred usti lahko pomenita slabost/bruhanje."
-                "ne", "pocakaj" -> "ZA PREGLED: podobni kretnji NE in POČAKAJ."
-                "rabim", "zelim" -> "ZA PREGLED: razlikovanje RABIM in ŽELIM."
-                "hitreje", "gremo" -> "ZA PREGLED: razlikovanje HITREJE in GREMO; preveri levo roko in voziček."
-                "hvala" -> "ZA PREGLED: nasmeh sam ne določa pomena zahvale."
-                "dobro", "da" -> "ZA PREGLED: podoben palec navzgor pri DOBRO in DA."
-                else -> "Potrdi podobnost in pomen s pacientko oziroma skrbnikom."
+                "popravi" -> t("screen.personal.095012981be8")
+                "boli_me" -> t("screen.personal.65298343bccb")
+                "slabo" -> t("screen.personal.5b0fa4f8bf49")
+                "ne", "pocakaj" -> t("screen.personal.63b0017f4416")
+                "rabim", "zelim" -> t("screen.personal.dfbe5680ea9b")
+                "hitreje", "gremo" -> t("screen.personal.8dcdf365e32b")
+                "hvala" -> t("screen.personal.9e8ab4be4f02")
+                "dobro", "da" -> t("screen.personal.027615b92955")
+                else -> t("screen.personal.62890e12626e")
             }
-            text(entry.reviewNote.ifBlank { warning })
+            text(if(entry.reviewNote.isBlank()) warning else t("screen.personal.originalNote", "note" to entry.reviewNote))
             entry.candidates.forEach { id ->
                 val item = catalog[id]
                 if (item == null || item.locked || (id == "correct_message" &&
-                    (pack!!.archiveSha256 != com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256 || entry.sha256 != "ad879cca02e4cbd147baf02f2f2e743a65dda445a84a43a661f2c1f0cf571093"))) text("Brez uvoza: $id (neznan, zaščiten ali neustrezen ID).")
+                    (pack!!.archiveSha256 != com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256 || entry.sha256 != "ad879cca02e4cbd147baf02f2f2e743a65dda445a84a43a661f2c1f0cf571093"))) text(t("screen.personal.defeab94fcaa", "p0" to (id).toString()))
                 else {
                     if (entry.candidates.size > 1) AacPatientImages.resolve(this,item)?.let { current ->
                         content.addView(ImageView(this).apply {
-                            contentDescription = "Trenutna ikona ${item.labelSl}"
+                            contentDescription = t("screen.personal.5ca50a0eb7fb", "p0" to (label(item)).toString())
                             setImageBitmap(BitmapFactory.decodeFile(current.path, BitmapFactory.Options().apply { inSampleSize = 8 }))
                         }, LinearLayout.LayoutParams(90,90))
                     }
                     val existing = AacPatientImages.store(this).hasBinding(patient,id) || AacPatientImages.personalFile(this,id,false) != null
                     val choice = CheckBox(this).apply {
-                        text = "ZAMENJAJ — POTRJUJEM: ${item.labelSl} · $id\n${item.speakTextSl.orEmpty()}${if(existing) "\nZAMENJAVA OSEBNE SLIKE" else ""}"
+                        text = t("screen.personal.f60f22e31c0c", "p0" to (label(item)).toString(), "p1" to (id).toString(), "p2" to (AacLocalizedTextResolver.resolveSpeakText(item, com.rehab2.settings.L10n.ui(this@PersonalIconImportActivity))).toString(), "p3" to (if(existing) t("screen.personal.replaceImage") else "").toString())
                         minHeight = 72
                     }
                     if (pack!!.archiveSha256 == com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256 && id in setOf("correct_message","need","i_want")) {
                         choice.setOnClickListener {
                             if (choice.isChecked) {
                                 choice.isChecked=false
-                                AlertDialog.Builder(this).setTitle("Posebna potrditev pomena: ${item.labelSl}")
-                                    .setMessage(entry.reviewNote+"\nPotrjujem uporabo tega poskusnega predloga za ID $id. Pomen ni samodejno preverjen.")
-                                    .setNegativeButton("OHRANI TRENUTNO",null).setPositiveButton("POTRJUJEM TA POMEN"){_,_->choice.isChecked=true}.show()
+                                AlertDialog.Builder(this).setTitle(t("screen.personal.860c759000b2", "p0" to (label(item)).toString()))
+                                    .setMessage(entry.reviewNote+t("screen.personal.1f80233c2e04", "p0" to (id).toString()))
+                                    .setNegativeButton(t("screen.personal.36d96c7d7460"),null).setPositiveButton(t("screen.personal.889841cc4265")){_,_->choice.isChecked=true}.show()
                             }
                         }
                     }
@@ -209,25 +211,25 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }
         }
-        button("UVOZI POTRJENE POVEZAVE") { if (!busy && samePatient()) confirm() }
+        button(t("screen.personal.52f60cf3e71a")) { if (!busy && samePatient()) confirm() }
     }
     private fun confirm() {
         val isV3 = pack?.archiveSha256 == com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256
         val selected = choices.filterKeys { it.isChecked }.values.toList()
-        if (selected.isEmpty()) { status.text = "Najprej označi potrjene povezave."; return }
-        if (selected.map { it.first }.distinct().size != selected.size) { status.text = "Za isti ID izberi samo eno sliko."; return }
+        if (selected.isEmpty()) { status.text = t("screen.personal.4a6c0be77b97"); return }
+        if (selected.map { it.first }.distinct().size != selected.size) { status.text = t("screen.personal.339dfd36d693"); return }
         val replaced = selected.filter { AacPatientImages.store(this).hasBinding(patient,it.first) || AacPatientImages.personalFile(this,it.first,false) != null }.map { it.first }
-        AlertDialog.Builder(this).setTitle("Potrdi zasebni uvoz")
-            .setMessage("Pacient UUID: $patient\nPovezave: ${selected.size}\nZamenjave: ${replaced.joinToString().ifBlank { "ni" }}\nOhranjeni bodo stari izvirniki in varnostna kopija povezav. Slike se ne pošiljajo na internet.")
-            .setNegativeButton("PREKLIČI",null)
-            .setPositiveButton("POTRJUJEM UVOZ IN ZAMENJAVE") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("screen.personal.afcf686d379f"))
+            .setMessage(t("screen.personal.f126cd571f32", "p0" to (patient).toString(), "p1" to (selected.size).toString(), "p2" to (replaced.joinToString().ifBlank { "ni" }).toString()))
+            .setNegativeButton(t("screen.personal.245fb6f29e34"),null)
+            .setPositiveButton(t("screen.personal.4581f99e602e")) { _, _ ->
                 if (!busy && samePatient()) {
-                    busy = true; status.text = "Uvažam v zasebni profil …"; choices.keys.forEach { it.isEnabled = false }
+                    busy = true; status.text = t("screen.personal.0908fe04cea3"); choices.keys.forEach { it.isEnabled = false }
                     val app = applicationContext
                     Thread {
                         val result = runCatching {
                             val catalog = AacHomeLayout.catalog(app,AacEditorStorage.loadItems(app)).associateBy { it.id }
-                            check(selected.all { catalog[it.first]?.locked == false }) { "Katalog se je spremenil." }
+                            check(selected.all { catalog[it.first]?.locked == false }) { t("screen.personal.cac0e3e65647") }
                             if (isV3) {
                                 checkLanaOwner()
                                 AacPatientImages.store(app).confirmSeedPatient(com.rehab2.patient.VerifiedPackageDownload.LANA_SHA256,patient)
@@ -241,11 +243,11 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
                             busy = false
                             if (!closed) result.fold({
                                 pack?.close(); pack = null; content.removeAllViews(); header()
-                                status = text("Uvoz je shranjen v tem profilu: ${selected.size} povezav. Varnostna kopija: ${it.name}. Prikazne kopije se obnovijo iz novih izvirnikov. Deluje tudi brez interneta.")
-                                button("ODPRI KOMUNIKATOR") {
+                                status = text(t("screen.personal.af532ef92849", "p0" to (selected.size).toString(), "p1" to (it.name).toString()))
+                                button(t("screen.personal.1baf330253cc")) {
                                     startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish()
                                 }
-                            }, { status.text = "Uvoz ni potrjen: ${it.message}. Prejšnje povezave se ob ponovnem odprtju samodejno obnovijo, če je bil zapis prekinjen."; choices.keys.forEach { it.isEnabled = true } })
+                            }, { status.text = t("screen.personal.3245d75644d7", "p0" to (it.message).toString()); choices.keys.forEach { it.isEnabled = true } })
                             else { pack?.close(); pack = null }
                         }
                     }.start()

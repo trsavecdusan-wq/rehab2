@@ -193,6 +193,21 @@ public class DumpInstrumentation extends Instrumentation {
             check(invoke(l10n,"number",0.88,language).equals("0,88"),"Decimal separator not localized");
         }
         check(invoke(l10n,"measure",500,"ms","uk").equals("500 мс"),"Unit not localized");
+        Object catalog=loader.loadClass("com.rehab2.rehabilitation.LearningCatalog").getField("INSTANCE").get(null);
+        for(String language:new String[]{"sl","uk"}) {
+            java.util.List<?> concepts=(java.util.List<?>)invoke(catalog,"items","objects",language,java.util.Collections.emptyList());
+            check(invoke(concepts.get(0),"word",language).equals(language.equals("uk")?"вода":"voda"),"Learning word not from selected pack");
+            java.util.List<?> days=(java.util.List<?>)invoke(catalog,"items","days",language,java.util.Collections.emptyList());
+            check(days.size()==7&&invoke(days.get(0),"getId").equals("day_0"),"Localized days changed stable IDs");
+            check(invoke(days.get(0),"word",language).equals(language.equals("uk")?"понеділок":"ponedeljek"),"Week starts on incorrect day or language");
+            java.util.List<?> letters=(java.util.List<?>)invoke(catalog,"items","letters",language,java.util.Collections.emptyList());
+            check(letters.size()>=6&&invoke(letters.get(0),"word",language).equals(language.equals("uk")?"А":"A"),"Alphabet not localized");
+        }
+        org.json.JSONObject photo=new org.json.JSONObject().put("sl","IZVIRNA FOTOGRAFIJA").put("uk","ОРИГІНАЛЬНЕ ФОТО").put("words",new org.json.JSONObject().put("de","ORIGINALFOTO"));
+        String originalPhoto=photo.toString();Object personal=invoke(catalog,"personal","synthetic",photo);
+        check(invoke(personal,"word","sl").equals("IZVIRNA FOTOGRAFIJA")&&invoke(personal,"word","uk").equals("ОРИГІНАЛЬНЕ ФОТО"),"Legacy personal words overwritten");
+        check(invoke(personal,"word","de").equals("ORIGINALFOTO")&&photo.toString().equals(originalPhoto),"Additional personal language damaged originals");
+        check(invoke(personal,"word","fr").equals(""),"Unknown personal language silently replaced by Slovenian");
         invoke(l10n,"selectProfessional",getContext(),"local");
         invoke(l10n,"setProfessional",getContext(),"sl");
         invoke(l10n,"createProfessional",getContext(),"SYNTHETIC THERAPIST","therapist","uk");

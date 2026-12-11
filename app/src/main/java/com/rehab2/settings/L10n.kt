@@ -40,6 +40,7 @@ object L10n {
             .putString("professionals",org.json.JSONArray(users+JSONObject().put("id",id).put("name",name.trim()).put("role",role)).toString())
             .putString("currentProfessional",id).putString("professional.$id",language).commit())}
     fun locale(language:String)=Locale.forLanguageTag(language)
+    fun languageName(language:String,displayLanguage:String)=locale(language).getDisplayName(locale(displayLanguage))
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
     fun number(value:Number,language:String)=java.text.NumberFormat.getInstance(locale(language)).format(value)
     fun measure(value:Number,unit:String,language:String):String {

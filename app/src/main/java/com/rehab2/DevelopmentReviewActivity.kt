@@ -10,69 +10,76 @@ import org.json.JSONObject
 
 /** Internal activity: reachable only from the existing caregiver/PIN settings route. */
 class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private lateinit var owner:String
     private var selected=""
     private val picker=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null)runCatching { DevelopmentDrafts.importImage(this,owner,selected,uri) }
-            .onSuccess { toast("Zasebna slika shranjena.");render() }.onFailure { toast(it.message?:"Napaka slike") }
+            .onSuccess { toast(t("screen.review.96e9a11d6e64"));render() }.onFailure { toast(it.message?:t("screen.review.50dd141d46ba")) }
     }
     override fun onCreate(state:Bundle?) { super.onCreate(state);owner=state?.getString("owner")?:AacPatientImages.store(this).currentPatientId();selected=state?.getString("selected").orEmpty();render() }
     private fun render() {
         if(owner!=AacPatientImages.store(this).currentPatientId()){finish();return}
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16) }
         fun button(label:String,action:()->Unit){root.addView(Button(this).apply { text=label;minHeight=72;setOnClickListener { action() } })}
-        root.addView(TextView(this).apply { text="RAZVOJNI PREDLOGI TEGA PACIENTA\nNepotrjeni prepisi niso pacientove želje. Razumevanje ni potrjeno. Prva stran se ne spreminja. Pred potrditvijo preverite pomen, sliko, SL/UK in obstoječe poti.";textSize=18f })
+        root.addView(TextView(this).apply { text=t("screen.review.90aced788c12");textSize=18f })
         root.addView(Button(this).apply {
-            text="PREIZKUS AI-OSNUTKA IN E-POŠTE";minHeight=72
+            text=t("screen.review.d91aea65b33a");minHeight=72
             setOnClickListener {
-                isEnabled=false;text="IZDELUJEM TESTNO SLIKO …"
+                isEnabled=false;text=t("screen.review.7d57e11436e5")
                 Thread {
                     val result=runCatching { com.rehab2.calls.CallReview.syntheticTest(applicationContext) }
                     runOnUiThread {
                         if(!isFinishing) {
-                            text=result.fold({"TEST: $it SLIK — POROČILO V ČAKALNI VRSTI"},{"TEST NI USPEL: ${it.message?.take(100)}"})
+                            text=result.fold({t("screen.review.d8d8e1551b74", "p0" to (it).toString())},{t("screen.review.2141ba62c199", "p0" to (it.message?.take(100)).toString())})
                             isEnabled=true
                         }
                     }
                 }.start()
             }
         })
-        button("NOV ROČNI PREDLOG") {
-            val input=EditText(this).apply { hint="Vprašanje ali nov razlog za pregled" }
-            AlertDialog.Builder(this).setTitle("Vir: skrbnik").setView(input).setPositiveButton("SHRANI OSNUTEK") { _,_->
-                runCatching { require(input.text.isNotBlank());DevelopmentDrafts.propose(this,owner,input.text.toString(),"","Ročni predlog skrbnika","",LiveTestSession.sessionId,LiveTestSession.elapsedMs());render() }.onFailure { toast("Vnesite razlog.") }
-            }.setNegativeButton("NAZAJ",null).show()
+        button(t("screen.review.554c4265ea32")) {
+            val input=EditText(this).apply { hint=t("screen.review.ab3ed77c67e4") }
+            AlertDialog.Builder(this).setTitle(t("screen.review.97f52805b62b")).setView(input).setPositiveButton(t("screen.review.72045a5bbfe4")) { _,_->
+                runCatching { require(input.text.isNotBlank());DevelopmentDrafts.propose(this,owner,input.text.toString(),"",t("screen.review.9c9af457f0cb"),"",LiveTestSession.sessionId,LiveTestSession.elapsedMs());render() }.onFailure { toast(t("screen.review.75f2cadf1979")) }
+            }.setNegativeButton(t("screen.review.0d434e303c42"),null).show()
         }
-        val rows=runCatching { DevelopmentDrafts.rows(this,owner) }.getOrElse { toast("Dnevnik ni berljiv; nič ni prepisano.");emptyList() }
-        for(row in rows.reversed())button("${row.optString("state")} • ${row.optString("labelSl").ifBlank { row.optString("question") }.take(100)}") { edit(row) }
-        button("OBNOVI STANJE PRED ZADNJO POTRDITVIJO") {
-            AlertDialog.Builder(this).setMessage("Obnovim prejšnje stanje predlogov in dodatkov? Slike in govor ostanejo shranjeni.").setPositiveButton("OBNOVI") { _,_->
-                runCatching { DevelopmentDrafts.restore(this,owner);render() }.onFailure { toast("Ni berljive obnovitvene kopije.") }
-            }.setNegativeButton("NAZAJ",null).show()
+        val rows=runCatching { DevelopmentDrafts.rows(this,owner) }.getOrElse { toast(t("screen.review.bff4cb7fc224"));emptyList() }
+        for(row in rows.reversed()) {
+            val state=row.optString("state").takeIf{it in setOf("pending","approved","rejected")}?:"unknown"
+            val language=com.rehab2.settings.L10n.ui(this)
+            val labels=mapOf("sl" to row.optString("labelSl"),"uk" to row.optString("labelUk"))
+            val original=labels[language].orEmpty().ifBlank{row.optString("question")}.take(100)
+            button("${t("screen.draft.state.$state")} • $original") { edit(row) }
         }
-        button("NAZAJ") { finish() };setContentView(ScrollView(this).apply { addView(root) })
+        button(t("screen.review.a634d0191603")) {
+            AlertDialog.Builder(this).setMessage(t("screen.review.3ee717170b08")).setPositiveButton(t("screen.review.7f7f140330d9")) { _,_->
+                runCatching { DevelopmentDrafts.restore(this,owner);render() }.onFailure { toast(t("screen.review.06c5bb01610f")) }
+            }.setNegativeButton(t("screen.review.0d434e303c42"),null).show()
+        }
+        button(t("screen.review.0d434e303c42")) { finish() };setContentView(ScrollView(this).apply { addView(root) })
         SettingsGuide.install(this, SettingsGuideTopics.drafts)
     }
     private fun edit(original:JSONObject) {
         val row=JSONObject(original.toString());val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8) }
         if(row.optString("meaningSl").isNotBlank() || row.optString("placementSl").isNotBlank())form.addView(TextView(this).apply {
-            text="AI-OSNUTEK — ni izvedeno\nKaj bi lahko izrazila: ${row.optString("meaningSl")}\nPredlog umestitve: ${row.optString("placementSl")}"
+            text=t("screen.review.b55c2158e9a4", "p0" to (row.optString("meaningSl")).toString(), "p1" to (row.optString("placementSl")).toString())
         })
-        val fields=linkedMapOf("missing" to "Manjkajoči pojem", "reason" to "Razlog / nov dokaz", "nearest" to "Najbližji obstoječi ID in pot", "parent" to "Nadrejeni ID (prazno = druga glavna stran)", "motif" to "Slikovni motiv", "labelSl" to "Napis SL", "speechSl" to "Govor SL", "labelUk" to "Napis UK", "speechUk" to "Govor UK")
+        val fields=linkedMapOf("missing" to t("screen.review.d52c171e82fe"), "reason" to t("screen.review.1100ba3b3c70"), "nearest" to t("screen.review.13b00d1a8e5b"), "parent" to t("screen.review.7a66eb43404b"), "motif" to t("screen.review.8ba4180acfcf"), "labelSl" to t("screen.review.7b43eb86510a"), "speechSl" to t("screen.review.b3d34a043d7e"), "labelUk" to t("screen.review.15c6781601e3"), "speechUk" to t("screen.review.8288282a41e5"))
         val edits=fields.mapValues { (key,label)->EditText(this).apply { hint=label;setText(row.optString(key));form.addView(this) } }
-        form.addView(TextView(this).apply { text="NEPOTRJENO: ${row.optString("question")}\nSeja ${row.optString("session")}, ${row.optLong("elapsedMs")} ms\nGovorec neznan, razumevanje ni potrjeno." })
+        form.addView(TextView(this).apply { text=t("screen.review.bd1d52ce2fd4", "p0" to (row.optString("question")).toString(), "p1" to (row.optString("session")).toString(), "p2" to (row.optLong("elapsedMs")).toString()) })
         DevelopmentDrafts.image(this,owner,row.getString("id"))?.let { file->form.addView(ImageView(this).apply { setImageURI(android.net.Uri.fromFile(file));adjustViewBounds=true;maxHeight=240 }) }
         fun save(approve:Boolean=false){edits.forEach { (key,input)->row.put(key,input.text.toString().trim()) };DevelopmentDrafts.save(this,owner,row,approve)}
-        form.addView(Button(this).apply { text="IZBERI ZASEBNO SLIKO";setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(it.message?:"Napaka") } } })
-        form.addView(Button(this).apply { text="ZAVRNI / UMAKNI DODATEK";setOnClickListener { runCatching { row.put("state","rejected");save();render();toast("Označeno kot zavrnjeno. Zaprite urejanje.") }.onFailure { toast(it.message?:"Napaka") } } })
-        val dialog=AlertDialog.Builder(this).setTitle("Skrbniški pregled").setView(ScrollView(this).apply { addView(form) })
-            .setPositiveButton("POTRDI DODATEK",null).setNeutralButton("SHRANI OSNUTEK",null).setNegativeButton("NAZAJ",null).create()
+        form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) } } })
+        form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) } } })
+        val dialog=AlertDialog.Builder(this).setTitle(t("screen.review.a6dc3ee548f9")).setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton(t("screen.review.254e7b677684"),null).setNeutralButton(t("screen.review.72045a5bbfe4"),null).setNegativeButton(t("screen.review.0d434e303c42"),null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                runCatching { save(true) }.onSuccess { dialog.dismiss();render();toast("Potrjeno samo v tem profilu. Preverite lokalni govor z dotikom.") }.onFailure { toast(it.message?:"Potrditev ni uspela.") }
+                runCatching { save(true) }.onSuccess { dialog.dismiss();render();toast(t("screen.review.ca8deff4b044")) }.onFailure { toast(it.message?:t("screen.review.86116b8efc19")) }
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                runCatching { if(row.optString("state")=="approved")row.put("state","pending");save() }.onSuccess { dialog.dismiss();render() }.onFailure { toast(it.message?:"Napaka") }
+                runCatching { if(row.optString("state")=="approved")row.put("state","pending");save() }.onSuccess { dialog.dismiss();render() }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) }
             }
         };dialog.show()
     }

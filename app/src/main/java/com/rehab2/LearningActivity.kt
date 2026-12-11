@@ -24,9 +24,9 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private var duration=0L;private var responseElapsed=0L;private var closed=false;private var foreground=false;private var screen=0L;private var pendingPlan=emptyList<String>()
     private var lobby:CallLobby?=null;private var busy=false;private var programSpent=0L
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
-    private fun uk()=com.rehab2.settings.L10n.ui(this)=="uk"
+    private fun uiLanguage()=com.rehab2.settings.L10n.ui(this)
     private fun wordLanguage()=session?.language()?:settings.getString("wordLanguage")
-    private fun instruction(sl:String,uk:String)=if((if(session!=null)record.optString("instructionLanguage") else settings.optString("instructionLanguage"))=="uk")uk else sl
+    private fun instruction(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.text(key,if(session!=null)record.getString("instructionLanguage") else settings.getString("instructionLanguage"),*args)
     private fun t(key:String)=com.rehab2.settings.L10n.text(key,com.rehab2.settings.L10n.ui(this))
     private fun current()=::owner.isInitialized&&owner==AacPatientImages.store(this).currentPatientId()&&!closed
     private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
@@ -34,8 +34,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
         speech=LearningSpeech(this,owner){if(current())message.text=t("screen.learning.2595ebf7fba0")}
-        page("UČENJE / НАВЧАННЯ");work({repo.recover(owner);Pair(repo.settings(owner),repo.photos(owner))}){(s,p)->
-            settings=s;personal=p.map{LearningCatalog.Item(it.id,it.value.getString("sl"),it.value.getString("uk"),file=it.value.getString("file"),reference=it.value.getString("reference"))}
+        page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Pair(repo.settings(owner),repo.photos(owner))}){(s,p)->
+            settings=s;personal=p.map{LearningCatalog.personal(it.id,it.value)}
             if(!s.optBoolean("enabled",true))finish() else home()
         }
     }
@@ -65,18 +65,18 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }}
         val allowed=settings.optJSONArray("allowed")?:JSONArray(LearningCatalog.categories)
         LearningCatalog.categories.filter{id->(0 until allowed.length()).any{allowed.optString(it)==id}}.forEach{id->
-            if(id!="personal"||personal.size>=2)button(LearningCatalog.category(id,uk())){category=id;chooseMode()}
+            if(id!="personal"||personal.size>=2)button(LearningCatalog.category(id,uiLanguage())){category=id;chooseMode()}
         }
         button(t("screen.learning.a516a8d6c1a9")){startActivity(Intent(this,LocalMusicActivity::class.java))}
         button(t("screen.learning.3ba8d22778d9")){defer();finishActivity()}
     }
     private fun defer(){val data=JSONObject().put("last",System.currentTimeMillis()).put("deferredUntil",System.currentTimeMillis()+4*60*60*1000L)
         worker.execute{runCatching{repo.write(owner,"state","learning_suggestion",data)}}}
-    private fun programChoice(){page(t("screen.learning.e377ad730f12"));message.text=pendingPlan.joinToString(" → "){LearningCatalog.category(it,uk())}
+    private fun programChoice(){page(t("screen.learning.e377ad730f12"));message.text=pendingPlan.joinToString(" → "){LearningCatalog.category(it,uiLanguage())}
         button(t("screen.learning.5646775cec59")){programSpent=0;nextProgram()};button(t("screen.learning.8777a9d57be7")){pendingPlan=emptyList();defer();home()}}
     private fun nextProgram(){if(pendingPlan.isEmpty()){home();return};category=pendingPlan.first();pendingPlan=pendingPlan.drop(1);chooseMode()}
-    private fun chooseMode(){page(LearningCatalog.category(category,uk()));(if(category=="sequence")listOf("sequence_next") else LearningCatalog.modes).filter{it!="object_photo"||category=="personal"}.forEach{id->
-        button(LearningCatalog.mode(id,uk())){mode=id;propose()}
+    private fun chooseMode(){page(LearningCatalog.category(category,uiLanguage()));(if(category=="sequence")listOf("sequence_next") else LearningCatalog.modes).filter{it!="object_photo"||category=="personal"}.forEach{id->
+        button(LearningCatalog.mode(id,uiLanguage())){mode=id;propose()}
     }}
     private fun propose(){val kind="${category}_$mode";val lang=settings.getString("wordLanguage")
         work({repo.proposal(owner,kind,lang,settings)}){proposal->
@@ -85,7 +85,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             record=JSONObject().put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
-            transition();page(LearningCatalog.mode(mode,uk()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uk())
+            transition();page(LearningCatalog.mode(mode,uiLanguage()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uiLanguage())
             button(t("screen.learning.8b4a9d6f2c45")){val s=session?:return@button
                 if(s.accept(owner,s.generation())){transition();s.start(owner,s.generation());transition();duration=0;activeAt=SystemClock.elapsedRealtime();round=0
                     work({repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()}}
@@ -121,11 +121,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }.getOrNull();runOnUiThread{if(current()&&screen==token)image.setImageBitmap(bitmap) else bitmap?.recycle()}}
     }
     private fun renderQuestion(){val s=session?:return;val item=target?:return;val token=s.generation();val index=round
-        page("${LearningCatalog.category(category,uk())} • ${round+1}/${settings.getInt("rounds")}")
-        message.text=instruction("Izberite ustrezno možnost. Ni časovne omejitve.","Оберіть відповідний варіант. Обмеження часу немає.")
+        page("${LearningCatalog.category(category,uiLanguage())} • ${round+1}/${settings.getInt("rounds")}")
+        message.text=instruction("content.learning.choose")
         if(mode=="sequence_next"){
             val previous=items[round%items.size];image(previous,root)
-            message.text=instruction("Kaj sledi za: ","Що настає після: ")+previous.word(wordLanguage())+"?"
+            message.text=instruction("content.learning.next","word" to previous.word(wordLanguage()))
         }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root)
         else if(mode!="spoken_image")root.addView(TextView(this).apply{text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
         button(t("screen.learning.4900a261670e")){if(s.resultAllowed(owner,token)){if(wordPlayed)record.put("repeats",record.getInt("repeats")+1);if(mode!="spoken_image"){helped=true;record.put("help",record.getInt("help")+1)};wordPlayed=true;speak(item)}}
@@ -149,7 +149,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learning.dc77e25e8459")){if(s.resultAllowed(owner,token)){
             record.put("repeats",record.getInt("repeats")+1)
             val language=record.getString("instructionLanguage")
-            speech.play(if(language=="uk")"Оберіть відповідний варіант. Обмеження часу немає." else "Izberite ustrezno možnost. Ni časovne omejitve.",language,settings.optString("voice"))
+            speech.play(com.rehab2.settings.L10n.text("content.learning.choose",language),language,settings.optString("voice"))
         }}
         if(answered)button(t("screen.learning.c3528155a310")){if(round==index&&s.resultAllowed(owner,token)){round++;nextQuestion()}}
         button(t("screen.learning.7d03e278e7bb")){pauseSession()};button(t("screen.learning.9a8b424098c6")){stopSession();home()}

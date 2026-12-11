@@ -16,8 +16,7 @@ import com.rehab2.aac.AacPatientImages
 /** Replaces only the grid's visible area; the original views and their positions are retained. */
 class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout(a),TextureView.SurfaceTextureListener {
     private val owner=AacPatientImages.store(a).currentPatientId()
-    private val uk=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(a)=="uk"
-    private fun t(sl:String,ua:String)=if(uk)ua else sl
+    private fun t(key:String)=com.rehab2.settings.L10n.uiText(a,key)
     private val policy=MirrorPolicy()
     private val main=Handler(Looper.getMainLooper())
     private val io=java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -45,13 +44,13 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         orientation=VERTICAL;setBackgroundColor(Color.BLACK)
         texture.surfaceTextureListener=this
         addView(texture,LayoutParams(-1,0,1f))
-        message.apply {setTextColor(Color.WHITE);gravity=Gravity.CENTER;textSize=16f;text=t("Odpiram kamero …","Відкриваю камеру …")}
+        message.apply {setTextColor(Color.WHITE);gravity=Gravity.CENTER;textSize=16f;text=t("screen.camera.8081e0b347c0")}
         addView(message,LayoutParams(-1,-2))
         val controls=LinearLayout(a).apply {orientation=HORIZONTAL}
         fun button(label:String,action:()->Unit)=Button(a).apply {text=label;textSize=16f;minHeight=64;setOnClickListener{touch();action()}}
-        val back=button(t("◀ NAZAJ","◀ НАЗАД"),exit)
-        photo=button(t("● FOTOGRAFIJA","● ФОТО")){capture()}
-        switch=button(t("↻ KAMERA","↻ КАМЕРА")){policy.switchLens();restart()}
+        val back=button(t("screen.camera.7003728b6bab"),exit)
+        photo=button(t("screen.camera.257a7ab9a91c")){capture()}
+        switch=button(t("screen.camera.00697616d9fc")){policy.switchLens();restart()}
         val p=com.rehab2.patient.PatientProfileStore.load(a)
         val right=(p.controlsSide.ifBlank {p.controlHand})=="right"
         val buttons=if(right)listOf(switch to 1f,photo to 1.4f,back to 1.8f) else listOf(back to 1.8f,photo to 1.4f,switch to 1f)
@@ -74,7 +73,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
     private fun start() {
         if(destroyed||!resumed||!texture.isAvailable||ticket!=null)return
         if(ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
-            message.text=t("Kamera ni dovoljena. Vrnite se z NAZAJ.","Камеру не дозволено. Натисніть НАЗАД.");return
+            message.text=t("screen.camera.be2ccb19d300");return
         }
         val token=policy.generation()
         ticket=CameraOwnership.request(CameraOwnership.MIRROR,{lease->leaseToken=lease;if(valid(token))open(token) else release()}, {_,done->
@@ -91,7 +90,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         val done=releasing;releasing=null;done?.invoke()
     }
     private fun fail() {
-        message.text=t("Kamera ni na voljo. NAZAJ in poskusite znova.","Камера недоступна. Натисніть НАЗАД і спробуйте ще раз.")
+        message.text=t("screen.camera.06cbf97ee50e")
         release()
     }
     @Suppress("MissingPermission","DEPRECATION")
@@ -115,7 +114,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
                     io.execute {
                         val result=runCatching{check(valid(token)&&capture==captureSerial);PatientGallery.save(a,owner,bytes)}
                         main.post {if(valid(token)&&capture==captureSerial) {capturePending=false;photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true)
-                            message.text=if(result.isSuccess)t("✓ Fotografija shranjena","✓ Фото збережено") else t("Shranjevanje ni uspelo. Preverite prostor.","Не вдалося зберегти. Перевірте вільне місце.")
+                            message.text=if(result.isSuccess)t("screen.camera.843e33701b50") else t("screen.camera.4f1e17ee4d51")
                             val notice=++noticeSerial
                             if(result.isSuccess)main.postDelayed({if(valid(token)&&notice==noticeSerial)message.text=""},1800)
                         }}
@@ -169,7 +168,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
                 override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial){capturePending=false;fail()}}
             },main)
             if(MirrorSettings.prefs(a,owner).getBoolean("sound",false))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
-        }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("Fotografija ni uspela.","Не вдалося зробити фото.")}
+        }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("screen.camera.d90060f2f4ea")}
     }
     override fun onSurfaceTextureAvailable(s:SurfaceTexture,w:Int,h:Int){start()}
     override fun onSurfaceTextureSizeChanged(s:SurfaceTexture,w:Int,h:Int){transform()}

@@ -34,7 +34,9 @@ class LocalizationTest(unittest.TestCase):
         fields=re.findall(r'"(\w+)"',re.search(r'val fields=setOf\((.*?)\)',source).group(1))
         for field in fields:self.assertIn('diagnostics.field.'+field,self.packs['sl'])
     def test_localized_screens_have_no_inline_mixed_language(self):
-        for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt']:
+        for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt',
+                     'PatientPersonalizationActivity.kt','PersonalIconImportActivity.kt','LanaGridImportActivity.kt','SpeechRepairActivity.kt','DevelopmentReviewActivity.kt',
+                     'LearningActivity.kt','LearningSettingsActivity.kt','camera/PatientModules.kt','camera/MirrorPanel.kt','camera/MirrorSettings.kt','camera/PatientGallery.kt','rehabilitation/LearningCatalog.kt']:
             source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"',name)
     def test_android_format_arguments(self):
@@ -93,6 +95,30 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/java/com/rehab2/SettingsGuideTopics.kt').read_text(encoding='utf-8')
         for target in re.findall(r'Step\("[^"]+", "[^"]+", "([^"]+)"\)',source):
             if target.startswith(('screen.','call.')):self.assertIn(target,self.packs['sl'])
+    def test_module_and_draft_keys(self):
+        base=ROOT/'app/src/main/java/com/rehab2'
+        source=(base/'camera/PatientModules.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'\bt\(a,"([\w.]+)"\)',source):self.assertIn('screen.modules.'+key,self.packs['sl'])
+        for key in re.findall(r'"(\w+)"',re.search(r'val ids=listOf\((.*?)\)',source).group(1)):self.assertIn('screen.modules.label.'+key,self.packs['sl'])
+        source=(base/'aac/DevelopmentDrafts.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'\bt\(c,"(\w+)"',source):self.assertIn('screen.draft.'+key,self.packs['sl'])
+        for key in ['pending','approved','rejected','unknown']:self.assertIn('screen.draft.state.'+key,self.packs['sl'])
+    def test_learning_catalog_language_data(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/rehabilitation/LearningCatalog.kt').read_text(encoding='utf-8')
+        for kind,field in [('category','categories'),('mode','modes')]:
+            values=re.findall(r'"(\w+)"',re.search(r'val '+field+r'=listOf\((.*?)\)',source).group(1))
+            for value in values:self.assertIn('content.learning.'+kind+'.'+value,self.packs['sl'])
+        for value in re.findall(r'concept\("(\w+)"',source):self.assertIn('content.learning.word.'+value,self.packs['sl'])
+        for lang,d in self.packs.items():
+            letters=d['content.learning.letters'].split('|')
+            self.assertGreaterEqual(len(letters),6);self.assertEqual(len(letters),len(set(letters)))
+            self.assertTrue(all(v.strip()==v and v for v in letters),lang)
+        self.assertEqual(self.packs['uk']['content.learning.word.water'],'вода')
+        self.assertEqual(self.packs['sl']['content.learning.word.water'],'voda')
+        self.assertNotEqual(self.packs['sl']['content.learning.choose'],self.packs['uk']['content.learning.choose'])
+        source=(ROOT/'app/src/main/java/com/rehab2/LearningSettingsActivity.kt').read_text(encoding='utf-8')
+        reason=re.search(r'code.takeIf\{it in setOf\((.*?)\)',source).group(1)
+        for key in re.findall(r'"(\w+)"',reason)+['KEEP_CURRENT']:self.assertIn('content.learning.reason.'+key,self.packs['sl'])
     def test_unicode_and_no_encoding_corruption(self):
         self.assertIn('č',json.dumps(self.packs['sl'],ensure_ascii=False));self.assertIn('ї',json.dumps(self.packs['uk'],ensure_ascii=False))
         for d in self.packs.values():

@@ -10,6 +10,7 @@ import java.util.UUID
 
 /** Uses the existing encrypted clinical database. No names, photographs or microphone data in results. */
 class LearningRepository(private val c:Context):java.io.Closeable {
+    init {com.rehab2.settings.L10n.init(c)}
     val db=RehabDatabase(c)
     fun settings(owner:String):JSONObject {
         val saved=db.list(owner,"state").firstOrNull{it.id=="learning_settings"}?.value
@@ -20,7 +21,8 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
         require(value.getInt("minutes") in 1..60&&value.getInt("responseDelayMs") in 0..3000)
         require(value.getInt("suggestionMinutes") in listOf(0,30,60,120,240))
-        require(value.getString("instructionLanguage") in listOf("sl","uk")&&value.getString("wordLanguage") in listOf("sl","uk"))
+        com.rehab2.settings.L10n.requireLanguage(value.getString("instructionLanguage"))
+        com.rehab2.settings.L10n.requireLanguage(value.getString("wordLanguage"))
         require(value.getString("source") in listOf("synth","recording","familiar"))
         require(value.optString("voice").length<=200)
         com.rehab2.settings.SettingsStore(c,db).saveLegacy(owner,value)
@@ -62,13 +64,17 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     fun directory(owner:String):File {require(UUID.fromString(owner).toString()==owner);return File(c.noBackupFilesDir,"learning/$owner").apply{check(isDirectory||mkdirs())}}
     fun file(owner:String,name:String):File? {if(!name.matches(Regex("[a-zA-Z0-9_-]+\\.(jpg|audio|wav)")))return null;return File(directory(owner),name).takeIf{it.isFile}}
     fun addPhoto(owner:String,source:File,sl:String,uk:String,reference:String):String {
-        require(sl.trim().length in 1..80&&uk.trim().length in 1..80)
+        return addPhoto(owner,source,mapOf("sl" to sl,"uk" to uk),reference)
+    }
+    fun addPhoto(owner:String,source:File,words:Map<String,String>,reference:String):String {
+        require(words.isNotEmpty()&&words.keys.all{it in com.rehab2.settings.L10n.supported()}&&words.values.all{it.trim().length in 1..80})
         val gallery=com.rehab2.camera.PatientGallery.folder(c,owner).canonicalFile
         require(source.canonicalFile.parentFile==gallery&&source.isFile&&source.length() in 1..16L*1024*1024)
         require(reference in LearningCatalog.objects.map{it.id})
         val id=UUID.randomUUID().toString();val target=File(directory(owner),"$id.jpg")
         try {com.rehab2.calls.CallImageTransport.prepare(source,target)
-            write(owner,"content",id,JSONObject().put("module","learning").put("file",target.name).put("sl",sl.trim()).put("uk",uk.trim()).put("reference",reference))
+            write(owner,"content",id,JSONObject().put("module","learning").put("file",target.name).put("words",JSONObject(words.mapValues{it.value.trim()}))
+                .put("sl",words["sl"].orEmpty().trim()).put("uk",words["uk"].orEmpty().trim()).put("reference",reference))
         }catch(e:Exception){target.delete();throw e};return id
     }
     fun removePhoto(owner:String,id:String){val old=photos(owner).first{it.id==id};write(owner,"content",id,old.value.put("removed",true))}

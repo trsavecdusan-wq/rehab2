@@ -31,7 +31,7 @@ object SettingsReports {
         return when(s.kind){
             SettingsCatalog.Kind.BOOLEAN->L10n.text(if(value.toString()=="true")"value.on" else "value.off",language)
             SettingsCatalog.Kind.INTEGER->L10n.number(value.toString().toInt(),language)+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)
-            SettingsCatalog.Kind.ENUM->when(value.toString()){"sl"->L10n.text("ui.languageSl",language);"uk"->L10n.text("ui.languageUk",language);"synth","recording","familiar"->L10n.text("value.$value",language);else->value.toString()+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)}
+            SettingsCatalog.Kind.ENUM->when(value.toString()){in L10n.supported()->L10n.languageName(value.toString(),language);"synth","recording","familiar"->L10n.text("value.$value",language);else->value.toString()+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)}
             SettingsCatalog.Kind.SET->{val a=org.json.JSONArray(value.toString());(0 until a.length()).joinToString(", "){L10n.text("content."+a.getString(it),language)}}
             else->value.toString().ifBlank{L10n.text("value.defaultVoice",language)}
         }

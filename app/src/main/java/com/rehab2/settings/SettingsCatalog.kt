@@ -31,10 +31,10 @@ object SettingsCatalog {
     }
     private fun s(key:String,category:String,kind:Kind,value:Any,min:Int=0,max:Int=0,choices:List<String> = emptyList(),unit:String="")=
         Spec(key,category,Text("setting.learning.$key.title"),Text("setting.learning.$key.help"),kind,value,min,max,choices,unit)
-    val all=listOf(
+    val all get()=listOf(
         s("enabled","learning",Kind.BOOLEAN,true),
-        s("instructionLanguage","languages",Kind.ENUM,"sl",choices=listOf("sl","uk")),
-        s("wordLanguage","languages",Kind.ENUM,"sl",choices=listOf("sl","uk")),
+        s("instructionLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
+        s("wordLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
         s("level","learning",Kind.INTEGER,2,2,6),
         s("maximum","learning",Kind.INTEGER,4,2,6),
         s("manual","learning",Kind.BOOLEAN,false),
@@ -47,10 +47,10 @@ object SettingsCatalog {
         s("preferred","learning",Kind.SET,JSONArray(listOf("objects")),choices=LearningCatalog.categories),
         s("allowed","learning",Kind.SET,JSONArray(LearningCatalog.categories),choices=LearningCatalog.categories)
     )
-    val byId=all.associateBy{it.id}
-    init {check(byId.size==all.size)}
+    val byId get()=all.associateBy{it.id}
     fun defaults(c:Context,owner:String):JSONObject {
-        val p=ProfileDocument.read(c,owner);val lang=p.optString("learningLanguage").ifBlank{p.optString("primaryLanguage","sl")}.let{if(it=="uk")it else "sl"}
+        L10n.init(c)
+        val p=ProfileDocument.read(c,owner);val lang=p.optString("learningLanguage").ifBlank{p.optString("primaryLanguage","sl")}.takeIf{it in L10n.supported()}?:"sl"
         val result=JSONObject();all.forEach{result.put(it.key,if(it.defaultValue is JSONArray)JSONArray(it.defaultValue.toString()) else it.defaultValue)}
         result.put("instructionLanguage",lang).put("wordLanguage",lang).put("suggestionMinutes",0);return result
     }
