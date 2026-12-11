@@ -50,7 +50,7 @@ def localization_ui(active):
  tap(t,picker);tap(save('fg-language-return'),'Slovenščina')
  tap(seek('⚙ VSE NASTAVITVE KATALOGA'),'⚙ VSE NASTAVITVE KATALOGA')
  assert node(save('fg-catalog-items'),'Poiščite nastavitev ali opis') is not None
- shell('input keyevent KEYCODE_BACK');restart()
+ shell('input keyevent KEYCODE_BACK');restart(trace_startup=True)
  # Reopen in SL after the UK save, proving the value survives language and process changes.
  t=save('fg-sl-roundtrip');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2

@@ -99,8 +99,20 @@ def slots(tree,mapping):
   a=list(map(int,re.findall(r'\d+',n.get('bounds'))));cx=(a[0]+a[2])/2;cy=(a[1]+a[3])/2
   nearest=min(range(25),key=lambda i:(cx-(coords[i][0]+coords[i][2])/2)**2+(cy-(coords[i][1]+coords[i][3])/2)**2)
   assert nearest+1==pos,(label,nearest+1,pos)
-def restart():
- adb('shell','am','force-stop',pkg);adb('shell','am','start','-n',pkg+'/.MainActivity');time.sleep(7)
+def restart(trace_startup=False):
+ adb('shell','am','force-stop',pkg);adb('shell','am','start','-n',pkg+'/.MainActivity')
+ if trace_startup:
+  # Capture the work while it is happening, not only after the delayed window
+  # has finally drawn. Root-enabled synthetic emulator only; no extra UI waits.
+  assert shell('getprop ro.kernel.qemu').strip()=='1'
+  import threading
+  def sample_startup():
+   for sample in range(4):
+    time.sleep(3)
+    pid=shell('pidof '+pkg).strip()
+    if pid.isdigit():shell('kill -3 '+pid)
+  threading.Thread(target=sample_startup,daemon=True).start()
+ time.sleep(7)
  # Fresh synthetic emulator only: handle the app's one-time location permission dialog.
  for _ in range(5):
   t,_=hierarchy()
