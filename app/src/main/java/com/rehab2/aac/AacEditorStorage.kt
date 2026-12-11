@@ -98,7 +98,7 @@ object AacEditorStorage {
         ?: when (language) { "sl" -> item.labelSl; "uk" -> item.labelUk.orEmpty(); "en" -> item.labelEn.orEmpty(); else -> "" }
 
     fun storedSpeech(item: AacItem, language: String): String = item.speechTextByLanguage[language]
-        ?: when (language) { "sl" -> item.speakTextSl.orEmpty().ifBlank { item.speechText.orEmpty() }; "uk" -> item.speakTextUk.orEmpty(); "en" -> item.speechTextEn.orEmpty(); else -> "" }
+        ?: when (language) { "sl" -> item.speakTextSl.orEmpty().ifBlank { if(item.baseLanguage=="sl") item.speechText.orEmpty() else "" }; "uk" -> item.speakTextUk.orEmpty(); "en" -> item.speechTextEn.orEmpty(); else -> "" }
 
     internal fun setLanguageText(item: JSONObject, language: String, label: String?, speech: String?) {
         if (label != null) {
@@ -110,13 +110,37 @@ object AacEditorStorage {
             val map = JSONObject(item.optJSONObject("speechTextByLanguage")?.toString() ?: "{}")
             item.put("speechTextByLanguage", map.put(language, speech))
             when (language) {
-                "sl" -> { item.put("speakTextSl", speech); item.put("speechText", speech) }
+                "sl" -> item.put("speakTextSl", speech)
                 "uk" -> item.put("speakTextUk", speech)
                 "en" -> item.put("speechTextEn", speech)
             }
+            if (item.optString("baseLanguage").ifBlank { "sl" } == language) item.put("speechText", speech)
         }
         val languages = stringList(item.optJSONArray("activeLanguages"))
         item.put("activeLanguages", jsonArrayOf((languages + language).distinct()))
+    }
+
+    /** Explicitly edited labels only. Unshown languages, recordings and placement stay untouched. */
+    fun applyDraftLabels(item: JSONObject, edited: Map<String, String>) {
+        val labels = JSONObject(item.optJSONObject("labelByLanguage")?.toString() ?: "{}")
+        edited.forEach { (language, value) ->
+            val text = value.trim()
+            if (text.isBlank()) labels.remove(language) else labels.put(language, text)
+            val legacy = when (language) { "sl" -> "labelSl"; "uk" -> "labelUk"; "en" -> "labelEn"; else -> null }
+            if (legacy != null) { if (text.isBlank()) item.remove(legacy) else item.put(legacy, text) }
+        }
+        item.put("labelByLanguage", labels)
+    }
+
+    /** Map values are authoritative; generic speech belongs to the declared base language. */
+    fun draftSpeechTexts(item: JSONObject): JSONObject {
+        val result = JSONObject(item.optJSONObject("speechTextByLanguage")?.toString() ?: "{}")
+        listOf("sl" to "speakTextSl", "uk" to "speakTextUk", "en" to "speechTextEn").forEach { (language, legacy) ->
+            if (!result.has(language) && item.optString(legacy).isNotBlank()) result.put(language, item.getString(legacy))
+        }
+        val base = item.optString("baseLanguage").ifBlank { "sl" }
+        if (!result.has(base) && item.optString("speechText").isNotBlank()) result.put(base, item.getString("speechText"))
+        return result
     }
 
     /** Stable workflow values, with read-only compatibility for earlier Slovenian preferences. */

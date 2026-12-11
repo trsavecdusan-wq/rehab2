@@ -58,7 +58,7 @@ object AacLocalizedTextResolver {
 
         return ResolvedSpeechText(
             text = resolveText(localizedTexts, languageCode) { it.speakText }
-                ?: resolveLabel(item, languageCode),
+                ?: resolveText(localizedTexts, languageCode) { it.label }.orEmpty(),
             languageCode = selectedCode,
             usedLanguageFallback = false
         )
@@ -117,7 +117,7 @@ object AacLocalizedTextResolver {
                 AacLanguageResolver.DEFAULT_LANGUAGE_CODE,
                 AacLocalizedText(
                     label = labelSl,
-                    speakText = speakTextSl ?: speechText ?: labelSl,
+                    speakText = speakTextSl ?: speechText.takeIf { baseLanguage == "sl" } ?: labelSl,
                     question = questionSl,
                     learningText = labelSl
                 )

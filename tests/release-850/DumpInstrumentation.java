@@ -188,6 +188,26 @@ public class DumpInstrumentation extends Instrumentation {
         File catalog=new File(getContext().getExternalFilesDir(null),"NovaRehab/data/aac_items.json");
         catalog.getParentFile().mkdirs();byte[] before=catalog.exists()?readAll(catalog):null;
         Object editor=loader.loadClass("com.rehab2.aac.AacEditorStorage").getField("INSTANCE").get(null);
+        org.json.JSONObject draft=new org.json.JSONObject().put("id","synthetic_draft").put("baseLanguage","uk")
+            .put("speechText","Хочу чаю.").put("speakTextSl","Želim čaj.")
+            .put("labelSl","ČAJ").put("labelByLanguage",new org.json.JSONObject().put("sl","ČAJ").put("de","TEE"))
+            .put("audioSl","KEEP.mp3").put("imagePath","custom/KEEP.png");
+        String originalDraft=draft.toString();
+        org.json.JSONObject speechDraft=(org.json.JSONObject)invoke(editor,"draftSpeechTexts",draft);
+        check(speechDraft.getString("uk").equals("Хочу чаю.")&&speechDraft.getString("sl").equals("Želim čaj."),"Generic speech assigned to wrong language");
+        check(originalDraft.equals(draft.toString()),"Opening text draft rewrote original");
+        java.util.Map<String,String> labels=new java.util.LinkedHashMap<>();labels.put("sl","");labels.put("uk","ЧАЙ");labels.put("fr","THÉ");
+        invoke(editor,"applyDraftLabels",draft,labels);
+        check(!draft.has("labelSl")&&!draft.getJSONObject("labelByLanguage").has("sl")&&draft.getString("labelUk").equals("ЧАЙ"),"Cleared translation revived or UK label mislabeled");
+        check(draft.getJSONObject("labelByLanguage").getString("de").equals("TEE")&&draft.getJSONObject("labelByLanguage").getString("fr").equals("THÉ")&&draft.getString("audioSl").equals("KEEP.mp3")&&draft.getString("imagePath").equals("custom/KEEP.png"),"Draft changed unedited language or media");
+        Object jsonLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
+        java.lang.reflect.Method parseItem=jsonLoader.getClass().getDeclaredMethod("parseItem",org.json.JSONObject.class,int.class);parseItem.setAccessible(true);
+        Object resolver=loader.loadClass("com.rehab2.aac.AacLocalizedTextResolver").getField("INSTANCE").get(null);
+        org.json.JSONObject ukOnly=new org.json.JSONObject().put("id","synthetic_uk_only").put("baseLanguage","uk").put("speechText","Мій оригінал.").put("label","ЧАЙ");
+        Object parsed=parseItem.invoke(jsonLoader,ukOnly,0);
+        check(invoke(resolver,"resolveSpeakText",parsed,"uk").equals("Мій оригінал."),"Generic speech lost its base language");
+        check(invoke(resolver,"resolveSpeakText",parsed,"sl").equals(""),"Ukrainian original spoken as Slovenian");
+        check(invoke(editor,"storedSpeech",parsed,"sl").equals(""),"Editor treats UK original as stored SL");
         org.json.JSONObject icon=new org.json.JSONObject().put("id","synthetic_word").put("labelSl","Žlica").put("speakTextSl","Želim žlico.")
             .put("speechText","Želim žlico.").put("labelUk","Ложка").put("speakTextUk","Я хочу ложку.")
             .put("labelByLanguage",new org.json.JSONObject().put("sl","Žlica").put("uk","Ложка").put("de","Löffel"))

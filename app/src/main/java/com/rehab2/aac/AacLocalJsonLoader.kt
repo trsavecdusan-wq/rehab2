@@ -115,10 +115,9 @@ object AacLocalJsonLoader {
             return null
         }
 
-        val label = json.optString("labelSl")
-            .ifBlank { json.optString("text") }
-            .ifBlank { json.optString("label") }
-            .ifBlank { id.uppercase() }
+        val baseLanguage = normalizeLanguageCode(json.optNullableString("baseLanguage") ?: json.optNullableString("base_language"))
+        val baseLabel = json.optString("text").ifBlank { json.optString("label") }
+        val label = json.optString("labelSl").ifBlank { if (baseLanguage == "sl") baseLabel.ifBlank { id.uppercase() } else "" }
         val actionType = json.optString("actionType").ifBlank { "speak" }
         val children = parseStringList(json.optJSONArray("children"))
 
@@ -131,8 +130,7 @@ object AacLocalJsonLoader {
             targetPageId = json.optString("targetPageId"),
             speakTextSl = json.optNullableString("speakTextSl")
                 ?: json.optNullableString("speechTextSl")
-                ?: json.optNullableString("speechText")
-                ?: json.optNullableString("text"),
+                ?: if (baseLanguage == "sl") json.optNullableString("speechText") ?: json.optNullableString("text") else null,
             speakTextUk = json.optNullableString("speakTextUk"),
             labelUk = json.optNullableString("labelUk"),
             labelEn = json.optNullableString("labelEn"),
@@ -140,13 +138,14 @@ object AacLocalJsonLoader {
                 ?: json.optNullableString("speechTextSl"),
             speechTextEn = json.optNullableString("speechTextEn")
                 ?: json.optNullableString("speakTextEn"),
-            baseLanguage = normalizeLanguageCode(
-                json.optNullableString("baseLanguage")
-                    ?: json.optNullableString("base_language")
-            ),
+            baseLanguage = baseLanguage,
             activeLanguages = parseActiveLanguages(json),
-            labelByLanguage = parseLanguageTextMap(json.optJSONObject("labelByLanguage")),
-            speechTextByLanguage = parseLanguageTextMap(json.optJSONObject("speechTextByLanguage")),
+            labelByLanguage = parseLanguageTextMap(json.optJSONObject("labelByLanguage")).toMutableMap().apply {
+                if (baseLabel.isNotBlank()) putIfAbsent(baseLanguage, baseLabel)
+            },
+            speechTextByLanguage = parseLanguageTextMap(json.optJSONObject("speechTextByLanguage")).toMutableMap().apply {
+                json.optNullableString("speechText")?.let { putIfAbsent(baseLanguage, it) }
+            },
             translationCacheMeta = parseTranslationCacheMeta(json.optJSONObject("translationCacheMeta")),
             translationGenerated = json.optBoolean("translationGenerated", false),
             translationSource = json.optNullableString("translationSource"),

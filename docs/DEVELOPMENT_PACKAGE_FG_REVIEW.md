@@ -2,6 +2,14 @@
 
 Status: **IN_PROGRESS**, ne produkcijska predaja. Osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, veja `codex/development-package-f-g`, kontrolna veja `codex/checkpoint-package-e-20261211`.
 
+## Nadaljevanje LANG-GLOBAL-001 – 3491 ključev
+
+Preostali izpisi starega urejevalnika, lokalnih profilov in njihovih opozoril uporabljajo skupni slovar. Obrazec za ikone ne zahteva več slovenskega prevoda: obvezni napis je v deklariranem osnovnem jeziku. Dodatna jezikovna polja nastanejo iz manifesta, shranjenih jezikov in izbranega osnovnega jezika; trije aktivni jeziki pacientovih zastav ostajajo ločena omejitev. Sprememba jezika govornega polja ohrani prej vneseni osnutek. Neurejena vprašanja se ne sestavijo znova iz starega ločilnega prikaza. Urejena neveljavna vprašanja so zavrnjena pred pisanjem.
+
+Pri branju vsebine je bilo odkrito napačno pripisovanje splošnega `speechText` slovenščini tudi ob drugem `baseLanguage`. Nalagalnik in izbirnik zdaj upoštevata osnovni jezik, brez kopiranja izvirnika v manjkajoč prevod. Regresijska instrumentacija preverja ukrajinski izvirnik, nedotaknjen nemški prevod, razširitev s francoščino ter ohranitev slike/posnetka. Izvaja se v lastnem sintetičnem UID, ne na osebnih podatkih. Nova izvedba tega testa še čaka; lokalno uspejo 23 kontrol slovarja ter kompilaciji Kotlin/Java.
+
+Emulator `48714125856` je potrdil Androidovo instrumentacijo iz `75dcd5b4`, vključno s poročili za različne prejemnike. Celotni UI test ostaja **FAILED_TEST**: UK → SL ponovni zagon prepozno vrne dostopnostno hierarhijo. Zajeti zaslon je nazadnje že mreža in glavni sklad je prost, log pa potrjuje dolg začetni zastoj. Zato `1ea8a80f` zbira zgodnejše SIGQUIT sklade. Testu nismo podaljšali čakanja. Podpisani gradnji `48714125916` in ponovljena `48715643404` uspeta; prva izvedba slednje je padla zaradi zunanjega Maven HTTP 429. Ni produkcijske objave, strežniške uvedbe ali fizične namestitve F/G.
+
 ## LANG-GLOBAL-001 in prvi navpični sklop nastavitev
 
 Centralni slovar je v `app/src/main/assets/localization`: manifest podprtih jezikov in ključ/vrednost za vsak jezik. Androidov `L10n` in strežniški `localization.mjs` uporabljata isti katalog. `tools/sync-localization.py` izdela identično kopijo za obstoječi Dockerjev kontekst; CI zavrne razhajanje. Dodajanje jezikov v ta sistem ne zahteva novih vej poslovne logike. **Stari deli aplikacije še niso vsi migrirani.**

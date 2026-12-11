@@ -175,6 +175,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var editAacLabelSl: EditText
     private lateinit var editAacLabelUk: EditText
     private lateinit var editAacLabelEn: EditText
+    private lateinit var additionalLabelHost: LinearLayout
+    private val additionalLabelFields = linkedMapOf<String, EditText>()
+    private var editorSpeechDraft = org.json.JSONObject()
+    private var editorSpeechLanguage = "sl"
+    private var loadingEditorText = false
+    private var editorOriginalQuestionText = ""
     private lateinit var editAacBaseLanguage: EditText
     private lateinit var editAacActiveLanguages: EditText
     private lateinit var txtAacLanguageManagerStatus: TextView
@@ -338,6 +344,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         btnAddAacActiveLanguage = findViewById(R.id.btnAddAacActiveLanguage)
         btnSetAacBaseLanguage = findViewById(R.id.btnSetAacBaseLanguage)
         editAacSpeechText = findViewById(R.id.editAacSpeechText)
+        configureEditorLanguageFields()
         editAacQuestionByLanguage = findViewById(R.id.editAacQuestionByLanguage)
         editAacIconSource = findViewById(R.id.editAacIconSource)
         editAacImagePath = findViewById(R.id.editAacImagePath)
@@ -2581,23 +2588,30 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         editAacItemId.setText(item.optString("id").trim())
+        loadingEditorText = true
         editAacLabelSl.setText(storedItemLabel(item, "sl"))
-        editAacLabelUk.setText(item.optString("labelUk").ifBlank { itemLanguageText(item, "labelByLanguage", "uk") })
-        editAacLabelEn.setText(item.optString("labelEn").ifBlank { itemLanguageText(item, "labelByLanguage", "en") })
+        editAacLabelUk.setText(storedItemLabel(item, "uk"))
+        editAacLabelEn.setText(storedItemLabel(item, "en"))
+        additionalLabelFields.clear()
+        additionalLabelHost.removeAllViews()
         val baseLanguage = item.optString("baseLanguage").ifBlank { "sl" }
+        val labelLanguages = item.optJSONObject("labelByLanguage")?.keys()?.asSequence()?.toList().orEmpty()
+        (com.rehab2.settings.L10n.supported() + labelLanguages + baseLanguage).distinct().forEach { language ->
+            ensureEditorLabelField(language)?.setText(storedItemLabel(item, language))
+        }
+        editorSpeechDraft = com.rehab2.aac.AacEditorStorage.draftSpeechTexts(item)
+        editorSpeechLanguage = baseLanguage
         editAacBaseLanguage.setText(baseLanguage)
         editAacActiveLanguages.setText(
             stringArrayValues(item.optJSONArray("activeLanguages"))
-                .ifEmpty { listOf("sl") }
+                .ifEmpty { listOf(baseLanguage) }
                 .take(3)
                 .joinToString(",")
         )
-        editAacSpeechText.setText(
-            item.optString("speechText")
-                .ifBlank { itemLanguageText(item, "speechTextByLanguage", baseLanguage) }
-                .ifBlank { item.optString("speakTextSl") }
-        )
-        editAacQuestionByLanguage.setText(formatQuestionByLanguageForEditor(item))
+        editAacSpeechText.setText(editorSpeechDraft.optString(baseLanguage))
+        loadingEditorText = false
+        editorOriginalQuestionText = formatQuestionByLanguageForEditor(item)
+        editAacQuestionByLanguage.setText(editorOriginalQuestionText)
         val iconSource = itemIconSource(item)
         val imagePath = item.optString("imagePath")
             .ifBlank { item.optString("image_path") }
@@ -4551,26 +4565,73 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
+    private fun configureEditorLanguageFields() {
+        additionalLabelHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val host = editAacLabelEn.parent as LinearLayout
+        host.addView(additionalLabelHost, host.indexOfChild(editAacLabelEn) + 1)
+        com.rehab2.settings.L10n.supported().forEach { ensureEditorLabelField(it) }
+        editAacBaseLanguage.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (loadingEditorText) return
+                val language = normalizeAacLanguageCode(s?.toString()) ?: return
+                ensureEditorLabelField(language)
+                if (language != editorSpeechLanguage) {
+                    editorSpeechDraft.put(editorSpeechLanguage, editAacSpeechText.text.toString())
+                    editorSpeechLanguage = language
+                    editAacSpeechText.setText(editorSpeechDraft.optString(language))
+                }
+            }
+        })
+    }
+
+    /** Language packs and stored content add fields without modifying the editor's save logic. */
+    private fun ensureEditorLabelField(language: String): EditText? {
+        if (language in setOf("sl", "uk", "en") || normalizeAacLanguageCode(language) == null) return null
+        return additionalLabelFields.getOrPut(language) {
+            EditText(this).apply {
+                hint = t("screen.pack.editorLabelLanguage", "language" to com.rehab2.settings.L10n.languageName(language, com.rehab2.settings.L10n.ui(this@AacPackSettingsActivity)))
+                setTextColor(editAacLabelSl.currentTextColor)
+                setHintTextColor(editAacLabelSl.currentHintTextColor)
+                setSingleLine(true)
+                additionalLabelHost.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+    }
+
+    private fun editorLabels(): Map<String, String> = linkedMapOf(
+        "sl" to editAacLabelSl.text.toString().trim(),
+        "uk" to editAacLabelUk.text.toString().trim(),
+        "en" to editAacLabelEn.text.toString().trim()
+    ) + additionalLabelFields.mapValues { it.value.text.toString().trim() }
+
     private fun saveTherapistAacItem() {
-        val labelSl = editAacLabelSl.text.toString().trim()
-        if (labelSl.isBlank()) {
-            txtStatus.text = "Vnesi slovenski tekst."
+        val baseLanguage = normalizeAacLanguageCode(editAacBaseLanguage.text.toString())
+        if (baseLanguage == null) {
+            txtStatus.text = t("screen.pack.editorLanguageRequired")
+            return
+        }
+        val labels = editorLabels()
+        val baseLabel = labels[baseLanguage].orEmpty()
+        if (baseLabel.isBlank()) {
+            txtStatus.text = t("screen.pack.editorLabelRequired", "language" to com.rehab2.settings.L10n.languageName(baseLanguage, com.rehab2.settings.L10n.ui(this)))
             return
         }
 
         val existingItemIds = currentAacItemIds()
         val rawItemId = editAacItemId.text.toString().trim()
         val itemId = if (rawItemId.isBlank()) {
-            generateUniqueAacItemId(labelSl, existingItemIds)
+            generateUniqueAacItemId(baseLabel, existingItemIds)
         } else {
             rawItemId
         }
         if (itemId.isBlank()) {
-            txtStatus.text = "ID AAC elementa ni varen."
+            txtStatus.text = t("screen.pack.ed6fa8c7ff5b")
             return
         }
         if (rawItemId.isNotBlank() && !rawItemId.matches(Regex("[A-Za-z0-9_-]+"))) {
-            txtStatus.text = "ID AAC elementa sme vsebovati samo crke, stevilke, _ ali -."
+            txtStatus.text = t("screen.pack.5e38670f998f")
             return
         }
         if (rawItemId.isBlank()) {
@@ -4579,36 +4640,40 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         val iconSource = editAacIconSource.text.toString().trim().uppercase(Locale.ROOT)
         if (iconSource.isNotBlank() && parseLocalIconSource(iconSource) == null) {
-            txtStatus.text = "Vir ikone mora biti SOCA, CUSTOM, PATIENT, ARASAAC ali SYSTEM."
+            txtStatus.text = t("screen.pack.eec52ece4bab")
             return
         }
         val imagePath = editAacImagePath.text.toString().trim()
         if (imagePath.isNotBlank() && isInvalidIconPath(imagePath)) {
-            txtStatus.text = "Pot slike ni varna."
+            txtStatus.text = t("screen.pack.5d9e44d07118")
             return
         }
         val editorWarnings = buildList {
-            if (imagePath.isBlank() && iconSource != "SYSTEM") add("manjka slika")
-            if (iconSource.isBlank()) add("manjka vir ikone")
+            if (imagePath.isBlank() && iconSource != "SYSTEM") add(t("screen.pack.4a06e5db209e"))
+            if (iconSource.isBlank()) add(t("screen.pack.fe625c1f19eb"))
         }
 
         val activeLanguages = parseTherapistLanguages(editAacActiveLanguages.text.toString())
         if (activeLanguages.size > 3) {
-            txtStatus.text = "Aktivni jeziki: najvec 3."
+            txtStatus.text = t("screen.pack.88cf180a2a00")
             return
         }
 
-        when (saveTherapistAacItemToJson(itemId, labelSl, activeLanguages)) {
+        if (activeLanguages.any { normalizeAacLanguageCode(it) == null }) {
+            txtStatus.text = t("screen.pack.editorLanguageRequired")
+            return
+        }
+        when (saveTherapistAacItemToJson(itemId, labels, baseLanguage, activeLanguages)) {
             AacItemEditorWriteResult.SuccessCreated -> {
-                txtStatus.text = buildEditorSaveStatus("Ikona ustvarjena.", itemId, editorWarnings)
+                txtStatus.text = buildEditorSaveStatus(t("screen.pack.ae33ba81c80d"), itemId, editorWarnings)
                 refreshLocalAacOverview()
             }
             AacItemEditorWriteResult.SuccessUpdated -> {
-                txtStatus.text = buildEditorSaveStatus("Ikona shranjena.", itemId, editorWarnings)
+                txtStatus.text = buildEditorSaveStatus(t("screen.pack.640e4563a6da"), itemId, editorWarnings)
                 refreshLocalAacOverview()
             }
             AacItemEditorWriteResult.WriteFailed -> {
-                txtStatus.text = "AAC elementa ni bilo mogoce shraniti."
+                txtStatus.text = t("screen.pack.29b84847d8e7")
             }
         }
     }
@@ -4623,7 +4688,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             append("\n")
             append(itemId)
             if (warnings.isNotEmpty()) {
-                append("\nOpozorilo: ")
+                append(t("screen.pack.0c6c091e2041"))
                 append(warnings.joinToString(", "))
             }
         }
@@ -4633,12 +4698,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val iconSource = parseLocalIconSource(iconSourceForEditor())
         if (iconSource == null || iconSource == IconSource.SYSTEM) {
             txtStatus.text =
-                "Najprej nastavi vir ikone: SOCA, CUSTOM, PATIENT ali ARASAAC. PATIENT je za osebe, druzino, prijatelje in pacientove fotografije; CUSTOM je za predmete, pijace in domace slike."
+                t("screen.pack.6ef0c21a533f")
             return
         }
         val sourceDir = iconSourceDir(iconSource)
         if (sourceDir?.isDirectory != true) {
-            txtStatus.text = "Lokalna mapa za vir ${iconSource.name} ne obstaja."
+            txtStatus.text = t("screen.pack.b36b86d945b0", "p0" to (iconSource.name))
             return
         }
         val imageFiles = sourceDir.walkTopDown()
@@ -4647,23 +4712,23 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .take(200)
             .toList()
         if (imageFiles.isEmpty()) {
-            txtStatus.text = "V mapi ${iconSource.name} ni lokalnih slik."
+            txtStatus.text = t("screen.pack.0192489a1b01", "p0" to (iconSource.name))
             return
         }
         val labels = imageFiles.map { file ->
             file.relativeTo(sourceDir).invariantSeparatorsPath
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Izberi lokalno sliko")
+            .setTitle(t("screen.pack.2daab9dccf27"))
             .setItems(labels) { _, index ->
                 val selectedFile = imageFiles[index]
                 val imagePath = relativeImagePathForIconSource(iconSource, selectedFile, sourceDir)
                 editAacIconSource.setText(iconSource.name)
                 editAacImagePath.setText(imagePath)
                 updateAacImagePreview(imagePath, iconSource)
-                txtStatus.text = "Slika izbrana.\n$imagePath"
+                txtStatus.text = t("screen.pack.78aec5b3f3e1", "p0" to (imagePath))
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -4687,21 +4752,21 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val pageId = editPlacementPageId.text.toString().trim()
         val position = editPlacementPosition5x5.text.toString().trim().toIntOrNull()
         if (itemId.isBlank() || pageId.isBlank()) {
-            txtStatus.text = "Vnesi ID elementa in stran."
+            txtStatus.text = t("screen.pack.f5bbe7276ab7")
             return
         }
         if (position == null || position !in 1..25) {
-            txtStatus.text = "Pozicija mora biti 1-25."
+            txtStatus.text = t("screen.pack.96e4032ebf13")
             return
         }
 
         when (updatePlacementInJson(itemId, pageId, position, add)) {
             AacMetadataWriteResult.Success -> {
-                txtStatus.text = if (add) "Ikona dodana na stran.\n$itemId -> $pageId / $position" else "Polje počiščeno."
+                txtStatus.text = if (add) t("screen.pack.a9b82d48feee", "p0" to (itemId), "p1" to (pageId), "p2" to (position)) else t("screen.pack.6cd5779879dc")
                 refreshLocalAacOverview()
             }
-            AacMetadataWriteResult.ItemNotFound -> txtStatus.text = "ID AAC elementa ne obstaja."
-            AacMetadataWriteResult.WriteFailed -> txtStatus.text = "Postavitve ni bilo mogoce shraniti."
+            AacMetadataWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.f763d256c7f0")
+            AacMetadataWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.0eac3f53d2c9")
         }
     }
 
@@ -4709,21 +4774,21 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val parentId = editSubiconParentId.text.toString().trim()
         val childId = editSubiconChildId.text.toString().trim()
         if (parentId.isBlank() || childId.isBlank()) {
-            txtStatus.text = "Vnesi starsa in podikono."
+            txtStatus.text = t("screen.pack.73d474aec0f1")
             return
         }
         if (parentId == childId) {
-            txtStatus.text = "Ikona ne more biti svoja podikona."
+            txtStatus.text = t("screen.pack.ed7c9b587b24")
             return
         }
 
         when (updateSubiconInJson(parentId, childId, add)) {
             AacMetadataWriteResult.Success -> {
-                txtStatus.text = if (add) "Podikona dodana.\n$parentId -> $childId" else "Podikona odstranjena."
+                txtStatus.text = if (add) t("screen.pack.b527c7db541b", "p0" to (parentId), "p1" to (childId)) else t("screen.pack.a47e6241ad24")
                 refreshLocalAacOverview()
             }
-            AacMetadataWriteResult.ItemNotFound -> txtStatus.text = "Stars ali podikona ne obstaja."
-            AacMetadataWriteResult.WriteFailed -> txtStatus.text = "Podikone ni bilo mogoce shraniti."
+            AacMetadataWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.90eaa11b31ce")
+            AacMetadataWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.f6113ef3c5cf")
         }
     }
 
@@ -4885,7 +4950,8 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun saveTherapistAacItemToJson(
         itemId: String,
-        labelSl: String,
+        labels: Map<String, String>,
+        baseLanguage: String,
         activeLanguages: List<String>
     ): AacItemEditorWriteResult {
         val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return AacItemEditorWriteResult.WriteFailed
@@ -4919,21 +4985,18 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 itemsArray.put(newItem)
             }
 
-            item.put("labelSl", labelSl)
-            putOptionalString(item, "labelUk", editAacLabelUk.text.toString())
-            putOptionalString(item, "labelEn", editAacLabelEn.text.toString())
-            putOptionalString(item, "baseLanguage", editAacBaseLanguage.text.toString().ifBlank { "sl" })
+            com.rehab2.aac.AacEditorStorage.applyDraftLabels(item, labels)
+            item.put("baseLanguage", baseLanguage)
             item.put("activeLanguages", org.json.JSONArray().apply {
-                activeLanguages.ifEmpty { listOf("sl") }.take(3).forEach { put(it) }
+                activeLanguages.ifEmpty { listOf(baseLanguage) }.take(3).forEach { put(it) }
             })
             putOptionalString(item, "speechText", editAacSpeechText.text.toString())
-            val questionByLanguage = parseLanguageAssignments(editAacQuestionByLanguage.text.toString())
-            if (questionByLanguage.isNotEmpty()) {
+            val questionText = editAacQuestionByLanguage.text.toString()
+            if (questionText != editorOriginalQuestionText) {
+                val questionByLanguage = parseLanguageAssignments(questionText)
                 item.put("questionByLanguage", org.json.JSONObject(questionByLanguage))
                 item.remove("questionSl")
                 item.remove("questionUk")
-            } else {
-                item.remove("questionByLanguage")
             }
             putOptionalString(item, "iconSource", iconSourceForEditor())
             putOptionalString(item, "imagePath", editAacImagePath.text.toString())
@@ -4943,8 +5006,14 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             item.put("addsToSentence", checkAacAddsToSentence.isChecked)
             item.put("speaksImmediately", checkAacSpeaksImmediately.isChecked)
             item.put("opensSubicons", checkAacOpensSubicons.isChecked)
-            item.put("labelByLanguage", buildLabelByLanguageJson(item.optJSONObject("labelByLanguage"), labelSl))
             item.put("speechTextByLanguage", buildSpeechByLanguageJson(item.optJSONObject("speechTextByLanguage")))
+            // Legacy readers retain their original language-specific fields.
+            val speech = editAacSpeechText.text.toString().trim()
+            when (baseLanguage) {
+                "sl" -> putOptionalString(item, "speakTextSl", speech)
+                "uk" -> putOptionalString(item, "speakTextUk", speech)
+                "en" -> putOptionalString(item, "speechTextEn", speech)
+            }
             val learningRepresentations = buildLearningRepresentationsJson()
             if (learningRepresentations.length() > 0) {
                 item.put("learningRepresentations", learningRepresentations)
@@ -5062,38 +5131,25 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun parseLanguageAssignments(rawValue: String): Map<String, String> {
-        return rawValue
-            .split(';')
-            .mapNotNull { assignment ->
+        if (rawValue.isBlank()) return emptyMap()
+        val result = linkedMapOf<String, String>()
+        rawValue.split(';').forEach { assignment ->
                 val separatorIndex = assignment.indexOf('=')
-                if (separatorIndex <= 0) return@mapNotNull null
-                val language = assignment.substring(0, separatorIndex).trim().lowercase(Locale.ROOT)
+                require(separatorIndex > 0) { "INVALID_LANGUAGE_ASSIGNMENT" }
+                val language = normalizeAacLanguageCode(assignment.substring(0, separatorIndex))
+                require(language != null && !result.containsKey(language)) { "INVALID_LANGUAGE_ASSIGNMENT" }
                 val value = assignment.substring(separatorIndex + 1).trim()
-                if (language.matches(Regex("[a-z]{2,3}")) && value.isNotBlank()) {
-                    language to value
-                } else {
-                    null
-                }
-            }
-            .toMap()
-    }
-
-    private fun buildLabelByLanguageJson(existing: org.json.JSONObject?, labelSl: String): org.json.JSONObject {
-        return org.json.JSONObject(existing?.toString() ?: "{}").apply {
-            put("sl", labelSl)
-            val labelUk = editAacLabelUk.text.toString().trim()
-            val labelEn = editAacLabelEn.text.toString().trim()
-            if (labelUk.isNotBlank()) put("uk", labelUk)
-            if (labelEn.isNotBlank()) put("en", labelEn)
+                require(value.isNotBlank()) { "INVALID_LANGUAGE_ASSIGNMENT" }
+                result[language] = value
         }
+        return result
     }
 
     private fun buildSpeechByLanguageJson(existing: org.json.JSONObject?): org.json.JSONObject {
         return org.json.JSONObject(existing?.toString() ?: "{}").apply {
+            editorSpeechDraft.keys().forEach { language -> put(language, editorSpeechDraft.getString(language)) }
             val speechText = editAacSpeechText.text.toString().trim()
-            if (speechText.isNotBlank()) {
-                put(editAacBaseLanguage.text.toString().trim().lowercase(Locale.ROOT).ifBlank { "sl" }, speechText)
-            }
+            put(editorSpeechLanguage, speechText)
         }
     }
 
@@ -5160,24 +5216,24 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun buildLocalAacProfilesReport(overview: LocalAacOverview): String {
         return buildString {
-            append("LOKALNI AAC PROFILI\n")
-            append("AAC elementi: ${if (overview.hasAacItems) "prisotni" else "niso prisotni"}\n")
-            append("Lokalne ikone skupaj: ${overview.iconCount}\n\n")
+            append(t("screen.pack.c8e87287452c"))
+            append(t("screen.pack.295edbf8abcd", "p0" to (if (overview.hasAacItems) "prisotni" else "niso prisotni")))
+            append(t("screen.pack.3019b1931c16", "p0" to (overview.iconCount)))
 
             if (overview.profiles.isEmpty()) {
-                append("Ni lokalnih AAC profilov.")
+                append(t("screen.pack.a6282e753428"))
                 return@buildString
             }
 
             overview.profiles.forEach { summary ->
                 append("- ${summary.displayName}\n")
-                append("  Datoteka: ${summary.fileName}\n")
-                append("  ID profila: ${summary.profileId.ifBlank { "ni podatka" }}\n")
-                append("  Povezani AAC elementi: ${summary.linkedItemCount}\n")
-                append("  Manjkajoce ikone v povezanih elementih: ${summary.missingIconCount}\n")
-                append("  Velikost JSON: ${formatSize(summary.fileSizeBytes)}\n")
+                append(t("screen.pack.3099baa92d09", "p0" to (summary.fileName)))
+                append(t("screen.pack.e4943732edc6", "p0" to (summary.profileId.ifBlank { t("screen.pack.48e3f5b5c135") })))
+                append(t("screen.pack.a7b71af6d511", "p0" to (summary.linkedItemCount)))
+                append(t("screen.pack.e64b272f787d", "p0" to (summary.missingIconCount)))
+                append(t("screen.pack.b7b9d2bf6d2f", "p0" to (formatSize(summary.fileSizeBytes))))
                 if (summary.warnings.isNotEmpty()) {
-                    append("  Opozorila: ${summary.warnings.joinToString("; ")}\n")
+                    append(t("screen.pack.005b70b163e8", "p0" to (summary.warnings.joinToString("; "))))
                 }
             }
         }.trimEnd()
@@ -5191,9 +5247,9 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val isSelected = selectedProfile?.profileId == profile.profileId
             val button = Button(this).apply {
                 text = if (isSelected) {
-                    "AKTIVEN PROFIL - ${profile.displayName}"
+                    t("screen.pack.34e3ec9f0523", "p0" to (profile.displayName))
                 } else {
-                    "AKTIVIRAJ PROFIL - ${profile.displayName}"
+                    t("screen.pack.6de42a891282", "p0" to (profile.displayName))
                 }
                 isEnabled = !isSelected
                 setAllCaps(false)
@@ -5228,36 +5284,36 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .apply()
 
         txtStatus.text = buildString {
-            append("AAC profil izbran za terapevtsko nastavitev.\n")
-            append("Profil: ${profile.displayName}\n")
-            append("ID: ${profile.profileId}\n\n")
-            append("AAC komunikator se ni samodejno ponovno zagnal.")
+            append(t("screen.pack.bef80966f020"))
+            append(t("screen.pack.f53040ea598c", "p0" to (profile.displayName)))
+            append(t("screen.pack.57a4938f9349", "p0" to (profile.profileId)))
+            append(t("screen.pack.a9d4f877a343"))
         }
         refreshLocalAacOverview()
     }
 
     private fun buildActiveProfileStatus(): String {
         val selectedProfile = loadSelectedProfile()
-            ?: return "AKTIVNI AAC PROFIL\nNi izbranega lokalnega AAC profila."
+            ?: return t("screen.pack.8906560bfaa4")
 
         return buildString {
-            append("AKTIVNI AAC PROFIL\n")
-            append("Profil: ${selectedProfile.displayName}\n")
-            append("ID: ${selectedProfile.profileId}\n")
-            append("Izbran: ${selectedProfile.selectedAt}")
+            append(t("screen.pack.f3fbd6bdf0b8"))
+            append(t("screen.pack.f53040ea598c", "p0" to (selectedProfile.displayName)))
+            append(t("screen.pack.2236aca7e51c", "p0" to (selectedProfile.profileId)))
+            append(t("screen.pack.e847ddc7b43a", "p0" to com.rehab2.settings.L10n.timestamp(selectedProfile.selectedAt, com.rehab2.settings.L10n.ui(this@AacPackSettingsActivity))))
         }
     }
 
     private fun buildIconFolderStatus(): String {
         return buildString {
-            append("LOKALNE AAC IKONE\n")
+            append(t("screen.pack.be36b51bf3c3"))
             append(formatIconFolderLine("Soča", AacStoragePaths.getIconsSocaDir(this@AacPackSettingsActivity)))
             append('\n')
             append(formatIconFolderLine("Custom", AacStoragePaths.getIconsCustomDir(this@AacPackSettingsActivity)))
             append('\n')
             append(formatIconFolderLine("ARASAAC", AacStoragePaths.getIconsArasaacDir(this@AacPackSettingsActivity)))
-            append("\nKopiraj na primer: soca/voda.png, soca/wc.png, soca/pomoc.png, soca/boli.png")
-            append("\nSoča test PNG:\n")
+            append(t("screen.pack.e5716f815043"))
+            append(t("screen.pack.527c844dd4ec"))
             append(formatSocaStarterFileLine(AacStoragePaths.SOCA_STARTER_WATER_ICON))
             append('\n')
             append(formatSocaStarterFileLine(AacStoragePaths.SOCA_STARTER_WC_ICON))
@@ -5275,7 +5331,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             ?.listFiles { file -> file.isFile && file.extension.equals("png", ignoreCase = true) }
             ?.size
             ?: 0
-        return "$label: $existsText, PNG: $pngCount"
+        return t("screen.pack.2fb73e07a7bd", "p0" to (label), "p1" to (existsText), "p2" to (pngCount))
     }
 
     private fun formatSocaStarterFileLine(fileName: String): String {
@@ -5286,7 +5342,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         } else {
             "MISSING"
         }
-        return "$fileName: $status"
+        return t("screen.pack.07e3a63ea0ed", "p0" to (fileName), "p1" to (status))
     }
 
     private fun loadSelectedProfile(): SelectedProfile? {
@@ -5300,7 +5356,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         return SelectedProfile(
             profileId = profileId,
             displayName = displayName.ifBlank { profileId },
-            selectedAt = selectedAt.ifBlank { "ni podatka" }
+            selectedAt = selectedAt.ifBlank { t("screen.pack.48e3f5b5c135") }
         )
     }
 
@@ -5409,17 +5465,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 val itemWarnings = mutableListOf<String>()
                 val itemId = item.optString("id").trim()
                 if (itemId.isBlank()) {
-                    itemWarnings += "AAC element nima ID"
+                    itemWarnings += t("screen.pack.31b71cc05070")
                 } else {
                     itemIds += itemId
                 }
                 if (!itemHasLabelOrText(item)) {
-                    itemWarnings += "AAC element nima oznake/besedila"
+                    itemWarnings += t("screen.pack.fe6361b202f4")
                 }
                 val profileIds = itemProfileIds(item)
                 if (profileIds.isEmpty()) {
                     orphanItemCount += 1
-                    itemWarnings += "AAC element nima reference na profil"
+                    itemWarnings += t("screen.pack.400ffcb97c20")
                 }
 
                 val iconStatus = itemIconStatus(item)
@@ -5428,7 +5484,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 if (iconStatus.isInvalid) {
                     invalidIconReferenceCount += 1
-                    itemWarnings += "AAC element ima neveljavno ikonsko referenco"
+                    itemWarnings += t("screen.pack.79bba192456e")
                 }
                 if (itemWarnings.isNotEmpty()) {
                     invalidItemCount += 1
@@ -5614,7 +5670,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun lastImportSummary(): String {
         val report = loadImportReports().firstOrNull()?.let(::renderImportReport) ?: return t("screen.zip.48e3f5b5c135")
-        return report.lineSequence().firstOrNull()?.ifBlank { null } ?: "ni podatka"
+        return report.lineSequence().firstOrNull()?.ifBlank { null } ?: t("screen.pack.48e3f5b5c135")
     }
 
     private data class LocalAacOverview(

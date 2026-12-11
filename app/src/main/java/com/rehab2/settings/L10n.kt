@@ -100,8 +100,12 @@ object L10n {
      * UTC manifests are converted to the device zone. Unrecognized original values are not guessed. */
     fun timestamp(original:String,language:String):String {
         val utc=original.endsWith("Z")
-        if(!original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z?")))return original
-        val parser=java.text.SimpleDateFormat(if(utc) "yyyy-MM-dd'T'HH:mm:ss'Z'" else "yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).apply {
+        val pattern=when {
+            original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z?")) -> if(utc) "yyyy-MM-dd'T'HH:mm:ss'Z'" else "yyyy-MM-dd'T'HH:mm:ss"
+            original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")) -> "yyyy-MM-dd HH:mm"
+            else -> return original
+        }
+        val parser=java.text.SimpleDateFormat(pattern,Locale.ROOT).apply {
             isLenient=false;if(utc)timeZone=java.util.TimeZone.getTimeZone("UTC")
         }
         val position=java.text.ParsePosition(0)

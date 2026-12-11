@@ -64,4 +64,6 @@ def localization_ui(active):
  assert speed.get('text')==sl['screen.settings.speed.0'].replace('{value}','0,75')
  restart()
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
+ startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
+ adb('pull','/data/anr',str(startup_traces),check=False)
  checks.append('Protected catalog and native hub SL/UK; translated gender/speed save stable MALE/0.75 across language and process restart; patient UUID unchanged. Synthetic emulator only, network blocked')
