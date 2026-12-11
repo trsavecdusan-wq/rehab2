@@ -13,7 +13,8 @@ def recovery946(active,contacts_path,contacts_before):
   assert 'synthetic-secret-never-export' not in result,result
  checks.append('Signed startup guard records three real isolated Java crashes, enters recovery only at threshold and never exports exception message')
  recovery=data+'/shared_prefs/startup_recovery_946.xml'
- def seed(count,version=11134):
+ version_code=int(re.search(r'versionCode=(\d+)',shell('dumpsys package '+pkg)).group(1))
+ def seed(count,version=version_code):
   adb('shell','am','force-stop',pkg)
   push_text(recovery,'<map><long name="version" value="'+str(version)+'"/><int name="failures" value="'+str(count)+'"/><string name="module">calls</string></map>')
  seed(3)

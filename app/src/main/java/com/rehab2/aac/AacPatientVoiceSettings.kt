@@ -35,10 +35,11 @@ object AacPatientVoiceSettings {
         val gender = grammar.takeIf { it in setOf("MALE", "FEMALE") } ?: saved ?: if (legacy) PatientProfileSettings.load(context).gender else PatientProfileSettings.GENDER_FEMALE
         return gender == PatientProfileSettings.GENDER_MALE
     }
-    fun saveGender(context: Context, gender: String) {
+    @Synchronized fun saveGender(context: Context, gender: String) {
         val id = runCatching { AacPatientImages.store(context).currentPatientId() }.getOrNull() ?: return
-        context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE).edit()
-            .putString("$id.gender", PatientProfileSettings.normalizeGender(gender)).apply()
+        val prefs=context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE)
+        prefs.edit().putString("$id.gender", PatientProfileSettings.normalizeGender(gender))
+            .putLong("$id.revision",prefs.getLong("$id.revision",0).let { if(it==Long.MAX_VALUE) 0 else it+1 }).apply()
     }
     fun voice(context: Context, guide: Boolean): String {
         val id = runCatching { AacPatientImages.store(context).currentPatientId() }.getOrDefault("unavailable")
@@ -48,13 +49,37 @@ object AacPatientVoiceSettings {
             ?: PatientSpeechGrammar.voice(male(context), guide)
     }
     fun saveVoice(context: Context, guide: Boolean, voice: String) {
-        require(voice in voices)
+        check(saveSelection(context, AacPatientImages.store(context).currentPatientId(), guide, voice, speed(context)))
+    }
+    /** One patient preference shared by AAC, guide, local TTS and learning. No service key required. */
+    fun speed(context: Context): Double = speedFor(context,AacPatientImages.store(context).currentPatientId())
+    fun speedFor(context: Context, id: String): Double {
+        val value = context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE)
+            .getString("$id.speed", null)?.toDoubleOrNull()
+        return value?.takeIf { it.isFinite() && it in 0.25..4.0 }
+            ?: AacSpeechApiConfig.read(context).normalizedSpeed()
+    }
+    fun configuration(context: Context, guide: Boolean = false): AacSpeechApiConfig =
+        AacSpeechApiConfig.read(context).copy(voiceId = voice(context, guide), speed = speed(context))
+    /** Capture at request/preview creation; stale profile or preference results cannot start audio. */
+    fun selectionToken(context: Context): String {
+        val id=AacPatientImages.store(context).currentPatientId()
+        val revision=context.getSharedPreferences("patient_voice_roles",Context.MODE_PRIVATE).getLong("$id.revision",0)
+        return listOf(id,male(context),voice(context,false),voice(context,true),speed(context),revision).joinToString(":")
+    }
+    @Synchronized fun saveSelection(context: Context, expectedPatient: String, guide: Boolean, voice: String, speed: Double): Boolean {
+        require(voice in voices && speed.isFinite() && speed in 0.25..4.0)
+        if (AacPatientImages.store(context).currentPatientId() != expectedPatient) return false
         val previous = this.voice(context, guide)
-        val id = AacPatientImages.store(context).currentPatientId()
+        val id = expectedPatient
         val key = "$id.${if (guide) "guide" else "patient"}.${if (male(context)) "male" else "female"}"
-        val edit=context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE).edit().putString(key, voice)
+        val prefs=context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE)
+        val edit=prefs.edit().putString(key, voice)
         if(previous!=voice)edit.putString("$key.previous",previous)
-        edit.apply()
+        edit.putString("$id.speed", speed.toString())
+        edit.putLong("$id.revision",prefs.getLong("$id.revision",0).let { if(it==Long.MAX_VALUE) 0 else it+1 })
+        if (AacPatientImages.store(context).currentPatientId() != expectedPatient) return false
+        return edit.commit()
     }
     /** A voice change must not remove access to already downloaded speech offline. */
     fun previousVoices(context:Context,guide:Boolean):List<String> {

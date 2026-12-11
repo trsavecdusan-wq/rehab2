@@ -1,5 +1,19 @@
 # Razvojno stanje REHAB
 
+## Nadaljevanje po odpravi Auto Blockerja
+
+- **VERIFIED**: SM-X306B in Huawei sta dosegljiva prek ADB; Samsungovi vrednosti `rampart_main_switch_enabled` in `rampart_auto_enabled_switch_enabled` v secure settings sta 0. Uporabnik je odpravil samodejni ponovni vklop; dodatnih varnostnih ali energetskih nastavitev nismo spremenili.
+- **IN_PROGRESS**: lokalni read-only monitor `tools/Watch-RehabAdb.ps1` beleži drugo tablico vsakih 30 sekund, z ločenim 2-urnim in 24-urnim rezultatom. Začetni vzorci so uspešni; to še ni dokaz 2/24-urne stabilnosti. Izpis je zasebno v ignorirani mapi build/adb-stability.
+- **VERIFIED 946**: celoten obnovitveni emulator [48897771190](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48897771190) je uspešen: dejanska podpisana nadgradnja, trije izolirani padci, napačen PIN, nadzorovana izolacija, ohranjeni kontakti/UUID, zdrav zagon in nova različica. Fizično preverjanje celotnega obnovitvenega UI še čaka.
+- **VERIFIED lokalno / IN_PROGRESS 948**: celotni JVM in 52 jezikovnih testov uspejo; zadnja kompilacija in novi fizični/UI testi potekajo. Dodana sta drsljiv predogled in diagnostika dejanskega učnega govora. Druga tablica ostaja na 944 do preverjene podpisane gradnje. F + G je ohranjen, javnega OTA/main ne spreminjamo.
+
+## Govorne nastavitve in dejanska zvočna pot — kandidat 1.2.948 / 11136
+
+- **IMPLEMENTED / IN_PROGRESS**: skupna pacientova izbira glasu/hitrosti, ločen glas vodiča, predogled SL/UK brez samodejnega shranjevanja, stroga ločitev novih in starih posnetkov, enkratna uporaba hitrosti ter prenos faktorja na posodobljeni telefon. Izvirne datoteke in obstoječa zvočna obdelava ostanejo. [Obseg in omejitve](docs/INCIDENT_938_SPEECH_REPAIR.md).
+- **VERIFIED delno lokalno**: kompilacija pred zadnjimi majhnimi spremembami, 52 jezikovnih testov, 26 medijskih JS testov in 30 kontrol faktorja hitrosti. Novi Androidovi preizkusi nastavitev/predpomnilnika so pripravljeni. Slišni govor, dejanski predogled in podpisana gradnja 948 še niso potrjeni.
+- **VERIFIED 946**: podpisana gradnja [48894471175](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48894471175) uspe. Na SM-X306B so v ločeni testni aplikaciji trije dejanski padci pravilno vključili obnovitev šele pri tretjem. Zaslon obnovitve in zavrnitev napačnega PIN-a sta vizualno preverjena na emulatorju; nadaljevanje testa se ponavlja po popravku avtomatizacije, ki je s tipko Nazaj zaprla le tipkovnico.
+- Druga tablica **ostaja na 944**, telefon je nespremenjen. Skupni OTA ostaja 938; nove objave ni. F + G je ohranjen na 13dab43d in čaka dokončanje nujne stabilizacije.
+
 ## Obnovitveni način — kandidat 1.2.946 / 11134
 
 - **IMPLEMENTED / IN_PROGRESS**: po treh dejanskih zaporednih sesutjih pri zagonu minimalni obnovitveni zaslon, varna diagnostika, obstoječi OTA in zaščiteni katalog nastavitev, ponovni poskus ter omejena izolacija dodatnih zagonskih modulov. [Obseg, omejitve in testi](docs/INCIDENT_938_RECOVERY.md). Podpis/OTA/rollback pravila, pacientovi podatki in zvočna obdelava se ne spreminjajo.

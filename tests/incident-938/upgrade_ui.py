@@ -67,7 +67,18 @@ def incident938_upgrade(active,owner,pref,marker):
  restart();assert node(save('repaired-after-reboot'),'com.rehab2:id/txtStatusSpeed') is not None
  assert raw_contacts()==before_contacts and shell(f'cat {root}/active.properties')==active
  checks.append('Reboot preserves contacts/UUID and communicator startup without backend')
- if candidate_version=='1.2.946':
+ if int(candidate_version.split('.')[-1])>=946:
   exec(Path('tests/incident-938/recovery_ui.py').read_text(),globals())
   recovery946(active,pref,before_contacts)
- (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical speech listening','recovery screen','all contact matrix cases','private real-patient database backup']},indent=2))
+ if int(candidate_version.split('.')[-1])>=948:
+  probe='com.rehab2.incidentprobe/com.rehab2.incidentprobe.IncidentInstrumentation'
+  result=adb('shell','am','instrument','-w','-e','speech','test',probe)
+  (out/'speech-948-probe.txt').write_text(result)
+  assert 'INSTRUMENTATION_RESULT: speech=PASS ' in result,result
+  result=adb('shell','am','instrument','-w','-e','speech','inspect',probe)
+  (out/'speech-948-persistence.txt').write_text(result)
+  assert 'PASS persisted' in result,result
+  checks.append('Isolated actual Android preference/coordinator/cache tests: two roles, three rates, SL/UK, no-key save, strict legacy separation, no A-B-A stale selection and process restart persistence; synthetic codec fixture only')
+  exec(Path('tests/incident-938/speech_ui.py').read_text(),globals())
+  speech948_ui(owner)
+ (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical speech listening','all contact matrix cases','private real-patient database backup']},indent=2))

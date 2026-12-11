@@ -129,6 +129,26 @@ function audioFixture(){
  f.c.Audio=class{volume=1;playbackRate=1;error={code:3};async play(){}pause(){}};
  f.run('track={enabled:true};stream={getAudioTracks:()=>[track]};');return f;
 }
+
+test('received speech uses the tablet playback factor once and preserves pitch',async()=>{
+ for(const rate of [0.75,1,1.25]){
+  const f=audioFixture();f.c.pcm=pcmFixture([1,2]);
+  await f.run(`displayAsset('synthetic',pcm,'audio',1,${rate})`);
+  assert.equal(f.run('remoteSound.playbackRate'),rate);
+  assert.equal(f.run('remoteSound.preservesPitch'),true);
+  assert.equal(f.run('track.enabled'),false);
+  f.run('remoteSound.onended()');f.tick(250);assert.equal(f.run('track.enabled'),true);
+ }
+});
+
+test('invalid playback metadata cannot start or hold remote audio',async()=>{
+ for(const rate of [0,-1,4.1,NaN,Infinity,'0.75']){
+  const f=audioFixture();f.c.pcm=pcmFixture([1,2]);f.c.invalidRate=rate;
+  await f.run("displayAsset('synthetic',pcm,'audio',1,invalidRate)");
+  assert.equal(f.run('remoteSound'),null);assert.equal(f.run('track.enabled'),true);
+  assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,0);
+ }
+});
 test('decoder error restores audio and clears the icon without reporting successful completion',async()=>{
  const f=audioFixture();f.c.pcm=pcmFixture([1,2]);await f.run("displayAsset('synthetic',pcm,'audio',1)");
  f.run('remoteSound.onerror()');assert.equal(f.nodes.aac.style.display,'none');assert.equal(f.nodes.remote.muted,true);f.tick(250);

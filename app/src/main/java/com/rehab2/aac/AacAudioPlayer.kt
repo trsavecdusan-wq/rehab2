@@ -29,6 +29,7 @@ class AacAudioPlayer(
         /** After invalidating the old utterance, before any file or TTS can start. */
         fun onSpeechRequested(text:String, language:String, item:AacItem?, guide:Boolean) {}
         fun onAudioFileReady(file:File) {}
+        fun onAudioFileReady(file:File, playbackRate:Float) { onAudioFileReady(file) }
         fun onAudioStopped() {}
         fun onSpeechStarted()
         fun onSpeechCompleted()
@@ -41,7 +42,7 @@ class AacAudioPlayer(
         speechCache,
         OpenAiAacSpeechApiClient(context),
         voiceIdProvider = { AacPatientVoiceSettings.voice(context, guide = false) },
-        speedProvider = { AacSpeechApiConfig.read(context).normalizedSpeed() }
+        speedProvider = { AacPatientVoiceSettings.speed(context) }
     )
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -68,6 +69,16 @@ class AacAudioPlayer(
     private var hasMusicAudioFocus = false
     private var speechListener: SpeechListener? = null
     private var requestStartedAt=0L
+    private var requestSelection = ""
+    private var requestedVoice = "unknown"
+    private var requestedSpeed = 1.0
+    private var requestedLanguage = "sl"
+    private data class PlaybackDetails(val source:String="review", val voice:String="unknown", val encodedSpeed:Double?=null, val rate:Float=1f)
+    private fun currentRequest(serial:Int) = !released && serial==speechRequestSerial && requestSelection==AacPatientVoiceSettings.selectionToken(context)
+    private fun playVerified(file:File?, voice:String=requestedVoice, source:String="cache_verified") =
+        playAudioFileIfAvailable(file, PlaybackDetails(source, voice, requestedSpeed, SpeechPlaybackRate.factor(requestedSpeed,requestedSpeed).toFloat()))
+    private fun playRetained(file:File?) = playAudioFileIfAvailable(file,
+        PlaybackDetails("retained_unknown","unknown",null,SpeechPlaybackRate.factor(requestedSpeed,null).toFloat()))
 
     private fun logTechnical(tag: String, message: String) {
         val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
@@ -99,9 +110,9 @@ class AacAudioPlayer(
             override fun onDone(utteranceId: String?) {
                 val file = utteranceId?.let { synthesisFiles.remove(it) } ?: return
                 mainHandler.post {
-                    if (AacSpeechRequestPolicy.isCurrent(utteranceId, speechRequestSerial, released)) {
+                    if (AacSpeechRequestPolicy.isCurrent(utteranceId, speechRequestSerial, released) && currentRequest(speechRequestSerial)) {
                         temporaryPlayback = file
-                        if (!playAudioFileIfAvailable(file)) { file.delete(); notifySpeechError() }
+                        if (!playAudioFileIfAvailable(file, PlaybackDetails("android_tts",textToSpeech?.voice?.name?:"local",requestedSpeed))) { file.delete(); notifySpeechError() }
                     } else file.delete()
                 }
             }
@@ -140,12 +151,12 @@ class AacAudioPlayer(
 
     fun playOrSpeak(item: AacItem, languageCode: String) {
         traceAudio("playOrSpeak itemId=${item.id} label=${item.labelSl}")
-        val requestSerial = beginSpeechRequest()
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         val resolvedSpeech = resolveTileSpeechText(item, languageCode)
         val fallbackText = if (item.userEdited || item.locked || item.translationManualOverride) resolvedSpeech.text else
             AacPatientVoiceSettings.text(context, resolvedSpeech.text, resolvedSpeech.languageCode)
         val speechLanguageCode = resolvedSpeech.languageCode
+        val requestSerial = beginSpeechRequest(false, speechLanguageCode)
         // An ID-only recording cannot prove which birthday/age it describes. Preserve the file,
         // but calculated age uses an exact-text cache or TTS, never an old age recording.
         val allowLegacyItemRecording=!AacPatientVoiceSettings.usesCalculatedAge(item)
@@ -159,14 +170,14 @@ class AacAudioPlayer(
 
         // Existing speech must work immediately, including offline. Exact reviewed
         // generation wins; personal/legacy item recordings are never overwritten.
-        val speed = AacSpeechApiConfig.read(context).normalizedSpeed()
+        val speed = AacPatientVoiceSettings.speed(context)
         val exact = speechCache.getGeneratedSpeechFile(fallbackText, speechLanguageCode,
             AacPatientVoiceSettings.voice(context, false), speed)
-        if (playAudioFileIfAvailable(exact)) return
-        if (allowLegacyItemRecording && !AacPatientVoiceSettings.male(context) && speechLanguageCode == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
+        if (playVerified(exact)) return
+        if (!hasUsableNetwork() && allowLegacyItemRecording && !AacPatientVoiceSettings.male(context) && speechLanguageCode == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
             val saved = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
                 ?.takeIf { it.isFile } ?: speechCache.getExistingCacheFile(item.id, speechLanguageCode)
-            if (playAudioFileIfAvailable(saved)) {
+            if (playRetained(saved)) {
                 traceAudio("selected path=saved item audio; generation settings unverified itemId=${item.id}")
                 return
             }
@@ -177,18 +188,18 @@ class AacAudioPlayer(
             languageCode = speechLanguageCode,
             requestSerial = requestSerial,
             generatedLog = "AUDIO GENERATED: ${item.id}",
-            timeoutMs = STATUS_SPEECH_GENERATION_TIMEOUT_MS
+            timeoutMs = SPEECH_GENERATION_TIMEOUT_MS
         ) {
             if (allowLegacyItemRecording && !AacPatientVoiceSettings.male(context) && AacLanguageResolver.normalize(speechLanguageCode) == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
                 val directAudioFile = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
-                if (playAudioFileIfAvailable(directAudioFile)) {
+                if (playRetained(directAudioFile)) {
                     traceAudio("selected path=direct audio file=${directAudioFile?.absolutePath}")
                     Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.direct", "id" to item.id), Toast.LENGTH_SHORT).show()
                     return@playGeneratedSpeechOrFallback
                 }
 
                 val cachedAudioFile = speechCache.getExistingCacheFile(item.id, speechLanguageCode)
-                if (playAudioFileIfAvailable(cachedAudioFile)) {
+                if (playRetained(cachedAudioFile)) {
                     traceAudio("selected path=cached audio file=${cachedAudioFile?.absolutePath}")
                     Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.cache", "id" to item.id), Toast.LENGTH_SHORT).show()
                     return@playGeneratedSpeechOrFallback
@@ -215,15 +226,14 @@ class AacAudioPlayer(
         val started=android.os.SystemClock.elapsedRealtime()
         val trimmed=AacPatientVoiceSettings.text(context,text,languageCode).trim()
         if(trimmed.isBlank())return
-        val requestSerial=beginSpeechRequest()
+        val requestSerial=beginSpeechRequest(true,languageCode)
         speechListener?.onSpeechRequested(trimmed, languageCode, null, true)
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode statusLocalFirst=true")
-        val config=AacSpeechApiConfig.read(context)
+        val config=AacPatientVoiceSettings.configuration(context, true)
         val voice=AacPatientVoiceSettings.voice(context,true)
         val cached=speechCache.getGeneratedSpeechFile(trimmed,languageCode,voice,config.normalizedSpeed())
-            ?:speechCache.getLegacyGeneratedSpeechFile(trimmed,languageCode,voice,config.normalizedSpeed())
         traceAudio("STATUS_TIMING cacheLookupMs=${android.os.SystemClock.elapsedRealtime()-started}")
-        if(playAudioFileIfAvailable(cached))return
+        if(playVerified(cached,voice))return
         // Local synthesis does not wait behind network generation, weather or AI.
         if(isTtsReady && !isTtsFailed && configureTtsLanguage(languageCode)) {
             speakAndroidFallback(trimmed,languageCode);return
@@ -252,7 +262,7 @@ class AacAudioPlayer(
             return
         }
 
-        val requestSerial = beginSpeechRequest()
+        val requestSerial = beginSpeechRequest(guide, languageCode)
         speechListener?.onSpeechRequested(trimmed, languageCode, item, guide)
 
         playGeneratedSpeechOrFallback(
@@ -269,9 +279,11 @@ class AacAudioPlayer(
         }
     }
 
-    fun playReviewFile(file: File) {
-        beginSpeechRequest()
-        if (!playAudioFileIfAvailable(file)) notifySpeechError()
+    fun playReviewFile(file: File, previewVoice:String?=null, previewSpeed:Double?=null, language:String="sl") {
+        beginSpeechRequest(false, language)
+        if(previewVoice!=null)requestedVoice=previewVoice
+        if(previewSpeed!=null)requestedSpeed=previewSpeed
+        if (!playAudioFileIfAvailable(file,PlaybackDetails("review",previewVoice?:"unknown",previewSpeed))) notifySpeechError()
     }
 
     fun stopCurrentSpeech() {
@@ -288,7 +300,11 @@ class AacAudioPlayer(
         textToSpeech?.stop()
     }
 
-    private fun beginSpeechRequest(): Int {
+    private fun beginSpeechRequest(guide:Boolean=false, language:String="sl"): Int {
+        requestSelection = AacPatientVoiceSettings.selectionToken(context)
+        requestedVoice = AacPatientVoiceSettings.voice(context,guide)
+        requestedSpeed = AacPatientVoiceSettings.speed(context)
+        requestedLanguage = AacLanguageResolver.normalize(language)
         requestStartedAt=android.os.SystemClock.elapsedRealtime()
         // Invalidate old callbacks before stopping TTS; keep only the newest pending text.
         val serial = nextSpeechRequestSerial()
@@ -314,24 +330,24 @@ class AacAudioPlayer(
         fallbackVoiceIds: List<String> = AacPatientVoiceSettings.previousVoices(context,false),
         fallback: () -> Unit
     ) {
-        val speed = AacSpeechApiConfig.read(context).normalizedSpeed()
+        val speed = AacPatientVoiceSettings.speed(context)
         val cached = speechCache.getGeneratedSpeechFile(text, languageCode, voiceId, speed)
-        if (playAudioFileIfAvailable(cached)) return
+        if (playVerified(cached,voiceId)) return
         val legacy = speechCache.getLegacyGeneratedSpeechFile(text, languageCode, voiceId, speed)
-        if (playAudioFileIfAvailable(legacy)) {
+        if ((!hasUsableNetwork() || !AacSpeechApiConfig.read(context).isOpenAiEnabled()) && playRetained(legacy)) {
             traceAudio("legacy fallback: speed/settings unverified; immediate offline playback")
             return
         }
-        val previousVoiceFile=fallbackVoiceIds.asSequence().mapNotNull { oldVoice ->
-            speechCache.getGeneratedSpeechFile(text,languageCode,oldVoice,speed)
-                ?:speechCache.getLegacyGeneratedSpeechFile(text,languageCode,oldVoice,speed)
+        val previousVoice=fallbackVoiceIds.asSequence().mapNotNull { oldVoice ->
+            speechCache.getGeneratedSpeechFile(text,languageCode,oldVoice,speed)?.let { oldVoice to it }
         }.firstOrNull()
+        val previousVoiceFile=previousVoice?.second
         fun savedFallback():Boolean {
-            if(playAudioFileIfAvailable(previousVoiceFile)) {
+            if(playVerified(previousVoiceFile,previousVoice?.first?:"unknown","previous_voice")) {
                 traceAudio("previous voice fallback: retained offline recording; current voice not yet available")
                 return true
             }
-            return playAudioFileIfAvailable(legacy)
+            return playRetained(legacy)
         }
         if(previousVoiceFile!=null && !hasUsableNetwork() && savedFallback())return
         val hasFallback = previousVoiceFile != null || legacy != null || (isTtsReady && configureTtsLanguage(languageCode))
@@ -340,7 +356,7 @@ class AacAudioPlayer(
         traceAudio("speech generation requested serial=$requestSerial")
         val handled = AtomicBoolean(false)
         mainHandler.postDelayed({
-            if (requestSerial == speechRequestSerial && handled.compareAndSet(false, true)) {
+            if (currentRequest(requestSerial) && handled.compareAndSet(false, true)) {
                 traceAudio("speech generation timeout -> Android TTS fallback")
                 if (!savedFallback()) fallback()
             }
@@ -350,11 +366,12 @@ class AacAudioPlayer(
                 text = text,
                 languageCode = languageCode,
                 voiceId = voiceId,
-                speed = speed
+                speed = speed,
+                allowLegacyFallback = false
             )
 
             mainHandler.post {
-                if (requestSerial != speechRequestSerial) {
+                if (!currentRequest(requestSerial)) {
                     traceAudio("speech generation ignored: stale serial=$requestSerial current=$speechRequestSerial")
                     return@post
                 }
@@ -363,7 +380,7 @@ class AacAudioPlayer(
                     return@post
                 }
 
-                if (playAudioFileIfAvailable(generatedAudioFile)) {
+                if (playVerified(generatedAudioFile,voiceId,"generated_verified")) {
                     if (generatedAudioFile == legacy) traceAudio("legacy fallback: speed/settings unverified")
                     else logTechnical(TAG, generatedLog)
                     traceAudio("selected path=generated audio file=${generatedAudioFile?.absolutePath}")
@@ -410,24 +427,24 @@ class AacAudioPlayer(
         speak(text, languageCode)
     }
 
-    private fun playAudioFileIfAvailable(audioFile: File?): Boolean {
+    private fun playAudioFileIfAvailable(audioFile: File?, details:PlaybackDetails=PlaybackDetails()): Boolean {
         if (audioFile == null || !audioFile.isFile) return false
         val serial = speechRequestSerial
         playbackPreparation.execute {
-            if (released || serial != speechRequestSerial) return@execute
+            if (!currentRequest(serial)) return@execute
             val preparationStarted = android.os.SystemClock.elapsedRealtime()
-            val prepared = runCatching { SpeechPlaybackPreparation.prepare(context, audioFile) { !released && serial == speechRequestSerial } }
+            val prepared = runCatching { SpeechPlaybackPreparation.prepare(context, audioFile) { currentRequest(serial) } }
             mainHandler.post {
-                if (released || serial != speechRequestSerial) return@post
+                if (!currentRequest(serial)) return@post
                 traceAudio("Speech preparation elapsedMs=${android.os.SystemClock.elapsedRealtime()-preparationStarted}; success=${prepared.isSuccess}")
                 if (prepared.isFailure) traceAudio("Speech leveling unavailable; original retained, level unverified")
-                if (!playPreparedAudioFile(prepared.getOrDefault(audioFile))) notifySpeechError()
+                if (!playPreparedAudioFile(prepared.getOrDefault(audioFile),details)) notifySpeechError()
             }
         }
         return true
     }
 
-    private fun playPreparedAudioFile(audioFile: File?): Boolean {
+    private fun playPreparedAudioFile(audioFile: File?, details:PlaybackDetails): Boolean {
         if (audioFile == null || !audioFile.exists() || !audioFile.isFile) {
             traceAudio("audio file unavailable=${audioFile?.absolutePath}")
             return false
@@ -453,15 +470,15 @@ class AacAudioPlayer(
                 true
             }
             player.setOnPreparedListener { prepared ->
-                if (mediaPlayer !== prepared || serial != speechRequestSerial || released) return@setOnPreparedListener
+                if (mediaPlayer !== prepared || !currentRequest(serial)) { if(mediaPlayer===prepared)stopCurrentSpeech(); return@setOnPreparedListener }
                 val decided = AtomicBoolean(false)
                 val allowedToStart: (Boolean) -> Unit = { allowed ->
                     if (decided.compareAndSet(false, true)) {
                         val deliver = Runnable {
-                            if (mediaPlayer === prepared && serial == speechRequestSerial && !released) {
-                                if (allowed) startPreparedSpeech(prepared, audioFile, serial)
+                            if (mediaPlayer === prepared && currentRequest(serial)) {
+                                if (allowed) startPreparedSpeech(prepared, audioFile, serial, details)
                                 else { releaseMediaPlayer(); notifySpeechError() }
-                            }
+                            } else if(mediaPlayer===prepared) stopCurrentSpeech()
                         }
                         if (Looper.myLooper() == Looper.getMainLooper()) deliver.run() else mainHandler.post(deliver)
                     }
@@ -478,15 +495,21 @@ class AacAudioPlayer(
         }
     }
 
-    private fun startPreparedSpeech(prepared: MediaPlayer, audioFile: File, serial: Int) {
+    private fun startPreparedSpeech(prepared: MediaPlayer, audioFile: File, serial: Int, details:PlaybackDetails) {
         try {
                     applySpeechLoudness(prepared)
                     // The call owns communication focus; transient media focus must not duck it.
                     if (speechListener?.handlesCommunicationAudio() != true) requestMusicAudioFocus()
                     RadioDuckingCoordinator.duckForSpeech(context, this)
                     com.rehab2.aac.LiveTestSession.record("speech_will_start")
-                    speechListener?.onAudioFileReady(audioFile)
+                    speechListener?.onAudioFileReady(audioFile, details.rate)
+                    if(details.rate!=1f) prepared.playbackParams=android.media.PlaybackParams().allowDefaults()
+                        .setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_FAIL).setPitch(1f).setSpeed(details.rate)
                     prepared.start()
+                    SpeechPlaybackDiagnostic.record(context,requestedVoice,details.voice,requestedSpeed,details.encodedSpeed,details.rate,requestedLanguage,details.source)
+                    if(details.source=="retained_unknown") Toast.makeText(context,com.rehab2.settings.L10n.uiText(context,"speech.retained"),Toast.LENGTH_LONG).show()
+                    else if(details.source=="previous_voice" || details.source=="android_tts") Toast.makeText(context,
+                        com.rehab2.settings.L10n.uiText(context,"speech.fallback","voice" to details.voice),Toast.LENGTH_LONG).show()
                     traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
                     val playSerial=serial
                     fun observeProgress(attempt:Int) {
@@ -565,14 +588,14 @@ class AacAudioPlayer(
         if (file == null) { notifySpeechError(); return }
         synthesisFiles[utteranceId] = file
         val result = runCatching {
-            val rate = textToSpeech?.setSpeechRate(AacSpeechApiConfig.read(context).normalizedSpeed().toFloat())
+            val rate = textToSpeech?.setSpeechRate(AacPatientVoiceSettings.speed(context).toFloat())
             if (rate != TextToSpeech.SUCCESS) TextToSpeech.ERROR
             else textToSpeech?.synthesizeToFile(text, Bundle(), file, utteranceId)
         }.getOrDefault(TextToSpeech.ERROR)
         if (result != TextToSpeech.SUCCESS) synthesisFiles.remove(utteranceId)?.delete()
         mainHandler.postDelayed({
             if (synthesisFiles.remove(utteranceId) != null) {
-                if (AacSpeechRequestPolicy.isCurrent(utteranceId, speechRequestSerial, released)) {
+                if (AacSpeechRequestPolicy.isCurrent(utteranceId, speechRequestSerial, released) && currentRequest(speechRequestSerial)) {
                     textToSpeech?.stop()
                     notifySpeechError()
                 }
@@ -585,7 +608,7 @@ class AacAudioPlayer(
                 traceAudio("TTS speak OK")
             }
             TextToSpeech.ERROR -> {
-                Log.e(TAG, "TTS speak ERROR: $text")
+                Log.e(TAG, "TTS synthesis failed")
                 traceAudio(com.rehab2.settings.L10n.uiText(context, "audio.error"))
                 notifySpeechError()
                 Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.error"), Toast.LENGTH_SHORT).show()

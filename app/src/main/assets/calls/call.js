@@ -136,9 +136,9 @@ async function pcm16Levels(b,current=()=>true,pause=()=>new Promise(r=>setTimeou
  const ppm=x=>Math.round(x/32768*1000000);
  return {sampleRate:rate,channels,samples:count,ms:Math.round(count/channels/rate*1000),peakPpm:ppm(peak),rmsPpm:ppm(Math.sqrt(energy/count)),dcPpm:ppm(Math.max(...sums.map(n=>Math.abs(n)/(count/channels)))),clippedSamples:clipped};
 }
-async function displayAsset(hash,b,kind,g=remoteGeneration){if(kind==='image'&&(cfg.showSymbols===false||g<=completedRemoteGeneration))return;if(kind==='audio'&&g<=startedRemoteGeneration)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
+async function displayAsset(hash,b,kind,g=remoteGeneration,playbackRate=1){if(!Number.isFinite(playbackRate)||playbackRate<0.25||playbackRate>4)return;if(kind==='image'&&(cfg.showSymbols===false||g<=completedRemoteGeneration))return;if(kind==='audio'&&g<=startedRemoteGeneration)return;const url=URL.createObjectURL(new Blob([b],{type:kind==='audio'?(b[0]===82&&b[1]===73?'audio/wav':'audio/mpeg'):'image/png'}));if(assets.has(hash))URL.revokeObjectURL(assets.get(hash));if(assets.size>=8){const key=assets.keys().next().value;URL.revokeObjectURL(assets.get(key));assets.delete(key);}assets.set(hash,url);
   if(kind==='image'){$('aac').style.display='flex';$('symbol').src=url;}else {
-    startedRemoteGeneration=g;stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;holdRemoteOutput();
+    startedRemoteGeneration=g;stopRemoteSpeech();const token=++remotePlaybackToken,sound=new Audio(url);remoteSound=sound;sound.playbackRate=playbackRate;sound.preservesPitch=true;holdRemoteOutput();
     if(!microphoneGate.hold('remote',token)){stopRemoteSpeech();clearRemoteSymbol();diag('REMOTE_AUDIO_FAILED');return;}
     const restore=failed=>{if(remoteSound===sound){remoteSound=null;completedRemoteGeneration=Math.max(completedRemoteGeneration,g);clearRemoteSymbol();microphoneGate.releaseAfter('remote',token,SPEECH_OUTPUT_TAIL_MS);releaseRemoteOutput(token);
       diag(failed?'REMOTE_AUDIO_FAILED':'REMOTE_AAC_FINISHED',failed?{code:sound.error?.code||0}:{});
@@ -163,16 +163,17 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
     return;
   }
   if(m.type==='begin'){if(!['audio','image'].includes(m.kind)||!Number.isSafeInteger(m.bytes)||m.bytes<1||m.bytes>8*1024*1024||!/^[a-f0-9]{64}$/.test(m.hash))return;
+    if(m.playbackRate!==undefined&&(!Number.isFinite(m.playbackRate)||m.playbackRate<0.25||m.playbackRate>4))return;
     if(m.kind==='audio')awaitingRemoteAudio(m.generation??remoteGeneration);
     const cached=await Promise.race([cacheAsset(m.hash),new Promise(r=>setTimeout(r,500))]);
     const have=cached?.bytes?.byteLength===m.bytes&&await digest(cached.bytes)===m.hash;
     if(stopped||dc!==channel||m.generation<remoteGeneration||!validHeard(m))return;
     incoming=have?null:{...m,parts:[],size:0};dc.send(JSON.stringify({call:cfg.id,type:have?'have':'need',hash:m.hash,request:m.request}));
-    if(have)await displayAsset(m.hash,new Uint8Array(cached.bytes),m.kind,m.generation??remoteGeneration);return;}
+    if(have)await displayAsset(m.hash,new Uint8Array(cached.bytes),m.kind,m.generation??remoteGeneration,m.playbackRate??1);return;}
   if(m.type==='chunk'&&incoming&&(m.request===undefined||m.request===incoming.request)){if(typeof m.data!=='string')return;incoming.size+=m.data.length;if(incoming.size>Math.ceil(incoming.bytes/3)*4+4){incoming=null;return;}incoming.parts.push(m.data);return;}
   if(m.type==='finish'&&incoming&&(m.request===undefined||m.request===incoming.request)){const a=incoming;incoming=null;const b=Uint8Array.from(atob(a.parts.join('')),c=>c.charCodeAt(0));if(b.length!==a.bytes)return;const hash=await digest(b);if(hash!==a.hash||stopped||a.generation<remoteGeneration||!validHeard(a))return;
     // Saving is optional; a slow IndexedDB transaction must not delay speech.
-    cacheAsset(hash,b,a.kind).catch(()=>{});await displayAsset(hash,b,a.kind,a.generation??remoteGeneration);
+    cacheAsset(hash,b,a.kind).catch(()=>{});await displayAsset(hash,b,a.kind,a.generation??remoteGeneration,a.playbackRate??1);
   }
  }catch{incoming=null;}}
  dc.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>25000||stopped||dc!==channel)return;try{
@@ -194,14 +195,14 @@ function sendLabel(text){send({type:'label',text,generation:speechGeneration,hea
 function sendSpeechMeaning(meaning){if(meaning.heardEpoch!==peerHeardEpoch)return;if(speechProtocol!==2){if(meaning.showSymbols!==false)sendLabel(meaning.text);return;}send({...meaning,type:'speechMeaning',generation:speechGeneration}).catch(()=>{});}
 function cancelSpeech(){speechGeneration++;for(const p of acknowledgements.values())p.resolve('cancel');acknowledgements.clear();send({type:'cancel',generation:speechGeneration}).catch(()=>{});}
 let imageFetchGeneration=0;
-async function queueNativeAsset(kind,url,version=peerHeardEpoch){const generation=speechGeneration,imageGeneration=kind==='image'?++imageFetchGeneration:0;
+async function queueNativeAsset(kind,url,version=peerHeardEpoch,playbackRate=1){const generation=speechGeneration,imageGeneration=kind==='image'?++imageFetchGeneration:0;
   try{const r=await fetch(url);const bytes=new Uint8Array(await r.arrayBuffer());if(!bytes.length||bytes.length>8*1024*1024||stopped||generation!==speechGeneration||version!==peerHeardEpoch||(kind==='image'&&imageGeneration!==imageFetchGeneration))return;
-    let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));queueAsset(kind,btoa(text),version);
+    let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));queueAsset(kind,btoa(text),version,playbackRate);
   }catch{status('web.fileFailed');}
 }
-function queueAsset(kind,data,version=peerHeardEpoch){if(cfg.role!=='patient')return;const generation=speechGeneration;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped||generation!==speechGeneration||version!==peerHeardEpoch)return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>8*1024*1024)return;const hash=await digest(bytes),request=++transfer;if(stopped||generation!==speechGeneration||version!==peerHeardEpoch)return;
+function queueAsset(kind,data,version=peerHeardEpoch,playbackRate=1){if(cfg.role!=='patient'||!Number.isFinite(playbackRate)||playbackRate<0.25||playbackRate>4)return;const generation=speechGeneration;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped||generation!==speechGeneration||version!==peerHeardEpoch)return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>8*1024*1024)return;const hash=await digest(bytes),request=++transfer;if(stopped||generation!==speechGeneration||version!==peerHeardEpoch)return;
  const ack=new Promise(resolve=>{acknowledgements.set(request,{hash,resolve});setTimeout(()=>{if(acknowledgements.has(request)){acknowledgements.delete(request);resolve('need');}},3000);});
- if(!await send({type:'begin',kind,bytes:bytes.length,hash,request,generation,heardEpoch:version})){acknowledgements.delete(request);return;}
+ if(!await send({type:'begin',kind,bytes:bytes.length,hash,request,generation,heardEpoch:version,playbackRate})){acknowledgements.delete(request);return;}
  if(await ack==='have'||stopped||generation!==speechGeneration)return;
  for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000),request,generation,heardEpoch:version}))return;
  await send({type:'finish',request,generation,heardEpoch:version});}).catch(()=>{diag('ASSET_SEND_FAILED');});}

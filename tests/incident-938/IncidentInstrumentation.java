@@ -15,8 +15,9 @@ public class IncidentInstrumentation extends Instrumentation {
     private boolean baseline;
     private boolean staged;
     private String recoveryAction="";
+    private String speechAction="";
     private int checks;
-    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); recoveryAction=args==null?"":args.getString("recovery",""); start(); }
+    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); recoveryAction=args==null?"":args.getString("recovery",""); speechAction=args==null?"":args.getString("speech",""); start(); }
     private void check(boolean value,String label) { checks++;if(!value)throw new AssertionError(label); }
     private Object unit(String name)throws Exception{return loader.loadClass("com.rehab2."+name).getField("INSTANCE").get(null);}
     private Object call(Object o,String name,Object...args)throws Exception {
@@ -41,6 +42,7 @@ public class IncidentInstrumentation extends Instrumentation {
             apk=executable.getPath();
         }
         loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        if(!speechAction.isEmpty()) { speech(c,result);finish(-1,result);return; }
         if(!recoveryAction.isEmpty()) {
             final Object recovery=unit("recovery.StartupRecovery");
             if(recoveryAction.equals("crash")) {
@@ -95,4 +97,73 @@ public class IncidentInstrumentation extends Instrumentation {
         check(original.equals(prefs.getString("contacts",null)),"Validation changed existing data");
         result.putString("result","PASS "+checks+" isolated production-code checks; patient storage untouched");finish(-1,result);
     }catch(Throwable e){result.putString("failure",e.getClass().getName()+": "+e.getMessage());finish(1,result);}}
+
+    private byte[] wav() {
+        java.nio.ByteBuffer b=java.nio.ByteBuffer.allocate(44+16000).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put(new byte[]{82,73,70,70}).putInt(36+16000).put(new byte[]{87,65,86,69,102,109,116,32}).putInt(16);
+        b.putShort((short)1).putShort((short)1).putInt(8000).putInt(16000).putShort((short)2).putShort((short)16);
+        b.put(new byte[]{100,97,116,97}).putInt(16000);
+        for(int i=0;i<8000;i++)b.putShort((short)(1500*Math.sin(i*2*Math.PI*220/8000)));
+        return b.array(); // Codec fixture only; not a voice, accent or perceived loudness test.
+    }
+    private void speech(Context c,Bundle result)throws Exception {
+        Object preferences=unit("aac.AacPatientVoiceSettings");
+        Object images=call(unit("aac.AacPatientImages"),"store",c);
+        String owner=(String)call(images,"currentPatientId");
+        if(speechAction.equals("inspect")) {
+            check("echo".equals(call(preferences,"voice",c,false)),"Voice survives process restart");
+            check(Double.valueOf(.75).equals(call(preferences,"speed",c)),"Rate survives process restart");
+            result.putString("speech","PASS persisted patient selection; no credential required");return;
+        }
+        String token=(String)call(preferences,"selectionToken",c);
+        check(Boolean.TRUE.equals(call(preferences,"saveSelection",c,owner,false,"echo",.75)),"Offline preference save");
+        check("echo".equals(call(preferences,"voice",c,false)),"Patient selected voice");
+        check(Double.valueOf(.75).equals(call(preferences,"speed",c)),"Patient selected rate");
+        check(!token.equals(call(preferences,"selectionToken",c)),"Preference invalidates pending result");
+        check(Boolean.TRUE.equals(call(preferences,"saveSelection",c,owner,true,"marin",1.25)),"Separate guide voice");
+        check("echo".equals(call(preferences,"voice",c,false)),"Guide save retains patient voice");
+        check("marin".equals(call(preferences,"voice",c,true)),"Guide selected voice");
+        check(Double.valueOf(1.25).equals(call(preferences,"speed",c)),"Shared patient/guide rate");
+        token=(String)call(preferences,"selectionToken",c);
+        check(Boolean.FALSE.equals(call(preferences,"saveSelection",c,"other-owner",false,"coral",1.0)),"Cross-profile save denied");
+        check(token.equals(call(preferences,"selectionToken",c)),"Denied save retains exact preference");
+        try{call(preferences,"saveSelection",c,owner,false,"echo",Double.NaN);throw new AssertionError("NaN accepted");}catch(IllegalArgumentException expected){checks++;}
+        call(preferences,"saveSelection",c,owner,false,"echo",.75);
+        token=(String)call(preferences,"selectionToken",c);
+        call(preferences,"saveSelection",c,owner,false,"marin",1.0);
+        call(preferences,"saveSelection",c,owner,false,"echo",.75);
+        check(!token.equals(call(preferences,"selectionToken",c)),"A-B-A cannot revive a stale result");
+        Object config=call(preferences,"configuration",c,false);
+        check("echo".equals(call(config,"normalizedVoiceId")),"Common generation voice");
+        check(Double.valueOf(.75).equals(call(config,"normalizedSpeed")),"Common generation rate");
+        check(!new File(c.getFilesDir(),"NovaRehab2/aac/config/speech_api.json").exists(),"Preference save wrote service credential file");
+        Class<?> cacheClass=loader.loadClass("com.rehab2.aac.AacSpeechCache"),api=loader.loadClass("com.rehab2.aac.AacSpeechApiClient"),f0=loader.loadClass("kotlin.jvm.functions.Function0");
+        Object cache=cacheClass.getConstructor(Context.class).newInstance(c);
+        final java.util.List<String> requests=new java.util.ArrayList<>();
+        final boolean[] available={true};
+        Object client=Proxy.newProxyInstance(loader,new Class[]{api},new InvocationHandler(){public Object invoke(Object proxy,Method method,Object[] args){
+            if(method.getName().equals("generateSpeech")){requests.add(args[1]+":"+args[2]+":"+args[3]);return available[0]?wav():null;}return null;
+        }});
+        Object voiceProvider=Proxy.newProxyInstance(loader,new Class[]{f0},new InvocationHandler(){public Object invoke(Object proxy,Method method,Object[] args){return "echo";}});
+        Object speedProvider=Proxy.newProxyInstance(loader,new Class[]{f0},new InvocationHandler(){public Object invoke(Object proxy,Method method,Object[] args){return .75;}});
+        Object coordinator=loader.loadClass("com.rehab2.aac.AacSpeechCoordinator").getConstructor(cacheClass,api,f0,f0).newInstance(cache,client,voiceProvider,speedProvider);
+        java.util.Set<String> paths=new java.util.HashSet<>();
+        for(String lang:new String[]{"sl","uk"})for(String voice:new String[]{"echo","marin"})for(double speed:new double[]{.75,1,1.25}) {
+            File file=(File)call(coordinator,"getOrGenerateSpeechFile","Synthetic cache identity sentence",lang,voice,speed,false);
+            check(file!=null&&file.length()>44,"Validated generated recording");
+            check(paths.add(file.getPath()),"Voice/rate/language cache collision");
+            check(requests.get(requests.size()-1).equals(lang+":"+voice+":"+speed),"Wrong effective request parameters");
+            int before=requests.size();
+            check(file.equals(call(coordinator,"getOrGenerateSpeechFile","Synthetic cache identity sentence",lang,voice,speed,false)),"Cache lookup differs");
+            check(requests.size()==before,"Exact cache unnecessarily regenerated");
+        }
+        available[0]=false;
+        Method legacyPath=cacheClass.getDeclaredMethod("getGeneratedSpeechCacheFile",String.class,String.class,String.class,double.class,boolean.class,boolean.class);legacyPath.setAccessible(true);
+        File legacy=(File)legacyPath.invoke(cache,"Synthetic legacy sentence","sl","echo",.75,false,true);
+        write(legacy,"original unverified fixture");
+        check(call(coordinator,"getOrGenerateSpeechFile","Synthetic legacy sentence","sl","echo",.75,false)==null,"Strict generation mislabeled legacy as verified");
+        check(legacy.equals(call(coordinator,"getOrGenerateSpeechFile","Synthetic legacy sentence","sl","echo",.75,true)),"Explicit legacy fallback lost");
+        check(read(legacy).equals("original unverified fixture"),"Legacy source overwritten");
+        result.putString("speech","PASS "+checks+" isolated preference/cache/request checks; generated fixture is NOT audible speech evidence");
+    }
 }

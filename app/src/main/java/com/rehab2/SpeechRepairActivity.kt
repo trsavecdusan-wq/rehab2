@@ -33,7 +33,7 @@ class SpeechRepairActivity:com.rehab2.settings.LocalizedActivity(){
                 val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
                 val first=AacPatientVoiceSettings.voice(this,guide.isChecked)
                 val second=comparisonVoice.selectedItem.toString()
-                val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
+                val speed=AacPatientVoiceSettings.speed(this)
                 val patient=AacPatientImages.store(this).currentPatientId()
                 AlertDialog.Builder(this).setMessage(t("screen.review.f0d382d308c2", "p0" to (first).toString(), "p1" to (second).toString(), "p2" to (lang).toString(), "p3" to com.rehab2.settings.L10n.number(speed,com.rehab2.settings.L10n.ui(this)), "p4" to (utterance).toString()))
                     .setNegativeButton(t("screen.review.0d434e303c42"),null).setPositiveButton(t("screen.review.5b18a1a5284c")){_,_->
@@ -77,7 +77,7 @@ class SpeechRepairActivity:com.rehab2.settings.LocalizedActivity(){
         button(t("screen.review.61b427097d5a")) {
             if(!busy && phrase.text.isNotBlank()){
                 val lang=language.selectedItem.toString();val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
-                val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
+                val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacPatientVoiceSettings.speed(this)
                 AlertDialog.Builder(this).setMessage(t("screen.review.092f43d6af27", "p0" to (lang).toString(), "p1" to (voice).toString(), "p2" to com.rehab2.settings.L10n.number(speed,com.rehab2.settings.L10n.ui(this)), "p3" to (utterance).toString()))
                     .setPositiveButton(t("screen.review.5b18a1a5284c")){_,_->busy=true;status.text=t("screen.review.a04c7ee71eac")
                         worker.execute { val result=SpeechRepairDraft.prepare(applicationContext,utterance,lang,voice,speed)
@@ -102,7 +102,7 @@ class SpeechRepairActivity:com.rehab2.settings.LocalizedActivity(){
         }
         button(t("screen.review.b0122f270db8")) {
             val lang=language.selectedItem.toString();val utterance=AacPatientVoiceSettings.text(this,phrase.text.toString(),lang)
-            val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacSpeechApiConfig.read(this).normalizedSpeed()
+            val voice=AacPatientVoiceSettings.voice(this,guide.isChecked);val speed=AacPatientVoiceSettings.speed(this)
             if(!busy)AlertDialog.Builder(this).setMessage(t("screen.review.6b15be56cb94", "p0" to (lang).toString(), "p1" to (utterance).toString()))
                 .setPositiveButton(t("screen.review.9c5bfed4f575")){_,_->busy=true;worker.execute {
                     val result=AacSpeechCache(applicationContext).restorePrevious(utterance,lang,voice,speed)

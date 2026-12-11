@@ -12,7 +12,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class OpenAiAacSpeechApiClient(context: Context) : AacSpeechApiClient {
+class OpenAiAacSpeechApiClient(context: Context, private val previewConfig: AacSpeechApiConfig? = null) : AacSpeechApiClient {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val httpClient = OkHttpClient.Builder()
@@ -27,8 +27,7 @@ class OpenAiAacSpeechApiClient(context: Context) : AacSpeechApiClient {
         voiceId: String,
         speed: Double
     ): ByteArray? {
-        val config = AacSpeechApiConfig.read(appContext)
-        Log.d(TAG, AacSpeechApiConfig.readDiagnostics(appContext))
+        val config = previewConfig ?: AacSpeechApiConfig.read(appContext)
         if (!config.isOpenAiEnabled()) {
             return null
         }
@@ -56,10 +55,7 @@ class OpenAiAacSpeechApiClient(context: Context) : AacSpeechApiClient {
 
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val errorPreview = response.body?.string()
-                        ?.take(MAX_ERROR_BODY_CHARS)
-                        .orEmpty()
-                    Log.e(TAG, "OpenAI speech failed: HTTP ${response.code} body=$errorPreview")
+                    Log.e(TAG, "OpenAI speech failed: HTTP ${response.code}")
                     showFailureToast()
                     return null
                 }
@@ -110,6 +106,5 @@ class OpenAiAacSpeechApiClient(context: Context) : AacSpeechApiClient {
     private companion object {
         const val TAG = "OpenAiAacSpeech"
         const val MIN_AUDIO_BYTES = 1024
-        const val MAX_ERROR_BODY_CHARS = 200
     }
 }

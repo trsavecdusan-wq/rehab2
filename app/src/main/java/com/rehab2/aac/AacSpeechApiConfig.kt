@@ -54,7 +54,7 @@ data class AacSpeechApiConfig(
                 append("exists=").append(configFile.exists() && configFile.isFile)
                 append(", enabled=").append(config.enabled)
                 append(", provider=").append(config.provider.ifBlank { "(blank)" })
-                append(", baseUrl=").append(config.baseUrl.ifBlank { "(blank)" })
+                append(", baseUrlConfigured=").append(config.baseUrl.isNotBlank())
                 append(", model=").append(config.normalizedModel())
                 append(", voiceId=").append(config.normalizedVoiceId())
                 append(", apiKeyPresent=").append(config.apiKey.isNotBlank())
@@ -107,7 +107,10 @@ data class AacSpeechApiConfig(
                     put("responseFormat", responseFormat.trim().lowercase().ifBlank { DEFAULT_RESPONSE_FORMAT })
                     put("speed", speed.coerceIn(0.25, 4.0))
                 }
-                configFile.writeText(json.toString(2), Charsets.UTF_8)
+                val atomic=android.util.AtomicFile(configFile)
+                val output=atomic.startWrite()
+                try { output.write(json.toString(2).toByteArray(Charsets.UTF_8)); atomic.finishWrite(output) }
+                catch(error:Exception){atomic.failWrite(output);throw error}
                 configFile.exists() && configFile.length() > 0L
             } catch (_: Exception) {
                 false
@@ -116,12 +119,12 @@ data class AacSpeechApiConfig(
 
         fun read(context: Context): AacSpeechApiConfig {
             val configFile = getConfigFile(context)
-            if (!configFile.exists() || !configFile.isFile || configFile.length() <= 0L) {
+            if (!configFile.exists() && !File(configFile.path+".bak").exists()) {
                 return AacSpeechApiConfig()
             }
 
             return try {
-                val json = JSONObject(configFile.readText(Charsets.UTF_8))
+                val json = JSONObject(android.util.AtomicFile(configFile).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
                 AacSpeechApiConfig(
                     enabled = json.optBoolean("enabled", false),
                     provider = json.optString("provider", PROVIDER_OPENAI),

@@ -15,6 +15,8 @@ javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -
 java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" ContactsTest
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/incident-938/StartupFailureTest.java
 java -cp "build/package-fg-jvm:$cp" StartupFailureTest
+javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/incident-938/SpeechPlaybackRateTest.java
+java -cp "build/package-fg-jvm:$cp" SpeechPlaybackRateTest
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/GamesTest.java
 java -cp "build/package-fg-jvm:$cp" GamesTest
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/TargetGamesTest.java

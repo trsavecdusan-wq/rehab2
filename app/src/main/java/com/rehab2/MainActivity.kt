@@ -934,7 +934,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 callMedia?.symbol(text,item?.let{com.rehab2.aac.AacPatientImages.resolve(this@MainActivity,it)},language,item,guide)
             }
             override fun onAudioStopped() { callMedia?.finishSpeech(); callMedia?.cancelSpeech() }
-            override fun onAudioFileReady(file:java.io.File) { callMedia?.audio(file) }
+            override fun onAudioFileReady(file:java.io.File, playbackRate:Float) { callMedia?.audio(file, playbackRate) }
             override fun onSpeechStarted() {
                 recordLastAudioEvent("AAC callback onSpeechStarted lock=$shouldLockMainAacInputOnSpeechStart")
                 if (shouldLockMainAacInputOnSpeechStart) {

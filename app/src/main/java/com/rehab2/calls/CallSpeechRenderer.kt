@@ -20,17 +20,18 @@ class CallSpeechRenderer(private val context:Context, private val folder:File, p
     private var sourceInput:java.io.InputStream?=null
     private val retainedSource=java.util.concurrent.atomic.AtomicReference<File?>()
     fun cancel(){delivery.cancel();ui.removeCallbacksAndMessages(null);runCatching{sourceInput?.close()};sourceInput=null;retainedSource.getAndSet(null)?.delete();speechWorker.queue.clear()}
-    fun render(selection:CallSpeechSelection,guide:Boolean,target:String,original:File,send:(File,CallSpeechSelection.Choice)->Unit){
+    fun render(selection:CallSpeechSelection,guide:Boolean,target:String,original:File,originalRate:Float=1f,send:(File,CallSpeechSelection.Choice,Float)->Unit){
         cancel()
         if(closed||!ownerCurrent())return
         val token=delivery.begin()
-        val current={ !closed&&delivery.current(token)&&ownerCurrent() }
+        val settings=AacPatientVoiceSettings.selectionToken(context)
+        val current={ !closed&&delivery.current(token)&&ownerCurrent()&&settings==AacPatientVoiceSettings.selectionToken(context) }
         val choice=selection.choose(target)
         val fallback=CallSpeechSelection.Choice(selection.original,selection.sourceLanguage,target!=selection.sourceLanguage)
-        fun finish(file:File?,actual:CallSpeechSelection.Choice){
+        fun finish(file:File?,actual:CallSpeechSelection.Choice,rate:Float=originalRate){
             if(current()&&file!=null&&file.isFile&&file.length() in 45..8L*1024*1024&&delivery.claim(token)){
                 val old=retainedSource.getAndSet(null);if(old!=file)old?.delete()
-                send(file,actual)
+                send(file,actual,rate)
             }
         }
         if(choice.language==selection.sourceLanguage){finish(original,choice);return}
@@ -39,7 +40,7 @@ class CallSpeechRenderer(private val context:Context, private val folder:File, p
         sourceInput=input
         val retained=java.util.concurrent.atomic.AtomicReference<File?>()
         val voice=AacPatientVoiceSettings.voice(context,guide)
-        val speed=AacSpeechApiConfig.read(context).normalizedSpeed()
+        val speed=AacPatientVoiceSettings.speed(context)
         // This is a bounded wait for an already-known translation, never for a guessed meaning.
         ui.postDelayed({finish(retained.get(),fallback)},12000)
         copyWorker.execute {
@@ -59,12 +60,12 @@ class CallSpeechRenderer(private val context:Context, private val folder:File, p
                 speechWorker.execute render@{
                     if(!current())return@render
                     val prepared=runCatching {
-                        val file=coordinator.getOrGenerateSpeechFile(choice.text,choice.language,voice,speed)?:return@runCatching null
+                        val file=coordinator.getOrGenerateSpeechFile(choice.text,choice.language,voice,speed,allowLegacyFallback=false)?:return@runCatching null
                         check(current())
                         // Same single preparation as local speech; no new gain/speed adjustment.
                         SpeechPlaybackPreparation.prepare(context,file,current)
                     }.getOrNull()
-                    ui.post { finish(prepared?:saved,if(prepared==null)fallback else choice) }
+                    ui.post { finish(prepared?:saved,if(prepared==null)fallback else choice,if(prepared==null)originalRate else 1f) }
                 }
             }
         }
