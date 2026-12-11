@@ -8,6 +8,24 @@ import './cleanup.test.mjs';
 import './gmail.test.mjs';
 import './mail-ledger.test.mjs';
 const token='a'.repeat(64), other='b'.repeat(64), hash=x=>createHash('sha256').update(x).digest('hex');
+test('public pages use a single requested language and never loosen API authentication',async()=>{
+ const server=createBackend({deviceHashes:[],apiKey:''});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base=`http://127.0.0.1:${server.address().port}`;
+ try{
+  for(const path of ['/','/privacy','/terms','/call'])for(const language of ['sl','uk']){
+   const r=await fetch(base+path+'?lang='+language,{headers:{'accept-language':language==='sl'?'uk':'sl'}});
+   assert.equal(r.status,200);assert.equal(r.headers.get('content-language'),language);
+   assert.equal(r.headers.get('referrer-policy'),'no-referrer');assert.equal(r.headers.get('vary'),'Accept-Language');
+   const html=await r.text();assert.match(html,new RegExp('<html lang="'+language+'">'));assert.doesNotMatch(html,/undefined|MISSING_TRANSLATION/);
+   const body=html.replace(/<nav[\s\S]*?<\/nav>/g,'').replace(/<script>[\s\S]*?<\/script>/g,'');
+   if(language==='sl')assert.doesNotMatch(body,/[А-Яа-яІіЇїЄєҐґ]/);
+   else {assert.match(body,/[А-Яа-яІіЇїЄєҐґ]/);assert.doesNotMatch(body,/Skrbnik|Zasebnost|POVEŽI|Povabilo/);}
+  }
+  const implicit=await fetch(base+'/call',{headers:{'accept-language':'uk-UA,sl;q=0.8'}});assert.equal(implicit.headers.get('content-language'),'uk');
+  for(const path of ['/v1/health?lang=uk','/v1/delivery/report?lang=sl','/privacy/../v1/sessions?lang=uk'])assert.equal((await fetch(base+path)).status,401);
+  assert.equal((await fetch(base+'/call?lang=uk',{method:'POST'})).status,401);
+ }finally{await new Promise(r=>server.close(r));}
+});
 test('public OAuth pages expose only static information; APIs remain authenticated',async()=>{
  const server=createBackend({deviceHashes:[],apiKey:''});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base=`http://127.0.0.1:${server.address().port}`;

@@ -1,8 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {text,mailSubject,supportedLanguages} from './localization.mjs';
+import {text,mailSubject,supportedLanguages,pageLanguage} from './localization.mjs';
 import {gmailRaw} from './gmail.mjs';
 import {createDelivery} from './delivery.mjs';
+test('public language selection handles preferences and regions without trusting arbitrary HTML',()=>{
+ assert.equal(pageLanguage('uk','sl'),'uk');assert.equal(pageLanguage('UK-UA','sl'),'uk');
+ assert.equal(pageLanguage('de','uk-UA;q=0.8,sl;q=0.4'),'uk');
+ assert.equal(pageLanguage(null,'uk;q=0,sl;q=0.1'),'sl');
+ assert.equal(pageLanguage(null,'sl;q=0.2,uk;q=0.9'),'uk');
+ assert.equal(pageLanguage('<script>','uk;q=NaN,sl;q=2'),'sl');
+ assert.equal(pageLanguage(null,'fr'),'sl');
+});
 test('one catalog renders SL/UK subjects; unsupported language never silently falls back',()=>{
  assert.deepEqual(supportedLanguages,['sl','uk']);
  assert.equal(mailSubject('test','sl'),'REHAB — preizkus');assert.equal(mailSubject('test','uk'),'REHAB — перевірка');

@@ -7,11 +7,23 @@ import java.util.regex.Pattern;
 /** First-person agreement only. Guide questions address the patient, not the guide's voice. */
 public final class PatientSpeechGrammar {
     private PatientSpeechGrammar() {}
-    public static String resolve(String text, String language, boolean male) {
-        if (!male || text == null) return text;
-        String[][] pairs;
-        if ("sl".equals(language)) {
-            pairs = new String[][] {
+    private static final class Rule {
+        final Pattern pattern;
+        final String replacement;
+        Rule(String from, String to) {
+            pattern = Pattern.compile("(?iu)(?<![\\p{L}])" + Pattern.quote(from) + "(?![\\p{L}])");
+            replacement = to;
+        }
+    }
+    private static Rule[] compile(String[][] pairs) {
+        Rule[] rules = new Rule[pairs.length];
+        for (int i=0;i<pairs.length;i++) rules[i] = new Rule(pairs[i][0], pairs[i][1]);
+        return rules;
+    }
+    // Lazy immutable language tables: ICU Unicode-boundary compilation is expensive
+    // on Android. Matchers stay local to each invocation and cannot leak across users.
+    private static final class Slovenian {
+        static final Rule[] RULES = compile(new String[][] {
                 {"rada bi počivala", "rad bi počival"}, {"rada bi povedala", "rad bi povedal"},
                 {"rada bi poslušala", "rad bi poslušal"}, {"rada bi gledala", "rad bi gledal"},
                 {"rada bi govorila", "rad bi govoril"}, {"rada bi poslala", "rad bi poslal"},
@@ -33,27 +45,35 @@ public final class PatientSpeechGrammar {
                 {"bi rada jedla", "bi rad jedel"}, {"kaj bi delala", "kaj bi delal"},
                 {"bi rada", "bi rad"}, {"si lačna", "si lačen"},
                 {"si žejna", "si žejen"}, {"si utrujena", "si utrujen"}, {"si zaspana", "si zaspan"}
-            };
-        } else if ("uk".equals(language) || "ua".equals(language)) {
-            pairs = new String[][] {
+            });
+    }
+    private static final class Ukrainian {
+        static final Rule[] RULES = compile(new String[][] {
                 {"я хотіла б", "я хотів би"}, {"я втомилася", "я втомився"},
                 {"я втомлена", "я втомлений"}, {"я голодна", "я голодний"},
                 {"я перенесла", "я переніс"}, {"я народилася", "я народився"},
                 {"я сама", "я сам"}, {"я не закінчила", "я не закінчив"},
                 {"я не голодна", "я не голодний"}, {"я помітила", "я помітив"},
                 {"ти хотіла б", "ти хотів би"}
-            };
-        } else return text;
+            });
+    }
+    public static String resolve(String text, String language, boolean male) {
+        if (!male || text == null) return text;
+        final Rule[] rules;
+        if ("sl".equals(language)) rules = Slovenian.RULES;
+        else if ("uk".equals(language) || "ua".equals(language)) rules = Ukrainian.RULES;
+        else return text;
         String result = text;
-        for (String[] pair : pairs) {
-            Matcher matcher = Pattern.compile("(?iu)(?<![\\p{L}])" + Pattern.quote(pair[0]) + "(?![\\p{L}])").matcher(result);
+        for (Rule rule : rules) {
+            Matcher matcher = rule.pattern.matcher(result);
+            if (!matcher.find()) continue;
             StringBuffer out = new StringBuffer();
-            while (matcher.find()) {
-                String original = matcher.group(), replacement = pair[1];
+            do {
+                String original = matcher.group(), replacement = rule.replacement;
                 if (original.equals(original.toUpperCase(Locale.ROOT))) replacement = replacement.toUpperCase(Locale.ROOT);
                 else if (Character.isUpperCase(original.charAt(0))) replacement = Character.toUpperCase(replacement.charAt(0)) + replacement.substring(1);
                 matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
-            }
+            } while (matcher.find());
             matcher.appendTail(out);
             result = out.toString();
         }

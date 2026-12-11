@@ -121,7 +121,11 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun invite(contact:CallContactStore.Contact){
         Thread{val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"invite",org.json.JSONObject().put("contact",com.rehab2.calls.CallNetwork.key(this,contact)))}
             runOnUiThread{if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
-                if(result.isSuccess){val url="https://novarehab-backend.onrender.com/call#"+result.getOrThrow().getString("invite")
+                if(result.isSuccess){val response=result.getOrThrow()
+                    // The old live server accepts /call only. Add the preference only after
+                    // the server creating this invitation advertises localized pages.
+                    val url=runCatching{com.rehab2.calls.CallInvitationLink.create(response,invitationLanguage(contact))}.getOrNull()
+                    if(url==null){Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show();return@runOnUiThread}
                     shareInvitation(contact,com.rehab2.settings.L10n.text("call.inviteBody",invitationLanguage(contact),"name" to contact.name,"url" to url))
                 }else Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show()
             }

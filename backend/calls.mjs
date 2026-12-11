@@ -132,7 +132,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
       const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+INVITATION_TTL_SECONDS*1000;c.inviteApproved=true;
-      await save(owner,r);return {invite:code,expiresIn:INVITATION_TTL_SECONDS};
+      await save(owner,r);return {invite:code,expiresIn:INVITATION_TTL_SECONDS,localizedPages:1};
     }
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');

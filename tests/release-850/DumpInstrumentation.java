@@ -448,6 +448,16 @@ public class DumpInstrumentation extends Instrumentation {
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
+        Object invitation=loader.loadClass("com.rehab2.calls.CallInvitationLink").getField("INSTANCE").get(null);
+        String code=new String(new char[64]).replace('\0','a')+"."+new String(new char[48]).replace('\0','b');
+        org.json.JSONObject issued=new org.json.JSONObject().put("invite",code);
+        check(((String)invoke(invitation,"create",issued,"uk")).equals("https://novarehab-backend.onrender.com/call#"+code),"Old backend invitation incompatible");
+        issued.put("localizedPages",1);
+        for(String lang:new String[]{"sl","uk"}) {
+            android.net.Uri link=android.net.Uri.parse((String)invoke(invitation,"create",issued,lang));
+            check(link.getPath().equals("/call")&&link.getFragment().equals(code)&&link.getQueryParameter("lang").equals(lang),"Localized invitation lost private token or language");
+        }
+        check(!((String)invoke(invitation,"create",issued,"de")).contains("?"),"Unsupported invitation language advertised");
         testLocalizedEditor(loader,l10n);
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);

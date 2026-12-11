@@ -7,7 +7,7 @@ public class PatientSpeechGrammarTest {
         checks++;
         if (!Objects.equals(actual, expected)) throw new AssertionError(actual + " != " + expected);
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         equal(PatientSpeechGrammar.resolve("Rada bi šla na sprehod.", "sl", true), "Rad bi šel na sprehod.");
         equal(PatientSpeechGrammar.resolve("Prosim, rada bi kavo.", "sl", true), "Prosim, rad bi kavo.");
         equal(PatientSpeechGrammar.resolve("Rada bi videla Dušana.", "sl", true), "Rad bi videl Dušana.");
@@ -41,6 +41,21 @@ public class PatientSpeechGrammarTest {
         equal(PatientSpeechGrammar.resolve("Kaj bi delala?", "sl", true), "Kaj bi delal?");
         equal(PatientSpeechGrammar.resolve("Що ти хотіла б їсти?", "uk", true), "Що ти хотів би їсти?");
         equal(PatientSpeechGrammar.resolve("Я не закінчила.", "uk", true), "Я не закінчив.");
+        equal(PatientSpeechGrammar.resolve("Žrada bi čsama bomщ", "sl", true), "Žrada bi čsama bomщ");
+        equal(PatientSpeechGrammar.resolve("(Rada bi šla!) RADA BI ŠLA.", "sl", true), "(Rad bi šel!) RAD BI ŠEL.");
+        equal(PatientSpeechGrammar.resolve("Я САМА; я сама.", "ua", true), "Я САМ; я сам.");
+        // Shared compiled rules must not share mutable Matcher state or a patient's sex.
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            java.util.List<java.util.concurrent.Future<Boolean>> tasks=new java.util.ArrayList<>();
+            for(int i=0;i<800;i++) {final int n=i;tasks.add(pool.submit(()->{
+                boolean male=n%2==0;String language=n%3==0?"uk":"sl";
+                String original=language.equals("sl")?"Sama bom. Rada bi šla.":"Я сама. Я втомилася.";
+                String expected=male?(language.equals("sl")?"Sam bom. Rad bi šel.":"Я сам. Я втомився."):original;
+                return PatientSpeechGrammar.resolve(original,language,male).equals(expected);
+            }));}
+            for(java.util.concurrent.Future<Boolean> result:tasks)equal(result.get(),true);
+        } finally {pool.shutdown();}
         System.out.println(checks + " patient grammar and role checks passed");
     }
 }

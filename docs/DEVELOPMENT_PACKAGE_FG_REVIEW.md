@@ -2,6 +2,14 @@
 
 Status: **IN_PROGRESS**, ne produkcijska predaja. Osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, veja `codex/development-package-f-g`, kontrolna veja `codex/checkpoint-package-e-20261211`.
 
+## Povabila in dokazana počasnost zagona
+
+Skupni katalog ima 3578 ključev. Javne strani uporabljajo eksplicitni podprti jezik ali uteženi jezik brskalnika; vsi naslovi in odstavki so enojezični. Zasebni žeton ostaja v fragmentu in se prenese tudi ob menjavi jezika. CSP za skript je izračunan za posamezni jezik. API avtorizacija se ne spreminja. Stari strežnik ohrani stari URL; parameter jezika aplikacija doda šele ob `localizedPages=1` v odgovoru ustvarjenega povabila. Objavljena različica povezave za APK ni spremenjena. Backend ni uveden.
+
+Emulator `48718467805` je opravil novo instrumentacijo vsebinskih jezikov, poznejši restart pa ponovno ni pravočasno izrisal dostopnostne hierarhije. Pet skladov ob 05:19:40/43/46/49/54 UTC potrjuje `PatientSpeechGrammar.resolve:49`, ki za vsak napis/govor ponovno sestavi več deset ICU vzorcev z Unicode mejami. Zajemi zajemajo `onCreate` in `onResume`, ne poljubnega poznega mirovanja. Popravek ohrani iste vzorce, njihov vrstni red in zamenjave, pripravi pa jih samo enkrat za jezik. Matcher ni deljen; 836 testov preveri tudi istočasne profile/jezike. To je programski popravek dokazanega ozkega grla, uspešnost UI ponovitve in fizična odzivnost še čakata.
+
+Preverjeno lokalno: 166 backend testov (zunanje storitve simulirane), 24 kontrol slovarja, 836 kontrol slovnice, kompilaciji Kotlin in Java. Zaščiteno osebno mrežo test ne spreminja; originalne govorjene izjave, glasnost in predvajalniki niso urejani.
+
 ## Nadaljevanje LANG-GLOBAL-001 – 3491 ključev
 
 Naslednja dopolnitev dosega 3546 ključev: potrditve in izpis servisnega urejanja domače strani ter ločena obvestila o posodobitvi in osebnem paketu. Rezultat napake hrani centralno sporočilo in pot poročila posebej; jezik izpisa ne odloča več o ustvarjanju diagnostične datoteke. Stara logika izbire ikon, pisanja varnostnih kopij in OTA je ohranjena. Obstoječa tehnična datoteka navaja dejansko različico gradnje in ne zapisuje poljubnega besedila izjem. 24 kontrol slovarja, Kotlin in Java kompilacija uspejo. Novi instrumentacijski test izrisuje samo sintetične rezultate v obeh jezikih; nikoli ne kliče popravila razporeda. Izvedba še čaka.
