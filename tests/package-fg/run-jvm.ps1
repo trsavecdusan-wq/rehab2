@@ -30,6 +30,10 @@ if($LASTEXITCODE -ne 0){throw 'Garden tests failed'}
 if($LASTEXITCODE -ne 0){throw 'Coffee compilation failed'}
 & java -cp "$out;$cp" CoffeeGameTest
 if($LASTEXITCODE -ne 0){throw 'Coffee tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'MemoriesGameTest.java')
+if($LASTEXITCODE -ne 0){throw 'Memories compilation failed'}
+& java -cp "$out;$cp" MemoriesGameTest
+if($LASTEXITCODE -ne 0){throw 'Memories tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'MusicTest.java')
 if($LASTEXITCODE -ne 0){throw 'Music test compilation failed'}
 & java -cp "$out;$cp" MusicTest

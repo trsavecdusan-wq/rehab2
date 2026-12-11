@@ -33,6 +33,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var sorting:SortingGame?=null
     private var garden:GardenGame?=null
     private var coffee:CoffeeGame?=null
+    private var memories:MemoriesGame?=null
     private var puzzle:PhotoPuzzle?=null
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
@@ -105,7 +106,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
-    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
+    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;memories=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
@@ -118,33 +119,39 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("blocks.title")){choose("blocks")}
             button(t("bubbles.title")){choose("bubbles")}
             button(t("butterfly.title")){choose("butterfly")}
-            button(t("puzzle.title")){choosePhotos(0)}
+            button(t("puzzle.title")){choosePhotos("puzzle",0)}
             button(t("sorting.title")){choose("sorting")}
             button(t("garden.title")){choose("garden")}
             button(t("coffee.title")){choose("coffee")}
+            button(t("memories.title")){choosePhotos("memories",0)}
             button(t("notNow")){finish()}
         }
     }
-    private fun choosePhotos(offset:Int){page(t("puzzle.title"));message.text=t("loading")
+    private fun readPhoto(kind:String,id:String,expected:String?=null):PuzzlePhoto.Source = when(kind){
+        "puzzle"->PuzzlePhoto.read(this,repo,owner,id,expected)
+        "memories"->PuzzlePhoto.readMemories(this,repo,owner,id,expected)
+        else->error("UNKNOWN_PHOTO_ACTIVITY")
+    }
+    private fun choosePhotos(kind:String,offset:Int){require(kind in listOf("puzzle","memories"));page(t("$kind.title"));message.text=t("loading")
         work({
-            val allowed=SettingsStore(this,repo.db).read(owner).values.getBoolean("puzzlePhotosEnabled")
+            val allowed=SettingsStore(this,repo.db).read(owner).values.getBoolean("${kind}PhotosEnabled")
             val ids=if(allowed)repo.photos(owner).map{it.id}else emptyList()
-            Triple(allowed,ids.size,ids.drop(offset).take(4).mapIndexedNotNull{index,id->runCatching{(offset+index+1) to PuzzlePhoto.read(this,repo,owner,id)}.getOrNull()})
+            Triple(allowed,ids.size,ids.drop(offset).take(4).mapIndexedNotNull{index,id->runCatching{(offset+index+1) to readPhoto(kind,id)}.getOrNull()})
         }){(allowed,count,photos)->
-            message.text=t(if(!allowed)"puzzle.permission" else if(count==0)"puzzle.empty" else if(photos.isEmpty())"puzzle.missing" else "puzzle.selectPhoto")
+            message.text=t(if(!allowed)"$kind.permission" else if(count==0)"$kind.empty" else if(photos.isEmpty())"$kind.missing" else "$kind.selectPhoto")
             photos.forEach{(index,photo)->
-                root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.photo","count" to number(index))
-                    isFocusable=true;setOnClickListener{if(!busy&&current()){puzzlePhoto=photo;choose("puzzle")}}
+                root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.photo","count" to number(index))
+                    isFocusable=true;setOnClickListener{if(!busy&&current()){puzzlePhoto=photo;choose(kind)}}
                 },LinearLayout.LayoutParams(-1,dp(140)))
-                button(t("puzzle.photo","count" to number(index))){puzzlePhoto=photo;choose("puzzle")}
+                button(t("$kind.photo","count" to number(index))){puzzlePhoto=photo;choose(kind)}
             }
-            if(offset>0)button(t("puzzle.previousPhotos")){choosePhotos((offset-4).coerceAtLeast(0))}
-            if(offset+4<count)button(t("puzzle.nextPhotos")){choosePhotos(offset+4)}
+            if(offset>0)button(t("$kind.previousPhotos")){choosePhotos(kind,(offset-4).coerceAtLeast(0))}
+            if(offset+4<count)button(t("$kind.nextPhotos")){choosePhotos(kind,offset+4)}
             button(t("home")){loadHome()}
         }
     }
     private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
-        val levels=when(kind){"memory"->(2..6).toList();"coffee"->(1..3).toList();else->(1..6).toList()}
+        val levels=when(kind){"memory"->(2..6).toList();"coffee","memories"->(1..3).toList();else->(1..6).toList()}
         val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
         val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
@@ -159,19 +166,19 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
         if(kind=="garden"){val suggested=GameRecord.gardenProposal(history,owner,L10n.ui(this),default)
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
-        if(kind=="puzzle")puzzlePhoto?.let{photo->
-            root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(160)))
-            val suggested=GameRecord.puzzleProposal(history,owner,L10n.ui(this),default,photo.id,photo.fingerprint)
+        if(kind in listOf("puzzle","memories"))puzzlePhoto?.let{photo->
+            root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.reference")},LinearLayout.LayoutParams(-1,dp(160)))
+            val suggested=if(kind=="puzzle")GameRecord.puzzleProposal(history,owner,L10n.ui(this),default,photo.id,photo.fingerprint)else default
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
         }
         button(t("start")){start(kind,levels[select.selectedItemPosition])}
         button(t("notNow")){loadHome()}
     }
     private fun start(kind:String,level:Int){
-        if(kind=="puzzle"){
+        if(kind in listOf("puzzle","memories")){
             val photo=puzzlePhoto?:return
-            work({runCatching{PuzzlePhoto.read(this,repo,owner,photo.id,photo.fingerprint)}.getOrNull()}){fresh->
-                if(fresh==null)message.text=t("puzzle.missing") else {puzzlePhoto=fresh;startReady(kind,level)}
+            work({runCatching{readPhoto(kind,photo.id,photo.fingerprint)}.getOrNull()}){fresh->
+                if(fresh==null)message.text=t("$kind.missing") else {puzzlePhoto=fresh;startReady(kind,level)}
             }
         }else startReady(kind,level)
     }
@@ -185,6 +192,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         sorting=if(kind=="sorting")SortingGame(level,java.security.SecureRandom().nextLong())else null
         garden=if(kind=="garden")GardenGame(level)else null
         coffee=if(kind=="coffee")CoffeeGame(level)else null
+        memories=if(kind=="memories")puzzlePhoto!!.let{MemoriesGame(level,it.id,it.fingerprint)}else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
@@ -202,6 +210,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         sorting=if(kind=="sorting")SortingGame.restore(value.getJSONObject("game"))else null
         garden=if(kind=="garden")GardenGame.restore(value.getJSONObject("game"))else null
         coffee=if(kind=="coffee")CoffeeGame.restore(value.getJSONObject("game"))else null
+        memories=if(kind=="memories")MemoriesGame.restore(value.getJSONObject("game"))else null
         puzzle=if(kind=="puzzle")PhotoPuzzle.restore(value.getJSONObject("game"))else null;puzzlePhoto=null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
@@ -315,6 +324,19 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(g.step>0)button(t("coffee.back")){if(active()&&!helpShowing&&g.back()){persist("ACTIVE");render()}}.isEnabled=!helpShowing
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
+        memories?.let{g->
+            val photo=puzzlePhoto?:return
+            message.text=t(if(helpShowing)"memories.help" else "memories.question.${g.step}")
+            root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("memories.reference")},LinearLayout.LayoutParams(-1,dp(260)))
+            for(option in 0 until g.options(g.step))button(t("memories.answer.${g.step}.$option")){
+                if(active()&&!helpShowing&&g.choose(option)){persist("ACTIVE");render()}
+            }.apply{isEnabled=!helpShowing&&!g.awaitingNext
+                if(g.answer(g.step)==option)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe3edf4.toInt());setStroke(dp(3),0xff315b76.toInt())}}
+            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){
+                if(helpShowing)helpShowing=false else g.next()
+                persist("ACTIVE");if(g.complete)complete()else render()
+            }}
+        }
         puzzle?.let{g->
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
@@ -336,7 +358,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null||coffee!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null||coffee!=null||memories!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
         beginUsage()
@@ -352,17 +374,17 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun pausedPage(){page(t("pause"));message.text=t("pausedHelp")
         button(t("resume")){
-            val game=puzzle
-            if(game==null)resumeReady()else work({runCatching{PuzzlePhoto.read(this,repo,owner,game.photo,game.fingerprint)}.getOrNull()}){photo->
-                if(photo==null)message.text=t("puzzle.missing")else {puzzlePhoto=photo;resumeReady()}
+            val kind=record.getString("exercise");val id=puzzle?.photo?:memories?.photo;val hash=puzzle?.fingerprint?:memories?.fingerprint
+            if(id==null)resumeReady()else work({runCatching{readPhoto(kind,id,hash)}.getOrNull()}){photo->
+                if(photo==null)message.text=t("$kind.missing")else {puzzlePhoto=photo;resumeReady()}
             }
         }
         button(t("stop")){stop();loadHome()}
     }
-    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true||coffee?.complete==true)complete() else render()}}
+    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true||coffee?.complete==true||memories?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
-        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:coffee?.snapshot()?:puzzle!!.snapshot())
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:coffee?.snapshot()?:memories?.snapshot()?:puzzle!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
@@ -376,6 +398,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         garden?.let{g->root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))
             root.addView(TextView(this).apply{text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
         coffee?.let{g->message.text=t("coffee.resultMeaning");coffeePlan(g)}
+        memories?.let{message.text=t("memories.resultMeaning")}
         puzzle?.let{g->root.addView(TextView(this).apply{text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
             puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
         }

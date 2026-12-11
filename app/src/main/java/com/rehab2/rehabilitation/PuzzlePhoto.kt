@@ -10,7 +10,13 @@ import android.content.Context
 object PuzzlePhoto {
     data class Source(val id:String,val fingerprint:String,val image:Bitmap)
     fun read(context:Context,repo:LearningRepository,owner:String,id:String,expected:String?=null):Source {
-        check(SettingsStore(context,repo.db).read(owner).values.getBoolean("puzzlePhotosEnabled")){"PHOTO_PERMISSION_REQUIRED"}
+        return readAllowed(context,repo,owner,id,expected,"puzzlePhotosEnabled")
+    }
+    fun readMemories(context:Context,repo:LearningRepository,owner:String,id:String,expected:String?=null):Source {
+        return readAllowed(context,repo,owner,id,expected,"memoriesPhotosEnabled")
+    }
+    private fun readAllowed(context:Context,repo:LearningRepository,owner:String,id:String,expected:String?,permission:String):Source {
+        check(SettingsStore(context,repo.db).read(owner).values.getBoolean(permission)){"PHOTO_PERMISSION_REQUIRED"}
         java.util.UUID.fromString(id)
         val record=repo.photos(owner).firstOrNull{it.id==id}?:error("PHOTO_NOT_AVAILABLE")
         val file=repo.file(owner,record.value.getString("file"))?:error("PHOTO_NOT_AVAILABLE")

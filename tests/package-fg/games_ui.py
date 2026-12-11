@@ -188,6 +188,46 @@ def games_ui(active):
   t=save('coffee-completed-'+language);assert node(t,pack['games.complete']) is not None and node(t,pack['games.coffee.resultMeaning']) is not None
   tap(seek(pack['games.exit']),pack['games.exit']);assert node(save('coffee-return-main-'+language),'com.rehab2:id/mainAacGridContainer') is not None
  checks.append('SL/UK cafe plan: own illustrated choices, explicit Next, process restart retains unconfirmed choice, review does not auto-confirm, revising drink retains place/company, help cannot confirm, explicit completion and main return')
+ open_games(sl);tap(seek(sl['games.memories.title']),sl['games.memories.title'])
+ assert node(save('memories-default-permission-off'),sl['games.memories.permission']) is not None
+ restart();t=save('memories-permission-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+ tap(seek('▦ '+sl['ui.category.games']),'▦ '+sl['ui.category.games']);tap(seek(sl['setting.games.memoriesPhotosEnabled.title']),sl['setting.games.memoriesPhotosEnabled.title'])
+ t=save('memories-permission-off');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='false';click_node(control)
+ tap(save('memories-permission-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('memories-permission-save'),sl['ui.confirm'])
+ restart()
+ for language,pack in [('sl',sl),('uk',uk)]:
+  if language=='uk':
+   tap(save('memories-language-switch'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('memories-language-ua'),'UA')
+  open_games(pack);tap(seek(pack['games.memories.title']),pack['games.memories.title'])
+  tap(seek(pack['games.memories.photo'].replace('{count}','1')),pack['games.memories.photo'].replace('{count}','1'));t=save('memories-choice-'+language)
+  if language=='sl':
+   click_node(next(n for n in t.iter('node') if n.get('class')=='android.widget.Spinner'))
+   tap(save('memories-levels'),pack['games.level'].replace('{count}','3'))
+  tap(seek(pack['games.start']),pack['games.start']);t=save('memories-start-'+language)
+  assert node(t,pack['games.memories.question.0']) is not None and node(t,pack['games.memories.reference']) is not None
+  tap(seek(pack['games.memories.answer.0.2']),pack['games.memories.answer.0.2']);t=save('memories-skipped-'+language)
+  assert node(t,pack['games.memories.question.0']) is not None and node(t,pack['games.complete']) is None
+  tap(seek(pack['games.exit']),pack['games.exit']);restart();tap(open_games(pack),pack['games.resumeSaved']);tap(save('memories-paused-'+language),pack['games.resume'])
+  t=save('memories-restored-'+language);assert node(t,pack['games.memories.question.0']) is not None
+  assert node(t,pack['games.memories.answer.0.2']).get('enabled')=='false'
+  tap(seek(pack['games.help']),pack['games.help']);tap(seek(pack['games.next']),pack['games.next'])
+  assert node(save('memories-help-dismissed-'+language),pack['games.memories.question.0']) is not None
+  tap(seek(pack['games.next']),pack['games.next'])
+  if language=='sl':
+   assert node(save('memories-question-1'),pack['games.memories.question.1']) is not None
+   tap(seek(pack['games.memories.answer.1.2']),pack['games.memories.answer.1.2']);tap(seek(pack['games.next']),pack['games.next'])
+   tap(seek(pack['games.memories.answer.2.0']),pack['games.memories.answer.2.0']);tap(seek(pack['games.next']),pack['games.next'])
+   t=save('memories-completed-sl');assert node(t,pack['games.complete']) is not None and node(t,pack['games.memories.resultMeaning']) is not None
+  else:
+   # Last explicitly chosen level is retained for this patient, independent of UI language.
+   assert node(save('memories-question-1-uk'),pack['games.memories.question.1']) is not None
+   shell('input keyevent KEYCODE_BACK');assert node(save('memories-android-back-uk'),'com.rehab2:id/mainAacGridContainer') is not None
+   tap(open_games(pack),pack['games.resumeSaved']);tap(save('memories-stop-uk'),pack['games.stop'])
+  tap(seek(pack['games.exit']),pack['games.exit']);assert node(save('memories-main-'+language),'com.rehab2:id/mainAacGridContainer') is not None
+ assert shell(f'sha256sum {directory}/ci-puzzle.jpg').split()[0]==before_photo
+ checks.append('SL/UK memories: separate protected photo permission, curated photo, three voluntary prompts, skip is valid, explicit Next, process restart retains pending skip, help does not advance, completion vs voluntary stop, Android Back, original hash unchanged; no accuracy or inferred emotion')
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
  checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

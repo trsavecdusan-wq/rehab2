@@ -123,3 +123,9 @@ V IGRE izberite MOJ VRT, velikost (ena do šest gredic) in ZAČNI. Izberite gred
 ### Gremo na kavo
 
 V IGRE izberite Gremo na kavo in eno od treh stopenj: dve, tri ali štiri možnosti na zaslonu. Izberite kraj, Naprej, družbo, Naprej in pijačo. Izbiro lahko spremenite z gumbom Nazaj k prejšnji izbiri. Na končnem pregledu pritisnite Potrdim svoj načrt. To je slikovni načrt, ki ničesar ne naroči ali pošlje. Pomoč ne izbira namesto pacienta. Premor in vrnitev v komunikator omogočata kasnejše nadaljevanje; Končaj igro pomeni prostovoljni konec. Poročila štejejo izbire in spremembe, ne pravilnosti ali spomina. Nastavitev števila možnosti je v skupnem katalogu in jo je mogoče povrniti.
+
+## Moji spomini — testna 942
+
+Skrbnik naj v zaščitenem centralnem katalogu, kategorija IGRE, posebej dovoli osebne fotografije za MOJE SPOMINE. Uporabijo se samo fotografije, že odobrene v učnih nastavitvah; dovoljenje za sestavljanko ne zadostuje.
+
+V IGRE izberite MOJI SPOMINI, fotografijo in od enega do treh pozivov. ZAČNI ne sproži govora. Izberite odziv ali PRESKOČI, nato NAPREJ. POMOČ samo pojasni; KOMUNIKATOR oziroma Androidov Nazaj ohranita napredek do izrecnega nadaljevanja. PRENEHAJ zaključi dejavnost brez ocene neuspeha. Odzivi se ne ocenjujejo kot pravilni/napačni. Izvoz vsebuje samo število odzivov in preskokov, brez fotografije in osebnih odgovorov.

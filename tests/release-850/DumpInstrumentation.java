@@ -313,6 +313,18 @@ public class DumpInstrumentation extends Instrumentation {
         org.json.JSONObject coffeeStop=new org.json.JSONObject(coffeeValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
         check((Boolean)invoke(repo,"writeGameResult",a,coffeeId,coffeeStop)&&!(Boolean)invoke(repo,"writeGameResult",a,coffeeId,coffeeValue),"Coffee terminal writer");
         check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Coffee plan polluted other owner/learning results");
+        String memoriesId=java.util.UUID.randomUUID().toString();
+        Object memories=loader.loadClass("com.rehab2.rehabilitation.MemoriesGame").getConstructor(int.class,String.class,String.class).newInstance(2,java.util.UUID.randomUUID().toString(),"1111111111111111111111111111111111111111111111111111111111111111");
+        invoke(memories,"choose",2);invoke(memories,"next");invoke(memories,"choose",0);
+        org.json.JSONObject memoriesValue=new org.json.JSONObject(event.toString()).put("session",memoriesId).put("exercise","memories").put("game",invoke(memories,"snapshot"));
+        check((Boolean)invoke(repo,"writeGameResult",a,memoriesId,memoriesValue),"Memories save");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        rows=(java.util.List<?>)invoke(repo,"gameResults",a);check(rows.size()==5,"Memories offline count");
+        boolean foundMemories=false;for(Object row:rows){org.json.JSONObject v=(org.json.JSONObject)invoke(row,"getValue");if(v.optString("exercise").equals("memories")){foundMemories=true;org.json.JSONObject state=v.getJSONObject("game");check(state.getInt("step")==1&&state.getJSONArray("answers").getInt(0)==2&&state.getJSONArray("answers").getInt(1)==0,"Memories skip or pending answer lost");}}
+        check(foundMemories,"Memories missing");
+        org.json.JSONObject memoriesStop=new org.json.JSONObject(memoriesValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
+        check((Boolean)invoke(repo,"writeGameResult",a,memoriesId,memoriesStop)&&!(Boolean)invoke(repo,"writeGameResult",a,memoriesId,memoriesValue),"Memories terminal writer");
+        check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Memories polluted other patient/learning results");
         testPuzzlePhotos(loader,repo,a,b);
         testGameReports(loader,invoke(repo,"getDb"));
         invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
@@ -339,9 +351,19 @@ public class DumpInstrumentation extends Instrumentation {
         allow.put("games.puzzlePhotosEnabled","false");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
         rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Revoked photo permission ignored");
         allow.put("games.puzzlePhotosEnabled","true");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        rejected=false;try{invoke(photos,"readMemories",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Puzzle permission silently grants memories access");
+        allow.clear();allow.put("games.memoriesPhotosEnabled","true");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        Object memoryPhoto=invoke(photos,"readMemories",getContext(),repo,a,id,fingerprint);check(invoke(memoryPhoto,"getFingerprint").equals(fingerprint),"Memories changed permitted copy");((android.graphics.Bitmap)invoke(memoryPhoto,"getImage")).recycle();
+        invoke(store,"save",b,invoke(invoke(store,"read",b),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        rejected=false;try{invoke(photos,"readMemories",getContext(),repo,b,id,null);}catch(Exception e){rejected=true;}check(rejected,"Memories cross-patient photo accepted");
+        allow.put("games.memoriesPhotosEnabled","false");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        rejected=false;try{invoke(photos,"readMemories",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Memories revoked permission ignored");
+        allow.put("games.memoriesPhotosEnabled","true");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
         File work=(File)invoke(repo,"file",a,id+".jpg");try(FileOutputStream out=new FileOutputStream(work,true)){out.write(0);}
         rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Changed work copy used in old puzzle");
+        rejected=false;try{invoke(photos,"readMemories",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Memories accepted changed work copy");
         invoke(repo,"removePhoto",a,id);rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Removed photo still offered");
+        rejected=false;try{invoke(photos,"readMemories",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Memories removed photo still offered");
         check(java.util.Arrays.equals(before,digest(source)),"Personal gallery original modified");
     }
     private String testSettingsReview()throws Exception {
@@ -534,6 +556,9 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(db,"put",owner,"result",coffeeId,0L,new org.json.JSONObject(value.toString()).put("session",coffeeId).put("exercise","coffee").put("game",invoke(coffee,"snapshot")));
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
+        Object memories=loader.loadClass("com.rehab2.rehabilitation.MemoriesGame").getConstructor(int.class,String.class,String.class).newInstance(3,photoId,"1111111111111111111111111111111111111111111111111111111111111111");
+        invoke(memories,"choose",0);invoke(memories,"next");invoke(memories,"choose",3);invoke(memories,"next");String memoriesId=java.util.UUID.randomUUID().toString();
+        invoke(db,"put",owner,"result",memoriesId,0L,new org.json.JSONObject(value.toString()).put("session",memoriesId).put("exercise","memories").put("level",3).put("game",invoke(memories,"snapshot")));
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");
         invoke(settings,"save",owner,invoke(initial,"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
         long permission=((Number)invoke(invoke(usage,"permission",owner),"getRevision")).longValue();String run=java.util.UUID.randomUUID().toString();
