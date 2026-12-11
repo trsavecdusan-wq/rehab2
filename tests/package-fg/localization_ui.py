@@ -12,6 +12,7 @@ def localization_ui(active):
  for language in ['sl','uk','bilingual','private']:
   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-events-{language}.pdf',str(out/f'fg-events-{language}.pdf'))
   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-rehabilitation-{language}.pdf',str(out/f'fg-rehabilitation-{language}.pdf'))
+  adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-therapy-{language}.pdf',str(out/f'fg-therapy-{language}.pdf'))
  checks.append('Installed catalog: encrypted atomic settings/audit, idempotency, rollback, profile isolation, cross-language CSV, SL/UK/bilingual A4 PDF, original Unicode notes; synthetic inspector UID only')
  restart();t=save('fg-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -169,6 +170,7 @@ def localization_ui(active):
  checks.append('Protected health timeline: missing date rejected in place, two same-type sources retained, date-only clock absent, archive explicit/reversible in filter, original prose export opt-in, local actor audit; synthetic emulator only')
  restart()
  rehabilitation_ui(active)
+ therapy_courses_ui(active)
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
  adb('pull','/data/anr',str(startup_traces),check=False)
@@ -203,4 +205,36 @@ def rehabilitation_ui(active):
  restart();open_courses();assert 'FG_SYNTHETIC_REHAB' in ET.tostring(save('fg-rehab-reopened'),encoding='unicode')
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  checks.append('Protected rehabilitation source editor: missing date rejected, explicit calendar start/open pause, no invented end, report originals off, audited source and process restart; patient UUID preserved')
+ restart()
+
+def therapy_courses_ui(active):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ t=save('fg-therapy-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
+ tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+ for index in range(2):
+  tap(seek(sl['therapy.add']),sl['therapy.add']);tap(save('fg-therapy-empty-'+str(index)),'android:id/button1')
+  assert node(save('fg-therapy-invalid-'+str(index)),sl['therapy.invalid']) is not None
+  if index:
+   tap(seek(sl['therapy.type.other']),sl['therapy.type.other']);tap(save('fg-therapy-type'),sl['therapy.type.physical'])
+  tap(seek(sl['therapy.start']),sl['therapy.start']);tap(save('fg-therapy-date-'+str(index)),'android:id/button1')
+  tap(seek(sl['therapy.provider']),sl['therapy.provider']);enter('FG_SYNTHETIC_CLINICIAN_'+str(index));hide_keyboard()
+  tap(save('fg-therapy-source-'+str(index)),'android:id/button1')
+  t=save('fg-therapy-saved-'+str(index));assert 'FG_SYNTHETIC_CLINICIAN_'+str(index) in ET.tostring(t,encoding='unicode')
+  # Existing timer now has an audited source. No second concurrent visit is synthesized.
+  tap(seek(sl['screen.therapy.9a6dc6717c2c']),sl['screen.therapy.9a6dc6717c2c'])
+  t=save('fg-therapy-started-'+str(index));assert node(t,sl['screen.therapy.0dd26f880865']) is not None
+  tap(t,sl['screen.therapy.0dd26f880865']);tap(save('fg-therapy-stop-'+str(index)),'android:id/button1')
+  t=save('fg-therapy-stopped-'+str(index));assert node(t,sl['screen.therapy.9a6dc6717c2c']) is not None
+  tap(seek(sl['ui.report']),sl['ui.report']);t=save('fg-therapy-report-'+str(index))
+  assert node(t,sl['patient.includeEventOriginals']).get('checked')=='false'
+  tap(t,'android:id/button2')
+  tap(seek(sl['screen.therapy.04614f1af043']),sl['screen.therapy.04614f1af043'])
+  if index==0:tap(seek(sl['screen.therapy.50a459bc1dd0']),sl['screen.therapy.50a459bc1dd0'])
+ t=save('fg-therapy-parallel');assert all('FG_SYNTHETIC_CLINICIAN_'+str(i) in ET.tostring(t,encoding='unicode') for i in range(2))
+ assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
+ checks.append('Protected therapy UI: required source date, parallel courses with distinct types/providers, actual start/stop visits, originals off in export, existing patient UUID; synthetic emulator only')
  restart()

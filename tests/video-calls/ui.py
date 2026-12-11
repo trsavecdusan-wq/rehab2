@@ -49,16 +49,18 @@ def clinical_ui(active):
  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
  tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
  tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
- tap(seek('ZAČNI TERAPEVTSKO OBDOBJE'),'ZAČNI TERAPEVTSKO OBDOBJE')
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ tap(seek(sl['therapy.add']),sl['therapy.add'])
+ tap(seek(sl['therapy.start']),sl['therapy.start']);tap(save('clinical-start-date'),'android:id/button1')
  tap(save('clinical-plan'),'android:id/button1')
- t=save('clinical-period-list');label=next(n.get('text') for n in t.iter('node') if ' • aktivno • ' in n.get('text','').lower())
- tap(t,label);tap(seek('ZAČNI OBISK'),'ZAČNI OBISK')
+ tap(seek('ZAČNI OBISK'),'ZAČNI OBISK')
  assert node(save('clinical-session-running'),'KONČAJ OBISK') is not None
  assert node(save('clinical-no-double-start'),'ZAČNI OBISK') is None
  tap(seek('KONČAJ OBISK'),'KONČAJ OBISK')
- enter('CI_ONLY_PRIVATE_NOTE');tap(save('clinical-note'),'android:id/button1')
- tap(seek('ZAKLJUČI OBDOBJE'),'ZAKLJUČI OBDOBJE')
- tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
+ t=save('clinical-note-entry');tap(t,sl['patient.eventField.notes']);enter('CI_ONLY_PRIVATE_NOTE');hide_keyboard();tap(save('clinical-note'),'android:id/button1')
+ tap(seek(sl['therapy.edit']),sl['therapy.edit']);tap(seek(sl['therapy.end']),sl['therapy.end'])
+ tap(save('clinical-end-date'),'android:id/button1');tap(save('clinical-complete-source'),'android:id/button1')
+ tap(seek(sl['ui.report']),sl['ui.report'])
  t=save('clinical-report-review');assert 'CI_ONLY_PRIVATE_NOTE' not in ET.tostring(t,encoding='unicode')
  assert node(t,'PREGLEJ PDF') is not None and node(t,'IZVOZI CSV') is not None
  tap(t,'PREGLEJ PDF');tap(save('clinical-pdf-preview'),'SHRANI PDF');t=save('clinical-saf-pdf')
@@ -68,11 +70,13 @@ def clinical_ui(active):
  adb('pull',pdf,str(out/'synthetic-clinical-report.pdf'))
  assert (out/'synthetic-clinical-report.pdf').read_bytes().startswith(b'%PDF-')
  tap(save('clinical-preview-return'),'NAZAJ')
- tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
+ tap(seek(sl['ui.report']),sl['ui.report'])
  tap(save('clinical-csv-review'),'IZVOZI CSV');tap(save('clinical-saf-csv'),'android:id/button1');time.sleep(2)
- csv=shell('cat /sdcard/Download/REHAB-*-report.csv')
- assert '#REHAB_CLINICAL' in csv and 'record_number' in csv and 'CI_ONLY_PRIVATE_NOTE' not in csv
- assert re.search(r'"[0-9]+";"[0-9]+";"[1-9][0-9]*";"complete"',csv),csv
+ csv=shell('cat /sdcard/Download/REHAB-therapy-course.csv')
+ assert '#REHAB_THERAPY_COURSE' in csv and 'record_number' in csv and 'CI_ONLY_PRIVATE_NOTE' not in csv
+ import csv as csv_reader,io
+ rows=list(csv_reader.reader(io.StringIO(csv),delimiter=';'));row=dict(zip(rows[1],rows[3]))
+ assert row['completed_visits']=='1' and int(row['known_actual_ms'])>0 and row['unknown_durations']=='0' and row['end_date'],row
  tap(seek('VSA OBDOBJA'),'VSA OBDOBJA');tap(seek('PACIENT'),'PACIENT')
  tap(seek('ARHIVIRAJ PACIENTA'),'ARHIVIRAJ PACIENTA')
  assert node(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA') is not None
@@ -107,7 +111,7 @@ def clinical_ui(active):
    assert time.monotonic()<deadline,('Restore did not complete',expected)
    time.sleep(1)
  tap(seek('OBDOBJA IN OBISKI'),'OBDOBJA IN OBISKI')
- assert any(' • zaključeno • ' in n.get('text','').lower() for n in save('clinical-history-retained').iter('node'))
+ assert any(sl['therapy.type.other'].upper() in n.get('text','').upper() for n in save('clinical-history-retained').iter('node'))
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  checks.append('Protected clinical UI: plan, measured session, private note, complete period, reviewed PDF/CSV SAF exports, encrypted SAF backup, wrong password rejected, valid restore, archive/reactivate with retained history and unchanged communicator UUID')
  restart()

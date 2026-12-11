@@ -280,3 +280,12 @@ Popravek ohrani Activityjev okenski žeton in dodatno osveži locale DatePickerj
 
 Android 888 je potrdil transakcijske teste zdravstvenih dogodkov. Vsi štirje novi enostranski PDF-ji so prestali besedilni in vizualni pregled (SL, UK, dvojezično, izključeni izvirniki). Ni manjkajočih ciriličnih znakov, prekrivanj ali odrezanih vrstic. Gradnja 890 [48767644908](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48767644908) je po ponovitvi debug pridobivanja odvisnosti uspešna; podpisani artefakt je uspel v prvem poskusu. Fizičnih podatkov nismo spreminjali. Paket ni zaključen.
 
+# Terapevtske obravnave — 1.2.894 / 11082
+
+TherapyCourseStore razširi obstoječa period/session zapisa z izrecnim module=therapy_course; starih časovnih žigov ne prevaja v nove datume in ne ustvari druge evidence pacientov. Začetek/konec obiska ter sprememba izvornih podatkov imajo šifriran atomaren audit. Več obravnav je lahko aktivnih, vendar ostane naenkrat en merjeni obisk pacienta. Oznaka terapevta je izvirno besedilo, ne dokaz identitete. Lokalni PIN ostaja edina dovoljena vloga; overjeni ločeni strokovni računi in oddaljeni dostop ostajajo odprti.
+
+Novi zaščiteni obrazec zajema vrsto, koledarski začetek, prihodnji načrt, dejanski zaključek, prekinitve, cilje in izvirne opombe. Referenčni datum loči zgodovinsko koledarsko trajanje od dejansko izmerjenih zaključnih obiskov. Nepotrjene ure niso ničla ali čas prižgane tablice. PDF/CSV imata centralna jezika in izbiro izvirnikov; PDF lahko vključuje oba jezika in posamezne obiske. Skupni L10n oblikuje čas z izrecno izbranim pasom dokumenta.
+
+Lokalno uspejo kompilacija, 45 kontrol slovarjev, vsi JVM testi in 41 novih kontrol obravnav, koledarskih mej, obiskov, neznanega trajanja, izvirnikov, stabilnih CSV vrednosti in časovnih pasov. Java instrumentacija pripravi dejanske Androidove transakcije, dva pacienta, ponovni zagon, konflikt, rollback, obnovo in štiri PDF-je; nova izvedba še čaka. Dejanski UI test zajema dve obravnavi različnih vrst in začetek/konec obiska. Polni predhodni klinični test ohranja ročni PDF/CSV, napačno geslo, šifrirano obnovo in arhiviranje.
+
+Emulator 892 [48770544381](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48770544381) in gradnja [48770544109](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48770544109) uspešno potrdita prejšnji koledarski popravek ter zdravstveni in rehabilitacijski obrazec. Štirje novi PDF-ji rehabilitacije so vizualno pregledani. Fizičnih namestitev in uvedbe backend ni; celotni F/G ostaja IN_PROGRESS.

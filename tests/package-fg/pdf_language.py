@@ -82,3 +82,18 @@ for language in ['sl','uk','bilingual','private']:
     assert '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED rehabilitation {language}: {len(reader.pages)} A4 pages, historical 5/2/3 days, optional original')
+for language in ['sl','uk','bilingual','private']:
+    reader=PdfReader(directory/f'fg-therapy-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    expected=['sl','uk'] if language=='bilingual' else ['uk' if language=='private' else language]
+    for code in expected:
+        for key in ['therapy.courses','patient.referenceDate','therapy.type.speech','therapy.completedVisits','therapy.unknownDurations','therapy.knownActual']:
+            assert packs[code][key] in text,(language,key)
+    if len(expected)==1:
+        other='uk' if expected[0]=='sl' else 'sl'
+        assert packs[other]['therapy.courses'] not in text,(language,'mixed therapy document')
+    for original in ['THERAPY_GOALS ČŠŽ Її Ґґ {value}','THERAPY_NOTES','SYNTHETIC_CLINICIAN','VISIT_ORIGINAL']:
+        assert (original in text)==(language!='private'),(language,'therapy original exposure or loss')
+    assert '2020' in text and '2027' in text and 'UTC' in text and '\ufffd' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    print(f'VERIFIED therapy {language}: {len(reader.pages)} A4 pages, historical visits, future plan, original opt-in and Unicode')

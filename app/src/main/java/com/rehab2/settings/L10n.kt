@@ -105,6 +105,7 @@ object L10n {
     fun locale(language:String)=Locale.forLanguageTag(language)
     fun languageName(language:String,displayLanguage:String)=locale(language).getDisplayName(locale(displayLanguage))
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
+    fun date(at:Long,language:String,zone:java.util.TimeZone)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).apply{timeZone=zone}.format(java.util.Date(at))
     /** A calendar date has no instant or time zone. Unknown legacy originals remain verbatim. */
     fun calendarDateParts(original:String):IntArray? {
         return com.rehab2.patient.PatientDates.parse(original)?.let{intArrayOf(it.year,it.month,it.day)}
