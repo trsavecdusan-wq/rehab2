@@ -2,6 +2,7 @@ package com.rehab2.update
 
 import android.content.Context
 import android.util.Log
+import com.rehab2.settings.L10n
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -14,10 +15,12 @@ class ApkDownloadManager(private val context: Context) {
     data class DownloadResult(
         val success: Boolean,
         val file: File?,
-        val message: String
+        val message: L10n.Message
     )
 
-    fun downloadLatestApk(apkUrl: String, onStatus: (String) -> Unit): DownloadResult {
+    private fun message(key: String, vararg args: Pair<String, Any>) = L10n.message("update.download.$key", *args)
+
+    fun downloadLatestApk(apkUrl: String, onStatus: (L10n.Message) -> Unit): DownloadResult {
         val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }
         val targetFile = File(updatesDir, APK_FILE_NAME)
         if (targetFile.exists()) {
@@ -27,20 +30,19 @@ class ApkDownloadManager(private val context: Context) {
         var connection: HttpURLConnection? = null
 
         return try {
-            onStatus("DOWNLOAD URL: $apkUrl")
-            onStatus("HTTP START")
-            onStatus("Prena\u0161am APK...")
+            onStatus(message("starting"))
+            onStatus(message("connecting"))
+            onStatus(message("downloading"))
             Log.i("NovaRehabUpdater", "Download target path: ${targetFile.absolutePath}")
 
             connection = openConnectionFollowingRedirects(apkUrl, onStatus)
-            onStatus("HTTP CODE: ${connection.responseCode}")
+            onStatus(message("http", "code" to connection.responseCode.toString()))
 
             if (connection.responseCode !in 200..299) {
-                val suffix = connection.responseMessage?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
                 return DownloadResult(
                     success = false,
                     file = null,
-                    message = "Prenos ni uspel: HTTP ${connection.responseCode}$suffix"
+                    message = message("httpFailure", "code" to connection.responseCode.toString())
                 )
             }
 
@@ -55,53 +57,53 @@ class ApkDownloadManager(private val context: Context) {
                 DownloadResult(
                     success = false,
                     file = null,
-                    message = "Prenos ni uspel: prazna APK datoteka"
+                    message = message("empty")
                 )
             } else {
-                onStatus("FILE SAVED")
-                onStatus("DOWNLOADED SIZE: ${targetFile.length()}")
+                onStatus(message("saved"))
+                onStatus(message("size", "bytes" to targetFile.length()))
                 Log.i("NovaRehabUpdater", "Downloaded APK path=${targetFile.absolutePath} size=${targetFile.length()}")
                 DownloadResult(
                     success = true,
                     file = targetFile,
-                    message = "APK prenesen"
+                    message = message("saved")
                 )
             }
         } catch (error: UnknownHostException) {
-            onStatus("DOWNLOAD EXCEPTION: ${error.message ?: error.javaClass.simpleName}")
+            onStatus(message("error", "code" to error.javaClass.simpleName))
             Log.e("NovaRehabUpdater", "APK download failed", error)
             targetFile.delete()
             DownloadResult(
                 success = false,
                 file = null,
-                message = "Prenos ni uspel: ni internetne povezave"
+                message = message("offline")
             )
         } catch (error: SocketTimeoutException) {
-            onStatus("DOWNLOAD EXCEPTION: ${error.message ?: error.javaClass.simpleName}")
+            onStatus(message("error", "code" to error.javaClass.simpleName))
             Log.e("NovaRehabUpdater", "APK download timed out", error)
             targetFile.delete()
             DownloadResult(
                 success = false,
                 file = null,
-                message = "Prenos ni uspel: \u010dasovna omejitev"
+                message = message("timeout")
             )
         } catch (error: IOException) {
-            onStatus("DOWNLOAD EXCEPTION: ${error.message ?: error.javaClass.simpleName}")
+            onStatus(message("error", "code" to error.javaClass.simpleName))
             Log.e("NovaRehabUpdater", "APK download IO failure", error)
             targetFile.delete()
             DownloadResult(
                 success = false,
                 file = null,
-                message = "Prenos ni uspel: napaka pri branju datoteke"
+                message = message("io")
             )
         } catch (error: Exception) {
-            onStatus("DOWNLOAD EXCEPTION: ${error.message ?: error.javaClass.simpleName}")
+            onStatus(message("error", "code" to error.javaClass.simpleName))
             Log.e("NovaRehabUpdater", "APK download unexpected failure", error)
             targetFile.delete()
             DownloadResult(
                 success = false,
                 file = null,
-                message = "Prenos ni uspel: neznana napaka"
+                message = message("unknown")
             )
         } finally {
             connection?.disconnect()
@@ -110,7 +112,7 @@ class ApkDownloadManager(private val context: Context) {
 
     private fun openConnectionFollowingRedirects(
         initialUrl: String,
-        onStatus: (String) -> Unit
+        onStatus: (L10n.Message) -> Unit
     ): HttpURLConnection {
         var currentUrl = initialUrl
         var redirectCount = 0
@@ -135,7 +137,7 @@ class ApkDownloadManager(private val context: Context) {
                 }
                 val redirectedUrl = URL(URL(currentUrl), location).toString()
                 Log.i("NovaRehabUpdater", "Redirecting download to $redirectedUrl")
-                onStatus("HTTP CODE: $responseCode")
+                onStatus(message("http", "code" to responseCode.toString()))
                 currentConnection.disconnect()
                 currentUrl = redirectedUrl
                 redirectCount += 1
@@ -145,7 +147,7 @@ class ApkDownloadManager(private val context: Context) {
             return currentConnection
         }
 
-        throw IOException("Prevec preusmeritev pri prenosu APK")
+        throw IOException("TOO_MANY_REDIRECTS")
     }
 
     companion object {

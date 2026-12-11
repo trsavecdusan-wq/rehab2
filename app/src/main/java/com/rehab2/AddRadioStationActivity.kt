@@ -152,7 +152,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
                     }
                 }
             } catch (error: Exception) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: t("screen.system.0e41a0395d99")
+                val message = t("screen.system.0e41a0395d99")
                 mainHandler.post {
                     if (mode == SearchMode.COUNTRY) {
                         lastCountryResults = emptyList()
@@ -211,7 +211,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
             if (!result.codec.isNullOrBlank()) append(result.codec)
             if (result.bitrate != null && result.bitrate > 0) {
                 if (isNotEmpty()) append(" \u2022 ")
-                append(result.bitrate).append(" kbps")
+                append(com.rehab2.settings.L10n.measure(result.bitrate, "kbps", com.rehab2.settings.L10n.ui(this@AddRadioStationActivity)))
             }
             if (isEmpty()) append(result.streamUrl)
         }

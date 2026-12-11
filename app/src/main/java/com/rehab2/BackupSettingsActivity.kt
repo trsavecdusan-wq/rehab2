@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.rehab2.update.ApkDownloadManager
 import com.rehab2.update.GitHubUpdateClient
+import com.rehab2.settings.L10n
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -211,25 +212,21 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     }
                 }
             } catch (error: GitHubUpdateClient.UpdateCheckException) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: t("checkFailed")
-                Log.e("NovaRehabUpdater", "Update check failed: $message", error)
+                Log.e("NovaRehabUpdater", "Update check failed: ${error.reason.name}")
                 mainHandler.post {
                     latestRelease = null
                     latestReleaseBody = ""
-                    txtUpdateStatus.text = buildString {
-                        appendLine(toUserFriendlyCheckStatus(message))
-                        append(error.debugSummary)
-                    }
+                    val language = L10n.ui(this)
+                    txtUpdateStatus.text = L10n.text(error.reason.messageKey, language) + "\n" + error.diagnosticText(language)
                     updateReleaseNotes()
                     setPrimaryButtonReadyForCheck()
                 }
             } catch (error: Exception) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: t("checkFailed")
-                Log.e("NovaRehabUpdater", "Update check failed: $message", error)
+                Log.e("NovaRehabUpdater", "Update check failed: ${error.javaClass.simpleName}")
                 mainHandler.post {
                     latestRelease = null
                     latestReleaseBody = ""
-                    txtUpdateStatus.text = toUserFriendlyCheckStatus(message)
+                    txtUpdateStatus.text = t("checkError")
                     updateReleaseNotes()
                     setPrimaryButtonReadyForCheck()
                 }
@@ -250,8 +247,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         Thread {
             val result = downloadManager.downloadLatestApk(apkUrl) { status ->
                 mainHandler.post {
-                    diagnosticToast(downloadStatusLabel(status))
-                    if (status.contains("Prena", ignoreCase = true)) {
+                    diagnosticToast(status.render(this@BackupSettingsActivity))
+                    if (status.key == "update.download.downloading") {
                         txtUpdateStatus.text = t("downloading")
                     }
                 }
@@ -271,7 +268,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     openInstallHandoff(downloadedFile)
                 } else {
                     diagnosticToast(t("downloadFailed"))
-                    txtUpdateStatus.text = toUserFriendlyDownloadStatus(result.message)
+                    txtUpdateStatus.text = result.message.render(this@BackupSettingsActivity)
                     refreshPrimaryActionButtonState()
                 }
             }
@@ -333,7 +330,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     ?: throw IllegalStateException("Rollback APK manjka")
                 val result = downloadManager.downloadLatestApk(rollbackUrl) { status ->
                     mainHandler.post {
-                        if (status.contains("Prena", ignoreCase = true)) {
+                        if (status.key == "update.download.downloading") {
                             txtUpdateStatus.text = t("rollbackDownload")
                         }
                     }
@@ -659,30 +656,6 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private fun toUserFriendlyCheckStatus(message: String): String {
-        return when {
-            message.contains("ni internetne povezave", ignoreCase = true) -> t("offline")
-            message.contains("APK asset ni najden", ignoreCase = true) ||
-                message.contains("apk datoteka ni najdena", ignoreCase = true) ||
-                message.contains("manjka rehab-release.apk", ignoreCase = true) ->
-                t("missingAsset")
-            message.contains("HTTP 404", ignoreCase = true) ||
-                message.contains("GitHub release ni dosegljiv", ignoreCase = true) ->
-                t("releaseUnavailable")
-            else -> t("checkError")
-        }
-    }
-
-    private fun toUserFriendlyDownloadStatus(message: String): String {
-        return when {
-            message.contains("ni internetne povezave", ignoreCase = true) ->
-                t("downloadOffline")
-            message.contains("\u010dasovna omejitev", ignoreCase = true) ->
-                t("downloadTimeout")
-            else -> t("downloadFailed")
-        }
-    }
-
     private fun updateReleaseNotes() {
         val currentCacheInfo = readApkDiagnosticInfo(getCurrentInstalledReleaseApkFile())
         val downloadedApkInfo = readApkDiagnosticInfo(getDownloadedReleaseApkFile())
@@ -870,12 +843,4 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    /** Translate presentation only; downloader status tokens and OTA decisions stay unchanged. */
-    private fun downloadStatusLabel(message: String): String = when {
-        message == "FILE SAVED" -> t("downloadComplete")
-        message.startsWith("DOWNLOAD EXCEPTION:") -> t("downloadFailed")
-        message.startsWith("HTTP CODE:") -> t("httpCode", "code" to message.substringAfter(':').trim())
-        message.startsWith("DOWNLOADED SIZE:") -> t("downloadComplete")
-        else -> t("downloading")
-    }
 }

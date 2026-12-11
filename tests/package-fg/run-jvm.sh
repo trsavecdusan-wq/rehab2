@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+mkdir -p build/fg-test-libs build/package-fg-jvm
+# Test runtime only; not included in the APK or its Gradle dependencies.
+json=build/fg-test-libs/json.jar
+if [ ! -f "$json" ]; then
+  curl --fail --location --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$json"
+fi
+echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $json" | sha256sum --check
+stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24" -name '*.jar' -print -quit)
+test -n "$stdlib"
+cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
+javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/ProfileSpeechLanguageTest.java tests/package-fg/UpdateDiagnosticsTest.java tests/package-fg/stubs/android/util/Log.java
+for test in ProfileSpeechLanguageTest UpdateDiagnosticsTest; do
+  java -cp "build/package-fg-jvm:$cp" "$test" app/src/main/assets/localization
+done

@@ -1,6 +1,7 @@
 package com.rehab2.update
 
 import android.util.Log
+import com.rehab2.settings.L10n
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -19,32 +20,43 @@ class GitHubUpdateClient {
         val versionCode: Long?,
         val versionCodeFromBody: Long?,
         val versionCodeSource: String,
-        val debugSummary: String
-    )
+        val diagnostics: List<L10n.Message>
+    ) {
+        fun diagnosticText(language: String) = diagnostics.joinToString("\n") { it.render(language) }
+    }
+
+    enum class CheckFailure(val messageKey: String) {
+        NO_STABLE("update.failure.noStable"), NO_ROLLBACK("update.failure.noRollback"),
+        INVALID_ROLLBACK("update.failure.invalidRollback"), HTTP("update.failure.http"),
+        TIMEOUT("update.failure.timeout"), OFFLINE("update.failure.offline"),
+        INVALID_RESPONSE("update.failure.invalidResponse"), IO("update.failure.io"),
+        MISSING_APK("update.failure.missingApk")
+    }
 
     class UpdateCheckException(
-        val debugSummary: String,
-        message: String
-    ) : IllegalStateException(message)
+        val reason: CheckFailure,
+        val diagnostics: List<L10n.Message>
+    ) : IllegalStateException(reason.name) {
+        fun diagnosticText(language: String) = diagnostics.joinToString("\n") { it.render(language) }
+    }
+
+    private fun detail(key: String, value: Any) = L10n.message("update.diagnostic.$key", "value" to value)
 
     fun fetchLatestRelease(): ReleaseInfo {
         val releases = fetchReleases()
         val stableSelection = findLatestStableRelease(releases)
         val root = stableSelection.release
             ?: throw UpdateCheckException(
-                debugSummary = buildString {
-                    appendLine("URL: $RELEASES_URL")
-                    appendLine("No valid OTA release found.")
-                    appendLine("Scanned releases: ${releases.length()}")
-                    appendLine("Skipped missing VERSION_CODE: ${stableSelection.skippedMissingVersionCode}")
-                    appendLine("VERSION_CODE missing from release body: ${stableSelection.skippedMissingVersionCode}")
-                    appendLine("Skipped odd VERSION_CODE: ${stableSelection.skippedOddVersionCode}")
-                    appendLine("Skipped prerelease/draft: ${stableSelection.skippedDraftOrPrerelease}")
-                    appendLine("Selected release: ${stableSelection.selectedTagName ?: "none"}")
-                    appendLine("Selected VERSION_CODE: ${stableSelection.selectedVersionCode ?: "-"}")
-                    append("Napaka: Veljaven navaden release ni bil najden.")
-                }.trim(),
-                message = "Navaden GitHub release ni na voljo."
+                CheckFailure.NO_STABLE,
+                listOf(
+                    detail("url", RELEASES_URL),
+                    detail("releases", releases.length()),
+                    detail("missingCode", stableSelection.skippedMissingVersionCode),
+                    detail("oddCode", stableSelection.skippedOddVersionCode),
+                    detail("draft", stableSelection.skippedDraftOrPrerelease),
+                    detail("selectedTag", stableSelection.selectedTagName ?: "—"),
+                    detail("selectedCode", stableSelection.selectedVersionCode?.toString() ?: "—")
+                )
             )
         return releaseInfoFromJson(root, releases.length())
     }
@@ -53,12 +65,8 @@ class GitHubUpdateClient {
         val releases = fetchReleases()
         val root = findLatestRollbackRelease(releases)
             ?: throw UpdateCheckException(
-                debugSummary = buildString {
-                    appendLine("URL: $RELEASES_URL")
-                    appendLine("Releases: ${releases.length()}")
-                    append("Napaka: Veljaven rollback release ni bil najden.")
-                }.trim(),
-                message = "Rollback izdaja ni na voljo."
+                CheckFailure.NO_ROLLBACK,
+                listOf(detail("url", RELEASES_URL), detail("releases", releases.length()))
             )
 
         val releaseInfo = releaseInfoFromJson(root, releases.length())
@@ -66,14 +74,13 @@ class GitHubUpdateClient {
         val rollbackVersionCode = releaseInfo.versionCode ?: extractReleaseVersionCode(rollbackVersionName)
         if (rollbackVersionCode == null || rollbackVersionCode <= currentVersionCode || rollbackVersionCode % 2L != 1L) {
             throw UpdateCheckException(
-                debugSummary = buildString {
-                    appendLine("URL: $RELEASES_URL")
-                    appendLine("Releases: ${releases.length()}")
-                    appendLine("Rollback tag: ${releaseInfo.tagName}")
-                    appendLine("Rollback versionCode: ${rollbackVersionCode ?: -1}")
-                    append("Napaka: Rollback izdaja ni veljavna za trenutno verzijo $currentVersionCode.")
-                }.trim(),
-                message = "Rollback izdaja ni veljavna."
+                CheckFailure.INVALID_ROLLBACK,
+                listOf(
+                    detail("url", RELEASES_URL), detail("releases", releases.length()),
+                    detail("rollbackTag", releaseInfo.tagName),
+                    detail("rollbackCode", rollbackVersionCode?.toString() ?: "—"),
+                    detail("installedCode", currentVersionCode.toString())
+                )
             )
         }
 
@@ -207,21 +214,12 @@ class GitHubUpdateClient {
 
         return try {
             val responseCode = connection.responseCode
-            val responseMessage = connection.responseMessage.orEmpty()
             if (responseCode !in 200..299) {
-                val errorBody = readPreview(connection.errorStream)
-                val debugSummary = buildString {
-                    appendLine("URL: $RELEASES_URL")
-                    appendLine("HTTP: $responseCode ${responseMessage.ifBlank { "Unknown" }}")
-                    appendLine("Napaka: HTTP")
-                    appendLine("Sporocilo: GitHub release endpoint ni vrnil uspesnega odgovora.")
-                    if (errorBody.isNotBlank()) {
-                        append("Body: ").append(errorBody)
-                    }
-                }.trim()
+                // HTTP response bodies may contain unlocalized or sensitive provider data.
+                // Only the status code is part of the user-facing diagnostic.
                 throw UpdateCheckException(
-                    debugSummary = debugSummary,
-                    message = "GitHub release ni dosegljiv."
+                    CheckFailure.HTTP,
+                    listOf(detail("url", RELEASES_URL), detail("http", responseCode.toString()))
                 )
             }
 
@@ -230,13 +228,13 @@ class GitHubUpdateClient {
         } catch (error: UpdateCheckException) {
             throw error
         } catch (error: SocketTimeoutException) {
-            throwUpdateException("Ni internetne povezave ali je zahteva potekla.", error)
+            throwUpdateException(CheckFailure.TIMEOUT, error)
         } catch (error: UnknownHostException) {
-            throwUpdateException("Ni internetne povezave.", error)
+            throwUpdateException(CheckFailure.OFFLINE, error)
         } catch (error: JSONException) {
-            throwUpdateException("Preverjanje ni uspelo: neveljaven odgovor GitHub", error)
+            throwUpdateException(CheckFailure.INVALID_RESPONSE, error)
         } catch (error: IOException) {
-            throwUpdateException("Napaka pri branju GitHub odgovora.", error)
+            throwUpdateException(CheckFailure.IO, error)
         } finally {
             connection.disconnect()
         }
@@ -249,28 +247,19 @@ class GitHubUpdateClient {
         val assetNames = mutableListOf<String>()
         val apkUrl = findApkUrl(assets, assetNames)
         val parsedVersion = parseReleaseVersion(root)
-        val debugSummary = buildString {
-            appendLine("URL: $RELEASES_URL")
-            appendLine("Releases: $releaseCount")
-            appendLine("JSON tag_name: ${if (tagName.isNotBlank()) "da" else "ne"}")
-            appendLine("tag_name: ${if (tagName.isNotBlank()) tagName else "-"}")
-            appendLine("VERSION_CODE body: ${parsedVersion.versionCodeFromBody ?: "-"}")
-            appendLine("versionCode used: ${parsedVersion.versionCode ?: "-"}")
-            appendLine("versionCode source: ${parsedVersion.source}")
-            appendLine("Assets: ${assets.length()}")
-            append("Imena assetov: ${if (assetNames.isEmpty()) "[]" else assetNames.joinToString(prefix = "[", postfix = "]")}")
-        }.trim()
+        val diagnostics = listOf(
+            detail("url", RELEASES_URL), detail("releases", releaseCount),
+            detail("hasTag", tagName.isNotBlank()), detail("selectedTag", tagName.ifBlank { "—" }),
+            detail("bodyCode", parsedVersion.versionCodeFromBody?.toString() ?: "—"),
+            detail("selectedCode", parsedVersion.versionCode?.toString() ?: "—"),
+            detail("codeSource", parsedVersion.source), detail("assets", assets.length()),
+            detail("assetNames", assetNames.joinToString(prefix = "[", postfix = "]"))
+        )
         if (tagName.isBlank()) {
-            throw UpdateCheckException(
-                debugSummary = debugSummary,
-                message = "Preverjanje ni uspelo: neveljaven odgovor GitHub"
-            )
+            throw UpdateCheckException(CheckFailure.INVALID_RESPONSE, diagnostics)
         }
         if (apkUrl.isNullOrBlank()) {
-            throw UpdateCheckException(
-                debugSummary = "$debugSummary\nRelease najden, APK asset ni najden.",
-                message = "Release najden, APK asset ni najden."
-            )
+            throw UpdateCheckException(CheckFailure.MISSING_APK, diagnostics)
         }
 
         return ReleaseInfo(
@@ -280,7 +269,7 @@ class GitHubUpdateClient {
             versionCode = parsedVersion.versionCode,
             versionCodeFromBody = parsedVersion.versionCodeFromBody,
             versionCodeSource = parsedVersion.source,
-            debugSummary = debugSummary
+            diagnostics = diagnostics
         )
     }
 
@@ -300,22 +289,10 @@ class GitHubUpdateClient {
         return null
     }
 
-    private fun readPreview(stream: java.io.InputStream?): String {
-        if (stream == null) {
-            return ""
-        }
-        return stream.bufferedReader(Charsets.UTF_8).use { reader ->
-            reader.readText().take(500)
-        }
-    }
-
-    private fun throwUpdateException(message: String, error: Exception): Nothing {
-        val debugSummary = buildString {
-            appendLine("URL: $RELEASES_URL")
-            appendLine("Napaka: ${error.javaClass.name}")
-            appendLine("Sporocilo: ${error.message ?: "-"}")
-        }.trim()
-        throw UpdateCheckException(debugSummary = debugSummary, message = message)
+    private fun throwUpdateException(reason: CheckFailure, error: Exception): Nothing {
+        throw UpdateCheckException(reason, listOf(
+            detail("url", RELEASES_URL), detail("errorClass", error.javaClass.simpleName)
+        ))
     }
 
     companion object {

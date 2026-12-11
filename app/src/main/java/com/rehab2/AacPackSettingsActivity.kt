@@ -1899,7 +1899,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 return@buildString
             }
             filteredItems.take(20).forEach { item ->
-                append("- ${item.itemId}: ${item.label.ifBlank { t("screen.pack.5b7dd5380982") }} (${item.iconSource.name})\n")
+                append("- ${item.itemId}: ${item.label.ifBlank { t("screen.pack.5b7dd5380982") }} (${t("icon.source.${item.iconSource.name}")})\n")
             }
             val remaining = filteredItems.size - 20
             if (remaining > 0) {
@@ -2011,7 +2011,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val labels = items.map { item ->
             val title = item.label.ifBlank { item.itemId }
-            "$title (${item.itemId}, ${item.iconSource.name})"
+            "$title (${item.itemId}, ${t("icon.source.${item.iconSource.name}")})"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(t("screen.pack.f95d7110fd0a"))
@@ -3712,7 +3712,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val labels = items.map { item ->
             val title = item.label.ifBlank { item.itemId }
-            "$title (${item.itemId}, ${item.iconSource.name})"
+            "$title (${item.itemId}, ${t("icon.source.${item.iconSource.name}")})"
         }.toTypedArray()
         val title = if (targetParent) t("screen.pack.c2b61720b8ca") else t("screen.pack.d9a725b2cd21")
         AlertDialog.Builder(this)
@@ -3889,7 +3889,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val labels = items.map { item ->
             val title = item.label.ifBlank { item.itemId }
-            "$title (${item.itemId}, ${item.iconSource.name})"
+            "$title (${item.itemId}, ${t("icon.source.${item.iconSource.name}")})"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(t("screen.pack.cfc325b1d436", "p0" to (position)))
@@ -3946,7 +3946,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val labels = items.map { item ->
             val title = item.label.ifBlank { item.itemId }
-            "$title (${item.itemId}, ${item.iconSource.name})"
+            "$title (${item.itemId}, ${t("icon.source.${item.iconSource.name}")})"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(t("screen.pack.6cd67cb55d6b", "p0" to (position)))
@@ -5298,7 +5298,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             append(t("screen.pack.be36b51bf3c3"))
             append(formatIconFolderLine("Soča", AacStoragePaths.getIconsSocaDir(this@AacPackSettingsActivity)))
             append('\n')
-            append(formatIconFolderLine("Custom", AacStoragePaths.getIconsCustomDir(this@AacPackSettingsActivity)))
+            append(formatIconFolderLine(t("ui.personalImages"), AacStoragePaths.getIconsCustomDir(this@AacPackSettingsActivity)))
             append('\n')
             append(formatIconFolderLine("ARASAAC", AacStoragePaths.getIconsArasaacDir(this@AacPackSettingsActivity)))
             append(t("screen.pack.e5716f815043"))
@@ -5314,7 +5314,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun formatIconFolderLine(label: String, dir: File?): String {
-        val existsText = if (dir?.isDirectory == true) "obstaja" else "manjka"
+        val existsText = t(if (dir?.isDirectory == true) "ui.filePresent" else "ui.fileMissing")
         val pngCount = dir
             ?.takeIf { it.isDirectory }
             ?.listFiles { file -> file.isFile && file.extension.equals("png", ignoreCase = true) }
@@ -5327,9 +5327,9 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val socaDir = AacStoragePaths.getIconsSocaDir(this)
         val file = socaDir?.let { File(it, fileName) }
         val status = if (file?.isFile == true && file.extension.equals("png", ignoreCase = true)) {
-            "OK"
+            t("ui.filePresent")
         } else {
-            "MISSING"
+            t("ui.fileMissing")
         }
         return t("screen.pack.07e3a63ea0ed", "p0" to (fileName), "p1" to (status))
     }

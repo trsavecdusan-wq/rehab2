@@ -89,6 +89,9 @@ jobs:
       - name: Build debug APK
         run: gradle app:assembleDebug
 
+      - name: Test compiled profile languages and unchanged OTA selection
+        run: bash tests/package-fg/run-jvm.sh
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

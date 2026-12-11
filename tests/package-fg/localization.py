@@ -252,6 +252,24 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/'app/src/main/java/com/rehab2'/path).read_text(encoding='utf-8')
             self.assertIn('AacEditorStorage.syncProfileSpeech(this, previous, profile)',source)
             self.assertNotIn('profile.speechByItemId().map',source)
+    def test_update_diagnostics_have_no_language_dependent_state(self):
+        base=ROOT/'app/src/main/java/com/rehab2'
+        client=(base/'update/GitHubUpdateClient.kt').read_text(encoding='utf-8')
+        downloader=(base/'update/ApkDownloadManager.kt').read_text(encoding='utf-8')
+        ui=(base/'BackupSettingsActivity.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'"(update\.failure\.\w+)"',client):
+            for pack in self.packs.values():self.assertIn(key,pack)
+        for key in re.findall(r'detail\("(\w+)"',client):
+            for pack in self.packs.values():self.assertIn('update.diagnostic.'+key,pack)
+        for key in re.findall(r'message\("(\w+)"',downloader):
+            for pack in self.packs.values():self.assertIn('update.download.'+key,pack)
+        self.assertNotIn('toUserFriendlyCheckStatus',ui)
+        self.assertNotIn('toUserFriendlyDownloadStatus',ui)
+        self.assertNotIn('status.contains("Prena"',ui)
+        self.assertNotIn('error.message',client)
+        self.assertNotIn('connection.responseMessage',client)
+        for source in ['SOCA','ARASAAC','PATIENT','PATIENT_PHOTO','CUSTOM','CUSTOM_PHOTO','PLACE_PHOTO','SYSTEM']:
+            for pack in self.packs.values():self.assertIn('icon.source.'+source,pack)
     def test_fallback_graph_unchanged_and_fully_localized(self):
         import hashlib
         source=(ROOT/'app/src/main/java/com/rehab2/MainActivity.kt').read_text(encoding='utf-8')

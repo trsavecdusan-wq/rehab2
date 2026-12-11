@@ -134,3 +134,7 @@ AI-prepis uporablja centralni seznam jezikov z izbranim jezikom na prvem mestu. 
 ## Rezervni katalog glavnega zaslona
 
 70 rezervnih definicij bere isti manifest in centralne besedilne ključe kot redni katalog. Vsi obstoječi slovenski napisi/stavki/vprašanja in dodatni angleški prevodi so ohranjeni; manjkajoči ukrajinski so dopolnjeni. Strukturni regresijski posnetek preveri ID-je, poti, pozicije in obnašanje vseh 70 definicij, ne le števila. 4959 ključev, 29 testov slovarja ter kompilaciji Kotlin in Java uspejo. Novi dejanski test APK še ni izveden. Tovarniški katalog je medtem prestal emulator `48725847699` (`5b3e6202`).
+
+## Lokalizirana diagnostika posodobitev
+
+Rezultati preverjanja in prenosa APK nosijo centralne ključe z ločenimi strojno berljivimi kodami. Vmesnik ne razpoznava več napak po slovenskih besedah. Diagnostika ohrani HTTP, številko izdaje, vir številke in tip izjeme; ne prikazuje surovega odziva ali sporočila zunanje izjeme. Izbor redne/sode izdaje, rollbacka in datoteke APK ter postopki prenosa/namestitve so ohranjeni. 32 JVM kontrol preveri izbor ob osnutkih, predizdajah, lihih/manjkajočih kodah, manjkajoč APK, oba jezika in nerazkrivanje zasebnega odziva. 17 kontrol osebnega profila, 30 kontrol slovarja in Kotlin kompilacija uspejo. Novi JVM testi so dodani v debug CI s testnim JSON JAR, preverjenim s SHA-256; odvisnosti aplikacije in podpisovanje se ne spreminjajo. Prva lokalna kompilacija je odkrila manjkajoči import in napačno predpostavko o lastnosti enum vira ikon; oboje popravljeno pred uspešnim ponovnim testom.
