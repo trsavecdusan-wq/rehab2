@@ -110,17 +110,20 @@ object AacVendingScenario {
     }
 
     fun codePromptFor(context: Context, item: AacItem): String? {
-        return codeFor(context, item)?.let { code -> "Koda: $code" }
+        val language = AacLanguageResolver.displayLanguage(context)
+        com.rehab2.settings.L10n.init(context)
+        if (language !in com.rehab2.settings.L10n.supported()) return codeFor(context, item)
+        return codeFor(context, item)?.let { code -> com.rehab2.settings.L10n.text("content.vending.code", language, "code" to code) }
     }
 
-    fun speechFor(context: Context, item: AacItem): String {
-        val productName = productNameFor(item)
+    fun speechFor(context: Context, item: AacItem, language: String = AacLanguageResolver.readSelectedLanguageCode(context)): String {
+        com.rehab2.settings.L10n.init(context)
+        if (language !in com.rehab2.settings.L10n.supported()) return AacLocalizedTextResolver.resolveSpeakText(item, language)
+        val productName = if (item.id in supportedProductIds) com.rehab2.settings.L10n.text("content.vending.product.${item.id}", language)
+            else AacLocalizedTextResolver.resolveLabel(item, language)
         val code = codeFor(context, item)
-        return if (code.isNullOrBlank()) {
-            "Prosim, pomagajte mi izbrati $productName."
-        } else {
-            "Prosim, pomagajte mi izbrati $productName. Koda je $code."
-        }
+        return if (code.isNullOrBlank()) com.rehab2.settings.L10n.text("content.vending.help", language, "product" to productName)
+            else com.rehab2.settings.L10n.text("content.vending.helpCode", language, "product" to productName, "code" to code)
     }
 
     private fun defaultConfig(): Config {
@@ -158,20 +161,6 @@ object AacVendingScenario {
                 )
             )
         )
-    }
-
-    private fun productNameFor(item: AacItem): String {
-        return when (item.id) {
-            "drink_fanta" -> "Fanto"
-            "drink_coca_cola" -> "Coca Colo"
-            "drink_pepsi" -> "Pepsi"
-            "water" -> "vodo"
-            "coffee" -> "kavo"
-            "tea" -> "čaj"
-            else -> item.labelSl.trim().lowercase().replaceFirstChar { first ->
-                if (first.isLowerCase()) first.titlecase() else first.toString()
-            }
-        }
     }
 
     private fun readLocalConfig(context: Context): Config? {

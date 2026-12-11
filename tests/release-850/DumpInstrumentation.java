@@ -246,6 +246,18 @@ public class DumpInstrumentation extends Instrumentation {
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
         testLocalizedEditor(loader,l10n);
+        Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
+        Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
+        check(water!=null,"Synthetic reference concept missing");
+        Object vending=loader.loadClass("com.rehab2.aac.AacVendingScenario").getField("INSTANCE").get(null);
+        String oldUi=(String)invoke(l10n,"ui",getContext());
+        try {
+            invoke(l10n,"setUi",getContext(),"sl");
+            String ukVending=(String)invoke(vending,"speechFor",getContext(),water,"uk");
+            String slVending=(String)invoke(vending,"speechFor",getContext(),water,"sl");
+            check(ukVending.startsWith("Будь ласка,")&&ukVending.contains("воду")&&!ukVending.contains("Prosim"),"Patient speech follows caregiver UI language");
+            check(slVending.startsWith("Prosim,")&&slVending.contains("vodo")&&!slVending.contains("Будь ласка"),"Vending speech mixed languages");
+        } finally {invoke(l10n,"setUi",getContext(),oldUi);}
         Class<?> messageType=loader.loadClass("com.rehab2.settings.L10n$Message"),pairType=loader.loadClass("kotlin.Pair");
         Object nested=messageType.getConstructor(String.class,java.util.List.class,boolean.class).newInstance("value.yes",java.util.Collections.emptyList(),false);
         java.util.List<Object> messageArguments=new java.util.ArrayList<>();

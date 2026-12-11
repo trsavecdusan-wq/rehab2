@@ -145,4 +145,11 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotRegex(source,r'\.set(?:Title|Message|PositiveButton|NegativeButton|NeutralButton)\("[^"\n]*[A-Za-zČŠŽčšž]')
         self.assertNotIn('resolveLabel(item, "sl")',source)
         self.assertIn('L10n.supported()',source)
+    def test_communicator_builtin_content_keys(self):
+        for language,pack in self.packs.items():
+            for concept in ['water','juice','coffee','tea','wc','help','yes','no','home','pain','tired','food']:
+                for field in ['label','speech']:self.assertIn('content.aac.word.'+concept+'.'+field,pack)
+            for digit in range(10):self.assertIn('content.aac.digit.'+str(digit),pack)
+            source=(ROOT/'app/src/main/java/com/rehab2/aac/AacVendingScenario.kt').read_text(encoding='utf-8')
+            for product in re.findall(r'Product\("([a-z_]+)"',source):self.assertIn('content.vending.product.'+product,pack)
 if __name__=='__main__':unittest.main()

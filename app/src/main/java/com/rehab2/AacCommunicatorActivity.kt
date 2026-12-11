@@ -56,6 +56,14 @@ private fun logTechnical(tag: String, message: String) {
 }
 
 class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg args: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *args)
+    private fun patientText(key: String): String = if (languageCode in com.rehab2.settings.L10n.supported())
+        com.rehab2.settings.L10n.text(key, languageCode) else ""
+    // These are newly constructed fallback controls, never replacements for patient-authored items.
+    private fun builtinTexts(item: AacItem, concept: String): AacItem = item.copy(
+        labelByLanguage = com.rehab2.settings.L10n.supported().associateWith { com.rehab2.settings.L10n.text("content.aac.word.$concept.label", it) },
+        speechTextByLanguage = com.rehab2.settings.L10n.supported().associateWith { com.rehab2.settings.L10n.text("content.aac.word.$concept.speech", it) }
+    )
     // Speech modes stay separate so tile feedback, sentence composition, and future
     // learning/message flows can share AAC items without double-speaking one tap.
     private enum class SpeechMode {
@@ -221,7 +229,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         txtPrompt = findViewById(R.id.txtAacPrompt)
         txtSentence = findViewById(R.id.txtAacSentence)
         btnOpenDrinksV2Test = findViewById(R.id.btnOpenDrinksV2Test)
-        btnOpenDrinksV2Test.text = "PIJAČE"
+        btnOpenDrinksV2Test.text = t("screen.communicator.drinks")
         btnSpeakSentence = findViewById(R.id.btnAacSpeakSentence)
         btnClearSentence = findViewById(R.id.btnAacClearSentence)
         recycler = findViewById(R.id.recyclerAacTiles)
@@ -318,6 +326,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             personalContentStamp = updatedPersonalContentStamp
             labelMode = updatedLabelMode
             languageCode = updatedLanguageCode
+            setupQuickAccessRow()
             speechTimingSettings = updatedSpeechTimingSettings
             guidedFollowUpSettings = updatedGuidedFollowUpSettings
             activeAacProfileId = updatedProfileId
@@ -522,7 +531,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             interruptActiveSpeechForNewInput()
             sentenceManager.clear()
             if (currentV2VisibleHistory.isNotEmpty() || pageHistory.isNotEmpty()) goBack()
-            else audioPlayer.speakPatientText(if (languageCode == "uk") "Ні." else "Ne.", languageCode)
+            else audioPlayer.speakPatientText(patientText("content.aac.no"), languageCode)
             return
         }
         val v4PersonChoice = com.rehab2.aac.AacGridV4.enabled(this) &&
@@ -543,7 +552,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             } else if (mode == "speak_label") {
                 audioPlayer.speakPatientText(AacLocalizedTextResolver.resolveLabel(item, languageCode), languageCode)
             } else if (item.id == "dont_understand") {
-                audioPlayer.speakPatientText(if (languageCode == "uk") "Я не розумію." else "Ne razumem.", languageCode)
+                audioPlayer.speakPatientText(patientText("content.aac.dontUnderstand"), languageCode)
             } else {
                 if(com.rehab2.aac.AacAnatomy848.contextual(item))audioPlayer.speakPatientText(AacLocalizedTextResolver.resolveSpeakText(item,languageCode),languageCode)
                 else audioPlayer.playOrSpeak(item, languageCode)
@@ -742,21 +751,21 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         bindQuickAacButton(R.id.btnQuickNo, quickSpeakItem("quick_no", "NE", "ne", "no"))
         bindQuickAacButton(
             R.id.btnQuickHome,
-            AacItem(
+            builtinTexts(AacItem(
                 id = "quick_home",
                 labelSl = "DOMOV",
                 imagePath = "",
                 audioSl = "",
                 actionType = "go_home",
                 targetPageId = "home"
-            )
+            ), "home")
         )
         bindQuickAacButton(R.id.btnQuickPain, quickSpeakItem("quick_pain", "BOLI", "boli", "pain"))
         bindQuickAacButton(R.id.btnQuickTired, quickSpeakItem("quick_tired", "UTRUJENA", "utrujena", "tired"))
     }
 
     private fun bindQuickAacButton(buttonId: Int, item: AacItem) {
-        findViewById<Button>(buttonId).setOnClickListener {
+        findViewById<Button>(buttonId).apply { text = AacLocalizedTextResolver.resolveLabel(item, languageCode) }.setOnClickListener {
             val observedPage = currentPageId
             handleItemClick(item)
             observeAac(AacEventType.ICON_ACTIVATED, item.id, observedPage)
@@ -764,7 +773,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun quickSpeakItem(id: String, label: String, speakText: String, conceptId: String): AacItem {
-        return AacItem(
+        return builtinTexts(AacItem(
             id = id,
             labelSl = label,
             imagePath = "",
@@ -775,13 +784,13 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             conceptId = conceptId,
             sentenceRole = "quick",
             isRootItem = false
-        )
+        ), conceptId)
     }
 
     private fun openTargetPage(targetPageId: String) {
         val normalizedTargetPageId = targetPageId.trim()
         if (normalizedTargetPageId.isBlank()) {
-            Toast.makeText(this, "Stran ni določena", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.communicator.unknownPage"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -808,14 +817,13 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         val canGoBack = pageHistory.isNotEmpty() || inSubcategory
 
         txtPath.text = buildString {
-            append("Kategorija: ")
-            append(normalizedTitle)
+            append(t("screen.communicator.category", "title" to normalizedTitle))
             if (inSubcategory) {
-                append(" > izbira")
+                append(t("screen.communicator.selection"))
             }
         }
         btnBackNav.isEnabled = canGoBack
-        btnBackNav.text = if (canGoBack) "NAZAJ" else "ZAČETEK"
+        btnBackNav.text = if (canGoBack) t("screen.communicator.back") else t("screen.communicator.start")
         btnBackNav.visibility = if (canGoBack) View.VISIBLE else View.INVISIBLE
         btnBackNav.alpha = 1.0f
     }
@@ -1471,20 +1479,23 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 vendingNumber = "22",
                 hasLargeCupOption = true
             )
-        )
+        ).map { builtinTexts(it, requireNotNull(it.conceptId)) }
     }
 
     private fun resolveFollowUpQuestion(item: AacItem): String? {
         if (isVendingScenarioActive() && isDrinkFollowUpTrigger(item)) {
-            return "Kaj želiš izbrati?"
+            return patientText("content.aac.question.choose")
         }
         if (isGuidedFollowUpAllowed()) {
             if (item.id == "miss_someone" && !recentSentenceHasPersonTarget()) {
-                return "Koga pogrešaš?"
+                return patientText("content.aac.question.miss")
             }
-            item.followUpQuestion?.takeIf { it.isNotBlank() }?.let { return it }
+            AacLocalizedTextResolver.resolveQuestion(item, languageCode)?.takeIf { it.isNotBlank() }?.let { return it }
+            if (AacLanguageResolver.normalize(languageCode) == AacLanguageResolver.normalize(item.baseLanguage)) {
+                item.followUpQuestion?.takeIf { it.isNotBlank() }?.let { return it }
+            }
             if (isDrinkFollowUpTrigger(item)) {
-                return "Kaj želiš piti?"
+                return patientText("content.aac.question.drink")
             }
         } else if (isDrinkFollowUpTrigger(item)) {
             return null
@@ -1519,7 +1530,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(48, 32, 48, 16)
         }
         val titleView = TextView(this).apply {
-            text = item.labelSl
+            text = AacLocalizedTextResolver.resolveLabel(item, languageCode)
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -1533,7 +1544,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 48f)
         }
         val subtitleView = TextView(this).apply {
-            text = "Številka na avtomatu"
+            text = t("screen.communicator.machineNumber")
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
@@ -1544,7 +1555,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
 
         AlertDialog.Builder(this)
             .setView(container)
-            .setPositiveButton("V redu", null)
+            .setPositiveButton(t("screen.communicator.ok"), null)
             .show()
     }
 
@@ -1553,23 +1564,9 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         if (digits.isBlank()) {
             return vendingNumber
         }
-        if (AacLanguageResolver.normalize(languageCode) != AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            return digits.toCharArray().joinToString(" ")
-        }
+        if (languageCode !in com.rehab2.settings.L10n.supported()) return digits.toCharArray().joinToString(" ")
         return digits.map { digit ->
-            when (digit) {
-                '0' -> "nič"
-                '1' -> "ena"
-                '2' -> "dva"
-                '3' -> "tri"
-                '4' -> "štiri"
-                '5' -> "pet"
-                '6' -> "šest"
-                '7' -> "sedem"
-                '8' -> "osem"
-                '9' -> "devet"
-                else -> digit.toString()
-            }
+            digit.digitToIntOrNull()?.let { patientText("content.aac.digit.$it") } ?: digit.toString()
         }.joinToString(", ")
     }
 
