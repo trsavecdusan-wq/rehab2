@@ -12,6 +12,7 @@ import com.rehab2.radio.RadioStationStore
 import com.rehab2.radio.SavedRadioStation
 
 class RadioStationEditActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         const val EXTRA_STATION_UUID = "extra_station_uuid"
         const val EXTRA_STREAM_URL = "extra_stream_url"
@@ -30,7 +31,7 @@ class RadioStationEditActivity : com.rehab2.settings.LocalizedActivity() {
         val station = store.findStation(stationUuid, streamUrl)
 
         if (station == null) {
-            Toast.makeText(this, "Ni postaje", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.system.7bd617f8c50f"), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -61,7 +62,7 @@ class RadioStationEditActivity : com.rehab2.settings.LocalizedActivity() {
             val position = positionEdit.text.toString().trim().toIntOrNull()
 
             if (page == null || page < 1 || position == null || position !in 1..6) {
-                Toast.makeText(this, "Neveljavna stran ali pozicija", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.84804f7f781f"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -74,25 +75,25 @@ class RadioStationEditActivity : com.rehab2.settings.LocalizedActivity() {
 
             val result = store.updateStation(updated)
             if (result.invalidSlot || !result.success) {
-                Toast.makeText(this, "Neveljavna stran ali pozicija", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.84804f7f781f"), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Postaja prestavljena", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.b09dc967d03e"), Toast.LENGTH_SHORT).show()
                 finish()
             }
         }
 
         findViewById<Button>(R.id.btnDeleteStation).setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Izbri\u0161i postajo?")
-                .setMessage("Postaja bo odstranjena iz seznama.")
-                .setNegativeButton("NE", null)
-                .setPositiveButton("DA") { _, _ ->
+                .setTitle(t("screen.system.7ef9f4008c13"))
+                .setMessage(t("screen.system.44fb2c43df8d"))
+                .setNegativeButton(t("screen.system.d539cd97ca1a"), null)
+                .setPositiveButton(t("screen.system.41a556b38313")) { _, _ ->
                     val deleted = store.deleteStation(currentStation.stationUuid, currentStation.streamUrl)
                     if (deleted) {
-                        Toast.makeText(this, "Postaja izbrisana", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, t("screen.system.ccf2fd4b9588"), Toast.LENGTH_SHORT).show()
                         finish()
                     } else {
-                        Toast.makeText(this, "Ni postaje", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, t("screen.system.7bd617f8c50f"), Toast.LENGTH_SHORT).show()
                     }
                 }
                 .show()

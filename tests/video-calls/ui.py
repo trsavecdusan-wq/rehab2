@@ -134,7 +134,7 @@ try:
  tap(save('video-menu-entry'),'com.rehab2:id/btnVideoCalls')
  tap(save('video-menu-contacts'),'CI CONTACT')
  t=save('video-menu-selected');assert node(t,'POKLIČI') is not None
- tap(t,'PREKLIČI');tap(save('video-menu-cancelled'),'NAZAJ / НАЗАД')
+ tap(t,'PREKLIČI');tap(save('video-menu-cancelled'),'NAZAJ')
  assert node(save('video-menu-home'),'com.rehab2:id/txtStatusSpeed') is not None
  assert shell('cat '+pref).find('CI Contact')>=0 and shell(f'cat {root}/active.properties')==active
  checks.append('Existing bottom VIDEO opens permitted contacts, call/cancel selection and returns home without moving grid or modifying profile')

@@ -10,6 +10,7 @@ import com.rehab2.radio.RadioStationStore
 import com.rehab2.radio.SavedRadioStation
 
 class RadioPreviewActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         const val EXTRA_STATION_UUID = "extra_station_uuid"
         const val EXTRA_STATION_NAME = "extra_station_name"
@@ -49,19 +50,19 @@ class RadioPreviewActivity : com.rehab2.settings.LocalizedActivity() {
 
         playerController = RadioPlayerController(this, onStatusChanged = { status ->
             runOnUiThread {
-                statusText.text = status
-                if (status == "Postaja deluje") {
+                statusText.text = status.label(this)
+                if (status == RadioPlayerController.Status.PLAYING) {
                     testSucceeded = true
                 }
-                if (status == "Napaka pri predvajanju") {
-                    Toast.makeText(this, "Postaja se ne predvaja", Toast.LENGTH_SHORT).show()
+                if (status == RadioPlayerController.Status.ERROR) {
+                    Toast.makeText(this, t("screen.system.e3b8c703cbb4"), Toast.LENGTH_SHORT).show()
                 }
             }
         })
 
         findViewById<Button>(R.id.btnTestStation).setOnClickListener {
             if (streamUrl.isBlank()) {
-                Toast.makeText(this, "Postaja nima veljavnega URL", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.8a014574238e"), Toast.LENGTH_SHORT).show()
             } else {
                 playerController.play(streamUrl)
             }
@@ -74,7 +75,7 @@ class RadioPreviewActivity : com.rehab2.settings.LocalizedActivity() {
 
         findViewById<Button>(R.id.btnSaveAssignStation).setOnClickListener {
             if (!testSucceeded) {
-                Toast.makeText(this, "Najprej testiraj postajo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.c99c210cc5a1"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -95,11 +96,11 @@ class RadioPreviewActivity : com.rehab2.settings.LocalizedActivity() {
             )
 
             if (saveResult.duplicate) {
-                Toast.makeText(this, "Postaja je že shranjena", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.ce37eb39837f"), Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(
                     this,
-                    "Shranjeno: stran ${saveResult.page}, pozicija ${saveResult.position}",
+                    t("screen.system.05caab2974ab", "p0" to (saveResult.page).toString(), "p1" to (saveResult.position).toString()),
                     Toast.LENGTH_SHORT
                 ).show()
             }

@@ -16,6 +16,7 @@ import com.rehab2.aac.ai.*
 import java.util.concurrent.Executors
 
 class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         private var grantUntil = 0L
         /** Called only by SettingsActivity after its existing admin PIN check. */
@@ -41,17 +42,17 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         // No exported entry, intent bypass or persisted authorization. Re-entry requires the existing PIN path.
         if (!consumeGrant()) { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 20, 20, 20) }
-        root.addView(TextView(this).apply { text = "AI Foundation — admin pregled"; textSize = 24f })
-        root.addView(TextView(this).apply { text = "Odobritev shrani samo status. Predlog se ne doda v pacientkin AAC." })
+        root.addView(TextView(this).apply { text = t("screen.patient.2be9b1e2bfe1"); textSize = 24f })
+        root.addView(TextView(this).apply { text = t("screen.patient.b3553770663b") })
         root.addView(Switch(this).apply {
-            text = "Usage observation (samo lokalni AAC dogodki)"
+            text = t("screen.patient.d1909c2822aa")
             isChecked = AacObservation.isEnabled(this@AdminSuggestionsActivity)
             setOnCheckedChangeListener { _, value -> AacObservation.setEnabled(this@AdminSuggestionsActivity, value) }
         })
         val statuses = listOf(null, SuggestionStatus.ADMIN_REVIEW, SuggestionStatus.APPROVED, SuggestionStatus.REJECTED, SuggestionStatus.MERGED_WITH_EXISTING)
         root.addView(Spinner(this).apply {
             adapter = ArrayAdapter(this@AdminSuggestionsActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("ALL", "ADMIN_REVIEW", "APPROVED", "REJECTED", "MERGED"))
+                statuses.map { t("screen.ai.status.${it?.name ?: "ALL"}") })
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
@@ -62,10 +63,10 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(cards) }, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(LinearLayout(this).apply {
-            addView(Button(this@AdminSuggestionsActivity).apply { text = "PREJŠNJA"; setOnClickListener { page = (page - 1).coerceAtLeast(0); refresh() } })
-            addView(Button(this@AdminSuggestionsActivity).apply { text = "NASLEDNJA"; setOnClickListener { page++; refresh() } })
+            addView(Button(this@AdminSuggestionsActivity).apply { text = t("screen.patient.6b343af176ea"); setOnClickListener { page = (page - 1).coerceAtLeast(0); refresh() } })
+            addView(Button(this@AdminSuggestionsActivity).apply { text = t("screen.patient.3a8a3c83d29b"); setOnClickListener { page++; refresh() } })
         })
-        root.addView(Button(this).apply { text = "NAZAJ"; setOnClickListener { finish() } })
+        root.addView(Button(this).apply { text = t("screen.patient.0d434e303c42"); setOnClickListener { finish() } })
         setContentView(root)
         val app = applicationContext
         repository = AacSuggestionRepository(AacObservation.directory(app)) {
@@ -75,12 +76,12 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
             val expectedLocalCount = file?.takeIf { it.exists() }?.let {
                 val raw = it.readText().trim()
                 val rows = if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw).getJSONArray("items")
-                require(rows.length() > 0) { "Lokalni AAC katalog je prazen" }
+                require(rows.length() > 0) { t("screen.patient.9290391abaf6") }
                 repeat(rows.length()) { index -> require(rows.getJSONObject(index).getString("id").isNotBlank()) }
                 rows.length()
             }
             val local = AacEditorStorage.loadItems(app)
-            require(expectedLocalCount == null || local.size == expectedLocalCount) { "Lokalni AAC katalog ni v celoti berljiv" }
+            require(expectedLocalCount == null || local.size == expectedLocalCount) { t("screen.patient.fac86f3bd9b1") }
             (AacStarterContentV1.items() + local).associateBy { it.id }.values.toList()
         }
         refresh()
@@ -102,26 +103,29 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed || currentGeneration != generation) return@runOnUiThread
                     page = selectedPage; cards.removeAllViews()
-                    cards.addView(TextView(this).apply { text = "${all.size} predlogov · stran ${page + 1}/${lastPage + 1}" })
+                    cards.addView(TextView(this).apply { text = t("screen.patient.ffd0cb3020b2", "p0" to (all.size).toString(), "p1" to (page + 1).toString(), "p2" to (lastPage + 1).toString()) })
                     rows.forEach { (s, duplicate, image) ->
                         cards.addView(TemporaryIconRenderer.create(this, s, image))
                         cards.addView(TextView(this).apply {
-                            text = "SL: ${s.labelSl}\nUK: ${s.labelUk}\nVir: ${s.sourceType} · ${s.sourceContext}\nConfidence: ${s.confidence}\nParent: ${s.suggestedParentId.orEmpty()}\nDuplicate: ${duplicate.kind} ${duplicate.itemIds.joinToString()}\nStatus: ${s.status}"
+                            text = t("screen.patient.a530be69027e", "p0" to s.labelSl, "p1" to s.labelUk, "p2" to s.sourceType, "p3" to s.sourceContext,
+                                "p4" to com.rehab2.settings.L10n.number(s.confidence, com.rehab2.settings.L10n.ui(this@AdminSuggestionsActivity)),
+                                "p5" to s.suggestedParentId.orEmpty(), "p6" to t("screen.ai.duplicate.${duplicate.kind.name}"),
+                                "p7" to duplicate.itemIds.joinToString(), "p8" to t("screen.ai.status.${s.status.name}"))
                         })
                         fun action(label: String, run: () -> Unit) { cards.addView(Button(this).apply { text = label; setOnClickListener { run() } }) }
-                        action("UREDI") { edit(s) }
-                        action("ODOBRI") {
+                        action(t("screen.patient.69e89f6d166d")) { edit(s) }
+                        action(t("screen.patient.a34d9c59c963")) {
                             if (duplicate.kind == DuplicateKind.POSSIBLE_DUPLICATE) AlertDialog.Builder(this)
-                                .setMessage("Možen duplikat: ${duplicate.itemIds.joinToString()}. Odobri samo vsebino predloga?")
-                                .setPositiveButton("ODOBRI") { _, _ -> mutate { repository.approve(s.id, acknowledgePossibleDuplicate = true) } }.setNegativeButton("PREKLIČI", null).show()
+                                .setMessage(t("screen.patient.7cc7c5f37a0e", "p0" to (duplicate.itemIds.joinToString()).toString()))
+                                .setPositiveButton(t("screen.patient.a34d9c59c963")) { _, _ -> mutate { repository.approve(s.id, acknowledgePossibleDuplicate = true) } }.setNegativeButton(t("screen.patient.245fb6f29e34"), null).show()
                             else mutate { repository.approve(s.id) }
                         }
-                        action("ZAVRNI") { mutate { repository.reject(s.id) } }
-                        action("ZDRUŽI Z OBSTOJEČIM") {
-                            val input = EditText(this).apply { hint = "Obstoječi AAC ID"; setText(duplicate.itemIds.firstOrNull().orEmpty()) }
-                            AlertDialog.Builder(this).setTitle("Združi predlog").setView(input)
-                                .setPositiveButton("ZDRUŽI") { _, _ -> val id = input.text.toString().trim(); mutate { repository.mergeWithExisting(s.id, id) } }
-                                .setNegativeButton("PREKLIČI", null).show()
+                        action(t("screen.patient.f743d006ca20")) { mutate { repository.reject(s.id) } }
+                        action(t("screen.patient.8c72c9a54298")) {
+                            val input = EditText(this).apply { hint = t("screen.patient.2cec0b7db66e"); setText(duplicate.itemIds.firstOrNull().orEmpty()) }
+                            AlertDialog.Builder(this).setTitle(t("screen.patient.2167b78edd9d")).setView(input)
+                                .setPositiveButton(t("screen.patient.4e2ff566b428")) { _, _ -> val id = input.text.toString().trim(); mutate { repository.mergeWithExisting(s.id, id) } }
+                                .setNegativeButton(t("screen.patient.245fb6f29e34"), null).show()
                         }
                     }
                 }
@@ -132,28 +136,28 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         worker.execute { runCatching { action() }.onSuccess { runOnUiThread { if (!isFinishing && !isDestroyed) refresh() } }.onFailure { showError(it) } }
     }
     private fun showError(error: Throwable) = runOnUiThread {
-        if (!isFinishing && !isDestroyed) Toast.makeText(this, "Predlog ni shranjen/prebran: ${error.message}", Toast.LENGTH_LONG).show()
+        if (!isFinishing && !isDestroyed) Toast.makeText(this, t("screen.patient.1cd7c86f2753", "p0" to (error.message).toString()), Toast.LENGTH_LONG).show()
     }
     private fun edit(s: AacSuggestion) {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun field(label: String, value: String) = EditText(this).apply { hint = label; setText(value); form.addView(this) }
-        val meaning = field("Normalizirani pomen", s.normalizedMeaning)
-        val sl = field("SL label", s.labelSl); val uk = field("UK label", s.labelUk)
-        val speechSl = field("SL govor", s.speechSl); val speechUk = field("UK govor", s.speechUk)
-        val parent = field("Parent ID", s.suggestedParentId.orEmpty())
-        val tags = field("Semantic tags (vejica)", s.semanticTags.joinToString(","))
-        val note = field("Admin opomba", s.adminNote)
+        val meaning = field(t("screen.patient.359a10b0c180"), s.normalizedMeaning)
+        val sl = field(t("screen.patient.a752511c2e3f"), s.labelSl); val uk = field(t("screen.patient.ca199bcf865a"), s.labelUk)
+        val speechSl = field(t("screen.patient.bac8ef7be74d"), s.speechSl); val speechUk = field(t("screen.patient.c3d90914f159"), s.speechUk)
+        val parent = field(t("screen.patient.9db1a8a9cb7c"), s.suggestedParentId.orEmpty())
+        val tags = field(t("screen.patient.b17a2a3b1e2b"), s.semanticTags.joinToString(","))
+        val note = field(t("screen.patient.ac345823819b"), s.adminNote)
         val category = Spinner(this).apply {
-            adapter = ArrayAdapter(this@AdminSuggestionsActivity, android.R.layout.simple_spinner_dropdown_item, TemporaryCategory.values().map { it.name })
+            adapter = ArrayAdapter(this@AdminSuggestionsActivity, android.R.layout.simple_spinner_dropdown_item, TemporaryCategory.values().map { t("screen.ai.category.${it.name}") })
             setSelection(s.temporaryCategory.ordinal); form.addView(this)
         }
-        AlertDialog.Builder(this).setTitle("Uredi predlog").setView(ScrollView(this).apply { addView(form) })
-            .setPositiveButton("SHRANI") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("screen.patient.7776e5f71a7a")).setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton(t("screen.patient.4c8cd7d9b5c7")) { _, _ ->
                 val updated = s.copy(normalizedMeaning = meaning.text.toString().trim(), labelSl = sl.text.toString().trim(), labelUk = uk.text.toString().trim(),
                     speechSl = speechSl.text.toString(), speechUk = speechUk.text.toString(), suggestedParentId = parent.text.toString().trim().ifBlank { null },
                     semanticTags = tags.text.toString().split(',').map { it.trim() }.filter { it.isNotBlank() }, adminNote = note.text.toString(),
                     temporaryCategory = TemporaryCategory.values()[category.selectedItemPosition])
                 mutate { repository.update(updated) }
-            }.setNegativeButton("PREKLIČI", null).show()
+            }.setNegativeButton(t("screen.patient.245fb6f29e34"), null).show()
     }
 }

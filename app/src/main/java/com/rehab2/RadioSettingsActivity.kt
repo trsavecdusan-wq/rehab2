@@ -11,6 +11,7 @@ import com.rehab2.radio.SavedRadioStation
 import com.rehab2.radio.RadioStationStore
 
 class RadioSettingsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         private const val MP3_SLOT_INDEX = 5
     }
@@ -130,13 +131,13 @@ class RadioSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         button.isEnabled = true
-        button.text = if (station.visible) "VIDNO" else "NEVIDNO"
+        button.text = if (station.visible) t("screen.system.af1b9b584ff3") else t("screen.system.c4f0eb953889")
         button.backgroundTintList = ColorStateList.valueOf(
             if (station.visible) 0xFF2E8B57.toInt() else 0xFFA64040.toInt()
         )
         button.setOnClickListener {
             val updated = store.toggleVisibility(station.stationUuid, station.streamUrl) ?: return@setOnClickListener
-            val toastMessage = if (updated.visible) "Postaja vidna" else "Postaja nevidna"
+            val toastMessage = if (updated.visible) t("screen.system.5f91a5b747d3") else t("screen.system.f1663c1b0aba")
             Toast.makeText(this, toastMessage, Toast.LENGTH_SHORT).show()
             renderCurrentPage()
         }

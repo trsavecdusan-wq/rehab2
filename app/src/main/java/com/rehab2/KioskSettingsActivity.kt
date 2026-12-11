@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 /** Non-exported; reached only through the existing caregiver PIN or the apps-page PIN. */
 class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     override fun onCreate(state:Bundle?){super.onCreate(state)}
     override fun onResume(){super.onResume();render()}
     private fun render() {
@@ -16,7 +17,7 @@ class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         fun text(s:String){root.addView(TextView(this).apply{text=s;textSize=18f})}
         fun button(s:String,action:()->Unit){root.addView(Button(this).apply{text=s;minHeight=72;setOnClickListener{runCatching(action).onFailure{Toast.makeText(context,it.message,Toast.LENGTH_LONG).show()}}})}
         text(KioskPolicy.status(this))
-        text("Izberite dovoljene aplikacije. NovaRehab ostane na prvi strani s 25 ikonami; programi so na ločeni strani. Seznam ne pomeni sistemske omejitve, dokler upravljani kiosk ni vključen.")
+        text(t("screen.system.2c25864c0cd2"))
         val selected=KioskPolicy.packages(this).toMutableSet()
         val apps=packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
             .filter{it.activityInfo.packageName !in setOf(packageName,"com.android.settings")}.distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(packageManager).toString()}
@@ -28,24 +29,24 @@ class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
                 setOnCheckedChangeListener{_,checked->if(checked)selected.add(pkg)else selected.remove(pkg)}
             })
         }
-        button("SHRANI DOVOLJENE APLIKACIJE") {
+        button(t("screen.system.5f5545106eb9")) {
             if(KioskPolicy.enabled(this))KioskPolicy.manager(this).setLockTaskPackages(KioskPolicy.admin(this),(selected+packageName).toTypedArray())
-            KioskPolicy.prefs(this).edit().putStringSet("apps",selected).apply();Toast.makeText(this,"Seznam shranjen.",Toast.LENGTH_SHORT).show()
+            KioskPolicy.prefs(this).edit().putStringSet("apps",selected).apply();Toast.makeText(this,t("screen.system.bcd89aa07816"),Toast.LENGTH_SHORT).show()
         }
-        button("IZBERI NOVAREHAB KOT DOMAČO APLIKACIJO") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-        text("Nastavljivo spanje brez skrbniške pravice zaslon zatemni in prepusti izklop Androidu. Za zaklep ob točnem roku lahko ločeno omogočite samo pravico zaklepanja. To ne vključi kioska in ne briše podatkov. Varen PIN zaslona ostane veljaven.")
-        button("OMOGOČI PRAVICO ZA SPANJE / ZAKLEP ZASLONA") {
+        button(t("screen.system.619751c973f5")) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        text(t("screen.system.e305f8cb038a"))
+        button(t("screen.system.2b227db43af7")) {
             startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,KioskPolicy.admin(this))
-                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,"NovaRehab lahko zaklene zaslon po nastavljenem času brez napajanja. Podatkov ne briše."))
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,t("screen.system.d9a18e1c5f51")))
         }
-        button("VKLJUČI UPRAVLJANI KIOSK") {
-            AlertDialog.Builder(this).setMessage("Vključim sistemsko omejitev na shranjeni seznam? Izhod ostane prek SKRBNIK in vašega PIN-a. Na nepripravljeni napravi se dejanje zavrne; podatkov ne ponastavlja.")
-                .setNegativeButton("NAZAJ",null).setPositiveButton("VKLJUČI"){_,_->runCatching{KioskPolicy.enable(this)}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}}.show()
+        button(t("screen.system.3396f4ca3945")) {
+            AlertDialog.Builder(this).setMessage(t("screen.system.83773de9295a"))
+                .setNegativeButton(t("screen.system.0d434e303c42"),null).setPositiveButton(t("screen.system.270f66598375")){_,_->runCatching{KioskPolicy.enable(this)}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}}.show()
         }
-        button("SKRBNIŠKI IZHOD IZ KIOSKA") {KioskPolicy.disable(this);render()}
-        text("Popolnoma ugasnjene tablice običajen APK ne more prižgati. Podpora zagonu ob polnilcu je odvisna od modela. Varnega zaklepa po zagonu ne obidemo. Brez rootanja, sprememb zagona ali ponastavljanja.")
-        button("NAZAJ"){finish()};setContentView(ScrollView(this).apply{addView(root)})
+        button(t("screen.system.b01e6d22b569")) {KioskPolicy.disable(this);render()}
+        text(t("screen.system.4545597c5cf2"))
+        button(t("screen.system.0d434e303c42")){finish()};setContentView(ScrollView(this).apply{addView(root)})
         SettingsGuide.install(this, SettingsGuideTopics.kiosk)
     }
 }

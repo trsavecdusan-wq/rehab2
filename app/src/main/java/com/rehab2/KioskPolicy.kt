@@ -8,6 +8,8 @@ import android.content.*
 import android.os.Build
 
 object KioskPolicy {
+    private fun t(c:Context,key:String,vararg arguments:Pair<String,String>) = com.rehab2.settings.L10n.uiText(c,"screen.kiosk.$key",*arguments)
+    private fun yesNo(c:Context,value:Boolean) = t(c,if(value)"yes" else "no")
     fun prefs(c:Context)=c.getSharedPreferences("kiosk_852",Context.MODE_PRIVATE)
     fun admin(c:Context)=ComponentName(c,NovaDeviceAdminReceiver::class.java)
     fun manager(c:Context)=c.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
@@ -21,12 +23,11 @@ object KioskPolicy {
     fun status(c:Context):String {
         val state=if(Build.VERSION.SDK_INT>=23)(c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).lockTaskModeState else 0
         return "${Build.MANUFACTURER} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}\n"+
-            "Domača aplikacija: ${home(c)} • lastnik naprave: ${owner(c)}\n"+
-            "Upravljani kiosk: ${enabled(c)&&state==ActivityManager.LOCK_TASK_MODE_LOCKED}\n"+
-            "Samo izbira domače aplikacije ne omeji drugih aplikacij. Polni način potrebuje obstoječe upravljanje naprave in Android 9 ali novejši."
+            t(c,"status","home" to yesNo(c,home(c)),"owner" to yesNo(c,owner(c)),"enabled" to yesNo(c,enabled(c)&&state==ActivityManager.LOCK_TASK_MODE_LOCKED))+"\n"+
+            t(c,"requirements")
     }
     fun enable(a:Activity) {
-        check(Build.VERSION.SDK_INT>=28&&owner(a)){"Potrebna sta Android 9+ in pripravljena upravljana naprava. Brez ponastavljanja."}
+        check(Build.VERSION.SDK_INT>=28&&owner(a)){t(a,"notProvisioned")}
         val dpm=manager(a);val component=admin(a)
         // Keep system power controls. No notifications, overview or external settings.
         dpm.setLockTaskPackages(component,(packages(a)+a.packageName).toTypedArray())
@@ -54,7 +55,7 @@ object KioskPolicy {
     }
     fun launch(a:Activity,pkg:String) {
         check(pkg in packages(a))
-        val intent=a.packageManager.getLaunchIntentForPackage(pkg)?:error("Aplikacija ni več nameščena.")
+        val intent=a.packageManager.getLaunchIntentForPackage(pkg)?:error(t(a,"missingApp"))
         if(enabled(a)) {
             check(Build.VERSION.SDK_INT>=28&&owner(a)&&manager(a).isLockTaskPermitted(pkg))
             a.startActivity(intent,ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())

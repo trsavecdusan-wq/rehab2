@@ -31,9 +31,14 @@ object TemporaryIconRenderer {
         setPadding(16, 16, 16, 16); setBackgroundColor(Color.rgb(235, 239, 243))
         addView(ImageView(context).apply {
             if (image != null) setImageBitmap(image) else setImageResource(android.R.drawable.ic_menu_help)
-            contentDescription = suggestion.temporaryCategory.name
+            contentDescription = com.rehab2.settings.L10n.uiText(context,"screen.ai.category.${suggestion.temporaryCategory.name}")
         }, LinearLayout.LayoutParams(96, 96))
-        addView(TextView(context).apply { text = suggestion.labelSl; textSize = 26f; setTextColor(Color.BLACK) })
-        addView(TextView(context).apply { text = "ZAČASNO · ${suggestion.temporaryCategory}"; textSize = 18f; setTextColor(Color.DKGRAY) })
+        val language=com.rehab2.settings.L10n.ui(context)
+        val original=mapOf("sl" to suggestion.labelSl,"uk" to suggestion.labelUk)[language].orEmpty().ifBlank { suggestion.labelSl }
+        addView(TextView(context).apply { text = original; textSize = 26f; setTextColor(Color.BLACK) })
+        addView(TextView(context).apply {
+            text = com.rehab2.settings.L10n.uiText(context,"screen.ai.temporary","category" to com.rehab2.settings.L10n.uiText(context,"screen.ai.category.${suggestion.temporaryCategory.name}"))
+            textSize = 18f; setTextColor(Color.DKGRAY)
+        })
     }
 }

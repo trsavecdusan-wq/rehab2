@@ -996,9 +996,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             this,
             onStatusChanged = { status ->
                 recordLastAudioEvent("RADIO status=$status")
-                if (status == "Napaka pri predvajanju") {
+                if (status == RadioPlayerController.Status.ERROR) {
                     runOnUiThread {
-                        Toast.makeText(this, "Postaja se ne predvaja", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, status.label(this), Toast.LENGTH_SHORT).show()
                         radioPlayerController.stop()
                         activeStationKey = null
                         updateRadioTileColors()

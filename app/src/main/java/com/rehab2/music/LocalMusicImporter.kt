@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import java.io.FileOutputStream
 
 class LocalMusicImporter(private val context: Context) {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(context, key, *arguments)
     data class ImportResult(
         val totalFound: Int,
         val importedTracks: List<String>,
@@ -24,18 +25,18 @@ class LocalMusicImporter(private val context: Context) {
 
     fun importFromTree(treeUri: Uri, onProgress: (String) -> Unit): ImportResult {
         val store = LocalMusicStore(context)
-        onProgress("Priprava uvoza")
+        onProgress(t("screen.system.3114e83683f6"))
 
         val foundFiles = mutableListOf<SourceAudioFile>()
         try {
-            onProgress("Pregledujem mapo...")
+            onProgress(t("screen.system.c455c7064313"))
             collectAudioFiles(treeUri, foundFiles)
         } catch (_: Exception) {
-            onProgress("Napaka pri branju datoteke")
+            onProgress(t("screen.system.1992c99a104e"))
         }
 
-        onProgress("Najdene datoteke: ${foundFiles.size}")
-        onProgress("Primerjam z obstoječo knjižnico...")
+        onProgress(t("screen.system.4768bffcffa0", "p0" to (foundFiles.size).toString()))
+        onProgress(t("screen.system.b5bf1dec3de9"))
 
         val imported = mutableListOf<String>()
         val skipped = mutableListOf<String>()
@@ -44,13 +45,13 @@ class LocalMusicImporter(private val context: Context) {
 
         newFiles.forEachIndexed { index, source ->
             try {
-                onProgress("Kopiram datoteko ${index + 1} od ${newFiles.size}")
+                onProgress(t("screen.system.52a8ddf0fc1b", "p0" to (index + 1).toString(), "p1" to (newFiles.size).toString()))
                 val targetFile = store.createUniqueLibraryFile(source.displayName)
                 context.contentResolver.openInputStream(source.uri)?.use { input ->
                     FileOutputStream(targetFile).use { output ->
                         input.copyTo(output)
                     }
-                } ?: throw IllegalStateException("Napaka pri branju datoteke")
+                } ?: throw IllegalStateException(t("screen.system.1992c99a104e"))
 
                 val track = store.createTrack(
                     displayName = source.displayName,
@@ -70,7 +71,7 @@ class LocalMusicImporter(private val context: Context) {
         foundFiles.filter { store.hasTrack(it.displayName, it.sizeBytes) && it.displayName !in imported }
             .forEach { skipped += it.displayName }
 
-        onProgress("Uvoz končan")
+        onProgress(t("screen.system.22837426a4c2"))
         return ImportResult(
             totalFound = foundFiles.size,
             importedTracks = imported,

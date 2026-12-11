@@ -25,6 +25,7 @@ import com.rehab2.radio.RadioSearchPresetsStore
 import com.rehab2.radio.RadioSearchResult
 
 class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         private val GENRE_PRESETS = listOf(
             "pop",
@@ -116,7 +117,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun performSearch(mode: SearchMode) {
         val query = searchInput.text.toString().trim()
         if (query.isEmpty()) {
-            Toast.makeText(this, "Vpi\u0161i iskalni pojem", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.system.da4bba911820"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -131,7 +132,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
             clearCountryGenreState()
         }
 
-        statusText.text = "Nalagam..."
+        statusText.text = t("screen.system.b18cad11f815")
         resultsContainer.removeAllViews()
 
         Thread {
@@ -142,7 +143,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
                         if (mode == SearchMode.COUNTRY) {
                             lastCountryResults = emptyList()
                         }
-                        statusText.text = "Ni rezultatov"
+                        statusText.text = t("screen.system.5ce30e2519fd")
                     } else {
                         if (mode == SearchMode.COUNTRY) {
                             lastCountryResults = results
@@ -151,7 +152,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
                     }
                 }
             } catch (error: Exception) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: "Napaka pri iskanju postaj"
+                val message = error.message?.takeIf { it.isNotBlank() } ?: t("screen.system.0e41a0395d99")
                 mainHandler.post {
                     if (mode == SearchMode.COUNTRY) {
                         lastCountryResults = emptyList()
@@ -185,7 +186,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
             isFocusable = true
             setOnClickListener {
                 if (result.streamUrl.isBlank()) {
-                    Toast.makeText(context, "Postaja nima veljavnega URL", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("screen.system.8a014574238e"), Toast.LENGTH_SHORT).show()
                 } else {
                     val intent = Intent(context, RadioPreviewActivity::class.java).apply {
                         putExtra(RadioPreviewActivity.EXTRA_STATION_UUID, result.stationUuid)
@@ -202,9 +203,9 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
 
-        row.addView(createResultText(result.name.ifBlank { "Brez imena" }, 20f, true))
-        row.addView(createResultText(result.country.ifBlank { "Neznana dr\u017Eava" }, 15f, false))
-        row.addView(createResultText(result.tags.ifBlank { "Brez oznak" }, 14f, false))
+        row.addView(createResultText(result.name.ifBlank { t("screen.system.cdae2ca126b8") }, 20f, true))
+        row.addView(createResultText(result.country.ifBlank { t("screen.system.51a46f63db23") }, 15f, false))
+        row.addView(createResultText(result.tags.ifBlank { t("screen.system.7d793e57358c") }, 14f, false))
 
         val extraLine = buildString {
             if (!result.codec.isNullOrBlank()) append(result.codec)
@@ -242,7 +243,11 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderCountryPresets() {
         renderPresetButtons(
             container = countryPresetsContainer,
-            values = presetsStore.loadCountries()
+            values = presetsStore.loadCountries(),
+            label = { country ->
+                val code = mapOf("Slovenija" to "SI", "Ukrajina" to "UA", "Hrvaška" to "HR", "Avstrija" to "AT", "Nemčija" to "DE")[country]
+                if(code == null) country else java.util.Locale("", code).getDisplayCountry(com.rehab2.settings.L10n.locale(com.rehab2.settings.L10n.ui(this)))
+            }
         ) { country ->
             runPresetSearch(country, SearchMode.COUNTRY)
         }
@@ -251,7 +256,8 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderGenrePresets() {
         renderPresetButtons(
             container = genrePresetsContainer,
-            values = GENRE_PRESETS
+            values = GENRE_PRESETS,
+            label = ::genreLabel
         ) { genre ->
             runPresetSearch(genre, SearchMode.GENRE)
         }
@@ -260,6 +266,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderPresetButtons(
         container: LinearLayout,
         values: List<String>,
+        label: (String) -> String,
         onClick: (String) -> Unit
     ) {
         container.removeAllViews()
@@ -273,7 +280,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
                         params.marginEnd = dp(8)
                     }
                 }
-                text = value
+                text = label(value)
                 textSize = 16f
                 isAllCaps = false
                 gravity = Gravity.CENTER
@@ -318,8 +325,8 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showGenreFilterChooser() {
         AlertDialog.Builder(this)
-            .setTitle("ZVRST")
-            .setItems(COUNTRY_GENRE_FILTERS.toTypedArray()) { _, which ->
+            .setTitle(t("screen.system.50943a6dc1e6"))
+            .setItems(COUNTRY_GENRE_FILTERS.map(::genreLabel).toTypedArray()) { _, which ->
                 val selected = COUNTRY_GENRE_FILTERS[which]
                 if (selected == "All") {
                     selectedCountryGenreFilter = null
@@ -331,6 +338,8 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
             }
             .show()
     }
+
+    private fun genreLabel(value: String) = t("screen.radio.genre.${value.lowercase(java.util.Locale.ROOT)}")
 
     private fun searchSelectedCountry() {
         val country = lastSelectedCountryQuery ?: return
@@ -350,7 +359,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         if (filtered.isEmpty()) {
-            statusText.text = "Ni rezultatov"
+            statusText.text = t("screen.system.5ce30e2519fd")
             resultsContainer.removeAllViews()
         } else {
             renderDisplayedResults(filtered)
@@ -358,7 +367,7 @@ class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun renderDisplayedResults(results: List<RadioSearchResult>) {
-        statusText.text = "Najdenih postaj: ${results.size}"
+        statusText.text = t("screen.system.9dd8671347cb", "p0" to (results.size).toString())
         renderResults(results)
     }
 

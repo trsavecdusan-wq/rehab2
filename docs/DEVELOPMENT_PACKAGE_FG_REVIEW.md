@@ -33,6 +33,10 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+Dopolnitev lokalizacije: 1945 ključev. Dodatno so migrirani radio/lokalna glasba/kiosk, priprava pacientovega profila, osebni prikaz ikon in pregled AI-predlogov. Stanje radia je tipiziran enum; preveden napis ne odloča več o predvajanju. Imena postaj, osebna imena, izvirniki predlogov in strojne vrednosti ostajajo nespremenjeni. Lokalna kompilacija in 14 testov slovarja uspejo. Zvočno ojačenje/usmerjanje ni spremenjeno.
+
+Podpisana gradnja `f05e29f0` (`48697696516`) uspe. Emulator `48697733298` je obstal pred novimi testi nastavitev, ker je orodje še iskalo »NAZAJ / НАЗАД«; artefakt XML potrjuje dejanski »NAZAJ«. Popravljeno je pričakovanje testa, preverjanje znova sledi. Tega zagona ne štejemo za uspešno preverjanje celotne lokalizacije.
+
 Dopolnitev 11. 12.: `2ef752e5` je prestal podpisano/debug gradnjo `48695469535` in celotno sintetično matriko štirih klicev `48695468964`. Popravek UTF-8 testnega strežnika je s tem preverjen v CI. Naslednji sklop vsebuje 1730 skupnih ključev; dodatno migrira dinamične statuse/povzetke/diagnostiko glavnih nastavitev. Enote in decimalni prikaz so lokalizirani, shranjevanje pa uporablja stabilne vrednosti (FEMALE/MALE, številska hitrost, način napajanja). Popravljena je tudi napačno označena prva izbira hitrosti v obstoječem izbirniku. Lokalna kompilacija in 12 testov slovarja uspejo. Novi testi ločitve jezika strokovnih uporabnikov/prejemnikov in dejanskega UK → SL shranjevanja še čakajo emulator; niso navedeni kot uspešni.
 
 LANG-GLOBAL-001 še ni dokončan: ostajajo stari dinamični meniji/izpisi, nekatera sistemska in AI-sporočila ter obstoječe spletne strani. XML-postavitve so prevedene, vendar to ne pomeni, da so prevedena tudi vsa besedila, ki jih pozneje ustvari programska koda. Centralni sistem ne pomeni samodejne potrditve prevodov celotnega izdelka. Nemščina še ni podprta; ni tihega označevanja slovenskega dokumenta kot nemškega. Aktivni že odprti stari zaslon se po spremembi jezika osveži ob ponovnem odprtju; zaščitenih zaslonov ne zaženemo mimo PIN-a.

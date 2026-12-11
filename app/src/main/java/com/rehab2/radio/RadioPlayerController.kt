@@ -13,9 +13,12 @@ import org.json.JSONObject
 
 class RadioPlayerController(
     private val context: Context,
-    private val onStatusChanged: (String) -> Unit,
+    private val onStatusChanged: (Status) -> Unit,
     private val onDebug: (String) -> Unit = {}
 ) {
+    enum class Status { LOADING, PLAYING, ERROR;
+        fun label(context: Context) = com.rehab2.settings.L10n.uiText(context, "screen.radio.status.$name")
+    }
     private var volumeBeforeDucking: Float? = null
 
     private val renderers = object:androidx.media3.exoplayer.DefaultRenderersFactory(context) {
@@ -35,10 +38,10 @@ class RadioPlayerController(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 trace("player state=$playbackState playWhenReady=$playWhenReady isPlaying=$isPlaying")
                 when (playbackState) {
-                    Player.STATE_BUFFERING -> onStatusChanged("Nalagam...")
+                    Player.STATE_BUFFERING -> onStatusChanged(Status.LOADING)
                     Player.STATE_READY -> {
                         if (isPlaying) {
-                            onStatusChanged("Postaja deluje")
+                            onStatusChanged(Status.PLAYING)
                         }
                     }
                 }
@@ -47,13 +50,13 @@ class RadioPlayerController(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 trace("isPlaying=$isPlaying")
                 if (isPlaying) {
-                    onStatusChanged("Postaja deluje")
+                    onStatusChanged(Status.PLAYING)
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 trace("player error=${error.errorCodeName}: ${error.message}")
-                onStatusChanged("Napaka pri predvajanju")
+                onStatusChanged(Status.ERROR)
             }
         })
     }
@@ -65,7 +68,7 @@ class RadioPlayerController(
     fun play(url: String) {
         RadioLevelReference.reset()
         trace("play request url=${url.take(120)}")
-        onStatusChanged("Nalagam...")
+        onStatusChanged(Status.LOADING)
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.playWhenReady = true

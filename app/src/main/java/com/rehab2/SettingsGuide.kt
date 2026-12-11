@@ -64,7 +64,7 @@ object SettingsGuide {
         }
         fun findTarget(step: Step): View? {
             if (step.target.isBlank()) return null
-            val label=if(step.target.startsWith("call."))t(step.target) else step.target
+            val label=if(step.target.startsWith("call.") || step.target.startsWith("screen."))t(step.target) else step.target
             val id = activity.resources.getIdentifier(step.target, "id", activity.packageName)
             val byId = if (id == 0) null else page.findViewById<View>(id)
             if (byId != null && visible(byId)) return byId

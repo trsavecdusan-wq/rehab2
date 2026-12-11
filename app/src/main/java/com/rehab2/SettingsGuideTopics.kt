@@ -85,9 +85,9 @@ object SettingsGuideTopics {
         Step("guide.pack.4.title", "guide.pack.4.help", "btnBackAacPackSettings")
     ))
     val kiosk = Topic("guide.kiosk.title", listOf(
-        Step("guide.kiosk.1.title", "guide.kiosk.1.help", "SHRANI DOVOLJENE APLIKACIJE"),
-        Step("guide.kiosk.2.title", "guide.kiosk.2.help", "IZBERI NOVAREHAB KOT DOMAČO APLIKACIJO"),
-        Step("guide.kiosk.3.title", "guide.kiosk.3.help", "OMOGOČI PRAVICO ZA SPANJE"),
+        Step("guide.kiosk.1.title", "guide.kiosk.1.help", "screen.system.5f5545106eb9"),
+        Step("guide.kiosk.2.title", "guide.kiosk.2.help", "screen.system.619751c973f5"),
+        Step("guide.kiosk.3.title", "guide.kiosk.3.help", "screen.system.2b227db43af7"),
         Step("guide.kiosk.4.title", "guide.kiosk.4.help", "call.back")
     ))
     val live = Topic("guide.live.title", listOf(

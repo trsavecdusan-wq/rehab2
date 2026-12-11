@@ -26,6 +26,7 @@ import java.io.File
 import java.util.Locale
 
 class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private companion object {
         private const val PREFS_FILE = "rehab2_prefs"
         private const val PREF_AAC_GRID_SIZE = "aac_grid_size"
@@ -100,7 +101,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         )
         root.addView(helperView, helperParams)
 
-        cancelWizardButton = actionButton("PREKINI NASTAVITEV", 0xFF8A3A3A.toInt()).apply {
+        cancelWizardButton = actionButton(t("screen.patient.dd3d7858e977"), 0xFF8A3A3A.toInt()).apply {
             setOnClickListener { finish() }
         }
         val cancelParams = LinearLayout.LayoutParams(
@@ -123,7 +124,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(16), 0, 0)
         }
-        backButton = actionButton("NAZAJ", 0xFF3A3F45.toInt()).apply {
+        backButton = actionButton(t("screen.patient.0d434e303c42"), 0xFF3A3F45.toInt()).apply {
             setOnClickListener {
                 if (step == 0) finish() else {
                     step -= 1
@@ -131,7 +132,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }
         }
-        skipButton = actionButton("PRESKOČI", 0xFF3A3F45.toInt()).apply {
+        skipButton = actionButton(t("screen.patient.303ad4132a42"), 0xFF3A3F45.toInt()).apply {
             setOnClickListener {
                 if (step == 3) {
                     step += 1
@@ -139,7 +140,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }
         }
-        nextButton = actionButton("NAPREJ", 0xFF2F5F9E.toInt()).apply {
+        nextButton = actionButton(t("screen.patient.f96f3856be79"), 0xFF2F5F9E.toInt()).apply {
             setOnClickListener { handleNext() }
         }
         val backParams = LinearLayout.LayoutParams(0, dp(64), 1f).apply {
@@ -164,8 +165,8 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderStep() {
         content.removeAllViews()
         skipButton.visibility = if (step == 3) View.VISIBLE else View.GONE
-        nextButton.text = if (step == 4) "KONČAJ" else "NAPREJ"
-        titleView.text = "KORAK ${step + 1}/5"
+        nextButton.text = if (step == 4) t("screen.patient.71e54c5e652c") else t("screen.patient.f96f3856be79")
+        titleView.text = t("screen.patient.4ba98634035d", "p0" to (step + 1).toString())
         when (step) {
             0 -> renderNameStep()
             1 -> renderLanguageStep()
@@ -176,36 +177,36 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun renderNameStep() {
-        helperView.text = "Ime pacientke"
-        content.addView(sectionText("Vpišite ime, ki ga bo aplikacija uporabljala v osebnih odgovorih."))
-        content.addView(editText("Ime pacientke", patientName) { patientName = it })
-        content.addView(choiceButton("\u017dENSKA", selected = patientGender == PatientProfileSettings.GENDER_FEMALE) {
+        helperView.text = t("screen.patient.0dbb4efc98d2")
+        content.addView(sectionText(t("screen.patient.b5029748f87e")))
+        content.addView(editText(t("screen.patient.0dbb4efc98d2"), patientName) { patientName = it })
+        content.addView(choiceButton(t("screen.patient.4aeadb75e400"), selected = patientGender == PatientProfileSettings.GENDER_FEMALE) {
             patientGender = PatientProfileSettings.GENDER_FEMALE
             renderStep()
         })
-        content.addView(choiceButton("MO\u0160KI", selected = patientGender == PatientProfileSettings.GENDER_MALE) {
+        content.addView(choiceButton(t("screen.patient.f2d0837678ca"), selected = patientGender == PatientProfileSettings.GENDER_MALE) {
             patientGender = PatientProfileSettings.GENDER_MALE
             renderStep()
         })
     }
 
     private fun renderLanguageStep() {
-        helperView.text = "Glavni jezik"
-        content.addView(sectionText("Izberite ali vpišite glavni jezik pacientke."))
-        content.addView(editText("Glavni jezik", mainLanguage.ifBlank { "slovenščina" }) { mainLanguage = it })
-        content.addView(choiceButton("SLOVENŠČINA") {
+        helperView.text = t("screen.patient.85a94999724b")
+        content.addView(sectionText(t("screen.patient.a3f66754c7e7")))
+        content.addView(editText(t("screen.patient.85a94999724b"), mainLanguage.ifBlank { "slovenščina" }) { mainLanguage = it })
+        content.addView(choiceButton(t("screen.patient.88029694be00")) {
             mainLanguage = "slovenščina"
             renderStep()
         })
-        content.addView(choiceButton("UKRAJINŠČINA") {
+        content.addView(choiceButton(t("screen.patient.1525f64359c2")) {
             mainLanguage = "ukrajinščina"
             renderStep()
         })
     }
 
     private fun renderGridStep() {
-        helperView.text = "Velikost mreže"
-        content.addView(sectionText("Večja mreža pokaže več ikon. Manjša mreža je lažja za uporabo."))
+        helperView.text = t("screen.patient.792468a10563")
+        content.addView(sectionText(t("screen.patient.304b7d0037ff")))
         GRID_OPTIONS.forEach { size ->
             content.addView(choiceButton("${size}x$size", selected = gridSize == size) {
                 gridSize = size
@@ -215,8 +216,8 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun renderPhotoStep() {
-        helperView.text = "Fotografija pacientke"
-        content.addView(sectionText("Izberite fotografijo iz galerije ali ta korak preskočite."))
+        helperView.text = t("screen.patient.de157dd51e84")
+        content.addView(sectionText(t("screen.patient.2760c27855c2")))
         val currentPhoto = selectedPhotoFile?.takeIf { it.exists() && it.isFile && it.length() > 0L }
         if (currentPhoto != null) {
             BitmapFactory.decodeFile(currentPhoto.absolutePath)?.let { bitmap ->
@@ -235,30 +236,30 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 content.addView(previewView, previewParams)
             }
-            content.addView(summaryText("Izbrana fotografija", currentPhoto.name))
+            content.addView(summaryText(t("screen.patient.c638f74452fc"), currentPhoto.name))
         } else {
-            content.addView(summaryText("Fotografija", "Ni izbrana."))
+            content.addView(summaryText(t("screen.patient.0b1d1942fdb1"), t("screen.patient.4f6f23788c48")))
         }
-        content.addView(choiceButton("IZBERI FOTOGRAFIJO") {
+        content.addView(choiceButton(t("screen.patient.fdb2cfe08607")) {
             openPatientPhotoPicker()
         })
     }
 
     private fun renderConfirmStep() {
-        helperView.text = "Potrditev"
-        content.addView(sectionText("Preverite podatke in pritisnite KONČAJ."))
-        content.addView(summaryText("Ime pacientke", patientName.ifBlank { "Ni vpisano" }))
-        content.addView(summaryText("Spol", PatientProfileSettings.genderDisplayLabel(patientGender)))
-        content.addView(summaryText("Glavni jezik", mainLanguage.ifBlank { "slovenščina" }))
-        content.addView(summaryText("Velikost mreže", "${gridSize}x$gridSize"))
-        content.addView(summaryText("Fotografija", selectedPhotoFile?.takeIf { it.exists() && it.length() > 0L }?.name ?: "Preskočeno"))
+        helperView.text = t("screen.patient.b40cfddc7211")
+        content.addView(sectionText(t("screen.patient.e9e2f7a470ca")))
+        content.addView(summaryText(t("screen.patient.0dbb4efc98d2"), patientName.ifBlank { t("screen.patient.c587f24f872c") }))
+        content.addView(summaryText(t("screen.patient.b1f8eb5f48b1"), t(if(patientGender == PatientProfileSettings.GENDER_MALE) "screen.settings.genderMale" else "screen.settings.genderFemale")))
+        content.addView(summaryText(t("screen.patient.85a94999724b"), mainLanguage.ifBlank { "slovenščina" }))
+        content.addView(summaryText(t("screen.patient.792468a10563"), "${gridSize}x$gridSize"))
+        content.addView(summaryText(t("screen.patient.0b1d1942fdb1"), selectedPhotoFile?.takeIf { it.exists() && it.length() > 0L }?.name ?: t("screen.patient.6bfb235d880f")))
     }
 
     private fun handleNext() {
         when (step) {
             0 -> {
                 if (patientName.isBlank()) {
-                    Toast.makeText(this, "Vpišite ime pacientke.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.patient.7a47c65f4504"), Toast.LENGTH_SHORT).show()
                     return
                 }
                 step += 1
@@ -294,9 +295,9 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         Toast.makeText(
             this,
             when {
-                profileSaved && speechSynced -> "Pacientka je pripravljena za uporabo."
-                profileSaved -> "Podatki so shranjeni. Govor ikon bo morda treba preveriti."
-                else -> "Nekaterih podatkov ni bilo mogoče shraniti."
+                profileSaved && speechSynced -> t("screen.patient.fb6372625684")
+                profileSaved -> t("screen.patient.200073ad0f77")
+                else -> t("screen.patient.ddb14a6ead02")
             },
             Toast.LENGTH_LONG
         ).show()
@@ -310,10 +311,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
 
         val selectedUri = data?.data
         if (resultCode == Activity.RESULT_OK && selectedUri != null && saveSelectedPatientPhoto(selectedUri)) {
-            Toast.makeText(this, "Fotografija je shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.patient.98c379b053e0"), Toast.LENGTH_SHORT).show()
             renderStep()
         } else {
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.patient.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -325,7 +326,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         try {
             startActivityForResult(intent, REQUEST_PICK_PATIENT_PHOTO)
         } catch (_: Exception) {
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.patient.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
         }
     }
 

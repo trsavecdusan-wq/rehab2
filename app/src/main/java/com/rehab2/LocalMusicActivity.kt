@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.music.LocalMusicImporter
 
 class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         private const val REQUEST_PICK_FOLDER = 1001
         private const val PREFS_NAME = "local_music_prefs"
@@ -35,7 +36,7 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
 
         selectedTreeUri = restoreTreeUri()
         selectedTreeUri?.let {
-            statusText.text = "Mapa izbrana"
+            statusText.text = t("screen.system.56cf5fb8e443")
         }
 
         findViewById<Button>(R.id.btnBackLocalMusic).setOnClickListener {
@@ -49,7 +50,7 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
         findViewById<Button>(R.id.btnImportLocalMusic).setOnClickListener {
             val treeUri = selectedTreeUri
             if (treeUri == null) {
-                Toast.makeText(this, "Najprej izberi mapo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.system.00663c1c236c"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -64,11 +65,11 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
 
                 mainHandler.post {
                     statusText.text = buildString {
-                        append("Uvoz končan")
-                        append("\nUvoženih novih datotek: ${result.importedTracks.size}")
-                        append("\nPreskočenih obstoječih datotek: ${result.skippedTracks.size}")
+                        append(t("screen.system.22837426a4c2"))
+                        append(t("screen.system.6b14fd138bdb", "p0" to (result.importedTracks.size).toString()))
+                        append(t("screen.system.f215731c2cba", "p0" to (result.skippedTracks.size).toString()))
                         if (result.failedTracks.isNotEmpty()) {
-                            append("\nNapaka pri branju datoteke")
+                            append(t("screen.system.0bc92d22c317"))
                         }
                     }
                     renderResults(result)
@@ -93,7 +94,7 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
             .edit()
             .putString(PREF_SELECTED_TREE_URI, treeUri.toString())
             .apply()
-        statusText.text = "Mapa izbrana"
+        statusText.text = t("screen.system.56cf5fb8e443")
     }
 
     @Suppress("DEPRECATION")
@@ -117,13 +118,13 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
         resultsContainer.removeAllViews()
 
         result.importedTracks.forEach { name ->
-            resultsContainer.addView(createResultText("UVOŽENO: $name"))
+            resultsContainer.addView(createResultText(t("screen.system.971d142d8e9e", "p0" to (name).toString())))
         }
         result.skippedTracks.forEach { name ->
-            resultsContainer.addView(createResultText("PRESKOČENO: $name"))
+            resultsContainer.addView(createResultText(t("screen.system.393a83eede59", "p0" to (name).toString())))
         }
         result.failedTracks.forEach { name ->
-            resultsContainer.addView(createResultText("NAPAKA: $name"))
+            resultsContainer.addView(createResultText(t("screen.system.46e424910ac6", "p0" to (name).toString())))
         }
     }
 

@@ -74,6 +74,25 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
             for key in re.findall(r'\bt\("(\w+)"',source):self.assertIn(prefix+key,self.packs['sl'],name)
         for mode in ['ALWAYS_ON','BATTERY_SAVER','POWER_SLEEP']:self.assertIn('screen.power.mode.'+mode,self.packs['sl'])
+        for index in range(3):self.assertIn('screen.settings.speed.'+str(index),self.packs['sl'])
+        for index in range(7):self.assertIn('screen.settings.auditPath.'+str(index),self.packs['sl'])
+    def test_radio_and_ai_enum_labels(self):
+        base=ROOT/'app/src/main/java/com/rehab2'
+        for path,name,prefix in [('radio/RadioPlayerController.kt','Status','screen.radio.status.'),
+                                 ('aac/ai/AacSuggestion.kt','SuggestionStatus','screen.ai.status.'),
+                                 ('aac/ai/AacSuggestion.kt','TemporaryCategory','screen.ai.category.'),
+                                 ('aac/ai/AacDuplicateDetector.kt','DuplicateKind','screen.ai.duplicate.')]:
+            source=(base/path).read_text(encoding='utf-8')
+            body=re.search(r'enum class '+name+r'\s*\{([^;}]+)',source).group(1)
+            for value in body.split(','):self.assertIn(prefix+value.strip(),self.packs['sl'],path)
+        source=(base/'AddRadioStationActivity.kt').read_text(encoding='utf-8')
+        for field in ['GENRE_PRESETS','COUNTRY_GENRE_FILTERS']:
+            body=re.search(field+r' = listOf\((.*?)\)',source,re.S).group(1)
+            for value in re.findall(r'"(\w+)"',body):self.assertIn('screen.radio.genre.'+value.lower(),self.packs['sl'])
+    def test_guide_translation_targets(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/SettingsGuideTopics.kt').read_text(encoding='utf-8')
+        for target in re.findall(r'Step\("[^"]+", "[^"]+", "([^"]+)"\)',source):
+            if target.startswith(('screen.','call.')):self.assertIn(target,self.packs['sl'])
     def test_unicode_and_no_encoding_corruption(self):
         self.assertIn('č',json.dumps(self.packs['sl'],ensure_ascii=False));self.assertIn('ї',json.dumps(self.packs['uk'],ensure_ascii=False))
         for d in self.packs.values():
