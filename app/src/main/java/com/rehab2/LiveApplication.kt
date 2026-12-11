@@ -4,7 +4,8 @@ import com.rehab2.aac.LiveCapture
 class LiveApplication : Application() {
     private var baseInitialized=false
     private var optionalInitialized=false
-    fun optionalModulesActive()=optionalInitialized
+    private var optionalAttempted=false
+    fun optionalModulesActive()=optionalAttempted
     override fun onCreate() {
         super.onCreate()
         com.rehab2.recovery.StartupRecovery.install(this)
@@ -20,6 +21,7 @@ class LiveApplication : Application() {
             baseInitialized=true
         }
         if(!optionalInitialized&&!guard.isolated(this)) {
+            optionalAttempted=true
             guard.begin("calls");com.rehab2.calls.CallInstallHandoff.initialize(this);com.rehab2.calls.CallPush.initialize(this)
             guard.begin("monitor");LiveCapture.initialize(this);com.rehab2.aac.LiveReporting.initialize(this)
             optionalInitialized=true

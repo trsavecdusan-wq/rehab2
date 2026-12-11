@@ -26,15 +26,16 @@ public class IncidentInstrumentation extends Instrumentation {
     }
     private void write(File f,String s)throws Exception{f.getParentFile().mkdirs();try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){out.write(s.getBytes("UTF-8"));}}
     private String read(File f)throws Exception{try(java.io.FileInputStream in=new java.io.FileInputStream(f);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}
+    private byte[] digest(File f)throws Exception{java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");try(java.io.FileInputStream in=new java.io.FileInputStream(f)){byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)d.update(b,0,n);}return d.digest();}
     public void onStart(){Bundle result=new Bundle();try{
         final Context c=getContext();check(c.getPackageName().equals("com.rehab2.incidentprobe"),"Synthetic UID required");
         String apk=c.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
         if(staged){
             File source=new File(c.getExternalFilesDir(null),"candidate.apk");
-            File executable=new File(c.getCodeCacheDir(),"candidate-944.apk");
-            check(!executable.exists(),"Use fresh synthetic probe state");
+            File executable=new File(c.getCodeCacheDir(),"candidate.apk");
             // Android 14+ requires dynamic code to be read-only BEFORE writing.
-            try(java.io.FileInputStream in=new java.io.FileInputStream(source);java.io.FileOutputStream out=new java.io.FileOutputStream(executable)){
+            if(executable.exists())check(java.util.Arrays.equals(digest(source),digest(executable)),"Staged candidate changed; use fresh synthetic probe state");
+            else try(java.io.FileInputStream in=new java.io.FileInputStream(source);java.io.FileOutputStream out=new java.io.FileOutputStream(executable)){
                 check(executable.setReadOnly(),"Read-only test code");byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
             }
             apk=executable.getPath();
