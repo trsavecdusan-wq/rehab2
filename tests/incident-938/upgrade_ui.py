@@ -12,12 +12,12 @@ def incident938_upgrade(active,owner,pref,marker):
  seed(json.dumps(contacts))
  # Network is already blocked by the harness. A missing no_backup credential
  # reproduces the observed startup failure, independent of any remote service.
- assert 'No such file' in adb('shell','ls',data+'/no_backup/live-backend.json',check=False) or not shell('test -f '+data+'/no_backup/live-backend.json && echo EXISTS').strip()
+ assert shell('if test -f '+data+'/no_backup/live-backend.json; then echo EXISTS; else echo ABSENT; fi').strip()=='ABSENT'
  for attempt in range(2):
   restart()
   crash=adb('logcat','-b','crash','-d')
   assert 'screen.monitor.caa114206cf8' in crash and 'CallPushWork$Companion.history' in crash,crash
-  assert not shell('pidof '+pkg).strip(),'Baseline unexpectedly remains running'
+  assert not adb('shell','pidof',pkg,check=False).strip(),'Baseline unexpectedly remains running'
  checks.append('Actual signed public 938 reproduces missing-backend crash on two consecutive startup attempts with two valid synthetic contacts')
  (out/'baseline-crash.txt').write_text(crash)
  before_contacts=raw_contacts()

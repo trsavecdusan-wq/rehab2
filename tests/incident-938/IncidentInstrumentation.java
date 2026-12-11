@@ -13,8 +13,9 @@ import org.json.*;
 public class IncidentInstrumentation extends Instrumentation {
     private ClassLoader loader;
     private boolean baseline;
+    private boolean staged;
     private int checks;
-    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); start(); }
+    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); start(); }
     private void check(boolean value,String label) { checks++;if(!value)throw new AssertionError(label); }
     private Object unit(String name)throws Exception{return loader.loadClass("com.rehab2."+name).getField("INSTANCE").get(null);}
     private Object call(Object o,String name,Object...args)throws Exception {
@@ -26,7 +27,18 @@ public class IncidentInstrumentation extends Instrumentation {
     private String read(File f)throws Exception{try(java.io.FileInputStream in=new java.io.FileInputStream(f);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}
     public void onStart(){Bundle result=new Bundle();try{
         final Context c=getContext();check(c.getPackageName().equals("com.rehab2.incidentprobe"),"Synthetic UID required");
-        loader=new dalvik.system.PathClassLoader(c.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        String apk=c.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
+        if(staged){
+            File source=new File(c.getExternalFilesDir(null),"candidate.apk");
+            File executable=new File(c.getCodeCacheDir(),"candidate-944.apk");
+            check(!executable.exists(),"Use fresh synthetic probe state");
+            // Android 14+ requires dynamic code to be read-only BEFORE writing.
+            try(java.io.FileInputStream in=new java.io.FileInputStream(source);java.io.FileOutputStream out=new java.io.FileOutputStream(executable)){
+                check(executable.setReadOnly(),"Read-only test code");byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            }
+            apk=executable.getPath();
+        }
+        loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
         File config=new File(c.getNoBackupFilesDir(),"live-backend.json");
         check(!config.exists(),"Use a fresh probe install or clear ONLY probe data");
         Object worker=loader.loadClass("com.rehab2.calls.CallPushWork").getField("Companion").get(null);
