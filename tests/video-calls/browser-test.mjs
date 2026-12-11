@@ -13,7 +13,7 @@ await patient('approve',{contact:'synthetic',confirmation:claim.confirmation});
 const caller=process.env.TEST_CALLER==='peer'?'peer':'patient',transcription=process.env.TEST_TRANSCRIPTION!=='0';
 const call=caller==='patient'?await patient('start',{contact:'synthetic'}):await api('start',{},peer,false);
 if(caller==='patient')await api('accept',{id:call.id},peer,false);else await patient('accept',{id:call.id,contact:'synthetic'});
-const server=http.createServer(async(req,res)=>{const file=req.url==='/call.js'?'call.js':'call.html';res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
+const server=http.createServer(async(req,res)=>{const file=['/call.js','/call-l10n.js'].includes(req.url)?req.url.slice(1):'call.html';res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const relay=process.env.TEST_RELAY==='1';const browser=await chromium.launch({...(process.env.TEST_BROWSER_PATH?{executablePath:process.env.TEST_BROWSER_PATH}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
 if(relay&&!process.env.CALL_TURN_URLS)throw Error('Private TURN configuration is required for a relay test');
@@ -30,7 +30,7 @@ try{
     });
     await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',language:role==='patient'?'sl':'uk',leftControls:true,microphone:true,camera:true,transcription});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',uiLanguage:role==='patient'?'sl':'uk',language:role==='patient'?'sl':'uk',leftControls:true,microphone:true,camera:true,transcription});
     if(role==='patient'){
       if(!await page.locator('#portrait').isVisible())throw Error('Missing pre-video portrait fallback');
       await page.evaluate(()=>chooseLanguage('uk'));
@@ -50,6 +50,7 @@ try{
   await pages[1].evaluate(async()=>{await chooseLanguage('uk');await chooseLanguage('sl');await chooseLanguage('uk');});
   await pages[0].waitForFunction(()=>cfg.language==='uk',null,{timeout:10000});
   for(const page of pages)if(!await page.evaluate(()=>pc===window.originalPeer&&stream.getVideoTracks()[0]===window.originalVideo&&pc.connectionState==='connected'))throw Error('Language switch replaced camera or connection');
+  for(const [i,page] of pages.entries()){const expected=i===0?'POVEZANO':'З’ЄДНАНО';if(await page.locator('#status').textContent()!==expected)throw Error('UI language changed with speech language');}evidence.independentUiLanguage=true;
   evidence.manualLanguageBothWaysWithoutCameraReset=true;
   await pages[0].evaluate(()=>sendLabel('Test — samo iz tablice'));
   await pages[1].waitForFunction(()=>document.getElementById('label').textContent==='Test — samo iz tablice');

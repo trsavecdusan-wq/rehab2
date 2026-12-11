@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
+import com.rehab2.settings.L10n
 
 /** Read-only navigation help. Never invokes a setting, saves values or bypasses a PIN. */
 object SettingsGuide {
@@ -36,6 +37,7 @@ object SettingsGuide {
     }
 
     private class Controller(val activity: Activity, var topic: Topic, val page: View) {
+        fun t(key:String,vararg args:Pair<String,String>)=L10n.uiText(activity,key,*args)
         var index = 0
         val entry = Button(activity).apply {
             id = R.id.btnSettingsGuide
@@ -57,17 +59,18 @@ object SettingsGuide {
         fun update(next: Topic) {
             if (topic != next) index = 0
             topic = next
-            entry.text = "VODI ME • ${topic.title}"
-            entry.contentDescription = "Pomoč po korakih: ${topic.title}"
+            entry.text = t("guide.entry","title" to t(topic.title))
+            entry.contentDescription = t("guide.accessibility","title" to t(topic.title))
         }
         fun findTarget(step: Step): View? {
             if (step.target.isBlank()) return null
+            val label=if(step.target.startsWith("call."))t(step.target) else step.target
             val id = activity.resources.getIdentifier(step.target, "id", activity.packageName)
             val byId = if (id == 0) null else page.findViewById<View>(id)
             if (byId != null && visible(byId)) return byId
             fun walk(v: View): View? {
                 if (!visible(v)) return null
-                if (v is TextView && v.text.toString().startsWith(step.target)) return v
+                if (v is TextView && v.text.toString().startsWith(label)) return v
                 if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))?.let { return it }
                 return null
             }
@@ -97,22 +100,22 @@ object SettingsGuide {
                 text = label; isAllCaps = false; textSize = 16f; minHeight = dp(52)
                 setTextColor(Color.WHITE); backgroundTintList = android.content.res.ColorStateList.valueOf(blue)
             }
-            val jump = action("POKAŽI NASTAVITEV").apply { id = R.id.btnGuideShowSetting }
-            val previous = action("‹ PREJŠNJI").apply { id = R.id.btnGuidePrevious }
-            val next = action("NASLEDNJI ›").apply { id = R.id.btnGuideNext }
+            val jump = action(t("guide.showSetting")).apply { id = R.id.btnGuideShowSetting }
+            val previous = action(t("guide.previous")).apply { id = R.id.btnGuidePrevious }
+            val next = action(t("guide.next")).apply { id = R.id.btnGuideNext }
             val row = LinearLayout(activity).apply {
                 addView(previous, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(next, LinearLayout.LayoutParams(0, -2, 1f))
             }
             root.addView(progress); root.addView(title); root.addView(explanation); root.addView(jump); root.addView(row)
-            val dialog = AlertDialog.Builder(activity).setTitle(topic.title).setView(scroll)
-                .setNegativeButton("ZAPRI VODIČ", null).create()
+            val dialog = AlertDialog.Builder(activity).setTitle(t(topic.title)).setView(scroll)
+                .setNegativeButton(t("guide.close"), null).create()
             fun render() {
                 val step = topic.steps[index]
-                title.text = "${index + 1} / ${topic.steps.size}   ${step.title}"
-                explanation.text = step.explanation
+                title.text = "${L10n.number(index + 1,L10n.ui(activity))} / ${L10n.number(topic.steps.size,L10n.ui(activity))}   ${t(step.title)}"
+                explanation.text = t(step.explanation)
                 progress.progress = index + 1
-                progress.contentDescription = "Korak ${index + 1} od ${topic.steps.size}"
+                progress.contentDescription = t("guide.progress","current" to L10n.number(index+1,L10n.ui(activity)),"total" to L10n.number(topic.steps.size,L10n.ui(activity)))
                 previous.isEnabled = index > 0
                 next.isEnabled = index < topic.steps.lastIndex
                 jump.visibility = if (findTarget(step) != null) View.VISIBLE else View.GONE
@@ -130,7 +133,7 @@ object SettingsGuide {
                     val border = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(3), blue); cornerRadius = dp(8).toFloat(); setBounds(0, 0, target.width, target.height) }
                     target.overlay.add(border)
                     target.postDelayed({ target.overlay.remove(border) }, 3500)
-                    Toast.makeText(activity, "Označena nastavitev. Vodič nadaljujete z gumbom VODI ME zgoraj.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, t("guide.highlighted"), Toast.LENGTH_LONG).show()
                 }
             }
             render(); dialog.show()

@@ -1,5 +1,5 @@
 """Pack contract checks, not a claim that un-migrated screens are localized."""
-import json,re,unittest
+import json,re,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 ASSETS=ROOT/'app/src/main/assets/localization'
@@ -26,9 +26,41 @@ class LocalizationTest(unittest.TestCase):
             for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
-            for key in re.findall(r'"((?:ui|screen|setting|content|value|csv|unit|mail|clinical)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
+            for key in re.findall(r'"((?:ui|screen|setting|content|value|csv|unit|mail|clinical|guide|diagnostics|call|web)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
                 if key.endswith('.') or key in ['content.json']:continue
                 self.assertIn(key,self.packs['sl'],f'{path.name}: {key}')
+    def test_diagnostics_dynamic_keys(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/calls/CallDiagnostics.kt').read_text(encoding='utf-8')
+        fields=re.findall(r'"(\w+)"',re.search(r'val fields=setOf\((.*?)\)',source).group(1))
+        for field in fields:self.assertIn('diagnostics.field.'+field,self.packs['sl'])
+    def test_localized_screens_have_no_inline_mixed_language(self):
+        for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt']:
+            source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"',name)
+    def test_android_format_arguments(self):
+        for lang,d in self.packs.items():
+            for key,value in d.items():
+                if key.startswith('android.'):
+                    spec=lambda s:sorted(re.findall(r'%(?:\d+\$)?[a-zA-Z%]',s))
+                    self.assertEqual(spec(value),spec(self.packs['sl'][key]),(lang,key))
+    def test_layout_text_uses_central_resources(self):
+        # Station brands, technical abbreviations and symbolic icons are not translated.
+        allowed={'ROKS\nUA','Kiss\nFM','Nashe\nUA','MP3','AAC','100% 4G'}
+        ns='{http://schemas.android.com/apk/res/android}'
+        for path in (ROOT/'app/src/main/res/layout').glob('*.xml'):
+            for element in ET.parse(path).iter():
+                for attribute in ['text','hint','contentDescription']:
+                    value=element.get(ns+attribute,'')
+                    if value.startswith(('@','?')) or value in allowed:continue
+                    self.assertNotRegex(value,r'[a-zA-ZčšžČŠŽА-Яа-яІіЇїЄєҐґ]',str(path))
+    def test_sl_pack_has_no_inline_uk_translation(self):
+        for key,value in self.packs['sl'].items():
+            if key=='android.language_label_uk':continue # language autonym
+            self.assertNotRegex(value,r'[А-Яа-яІіЇїЄєҐґ]',key)
+    def test_webview_keys_and_no_inline_translation(self):
+        source=(ROOT/'app/src/main/assets/calls/call.js').read_text(encoding='utf-8')
+        for key in re.findall(r"'(web\.[a-zA-Z0-9]+)'",source):self.assertIn(key,self.packs['sl'])
+        self.assertNotRegex(source,r'[А-Яа-яІіЇїЄєҐґ]')
     def test_required_dynamic_keys(self):
         catalog=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsCatalog.kt').read_text(encoding='utf-8')
         for name,category in re.findall(r's\("(\w+)","(\w+)"',catalog):

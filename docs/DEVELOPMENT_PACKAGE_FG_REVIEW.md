@@ -6,6 +6,8 @@ Status: **IN_PROGRESS**, ne produkcijska predaja. Osnova E `4954ab9a56587abe8356
 
 Centralni slovar je v `app/src/main/assets/localization`: manifest podprtih jezikov in ključ/vrednost za vsak jezik. Androidov `L10n` in strežniški `localization.mjs` uporabljata isti katalog. `tools/sync-localization.py` izdela identično kopijo za obstoječi Dockerjev kontekst; CI zavrne razhajanje. Dodajanje jezikov v ta sistem ne zahteva novih vej poslovne logike. **Stari deli aplikacije še niso vsi migrirani.**
 
+Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministično ustvarjeni Androidovi `strings` in fiksni spletni katalog klica. Migriranih je 437 napisov/namigov XML-postavitev, 19 kontekstnih vodičev, glavni kartični meni nastavitev in njegovi PIN-pozivi, klicni zasloni/nastavitve, obvestila in uporabniški del diagnostike. Tehnične kode dogodkov ostajajo stabilne. Jezik klicnega vmesnika je ločen od govornega jezika klica. Prevod povabila upošteva nastavljeni jezik prejemnika. Osebna imena, besedila ikon in shranjeni podatki niso prepisani.
+
 - Jezik novega vmesnika, lokalnega strokovnega uporabnika, PDF-ja in vsakega prejemnika so ločeni. Lokalni jezikovni profili terapevtov/skrbnikov niso dokaz osebne identitete in ne dodeljujejo pravic.
 - Katalog prvih 14 učnih nastavitev bere isti obstoječi zapis `learning_settings`. Spremembe, prejšnja vrednost in revizijska zgodovina so v isti šifrirani transakciji. Tudi stari učni urejevalnik uporablja to pot. Preostale stare nastavitve še niso vključene v centralni katalog.
 - Zaščiten novi vstop: NASTAVITVE → NASTAVITVE, POMOČ IN POROČILA, obstoječi administratorski PIN. Terapevtski zaslon lahko odpre isti urejevalnik za izbranega pacienta, brez menjave pacientove mreže.
@@ -17,17 +19,19 @@ Centralni slovar je v `app/src/main/assets/localization`: manifest podprtih jezi
 
 ## Preverjanje
 
-- **VERIFIED**: prvih šest testov paritete ključev, dinamičnih ID-jev, Unicode, nadomestnih mest in prevedenih CSV-naslovov.
+- **VERIFIED**: 12 testov paritete ključev, dinamičnih ID-jev, Unicode, argumentov, XML-virov, spletnih napisov in prevedenih CSV-naslovov. Dodatna preverjanja treh dejanskih PDF-jev: A4, jezik dokumenta neodvisen od UI, odsotnost tujih naslovov, nedotaknjen izvirnik in vdelane pisave.
 - **VERIFIED**: 2037 Java kontrol CSV: Unicode, meje, napačno citiranje, NUL, formule, 2000 determinističnih naključnih povratnih pretvorb.
-- **VERIFIED**: 152 lokalnih strežniških testov; ponudniki so simulirani. Med njimi 14 preverjanj Gmaila/lokalizacije, različne zadeve, nedotaknjen izvirnik, ponovitev po restartu, zavrnjen neznani jezik in sprememba jezika pri istem ID-ju.
+- **VERIFIED**: 154 lokalnih strežniških testov; ponudniki so simulirani. Med njimi 14 preverjanj Gmaila/lokalizacije, različne zadeve, nedotaknjen izvirnik, ponovitev po restartu, zavrnjen neznani jezik in sprememba jezika pri istem ID-ju; dva dodatna testa ločitve UI/govora klica in zavrnitve nepopolnih prevodov.
 - **VERIFIED**: lokalna kompilacija in `assembleDebug` vmesnega sklopa pred zadnjimi dopolnitvami jezikovnih profilov/dostave. Končna ponovitev še sledi.
 - **FAILED_TEST → popravljeno**: prvi Kotlin build je zavrnil neustrezen generični zemljevid v `JSONObject`; eksplicitno sestavljanje odpravlja težavo. Prvi polni backend test je zahteval dopolnitev opisa zmožnosti in vključitev slovarjev v simulirano pakiranje Dockerja; ponovitev 152/152 uspešna.
-- **PREPARED, NOT_RUN**: test nameščenega Android repozitorija v ločenem testnem UID: dve sintetični identiteti, atomske nastavitve, revizije, povrnitev, različni jeziki CSV, ločena dostava, dejanski PDF v SL/UK/dvojezično. Test ne uporablja pacientovih zasebnih zapisov.
-- **WAITING_FOR_TEST**: novi emulator/UI, pregled vsake strani dejanskega PDF, končna podpisana gradnja, varna nadgradnja in praktični SL/UK preizkus na fizičnih napravah. SM-T575 in VOG-L29 sta dosegljiva prek ADB; za ta sklop še nista nadgrajena.
+- **VERIFIED**: [podpisana gradnja prvega sklopa](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48687931656), [16 sklopov emulatorja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48691518764) z APK `1cf44412` in testnimi popravki `0d0a6c47`. Nameščeni Android repozitorij v ločenem UID: dve sintetični identiteti, atomske nastavitve, revizije, povrnitev, različni jeziki CSV, ločena dostava, dejanski PDF v SL/UK/dvojezično. Test ne uporablja pacientovih zasebnih zapisov.
+- **VERIFIED – vizualno**: 2 strani SL, 2 strani UK, 3 strani dvojezičnega PDF nastavitev in stran terapevtskega PDF. Čitljiva cirilica in šumniki, brez izginulih črk ali odrezanega besedila. Izvirne testne opombe so ločene. Vsi dokumenti so sintetični.
+- **FAILED_TEST → VERIFIED**: prvi emulator je obstal pri učnem testu z neregistriranim naključnim UUID. Test zdaj ustvari dejanski sintetični profil v lastnem UID; preverjanje neznanega pacienta v aplikaciji ni oslabljeno. Podpisano gradnjo je prvič ustavil Maven HTTP 429; ponovitev istega commita je uspela.
+- **WAITING_FOR_TEST**: podpisana/UI/transport ponovitev razširjene lokalizacije, varna nadgradnja in praktični SL/UK preizkus na fizičnih napravah. Za ta sklop še nista nadgrajena; nameščena ostaja 882.
 
 ## Odprti obseg
 
-LANG-GLOBAL-001 še ni dokončan: ostajajo stari meniji, kontekstni vodiči, diagnostika, obvestila, preostali besedilni izpisi in obstoječe spletne strani. Centralni sistem ne pomeni samodejne potrditve prevodov celotnega izdelka. Nemščina še ni podprta; ni tihega označevanja slovenskega dokumenta kot nemškega.
+LANG-GLOBAL-001 še ni dokončan: ostajajo stari dinamični meniji/izpisi, nekatera sistemska in AI-sporočila ter obstoječe spletne strani. XML-postavitve so prevedene, vendar to ne pomeni, da so prevedena tudi vsa besedila, ki jih pozneje ustvari programska koda. Centralni sistem ne pomeni samodejne potrditve prevodov celotnega izdelka. Nemščina še ni podprta; ni tihega označevanja slovenskega dokumenta kot nemškega. Aktivni že odprti stari zaslon se po spremembi jezika osveži ob ponovnem odprtju; zaščitenih zaslonov ne zaženemo mimo PIN-a.
 
 F/G prav tako še ni končan: širitev kataloga na vse stare nastavitve, zaščitena dostava PDF-prilog nastavitev, neodvisni jeziki poslušanja na obeh napravah, novo telefonsko domače okno, igre/risanje/glasba, skupna klinična statistika vseh modulov in neodvisne naloge D. Odprti zvočni testi H niso potrjeni s kompilacijo.
 

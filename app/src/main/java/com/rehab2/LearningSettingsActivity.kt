@@ -14,7 +14,7 @@ import org.json.JSONArray
 import java.util.UUID
 
 /** Entry only through an already PIN-verified clinical workspace; no remotely inferred role. */
-class LearningSettingsActivity:AppCompatActivity() {
+class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
         private var grant:Pair<String,Long>?=null
         @Synchronized fun openAfterPin(c:Context,owner:String){UUID.fromString(owner);grant=owner to SystemClock.elapsedRealtime()+10000;c.startActivity(Intent(c,LearningSettingsActivity::class.java))}

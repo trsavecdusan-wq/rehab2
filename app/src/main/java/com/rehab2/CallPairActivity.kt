@@ -6,7 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.aac.LiveBackend
 import org.json.JSONObject
 
-class CallPairActivity:AppCompatActivity(){
+class CallPairActivity:com.rehab2.settings.LocalizedActivity(){
     override fun onCreate(b:Bundle?){super.onCreate(b)
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)};setContentView(root)
         root.addView(TextView(this).apply{text="POVEŽI TELEFON / ПІДКЛЮЧИТИ ТЕЛЕФОН\nOdprite osebno povabilo s pacientove tablice. Skrbnik z novim povabilom že odobri povezavo. Kamera in mikrofon se vključita šele ob sprejetem klicu.";textSize=20f})

@@ -15,7 +15,7 @@
 
     <Button android:id="@+id/btnLiveTestStop" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:minHeight="64dp" android:gravity="start|center_vertical"
-        android:text="USTAVI PREIZKUS / ЗУПИНИТИ" android:textSize="18sp"
+        android:text="@string/layout_activity_main_btnliveteststop_text" android:textSize="18sp"
         android:backgroundTint="#B53A24" android:textColor="#FFFFFF" android:visibility="gone" />
     <LinearLayout
         android:layout_width="match_parent"
@@ -43,17 +43,17 @@
     <LinearLayout android:id="@+id/callPreviewHeader" android:layout_width="match_parent"
         android:layout_height="220dp" android:orientation="vertical" android:visibility="gone">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="PREDOGLED / ПЕРЕГЛЯД — brez povezave, kamere in mikrofona"
+            android:text="@string/layout_activity_main_node_1842_text"
             android:textColor="#FFFFFF" android:textSize="14sp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:orientation="horizontal">
             <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="SOGOVORNIK / СПІВРОЗМОВНИК" android:textColor="#FFFFFF" android:background="#263648" />
+                android:gravity="center" android:text="@string/layout_activity_main_node_2247_text" android:textColor="#FFFFFF" android:background="#263648" />
             <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="PACIENT / ПАЦІЄНТ" android:textColor="#FFFFFF" android:background="#34485C" />
+                android:gravity="center" android:text="@string/layout_activity_main_node_2502_text" android:textColor="#FFFFFF" android:background="#34485C" />
         </LinearLayout>
         <Button android:id="@+id/btnCloseCallPreview" android:layout_width="match_parent" android:layout_height="56dp"
-            android:text="KONČAJ PREDOGLED / ЗАВЕРШИТИ ПЕРЕГЛЯД" android:backgroundTint="#B53A24" android:textColor="#FFFFFF" />
+            android:text="@string/layout_activity_main_btnclosecallpreview_text" android:backgroundTint="#B53A24" android:textColor="#FFFFFF" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/radioAndStatusHeader"
@@ -95,7 +95,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="2"
                         android:padding="2dp"
-                        android:text="Radio&#10;1"
+                        android:text="@string/layout_activity_main_txtradiotile1_text"
                         android:textColor="#F4F7FA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -111,7 +111,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="2"
                         android:padding="2dp"
-                        android:text="Radio&#10;2"
+                        android:text="@string/layout_activity_main_txtradiotile2_text"
                         android:textColor="#F4F7FA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -285,7 +285,7 @@
                         android:ellipsize="none"
                         android:includeFontPadding="false"
                         android:singleLine="true"
-                        android:text="Pon"
+                        android:text="@string/layout_activity_main_txtstatusday_text"
                         android:textColor="#E1E7EE"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -349,7 +349,7 @@
                         android:layout_marginTop="1dp"
                         android:gravity="end"
                         android:includeFontPadding="false"
-                        android:text="0 m"
+                        android:text="@string/layout_activity_main_txtstatustodaydistance_text"
                         android:textColor="#D6DDE4"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -424,7 +424,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="&#x017D;EJNA"
+                    android:text="@string/layout_activity_main_node_18080_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -459,7 +459,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="LA&#x010C;NA"
+                    android:text="@string/layout_activity_main_node_19446_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -494,7 +494,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="POMO&#x010C;"
+                    android:text="@string/layout_activity_main_node_20812_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -528,7 +528,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="DA"
+                    android:text="@string/layout_activity_main_node_22127_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -573,7 +573,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="WC"
+                    android:text="@string/layout_activity_main_node_23772_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -608,7 +608,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="DOBRO"
+                    android:text="@string/layout_activity_main_node_25128_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -643,7 +643,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="SLABO"
+                    android:text="@string/layout_activity_main_node_26487_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -677,7 +677,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="NE"
+                    android:text="@string/layout_activity_main_node_27795_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -722,7 +722,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="UTRUJENA"
+                    android:text="@string/layout_activity_main_node_29446_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -757,7 +757,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="MRAZ"
+                    android:text="@string/layout_activity_main_node_30806_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -792,7 +792,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="VRO&#x010C;E"
+                    android:text="@string/layout_activity_main_node_32163_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -826,7 +826,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="BOLE&#x010C;INA"
+                    android:text="@string/layout_activity_main_node_33484_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -905,7 +905,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="ZDRAVNIK"
+                    android:text="@string/layout_activity_main_node_36483_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -940,7 +940,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="DRU&#x017D;INA"
+                    android:text="@string/layout_activity_main_node_37881_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -974,7 +974,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:text="STOP"
+                    android:text="@string/layout_activity_main_node_39201_text"
                     android:textColor="#F4F7FA"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -1000,7 +1000,7 @@
             android:maxLines="1"
             android:padding="6dp"
             android:id="@+id/btnVideoCalls"
-            android:text="VIDEO"
+            android:text="@string/layout_activity_main_btnvideocalls_text"
             android:textColor="#F4F7FA"
             android:textSize="9sp"
             android:textStyle="bold" />
@@ -1016,7 +1016,7 @@
             android:maxLines="1"
             android:padding="6dp"
             android:id="@+id/btnPatientGallery"
-            android:text="GALERIJA"
+            android:text="@string/layout_activity_main_btnpatientgallery_text"
             android:textColor="#F4F7FA"
             android:textSize="9sp"
             android:textStyle="bold" />
@@ -1032,7 +1032,7 @@
             android:maxLines="1"
             android:padding="6dp"
             android:id="@+id/btnMirror"
-            android:text="OGLEDALO"
+            android:text="@string/layout_activity_main_btnmirror_text"
             android:textColor="#F4F7FA"
             android:textSize="9sp"
             android:textStyle="bold" />
@@ -1046,7 +1046,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:padding="6dp"
-            android:text="SPROSTITEV"
+            android:text="@string/layout_activity_main_node_41564_text"
             android:textColor="#F4F7FA"
             android:textSize="9sp"
             android:textStyle="bold" />
@@ -1059,7 +1059,7 @@
             android:layout_weight="1"
             android:background="#415568"
             android:gravity="center"
-            android:text="APLIKACIJE"
+            android:text="@string/layout_activity_main_btnallowedapps_text"
             android:textColor="#F4F7FA"
             android:textSize="9sp"
             android:textStyle="bold"
@@ -1090,7 +1090,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="PRIKLOPITE NAPAJANJE"
+                android:text="@string/layout_activity_main_txtpoweroverlaytitle_text"
                 android:textColor="#F4F7FA"
                 android:textSize="32sp"
                 android:textStyle="bold" />
@@ -1101,7 +1101,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:gravity="center"
-                android:text="NAPAJANJE NI PRIKLOPLJENO"
+                android:text="@string/layout_activity_main_txtpoweroverlaysubtitle_text"
                 android:textColor="#D6DDE4"
                 android:textSize="20sp"
                 android:textStyle="bold" />

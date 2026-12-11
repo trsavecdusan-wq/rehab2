@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** Local protected clinician workspace. No remote role is inferred from this UI or from a call invitation. */
-class TherapyActivity:AppCompatActivity() {
+class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
         private var grantUntil=0L
         @Synchronized fun openAfterPin(c:Context){grantUntil=SystemClock.elapsedRealtime()+10000;c.startActivity(Intent(c,TherapyActivity::class.java))}

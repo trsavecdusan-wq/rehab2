@@ -14,7 +14,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 /** Protected catalog editor. Staging never writes until the full diff is confirmed. */
-class SettingsCenterActivity:AppCompatActivity() {
+class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
         private var grant:Pair<Long,String>?=null
         @Synchronized fun openAfterPin(c:Context,owner:String){require(java.util.UUID.fromString(owner).toString()==owner);grant=SystemClock.elapsedRealtime()+10000 to owner;c.startActivity(Intent(c,SettingsCenterActivity::class.java))}

@@ -5,7 +5,8 @@ import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.calls.*
 
-class CallPhoneActivity:AppCompatActivity(){
+class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
+    private fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,k,*args)
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout
     private lateinit var host:FrameLayout
@@ -17,8 +18,8 @@ class CallPhoneActivity:AppCompatActivity(){
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}
     override fun onBackPressed(){exitPhone()}
     private fun exitPhone(){
-        if(media!=null){androidx.appcompat.app.AlertDialog.Builder(this).setMessage("Končam klic? / Завершити дзвінок?").setPositiveButton("KONČAJ KLIC"){_,_->media?.close();media=null;CallNetwork.stop(this);render()}.setNegativeButton("PREKLIČI",null).show();return}
-        if(KioskPolicy.enabled(this)||KioskPolicy.home(this)){Toast.makeText(this,"Izhod omejuje skrbniška nastavitev kioska.",Toast.LENGTH_LONG).show();return}
+        if(media!=null){androidx.appcompat.app.AlertDialog.Builder(this).setMessage(t("call.confirmEnd")).setPositiveButton(t("call.end")){_,_->media?.close();media=null;CallNetwork.stop(this);render()}.setNegativeButton(t("call.cancel"),null).show();return}
+        if(KioskPolicy.enabled(this)||KioskPolicy.home(this)){Toast.makeText(this,t("call.kioskExit"),Toast.LENGTH_LONG).show();return}
         finishAndRemoveTask()
     }
     private fun initialPermissions(){
@@ -44,47 +45,57 @@ class CallPhoneActivity:AppCompatActivity(){
         host.addView(ScrollView(this).apply { addView(root) })
         if(!CallTranscription.noticeShown(this) && !noticeOpen) {
             noticeOpen=true
-            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("PREPIS KLICA / ТРАНСКРИПЦІЯ")
-                .setMessage(CallTranscription.NOTICE+"\nNa telefonu je nastavitev privzeto vključena. / На телефоні налаштування типово увімкнено.")
-                .setPositiveButton("V REDU / ГАРАЗД") { _,_->
-                    if(!CallTranscription.markNoticeShown(this)) Toast.makeText(this,"Obvestilo ni shranjeno.",Toast.LENGTH_LONG).show()
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.transcription"))
+                .setMessage(CallTranscription.notice(this)+"\n"+t("call.transcriptionDefault"))
+                .setPositiveButton(t("call.ok")) { _,_->
+                    if(!CallTranscription.markNoticeShown(this)) Toast.makeText(this,t("call.noticeFailed"),Toast.LENGTH_LONG).show()
                     noticeOpen=false;render();initialPermissions()
                 }.setCancelable(false).show()
         }
-        val status=TextView(this).apply{text="REHAB — sogovornik / співрозмовник";textSize=21f};root.addView(status)
+        val status=TextView(this).apply{text=t("call.phoneTitle");textSize=21f};root.addView(status)
+        root.addView(Button(this).apply{
+            text="🌐 "+t("ui.interfaceLanguage")+": "+t("ui.languageName")
+            setOnClickListener{
+                val languages=com.rehab2.settings.L10n.supported()
+                androidx.appcompat.app.AlertDialog.Builder(this@CallPhoneActivity).setTitle(t("ui.interfaceLanguage"))
+                    .setSingleChoiceItems(languages.map{com.rehab2.settings.L10n.text("ui.languageName",it)}.toTypedArray(),languages.indexOf(com.rehab2.settings.L10n.ui(this@CallPhoneActivity))){dialog,i->
+                        com.rehab2.settings.L10n.setUi(this@CallPhoneActivity,languages[i]);dialog.dismiss();render()
+                    }.setNegativeButton(t("call.cancel"),null).show()
+            }
+        })
         root.addView(LinearLayout(this).apply{id=com.rehab2.R.id.missedCalls;orientation=LinearLayout.VERTICAL})
-        root.addView(Button(this).apply{text="IZHOD / ВИХІД";minHeight=64;setOnClickListener{exitPhone()}})
-        root.addView(Button(this).apply{text="DIAGNOSTIKA KLICEV";setOnClickListener{startActivity(Intent(this@CallPhoneActivity,CallDiagnosticsActivity::class.java))}})
-        root.addView(Button(this).apply{text="ZASEBNOST IN PREPIS / ПРИВАТНІСТЬ";setOnClickListener{androidx.appcompat.app.AlertDialog.Builder(this@CallPhoneActivity).setTitle("Zasebnost").setMessage(CallTranscription.NOTICE).setPositiveButton("ZAPRI",null).show()}})
-        root.addView(Button(this).apply{text="OMOGOČI ZVONJENJE V OZADJU / УВІМКНУТИ ДЗВІНКИ";setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
-        root.addView(Button(this).apply{text="PREVERI POSODOBITEV / ПЕРЕВІРИТИ ОНОВЛЕННЯ";setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
+        root.addView(Button(this).apply{text=t("call.exit");minHeight=64;setOnClickListener{exitPhone()}})
+        root.addView(Button(this).apply{text=t("diagnostics.title");setOnClickListener{startActivity(Intent(this@CallPhoneActivity,CallDiagnosticsActivity::class.java))}})
+        root.addView(Button(this).apply{text=t("call.privacyAndTranscript");setOnClickListener{androidx.appcompat.app.AlertDialog.Builder(this@CallPhoneActivity).setTitle(t("call.privacy")).setMessage(CallTranscription.notice(this@CallPhoneActivity)).setPositiveButton(t("call.close"),null).show()}})
+        root.addView(Button(this).apply{text=t("call.background");setOnClickListener{CallPush.setup(this@CallPhoneActivity)}})
+        root.addView(Button(this).apply{text=t("call.update");setOnClickListener{CallUpdates.check(this@CallPhoneActivity,true)}})
         root.addView(Switch(this).apply {
-            text="SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ"
+            text=t("call.automaticTranscript")
             isChecked=CallTranscription.enabled(this@CallPhoneActivity)
             setOnCheckedChangeListener { _, checked ->
-                if(!CallTranscription.save(this@CallPhoneActivity,checked)) { Toast.makeText(this@CallPhoneActivity,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show();render() }
+                if(!CallTranscription.save(this@CallPhoneActivity,checked)) { Toast.makeText(this@CallPhoneActivity,t("call.settingFailed"),Toast.LENGTH_LONG).show();render() }
             }
         })
         val preferences=getSharedPreferences("call_role",MODE_PRIVATE)
         root.addView(Switch(this).apply {
-            text="PRIKAZUJ PREJETE IKONE IN NAPISE / ПОКАЗУВАТИ ОТРИМАНІ СИМВОЛИ"
+            text=t("call.showSymbols")
             isChecked=preferences.getBoolean("show_received_symbols",true)
             setOnCheckedChangeListener { _, checked ->
                 if(!preferences.edit().putBoolean("show_received_symbols",checked).commit())
-                    Toast.makeText(this@CallPhoneActivity,"Nastavitev ni shranjena.",Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@CallPhoneActivity,t("call.settingFailed"),Toast.LENGTH_LONG).show()
             }
         })
-        root.addView(TextView(this).apply { text="Govor se predvaja tudi, ko je prikaz ikon izključen. / Мовлення відтворюється також без символів." })
-        val call=Button(this).apply{text="POKLIČI / ЗАТЕЛЕФОНУВАТИ";isEnabled=false;minHeight=96};root.addView(call,2)
+        root.addView(TextView(this).apply { text=t("call.symbolHelp") })
+        val call=Button(this).apply{text=t("call.start");isEnabled=false;minHeight=96};root.addView(call,2)
         Thread {val r=runCatching{CallNetwork.request(this,"status")}.getOrNull();runOnUiThread{
             if(isFinishing)return@runOnUiThread
             if(r!=null)preferences.edit().putString("language",r.optString("language","sl")).apply()
-            status.append(if(r?.optBoolean("approved")==true)"\nPovezava potrjena." else "\nČakam na potrditev skrbnika. Koda: "+r?.optString("confirmation").orEmpty())
+            status.append("\n"+if(r?.optBoolean("approved")==true)t("call.approved") else t("call.awaitingApproval","code" to r?.optString("confirmation").orEmpty()))
             call.isEnabled=r?.optBoolean("approved")==true&&r.optBoolean("canCall")
         }}.start()
         call.setOnClickListener{if(!CallNetwork.mediaPermissions(this))return@setOnClickListener;call.isEnabled=false
-            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"",CallIdentity.remote(this),v.getString("caller"),"peer",CallContactStore.patient(this),v.optString("language","sl"));render()}else{call.isEnabled=true;Toast.makeText(this,"Klic ni uspel. Preverite povezavo in dovoljenje.",Toast.LENGTH_LONG).show()}}}.start()
+            Thread{val r=runCatching{CallNetwork.request(this,"start")};runOnUiThread{if(r.isSuccess){val v=r.getOrThrow();CallNetwork.active=CallNetwork.Active(v.getString("id"),"",CallIdentity.remote(this),v.getString("caller"),"peer",CallContactStore.patient(this),v.optString("language","sl"));render()}else{call.isEnabled=true;Toast.makeText(this,t("call.failed"),Toast.LENGTH_LONG).show()}}}.start()
         }
-        root.addView(Button(this).apply{text="OSVEŽI / ОНОВИТИ";setOnClickListener{render()}})
+        root.addView(Button(this).apply{text=t("call.refresh");setOnClickListener{render()}})
     }
 }

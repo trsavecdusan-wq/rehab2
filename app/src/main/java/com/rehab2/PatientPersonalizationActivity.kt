@@ -11,7 +11,7 @@ import com.rehab2.patient.PatientIconPersonalizer
 import java.io.File
 
 /** Caregiver flow. Existing UUID, IDs, fixed row and system assets remain unchanged. */
-class PatientPersonalizationActivity : AppCompatActivity() {
+class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var service: PatientIconPersonalizer
     private lateinit var content: LinearLayout
     private lateinit var status: TextView

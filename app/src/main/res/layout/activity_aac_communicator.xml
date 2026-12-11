@@ -8,7 +8,7 @@
 
     <Button android:id="@+id/btnLiveTestStop" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:minHeight="64dp" android:gravity="start|center_vertical"
-        android:text="USTAVI PREIZKUS / ЗУПИНИТИ" android:textSize="18sp"
+        android:text="@string/layout_activity_aac_communicator_btnliveteststop_text" android:textSize="18sp"
         android:backgroundTint="#B53A24" android:textColor="#FFFFFF" android:visibility="gone" />
     <TextView
         android:id="@+id/txtAacTitle"
@@ -17,7 +17,7 @@
         android:gravity="center"
         android:includeFontPadding="false"
         android:paddingBottom="10dp"
-        android:text="KOMUNIKATOR"
+        android:text="@string/layout_activity_aac_communicator_txtaactitle_text"
         android:textColor="#F4F7FA"
         android:textSize="24sp"
         android:textStyle="bold" />
@@ -32,7 +32,7 @@
         android:includeFontPadding="false"
         android:minHeight="38dp"
         android:padding="8dp"
-        android:text="Trenutno: AAC"
+        android:text="@string/layout_activity_aac_communicator_txtaacpath_text"
         android:textColor="#DCE6EF"
         android:textSize="18sp"
         android:textStyle="bold" />
@@ -44,7 +44,7 @@
         android:layout_marginBottom="10dp"
         android:background="#6A4E8E"
         android:enabled="false"
-        android:text="NAZAJ"
+        android:text="@string/layout_activity_aac_communicator_btnaacbacknav_text"
         android:textAllCaps="false"
         android:textColor="#F4F7FA"
         android:textSize="24sp"
@@ -56,7 +56,7 @@
         android:layout_height="56dp"
         android:layout_marginBottom="10dp"
         android:background="#34414D"
-        android:text="PIJAČE"
+        android:text="@string/layout_activity_aac_communicator_btnopendrinksv2test_text"
         android:textColor="#F4F7FA"
         android:textSize="20sp"
         android:textStyle="bold"
@@ -119,7 +119,7 @@
                 android:layout_weight="1"
                 android:background="#1F8A4C"
                 android:minHeight="72dp"
-                android:text="POVEJ"
+                android:text="@string/layout_activity_aac_communicator_btnaacspeaksentence_text"
                 android:textColor="#F4F7FA"
                 android:textSize="24sp"
                 android:textStyle="bold" />
@@ -132,7 +132,7 @@
                 android:layout_weight="1"
                 android:background="#8A2F2B"
                 android:minHeight="72dp"
-                android:text="POČISTI"
+                android:text="@string/layout_activity_aac_communicator_btnaacclearsentence_text"
                 android:textColor="#F4F7FA"
                 android:textSize="24sp"
                 android:textStyle="bold" />
@@ -164,7 +164,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="#263746"
-                android:text="VODA"
+                android:text="@string/layout_activity_aac_communicator_btnquickwater_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="19sp"
@@ -177,7 +177,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="#263746"
-                android:text="WC"
+                android:text="@string/layout_activity_aac_communicator_btnquickwc_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="19sp"
@@ -190,7 +190,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="#4B3436"
-                android:text="POMOČ"
+                android:text="@string/layout_activity_aac_communicator_btnquickhelp_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="18sp"
@@ -236,7 +236,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="#493F5D"
-                android:text="DOMOV"
+                android:text="@string/layout_activity_aac_communicator_btnquickhome_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="18sp"
@@ -249,7 +249,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="#4B3436"
-                android:text="BOLI"
+                android:text="@string/layout_activity_aac_communicator_btnquickpain_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="19sp"
@@ -261,7 +261,7 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="#424A58"
-                android:text="UTRUJENA"
+                android:text="@string/layout_activity_aac_communicator_btnquicktired_text"
                 android:textAllCaps="false"
                 android:textColor="#F4F7FA"
                 android:textSize="17sp"
@@ -290,7 +290,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="PREJŠNJA STRAN" />
+            android:text="@string/layout_activity_aac_communicator_btnaacpreviouscontentpage_text" />
         <TextView
             android:id="@+id/txtAacContentPage"
             android:layout_width="wrap_content"
@@ -303,6 +303,6 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="NASLEDNJA STRAN" />
+            android:text="@string/layout_activity_aac_communicator_btnaacnextcontentpage_text" />
     </LinearLayout>
 </LinearLayout>

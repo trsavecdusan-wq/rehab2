@@ -26,8 +26,8 @@ function page(){
  const nodes=Object.fromEntries(['end','language','status','capture','captureStatus','portrait','portraitImage','neutral','remote','symbol','label','aac','local','remoteName','callHead'].map(id=>[id,{textContent:'',style:{},hidden:false,muted:false,srcObject:null}]));
  const callbacks=[],native=[];nodes.remote.currentTime=0;nodes.remote.videoWidth=480;nodes.remote.videoHeight=360;nodes.remote.requestVideoFrameCallback=fn=>callbacks.push(fn);
  const context=vm.createContext({document:{getElementById:id=>nodes[id],documentElement:{}},location:{origin:'https://novarehab.invalid'},NativeCall:{language:l=>native.push(l),diagnostic(){}},Map,Set,Promise,setTimeout,clearTimeout,setInterval,clearInterval,URL:{revokeObjectURL(){}},console});
- vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
- const run=code=>vm.runInContext(code,context);run("cfg={id:'synthetic',role:'patient',language:'sl',microphone:true};pc={connectionState:'connected'};setupAt=Date.now();");
+ vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',import.meta.url),'utf8')+'\nconst REHAB_TEST_UI = "sl";\n'+readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+ const run=code=>vm.runInContext(code,context);run("cfg={uiLanguage:REHAB_TEST_UI,id:'synthetic',role:'patient',language:'sl',microphone:true};pc={connectionState:'connected'};setupAt=Date.now();");
  return {nodes,callbacks,native,run};
 }
 test('portrait survives connected signaling until a real frame, and ignores stale frames after reconnect/close',()=>{

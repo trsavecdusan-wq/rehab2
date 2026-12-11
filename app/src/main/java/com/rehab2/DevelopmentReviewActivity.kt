@@ -9,7 +9,7 @@ import com.rehab2.aac.*
 import org.json.JSONObject
 
 /** Internal activity: reachable only from the existing caregiver/PIN settings route. */
-class DevelopmentReviewActivity:AppCompatActivity() {
+class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var owner:String
     private var selected=""
     private val picker=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->

@@ -8,8 +8,8 @@ test('recipient can hide both visual channels without suppressing speech',async(
   const nodes=Object.fromEntries(['end','aac','symbol','label','remote','capture','captureStatus'].map(id=>[id,{style:{},textContent:'',src:''}]));
   let plays=0;
   const context=vm.createContext({document:{getElementById:id=>nodes[id]},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Blob,crypto:webcrypto,Uint8Array,Map,Promise,setTimeout,clearTimeout,Audio:class{play(){plays++;return Promise.resolve()}pause(){}}});
-  vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
-  vm.runInContext("cfg={id:'test',role:'peer',showSymbols:false};bind({});",context);
+  vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',import.meta.url),'utf8')+'\nconst REHAB_TEST_UI = "sl";\n'+readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+  vm.runInContext("cfg={uiLanguage:REHAB_TEST_UI,id:'test',role:'peer',showSymbols:false};bind({});",context);
   await vm.runInContext("channel.onmessage({data:JSON.stringify({call:'test',seq:1,type:'label',text:'Boli me.'})})",context);
   await vm.runInContext("displayAsset('image',new Uint8Array([1]),'image')",context);
   assert.equal(nodes.symbol.src,'');assert.equal(nodes.label.textContent,'');assert.notEqual(nodes.aac.style.display,'flex');
@@ -25,13 +25,13 @@ test('automatic transcription honors persisted opt-out and has no modal confirma
  const nodes=Object.fromEntries(['end','capture','captureStatus'].map(id=>[id,{textContent:''}]));
  const requests=[];
  const context=vm.createContext({document:{getElementById:id=>nodes[id]},Map,Promise,setTimeout,clearTimeout,NativeCall:{}});
- vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+ vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',import.meta.url),'utf8')+'\nconst REHAB_TEST_UI = "sl";\n'+readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
  context.requested=requests;
- vm.runInContext("cfg={role:'patient',transcription:false};api=async(a,b)=>{requested.push(b.enabled);return {consent:{patient:b.enabled,peer:false}};};",context);
+ vm.runInContext("cfg={uiLanguage:REHAB_TEST_UI,role:'patient',transcription:false};api=async(a,b)=>{requested.push(b.enabled);return {consent:{patient:b.enabled,peer:false}};};",context);
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false]);
  assert.equal(nodes.capture.onclick,undefined); // Call UI cannot enable the caregiver's setting.
- vm.runInContext('preferenceSent=false;cfg={role:"patient",transcription:true};',context);
+ vm.runInContext('preferenceSent=false;cfg={uiLanguage:REHAB_TEST_UI,role:"patient",transcription:true};',context);
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false,true]);
 });
@@ -41,8 +41,8 @@ function playbackFixture(){
  const track={enabled:true},video={enabled:true},sounds=[],timers=new Map();let timerId=0;
  const tick=delay=>{for(const [id,t] of [...timers])if(t.delay===delay){timers.delete(id);t.f();}};
  const context=vm.createContext({document:{getElementById:id=>nodes[id]},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Blob,crypto:webcrypto,Uint8Array,Map,Promise,setTimeout:(f,delay)=>{timers.set(++timerId,{f,delay});return timerId;},clearTimeout:id=>timers.delete(id),Audio:class{constructor(){sounds.push(this)}play(){return Promise.resolve()}pause(){this.paused=true;}}});
- vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
- context.track=track;context.video=video;vm.runInContext("cfg={id:'test',role:'peer',microphone:true};stream={getAudioTracks:()=>[track],getVideoTracks:()=>[video]};",context);
+ vm.runInContext(readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',import.meta.url),'utf8')+'\nconst REHAB_TEST_UI = "sl";\n'+readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8'),context);
+ context.track=track;context.video=video;vm.runInContext("cfg={uiLanguage:REHAB_TEST_UI,id:'test',role:'peer',microphone:true};stream={getAudioTracks:()=>[track],getVideoTracks:()=>[video]};",context);
  return {nodes,track,video,sounds,tick,run:s=>vm.runInContext(s,context)};
 }
 

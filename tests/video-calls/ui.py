@@ -133,8 +133,8 @@ try:
  assert 'CI Contact' in shell('cat '+pref);checks.append('Signed upgrade '+baseline_version+' -> candidate preserves synthetic UUID, private file and contact choices')
  tap(save('video-menu-entry'),'com.rehab2:id/btnVideoCalls')
  tap(save('video-menu-contacts'),'CI CONTACT')
- t=save('video-menu-selected');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None
- tap(t,'PREKLIČI / СКАСУВАТИ');tap(save('video-menu-cancelled'),'NAZAJ / НАЗАД')
+ t=save('video-menu-selected');assert node(t,'POKLIČI') is not None
+ tap(t,'PREKLIČI');tap(save('video-menu-cancelled'),'NAZAJ / НАЗАД')
  assert node(save('video-menu-home'),'com.rehab2:id/txtStatusSpeed') is not None
  assert shell('cat '+pref).find('CI Contact')>=0 and shell(f'cat {root}/active.properties')==active
  checks.append('Existing bottom VIDEO opens permitted contacts, call/cancel selection and returns home without moving grid or modifying profile')
@@ -185,10 +185,10 @@ try:
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused handoff regression; other UI scenarios not rerun'},indent=2))
   raise SystemExit(0)
- tree=call_settings(True);assert node(tree,'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
+ tree=call_settings(True);assert node(tree,'VIDEO KLICI') is not None
  tap(seek('DIAGNOSTIKA KLICEV'),'DIAGNOSTIKA KLICEV');t=save('call-diagnostics')
  assert node(t,'KOPIRAJ DIAGNOSTIKO') is not None and node(t,'IZVOZI DIAGNOSTIKO') is not None
- assert any('MODIFY_AUDIO_SETTINGS=true' in n.get('text','') for n in t.iter('node'))
+ assert any('Dovoljenje za zvočne nastavitve: Dovoljeno' in n.get('text','') for n in t.iter('node'))
  tap(t,'KOPIRAJ DIAGNOSTIKO');shell('input keyevent KEYCODE_BACK');time.sleep(1)
  checks.append('Call diagnostics opens with version, network, granted audio routing permission and copy/export controls')
  checks.append('Real UI: settings -> advanced PIN -> visible video calls button -> admin PIN -> call settings')
@@ -209,9 +209,9 @@ try:
  for _ in range(4): scroll_page(hierarchy()[0],False)
  tap(seek('com.rehab2:id/btnSettingsHubVideoMessages'),'com.rehab2:id/btnSettingsHubVideoMessages')
  assert node(save('contact-card-pin'),'android:id/button1') is not None;pin('0416')
- assert node(save('contact-card-destination'),'VIDEO KLICI / ВІДЕОДЗВІНКИ') is not None
+ assert node(save('contact-card-destination'),'VIDEO KLICI') is not None
  checks.append('Guides on hub, five main sections, icons, backup and calls navigate read-only; patient/contact preserved; contact card retains PIN gate')
- label='SAMODEJNI PREPIS KLICA / АВТОМАТИЧНА ТРАНСКРИПЦІЯ'
+ label='SAMODEJNI PREPIS KLICA'
  t=seek(label);assert node(t,label).get('checked')=='true'
  tap(t,label);assert node(save('transcription-off'),label).get('checked')=='false'
  adb('install','-r','build/ui850/candidate/rehab-release.apk')
@@ -225,7 +225,7 @@ try:
   adb('shell','am','force-stop',pkg)
   push_text(data+'/shared_prefs/aac_grid_settings.xml',f'<map><int name="aac_grid_size" value="{grid}" /></map>')
   restart();call_settings()
-  tap(seek('PREDOGLED KLICNE MREŽE / ПЕРЕГЛЯД'),'PREDOGLED KLICNE MREŽE / ПЕРЕГЛЯД');time.sleep(2)
+  tap(seek('PREDOGLED KLICNE MREŽE'),'PREDOGLED KLICNE MREŽE');time.sleep(2)
   t=save('preview-'+str(grid));container=node(t,'com.rehab2:id/mainAacGridContainer');assert container is not None
   rows=list(container);assert len(rows)==grid,(grid,len(rows))
   assert all(len(list(row))==grid for row in rows),(grid,'columns')
@@ -233,7 +233,7 @@ try:
   tap(t,'KONČAJ PREDOGLED / ЗАВЕРШИТИ ПЕРЕГЛЯД');assert node(save('restored-'+str(grid)),'com.rehab2:id/txtStatusSpeed') is not None
   checks.append(f'{grid}x{grid} preview retains all rows and columns; exit restores status header')
  restart();call_settings();tap(seek('PREDOGLED IZBIRE KONTAKTA'),'PREDOGLED IZBIRE KONTAKTA')
- tap(save('contacts'),'CI CONTACT');t=save('selected-contact');assert node(t,'POKLIČI / ЗАТЕЛЕФОНУВАТИ') is not None;assert node(t,'PREKLIČI / СКАСУВАТИ') is not None
+ tap(save('contacts'),'CI CONTACT');t=save('selected-contact');assert node(t,'POKLIČI') is not None;assert node(t,'PREKLIČI') is not None
  checks.append('Permitted synthetic contact has separate call/cancel selection screen')
  invitation_handoff()
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical tablet','mobile networks','real voices','incoming background calls']},indent=2))

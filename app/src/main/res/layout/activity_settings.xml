@@ -12,7 +12,7 @@
         android:padding="24dp">
 
         <Button android:id="@+id/btnLiveTestSettings" android:layout_width="match_parent"
-            android:layout_height="64dp" android:text="PREIZKUS, NOVA MREŽA IN GOVOR" />
+            android:layout_height="64dp" android:text="@string/layout_activity_settings_btnlivetestsettings_text" />
         <Button android:id="@+id/btnSettingsCatalog" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="72dp" android:textAllCaps="false" />
         <TextView
@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
             android:gravity="center"
-            android:text="NASTAVITVE"
+            android:text="@string/layout_activity_settings_txtsettingstitle_text"
             android:textColor="#F4F7FA"
             android:textSize="32sp"
             android:textStyle="bold" />
@@ -32,7 +32,7 @@
             android:layout_height="72dp"
             android:layout_marginBottom="24dp"
             android:backgroundTint="#2F5F9E"
-            android:text="NAZAJ"
+            android:text="@string/layout_activity_settings_btnbacksettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -44,7 +44,7 @@
             android:layout_height="72dp"
             android:layout_marginBottom="24dp"
             android:backgroundTint="#8A3A3A"
-            android:text="NAZAJ NA GLAVNI ZASLON"
+            android:text="@string/layout_activity_settings_btnexitsettingstomain_text"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
@@ -65,7 +65,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F5F9E"
-            android:text="TERAPEVTSKI NAČIN"
+            android:text="@string/layout_activity_settings_btnsettingsmodetherapist_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -77,7 +77,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="20dp"
             android:backgroundTint="#3A3F45"
-            android:text="NAPREDNI NAČIN"
+            android:text="@string/layout_activity_settings_btnsettingsmodeadvanced_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -89,7 +89,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:text="HITRI DOSTOP"
+            android:text="@string/layout_activity_settings_sectionhub_text"
             android:textColor="#F4F7FA"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -100,7 +100,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F5F9E"
-            android:text="PACIENT"
+            android:text="@string/layout_activity_settings_btnsettingshubpatient_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -112,7 +112,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F5F9E"
-            android:text="KOMUNIKATOR"
+            android:text="@string/layout_activity_settings_btnsettingshubcommunicator_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -124,7 +124,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F5F9E"
-            android:text="IKONE IN SLIKE"
+            android:text="@string/layout_activity_settings_btnsettingshubicons_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -136,7 +136,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="GOVOR"
+            android:text="@string/layout_activity_settings_btnsettingshubspeech_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -148,7 +148,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="VIDEO IN SPOROČILA"
+            android:text="@string/layout_activity_settings_btnsettingshubvideomessages_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -160,7 +160,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="ORIENTACIJA"
+            android:text="@string/layout_activity_settings_btnsettingshuborientation_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -172,7 +172,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="VARNOSTNA KOPIJA"
+            android:text="@string/layout_activity_settings_btnsettingshubbackup_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -184,7 +184,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="28dp"
             android:backgroundTint="#3A3F45"
-            android:text="NAPREDNO"
+            android:text="@string/layout_activity_settings_btnsettingshubadvanced_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -196,7 +196,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F5F9E"
-            android:text="KOMUNIKATOR"
+            android:text="@string/layout_activity_settings_btnaacsettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -208,7 +208,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="VIDEO KLICI"
+            android:text="@string/layout_activity_settings_btnsettingsmodulevideocalls_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -220,7 +220,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="SPOROČILA"
+            android:text="@string/layout_activity_settings_btnsettingsmodulemessages_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -232,14 +232,14 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="GALERIJA"
+            android:text="@string/layout_activity_settings_btnsettingsmodulegallery_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
             android:textStyle="bold" />
 
         <Button android:id="@+id/btnTherapyRecords" android:layout_width="match_parent" android:layout_height="76dp"
-            android:text="TERAPEVTSKA EVIDENCA / ТЕРАПІЯ" android:textSize="22sp" android:backgroundTint="#214A78" android:textColor="#F4F7FA" />
+            android:text="@string/layout_activity_settings_btntherapyrecords_text" android:textSize="22sp" android:backgroundTint="#214A78" android:textColor="#F4F7FA" />
 
         <Button
             android:id="@+id/btnSettingsModuleMirror"
@@ -247,7 +247,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="OGLEDALO"
+            android:text="@string/layout_activity_settings_btnsettingsmodulemirror_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -259,7 +259,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="GOVOR"
+            android:text="@string/layout_activity_settings_btnstatussettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -271,7 +271,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="SISTEM"
+            android:text="@string/layout_activity_settings_btnsettingsmodulesystem_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -283,7 +283,7 @@
             android:layout_height="76dp"
             android:layout_marginBottom="28dp"
             android:backgroundTint="#3A3F45"
-            android:text="POSODOBITVE / VARNOSTNE KOPIJE"
+            android:text="@string/layout_activity_settings_btnbackupsettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="22sp"
@@ -295,7 +295,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:layout_marginBottom="16dp"
-            android:text="NAPREDNA ORODJA"
+            android:text="@string/layout_activity_settings_sectionadvancedsettings_text"
             android:textColor="#F4F7FA"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -305,7 +305,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Ta del je za skrbnika ali razvijalca. Če niste prepričani, nastavitev ne spreminjajte."
+            android:text="@string/layout_activity_settings_helperadvancedtop_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -314,7 +314,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="ORODJA"
+            android:text="@string/layout_activity_settings_subgroupadvancedtools_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -324,7 +324,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Orodja uporabljajte samo pri preverjanju ali popravilu."
+            android:text="@string/layout_activity_settings_helperadvancedtools_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -334,7 +334,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="SPREMENI PIN ZA NAPREDNI NAČIN"
+            android:text="@string/layout_activity_settings_btnchangeadvancedsettingspin_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -346,7 +346,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="SPREMENI TERAPEVTSKI PIN"
+            android:text="@string/layout_activity_settings_btnchangeadminpin_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -358,7 +358,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#214A78"
-            android:text="Radio nastavitve"
+            android:text="@string/layout_activity_settings_btnradiosettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -370,7 +370,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3E7C4A"
-            android:text="AAC paket (izvoz)"
+            android:text="@string/layout_activity_settings_btnaacpacksettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -382,7 +382,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3E7C4A"
-            android:text="AAC EDITOR"
+            android:text="@string/layout_activity_settings_btnaaceditor_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -394,7 +394,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2E8B57"
-            android:text="USTVARI TESTNI AAC PAKET"
+            android:text="@string/layout_activity_settings_btncreatesampleaacpack_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -406,7 +406,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="24dp"
             android:backgroundTint="#214A78"
-            android:text="PREVERI AAC DATOTEKE"
+            android:text="@string/layout_activity_settings_btncheckaacfiles_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -417,7 +417,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:text="GOVOR"
+            android:text="@string/layout_activity_settings_sectionspeechapisettings_text"
             android:textColor="#F4F7FA"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -427,7 +427,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="GOVOR"
+            android:text="@string/layout_activity_settings_subgroupspeechapi_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -437,7 +437,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Tukaj nastavite glas, hitrost in ključ za govor."
+            android:text="@string/layout_activity_settings_helperspeechapi_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -448,7 +448,7 @@
             android:layout_marginBottom="12dp"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="Ključ za govor: ni nastavljen"
+            android:text="@string/layout_activity_settings_txtspeechapistatus_text"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -459,7 +459,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:background="#1E2329"
-            android:hint="Prilepi ključ za govor"
+            android:hint="@string/layout_activity_settings_editspeechapikey_hint"
             android:inputType="textPassword"
             android:padding="16dp"
             android:singleLine="true"
@@ -473,7 +473,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
-            android:hint="Naslov storitve za govor"
+            android:hint="@string/layout_activity_settings_editspeechapibaseurl_hint"
             android:inputType="textUri"
             android:padding="16dp"
             android:singleLine="true"
@@ -487,7 +487,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
-            android:hint="Vrsta govora"
+            android:hint="@string/layout_activity_settings_editspeechapimodel_hint"
             android:inputType="text"
             android:padding="16dp"
             android:singleLine="true"
@@ -504,7 +504,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Glas"
+            android:hint="@string/layout_activity_settings_editspeechapivoice_hint"
             android:inputType="text"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -522,7 +522,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Hitrost govora"
+            android:hint="@string/layout_activity_settings_editspeechapispeed_hint"
             android:inputType="numberDecimal"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -537,7 +537,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="ČAS GOVORA IKON"
+            android:text="@string/layout_activity_settings_subgroupspeechicontiming_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -547,7 +547,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Daljši zamik pomaga, če pacientka izbira več ikon zapored."
+            android:text="@string/layout_activity_settings_helperspeechicontiming_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -558,7 +558,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povej ikono po pritisku"
+            android:text="@string/layout_activity_settings_switchsingleiconspeech_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -572,7 +572,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Pavza po prvi vrstici"
+            android:hint="@string/layout_activity_settings_editfixedtoprowdelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -587,7 +587,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F80ED"
-            android:text="TEST PRVE VRSTICE"
+            android:text="@string/layout_activity_settings_btntestfixedtoprowdelay_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -600,7 +600,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Pavza glavnih ikon"
+            android:hint="@string/layout_activity_settings_editsingleicondelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -618,7 +618,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Pavza podikon"
+            android:hint="@string/layout_activity_settings_editsubicondelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -634,7 +634,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Pri hitrem izbiranju ne govori vsake ikone"
+            android:text="@string/layout_activity_settings_switchfastcompositionskiplasticon_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -645,7 +645,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="SAMODEJNI STAVEK"
+            android:text="@string/layout_activity_settings_subgroupspeechautosentence_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -655,7 +655,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Aplikacija lahko po kratkem premoru sama pove sestavljen stavek."
+            android:text="@string/layout_activity_settings_helperspeechautosentence_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -666,7 +666,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Samodejno pove stavek"
+            android:text="@string/layout_activity_settings_switchautosentencespeech_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -680,7 +680,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Kdaj naj samodejno pove stavek"
+            android:hint="@string/layout_activity_settings_editautosentencedelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -698,7 +698,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Pavza pred vprašanjem"
+            android:hint="@string/layout_activity_settings_editvoiceassistantquestiondelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -714,7 +714,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Po stavku nazaj na prvo stran"
+            android:text="@string/layout_activity_settings_switchreturntorootaftersentence_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -726,7 +726,7 @@
             android:layout_marginBottom="12dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Po stavku počisti izbiro"
+            android:text="@string/layout_activity_settings_switchclearsentenceaftersentence_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -738,7 +738,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povratek po delnem stavku"
+            android:text="@string/layout_activity_settings_switchpartialsentenceautoreturn_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -752,7 +752,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Povratek na prvo stran"
+            android:hint="@string/layout_activity_settings_editpartialsentenceautoreturndelay_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -767,7 +767,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="PREGLED KOMUNIKATORJA"
+            android:text="@string/layout_activity_settings_subgroupcommunicatoraudit_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -780,7 +780,7 @@
             android:background="#1E2329"
             android:lineSpacingExtra="3dp"
             android:padding="18dp"
-            android:text="PREGLED KOMUNIKATORJA"
+            android:text="@string/layout_activity_settings_txtaacpatientauditstatus_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -791,7 +791,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F80ED"
-            android:text="OSVEŽI PREGLED"
+            android:text="@string/layout_activity_settings_btnrefreshaacpatientaudit_text"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
@@ -802,7 +802,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#3E7C4A"
-            android:text="ODPRI AAC EDITOR"
+            android:text="@string/layout_activity_settings_btnopenaaceditorfromaudit_text"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
@@ -813,7 +813,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#6B4E16"
-            android:text="DODAJ MANJKAJOČE OSNOVNE IKONE"
+            android:text="@string/layout_activity_settings_btnaddmissingcoreaacicons_text"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
@@ -824,7 +824,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#4B5563"
-            android:text="PRIKAŽI IMENA DATOTEK"
+            android:text="@string/layout_activity_settings_btnshowcoreiconfilenames_text"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
@@ -857,7 +857,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="VELIKOST MREŽE"
+            android:text="@string/layout_activity_settings_subgroupcommunicatorgridsize_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -867,7 +867,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Večja mreža pokaže več ikon. Manjša mreža je lažja za uporabo."
+            android:text="@string/layout_activity_settings_helpercommunicatorgridsize_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -876,7 +876,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Velikost mreže komunikatorja: 3 x 3"
+            android:text="@string/layout_activity_settings_txtaacgridsizestatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -890,7 +890,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="3 x 3"
+            android:hint="@string/layout_activity_settings_editaacgridsize_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -905,7 +905,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="STALNA ZGORNJA VRSTICA"
+            android:text="@string/layout_activity_settings_subgroupcommunicatortoprow_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -915,7 +915,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Te ikone ostanejo vedno zgoraj, da jih pacientka hitro najde."
+            android:text="@string/layout_activity_settings_helpercommunicatortoprow_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -926,7 +926,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Stalna zgornja vrstica"
+            android:text="@string/layout_activity_settings_switchpersistenttoprowenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -936,7 +936,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Stalna zgornja vrstica: VKLOP"
+            android:text="@string/layout_activity_settings_txtpersistenttoprowstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -950,7 +950,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="4 ikone"
+            android:hint="@string/layout_activity_settings_editpersistenttoprowcount_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -965,7 +965,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="BOLI ME"
+            android:text="@string/layout_activity_settings_subgroupcommunicatorpainscope_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -975,7 +975,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Za&#269;etna verzija prika&#382;e samo najpogostej&#353;e veje. Raz&#353;irjena verzija doda oko, uho, nos, usta, zob, vrat in podrobnej&#353;e podveje."
+            android:text="@string/layout_activity_settings_helpercommunicatorpainscope_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -986,7 +986,7 @@
             android:layout_marginBottom="12dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="BOLI ME &#8212; raz&#353;irjena verzija"
+            android:text="@string/layout_activity_settings_switchpainextendedversionenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -997,7 +997,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="VODENA VPRAŠANJA"
+            android:text="@string/layout_activity_settings_subgroupcommunicatorguided_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1007,7 +1007,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Aplikacija lahko po izbiri ikone ponudi naslednje smiselno vprašanje."
+            android:text="@string/layout_activity_settings_helpercommunicatorguided_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1018,7 +1018,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Vodena vprašanja"
+            android:text="@string/layout_activity_settings_switchguidedfollowupenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1030,7 +1030,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Prikaži številko pijače na avtomatu"
+            android:text="@string/layout_activity_settings_switchvendingnumberdisplayenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1042,7 +1042,7 @@
             android:layout_marginBottom="12dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Govori številko po posameznih cifrah"
+            android:text="@string/layout_activity_settings_switchspeakdigitsseparatelyenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1053,7 +1053,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="POMOČ PRI OPRAVKIH"
+            android:text="@string/layout_activity_settings_subgroupcommunicatorrealworld_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1063,7 +1063,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Pomočniki pomagajo pri opravilih, kot so pijača, hrana ali avtomat."
+            android:text="@string/layout_activity_settings_helpercommunicatorrealworld_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1072,7 +1072,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="KODE ZA AVTOMAT"
+            android:text="@string/layout_activity_settings_txtvendingcodestitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1086,7 +1086,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Trenutna lokacija"
+            android:hint="@string/layout_activity_settings_editvendingcodes_hint"
             android:inputType="none"
             android:maxLines="8"
             android:minHeight="96dp"
@@ -1101,7 +1101,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="GLASNOST GOVORA"
+            android:text="@string/layout_activity_settings_subgroupspeechvolume_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1111,7 +1111,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Povečajte samo toliko, da je govor jasen in ne poka."
+            android:text="@string/layout_activity_settings_helperspeechvolume_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1120,7 +1120,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="UTIŠAJ RADIO MED GOVOROM"
+            android:text="@string/layout_activity_settings_txtaudioduckingtitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1130,7 +1130,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Radio med govorom: utišan"
+            android:text="@string/layout_activity_settings_txtaudioduckingstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1142,7 +1142,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Utišaj radio, ko aplikacija govori"
+            android:text="@string/layout_activity_settings_switchaudioduckingenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1156,7 +1156,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="70 %"
+            android:hint="@string/layout_activity_settings_editaudioduckingpercent_hint"
             android:inputType="none"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1169,7 +1169,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="TEST GOVORA"
+            android:text="@string/layout_activity_settings_subgroupspeechtest_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1179,7 +1179,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Po spremembi vedno pritisnite test govora."
+            android:text="@string/layout_activity_settings_helperspeechtest_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1189,7 +1189,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F80ED"
-            android:text="TEST GOVORA + RADIO"
+            android:text="@string/layout_activity_settings_btntestaudioducking_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1198,7 +1198,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="GLASNOST GOVORA"
+            android:text="@string/layout_activity_settings_txtaacspeechloudnesstitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1208,7 +1208,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Jakost AAC govora: +20 %"
+            android:text="@string/layout_activity_settings_txtaacspeechloudnessstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1222,7 +1222,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="+20 %"
+            android:hint="@string/layout_activity_settings_editaacspeechloudnessgain_hint"
             android:inputType="none"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1235,7 +1235,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F80ED"
-            android:text="TEST GOVORA"
+            android:text="@string/layout_activity_settings_btntestaacspeechloudness_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1245,7 +1245,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3A3F45"
-            android:text="AUDIO DIAGNOSTIKA"
+            android:text="@string/layout_activity_settings_btnaudiodiagnostics_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1254,7 +1254,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="STATUSNI GOVOR"
+            android:text="@string/layout_activity_settings_txtstatusorientationtitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1265,7 +1265,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="KAJ NAJ GOVORI"
+            android:text="@string/layout_activity_settings_subgrouporientationwhat_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1275,7 +1275,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Izberite, ali naj aplikacija pove pozdrav, datum, uro in vreme."
+            android:text="@string/layout_activity_settings_helperorientationwhat_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1284,7 +1284,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Statusni govor: VKLOPLJEN"
+            android:text="@string/layout_activity_settings_txtstatusorientationstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1296,7 +1296,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Vklop statusnega govora"
+            android:text="@string/layout_activity_settings_switchstatusorientationenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1308,7 +1308,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povej pozdrav glede na uro"
+            android:text="@string/layout_activity_settings_switchstatusorientationgreeting_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1320,7 +1320,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povej dan in datum"
+            android:text="@string/layout_activity_settings_switchstatusorientationdate_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1332,7 +1332,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povej uro"
+            android:text="@string/layout_activity_settings_switchstatusorientationtime_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1343,7 +1343,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="VREME"
+            android:text="@string/layout_activity_settings_subgrouporientationweather_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1353,7 +1353,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Vreme deluje samo, ko ima tablica internet."
+            android:text="@string/layout_activity_settings_helperorientationweather_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1364,7 +1364,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Povej vreme"
+            android:text="@string/layout_activity_settings_switchstatusorientationweather_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1378,7 +1378,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Izberi vir vremena"
+            android:hint="@string/layout_activity_settings_editstatusweathersourcename_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -1392,7 +1392,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="VIR VREMENA"
+            android:text="@string/layout_activity_settings_txtstatusweathersourceurllabel_text"
             android:textColor="#F4F7FA"
             android:textSize="15sp"
             android:textStyle="bold" />
@@ -1404,7 +1404,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Naslov vira vremena"
+            android:hint="@string/layout_activity_settings_editstatusweathersourceurl_hint"
             android:inputType="textUri"
             android:maxLines="3"
             android:minHeight="60dp"
@@ -1419,7 +1419,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F80ED"
-            android:text="SHRANI VIR VREMENA"
+            android:text="@string/layout_activity_settings_btnsavestatusweathersource_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1429,7 +1429,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="INFORMACIJE"
+            android:text="@string/layout_activity_settings_subgrouporientationinfo_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1439,7 +1439,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="To polje je namenjeno opombam za statusni govor."
+            android:text="@string/layout_activity_settings_helperorientationinfo_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1452,7 +1452,7 @@
             android:clickable="false"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Klik na datum v statusu pove orientacijski stavek."
+            android:hint="@string/layout_activity_settings_editstatusorientationinfo_hint"
             android:inputType="none"
             android:maxLines="8"
             android:minHeight="112dp"
@@ -1466,7 +1466,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="PODATKI O PACIENTU"
+            android:text="@string/layout_activity_settings_txtpatientprofiletitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1479,7 +1479,7 @@
             android:background="#1E2329"
             android:lineSpacingExtra="3dp"
             android:padding="18dp"
-            android:text="PACIENTKA"
+            android:text="@string/layout_activity_settings_txtpatientprofilestatus_text"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -1490,7 +1490,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="OSNOVNI PODATKI"
+            android:text="@string/layout_activity_settings_subgrouppatientbasic_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1500,7 +1500,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Vpišite osnovne podatke pacientke. Ti podatki pomagajo pri osebnem govoru in poročilih."
+            android:text="@string/layout_activity_settings_helperpatientbasic_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1509,7 +1509,7 @@
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
-            android:text="OSEBNE IKONE IZ FOTOGRAFIJE IN GLASOVA"
+            android:text="@string/layout_activity_settings_btnpatientpersonalization_text"
             android:textAllCaps="false" />
 
         <Button
@@ -1518,7 +1518,7 @@
             android:layout_height="64dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F5F9E"
-            android:text="ZAČETNA NASTAVITEV PACIENTKE"
+            android:text="@string/layout_activity_settings_btnpatientsetupwizard_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -1531,7 +1531,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Ime"
+            android:hint="@string/layout_activity_settings_editpatientfirstname_hint"
             android:inputType="textPersonName"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1545,7 +1545,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Priimek"
+            android:hint="@string/layout_activity_settings_editpatientlastname_hint"
             android:inputType="textPersonName"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1561,7 +1561,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Spol"
+            android:hint="@string/layout_activity_settings_editpatientgender_hint"
             android:inputType="none"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1575,7 +1575,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Starost"
+            android:hint="@string/layout_activity_settings_editpatientage_hint"
             android:inputType="number"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1589,7 +1589,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Datum rojstva"
+            android:hint="@string/layout_activity_settings_editpatientbirthdate_hint"
             android:inputType="text"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1603,7 +1603,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Kraj bivanja"
+            android:hint="@string/layout_activity_settings_editpatienthometown_hint"
             android:inputType="textCapWords"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1617,7 +1617,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Dr\u017eava"
+            android:hint="@string/layout_activity_settings_editpatientcountry_hint"
             android:inputType="textCapWords"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1631,7 +1631,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Glavni jezik"
+            android:hint="@string/layout_activity_settings_editpatientmainlanguage_hint"
             android:inputType="textCapSentences"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1644,7 +1644,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="KONTAKTI"
+            android:text="@string/layout_activity_settings_subgrouppatientcontacts_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1654,7 +1654,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Vpišite osebe, ki pomagajo pacientki."
+            android:text="@string/layout_activity_settings_helperpatientcontacts_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1665,7 +1665,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Skrbnik / kontakt"
+            android:hint="@string/layout_activity_settings_editpatientcaregivercontact_hint"
             android:inputType="textCapSentences"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1679,7 +1679,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Terapevt / kontakt"
+            android:hint="@string/layout_activity_settings_editpatienttherapistcontact_hint"
             android:inputType="textCapSentences"
             android:padding="16dp"
             android:textColor="#F4F7FA"
@@ -1692,7 +1692,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="OPIS PACIENTKE"
+            android:text="@string/layout_activity_settings_subgrouppatientdescription_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1702,7 +1702,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Kratek opis naj pove, kaj pacientka zmore in pri čem potrebuje pomoč."
+            android:text="@string/layout_activity_settings_helperpatientdescription_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1713,7 +1713,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="top"
-            android:hint="Kratek opis"
+            android:hint="@string/layout_activity_settings_editpatientshortdescription_hint"
             android:inputType="textMultiLine|textCapSentences"
             android:maxLines="5"
             android:minHeight="96dp"
@@ -1728,7 +1728,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#2F80ED"
-            android:text="SHRANI PODATKE O PACIENTU"
+            android:text="@string/layout_activity_settings_btnsavepatientprofile_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1738,7 +1738,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="AI POMOČ"
+            android:text="@string/layout_activity_settings_subgroupadvancedai_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1748,7 +1748,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="AI lahko pomaga s predlogi, odločitev pa ostane pri terapevtu."
+            android:text="@string/layout_activity_settings_helperadvancedai_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1757,7 +1757,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="AI PREDLOGI – TESTNO"
+            android:text="@string/layout_activity_settings_txtaacassisttitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1767,7 +1767,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="AI kontekstni predlogi: pripravljeni, trenutno izklopljeni"
+            android:text="@string/layout_activity_settings_txtaacassiststatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1779,7 +1779,7 @@
             android:layout_marginBottom="8dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Prikaži AI predloge"
+            android:text="@string/layout_activity_settings_switchaacassistshowsuggestions_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1793,7 +1793,7 @@
             android:clickable="false"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="AI predlogi so pripravljeni, vendar še niso aktivni."
+            android:hint="@string/layout_activity_settings_editaacassistinfo_hint"
             android:inputType="none"
             android:maxLines="8"
             android:minHeight="96dp"
@@ -1857,7 +1857,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="POSLUŠALEC KLJUČNIH BESED – PRIPRAVA"
+            android:text="@string/layout_activity_settings_txtkeywordlistenertitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1867,7 +1867,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Poslušalec ključnih besed: IZKLOPLJENO"
+            android:text="@string/layout_activity_settings_txtkeywordlistenerstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1881,7 +1881,7 @@
             android:clickable="false"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Funkcija je pripravljena za kasnejše testiranje."
+            android:hint="@string/layout_activity_settings_editkeywordlistenerinfo_hint"
             android:inputType="none"
             android:maxLines="9"
             android:minHeight="120dp"
@@ -1896,7 +1896,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="TESTI"
+            android:text="@string/layout_activity_settings_subgroupadvancedtests_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -1906,7 +1906,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Testi so namenjeni preverjanju delovanja."
+            android:text="@string/layout_activity_settings_helperadvancedtests_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -1915,7 +1915,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="TEST KLJUČNIH BESED"
+            android:text="@string/layout_activity_settings_txtkeywordmatchertitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1927,7 +1927,7 @@
             android:layout_marginBottom="8dp"
             android:background="#1E2329"
             android:gravity="center_vertical"
-            android:hint="Bi pila čaj?"
+            android:hint="@string/layout_activity_settings_editkeywordmatcherinput_hint"
             android:inputType="text"
             android:minHeight="60dp"
             android:padding="16dp"
@@ -1941,7 +1941,7 @@
             android:layout_height="56dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F80ED"
-            android:text="TESTIRAJ"
+            android:text="@string/layout_activity_settings_btnkeywordmatchertest_text"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
@@ -1954,7 +1954,7 @@
             android:gravity="center_vertical"
             android:minHeight="60dp"
             android:padding="16dp"
-            android:text="Ni vnosa."
+            android:text="@string/layout_activity_settings_txtkeywordmatcherresult_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp" />
 
@@ -1963,7 +1963,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="AI OPAZOVANJE – PRIPRAVA"
+            android:text="@string/layout_activity_settings_txtaiobservationtitle_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1973,7 +1973,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="AI opazovanje: PRIPRAVA, IZKLOPLJENO"
+            android:text="@string/layout_activity_settings_txtaiobservationstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -1987,7 +1987,7 @@
             android:clickable="false"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Funkcija je pripravljena, vendar trenutno ne uporablja mikrofona ali kamere."
+            android:hint="@string/layout_activity_settings_editaiobservationinfo_hint"
             android:inputType="none"
             android:maxLines="9"
             android:minHeight="132dp"
@@ -2002,7 +2002,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="AKTIVNI PROFIL"
+            android:text="@string/layout_activity_settings_subgroupcommunicatorprofile_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2012,7 +2012,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Profil določa, kateri nabor ikon je trenutno uporabljen."
+            android:text="@string/layout_activity_settings_helpercommunicatorprofile_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -2021,7 +2021,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Aktivni AAC profil: DOM"
+            android:text="@string/layout_activity_settings_txtactiveaacprofilestatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -2035,7 +2035,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="DOM"
+            android:hint="@string/layout_activity_settings_editactiveaacprofile_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -2049,7 +2049,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Način komunikacije: Normalna komunikacija"
+            android:text="@string/layout_activity_settings_txtaaccommunicationcontextstatus_text"
             android:textColor="#D6DDE4"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -2063,7 +2063,7 @@
             android:clickable="true"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="Normalna komunikacija"
+            android:hint="@string/layout_activity_settings_editaaccommunicationcontext_hint"
             android:inputType="none"
             android:maxLines="2"
             android:minHeight="60dp"
@@ -2079,7 +2079,7 @@
             android:layout_marginBottom="12dp"
             android:minHeight="56dp"
             android:paddingVertical="8dp"
-            android:text="Pomoč pri opravkih"
+            android:text="@string/layout_activity_settings_switchrealworldhelpersenabled_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -2090,7 +2090,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#214A78"
-            android:text="SHRANI NASTAVITVE GOVORA"
+            android:text="@string/layout_activity_settings_btnsavespeechapisettings_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2102,7 +2102,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2E8B57"
-            android:text="PREVERI GOVOR"
+            android:text="@string/layout_activity_settings_btntestspeechapi_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2114,7 +2114,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="24dp"
             android:backgroundTint="#3A3F45"
-            android:text="UVOZI KLJUČ ZA GOVOR IZ DATOTEKE"
+            android:text="@string/layout_activity_settings_btnimportspeechapikey_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2125,7 +2125,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:text="NAPAJANJE"
+            android:text="@string/layout_activity_settings_sectionsystemsettings_text"
             android:textColor="#F4F7FA"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -2135,7 +2135,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="SISTEM / BATERIJA / GPS"
+            android:text="@string/layout_activity_settings_subgroupadvancedsystem_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2145,7 +2145,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Te nastavitve vplivajo na delovanje tablice in naj jih spreminja skrbnik."
+            android:text="@string/layout_activity_settings_helperadvancedsystem_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -2164,7 +2164,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#3A3F45"
-            android:text="IZKLOPLJENA"
+            android:text="@string/layout_activity_settings_btnpowermodeoff_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2176,7 +2176,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#3A3F45"
-            android:text="OPOZORILO"
+            android:text="@string/layout_activity_settings_btnpowermodewarning_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2188,7 +2188,7 @@
             android:layout_height="60dp"
             android:layout_marginBottom="20dp"
             android:backgroundTint="#3A3F45"
-            android:text="AVTOMATSKI SLEEP"
+            android:text="@string/layout_activity_settings_btnpowermodesleep_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="18sp"
@@ -2243,7 +2243,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="&#8722;"
+                android:text="@string/layout_activity_settings_btnallowedunplugminus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold"
@@ -2255,7 +2255,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="15 MIN"
+                android:text="@string/layout_activity_settings_txtallowedunplugvalue_text"
                 android:textColor="#F4F7FA"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -2272,7 +2272,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="+"
+                android:text="@string/layout_activity_settings_btnallowedunplugplus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold" />
@@ -2306,7 +2306,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="&#8722;"
+                android:text="@string/layout_activity_settings_btncriticalbatteryminus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold"
@@ -2318,7 +2318,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="20 %"
+                android:text="@string/layout_activity_settings_txtcriticalbatteryvalue_text"
                 android:textColor="#F4F7FA"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -2335,7 +2335,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="+"
+                android:text="@string/layout_activity_settings_btncriticalbatteryplus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold" />
@@ -2345,7 +2345,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="OPOZORILO PRED SLEEP"
+            android:text="@string/layout_activity_settings_node_91570_text"
             android:textColor="#D6DDE4"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -2369,7 +2369,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="&#8722;"
+                android:text="@string/layout_activity_settings_btnwarninggraceminus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold"
@@ -2381,7 +2381,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="5 MIN"
+                android:text="@string/layout_activity_settings_txtwarninggracevalue_text"
                 android:textColor="#F4F7FA"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -2398,7 +2398,7 @@
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
-                android:text="+"
+                android:text="@string/layout_activity_settings_btnwarninggraceplus_text"
                 android:textColor="#FFFFFF"
                 android:textSize="56sp"
                 android:textStyle="bold" />
@@ -2408,7 +2408,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="STATUS"
+            android:text="@string/layout_activity_settings_node_94097_text"
             android:textColor="#D6DDE4"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -2419,7 +2419,7 @@
             android:layout_height="wrap_content"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="NAPAJANJE PRIKLOPLJENO"
+            android:text="@string/layout_activity_settings_txtpowerstatusvalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2429,7 +2429,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:layout_marginBottom="8dp"
-            android:text="STATISTIKA GPS"
+            android:text="@string/layout_activity_settings_node_94817_text"
             android:textColor="#F4F7FA"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -2439,7 +2439,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:text="Za prikaz hitrosti in poti mora biti dovoljena lokacija."
+            android:text="@string/layout_activity_settings_txtgpspermissionhelp_text"
             android:textColor="#C8D0D8"
             android:textSize="15sp" />
 
@@ -2447,7 +2447,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="DANES"
+            android:text="@string/layout_activity_settings_node_95558_text"
             android:textColor="#D6DDE4"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -2459,7 +2459,7 @@
             android:layout_marginBottom="16dp"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="0 M"
+            android:text="@string/layout_activity_settings_txttodaydistancevalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2468,7 +2468,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="SKUPAJ"
+            android:text="@string/layout_activity_settings_node_96307_text"
             android:textColor="#D6DDE4"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -2479,7 +2479,7 @@
             android:layout_height="wrap_content"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="0 M"
+            android:text="@string/layout_activity_settings_txttotaldistancevalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2510,7 +2510,7 @@
             android:layout_marginBottom="16dp"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="WEAK"
+            android:text="@string/layout_activity_settings_txtgpssignalvalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2531,7 +2531,7 @@
             android:layout_marginBottom="16dp"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="-"
+            android:text="@string/layout_activity_settings_txtgpsaccuracyvalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -2552,7 +2552,7 @@
             android:layout_marginBottom="16dp"
             android:background="#1E2329"
             android:padding="16dp"
-            android:text="NONE"
+            android:text="@string/layout_activity_settings_txtgpsignoredreasonvalue_text"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
             android:textStyle="bold" />

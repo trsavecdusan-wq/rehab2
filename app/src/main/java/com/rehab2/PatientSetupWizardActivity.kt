@@ -25,7 +25,7 @@ import com.rehab2.aac.PatientProfileSettings
 import java.io.File
 import java.util.Locale
 
-class PatientSetupWizardActivity : AppCompatActivity() {
+class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private companion object {
         private const val PREFS_FILE = "rehab2_prefs"
         private const val PREF_AAC_GRID_SIZE = "aac_grid_size"

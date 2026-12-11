@@ -59,7 +59,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                     val input=runCatching{file?.takeIf{it.isFile&&it.length()<=8*1024*1024}?.inputStream()}.getOrNull()
                     return WebResourceResponse("application/octet-stream",null,input?:java.io.ByteArrayInputStream(byteArrayOf()))
                 }
-                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js")
+                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js" || r.url.toString()=="$origin/call-l10n.js")
                     WebResourceResponse(if(path!!.endsWith(".js"))"application/javascript" else "text/html","UTF-8",activity.assets.open("calls/"+path.substringAfterLast('/')))
                 else WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
             }
@@ -68,7 +68,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
-                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
                 imageWorker.execute {
                     fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
                         activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
@@ -81,9 +81,9 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         view.webChromeClient=object:WebChromeClient(){
             override fun onJsConfirm(v:WebView,url:String,message:String,result:JsResult):Boolean {
                 if(closed || url!="$origin/call.html") { result.cancel();return true }
-                androidx.appcompat.app.AlertDialog.Builder(activity).setTitle("PREPIS KLICA / ТРАНСКРИПЦІЯ").setMessage(message)
-                    .setPositiveButton("DOVOLIM / ДОЗВОЛЯЮ") { _,_->result.confirm() }
-                    .setNegativeButton("NE / НІ") { _,_->result.cancel() }.setOnCancelListener { result.cancel() }.show()
+                androidx.appcompat.app.AlertDialog.Builder(activity).setTitle(com.rehab2.settings.L10n.uiText(activity,"call.transcription")).setMessage(message)
+                    .setPositiveButton(com.rehab2.settings.L10n.uiText(activity,"call.allow")) { _,_->result.confirm() }
+                    .setNegativeButton(com.rehab2.settings.L10n.uiText(activity,"call.no")) { _,_->result.cancel() }.setOnCancelListener { result.cancel() }.show()
                 return true
             }
             override fun onPermissionRequest(r:PermissionRequest){

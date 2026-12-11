@@ -8,7 +8,7 @@ import com.rehab2.aac.*
 import java.util.concurrent.Executors
 
 /** Explicit, one-phrase repair; never a bulk cache deletion or overwrite of personal audio. */
-class SpeechRepairActivity:AppCompatActivity(){
+class SpeechRepairActivity:com.rehab2.settings.LocalizedActivity(){
     private lateinit var player:AacAudioPlayer
     private val worker=Executors.newSingleThreadExecutor()
     private var busy=false

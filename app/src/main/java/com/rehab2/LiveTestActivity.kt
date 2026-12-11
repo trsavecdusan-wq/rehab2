@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.aac.*
 
 /** Caregiver tools, entered from the existing PIN-protected settings path. */
-class LiveTestActivity : AppCompatActivity() {
+class LiveTestActivity : com.rehab2.settings.LocalizedActivity() {
     private var photoItem: String? = null
     private var photoPatient: String? = null
     private val photoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->

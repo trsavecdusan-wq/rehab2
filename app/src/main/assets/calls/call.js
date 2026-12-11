@@ -5,7 +5,7 @@ const MAX_RETRIES=3,SETUP_LIMIT=60000;
 function diag(event,details={}){try{NativeCall.diagnostic?.(event,JSON.stringify(details));}catch{}}
 function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|TimeoutError)$/.test(name)?name:/^HTTP_[1-5][0-9]{2}$/.test(e?.code)?e.code:'UNKNOWN';}
 function permanent(e){return ['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError','SecurityError','TypeError'].includes(e?.name)||/^HTTP_(400|401|403|404|409|410|422)$/.test(e?.code);}
-function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('Klic ni vzpostavljen: '+code+' — odprite diagnostiko / Не вдалося з’єднати: '+code);}
+function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('web.failed',{code});}
 const pending=new Map(),assets=new Map(),acknowledgements=new Map();let ticket=0,transfer=0,speechGeneration=0,remoteGeneration=0,remoteSound=null;
 let remotePlaybackToken=0,remoteOutputTimer,remoteLoadTimer,remoteOutputHeld=false,remoteOutputWasMuted=false,completedRemoteGeneration=-1;
 // Device output buffers may still be audible after the media ended callback.
@@ -64,8 +64,9 @@ async function cacheAsset(hash,bytes,kind){try{
 const $=id=>document.getElementById(id);
 function api(action,body={}){return new Promise((resolve,reject)=>{const n=++ticket;const t=setTimeout(()=>{pending.delete(n);reject(Object.assign(Error('timeout'),{name:'TimeoutError'}));},action==='review'?165000:40000);pending.set(n,{resolve,reject,t});NativeCall.request(n,action,JSON.stringify(body));});}
 function reply(n,value,error){const p=pending.get(n);if(!p)return;clearTimeout(p.t);pending.delete(n);if(error){const e=Error('request');e.code=typeof error==='object'?error.code:'BACKEND_FAILURE';p.reject(e);}else p.resolve(value);}
-let lastStatus='',languageRevision=0,languageRequest=0,languagePending=false,portraitEpoch=0;
-function status(t){lastStatus=t;const parts=t.split(' / ');$('status').textContent=parts[cfg?.language==='uk'?1:0]||parts[0];}
+let lastStatus={key:'web.connecting',args:{}},languageRevision=0,languageRequest=0,languagePending=false,portraitEpoch=0;
+function t(key,args={}){const pack=globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage];const value=pack?.[key];if(typeof value!=='string')throw Error('MISSING_TRANSLATION');return value.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g,(_,name)=>{if(!(name in args))throw Error('MISSING_TRANSLATION_ARGUMENT');return String(args[name]);});}
+function status(key,args={}){lastStatus={key,args};$('status').textContent=t(key,args);}
 function setPortrait(url){if(stopped||typeof url!=='string'||!url.startsWith(location.origin+'/asset/'))return;$('portraitImage').src=url;$('portraitImage').hidden=false;$('neutral').hidden=true;}
 function showPortrait(){portraitEpoch++;$('portrait').hidden=false;}
 function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');const before=video.currentTime;
@@ -75,12 +76,12 @@ function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');con
  else {const check=()=>{if(!valid())return;if(video.readyState>=2&&video.currentTime>before)ready();else setTimeout(check,150);};setTimeout(check,150);}
 }
 function applyLanguage(language){if(!['sl','uk'].includes(language))return;const changed=cfg.language!==language;cfg.language=language;
- document.documentElement.lang=language;$('language').textContent=language==='uk'?'🇺🇦 UK':'🇸🇮 SL';$('end').textContent=language==='uk'?'ЗАВЕРШИТИ':'KONČAJ KLIC';status(lastStatus);
+ document.documentElement.lang=cfg.uiLanguage;$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent=t('web.end');status(lastStatus.key,lastStatus.args);
  if(changed){cancelSpeech();stopRemoteSpeech();clearRemoteSymbol();clearSamples();queuedAudio=null;try{NativeCall.language?.(language);}catch{}}
 }
 async function chooseLanguage(selected){if(stopped||!cfg)return;const request=++languageRequest,language=['sl','uk'].includes(selected)?selected:cfg.language==='uk'?'sl':'uk';languagePending=true;applyLanguage(language);
  try{const r=await api('language',{language});if(!stopped&&request===languageRequest){languageRevision=r.languageRevision||0;applyLanguage(r.language);}}
- catch{if(request===languageRequest)status('Jezik lokalno spremenjen; uskladitev ni uspela / Мову змінено локально; синхронізація не вдалася');}
+ catch{if(request===languageRequest)status('web.languageUnconfirmed');}
  finally{if(request===languageRequest)languagePending=false;}
 }
 if($('language'))$('language').onclick=chooseLanguage;
@@ -94,7 +95,7 @@ async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
  }finally{negotiating=false;}}
 async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestart<5000)return;
  if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
- diag('RECONNECT',{attempt:retries});status('Obnavljam povezavo '+retries+'/'+MAX_RETRIES+' / Відновлення '+retries+'/'+MAX_RETRIES);
+ diag('RECONNECT',{attempt:retries});status('web.reconnecting',{attempt:retries,maximum:MAX_RETRIES});
  try{
   // Refresh operator-issued TURN credentials on handover; do not discard the
   // current working path when the configuration endpoint is temporarily offline.
@@ -177,7 +178,7 @@ let imageFetchGeneration=0;
 async function queueNativeAsset(kind,url){const generation=speechGeneration,imageGeneration=kind==='image'?++imageFetchGeneration:0;
   try{const r=await fetch(url);const bytes=new Uint8Array(await r.arrayBuffer());if(!bytes.length||bytes.length>8*1024*1024||stopped||generation!==speechGeneration||(kind==='image'&&imageGeneration!==imageFetchGeneration))return;
     let text='';for(let i=0;i<bytes.length;i+=16000)text+=String.fromCharCode(...bytes.subarray(i,i+16000));queueAsset(kind,btoa(text));
-  }catch{status('Datoteka ni bila prenesena / Файл не передано');}
+  }catch{status('web.fileFailed');}
 }
 function queueAsset(kind,data){if(cfg.role!=='patient')return;const generation=speechGeneration;assetQueue=assetQueue.then(async()=>{if(channel?.readyState!=='open'||stopped||generation!==speechGeneration)return;const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>8*1024*1024)return;const hash=await digest(bytes),request=++transfer;if(stopped||generation!==speechGeneration)return;
  const ack=new Promise(resolve=>{acknowledgements.set(request,{hash,resolve});setTimeout(()=>{if(acknowledgements.has(request)){acknowledgements.delete(request);resolve('need');}},3000);});
@@ -185,7 +186,7 @@ function queueAsset(kind,data){if(cfg.role!=='patient')return;const generation=s
  if(await ack==='have'||stopped||generation!==speechGeneration)return;
  for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000),request,generation}))return;
  await send({type:'finish',request,generation});}).catch(()=>{diag('ASSET_SEND_FAILED');});}
-function connected(){if(pc?.connectionState!=='connected')return;status('POVEZANO / З’ЄДНАНО');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;if($('portrait')&&!$('portrait').hidden)awaitRemoteFrame(pc);}
+function connected(){if(pc?.connectionState!=='connected')return;status('web.connected');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;if($('portrait')&&!$('portrait').hidden)awaitRemoteFrame(pc);}
 let capturePromise=null;
 async function localPreview(){if(stream||stopped)return;if(capturePromise)return capturePromise;const token=epoch;
  capturePromise=(async()=>{diag('MEDIA_REQUEST',{audio:cfg.microphone,video:cfg.camera});
@@ -250,12 +251,12 @@ async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('p
   }
   // AI/consent is optional and never awaited by SDP, ICE or the polling loop.
   if(pc.connectionState==='connected'&&!captureUpdating){captureUpdating=true;Promise.resolve().then(()=>captureState(r)).catch(e=>diag('TRANSCRIPTION_ERROR',{error:errorCode(e)})).finally(()=>{captureUpdating=false;});}
- }else status(r.pushDelivery==='failed'?'Obvestilo ni dostavljeno / Сповіщення не доставлено':'KLIČEM — čakam na sprejem / ВИКЛИК…');
+ }else status(r.pushDelivery==='failed'?'web.notificationFailed':'web.calling');
  }catch(e){diag('CALL_ERROR',{error:errorCode(e),attempt:retries});if(permanent(e)){fatal(errorCode(e));return;}
   if(!started){stopCapture();stream?.getTracks().forEach(t=>t.stop());stream=null;pc?.close();pc=null;retries++;if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}}
-  if(!failedAt)failedAt=Date.now();status('Začasna napaka povezave / Тимчасова помилка з’єднання');
+  if(!failedAt)failedAt=Date.now();status('web.temporaryFailure');
  }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
-function boot(config){if(booted)return;booted=true;cfg=config;setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';showPortrait();applyLanguage(cfg.language||'sl');status('Povezovanje / З’єднання…');diag('BOOT',{state:cfg.role});
+function boot(config){if(booted)return;booted=true;cfg=config;if(!globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage])throw Error('UNSUPPORTED_UI_LANGUAGE');for(const [id,key,attribute] of [['language','web.changeLanguage','aria-label'],['remote','web.peer','aria-label'],['local','web.camera','aria-label'],['symbol','web.receivedSymbol','alt']])$(id).setAttribute(attribute,t(key));$('capture').textContent=t('web.transcription');setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';showPortrait();applyLanguage(cfg.language||'sl');status('web.connecting');diag('BOOT',{state:cfg.role});
  watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(failedAt&&started&&Date.now()-failedAt>=10000&&Date.now()-lastRestart>=10000)networkChanged();},1000);
  statsTimer=setInterval(mediaStats,10000);
  // Show the caller's preview while ringing; one shared acquisition promise.
@@ -278,8 +279,8 @@ function wav16(parts,length,rate){
 async function pumpAudio(){
  if(captureSending||!queuedAudio||!captureEnabled||stopped)return;
  const audio=queuedAudio;queuedAudio=null;captureSending=true;
- try{await api('transcribe',{audio,language:cfg.language});if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Транскрипція активна':'Prepisovanje vključeno';}
- catch{if(captureEnabled)$('captureStatus').textContent=cfg.language==='uk'?'Частину не транскрибовано':'Dela govora ni bilo mogoče prepisati';}
+ try{await api('transcribe',{audio,language:cfg.language});if(captureEnabled)$('captureStatus').textContent=t('web.transcriptionActive');}
+ catch{if(captureEnabled)$('captureStatus').textContent=t('web.transcriptionPartFailed');}
  finally{captureSending=false;if(captureEnabled)pumpAudio();}
 }
 async function startCapture(){
@@ -298,12 +299,12 @@ async function captureState(r){
  if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription===true});r={...r,consent:result.consent};preferenceSent=true;}
  if(stopped)return;
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
- $('capture').textContent=myConsent?(cfg.language==='uk'?'ЗУПИНИТИ ТРАНСКРИПЦІЮ':'USTAVI PREPIS'):(cfg.language==='uk'?'УВІМКНУТИ ТРАНСКРИПЦІЮ':'VKLJUČI PREPIS');
- if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent='Prepis mikrofona ni na voljo / Транскрипція недоступна';}}
+ $('capture').textContent=t(myConsent?'web.transcriptionStop':'web.transcriptionStart');
+ if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent=t('web.transcriptionUnavailable');}}
  else if(!enabled&&captureEnabled)stopCapture();
- if(!enabled)$('captureStatus').textContent=myConsent?'Prepis na drugi napravi ni vključen / На іншому пристрої транскрипцію вимкнено':'Prepis izključen / Транскрипцію вимкнено';
+ if(!enabled)$('captureStatus').textContent=t(myConsent?'web.transcriptionPeerOff':'web.transcriptionOff');
  for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
- if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent='Prepis pripravljen za pregled in e-pošto / Текст підготовлено для перегляду й пошти';}).catch(()=>{if(captureEnabled)$('captureStatus').textContent='Pregled še ni uspel; ponovim / Повторю перевірку';}).finally(()=>{reviewSending=false;});}
+ if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent=t('web.reviewReady');}).catch(()=>{if(captureEnabled)$('captureStatus').textContent=t('web.reviewRetry');}).finally(()=>{reviewSending=false;});}
 }
 
 function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text}).catch(()=>{});}

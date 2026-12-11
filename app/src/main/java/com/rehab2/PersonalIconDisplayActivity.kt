@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.aac.*
 import java.io.File
 
-class PersonalIconDisplayActivity : AppCompatActivity() {
+class PersonalIconDisplayActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient: String
     private lateinit var content: LinearLayout
     private lateinit var status: TextView

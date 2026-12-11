@@ -55,7 +55,7 @@ private fun logTechnical(tag: String, message: String) {
     if (safe.isNotBlank()) android.util.Log.d(tag, safe)
 }
 
-class AacCommunicatorActivity : AppCompatActivity() {
+class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     // Speech modes stay separate so tile feedback, sentence composition, and future
     // learning/message flows can share AAC items without double-speaking one tap.
     private enum class SpeechMode {

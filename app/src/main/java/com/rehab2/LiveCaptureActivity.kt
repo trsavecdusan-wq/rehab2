@@ -14,7 +14,7 @@ import com.rehab2.aac.*
 import org.json.JSONObject
 
 /** Entered through PIN-protected caregiver settings. Consent precedes each new capture permission. */
-class LiveCaptureActivity:AppCompatActivity(){
+class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private lateinit var root:LinearLayout
     private lateinit var status:TextView
     private lateinit var mic:Switch

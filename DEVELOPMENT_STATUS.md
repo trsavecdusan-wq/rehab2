@@ -4,7 +4,9 @@
 
 - **IN_PROGRESS**: veja `codex/development-package-f-g`, osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, kontrolna veja `codex/checkpoint-package-e-20261211`. Lokalno drevo je bilo pred začetkom čisto. Produkcijska izdaja ni dovoljena.
 - **IN_PROGRESS – LANG-GLOBAL-001**: skupni podatkovni slovar SL/UK za vmesnik, pomoč, dokumente in e-pošto; ločen jezik strokovnega uporabnika, dokumenta in prejemnika. Izvirne izjave in opombe ostajajo izvirniki. Migracija starih zaslonov in izpisov še poteka; celotne lokalizacije še ne označujemo kot preverjene.
-- **IN_PROGRESS**: katalog učnih nastavitev nad obstoječim zapisom, atomska revizijska zgodovina, zaščiten CSV in PDF. Katalog trenutno ne zajema vseh starih nastavitev. Gradnja in testi te spremembe še niso izvedeni.
+- **VERIFIED – prvi sklop F/G**: podpisana gradnja `48687931656`, popravljeni testni podatki `0d0a6c47`, emulator `48691518764` (16 sklopov). Preverjeni nadgradnja sintetičnega profila, šifrirane transakcije, zgodovina/povrnitev, ločitev pacientov, CSV med jeziki ter SL/UK/dvojezični PDF. Vseh sedem strani nastavitev vizualno pregledanih; vdelane pisave, cirilica in izvirne opombe preverjene tudi programsko.
+- **IN_PROGRESS – širitev lokalizacije**: 1387 skupnih ključev na jezik, iz njih ustvarjeni Androidovi viri, spletni klicni katalog in strežniški slovar. Migrirani kontekstni vodiči, klicne nastavitve/diagnostika/obvestila in besedila XML-postavitev. Nekateri stari dinamični izpisi še niso migrirani. 12 lokalizacijskih in 154 strežniških testov uspešnih; nova podpisana/UI ponovitev sledi.
+- **PARTIAL**: katalog trenutno pokriva 14 učnih nastavitev, ne vseh starih nastavitev. F/G in LANG-GLOBAL-001 še nista zaključena.
 - Nameščena različica ostaja **1.2.882 / 11070**. Ni sprememb ojačenja, radia, podpisovanja, OTA ali rollbacka. Odprta preverjanja D/H iz E ostajajo odprta.
 
 ## Predaja paketa E – EXTRA HIGH

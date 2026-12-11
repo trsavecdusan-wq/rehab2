@@ -44,7 +44,38 @@ object CallDiagnostics {
         event(c,"REQUEST_FAILED",JSONObject().put("stage",stage).put("error",if(error in words||error.startsWith("HTTP_"))error else "UNKNOWN"))}
     @Synchronized fun report(c:Context):String {
         fun permission(p:String)=androidx.core.content.ContextCompat.checkSelfPermission(c,p)==PackageManager.PERMISSION_GRANTED
-        val web=if(Build.VERSION.SDK_INT>=26)android.webkit.WebView.getCurrentWebViewPackage()?.versionName else "unavailable"
-        return "NovaRehab — DIAGNOSTIKA KLICEV\nApp ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}; Android ${Build.VERSION.SDK_INT}; WebView $web\nNetwork ${network(c)}\nCAMERA=${permission(android.Manifest.permission.CAMERA)} RECORD_AUDIO=${permission(android.Manifest.permission.RECORD_AUDIO)} MODIFY_AUDIO_SETTINGS=${permission(android.Manifest.permission.MODIFY_AUDIO_SETTINGS)}\nPoročila: ${CallReportQueue.status}\nSamo tehnični dogodki; brez posnetkov, prepisov, imen, naslovov in ključev. Zadnjih največ 400 dogodkov.\n\n"+runCatching{file(c).readText()}.getOrDefault("Ni dogodkov klica.")
+        val language=com.rehab2.settings.L10n.ui(c)
+        fun t(key:String)=com.rehab2.settings.L10n.text("diagnostics.$key",language)
+        fun granted(p:String)=t(if(permission(p))"allowed" else "denied")
+        fun net(value:String)=t("network."+value.takeIf{it in setOf("OFFLINE","MOBILE","OTHER","ONLINE","UNKNOWN","WIFI","ETHERNET","VPN")}.orEmpty().ifEmpty{"UNKNOWN"})
+        val web=if(Build.VERSION.SDK_INT>=26)android.webkit.WebView.getCurrentWebViewPackage()?.versionName else null
+        val rows=runCatching{file(c).readLines().takeLast(400)}.getOrDefault(emptyList()).mapNotNull{line->runCatching{JSONObject(line)}.getOrNull()}
+        return buildString {
+            append("REHAB — ").append(t("title")).append('\n')
+            append(t("version")).append(": ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}; Android ${Build.VERSION.SDK_INT}; WebView ${web?:t("unknown")}\n")
+            append(t("network")).append(": ").append(net(network(c))).append('\n')
+            append(t("camera")).append(": ").append(granted(android.Manifest.permission.CAMERA)).append('\n')
+            append(t("microphone")).append(": ").append(granted(android.Manifest.permission.RECORD_AUDIO)).append('\n')
+            append(t("audioSettings")).append(": ").append(granted(android.Manifest.permission.MODIFY_AUDIO_SETTINGS)).append('\n')
+            append(t("reports")).append(": ").append(CallReportQueue.status(c)).append('\n')
+            append(t("privacy")).append("\n\n")
+            if(rows.isEmpty())append(t("empty"))
+            rows.forEach { row->
+                val date=runCatching{java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.ROOT).parse(row.optString("time"))}.getOrNull()
+                append(t("time")).append(": ").append(date?.let{com.rehab2.settings.L10n.date(it.time,language)}?:t("unknown"))
+                append(" · ").append(t("network")).append(": ").append(net(row.optString("network"))).append('\n')
+                append(t("event")).append(": ").append(row.optString("event").takeIf{it.matches(Regex("[A-Z_]{1,48}"))}?:"UNKNOWN").append('\n')
+                val details=row.optJSONObject("details")?:JSONObject()
+                for(key in details.keys())if(key in fields){val value=details.opt(key)
+                    // Same allowlist as storage; machine error/state codes remain exact for remote support.
+                    val display=when(value){is Boolean->com.rehab2.settings.L10n.text(if(value)"value.on" else "value.off",language)
+                        is Number->if(value.toDouble().isFinite()&&value.toDouble() in 0.0..1.0e15)com.rehab2.settings.L10n.number(value,language) else null
+                        is String->value.takeIf{it in words||it.matches(Regex("HTTP_[1-5][0-9]{2}|ICE_[0-9]{3}|[0-9]{1,3}(\\.[0-9]{1,6}){1,4}"))}
+                        else->null}
+                    if(display!=null)append(t("field.$key")).append(" [$key]: ").append(display).append('\n')
+                }
+                append('\n')
+            }
+        }
     }
 }

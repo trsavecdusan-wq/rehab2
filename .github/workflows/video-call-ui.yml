@@ -83,6 +83,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
           script: python3 tests/video-calls/ui.py
+      - name: Validate exported document languages and Unicode fonts
+        if: inputs.scenario == 'package_fg'
+        run: |
+          python3 -m pip install pypdf==6.1.1
+          python3 tests/package-fg/pdf_language.py build/ui850/evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:

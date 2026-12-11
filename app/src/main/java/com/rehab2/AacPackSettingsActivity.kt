@@ -53,7 +53,7 @@ import java.util.zip.ZipOutputStream
  * Uvoz je dovoljen samo po uspesnem preflight pregledu in izrecni potrditvi.
  * Brez prepisa obstojecih datotek, brez brisanja in brez samodejnega ponovnega zagona AAC.
  */
-class AacPackSettingsActivity : AppCompatActivity() {
+class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     companion object {
         private const val EXPORT_BUTTON_COLOR = 0xFF3E7C4A.toInt()

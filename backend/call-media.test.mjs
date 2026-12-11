@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-const code=readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8');
+const code=readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',import.meta.url),'utf8')+'\nconst REHAB_TEST_UI = "sl";\n'+readFileSync(new URL('../app/src/main/assets/calls/call.js',import.meta.url),'utf8');
 function fixture(){
  const timers=new Map();let timerId=0;
  const tick=delay=>{for(const [id,t] of [...timers])if(t.delay===delay){timers.delete(id);t.f();}};
  const events=[],nodes=Object.fromEntries(['end','local','remote','status','capture','captureStatus','aac','label','symbol'].map(id=>[id,{textContent:'',srcObject:null,play:async()=>{},style:{}}]));
  const c=vm.createContext({document:{getElementById:id=>nodes[id],documentElement:{}},NativeCall:{diagnostic:(n,s)=>events.push([n,JSON.parse(s)]),speechGateReady:(token,allowed)=>events.push(['ACK',{token,allowed}]),ended(){}},Map,Promise,Date,setTimeout:(f,delay)=>{timers.set(++timerId,{f,delay});return timerId;},clearTimeout:id=>timers.delete(id),setInterval:()=>1,clearInterval(){},URL:{revokeObjectURL(){}},navigator:{mediaDevices:{}},MediaStream:class{getTracks(){return []}addTrack(){}},events});
- vm.runInContext(code,c);vm.runInContext("cfg={id:'call',role:'peer',caller:'patient',microphone:true,camera:true,transcription:false};setupAt=Date.now();",c);
+ vm.runInContext(code,c);vm.runInContext("cfg={uiLanguage:REHAB_TEST_UI,id:'call',role:'peer',caller:'patient',microphone:true,camera:true,transcription:false};setupAt=Date.now();",c);
  return {c,events,nodes,tick,run:s=>vm.runInContext(s,c)};
 }
 test('AAC microphone gate restores capture after interruption without enabling a disabled microphone',()=>{

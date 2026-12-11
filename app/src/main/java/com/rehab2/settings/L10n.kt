@@ -26,8 +26,10 @@ object L10n {
         return Regex("\\{([a-zA-Z][a-zA-Z0-9_]*)\\}").replace(text){match->values[match.groupValues[1]]?:error("MISSING_TRANSLATION_ARGUMENT:${match.groupValues[1]}")}
     }
     fun ui(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
-        ?.takeIf{it in packs}?:com.rehab2.aac.AacLanguageResolver.displayLanguage(c).takeIf{it in packs}?:"sl"}
+        ?.takeIf{it in packs}?:if(com.rehab2.calls.CallNetwork.peer(c))c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getString("language",null)?.takeIf{it in packs}?:"sl"
+        else com.rehab2.aac.AacLanguageResolver.displayLanguage(c).takeIf{it in packs}?:"sl"}
     fun setUi(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString("language",language).commit())}
+    fun uiText(c:Context,key:String,vararg arguments:Pair<String,String>)=text(key,ui(c),*arguments)
     private fun professionalKey(c:Context):String {val id=c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("currentProfessional","local");return if(id=="local")"professional" else "professional.$id"}
     fun professional(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString(professionalKey(c),null)?.takeIf{it in packs}?:ui(c)}
     fun setProfessional(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString(professionalKey(c),language).commit())}

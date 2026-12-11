@@ -90,7 +90,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun logTechnical(tag: String, message: String) {
         val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
         if (safe.isNotBlank()) android.util.Log.d(tag, safe)

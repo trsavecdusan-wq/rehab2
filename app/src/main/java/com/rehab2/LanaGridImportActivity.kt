@@ -12,7 +12,7 @@ import com.rehab2.patient.*
 import java.io.File
 
 /** Both bounded archives are validated before review. Only the final confirmation publishes state. */
-class LanaGridImportActivity:AppCompatActivity() {
+class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient:String
     private lateinit var body:LinearLayout
     private lateinit var status:TextView

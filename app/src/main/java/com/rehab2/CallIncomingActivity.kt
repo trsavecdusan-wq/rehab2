@@ -9,7 +9,8 @@ import com.rehab2.calls.*
 import org.json.JSONObject
 
 /** Full-screen ringing surface; no camera/microphone until explicit acceptance. */
-class CallIncomingActivity:AppCompatActivity(){
+class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
+    private fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,k,*args)
     private val handler=Handler(Looper.getMainLooper())
     private var done=false
     private var accepting=false
@@ -26,12 +27,12 @@ class CallIncomingActivity:AppCompatActivity(){
             runOnUiThread{
                 if(done||isFinishing)return@runOnUiThread
                 val role=if(CallNetwork.peer(this@CallIncomingActivity))"peer" else "patient"
-                if(r==null){status.text="Preverjam povezavo … / Перевірка з’єднання …";accept.isEnabled=false}
+                if(r==null){status.text=t("call.checkConnection");accept.isEnabled=false}
                 else if(r.optString("id")!=id||r.optString("state")!="ringing"||r.optString("caller")==role){close();return@runOnUiThread}
                 else {
                     val contact=runCatching{CallContactStore.contacts(this@CallIncomingActivity).firstOrNull{CallNetwork.key(this@CallIncomingActivity,it)==r.optString("contact")}}.getOrNull()
                     if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
-                    offer=r;status.text="DOHODNI KLIC / ВХІДНИЙ ДЗВІНОК\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
+                    offer=r;status.text=t("call.incoming")+"\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
                     if(!portraitStarted){portraitStarted=true;val owner=CallContactStore.patient(this@CallIncomingActivity)
                         Thread {fun displayCached(){val bitmap=runCatching{
                             CallPortrait.remote(this@CallIncomingActivity,owner,r.optString("contact"))?.let{file->
@@ -58,10 +59,10 @@ class CallIncomingActivity:AppCompatActivity(){
             it.play()
         }}.getOrNull()
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
-        status=TextView(this).apply{text="Preverjam klic …";textSize=28f};root.addView(status)
-        portrait=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription="Sogovornik / Співрозмовник";setImageResource(android.R.drawable.ic_menu_myplaces)};root.addView(portrait,LinearLayout.LayoutParams(-1,(resources.displayMetrics.heightPixels*0.25).toInt()))
-        accept=Button(this).apply{text="SPREJMI / ПРИЙНЯТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(android.graphics.Color.DKGRAY,android.graphics.Color.rgb(27,125,55)));isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
-        root.addView(Button(this).apply{text="ZAVRNI / ВІДХИЛИТИ";textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(179,38,30));minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
+        status=TextView(this).apply{text=t("call.checkCall");textSize=28f};root.addView(status)
+        portrait=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("call.peer");setImageResource(android.R.drawable.ic_menu_myplaces)};root.addView(portrait,LinearLayout.LayoutParams(-1,(resources.displayMetrics.heightPixels*0.25).toInt()))
+        accept=Button(this).apply{text=t("call.accept");textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(android.graphics.Color.DKGRAY,android.graphics.Color.rgb(27,125,55)));isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
+        root.addView(Button(this).apply{text=t("call.decline");textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(179,38,30));minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
         setContentView(root);handler.post(refresh);handler.postDelayed({close()},45000)
     }
     private fun answer(){
@@ -71,7 +72,7 @@ class CallIncomingActivity:AppCompatActivity(){
         Thread{val result=runCatching{CallNetwork.request(this,"accept",JSONObject().put("id",id).put("contact",r.optString("contact")))}
             runOnUiThread{
                 if(done||isFinishing){if(result.getOrNull()?.optBoolean("accepted")==true)Thread{runCatching{CallNetwork.request(this,"end",JSONObject().put("id",id).put("contact",r.optString("contact")))}}.start();return@runOnUiThread}
-                if(result.getOrNull()?.optBoolean("accepted")!=true){status.text="Klic ni več na voljo. / Дзвінок недоступний.";accepting=false;handler.post(refresh);return@runOnUiThread}
+                if(result.getOrNull()?.optBoolean("accepted")!=true){status.text=t("call.unavailable");accepting=false;handler.post(refresh);return@runOnUiThread}
                 CallPush.cancel(this,id);ringtone?.stop();done=true;handler.removeCallbacksAndMessages(null)
                 val role=if(CallNetwork.peer(this))"peer" else "patient"
                 CallNetwork.begin(this,CallNetwork.Active(id,r.optString("contact"),CallIdentity.remote(this,r.optString("contact"),r),r.optString("caller"),role,CallContactStore.patient(this),r.optString("language","sl")))

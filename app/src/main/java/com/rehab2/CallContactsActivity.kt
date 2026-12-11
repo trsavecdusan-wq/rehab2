@@ -7,7 +7,8 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.calls.CallContactStore
 
 /** Patient-side contact selection. Until transport is configured, never pretend a call was placed. */
-class CallContactsActivity : AppCompatActivity() {
+class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,k,*args)
     private lateinit var patient: String
     private lateinit var root: LinearLayout
     private var screenSerial=0
@@ -24,10 +25,10 @@ class CallContactsActivity : AppCompatActivity() {
     private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=23f; gravity=Gravity.CENTER; setPadding(8,16,8,16) }) }
     private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { text=value; minHeight=96; setOnClickListener { action() } }) }
     private fun showContacts() {
-        screen(); text("KLIC / ДЗВІНОК"); button("NAZAJ / НАЗАД") { finish() }
+        screen(); text(t("call.contactsTitle")); button(t("call.back")) { finish() }
         val group=intent.getStringExtra("group")
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
-        if(contacts.isEmpty())text("Ni dovoljenih kontaktov. / Немає дозволених контактів.")
+        if(contacts.isEmpty())text(t("call.noContacts"))
         contacts.sortedBy { it.name.lowercase() }.forEach { contact -> button(contact.name) { choose(contact) } }
     }
     private fun choose(contact: CallContactStore.Contact) {
@@ -52,13 +53,13 @@ class CallContactsActivity : AppCompatActivity() {
                 else bitmap?.recycle()
             }
         }.start()
-        text("VIDEO KLIC / ВІДЕОДЗВІНОК\nKamera in mikrofon se vključita po sprejemu klica.")
-        button("POKLIČI / ЗАТЕЛЕФОНУВАТИ") {
+        text(t("call.videoBeforeAccept"))
+        button(t("call.start")) {
             val allowed=patient==CallContactStore.patient(this) && runCatching {
                 CallContactStore.contacts(this,patient).any { CallContactStore.identity(it.iconId)==CallContactStore.identity(contact.iconId) && it.outgoing }
             }.getOrDefault(false)
-            if(!allowed){Toast.makeText(this,"Klic ni dovoljen.",Toast.LENGTH_LONG).show();return@button}
-            if(!com.rehab2.calls.CallNetwork.enabled(this)){Toast.makeText(this,"Skrbnik mora vključiti testne klice.",Toast.LENGTH_LONG).show();return@button}
+            if(!allowed){Toast.makeText(this,t("call.notAllowed"),Toast.LENGTH_LONG).show();return@button}
+            if(!com.rehab2.calls.CallNetwork.enabled(this)){Toast.makeText(this,t("call.enableRequired"),Toast.LENGTH_LONG).show();return@button}
             if(!com.rehab2.calls.CallNetwork.mediaPermissions(this))return@button
             Thread {
                 val key=com.rehab2.calls.CallNetwork.key(this,contact)
@@ -66,10 +67,10 @@ class CallContactsActivity : AppCompatActivity() {
                 runOnUiThread {
                     if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
                     if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}
-                    else Toast.makeText(this,"Klic ni uspel. Preverite povezavo, zasedenost in potrditev telefona.",Toast.LENGTH_LONG).show()
+                    else Toast.makeText(this,t("call.startFailed"),Toast.LENGTH_LONG).show()
                 }
             }.start()
         }
-        button("PREKLIČI / СКАСУВАТИ") { showContacts() }
+        button(t("call.cancel")) { showContacts() }
     }
 }

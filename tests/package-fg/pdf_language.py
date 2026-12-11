@@ -1,0 +1,37 @@
+"""Validate text and embedded Unicode fonts in PDFs exported by the installed APK.
+
+Run after localization_ui.py; requires pypdf. Visual page inspection remains separate.
+Only synthetic test artifacts are read.
+"""
+import json,sys
+from pathlib import Path
+from pypdf import PdfReader
+
+root=Path(__file__).resolve().parents[2]
+directory=Path(sys.argv[1])
+packs={lang:json.loads((root/f'app/src/main/assets/localization/{lang}.json').read_text(encoding='utf-8')) for lang in ['sl','uk']}
+for language in ['sl','uk','bilingual']:
+    reader=PdfReader(directory/f'fg-settings-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    assert '\ufffd' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    expected=['sl','uk'] if language=='bilingual' else [language]
+    for lang in expected:
+        for key in ['ui.reportCurrentTitle','setting.learning.enabled.title','setting.learning.enabled.help','ui.reportPage']:
+            assert packs[lang][key] in text,(language,key)
+    if language!='bilingual':
+        other='uk' if language=='sl' else 'sl'
+        for key in ['ui.reportCurrentTitle','setting.learning.enabled.title','setting.learning.enabled.help']:
+            assert packs[other][key] not in text,(language,'mixed label',key)
+        assert 'ČŠŽ čšž; Її Єє Ґґ — ORIGINAL {do_not_translate}' in text,(language,'original note changed')
+    else:assert 'Izvirnik / Оригінал: ČŠŽ Її Ґґ' in text
+    embedded=False
+    for page in reader.pages:
+        for ref in page['/Resources']['/Font'].values():
+            font=ref.get_object()
+            descendants=font.get('/DescendantFonts',[font])
+            for descendant in descendants:
+                descriptor=descendant.get_object().get('/FontDescriptor')
+                if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
+    assert embedded,(language,'font not embedded')
+    print(f'VERIFIED {language}: {len(reader.pages)} A4 pages, document language, original Unicode and embedded fonts')

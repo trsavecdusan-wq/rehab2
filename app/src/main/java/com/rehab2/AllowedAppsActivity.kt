@@ -6,7 +6,7 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
-class AllowedAppsActivity:AppCompatActivity() {
+class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onCreate(state:Bundle?){super.onCreate(state)}
     override fun onResume(){super.onResume();showApps()}
     private fun showApps() {

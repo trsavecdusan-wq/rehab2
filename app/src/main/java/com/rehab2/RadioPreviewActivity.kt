@@ -9,7 +9,7 @@ import com.rehab2.radio.RadioPlayerController
 import com.rehab2.radio.RadioStationStore
 import com.rehab2.radio.SavedRadioStation
 
-class RadioPreviewActivity : AppCompatActivity() {
+class RadioPreviewActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         const val EXTRA_STATION_UUID = "extra_station_uuid"
         const val EXTRA_STATION_NAME = "extra_station_name"

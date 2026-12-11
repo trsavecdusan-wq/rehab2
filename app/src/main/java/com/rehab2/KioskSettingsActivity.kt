@@ -8,7 +8,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /** Non-exported; reached only through the existing caregiver PIN or the apps-page PIN. */
-class KioskSettingsActivity:AppCompatActivity() {
+class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onCreate(state:Bundle?){super.onCreate(state)}
     override fun onResume(){super.onResume();render()}
     private fun render() {

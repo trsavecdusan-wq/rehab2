@@ -24,7 +24,7 @@ import java.io.File
 import java.io.IOException
 import java.util.Locale
 
-class BackupSettingsActivity : AppCompatActivity() {
+class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     data class BackupApkInfo(
         val exists: Boolean,
         val sizeBytes: Long,

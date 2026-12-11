@@ -14,7 +14,7 @@ import org.json.JSONArray
 import java.util.UUID
 
 /** Patient-controlled local recognition tasks; opening the module never starts speech or an exercise. */
-class LearningActivity:AppCompatActivity() {
+class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var owner:String;private lateinit var repo:LearningRepository;private lateinit var speech:LearningSpeech
     private lateinit var root:LinearLayout;private lateinit var message:TextView
     private var settings=JSONObject();private var personal=emptyList<LearningCatalog.Item>();private var session:ActivitySession?=null

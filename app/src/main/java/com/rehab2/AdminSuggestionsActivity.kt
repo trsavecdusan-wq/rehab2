@@ -15,7 +15,7 @@ import org.json.JSONObject
 import com.rehab2.aac.ai.*
 import java.util.concurrent.Executors
 
-class AdminSuggestionsActivity : AppCompatActivity() {
+class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         private var grantUntil = 0L
         /** Called only by SettingsActivity after its existing admin PIN check. */

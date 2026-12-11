@@ -6,7 +6,7 @@ import android.widget.Button
 import android.widget.Spinner
 import androidx.appcompat.app.AppCompatActivity
 
-class PowerSettingsActivity : AppCompatActivity() {
+class PowerSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         private const val PREFS_FILE = "rehab2_prefs"
         private const val PREF_POWER_MODE = "power_mode"

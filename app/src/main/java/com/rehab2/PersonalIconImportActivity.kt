@@ -12,7 +12,7 @@ import com.rehab2.patient.PersonalIconZip
 import java.io.File
 
 /** Private review; optional consented HTTPS package download. No generator or catalogue writes. */
-class PersonalIconImportActivity : AppCompatActivity() {
+class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient: String
     private lateinit var content: LinearLayout
     private lateinit var status: TextView

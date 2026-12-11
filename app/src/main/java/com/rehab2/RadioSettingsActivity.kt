@@ -10,7 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.radio.SavedRadioStation
 import com.rehab2.radio.RadioStationStore
 
-class RadioSettingsActivity : AppCompatActivity() {
+class RadioSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         private const val MP3_SLOT_INDEX = 5
     }

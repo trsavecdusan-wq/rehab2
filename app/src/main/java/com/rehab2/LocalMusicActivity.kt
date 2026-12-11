@@ -13,7 +13,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.music.LocalMusicImporter
 
-class LocalMusicActivity : AppCompatActivity() {
+class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         private const val REQUEST_PICK_FOLDER = 1001
         private const val PREFS_NAME = "local_music_prefs"

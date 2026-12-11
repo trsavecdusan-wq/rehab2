@@ -11,7 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.rehab2.settings.L10n
 
 /** Non-exported, one-use handoff from an authenticated workspace. */
-class ReportPreviewActivity:AppCompatActivity() {
+class ReportPreviewActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
         private var grant:Pair<Long,ByteArray>?=null
         @Synchronized fun open(c:Context,bytes:ByteArray){require(bytes.size<=8*1024*1024);grant=android.os.SystemClock.elapsedRealtime()+10000 to bytes.copyOf();c.startActivity(Intent(c,ReportPreviewActivity::class.java))}

@@ -106,7 +106,8 @@ private data class PeoplePhotoAudit(
     val lines: List<String>
 )
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String) = com.rehab2.settings.L10n.uiText(this, key)
     private enum class SettingsSection {
         PATIENT,
         COMMUNICATOR,
@@ -728,7 +729,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsModuleMessages).setOnClickListener {
-            showModulePlaceholder("SPOROČILA")
+            showModulePlaceholder(t("screen.settings.messages"))
         }
 
         findViewById<Button>(R.id.btnSettingsModuleGallery).setOnClickListener {
@@ -739,10 +740,10 @@ class SettingsActivity : AppCompatActivity() {
             showAdminPinDialog { TherapyActivity.openAfterPin(this) }
         }
         findViewById<Button>(R.id.btnSettingsModuleMirror).setOnClickListener {
-            showAdminPinDialog { AlertDialog.Builder(this).setTitle("MODULI / МОДУЛІ")
-                .setItems(arrayOf("OGLEDALO / ДЗЕРКАЛО", "SPODNJI GUMBI / НИЖНІ КНОПКИ")) { _,which->
+            showAdminPinDialog { AlertDialog.Builder(this).setTitle(t("screen.settings.modules"))
+                .setItems(arrayOf(t("screen.settings.mirror"), t("screen.settings.moduleButtons"))) { _,which->
                     if(which==0)com.rehab2.camera.MirrorSettings.show(this) else com.rehab2.camera.PatientModules.show(this)
-                }.setNegativeButton("NAZAJ / НАЗАД",null).show() }
+                }.setNegativeButton(t("screen.settings.backShort"),null).show() }
         }
 
         findViewById<Button>(R.id.btnSettingsModuleSystem).setOnClickListener {
@@ -996,13 +997,13 @@ class SettingsActivity : AppCompatActivity() {
         setSettingsChildVisible(R.id.txtSettingsSectionHelper)
         setSettingsChildVisible(R.id.btnSettingsModeTherapist)
         setSettingsChildVisible(R.id.btnSettingsModeAdvanced)
-        findViewById<Button>(R.id.btnBackSettings).text = "NAZAJ NA NASTAVITVE"
+        findViewById<Button>(R.id.btnBackSettings).text = t("screen.settings.back")
         findViewById<TextView>(R.id.txtSettingsSectionHelper).text = when (section) {
-            SettingsSection.PATIENT -> "Tukaj nastavite podatke pacientke."
-            SettingsSection.COMMUNICATOR -> "Tukaj nastavite, kako se prikazujejo in obnašajo komunikacijske ikone."
-            SettingsSection.SPEECH -> "Tukaj nastavite, kako glasno in hitro aplikacija govori."
-            SettingsSection.ORIENTATION -> "Tukaj nastavite, kaj aplikacija pove ob pritisku na datum."
-            SettingsSection.ADVANCED -> "Ta del je za skrbnika ali razvijalca."
+            SettingsSection.PATIENT -> t("screen.settings.patientHelp")
+            SettingsSection.COMMUNICATOR -> t("screen.settings.communicatorHelp")
+            SettingsSection.SPEECH -> t("screen.settings.speechHelp")
+            SettingsSection.ORIENTATION -> t("screen.settings.orientationHelp")
+            SettingsSection.ADVANCED -> t("screen.settings.advancedHelp")
         }
 
         when (section) {
@@ -1050,14 +1051,14 @@ class SettingsActivity : AppCompatActivity() {
     private fun styleSettingsCards() {
         data class Card(val id: Int, val title: String, val detail: String, val icon: Int)
         val cards = listOf(
-            Card(R.id.btnSettingsHubPatient,"PACIENT","Ime, jezik in podatki skrbnika",android.R.drawable.ic_menu_myplaces),
-            Card(R.id.btnSettingsHubCommunicator,"KOMUNIKATOR","Mreža, DA / NE in podikone",android.R.drawable.ic_dialog_dialer),
-            Card(R.id.btnSettingsHubIcons,"IKONE IN SLIKE","Napisi, fotografije in razpored",android.R.drawable.ic_menu_gallery),
-            Card(R.id.btnSettingsHubSpeech,"GOVOR","Glas, hitrost in preizkus glasnosti",android.R.drawable.ic_btn_speak_now),
-            Card(R.id.btnSettingsHubVideoMessages,"STIKI IN KLICI","Osebe, dovoljenja in pošiljanje povabil",android.R.drawable.ic_menu_call),
-            Card(R.id.btnSettingsHubOrientation,"DATUM IN ORIENTACIJA","Pozdrav, datum, ura in vreme",android.R.drawable.ic_menu_today),
-            Card(R.id.btnSettingsHubBackup,"KOPIJE IN POSODOBITVE","Različica aplikacije, nadgradnja in obnova APK",android.R.drawable.ic_menu_save),
-            Card(R.id.btnSettingsHubAdvanced,"DODATNE NASTAVITVE","Radio, AI, napajanje in skrbniška orodja",android.R.drawable.ic_menu_preferences)
+            Card(R.id.btnSettingsHubPatient,t("screen.settings.patient"),t("screen.settings.patientDetail"),android.R.drawable.ic_menu_myplaces),
+            Card(R.id.btnSettingsHubCommunicator,t("screen.settings.communicator"),t("screen.settings.communicatorDetail"),android.R.drawable.ic_dialog_dialer),
+            Card(R.id.btnSettingsHubIcons,t("screen.settings.icons"),t("screen.settings.iconsDetail"),android.R.drawable.ic_menu_gallery),
+            Card(R.id.btnSettingsHubSpeech,t("screen.settings.speech"),t("screen.settings.speechDetail"),android.R.drawable.ic_btn_speak_now),
+            Card(R.id.btnSettingsHubVideoMessages,t("screen.settings.calls"),t("screen.settings.callsDetail"),android.R.drawable.ic_menu_call),
+            Card(R.id.btnSettingsHubOrientation,t("screen.settings.orientation"),t("screen.settings.orientationDetail"),android.R.drawable.ic_menu_today),
+            Card(R.id.btnSettingsHubBackup,t("screen.settings.backup"),t("screen.settings.backupDetail"),android.R.drawable.ic_menu_save),
+            Card(R.id.btnSettingsHubAdvanced,t("screen.settings.advanced"),t("screen.settings.advancedDetail"),android.R.drawable.ic_menu_preferences)
         )
         for (card in cards) findViewById<Button>(card.id).apply {
             val label = card.title + "\n" + card.detail
@@ -1093,20 +1094,20 @@ class SettingsActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
         }
         AlertDialog.Builder(this)
-            .setTitle("PIN ZA NAPREDNE NASTAVITVE")
-            .setMessage("Ta del je namenjen skrbniku ali razvijalcu.")
+            .setTitle(t("screen.settings.advancedPin"))
+            .setMessage(t("screen.settings.advancedPinHelp"))
             .setView(input)
-            .setPositiveButton("NADALJUJ") { _, _ ->
+            .setPositiveButton(t("screen.settings.continue")) { _, _ ->
                 val enteredPin = input.text?.toString().orEmpty()
                 if (enteredPin == currentAdvancedSettingsPin() || isProgrammerPin(enteredPin)) {
                     unlockAdvancedSettingsMode()
                     onUnlocked()
                 } else {
                     setSettingsDisplayMode(SettingsDisplayMode.THERAPIST)
-                    Toast.makeText(this, "Napačen PIN", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.settings.wrongPin"), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("PREKLIČI") { _, _ ->
+            .setNegativeButton(t("screen.settings.cancel")) { _, _ ->
                 setSettingsDisplayMode(SettingsDisplayMode.THERAPIST)
             }
             .show()
@@ -1116,7 +1117,7 @@ class SettingsActivity : AppCompatActivity() {
         settingsDisplayMode = SettingsDisplayMode.ADVANCED
         activeSettingsSection = null
         showSettingsHub()
-        Toast.makeText(this, "Napredni način odklenjen", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, t("screen.settings.advancedUnlocked"), Toast.LENGTH_SHORT).show()
     }
 
     private fun currentAdvancedSettingsPin(): String {
@@ -1133,11 +1134,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showChangeAdvancedSettingsPinDialog() {
         showAdvancedPinInputDialog(
-            title = "TRENUTNI PIN",
-            message = "Vpišite trenutni PIN za napredni način."
+            title = t("screen.settings.currentPin"),
+            message = t("screen.settings.currentPinHelp")
         ) { currentPin ->
             if (currentPin != currentAdvancedSettingsPin() && !isProgrammerPin(currentPin)) {
-                Toast.makeText(this, "Napačen trenutni PIN", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.currentPinWrong"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             askNewAdvancedSettingsPin()
@@ -1146,11 +1147,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun askNewAdvancedSettingsPin() {
         showAdvancedPinInputDialog(
-            title = "NOV PIN",
-            message = "Vpišite nov PIN. Dovoljene so 4 do 8 številk."
+            title = t("screen.settings.newPin"),
+            message = t("screen.settings.newPinHelp")
         ) { newPin ->
             if (!isValidAdvancedSettingsPin(newPin)) {
-                Toast.makeText(this, "PIN mora imeti 4 do 8 številk", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.pinLength"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             askRepeatAdvancedSettingsPin(newPin)
@@ -1159,15 +1160,15 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun askRepeatAdvancedSettingsPin(newPin: String) {
         showAdvancedPinInputDialog(
-            title = "PONOVITE PIN",
-            message = "Še enkrat vpišite nov PIN."
+            title = t("screen.settings.repeatPin"),
+            message = t("screen.settings.repeatPinHelp")
         ) { repeatedPin ->
             if (newPin != repeatedPin) {
-                Toast.makeText(this, "PIN se ne ujema", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.pinMismatch"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             prefs.edit().putString(PREF_ADVANCED_SETTINGS_PIN, newPin).apply()
-            Toast.makeText(this, "PIN za napredni način je shranjen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.advancedPinSaved"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1182,10 +1183,10 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(title)
             .setMessage(message)
             .setView(input)
-            .setPositiveButton("NADALJUJ") { _, _ ->
+            .setPositiveButton(t("screen.settings.continue")) { _, _ ->
                 onPinEntered(input.text?.toString().orEmpty())
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.settings.cancel"), null)
             .show()
     }
 
@@ -1195,11 +1196,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showChangeAdminPinDialog() {
         showAdvancedPinInputDialog(
-            title = "TRENUTNI TERAPEVTSKI PIN",
-            message = "Vpišite trenutni terapevtski PIN."
+            title = t("screen.settings.currentTherapyPin"),
+            message = t("screen.settings.currentTherapyPinHelp")
         ) { currentPin ->
             if (currentPin != currentAdminPin() && !isProgrammerPin(currentPin)) {
-                Toast.makeText(this, "Napačen trenutni terapevtski PIN", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.currentTherapyPinWrong"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             askNewAdminPin()
@@ -1208,11 +1209,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun askNewAdminPin() {
         showAdvancedPinInputDialog(
-            title = "NOV TERAPEVTSKI PIN",
-            message = "Vpišite nov terapevtski PIN. Dovoljene so 4 do 8 številk."
+            title = t("screen.settings.newTherapyPin"),
+            message = t("screen.settings.newTherapyPinHelp")
         ) { newPin ->
             if (!isValidAdvancedSettingsPin(newPin)) {
-                Toast.makeText(this, "Terapevtski PIN mora imeti 4 do 8 številk", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.therapyPinLength"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             askRepeatAdminPin(newPin)
@@ -1221,15 +1222,15 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun askRepeatAdminPin(newPin: String) {
         showAdvancedPinInputDialog(
-            title = "PONOVITE TERAPEVTSKI PIN",
-            message = "Še enkrat vpišite nov terapevtski PIN."
+            title = t("screen.settings.repeatTherapyPin"),
+            message = t("screen.settings.repeatTherapyPinHelp")
         ) { repeatedPin ->
             if (newPin != repeatedPin) {
-                Toast.makeText(this, "Terapevtski PIN se ne ujema", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.therapyPinMismatch"), Toast.LENGTH_SHORT).show()
                 return@showAdvancedPinInputDialog
             }
             prefs.edit().putString(PREF_ADMIN_PIN, newPin).apply()
-            Toast.makeText(this, "Terapevtski PIN je shranjen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.therapyPinSaved"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1250,11 +1251,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun applyTherapistModeVisibility() {
         val speechHelper = findViewById<TextView>(R.id.helperSpeechApi)
         if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) {
-            speechHelper?.text = "Tukaj nastavite glas, hitrost in ključ za govor."
+            speechHelper?.text = t("screen.settings.speechApiHelp")
             return
         }
 
-        speechHelper?.text = "Tukaj nastavite glas in hitrost govora."
+        speechHelper?.text = t("screen.settings.speechVoiceHelp")
         val hiddenIds = listOf(
             R.id.txtSpeechApiStatus,
             R.id.editSpeechApiKey,

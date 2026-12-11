@@ -15,7 +15,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
             android:gravity="center"
-            android:text="UREDI POSTAJO"
+            android:text="@string/layout_activity_radio_station_edit_node_413_text"
             android:textColor="#F4F7FA"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -23,7 +23,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Polno ime"
+            android:text="@string/layout_activity_radio_station_edit_node_770_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -39,7 +39,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Stream URL"
+            android:text="@string/layout_activity_radio_station_edit_node_1330_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -54,7 +54,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Country"
+            android:text="@string/layout_activity_radio_station_edit_node_1853_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -69,7 +69,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Genre"
+            android:text="@string/layout_activity_radio_station_edit_node_2377_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -84,7 +84,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Napis na tipki"
+            android:text="@string/layout_activity_radio_station_edit_node_2897_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -103,7 +103,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Stran"
+            android:text="@string/layout_activity_radio_station_edit_node_3589_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -121,7 +121,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Pozicija"
+            android:text="@string/layout_activity_radio_station_edit_node_4214_text"
             android:textColor="#B8C0C8"
             android:textSize="14sp" />
 
@@ -141,7 +141,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
-            android:text="VIDNO"
+            android:text="@string/layout_activity_radio_station_edit_checkvisible_text"
             android:textColor="#F4F7FA"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -152,7 +152,7 @@
             android:layout_height="72dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#3E7C4A"
-            android:text="SHRANI"
+            android:text="@string/layout_activity_radio_station_edit_btnsavestationedit_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -164,7 +164,7 @@
             android:layout_height="72dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#A64040"
-            android:text="IZBRI&#x0160;I POSTAJO"
+            android:text="@string/layout_activity_radio_station_edit_btndeletestation_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"
@@ -175,7 +175,7 @@
             android:layout_width="match_parent"
             android:layout_height="72dp"
             android:backgroundTint="#2F5F9E"
-            android:text="NAZAJ"
+            android:text="@string/layout_activity_radio_station_edit_btnbackstationedit_text"
             android:textAllCaps="false"
             android:textColor="#F4F7FA"
             android:textSize="20sp"

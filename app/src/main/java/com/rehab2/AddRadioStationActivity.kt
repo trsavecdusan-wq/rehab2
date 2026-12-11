@@ -24,7 +24,7 @@ import com.rehab2.radio.RadioBrowserClient.SearchMode
 import com.rehab2.radio.RadioSearchPresetsStore
 import com.rehab2.radio.RadioSearchResult
 
-class AddRadioStationActivity : AppCompatActivity() {
+class AddRadioStationActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         private val GENRE_PRESETS = listOf(
             "pop",

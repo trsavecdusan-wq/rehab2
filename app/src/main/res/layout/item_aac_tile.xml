@@ -37,7 +37,7 @@
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="VODA"
+        android:text="@string/layout_item_aac_tile_txtaactilelabel_text"
         android:textAllCaps="true"
         android:textColor="#F4F7FA"
         android:textSize="18sp"

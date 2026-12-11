@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rehab2.radio.RadioStationStore
 import com.rehab2.radio.SavedRadioStation
 
-class RadioStationEditActivity : AppCompatActivity() {
+class RadioStationEditActivity : com.rehab2.settings.LocalizedActivity() {
     companion object {
         const val EXTRA_STATION_UUID = "extra_station_uuid"
         const val EXTRA_STREAM_URL = "extra_stream_url"

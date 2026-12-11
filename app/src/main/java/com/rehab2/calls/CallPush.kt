@@ -17,7 +17,7 @@ object CallPush {
     const val CHANNEL="novarehab_incoming_calls"
     fun initialize(c:Context){
         if(Build.VERSION.SDK_INT>=26){
-            val channel=NotificationChannel(CHANNEL,"Dohodni klici / Вхідні дзвінки",NotificationManager.IMPORTANCE_HIGH)
+            val channel=NotificationChannel(CHANNEL,com.rehab2.settings.L10n.uiText(c,"call.incomingChannel"),NotificationManager.IMPORTANCE_HIGH)
             channel.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
             channel.enableVibration(true)
             c.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -31,7 +31,7 @@ object CallPush {
     }
     fun setup(a:Activity){
         initialize(a)
-        if(FirebaseApp.getApps(a).isEmpty()){android.widget.Toast.makeText(a,"Obvestila še niso konfigurirana. / Сповіщення ще не налаштовані.",android.widget.Toast.LENGTH_LONG).show();return}
+        if(FirebaseApp.getApps(a).isEmpty()){android.widget.Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"call.notificationsMissing"),android.widget.Toast.LENGTH_LONG).show();return}
         if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             a.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),858)
         if(Build.VERSION.SDK_INT>=34&&!a.getSystemService(NotificationManager::class.java).canUseFullScreenIntent())
@@ -58,7 +58,7 @@ object CallPush {
         val decline=PendingIntent.getBroadcast(c,id.hashCode(),Intent(c,CallDeclineReceiver::class.java).setData(Uri.parse("novarehab://decline/"+id)).putExtra("callId",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val open=action(false)
         val notification=NotificationCompat.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle(CallIdentity.remote(c,data["contact"].orEmpty())+" — dohodni klic").setContentText("Sprejmi ali zavrni / Прийняти або відхилити")
+            .setContentTitle(com.rehab2.settings.L10n.uiText(c,"call.incomingName","name" to CallIdentity.remote(c,data["contact"].orEmpty()))).setContentText(com.rehab2.settings.L10n.uiText(c,"call.acceptOrDecline"))
             .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setContentIntent(open).setFullScreenIntent(open,true)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName(CallIdentity.remote(c,data["contact"].orEmpty())).setImportant(true).build(),decline,action(true)))

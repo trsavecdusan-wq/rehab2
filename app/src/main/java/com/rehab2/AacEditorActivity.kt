@@ -42,7 +42,7 @@ import java.io.FileOutputStream
 import java.text.Normalizer
 import java.util.Locale
 
-class AacEditorActivity : AppCompatActivity() {
+class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var pageButtons: LinearLayout
     private lateinit var pageTitle: TextView
     private lateinit var recycler: RecyclerView

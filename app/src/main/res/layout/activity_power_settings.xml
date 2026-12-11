@@ -16,7 +16,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="24dp"
         android:gravity="center"
-        android:text="POWER NASTAVITVE"
+        android:text="@string/layout_activity_power_settings_node_453_text"
         android:textColor="#F4F7FA"
         android:textSize="28sp"
         android:textStyle="bold" />
@@ -24,7 +24,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="POWER MODE"
+        android:text="@string/layout_activity_power_settings_node_777_text"
         android:textColor="#F4F7FA"
         android:textStyle="bold" />
 
@@ -37,7 +37,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="BREZ NAPAJANJA (MIN)"
+        android:text="@string/layout_activity_power_settings_node_1179_text"
         android:textColor="#F4F7FA"
         android:textStyle="bold" />
 
@@ -50,7 +50,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="ČAS PO OPOZORILU (MIN)"
+        android:text="@string/layout_activity_power_settings_node_1595_text"
         android:textColor="#F4F7FA"
         android:textStyle="bold" />
 
@@ -63,7 +63,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="KRITIČNA BATERIJA (%)"
+        android:text="@string/layout_activity_power_settings_node_2012_text"
         android:textColor="#F4F7FA"
         android:textStyle="bold" />
 
@@ -78,13 +78,13 @@
         android:layout_width="match_parent"
         android:layout_height="64dp"
         android:layout_marginBottom="16dp"
-        android:text="SHRANI" />
+        android:text="@string/layout_activity_power_settings_btnsavepowersettings_text" />
 
     <Button
         android:id="@+id/btnBackPowerSettings"
         android:layout_width="match_parent"
         android:layout_height="64dp"
-        android:text="NAZAJ" />
+        android:text="@string/layout_activity_power_settings_btnbackpowersettings_text" />
 
 </LinearLayout>
 </ScrollView>
