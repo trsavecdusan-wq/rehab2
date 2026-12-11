@@ -28,6 +28,8 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 - **VERIFIED – vizualno**: 2 strani SL, 2 strani UK, 3 strani dvojezičnega PDF nastavitev in stran terapevtskega PDF. Čitljiva cirilica in šumniki, brez izginulih črk ali odrezanega besedila. Izvirne testne opombe so ločene. Vsi dokumenti so sintetični.
 - **FAILED_TEST → VERIFIED**: prvi emulator je obstal pri učnem testu z neregistriranim naključnim UUID. Test zdaj ustvari dejanski sintetični profil v lastnem UID; preverjanje neznanega pacienta v aplikaciji ni oslabljeno. Podpisano gradnjo je prvič ustavil Maven HTTP 429; ponovitev istega commita je uspela.
 - **WAITING_FOR_TEST**: podpisana/UI/transport ponovitev razširjene lokalizacije, varna nadgradnja in praktični SL/UK preizkus na fizičnih napravah. Za ta sklop še nista nadgrajena; nameščena ostaja 882.
+- **VERIFIED**: podpisana gradnja razširjene lokalizacije `e6efd7ed`, run `48694256966`. Nadaljnji prikazni prevodi seznanjanja, napajanja in posodobitev lokalno kompilirani; odločitve o različicah/podpisu/rollbacku niso spremenjene.
+- **FAILED_TEST → lokalno VERIFIED**: transport `48694257051` je po vzpostavitvi dvosmernega medija zaznal poškodovano cirilico. Testni HTTP strežnik ni navajal UTF-8; dodana sta charset odgovora in HTML meta. Androidova obstoječa WebResourceResponse je že imela UTF-8. Lokalna ponovitev pacient → sogovornik brez prepisa uspe: ločena UI-jezika, ista kamera/PeerConnection med menjavo govora, AAC v eno smer, izključitev mikrofona/oddaljenega zvoka med AAC, ponovna povezava, sprostitev medijev. Polna matrika v CI še sledi; to ni fizično poslušanje.
 
 ## Odprti obseg
 

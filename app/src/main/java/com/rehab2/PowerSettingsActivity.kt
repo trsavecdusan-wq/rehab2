@@ -62,7 +62,9 @@ class PowerSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun setupSpinners() {
-        modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modeOptions)
+        modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modeOptions.map {
+            com.rehab2.settings.L10n.uiText(this, "screen.power.mode.$it")
+        })
         unplugSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, unplugOptions)
         graceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, graceOptions)
         criticalSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, criticalOptions)
@@ -95,7 +97,7 @@ class PowerSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun savePowerSettings() {
         val prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
         prefs.edit()
-            .putString(PREF_POWER_MODE, modeSpinner.selectedItem.toString())
+            .putString(PREF_POWER_MODE, modeOptions[modeSpinner.selectedItemPosition])
             .putInt(PREF_POWER_ALLOWED_UNPLUG_MINUTES, unplugSpinner.selectedItem.toString().toInt())
             .putInt(PREF_POWER_WARNING_GRACE_MINUTES, graceSpinner.selectedItem.toString().toInt())
             .putInt(PREF_POWER_CRITICAL_BATTERY_PERCENT, criticalSpinner.selectedItem.toString().toInt())

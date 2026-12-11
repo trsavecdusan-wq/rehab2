@@ -7,19 +7,20 @@ import com.rehab2.aac.LiveBackend
 import org.json.JSONObject
 
 class CallPairActivity:com.rehab2.settings.LocalizedActivity(){
+    private fun t(key:String)=com.rehab2.settings.L10n.uiText(this,"call.pair.$key")
     override fun onCreate(b:Bundle?){super.onCreate(b)
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)};setContentView(root)
-        root.addView(TextView(this).apply{text="POVEŽI TELEFON / ПІДКЛЮЧИТИ ТЕЛЕФОН\nOdprite osebno povabilo s pacientove tablice. Skrbnik z novim povabilom že odobri povezavo. Kamera in mikrofon se vključita šele ob sprejetem klicu.";textSize=20f})
-        val input=EditText(this).apply{hint="Povabilo / Запрошення";setText(intent.data?.getQueryParameter("invite").orEmpty())};root.addView(input)
+        root.addView(TextView(this).apply{text=t("intro");textSize=20f})
+        val input=EditText(this).apply{hint=t("invitation");setText(intent.data?.getQueryParameter("invite").orEmpty())};root.addView(input)
         val personalInvite=input.text.toString().matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}"))
         if(personalInvite)input.visibility=android.view.View.GONE
-        root.addView(TextView(this).apply{text=if(personalInvite)"Osebno povabilo je pripravljeno. Pritisnite POVEŽI; nastavitev ni treba vpisovati. / Особисте запрошення готове. Натисніть ПІДКЛЮЧИТИ." else "Odprite povezavo, ki ste jo prejeli od skrbnika. / Відкрийте посилання від опікуна."})
+        root.addView(TextView(this).apply{text=t(if(personalInvite)"ready" else "open")})
         val status=TextView(this);root.addView(status)
-        root.addView(Button(this).apply{text="POVEŽI / ПІДКЛЮЧИТИ";setOnClickListener{
+        root.addView(Button(this).apply{text=t("connect");setOnClickListener{
             val raw=input.text.toString().trim();val code=if(raw.contains('#'))raw.substringAfter('#') else raw
-            if(!code.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}"))){status.text="Povabilo ni veljavno.";return@setOnClickListener}
+            if(!code.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}"))){status.text=t("invalid");return@setOnClickListener}
             // Never replace an already configured patient backend from an external link.
-            if(LiveBackend.url(this@CallPairActivity).isNotBlank()&&!com.rehab2.calls.CallNetwork.peer(this@CallPairActivity)){status.text="Ta naprava je že nastavljena kot pacientova. Povezavo odprite na telefonu.";return@setOnClickListener}
+            if(LiveBackend.url(this@CallPairActivity).isNotBlank()&&!com.rehab2.calls.CallNetwork.peer(this@CallPairActivity)){status.text=t("patientDevice");return@setOnClickListener}
             isEnabled=false
             Thread {
 
@@ -32,7 +33,7 @@ class CallPairActivity:com.rehab2.settings.LocalizedActivity(){
                     com.rehab2.calls.CallIdentity.remember(this@CallPairActivity,response)
                     getSharedPreferences("call_role",MODE_PRIVATE).edit().putBoolean("peer",true).putString("language",response.optString("language","sl")).commit();response
                 }
-                runOnUiThread{isEnabled=true;if(result.isSuccess){com.rehab2.calls.CallPairPending.clear(this@CallPairActivity);com.rehab2.calls.CallInstallHandoff.completed(this@CallPairActivity,code);status.text="Koda: "+result.getOrThrow().getString("confirmation");startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text="Povezava ni uspela ali je povabilo že uporabljeno. Zahtevajte novo povabilo."}
+                runOnUiThread{isEnabled=true;if(result.isSuccess){com.rehab2.calls.CallPairPending.clear(this@CallPairActivity);com.rehab2.calls.CallInstallHandoff.completed(this@CallPairActivity,code);status.text=com.rehab2.settings.L10n.uiText(this@CallPairActivity,"call.pair.code","code" to result.getOrThrow().getString("confirmation"));startActivity(Intent(this@CallPairActivity,CallPhoneActivity::class.java));finish()}else status.text=t("failed")}
             }.start()
         }})
         if(personalInvite && b==null)root.getChildAt(root.childCount-1).post{root.getChildAt(root.childCount-1).performClick()}

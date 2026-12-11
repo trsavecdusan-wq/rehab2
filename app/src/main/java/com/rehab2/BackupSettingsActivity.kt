@@ -25,6 +25,7 @@ import java.io.IOException
 import java.util.Locale
 
 class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, "screen.backup.$key", *arguments)
     data class BackupApkInfo(
         val exists: Boolean,
         val sizeBytes: Long,
@@ -99,8 +100,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             packageInfo.versionCode.toLong()
         }
 
-        txtCurrentVersion.text = "Trenutna verzija: $currentVersionName (code $currentVersionCode)"
-        txtLatestVersion.text = "Zadnja verzija: -"
+        txtCurrentVersion.text = t("currentVersion", "name" to currentVersionName, "code" to currentVersionCode.toString())
+        txtLatestVersion.text = t("latestUnknown")
         txtUpdateStatus.text = ""
         syncCurrentInstalledReleaseIfNeeded()
         updateReleaseNotes()
@@ -112,8 +113,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         btnCheckUpdate.setOnClickListener {
             val release = latestRelease
             if (release != null && canDownloadLatestRelease()) {
-                txtUpdateStatus.text = "Za\u010denjam prenos APK ..."
-                Toast.makeText(this, "Za\u010denjam prenos APK ...", Toast.LENGTH_SHORT).show()
+                txtUpdateStatus.text = t("starting")
+                Toast.makeText(this, t("starting"), Toast.LENGTH_SHORT).show()
                 downloadLatestApk(release)
             } else {
                 checkForUpdate()
@@ -144,21 +145,21 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         val pendingFile = File(pendingPath)
         if (!pendingFile.exists() || pendingFile.length() <= 0L) {
-            diagnosticToast("APK FILE MISSING")
-            txtUpdateStatus.text = "APK datoteka ni pripravljena."
+            diagnosticToast(t("missingFile"))
+            txtUpdateStatus.text = t("notReady")
             pendingInstallApkPath = null
             return
         }
 
         pendingInstallApkPath = null
-        txtUpdateStatus.text = "Dovoljenje potrjeno. Odpiram namestitev ..."
+        txtUpdateStatus.text = t("permitted")
         openInstallHandoff(pendingFile)
     }
     private fun checkForUpdate() {
         setPrimaryButtonChecking()
         btnDownloadApk.isEnabled = false
         btnDownloadApk.isClickable = false
-        txtUpdateStatus.text = "Preverjam posodobitev ..."
+        txtUpdateStatus.text = t("checking")
         txtReleaseNotes.text = ""
 
         Thread {
@@ -181,15 +182,15 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 mainHandler.post {
                     latestRelease = release
                     latestReleaseBody = release.body
-                    txtLatestVersion.text = "Zadnja verzija: tag ${release.tagName} / code ${latestVersionCode ?: "-"}"
+                    txtLatestVersion.text = t("latestVersion", "tag" to release.tagName, "code" to (latestVersionCode?.toString() ?: "-"))
                     updateReleaseNotes()
 
                     if (updateAvailable) {
                         txtUpdateStatus.text = buildString {
-                            append("Na voljo je nova posodobitev.")
+                            append(t("available"))
                             if (release.versionCodeFromBody == null) {
                                 appendLine()
-                                append("VERSION_CODE missing from release body")
+                                append(t("missingVersionCode"))
                             }
                             appendLine()
                             append(comparisonStatus)
@@ -199,18 +200,18 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         latestVersionCode <= installedVersionCode &&
                         installedVersionCode % 2L == 1L
                     ) {
-                        txtUpdateStatus.text = "Ta posodobitev ni primerna za trenutno name\u0161\u010deno rollback verzijo. Po\u010dakajte na novej\u0161o normalno izdajo.\n$comparisonStatus"
+                        txtUpdateStatus.text = t("rollbackWait") + "\n" + comparisonStatus
                         setPrimaryButtonReadyForCheck()
                     } else if (release.versionCodeFromBody == null) {
-                        txtUpdateStatus.text = "VERSION_CODE missing from release body\n$comparisonStatus"
+                        txtUpdateStatus.text = t("missingVersionCode") + "\n" + comparisonStatus
                         setPrimaryButtonReadyForCheck()
                     } else {
-                        txtUpdateStatus.text = "Aplikacija je \u017ee posodobljena.\n$comparisonStatus"
+                        txtUpdateStatus.text = t("upToDate") + "\n" + comparisonStatus
                         setPrimaryButtonReadyForCheck()
                     }
                 }
             } catch (error: GitHubUpdateClient.UpdateCheckException) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: "Preverjanje ni uspelo"
+                val message = error.message?.takeIf { it.isNotBlank() } ?: t("checkFailed")
                 Log.e("NovaRehabUpdater", "Update check failed: $message", error)
                 mainHandler.post {
                     latestRelease = null
@@ -223,7 +224,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     setPrimaryButtonReadyForCheck()
                 }
             } catch (error: Exception) {
-                val message = error.message?.takeIf { it.isNotBlank() } ?: "Preverjanje ni uspelo"
+                val message = error.message?.takeIf { it.isNotBlank() } ?: t("checkFailed")
                 Log.e("NovaRehabUpdater", "Update check failed: $message", error)
                 mainHandler.post {
                     latestRelease = null
@@ -237,21 +238,21 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun downloadLatestApk(release: GitHubUpdateClient.ReleaseInfo) {
-        diagnosticToast("Prenos se je za\u010del.")
+        diagnosticToast(t("downloadStarted"))
         val apkUrl = release.apkUrl ?: run {
-            txtUpdateStatus.text = "APK datoteka ni najdena v GitHub Release."
+            txtUpdateStatus.text = t("assetMissing")
             refreshPrimaryActionButtonState()
             return
         }
         setPrimaryButtonDownloading()
-        txtUpdateStatus.text = "Prena\u0161am APK ..."
+        txtUpdateStatus.text = t("downloading")
 
         Thread {
             val result = downloadManager.downloadLatestApk(apkUrl) { status ->
                 mainHandler.post {
-                    diagnosticToast(status)
+                    diagnosticToast(downloadStatusLabel(status))
                     if (status.contains("Prena", ignoreCase = true)) {
-                        txtUpdateStatus.text = "Prena\u0161am APK ..."
+                        txtUpdateStatus.text = t("downloading")
                     }
                 }
             }
@@ -259,17 +260,17 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             mainHandler.post {
                 val downloadedFile = result.file
                 if (result.success && downloadedFile != null) {
-                    diagnosticToast("Prenos kon\u010dan.")
+                    diagnosticToast(t("downloadComplete"))
                     val backupPrepared = preparePreviousRestorableFromCurrentInstalled(downloadedFile)
                     txtUpdateStatus.text = if (backupPrepared) {
-                        "Varnostna kopija pripravljena.\nPrenos kon\u010dan. Odpiram namestitev ..."
+                        t("downloadBackedUp")
                     } else {
-                        "Varnostne kopije ni bilo mogo\u010de pripraviti.\nPrenos kon\u010dan. Odpiram namestitev ..."
+                        t("downloadNotBackedUp")
                     }
                     refreshRestoreButtonState()
                     openInstallHandoff(downloadedFile)
                 } else {
-                    diagnosticToast("Napaka pri prenosu APK.")
+                    diagnosticToast(t("downloadFailed"))
                     txtUpdateStatus.text = toUserFriendlyDownloadStatus(result.message)
                     refreshPrimaryActionButtonState()
                 }
@@ -279,13 +280,13 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showRestoreConfirmationDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Obnovitev prejšnje verzije")
-            .setMessage("Ali res želite obnoviti prejšnjo verzijo aplikacije? To uporabite samo, če nova verzija ne deluje pravilno.")
-            .setNegativeButton("PREKLIČI") { dialog, _ ->
-                txtUpdateStatus.text = "Obnovitev preklicana."
+            .setTitle(t("restoreTitle"))
+            .setMessage(t("restoreConfirm"))
+            .setNegativeButton(t("cancel")) { dialog, _ ->
+                txtUpdateStatus.text = t("cancelled")
                 dialog.dismiss()
             }
-            .setPositiveButton("OBNOVI") { _, _ ->
+            .setPositiveButton(t("restore")) { _, _ ->
                 restorePreviousVersion()
             }
             .show()
@@ -295,7 +296,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val backupFile = getBackupApkFile()
         val backupInfo = readBackupApkInfo()
         if (!backupFile.exists() || backupFile.length() <= 0L) {
-            txtUpdateStatus.text = "Prejšnja verzija ni na voljo."
+            txtUpdateStatus.text = t("previousUnavailable")
             refreshRestoreButtonState()
             return
         }
@@ -304,24 +305,24 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
 
-        txtUpdateStatus.text = "Odpiram obnovitev prejšnje verzije ..."
+        txtUpdateStatus.text = t("restoreOpening")
         openInstallHandoff(backupFile)
         mainHandler.postDelayed({
-            if (txtUpdateStatus.text.toString() == "Odpiram obnovitev prejšnje verzije ...") {
+            if (txtUpdateStatus.text.toString() == t("restoreOpening")) {
                 txtUpdateStatus.text =
-                    "Če se namestitev ni odprla ali ni uspela, prejšnje verzije ni bilo mogoče obnoviti."
+                    t("restoreFailed")
             }
         }, RESTORE_RESULT_HINT_DELAY_MS)
     }
 
     private fun downloadRollbackRelease(backupInfo: BackupApkInfo) {
         if (!backupInfo.downgradeBlocked) {
-            txtUpdateStatus.text = "Rollback izdaja ni na voljo."
+            txtUpdateStatus.text = t("rollbackUnavailable")
             refreshRestoreButtonState()
             return
         }
 
-        txtUpdateStatus.text = "I\u0161\u010dem rollback izdajo ..."
+        txtUpdateStatus.text = t("rollbackSearch")
         setPrimaryButtonDownloading()
 
         Thread {
@@ -333,7 +334,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 val result = downloadManager.downloadLatestApk(rollbackUrl) { status ->
                     mainHandler.post {
                         if (status.contains("Prena", ignoreCase = true)) {
-                            txtUpdateStatus.text = "Prena\u0161am rollback APK ..."
+                            txtUpdateStatus.text = t("rollbackDownload")
                         }
                     }
                 }
@@ -342,21 +343,21 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     val rollbackFile = result.file
                     if (result.success && rollbackFile != null) {
                         if (isValidRollbackApk(rollbackFile)) {
-                            txtUpdateStatus.text = "Odpiram rollback namestitev ..."
+                            txtUpdateStatus.text = t("rollbackOpen")
                             openInstallHandoff(rollbackFile)
                         } else {
-                            txtUpdateStatus.text = "Rollback izdaja ni veljavna."
+                            txtUpdateStatus.text = t("rollbackInvalid")
                             refreshPrimaryActionButtonState()
                         }
                     } else {
-                        txtUpdateStatus.text = "Rollback izdaja ni na voljo."
+                        txtUpdateStatus.text = t("rollbackUnavailable")
                         refreshPrimaryActionButtonState()
                     }
                 }
             } catch (error: Exception) {
                 Log.e("NovaRehabUpdater", "Rollback release lookup failed", error)
                 mainHandler.post {
-                    txtUpdateStatus.text = "Rollback izdaja ni na voljo."
+                    txtUpdateStatus.text = t("rollbackUnavailable")
                     refreshPrimaryActionButtonState()
                 }
             }
@@ -496,10 +497,10 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if (canTriggerRestore) {
             val currentStatus = txtUpdateStatus.text.toString()
             if (currentStatus.isBlank() ||
-                currentStatus == "Prejšnja verzija ni na voljo." ||
-                currentStatus == "Obnovitev preklicana." ||
-                currentStatus == "Prejšnja verzija je pripravljena za obnovitev.") {
-                txtUpdateStatus.text = "Prejšnja verzija je pripravljena za obnovitev."
+                currentStatus == t("previousUnavailable") ||
+                currentStatus == t("cancelled") ||
+                currentStatus == t("restoreReady")) {
+                txtUpdateStatus.text = t("restoreReady")
             }
         }
         updateReleaseNotes()
@@ -531,8 +532,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun openInstallHandoff(apkFile: File) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             pendingInstallApkPath = apkFile.absolutePath
-            diagnosticToast("DOVOLI NAMESTITEV IZ TE APLIKACIJE")
-            txtUpdateStatus.text = "DOVOLI NAMESTITEV IZ TE APLIKACIJE"
+            diagnosticToast(t("allowInstall"))
+            txtUpdateStatus.text = t("allowInstall")
             refreshPrimaryActionButtonState()
             openUnknownAppsSettings()
             return
@@ -540,8 +541,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         if (!apkFile.exists() || apkFile.length() <= 0L) {
             Log.e("NovaRehabUpdater", "Installer handoff aborted, APK missing or empty")
-            diagnosticToast("APK FILE MISSING")
-            txtUpdateStatus.text = "APK datoteka ni pripravljena."
+            diagnosticToast(t("missingFile"))
+            txtUpdateStatus.text = t("notReady")
             refreshPrimaryActionButtonState()
             return
         }
@@ -560,20 +561,20 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
             }
 
-            diagnosticToast("Odpiram namestitev.")
+            diagnosticToast(t("installOpening"))
             startActivity(installIntent)
             refreshPrimaryActionButtonState()
         } catch (error: ActivityNotFoundException) {
             Log.e("NovaRehabUpdater", "Installer handoff failed", error)
-            txtUpdateStatus.text = "Namestitve ni bilo mogo\u010de odpreti."
+            txtUpdateStatus.text = t("installFailed")
             refreshPrimaryActionButtonState()
         } catch (error: SecurityException) {
             Log.e("NovaRehabUpdater", "Installer handoff blocked by security policy", error)
-            txtUpdateStatus.text = "Namestitve ni bilo mogo\u010de odpreti."
+            txtUpdateStatus.text = t("installFailed")
             refreshPrimaryActionButtonState()
         } catch (error: Exception) {
             Log.e("NovaRehabUpdater", "Installer handoff failed with unexpected error", error)
-            txtUpdateStatus.text = "Namestitve ni bilo mogo\u010de odpreti."
+            txtUpdateStatus.text = t("installFailed")
             refreshPrimaryActionButtonState()
         }
     }
@@ -592,25 +593,25 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun setPrimaryButtonChecking() {
         btnCheckUpdate.isEnabled = false
-        btnCheckUpdate.text = "PREVERJANJE..."
+        btnCheckUpdate.text = t("checkingButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonDownloading() {
         btnCheckUpdate.isEnabled = false
-        btnCheckUpdate.text = "PRENA\u0160ANJE..."
+        btnCheckUpdate.text = t("downloadingButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonReadyForCheck() {
         btnCheckUpdate.isEnabled = true
-        btnCheckUpdate.text = "PREVERI POSODOBITEV"
+        btnCheckUpdate.text = t("checkButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(CHECK_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonReadyForDownload() {
         btnCheckUpdate.isEnabled = true
-        btnCheckUpdate.text = "PRENESI APK"
+        btnCheckUpdate.text = t("downloadButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(DOWNLOAD_BUTTON_COLOR)
     }
 
@@ -646,39 +647,39 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         updateAvailable: Boolean
     ): String {
         val latestCodeText = remoteVersionCode?.toString() ?: "-"
-        val updateText = if (updateAvailable) "DA" else "NE"
+        val updateText = if (updateAvailable) t("yes") else t("no")
         return buildString {
-            appendLine("Trenutna verzija: $currentVersionName (code $installedVersionCode)")
-            appendLine("Zadnja verzija: tag ${release.tagName} / code $latestCodeText")
-            appendLine("GitHub verzija: $remoteVersionName")
-            appendLine("VERSION_CODE iz release opisa: ${release.versionCodeFromBody ?: "-"}")
-            appendLine("Uporabljen latest versionCode: $latestCodeText")
-            appendLine("Vir versionCode: ${release.versionCodeSource}")
-            append("Primerjava: $latestCodeText > $installedVersionCode = posodobitev $updateText")
+            appendLine(t("currentVersion", "name" to currentVersionName, "code" to installedVersionCode.toString()))
+            appendLine(t("latestVersion", "tag" to release.tagName, "code" to latestCodeText))
+            appendLine(t("remoteVersion", "value" to remoteVersionName))
+            appendLine(t("bodyCode", "value" to (release.versionCodeFromBody?.toString() ?: "-")))
+            appendLine(t("selectedCode", "value" to latestCodeText))
+            appendLine(t("codeSource", "value" to release.versionCodeSource))
+            append(t("comparison", "latest" to latestCodeText, "installed" to installedVersionCode.toString(), "available" to updateText))
         }
     }
 
     private fun toUserFriendlyCheckStatus(message: String): String {
         return when {
-            message.contains("ni internetne povezave", ignoreCase = true) -> "Ni internetne povezave."
+            message.contains("ni internetne povezave", ignoreCase = true) -> t("offline")
             message.contains("APK asset ni najden", ignoreCase = true) ||
                 message.contains("apk datoteka ni najdena", ignoreCase = true) ||
                 message.contains("manjka rehab-release.apk", ignoreCase = true) ->
-                "APK datoteka ni najdena v release-u."
+                t("missingAsset")
             message.contains("HTTP 404", ignoreCase = true) ||
                 message.contains("GitHub release ni dosegljiv", ignoreCase = true) ->
-                "Napaka pri preverjanju posodobitve.\nGitHub release ni dosegljiv."
-            else -> "Napaka pri preverjanju posodobitve."
+                t("releaseUnavailable")
+            else -> t("checkError")
         }
     }
 
     private fun toUserFriendlyDownloadStatus(message: String): String {
         return when {
             message.contains("ni internetne povezave", ignoreCase = true) ->
-                "Napaka pri prenosu APK.\nNi internetne povezave."
+                t("downloadOffline")
             message.contains("\u010dasovna omejitev", ignoreCase = true) ->
-                "Napaka pri prenosu APK.\nPovezava je potekla."
-            else -> "Napaka pri prenosu APK."
+                t("downloadTimeout")
+            else -> t("downloadFailed")
         }
     }
 
@@ -688,39 +689,39 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val backupInfo = readBackupApkInfo()
         val restoreTargetInfo = readApkDiagnosticInfo(getBackupApkFile())
         val backupSummary = buildString {
-            appendLine("CURRENT CACHE:")
-            appendLine("Current cache obstaja: ${yesNo(currentCacheInfo.exists)}")
-            appendLine("Current cache velikost: ${formatSizeInMb(currentCacheInfo.sizeBytes)} MB")
-            appendLine("Current cache verzija: ${formatVersionLabel(currentCacheInfo)}")
+            appendLine(t("currentCache"))
+            appendLine(t("exists", "value" to yesNo(currentCacheInfo.exists)))
+            appendLine(t("size", "value" to formatSizeInMb(currentCacheInfo.sizeBytes)))
+            appendLine(t("version", "value" to formatVersionLabel(currentCacheInfo)))
             appendLine()
-            appendLine("DOWNLOADED APK:")
-            appendLine("Downloaded APK obstaja: ${yesNo(downloadedApkInfo.exists)}")
-            appendLine("Downloaded APK velikost: ${formatSizeInMb(downloadedApkInfo.sizeBytes)} MB")
-            appendLine("Downloaded APK verzija: ${formatVersionLabel(downloadedApkInfo)}")
+            appendLine(t("downloaded"))
+            appendLine(t("exists", "value" to yesNo(downloadedApkInfo.exists)))
+            appendLine(t("size", "value" to formatSizeInMb(downloadedApkInfo.sizeBytes)))
+            appendLine(t("version", "value" to formatVersionLabel(downloadedApkInfo)))
             appendLine()
-            appendLine("RESTORE TARGET:")
-            appendLine("Restore target obstaja: ${yesNo(restoreTargetInfo.exists)}")
-            appendLine("Restore target verzija: ${formatVersionLabel(restoreTargetInfo)}")
+            appendLine(t("restoreTarget"))
+            appendLine(t("exists", "value" to yesNo(restoreTargetInfo.exists)))
+            appendLine(t("version", "value" to formatVersionLabel(restoreTargetInfo)))
             if (backupInfo.exists) {
                 appendLine()
                 if (backupInfo.packageName == null) {
-                    append("Backup APK ni bilo mogo\u010de prebrati.")
+                    append(t("backupUnreadable"))
                 } else if (backupInfo.packageName != packageName) {
-                    append("Backup APK ni za to aplikacijo.")
+                    append(t("backupWrongApp"))
                 } else if (backupInfo.downgradeBlocked) {
                     append(
-                        "Android ne dovoli neposredne namestitve starej\u0161e verzije. Za obnovitev je potrebna ro\u010dna odstranitev aplikacije ali posebna rollback izdaja."
+                        t("downgradeBlocked")
                     )
                 } else if (backupInfo.versionCode != null &&
                     backupInfo.versionCode >= currentVersionCode
                 ) {
-                    append("Backup ni starej\u0161a verzija. Obnovitev ne bo vrnila prej\u0161nje verzije.")
+                    append(t("backupNotOlder"))
                 }
             }
         }.trim()
 
         txtReleaseNotes.text = if (latestReleaseBody.isNotBlank()) {
-            latestReleaseBody + "\n\n" + backupSummary
+            t("releaseNotesOriginal") + "\n" + latestReleaseBody + "\n\n" + backupSummary
         } else {
             backupSummary
         }
@@ -847,25 +848,34 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatVersionLabel(info: ApkDiagnosticInfo): String {
         return when {
-            !info.exists -> "neznana"
-            !info.readable -> "ni berljivo"
+            !info.exists -> t("unknown")
+            !info.readable -> t("unreadable")
             !info.versionName.isNullOrBlank() && info.versionCode != null ->
                 "${info.versionName} (${info.versionCode})"
-            else -> "neznana"
+            else -> t("unknown")
         }
     }
 
     private fun formatSizeInMb(sizeBytes: Long): String {
         val sizeMb = sizeBytes.toDouble() / (1024.0 * 1024.0)
-        return String.format(Locale.US, "%.1f", sizeMb)
+        return String.format(com.rehab2.settings.L10n.locale(com.rehab2.settings.L10n.ui(this)), "%.1f", sizeMb)
     }
 
     private fun yesNo(value: Boolean): String {
-        return if (value) "da" else "ne"
+        return if (value) t("yesLower") else t("noLower")
     }
 
     private fun diagnosticToast(message: String) {
         Log.i("NovaRehabUpdater", message)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Translate presentation only; downloader status tokens and OTA decisions stay unchanged. */
+    private fun downloadStatusLabel(message: String): String = when {
+        message == "FILE SAVED" -> t("downloadComplete")
+        message.startsWith("DOWNLOAD EXCEPTION:") -> t("downloadFailed")
+        message.startsWith("HTTP CODE:") -> t("httpCode", "code" to message.substringAfter(':').trim())
+        message.startsWith("DOWNLOADED SIZE:") -> t("downloadComplete")
+        else -> t("downloading")
     }
 }

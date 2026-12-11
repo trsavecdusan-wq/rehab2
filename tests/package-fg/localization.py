@@ -61,6 +61,8 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/assets/calls/call.js').read_text(encoding='utf-8')
         for key in re.findall(r"'(web\.[a-zA-Z0-9]+)'",source):self.assertIn(key,self.packs['sl'])
         self.assertNotRegex(source,r'[А-Яа-яІіЇїЄєҐґ]')
+        html=(ROOT/'app/src/main/assets/calls/call.html').read_text(encoding='utf-8')
+        self.assertIn('<meta charset="utf-8">',html)
     def test_required_dynamic_keys(self):
         catalog=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsCatalog.kt').read_text(encoding='utf-8')
         for name,category in re.findall(r's\("(\w+)","(\w+)"',catalog):
@@ -68,6 +70,10 @@ class LocalizationTest(unittest.TestCase):
             self.assertIn('ui.category.'+category,self.packs['sl'])
         csv=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsCsv.kt').read_text(encoding='utf-8')
         for col in re.findall(r'"(\w+)"',re.search(r'val columns=listOf\((.*?)\)',csv).group(1)):self.assertIn('csv.'+col,self.packs['sl'])
+        for name,prefix in [('CallPairActivity.kt','call.pair.'),('BackupSettingsActivity.kt','screen.backup.')]:
+            source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
+            for key in re.findall(r'\bt\("(\w+)"',source):self.assertIn(prefix+key,self.packs['sl'],name)
+        for mode in ['ALWAYS_ON','BATTERY_SAVER','POWER_SLEEP']:self.assertIn('screen.power.mode.'+mode,self.packs['sl'])
     def test_unicode_and_no_encoding_corruption(self):
         self.assertIn('č',json.dumps(self.packs['sl'],ensure_ascii=False));self.assertIn('ї',json.dumps(self.packs['uk'],ensure_ascii=False))
         for d in self.packs.values():

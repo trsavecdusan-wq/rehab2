@@ -38,7 +38,7 @@ def invitation_handoff():
  adb('shell','am','force-stop',pkg);adb('shell','pm','clear',pkg)
  adb('shell','am','instrument','-w','-e','clipboard',invite,'com.novarehab.ui850/.DumpInstrumentation')
  restart();time.sleep(3)
- t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI / ПІДКЛЮЧИТИ') is not None
+ t=save('fresh-install-invitation-handoff');assert node(t,'POVEŽI') is not None
  assert any('Osebno povabilo je pripravljeno' in n.get('text','') for n in t.iter('node'))
  checks.append('Fresh signed install opens copied personal invitation automatically; app network blocked by emulator firewall')
 
