@@ -8,8 +8,28 @@ data class AacProfile(
     val icon: String?,
     val context: AacCommunicationContext,
     val itemIds: List<String>,
-    val enabled: Boolean = true
-)
+    val enabled: Boolean = true,
+    val displayNameByLanguage: Map<String,String> = emptyMap(),
+    val userEdited: Boolean = false
+) {
+    fun factoryTitleKey(): String? {
+        val original = when(id) {
+            "dom" -> "DOM"
+            "video_call" -> "VIDEO CALL"
+            "real_world" -> "RESNIČNI SVET"
+            "trgovina" -> "TRGOVINA"
+            "avtomat" -> "AVTOMAT"
+            else -> null
+        }
+        return if(!userEdited && displayName==original) "content.aacProfile.$id" else null
+    }
+    fun localizedName(language:String):String {
+        val selected=AacLanguageResolver.normalize(language)
+        displayNameByLanguage[selected]?.takeIf{it.isNotBlank()}?.let{return it}
+        val key=factoryTitleKey()
+        return if(key!=null && selected in com.rehab2.settings.L10n.supported())com.rehab2.settings.L10n.text(key,selected) else displayName
+    }
+}
 
 object AacProfileStore {
     const val PREFS_FILE = "rehab2_prefs"

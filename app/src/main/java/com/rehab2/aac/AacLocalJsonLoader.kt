@@ -219,7 +219,9 @@ object AacLocalJsonLoader {
             icon = json.optNullableString("icon"),
             context = parseContext(json.optString("context")),
             itemIds = parseStringList(json.optJSONArray("itemIds")),
-            enabled = if (json.has("enabled")) json.optBoolean("enabled", true) else true
+            enabled = if (json.has("enabled")) json.optBoolean("enabled", true) else true,
+            displayNameByLanguage = AacLanguageFields.textMap(json.optJSONObject("displayNameByLanguage")),
+            userEdited = AacUpgradeFieldPolicy.isUserEdited(json)
         )
     }
 
@@ -291,18 +293,7 @@ object AacLocalJsonLoader {
         return parsed.ifEmpty { listOf(AacLanguageResolver.DEFAULT_LANGUAGE_CODE) }
     }
 
-    private fun parseLanguageTextMap(obj: JSONObject?): Map<String, String> {
-        if (obj == null) return emptyMap()
-        return buildMap {
-            obj.keys().forEach { key ->
-                val languageCode = normalizeLanguageCode(key)
-                val value = obj.optString(key).trim()
-                if (languageCode.isNotBlank() && value.isNotEmpty()) {
-                    put(languageCode, value)
-                }
-            }
-        }
-    }
+    private fun parseLanguageTextMap(obj: JSONObject?): Map<String, String> = AacLanguageFields.textMap(obj)
 
     private fun parseLanguageStringListMap(obj: JSONObject?): Map<String, List<String>> {
         if (obj == null) return emptyMap()

@@ -5965,5 +5965,16 @@
   "content.drink.lemonade.label": "LIMONADA",
   "content.drink.lemonade.sentence": "Rada bi limonado.",
   "content.drink.lemonade.tile": "Želim piti limonado.",
-  "monitor.clip.technicalTest": "ROČNI TEHNIČNI PREIZKUS — brez prepoznanega vprašanja"
+  "monitor.clip.technicalTest": "ROČNI TEHNIČNI PREIZKUS — brez prepoznanega vprašanja",
+  "content.repository.missingLabel": "Brez oznake",
+  "content.repository.water.label": "VODA",
+  "content.repository.juice.label": "SOK",
+  "content.repository.food.label": "HRANA",
+  "content.repository.wc.label": "WC",
+  "content.repository.help.label": "POMOČ",
+  "content.aacProfile.dom": "DOM",
+  "content.aacProfile.video_call": "VIDEO CALL",
+  "content.aacProfile.real_world": "RESNIČNI SVET",
+  "content.aacProfile.trgovina": "TRGOVINA",
+  "content.aacProfile.avtomat": "AVTOMAT"
 }

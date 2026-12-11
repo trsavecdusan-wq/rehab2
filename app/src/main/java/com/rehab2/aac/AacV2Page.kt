@@ -8,5 +8,7 @@ data class AacV2Page(
     val promptUk: String?,
     val concepts: List<AacConcept>,
     val icons: List<AacIconVariant>,
-    val nodes: List<AacConversationNode>
+    val nodes: List<AacConversationNode>,
+    val titleByLanguage: Map<String, String> = emptyMap(),
+    val promptByLanguage: Map<String, String> = emptyMap()
 )

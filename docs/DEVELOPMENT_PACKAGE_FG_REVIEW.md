@@ -179,3 +179,11 @@ Osnova `sentence-sl-baseline.json` je bila zajeta iz prevedenega sestavljalnika 
 ## Rezervne govorne fraze in zasebni izseki
 
 - **VERIFIED lokalno / Android čaka – rezervne fraze in metapodatki**: 5967 skupnih ključev, 37 testov lokalizacije, 114 novih JVM kontrol. Govorni predlogi pijač in razlage pomenov uporabljajo centralni slovar SL/UK; osebne/zaklenjene fraze se ne razširijo v tovarniški stavek. Izseki hranijo stabilne kode vrste namesto slovenskih opisov; izvirno prepoznano vprašanje ostane nespremenjeno, stari zapisi imajo samo bralni prikazni adapter. Popravljen preostali slovenski del izpisa prisotnosti kataloga. Kotlin in Java kompilacija uspejo; vsa prejšnja JVM preverjanja prav tako. Podpisana/debug gradnja celotnega sestavljalnika `48739098048` (`c2d2da02`) uspe; emulator `48739151479` še teče. Ni novih fizičnih testov ali sprememb glasnosti, fokusa, mikrofona oziroma podpisa.
+
+## Jeziki starejših strani AAC
+
+- **VERIFIED lokalno / Android čaka – starejše strani AAC**: 5978 skupnih ključev, 38 testov lokalizacije in 125 novih JVM kontrol. Nalagalnika V1/V2 ohranita poljubne jezikovne zemljevide, izvirni jezik, izrecno prazne prevode in zaščitene izvirnike. Preverjeni obstoječi ID-ji, otroške povezave, vrstni red in vidnost ostanejo enaki. Tovarniška imena profilov in rezervne oznake se izrišejo v izbranem jeziku; osebna imena ostanejo izvirniki. Kotlin/Java kompilacija in vsi predhodni JVM testi uspejo. Novi Androidov preizkus teh poti še sledi.
+
+- **VERIFIED – zaključeni CI**: celotni sestavljalnik `c2d2da02` je prestal podpisano/debug gradnjo `48739098048` in emulator `48739151479`. Rezervne fraze `5d57f727` so prestale podpisano/debug gradnjo `48740569114`; njihov emulator še teče. Fizični napravi ostajata na E/882; proizvodni strežnik in izdaje niso spremenjeni.
+
+Skupni bralni adapter ne spreminja shranjene datoteke. Izvirne vrednosti in osebni presledki ostanejo nespremenjeni; dodatni prevodi DE/FR so testni podatki za razširljivost, ne podprta sistemska jezikovna paketa. Stari SL/UK atributi ostanejo združljivi. Manjkajoči sistemski prevod se ne izdaja za osebni prevod.

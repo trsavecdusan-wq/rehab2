@@ -358,8 +358,8 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showPage(page: AacPage) {
         currentPageId = page.pageId
-        txtTitle.text = buildTitleText(page.title)
-        updateNavigationChrome(page.title)
+        txtTitle.text = buildTitleText(page.titleFor(languageCode))
+        updateNavigationChrome(page.titleFor(languageCode))
         if (isV2Page(page)) {
             currentV2ItemsById = page.items.associateBy { it.id }
             currentV2RootItems = getV2RootItems(page.items)

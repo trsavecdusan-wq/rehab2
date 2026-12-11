@@ -36,21 +36,30 @@ object AacV2PageAdapter {
                 debugLog("TRACE water parsed model children=${node.children.size} ids=${node.children}")
             }
 
+            val texts = node.languageFields
             val item = AacItem(
                 id = node.id,
-                labelSl = node.title,
+                labelSl = texts?.labels?.get("sl") ?: if(texts==null)node.title else "",
                 imagePath = icon?.imagePath.orEmpty(),
                 audioSl = "",
                 actionType = "speak",
                 targetPageId = "",
-                speakTextSl = node.speakTextSl,
-                speakTextUk = node.speakTextUk,
-                labelUk = node.titleUk,
+                speakTextSl = texts?.speech?.get("sl") ?: node.speakTextSl,
+                speakTextUk = texts?.speech?.get("uk") ?: node.speakTextUk,
+                labelUk = texts?.labels?.get("uk") ?: node.titleUk,
+                baseLanguage = texts?.baseLanguage ?: "sl",
+                activeLanguages = texts?.let { (listOf(it.baseLanguage)+it.labels.keys+it.speech.keys+it.questions.keys).distinct() } ?: listOf("sl"),
+                labelByLanguage = texts?.labels.orEmpty(),
+                speechTextByLanguage = texts?.speech.orEmpty(),
+                questionByLanguage = texts?.questions.orEmpty(),
+                userEdited = node.userEdited,
+                locked = node.locked,
+                translationManualOverride = node.translationManualOverride,
                 conceptId = node.conceptId,
                 children = node.children,
                 sentenceRole = node.sentenceRole,
-                questionSl = node.questionSl,
-                questionUk = node.questionUk,
+                questionSl = texts?.questions?.get("sl") ?: node.questionSl,
+                questionUk = texts?.questions?.get("uk") ?: node.questionUk,
                 iconSource = icon?.source ?: IconSource.SYSTEM,
                 parentId = parentIdsByChildId[node.id],
                 isRootItem = node.id !in childIds,
@@ -68,7 +77,8 @@ object AacV2PageAdapter {
         return AacPage(
             pageId = page.pageId,
             title = page.title,
-            items = items
+            items = items,
+            titleByLanguage = page.titleByLanguage
         )
     }
 

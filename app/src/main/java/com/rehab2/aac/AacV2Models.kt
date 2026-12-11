@@ -32,7 +32,8 @@ data class AacConcept(
     val category: String,
     val activeIconId: String?,
     val speakTextSl: String?,
-    val speakTextUk: String?
+    val speakTextUk: String?,
+    val languageFields: AacLanguageFields? = null
 )
 
 data class AacIconVariant(
@@ -53,7 +54,11 @@ data class AacConversationNode(
     val questionSl: String?,
     val questionUk: String?,
     val children: List<String>,
-    val sentenceRole: String?
+    val sentenceRole: String?,
+    val languageFields: AacLanguageFields? = null,
+    val userEdited: Boolean = false,
+    val locked: Boolean = false,
+    val translationManualOverride: Boolean = false
 )
 
 data class AacSentenceItem @JvmOverloads constructor(

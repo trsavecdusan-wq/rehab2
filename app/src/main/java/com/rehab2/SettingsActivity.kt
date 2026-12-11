@@ -1578,8 +1578,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val activeProfile = AacProfileStore.getActiveAacProfile(this)
         val contextMode = AacProfileStore.getActiveAacContext(this)
         val realWorldHelpersEnabled = AacCommunicationContextPrefs.areRealWorldHelpersEnabled(this)
-        txtActiveAacProfileStatus.text = t("screen.settings.runtime.434eef55746f", "p0" to (activeProfile.displayName).toString())
-        editActiveAacProfile.setText(activeProfile.displayName)
+        txtActiveAacProfileStatus.text = t("screen.settings.runtime.434eef55746f", "p0" to (activeProfile.localizedName(com.rehab2.settings.L10n.ui(this))).toString())
+        editActiveAacProfile.setText(activeProfile.localizedName(com.rehab2.settings.L10n.ui(this)))
         txtAacCommunicationContextStatus.text = t("screen.settings.runtime.cd0bd5ef3580", "p0" to (aacCommunicationContextLabel(contextMode)).toString())
         editAacCommunicationContext.setText(aacCommunicationContextLabel(contextMode))
         switchRealWorldHelpersEnabled.setOnCheckedChangeListener(null)
@@ -1725,7 +1725,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             if (missingEmergencyLabels.isNotEmpty()) warnings += t("screen.settings.runtime.93a106b68eb4")
             if (coreWithoutSpeech.isNotEmpty()) warnings += t("screen.settings.runtime.624cc765461c")
             val overall = if (warnings.isEmpty()) t("screen.settings.runtime.e6436a0f4790") else t("screen.settings.runtime.97aa11c8146c")
-            val activeProfile = AacProfileStore.getActiveAacProfile(this).displayName.ifBlank { "DOM" }
+            val activeProfile = AacProfileStore.getActiveAacProfile(this).localizedName(com.rehab2.settings.L10n.ui(this))
 
             listOf(
                 t("screen.settings.runtime.dcc5dbda6062"),
@@ -2043,7 +2043,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val gender = patientGenderLabel(profile.gender)
         val gridSize = getAacGridSize()
         val photoStatus = if (patientProfilePhotoExists()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")
-        val activeProfile = AacProfileStore.getActiveAacProfile(this).displayName.ifBlank { "DOM" }
+        val activeProfile = AacProfileStore.getActiveAacProfile(this).localizedName(com.rehab2.settings.L10n.ui(this))
         val lastUpdated = patientProfileLastUpdatedLabel()
 
         return listOf(
@@ -2900,7 +2900,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showAacProfilePicker() {
         val options = AacProfileStore.loadProfilesFromStorage(this)
-        val labels = options.map { it.displayName }.toTypedArray()
+        val labels = options.map { it.localizedName(com.rehab2.settings.L10n.ui(this)) }.toTypedArray()
         val current = AacProfileStore.getActiveAacProfile(this)
         val selectedIndex = options.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
         AlertDialog.Builder(this)

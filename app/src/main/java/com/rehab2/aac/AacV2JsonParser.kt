@@ -20,7 +20,9 @@ object AacV2JsonParser {
             promptUk = json.optNullableString("promptUk"),
             concepts = parseConcepts(json.optJSONArray("concepts")),
             icons = parseIcons(json.optJSONArray("icons")),
-            nodes = parseNodes(json.optJSONArray("nodes"))
+            nodes = parseNodes(json.optJSONArray("nodes")),
+            titleByLanguage = AacLanguageFields.read(json, node=true).labels,
+            promptByLanguage = AacLanguageFields.textMap(json.optJSONObject("promptByLanguage"))
         )
     }
 
@@ -37,7 +39,8 @@ object AacV2JsonParser {
                         category = item.optString("category"),
                         activeIconId = item.optNullableString("activeIconId"),
                         speakTextSl = item.optNullableString("speakTextSl"),
-                        speakTextUk = item.optNullableString("speakTextUk")
+                        speakTextUk = item.optNullableString("speakTextUk"),
+                        languageFields = AacLanguageFields.read(item)
                     )
                 )
             }
@@ -87,7 +90,11 @@ object AacV2JsonParser {
                         questionSl = item.optNullableString("questionSl"),
                         questionUk = item.optNullableString("questionUk"),
                         children = children,
-                        sentenceRole = item.optNullableString("sentenceRole")
+                        sentenceRole = item.optNullableString("sentenceRole"),
+                        languageFields = AacLanguageFields.read(item, node=true),
+                        userEdited = AacUpgradeFieldPolicy.isUserEdited(item),
+                        locked = item.optBoolean("locked", false),
+                        translationManualOverride = item.optBoolean("translationManualOverride", false)
                     )
                 )
             }

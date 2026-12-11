@@ -5965,5 +5965,16 @@
   "content.drink.lemonade.label": "ЛИМОНАД",
   "content.drink.lemonade.sentence": "Я хочу лимонаду.",
   "content.drink.lemonade.tile": "Я хочу випити лимонаду.",
-  "monitor.clip.technicalTest": "РУЧНИЙ ТЕХНІЧНИЙ ТЕСТ — без розпізнаного запитання"
+  "monitor.clip.technicalTest": "РУЧНИЙ ТЕХНІЧНИЙ ТЕСТ — без розпізнаного запитання",
+  "content.repository.missingLabel": "Без напису",
+  "content.repository.water.label": "ВОДА",
+  "content.repository.juice.label": "СІК",
+  "content.repository.food.label": "ЇЖА",
+  "content.repository.wc.label": "ТУАЛЕТ",
+  "content.repository.help.label": "ДОПОМОГА",
+  "content.aacProfile.dom": "ДІМ",
+  "content.aacProfile.video_call": "ВІДЕОДЗВІНОК",
+  "content.aacProfile.real_world": "НАВКОЛИШНІЙ СВІТ",
+  "content.aacProfile.trgovina": "МАГАЗИН",
+  "content.aacProfile.avtomat": "ТОРГОВИЙ АВТОМАТ"
 }

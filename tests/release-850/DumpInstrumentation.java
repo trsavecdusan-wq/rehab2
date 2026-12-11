@@ -625,6 +625,27 @@ public class DumpInstrumentation extends Instrumentation {
         Object clipText=loader.loadClass("com.rehab2.settings.EventClipText").getField("INSTANCE").get(null);
         org.json.JSONObject technicalClip=new org.json.JSONObject().put("questionKind","technical_test").put("question","");
         check(((String)invoke(clipText,"question",technicalClip,"uk")).startsWith("РУЧНИЙ ТЕХНІЧНИЙ ТЕСТ"),"Technical test question still SL");
+        String pageOriginal="  ОРИГІНАЛ Її Єє Ґґ — ČŠŽ {p0}  ";
+        org.json.JSONObject languageNode=new org.json.JSONObject().put("id","custom_page_item").put("baseLanguage","uk").put("title",pageOriginal).put("label",pageOriginal).put("speechText",pageOriginal).put("children",new org.json.JSONArray())
+            .put("labelByLanguage",new org.json.JSONObject().put("sl","").put("de","Deutsch"))
+            .put("speechTextByLanguage",new org.json.JSONObject().put("de","Meine Aussage."))
+            .put("questionByLanguage",new org.json.JSONObject().put("fr","Quelle?"))
+            .put("imagePath","custom/KEEP.png").put("audioSl","KEEP.mp3").put("actionType","open_page").put("targetPageId","KEEP_PAGE").put("userEdited",true);
+        Object oldPageRepository=loader.loadClass("com.rehab2.aac.AacRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        java.lang.reflect.Method parseLegacyPage=oldPageRepository.getClass().getDeclaredMethod("parsePage",org.json.JSONObject.class);parseLegacyPage.setAccessible(true);
+        Object parsedLegacyPage=parseLegacyPage.invoke(oldPageRepository,new org.json.JSONObject().put("pageId","test").put("title","Test").put("items",new org.json.JSONArray().put(languageNode)));
+        Object parsedLegacyItem=((java.util.List<?>)invoke(parsedLegacyPage,"getItems")).get(0);
+        check(invoke(parsedLegacyItem,"getLabelSl").equals("")&&((java.util.Map<?,?>)invoke(parsedLegacyItem,"getLabelByLanguage")).get("uk").equals(pageOriginal),"V1 parser misclassified UK original");
+        check(invoke(parsedLegacyItem,"getImagePath").equals("custom/KEEP.png")&&invoke(parsedLegacyItem,"getAudioSl").equals("KEEP.mp3")&&invoke(parsedLegacyItem,"getTargetPageId").equals("KEEP_PAGE"),"V1 localization changed media/navigation");
+        Object legacyLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
+        java.lang.reflect.Method parseStoredIcon=legacyLoader.getClass().getDeclaredMethod("parseItem",org.json.JSONObject.class,int.class);parseStoredIcon.setAccessible(true);
+        Object storedIcon=parseStoredIcon.invoke(legacyLoader,languageNode,0);
+        check(((java.util.Map<?,?>)invoke(storedIcon,"getLabelByLanguage")).get("uk").equals(pageOriginal)&&((java.util.Map<?,?>)invoke(storedIcon,"getLabelByLanguage")).get("sl").equals(""),"Stored language map trimmed original or revived explicit blank");
+        Object v2Parser=loader.loadClass("com.rehab2.aac.AacV2JsonParser").getField("INSTANCE").get(null);
+        Object v2Adapter=loader.loadClass("com.rehab2.aac.AacV2PageAdapter").getField("INSTANCE").get(null);
+        Object multilingualPage=invoke(v2Adapter,"toAacPage",invoke(v2Parser,"parse",new org.json.JSONObject().put("version",2).put("pageId","test").put("title","Test").put("titleByLanguage",new org.json.JSONObject().put("uk","Сторінка")).put("nodes",new org.json.JSONArray().put(languageNode))));
+        Object multilingualItem=((java.util.List<?>)invoke(multilingualPage,"getItems")).get(0);
+        check(invoke(multilingualPage,"titleFor","uk").equals("Сторінка")&&((java.util.Map<?,?>)invoke(multilingualItem,"getSpeechTextByLanguage")).get("de").equals("Meine Aussage."),"V2 page lost additional language");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

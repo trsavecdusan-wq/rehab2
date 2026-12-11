@@ -116,10 +116,28 @@ class AacRepository(private val context: Context) {
         val items = buildList {
             for (index in 0 until itemsJson.length()) {
                 val itemJson = itemsJson.optJSONObject(index) ?: continue
+                val texts = AacLanguageFields.read(itemJson)
+                val labels = texts.labels.ifEmpty { com.rehab2.settings.L10n.supported().associateWith {
+                    com.rehab2.settings.L10n.text("content.repository.missingLabel",it)
+                } }
                 add(
                     AacItem(
                         id = itemJson.optString("id").ifBlank { "item_$index" },
-                        labelSl = itemJson.optString("labelSl").ifBlank { "Brez oznake" },
+                        labelSl = labels["sl"].orEmpty(),
+                        labelUk = labels["uk"],
+                        labelEn = labels["en"],
+                        speakTextSl = texts.speech["sl"],
+                        speakTextUk = texts.speech["uk"],
+                        baseLanguage = texts.baseLanguage,
+                        activeLanguages = (listOf(texts.baseLanguage)+labels.keys+texts.speech.keys+texts.questions.keys).distinct(),
+                        labelByLanguage = labels,
+                        speechTextByLanguage = texts.speech,
+                        questionByLanguage = texts.questions,
+                        questionSl = texts.questions["sl"],
+                        questionUk = texts.questions["uk"],
+                        userEdited = AacUpgradeFieldPolicy.isUserEdited(itemJson),
+                        locked = itemJson.optBoolean("locked",false),
+                        translationManualOverride = itemJson.optBoolean("translationManualOverride",false),
                         imagePath = itemJson.optString("imagePath"),
                         audioSl = itemJson.optString("audioSl"),
                         actionType = itemJson.optString("actionType"),
@@ -137,7 +155,8 @@ class AacRepository(private val context: Context) {
         return AacPage(
             pageId = pageId,
             title = title,
-            items = items
+            items = items,
+            titleByLanguage = AacLanguageFields.read(json,node=true).labels
         )
     }
 
@@ -153,13 +172,13 @@ class AacRepository(private val context: Context) {
     }
 
     private fun fallbackItems(): List<AacItem> {
-        return listOf(
-            AacItem("water", "VODA", "", "", "speak", ""),
-            AacItem("juice", "SOK", "", "", "speak", ""),
-            AacItem("food", "HRANA", "", "", "speak", ""),
-            AacItem("wc", "WC", "", "", "speak", ""),
-            AacItem("help", "POMO\u010C", "", "", "speak", "")
-        )
+        com.rehab2.settings.L10n.init(context)
+        return listOf("water","juice","food","wc","help").map { id ->
+            val labels = com.rehab2.settings.L10n.supported().associateWith {
+                com.rehab2.settings.L10n.text("content.repository.$id.label",it)
+            }
+            AacItem(id,labels.getValue("sl"),"","","speak","",labelUk=labels["uk"],labelByLanguage=labels)
+        }
     }
 
     private fun loadMergedItems(): List<AacItem> {
@@ -175,8 +194,9 @@ class AacRepository(private val context: Context) {
     }
 
     private fun buildProfileHomePage(items: List<AacItem>): AacPage? {
-        if (AacHomeLayout.enabled(context) && AacProfileStore.getActiveAacProfile(context).id == "dom") {
-            return AacPage("home", "DOM", AacHomeLayout.catalog(context, items))
+        val selected = AacProfileStore.getActiveAacProfile(context)
+        if (AacHomeLayout.enabled(context) && selected.id == "dom") {
+            return AacPage("home",selected.displayName,AacHomeLayout.catalog(context, items),selected.displayNameByLanguage,selected.factoryTitleKey())
         }
         val itemsById = items.associateBy { it.id }
         val rootItems = AacProfileStore.loadItemsForProfile(context, itemsById)
@@ -197,7 +217,9 @@ class AacRepository(private val context: Context) {
         return AacPage(
             pageId = "home",
             title = activeProfile.displayName,
-            items = pageItems.values.toList()
+            items = pageItems.values.toList(),
+            titleByLanguage = activeProfile.displayNameByLanguage,
+            factoryTitleKey = activeProfile.factoryTitleKey()
         )
     }
 

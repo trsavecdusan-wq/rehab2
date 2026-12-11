@@ -361,4 +361,15 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/java/com/rehab2/aac/EventClips.kt').read_text(encoding='utf-8')
         self.assertIn('.put("understanding","unconfirmed")',source)
         self.assertIn('.put("questionKind",if(technicalTest)',source)
+    def test_legacy_page_profiles_have_shared_catalogs(self):
+        for id in ['dom','video_call','real_world','trgovina','avtomat']:
+            for pack in self.packs.values():self.assertIn('content.aacProfile.'+id,pack)
+        for id in ['water','juice','food','wc','help']:
+            for pack in self.packs.values():self.assertIn('content.repository.'+id+'.label',pack)
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacRepository.kt').read_text(encoding='utf-8')
+        self.assertIn('AacLanguageFields.read(itemJson)',source)
+        self.assertNotIn('"Brez oznake"',source)
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacV2PageAdapter.kt').read_text(encoding='utf-8')
+        for field in ['labelByLanguage','speechTextByLanguage','questionByLanguage','baseLanguage']:
+            self.assertIn(field+' =',source)
 if __name__=='__main__':unittest.main()
