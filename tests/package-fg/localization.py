@@ -340,4 +340,15 @@ class LocalizationTest(unittest.TestCase):
             for key in re.findall(r'"(content\.composition\.[a-f0-9]+)"',source):
                 for pack in self.packs.values():self.assertIn(key,pack)
             self.assertNotRegex(source,r'-> "[^"\n]*[čšžČŠŽ]')
+    def test_complete_composition_lexicon(self):
+        import hashlib
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacSentenceBuilder.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'"(content\.sentence\.[A-Za-z0-9_.]+)"',source):
+            for pack in self.packs.values():self.assertIn(key,pack)
+        for original,translation in json.loads((ROOT/'tests/package-fg/sentence-uk-reviewed.json').read_text(encoding='utf-8')).items():
+            key='content.sentence.'+hashlib.sha256(original.encode()).hexdigest()[:12]
+            self.assertEqual(self.packs['sl'][key],original)
+            self.assertEqual(self.packs['uk'][key],translation)
+        self.assertNotRegex(source,r'-> "[^"\n]*[čšžČŠŽ]')
+        self.assertNotIn('return "Boli me."',source)
 if __name__=='__main__':unittest.main()

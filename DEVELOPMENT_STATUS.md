@@ -2,6 +2,10 @@
 
 ## Aktivni paket F + G – EXTRA HIGH
 
+- **VERIFIED lokalno / Android čaka – celotni sestavljalnik povedi**: 5916 skupnih ključev, 36 testov lokalizacije. Slovar celotnega sestavljalnika je premaknjen v isti centralni sistem; 5274 slovenskih izhodov se ujema s predhodno kodo, 2400 nepraznih UK sestav ne vsebuje SL besed ali nerešenih parametrov. Popravljenih 93 nepopolnih tovarniških UK predlog; izvirniki niso prepisani. Dodatne semantične/sočasnostne kontrole in Kotlin/Java kompilacija uspejo. Komunikator in glasovni pomočnik uporabita pacientov jezik, ročno urejene/zaklenjene vsebine ostanejo zaščitene. Izgovarjava novih fraz ni poslušana.
+
+- **VERIFIED – zaključeni CI**: podpisana/debug `48736136107` in emulator `48736309977` (`dbac76b3`) uspeta. Emulator `48735045400` (`1aab6acc`) potrdi osnutke, izvirni jezik in zavrnitev poznega prevoda po spremembi datoteke/profila. Starejša podpisana gradnja `48733603930` je po Maven 429 uspešno ponovljena; njen emulator `48733649704` je pred tem odpovedal med čakanjem na APK, ne v aplikaciji. Novi sestavljalnik še ni v teh APK-jih. Fizični napravi ostajata na E/882.
+
 - **FAILED_TEST / zunanja odvisnost**: podpisani job osnutkov `48733603930` (`005cd962`) je ustavil Maven HTTP 429 pri prenosu obstoječih odvisnosti, pred kompilacijo. Ponovljen je samo neuspešni job istega commita. Uspeh naslednjega commita tega starega zagona ne nadomesti.
 
 - **VERIFIED lokalno / Android čaka – sestavljene povedi**: 5227 skupnih ključev, 35 testov lokalizacije in 41 JVM kontrol osnovnih povedi/straniščnih prošenj v SL/UK. Ti sestavljalniki uporabljajo centralni slovar in stabilne pomene; neznane ukrajinske kombinacije ne izgovorijo tehničnih ID-jev. Stari slovenski sestavljalnik oseb ne prepiše ukrajinskega izvirnika. Kotlin in Java kompilacija uspešni. **VERIFIED:** polni F/G emulator `48732243339` (`b84de894`) je uspel; podpisana/debug gradnja `48734988604` (`1aab6acc`) je uspela. Nova sestava govora še ni poslušana na fizičnih napravah; preostali veliki slovenski sestavljalnik stavkov in širši F/G ostajata odprta.

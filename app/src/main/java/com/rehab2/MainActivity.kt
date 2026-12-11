@@ -2940,10 +2940,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun mainAacSentenceBuilderSpeech(item: AacItem, languageCode: String): String {
         val builderItems = currentMainAacConversationItems + item
-        if(builderItems.any{it.userEdited||it.locked||it.translationManualOverride})return ""
-        if(com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(builderItems))return com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(builderItems,languageCode).trim()
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
-        return AacSentenceBuilder.buildSlovenianSentence(builderItems).trim()
+        return AacSentenceBuilder.buildFactorySentence(builderItems, languageCode).trim()
     }
 
     private fun mainAacVoiceAssistantPartialSpeech(item: AacItem?, languageCode: String): String {
@@ -2962,11 +2959,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun mainAacVoiceAssistantSentenceBuilderSpeech(item: AacItem?, languageCode: String): String {
         val builderItems = currentMainAacConversationItems + listOfNotNull(item)
-        if (builderItems.isEmpty()||builderItems.any{it.userEdited||it.locked||it.translationManualOverride}) return ""
-        if(com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(builderItems))return com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(builderItems,languageCode).trim()
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
-        return AacSentenceBuilder.buildSlovenianSentence(builderItems).trim()
-            .takeUnless { sentence -> sentence == "Boli me." }
+        if (builderItems.isEmpty()) return ""
+        return AacSentenceBuilder.buildFactorySentence(builderItems, languageCode).trim()
+            .takeUnless { sentence -> languageCode in com.rehab2.settings.L10n.supported() &&
+                sentence == com.rehab2.settings.L10n.text("content.sentence.baab050ca041", languageCode) }
             .orEmpty()
     }
 

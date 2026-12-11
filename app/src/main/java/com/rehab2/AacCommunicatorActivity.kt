@@ -432,7 +432,6 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun buildMissPersonTerminalSentence(item: AacItem): String? {
-        if (AacLanguageResolver.normalize(languageCode)!="sl" || item.userEdited || item.locked || item.translationManualOverride)return null
         if (!item.id.startsWith("person_")) {
             return null
         }
@@ -440,7 +439,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         if (recentItems.none { recentItem -> recentItem.id == "miss_someone" }) {
             return null
         }
-        return AacSentenceBuilder.buildSlovenianSentence(recentItems + item)
+        return AacSentenceBuilder.buildFactorySentence(recentItems + item, languageCode)
             .trim()
             .takeIf { it.isNotBlank() }
     }
@@ -1658,16 +1657,8 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun getCurrentSentenceSpeakText(): String {
-        val composition=recentSentenceAacItems()
-        if(composition.none{it.userEdited||it.locked||it.translationManualOverride} && com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(composition)) {
-            com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(composition,languageCode).trim().takeIf{it.isNotBlank()}?.let{return it}
-        }
-        if (AacLanguageResolver.normalize(languageCode) == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            val builtSentence = AacSentenceBuilder.buildSlovenianSentence(recentSentenceAacItems()).trim()
-            if (builtSentence.isNotBlank()) {
-                return builtSentence
-            }
-        }
+        val builtSentence = AacSentenceBuilder.buildFactorySentence(recentSentenceAacItems(), languageCode).trim()
+        if (builtSentence.isNotBlank()) return builtSentence
         return sentenceManager.getSpeakText(languageCode).trim()
     }
 

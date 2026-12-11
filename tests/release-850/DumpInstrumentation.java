@@ -608,6 +608,13 @@ public class DumpInstrumentation extends Instrumentation {
         check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","cold_water","sparkling_water"),"uk").equals("Я хочу холодної газованої води."),"UK water composition still SL or labels only");
         check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","cold_water","sparkling_water"),"sl").equals("Rada bi mrzlo gazirano vodo."),"SL water composition changed");
         check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","unknown"),"uk").equals(""),"Stable identifiers spoken as UK");
+        Object completeComposition=loader.loadClass("com.rehab2.aac.AacSentenceBuilder").getField("INSTANCE").get(null);
+        Object compositionPain=invoke(draftContent,"toItem",new org.json.JSONObject().put("id","pain").put("labelSl","pain"));
+        Object compositionHead=invoke(draftContent,"toItem",new org.json.JSONObject().put("id","head").put("labelSl","head"));
+        java.util.List<Object> composedItems=java.util.Arrays.asList(compositionPain,compositionHead);
+        check(invoke(completeComposition,"buildSentence",composedItems,"uk").equals("У мене болить голова."),"Complete composition uses wrong language/verb");
+        check(invoke(completeComposition,"buildSentence",composedItems,"sl").equals("Boli me glava."),"Complete SL composition changed");
+        check(invoke(completeComposition,"buildFactorySentence",composedItems,"uk").equals(""),"Factory sentence overwrote caregiver-edited content");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);
