@@ -14,10 +14,17 @@ def incident938_upgrade(active,owner,pref,marker):
  # reproduces the observed startup failure, independent of any remote service.
  assert shell('if test -f '+data+'/no_backup/live-backend.json; then echo EXISTS; else echo ABSENT; fi').strip()=='ABSENT'
  for attempt in range(2):
+  previous_crashes=adb('logcat','-b','crash','-d').count('CallPushWork$Companion.history')
   restart()
-  crash=adb('logcat','-b','crash','-d')
+  deadline=time.monotonic()+30
+  while True:
+   crash=adb('logcat','-b','crash','-d')
+   if crash.count('CallPushWork$Companion.history')>previous_crashes:break
+   assert time.monotonic()<deadline,'Baseline did not reproduce a new startup crash'
+   time.sleep(1)
   assert 'screen.monitor.caa114206cf8' in crash and 'CallPushWork$Companion.history' in crash,crash
-  assert not adb('shell','pidof',pkg,check=False).strip(),'Baseline unexpectedly remains running'
+  # WorkManager/push may restart the process after the Activity has crashed.
+  # Require a NEW actual crash stack, not absence of any background process.
  checks.append('Actual signed public 938 reproduces missing-backend crash on two consecutive startup attempts with two valid synthetic contacts')
  (out/'baseline-crash.txt').write_text(crash)
  before_contacts=raw_contacts()
