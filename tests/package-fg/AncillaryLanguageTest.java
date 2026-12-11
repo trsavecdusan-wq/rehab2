@@ -56,6 +56,9 @@ public final class AncillaryLanguageTest {
         }
         // An explicitly recognized original must not be reclassified just because it matches old system text.
         legacy.put("questionKind","original");check(EventClipText.INSTANCE.question(legacy,"uk").equals(legacy.getString("question")),"Original wrongly reclassified");
+        check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("sl").equals(Arrays.asList("voda","čaj","kava","wc","boli","domov")),"SL keyword defaults changed");
+        check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("uk").equals(Arrays.asList("вода","чай","кава","туалет","болить","додому")),"UK defaults silently use SL");
+        check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("de").isEmpty(),"Unsupported keyword language silently became SL");
         System.out.println("PASS: "+checks+" fallback speech, suggestion languages and immutable event metadata checks");
     }
 }

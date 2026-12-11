@@ -298,7 +298,7 @@
                         android:ellipsize="none"
                         android:includeFontPadding="false"
                         android:singleLine="true"
-                        android:text="12.05."
+                        android:text="—"
                         android:textColor="#D0D9E2"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -311,7 +311,7 @@
                         android:textColor="#AFC3D8"
                         android:includeFontPadding="false"
                         android:singleLine="true"
-                        android:text="2026 20:57"
+                        android:text="—"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 

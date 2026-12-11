@@ -2206,7 +2206,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showMainAacQuestion(question: String) {
         if (!::mainAacQuestionText.isInitialized) return
-        val displayQuestion = com.rehab2.aac.AacPatientVoiceSettings.text(this, question, getActiveSpeechLanguage()).trim().uppercase(Locale("sl", "SI"))
+        val displayQuestion = com.rehab2.aac.AacPatientVoiceSettings.text(this, question, getActiveSpeechLanguage()).trim().uppercase(com.rehab2.settings.L10n.locale(getActiveSpeechLanguage()))
         val displayMode = mainAacGuidedPromptDisplayMode()
         if (displayQuestion.isBlank() || displayMode == AAC_GUIDED_PROMPT_OFF) {
             hideMainAacQuestion()

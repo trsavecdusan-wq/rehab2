@@ -11,6 +11,7 @@ import java.io.File
 import org.json.JSONObject
 class Context(val root:File){
  companion object {const val MODE_PRIVATE=0}
+ val noBackupFilesDir get()=File(root,"private")
  fun getExternalFilesDir(x:String?)=root
  fun getSharedPreferences(name:String,mode:Int)=Prefs(File(root,name+".json"))
 }
@@ -23,12 +24,23 @@ class Prefs(val file:File){
 }
 ''')
 source('Patient.kt','''package com.rehab2.aac
-object AacPatientImages{var patient="one";fun store(c:android.content.Context)=this;fun currentPatientId()=patient}
+object AacPatientImages{var patient="one";fun store(c:android.content.Context)=this;fun currentPatientId()=patient;fun ownsLegacyImages(id:String)=id=="one"}
+object AacLanguageResolver{var language="sl";fun readSelectedLanguageCode(c:android.content.Context)=language}
+''')
+source('Localization.kt','''package com.rehab2.settings
+// Infrastructure substitute only; read the actual central dictionaries for keyword tests.
+object L10n {
+ lateinit var root:java.io.File
+ fun init(c:android.content.Context){}
+ fun supported():List<String> {val a=org.json.JSONObject(java.io.File(root,"manifest.json").readText()).getJSONArray("languages");return (0 until a.length()).map{a.getString(it)}}
+ fun text(key:String,language:String)=org.json.JSONObject(java.io.File(root,language+".json").readText()).getString(key)
+}
 ''')
 source('Test.kt','''import com.rehab2.aac.*
 import android.content.Context
 import java.io.File
 fun main(args:Array<String>){
+ com.rehab2.settings.L10n.root=File(args[1])
  var n=0;fun verify(v:Boolean){n++;check(v){"Check $n"}}
  val ownership=CaptureResourceGate();val oldEpoch=ownership.generation
  val acquired=java.util.concurrent.CountDownLatch(1);val proceed=java.util.concurrent.CountDownLatch(1);val stopped=java.util.concurrent.CountDownLatch(1)
@@ -72,6 +84,21 @@ fun main(args:Array<String>){
  verify(AacKeywordListenerSettings.save(c,keyword));val read=AacKeywordListenerSettings.load(Context(root))
  verify(read.allowMicrophone && read.allowNetwork && read.allowBackgroundListening)
  verify(read.maxSuggestions==3 && read.wakeWords==listOf("voda"))
+ AacLanguageResolver.language="uk"
+ val fresh=Context(File(root,"fresh-uk"));val initial=AacKeywordListenerSettings.load(fresh)
+ verify(initial.language=="uk" && initial.keywords.contains("вода") && !initial.keywords.contains("voda"))
+ verify(!initial.enabled && !initial.allowMicrophone && !initial.allowBackgroundListening && !initial.allowNetwork)
+ verify(initial.keywords.none{it=="žana"||it=="dušan"})
+ val existing=Context(File(root,"existing"));val originalFile=AacKeywordListenerSettings.settingsFile(existing)!!
+ originalFile.parentFile.mkdirs();originalFile.writeText("""{"keywords":["Žana","Dušan","Моя фраза"],"enabled":false,"mode":"OFF"}""")
+ val original=originalFile.readBytes();val retained=AacKeywordListenerSettings.load(existing)
+ verify(retained.keywords==listOf("Žana","Dušan","Моя фраза") && retained.language=="sl")
+ verify(original.contentEquals(originalFile.readBytes()))
+ verify(AacKeywordListenerSettings.save(existing,retained.copy(keywords=emptyList())))
+ verify(AacKeywordListenerSettings.load(existing).keywords.isEmpty())
+ AacLanguageResolver.language="de"
+ val unsupported=AacKeywordListenerSettings.load(Context(File(root,"unsupported")))
+ verify(unsupported.language=="de" && unsupported.keywords.isEmpty() && !unsupported.enabled)
  println("PASS: $n launch, foreground, stop latch, independent permission and persistent settings checks")
 }
 ''')
@@ -84,4 +111,4 @@ jars+=list((cache/'org.jetbrains.intellij.deps/trove4j').rglob('*.jar'))+list((c
 stdlib=next(p for p in jars if p.name.startswith('kotlin-stdlib-'))
 jsonjar=Path(os.environ['TEMP'])/'novarehab-json-20240303.jar';cp=str(stdlib)+os.pathsep+str(jsonjar)
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',cp,'-d',str(out),*files],check=True)
-subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'TestKt',str(out/'storage')],check=True)
+subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'TestKt',str(out/'storage'),str(R/'app/src/main/assets/localization')],check=True)

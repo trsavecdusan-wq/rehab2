@@ -6126,5 +6126,7 @@
   "screen.ai.labelField": "Напис — {language}",
   "screen.ai.speechField": "Озвучення — {language}",
   "screen.ai.contentLabel": "{language}: {text}",
-  "screen.ai.details": "Початкове джерело: {source}\nПочатковий контекст: {context}\nОцінка впевненості: {p4}\nБатьківська піктограма: {p5}\nДублікат: {p6} {p7}\nСтан: {p8}"
+  "screen.ai.details": "Початкове джерело: {source}\nПочатковий контекст: {context}\nОцінка впевненості: {p4}\nБатьківська піктограма: {p5}\nДублікат: {p6} {p7}\nСтан: {p8}",
+  "content.keyword.defaults": "вода|чай|кава|туалет|болить|додому",
+  "screen.settings.keywordOriginals": "Початкові ключові слова ({language}): {words}"
 }

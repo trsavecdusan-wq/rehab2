@@ -415,4 +415,34 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotIn('"p0" to s.labelSl',ui)
         for key in ['limit','exactDuplicate','possibleDuplicate','unknownId','required']:
             for pack in self.packs.values():self.assertIn('screen.ai.error.'+key,pack)
+    def test_keyword_defaults_are_localized_and_neutral(self):
+        for language in self.languages:
+            words=self.packs[language]['content.keyword.defaults'].split('|')
+            self.assertTrue(all(word.strip()==word and word for word in words))
+            self.assertEqual(len(words),len(set(words)))
+            self.assertNotIn('dušan',words);self.assertNotIn('žana',words)
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacKeywordListenerSettings.kt').read_text(encoding='utf-8')
+        self.assertIn('if(json.has("keywords"))',source)
+        self.assertNotIn('DEFAULT_KEYWORDS',source)
+    def test_no_new_direct_user_prose(self):
+        # A guard for literal UI assignments/dialogs. Interpolated expressions and
+        # original patient content have separate runtime tests; this is not a Kotlin parser.
+        pattern=re.compile(r'(?:\b(?:text|hint|contentDescription)\s*=|\.(?:setText|setTitle|setMessage|setPositiveButton|setNegativeButton|setNeutralButton)\s*\(|Toast\.makeText\([^,]+,)\s*"((?:[^"\\]|\\.)*)"')
+        for path in (ROOT/'app/src/main/java').rglob('*'):
+            if path.suffix not in ['.kt','.java']:continue
+            source=path.read_text(encoding='utf-8-sig')
+            for line in source.splitlines():
+                if line.lstrip().startswith(('//','*')):continue
+                for match in pattern.finditer(line):
+                    value=match[1]
+                    if '$' in value or not re.search('[a-zA-ZčšžČŠŽА-Яа-яІіЇїЄєҐґ]',value):continue
+                    if value=='AAC CATEGORY TRACE: waiting':
+                        self.assertEqual(path.name,'AacCommunicatorActivity.kt')
+                        body=source[source.index('private fun addWaterTraceDebugView'):source.index('private fun goHome')]
+                        self.assertGreaterEqual(body.count('visibility = View.GONE'),2)
+                        continue
+                    self.assertIn(value,{'PIN'},f'Unlocalized direct UI prose: {path.name}: {value}')
+        xml=(ROOT/'app/src/main/res/layout/activity_main.xml').read_text(encoding='utf-8')
+        self.assertNotIn('android:text="12.05."',xml)
+        self.assertNotIn('android:text="2026 20:57"',xml)
 if __name__=='__main__':unittest.main()

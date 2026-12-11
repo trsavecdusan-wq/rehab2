@@ -2528,7 +2528,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             buildString {
                 appendLine(t("screen.settings.runtime.b58b4067459c"))
                 appendLine(t("screen.settings.runtime.8c1b9a8f4574", "p0" to (stateLabel).toString()))
-                appendLine(t("screen.settings.runtime.69ad4467a6aa", "p0" to (settings.mode).toString()))
+                appendLine(t("screen.settings.runtime.69ad4467a6aa", "p0" to if(settings.mode==AacKeywordListenerSettings.MODE_OFF)t("value.off") else settings.mode))
                 appendLine(t("screen.settings.runtime.c7de32adfe90", "p0" to (if (settings.showSuggestions) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()))
                 appendLine(t("screen.settings.runtime.e5ed4f74b653", "p0" to (if (contextSuggestionsReady) t("screen.settings.runtime.5bc438f19575") else t("screen.settings.runtime.566121dd1a12")).toString()))
                 appendLine(t("screen.settings.runtime.33076ed7d94e"))
@@ -2574,7 +2574,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 appendLine(t("screen.settings.runtime.33076ed7d94e"))
                 appendLine(t("screen.settings.runtime.abb50421eff8"))
                 appendLine(t("screen.settings.runtime.760c21fed78e"))
-                appendLine(t("screen.settings.runtime.8a0fefbcbbe4", "p0" to (settings.keywords.joinToString(", ")).toString()))
+                appendLine(t("screen.settings.keywordOriginals","language" to com.rehab2.settings.L10n.languageName(settings.language,com.rehab2.settings.L10n.ui(this@SettingsActivity)),"words" to settings.keywords.joinToString(", ")))
                 append(t("screen.settings.runtime.009b11781cab", "p0" to (settingsPath).toString()))
             }
         )

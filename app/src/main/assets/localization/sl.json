@@ -6126,5 +6126,7 @@
   "screen.ai.labelField": "Napis — {language}",
   "screen.ai.speechField": "Govor — {language}",
   "screen.ai.contentLabel": "{language}: {text}",
-  "screen.ai.details": "Izvirni vir: {source}\nIzvirni kontekst: {context}\nOcena zaupanja: {p4}\nNadrejena ikona: {p5}\nPodvojitev: {p6} {p7}\nStanje: {p8}"
+  "screen.ai.details": "Izvirni vir: {source}\nIzvirni kontekst: {context}\nOcena zaupanja: {p4}\nNadrejena ikona: {p5}\nPodvojitev: {p6} {p7}\nStanje: {p8}",
+  "content.keyword.defaults": "voda|čaj|kava|wc|boli|domov",
+  "screen.settings.keywordOriginals": "Izvirne ključne besede ({language}): {words}"
 }

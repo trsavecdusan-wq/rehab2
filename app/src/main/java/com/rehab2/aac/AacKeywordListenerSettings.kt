@@ -9,16 +9,13 @@ object AacKeywordListenerSettings {
     const val MODE_OFF = "OFF"
     private const val SETTINGS_FILE = "NovaRehab/data/aac_keyword_listener_settings.json"
     private const val DEFAULT_MAX_SUGGESTIONS = 3
-    private val DEFAULT_KEYWORDS = listOf(
-        "voda",
-        "\u010daj",
-        "kava",
-        "wc",
-        "boli",
-        "\u017eana",
-        "du\u0161an",
-        "domov"
-    )
+    fun defaultKeywords(language:String):List<String> = if(language in com.rehab2.settings.L10n.supported())
+        com.rehab2.settings.L10n.text("content.keyword.defaults",language).split('|') else emptyList()
+    private fun defaults(context:Context):Settings {
+        com.rehab2.settings.L10n.init(context)
+        val language=AacLanguageResolver.readSelectedLanguageCode(context)
+        return Settings(keywords=defaultKeywords(language),language=language)
+    }
 
     data class Settings(
         val enabled: Boolean = false,
@@ -27,15 +24,17 @@ object AacKeywordListenerSettings {
         val allowBackgroundListening: Boolean = false,
         val allowNetwork: Boolean = false,
         val wakeWords: List<String> = emptyList(),
-        val keywords: List<String> = DEFAULT_KEYWORDS,
+        val keywords: List<String> = emptyList(),
         val maxSuggestions: Int = DEFAULT_MAX_SUGGESTIONS,
-        val lastUpdatedAt: Long = 0L
+        val lastUpdatedAt: Long = 0L,
+        val language: String = "sl"
     )
 
     fun load(context: Context): Settings {
-        val file = settingsFile(context) ?: return Settings()
+        val initial=defaults(context)
+        val file = settingsFile(context) ?: return initial
         if (!file.exists()) {
-            val defaults = Settings()
+            val defaults = initial
             save(context, defaults)
             return defaults
         }
@@ -49,13 +48,15 @@ object AacKeywordListenerSettings {
                     allowBackgroundListening = json.optBoolean("allowBackgroundListening", false),
                     allowNetwork = json.optBoolean("allowNetwork", false),
                     wakeWords = json.optJSONArray("wakeWords").toStringList(),
-                    keywords = json.optJSONArray("keywords").toStringList().ifEmpty { DEFAULT_KEYWORDS },
+                    // Existing keyword strings are caregiver originals, not UI labels.
+                    keywords = if(json.has("keywords"))json.optJSONArray("keywords").toStringList() else initial.keywords,
                     maxSuggestions = json.optInt("maxSuggestions", DEFAULT_MAX_SUGGESTIONS),
-                    lastUpdatedAt = json.optLong("lastUpdatedAt", 0L).coerceAtLeast(0L)
+                    lastUpdatedAt = json.optLong("lastUpdatedAt", 0L).coerceAtLeast(0L),
+                    language = json.optString("language",if(json.has("keywords")) "sl" else initial.language)
                 )
             )
         } catch (_: Exception) {
-            Settings()
+            initial
         }
     }
 
@@ -78,6 +79,7 @@ object AacKeywordListenerSettings {
                 .put("keywords", JSONArray(safeSettings.keywords))
                 .put("maxSuggestions", safeSettings.maxSuggestions)
                 .put("lastUpdatedAt", safeSettings.lastUpdatedAt.coerceAtLeast(0L))
+                .put("language",safeSettings.language)
             file.writeText(json.toString(2), Charsets.UTF_8)
             true
         } catch (_: Exception) {
@@ -112,7 +114,7 @@ object AacKeywordListenerSettings {
     }
 
     private fun sanitize(settings: Settings): Settings {
-        val normalizedMode = settings.mode.trim().uppercase().takeIf { mode ->
+        val normalizedMode = settings.mode.trim().uppercase(java.util.Locale.ROOT).takeIf { mode ->
             mode != MODE_OFF && settings.enabled
         } ?: MODE_OFF
         val enabled = settings.enabled && normalizedMode != MODE_OFF
@@ -120,7 +122,6 @@ object AacKeywordListenerSettings {
             .map { keyword -> keyword.trim() }
             .filter { keyword -> keyword.isNotBlank() }
             .distinct()
-            .ifEmpty { DEFAULT_KEYWORDS }
         return settings.copy(
             enabled = enabled,
             mode = normalizedMode,
