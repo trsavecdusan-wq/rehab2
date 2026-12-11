@@ -87,6 +87,12 @@ class LocalizationTest(unittest.TestCase):
             for group,values in {'motif':['free','line','circle','square','triangle','flower','tree','butterfly','dots','letter'],'mode':['free','trace','copy'],'tool':['pen','line','ellipse','rectangle','triangle'],'color':['blue','black','green','red']}.items():
                 for value in values:self.assertTrue(f'drawing.{group}.{value}' in pack,(group,value))
             self.assertTrue('ui.category.drawing' in pack)
+    def test_music_catalog(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/MusicActivity.kt').read_text(encoding='utf-8')
+        keys=set(re.findall(r'\bt\("([a-zA-Z0-9_.]+)"',source))
+        keys.update(['empty','choose','all','favorites','play','pause','again','playing','ended','loading','paused','removeFavorite','addFavorite'])
+        for pack in self.packs.values():
+            for key in keys:self.assertTrue('music.'+key in pack,key)
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
             for key in re.findall(r'"((?:android|ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|phone|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):

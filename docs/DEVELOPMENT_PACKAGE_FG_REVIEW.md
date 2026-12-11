@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 914 — lokalna glasba
+
+`MusicActivity` uporabi obstoječi `LocalMusicStore` in `RadioPlayerController`; `MusicPreferences` hrani samo per-pacientove priljubljene v obstoječi šifrirani bazi. `MainActivity`, `PatientModules` in manifest povežejo novi pacientov zaslon z obstoječim MP3/spodnjim gumbom. `LocalMusicActivity` ostane uvoz; doda preprečitev ponovnega dotika in prikaz napake brez ponastavitve indeksa. `LocalMusicImporter` serializira uvoze. `LocalMusicStore` uporablja AtomicFile in zavrne tuje poti. Ni spremembe gaina, digitalnih filtrov, predpomnilnika govora, OTA ali podpisa.
+
+Posnetek se ne zažene ob izbiri: potreben je PREDVAJAJ. Home, klic, Nazaj in komunikator prekinejo predvajanje, vrnitev ga ne obnovi sama. Albumov ovitek je omejen in prikazan brez raztegovanja; brez njega je izvirni simbol note. Knjižnica ostaja obstoječa lokalna zbirka naprave, priljubljeni pa so ločeni po pacientu. Prostovoljno tapkanje šteje samo trenutne dotike in ni preizkus ritma ali govora; ne shrani se. Skupni UsageStore meri le čas dejanskega predvajanja v ospredju ob izrecno dovoljenem beleženju, ne časa odprtega zaslona.
+
+Novi testi: `MusicTest`, instrumentacija `musicTest`, `music_ui.py` in scenarij Actions `music`. Pokrijejo lastništvo, ponovni zagon, velike/neveljavne preference, nativni PCM predvajalnik, pozicijo ob premoru/nadaljevanju, duck/restore, poškodovan indeks in tujo datoteko, normalen izhod ter oba jezika. Izvedba emulatorja še čaka; brez dejanskega poslušanja ni trditve o fizičnem zvoku. Priljubljeni in začasni števec sta vsebina/izbira seje, ne nov vzporedni konfiguracijski katalog; polni katalog ostaja nedokončan.
+
+912 je potrjen s CI 48810130481 in 48810145315. Vse štiri strani njegovih novih PDF-jev in oba risalna zaslona so pregledani. Besedilo začetka dejavnosti in ukrajinska razlaga obsega uporabe sta popravljena v 914. Celotni paket ostaja IN_PROGRESS.
+
 ## Kandidat 912 — zasebno risanje in skupna evidenca
 
 Dodani `DrawingActivity`, `DrawingDocument`, `DrawingRecord` in `DrawingReports` uporabljajo obstoječi življenjski cikel, šifrirano bazo in izvoz. Spremenjeni `LearningRepository`, `PatientModules`, `SettingsCatalog`, `SettingsReports`, `SettingsCenterActivity`, `PatientOverview`, `PatientOverviewReports`, `TherapyActivity` in manifest jih povežejo z dejanskimi meniji. Spremenjeni centralni SL/UK slovarji se preslikajo v backend, brez uvedbe strežnika. Nova uporabniška vsebina zato dobi 912/11100.

@@ -14,7 +14,8 @@ import org.json.JSONObject
 class RadioPlayerController(
     private val context: Context,
     private val onStatusChanged: (Status) -> Unit,
-    private val onDebug: (String) -> Unit = {}
+    private val onDebug: (String) -> Unit = {},
+    private val onPlaybackChanged: (Boolean, Boolean) -> Unit = { _, _ -> }
 ) {
     enum class Status { LOADING, PLAYING, ERROR;
         fun label(context: Context) = com.rehab2.settings.L10n.uiText(context, "screen.radio.status.$name")
@@ -36,6 +37,7 @@ class RadioPlayerController(
         )
         addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                onPlaybackChanged(isPlaying, playbackState == Player.STATE_ENDED)
                 trace("player state=$playbackState playWhenReady=$playWhenReady isPlaying=$isPlaying")
                 when (playbackState) {
                     Player.STATE_BUFFERING -> onStatusChanged(Status.LOADING)
@@ -48,6 +50,7 @@ class RadioPlayerController(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                onPlaybackChanged(isPlaying, playbackState == Player.STATE_ENDED)
                 trace("isPlaying=$isPlaying")
                 if (isPlaying) {
                     onStatusChanged(Status.PLAYING)
@@ -79,6 +82,23 @@ class RadioPlayerController(
         trace("stop request isPlaying=${player.isPlaying}")
         restoreDucking()
         player.stop()
+    }
+
+    /** Same focus, media stream and ducking path; never log a personal local filename. */
+    fun playLocal(file: java.io.File) {
+        require(file.isFile && file.canRead())
+        RadioLevelReference.reset()
+        trace("play local media")
+        onStatusChanged(Status.LOADING)
+        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file)))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun pause() { player.pause() }
+    fun resume() {
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        player.play()
     }
 
     fun release() {

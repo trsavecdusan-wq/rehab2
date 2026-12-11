@@ -14,6 +14,10 @@ New-Item -ItemType Directory -Force $out | Out-Null
 if($LASTEXITCODE -ne 0){throw 'Games test compilation failed'}
 & java -cp "$out;$cp" GamesTest
 if($LASTEXITCODE -ne 0){throw 'Games tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'MusicTest.java')
+if($LASTEXITCODE -ne 0){throw 'Music test compilation failed'}
+& java -cp "$out;$cp" MusicTest
+if($LASTEXITCODE -ne 0){throw 'Music tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'ProfileSpeechLanguageTest.java') (Join-Path $PSScriptRoot 'PatientDatesTest.java') (Join-Path $PSScriptRoot 'PatientEventValidationTest.java') (Join-Path $PSScriptRoot 'PatientEventReportsTest.java') (Join-Path $PSScriptRoot 'RehabilitationDatesTest.java') (Join-Path $PSScriptRoot 'TherapyCourseTest.java') (Join-Path $PSScriptRoot 'PatientOverviewTest.java') (Join-Path $PSScriptRoot 'PatientUsageTest.java') (Join-Path $PSScriptRoot 'SettingsCsvLanguageTest.java') (Join-Path $PSScriptRoot 'UpdateDiagnosticsTest.java') (Join-Path $PSScriptRoot 'UserErrorLanguageTest.java') (Join-Path $PSScriptRoot 'MonitoringLanguageTest.java') (Join-Path $PSScriptRoot 'DraftContentTest.java') (Join-Path $PSScriptRoot 'TranslationSourceTest.java') (Join-Path $PSScriptRoot 'CompositionLanguageTest.java') (Join-Path $PSScriptRoot 'SentenceBaselineTest.java') (Join-Path $PSScriptRoot 'SentenceLanguageTest.java') (Join-Path $PSScriptRoot 'AncillaryLanguageTest.java') (Join-Path $PSScriptRoot 'LegacyPageLanguageTest.java') (Join-Path $PSScriptRoot 'ContextLanguageTest.java') (Join-Path $PSScriptRoot 'SampleCatalogLanguageTest.java') (Join-Path $PSScriptRoot 'SuggestionLanguageTest.java') (Join-Path $PSScriptRoot 'stubs/android/util/Log.java')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'PhoneStartPolicyTest.java')

@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import java.io.FileOutputStream
 
 class LocalMusicImporter(private val context: Context) {
+    companion object {private val importLock=Any()}
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(context, key, *arguments)
     data class ImportResult(
         val totalFound: Int,
@@ -23,7 +24,7 @@ class LocalMusicImporter(private val context: Context) {
 
     private val supportedExtensions = setOf("mp3", "m4a", "aac", "wav", "ogg", "flac")
 
-    fun importFromTree(treeUri: Uri, onProgress: (String) -> Unit): ImportResult {
+    fun importFromTree(treeUri: Uri, onProgress: (String) -> Unit): ImportResult = synchronized(importLock) {
         val store = LocalMusicStore(context)
         onProgress(t("screen.system.3114e83683f6"))
 
@@ -72,7 +73,7 @@ class LocalMusicImporter(private val context: Context) {
             .forEach { skipped += it.displayName }
 
         onProgress(t("screen.system.22837426a4c2"))
-        return ImportResult(
+        ImportResult(
             totalFound = foundFiles.size,
             importedTracks = imported,
             skippedTracks = skipped,

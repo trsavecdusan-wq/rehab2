@@ -86,6 +86,7 @@
         <activity android:name=".PatientPersonalizationActivity" android:exported="false" />
         <activity android:name=".PersonalIconImportActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize" />
         <activity android:name=".LocalMusicActivity" />
+        <activity android:name=".MusicActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".RadioStationEditActivity" />
         <activity android:name=".RadioPreviewActivity" />
         <activity android:name=".AddRadioStationActivity" />

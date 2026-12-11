@@ -5122,7 +5122,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             radioPlayerController.stop()
             activeStationKey = null
             updateRadioTileColors()
-            startActivity(Intent(this, LocalMusicActivity::class.java))
+            if(com.rehab2.calls.CallNetwork.active==null)startActivity(Intent(this, MusicActivity::class.java))
             return
         }
 

@@ -69,3 +69,7 @@ Referenčni datum omeji zgodovinske izračune in zaključene obiske v poročilu.
 V zaščitenih terapevtskih zapisih odprite PREGLED PACIENTA. Izberite referenčni datum, po potrebi začetek časovnice, vrsto dogodka in prikaz arhiva. Prazni referenčni datum sledi današnjemu dnevu. Povzetek zajema podatke do referenčnega datuma; filter vrste in začetka omeji spodnjo časovnico. Dotik barvne kartice odpre razlago, IZVIRNIK pa pripadajoče osebno besedilo. OSVEŽI IZVORNE PODATKE ponovno prebere shranjene zapise.
 
 IZVOZI PREGLED IN ČASOVNICO omogoča SL/UK in dvojezični PDF. Za primerjavo v PDF izberite še zgodnejši primerjalni datum. Starost in izvirniki so privzeto izključeni. CSV vsebuje izbrane dogodke s stabilnimi identifikatorji; ni namenjen neposrednemu uvozu popravkov. Izvoz sam ne pošlje e-pošte. Pregled uporablja trenutno popravljene datume, ne poustvari zgodovine tega, kaj je bilo znano takrat. Skupni čas uporabe ni ocenjen iz prižganosti naprave.
+
+## Glasba — testna 914
+
+Odprite MP3 pri radiu ali vključeni spodnji gumb GLASBA. Izberite že uvožen posnetek in pritisnite PREDVAJAJ. PREMOR ustavi na trenutnem mestu; PREDVAJAJ nadaljuje. Zvezdica shrani priljubljeni posnetek za tega pacienta. Skrbnikov dosedanji uvoz ostaja v nastavitvah radia in lokalne glasbe. Ob odhodu ali klicu se glasba prekine, vrnitev je ne zažene sama. Tapkanje ob glasbi je prostovoljno; števec je samo začasen in ne ocenjuje sposobnosti.

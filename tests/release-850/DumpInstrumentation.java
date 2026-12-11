@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(musicTest){result.putString("musicTest",testMusic());finish(-1,result);return;}
             if(drawingTest){result.putString("drawingTest",testDrawing());finish(-1,result);return;}
             if(gamesTest){result.putString("gamesTest",testGames());finish(-1,result);return;}
             if(callSpeechTest){result.putString("callSpeechTest",testCallSpeech());finish(-1,result);return;}
@@ -307,6 +308,68 @@ public class DumpInstrumentation extends Instrumentation {
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".pdf"))){file.write(pdf);}
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".csv"))){file.write(csv);}
         }
+    }
+    private Object musicOnMain(final Object target,final String name,final Object... args)throws Exception {
+        final Object[] answer=new Object[1];final Exception[] error=new Exception[1];
+        runOnMainSync(new Runnable(){public void run(){try{
+            for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==args.length){method.setAccessible(true);answer[0]=method.invoke(target,args);return;}
+            throw new NoSuchMethodException(name);
+        }catch(Exception e){error[0]=e;}}});
+        if(error[0]!=null)throw error[0];return answer[0];
+    }
+    private String testMusic()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Synthetic sandbox required");
+        final ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object library=loader.loadClass("com.rehab2.music.LocalMusicStore").getConstructor(android.content.Context.class).newInstance(getContext());
+        final File wav=(File)invoke(library,"createUniqueLibraryFile","CI-synthetic.wav");
+        int frames=16000*30;java.nio.ByteBuffer bytes=java.nio.ByteBuffer.allocate(44+frames*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        bytes.put("RIFF".getBytes("US-ASCII")).putInt(36+frames*2).put("WAVEfmt ".getBytes("US-ASCII")).putInt(16).putShort((short)1).putShort((short)1).putInt(16000).putInt(32000).putShort((short)2).putShort((short)16).put("data".getBytes("US-ASCII")).putInt(frames*2);
+        for(int i=0;i<frames;i++)bytes.putShort((short)(1500*Math.sin(i*2*Math.PI*440/16000)));
+        try(FileOutputStream file=new FileOutputStream(wav)){file.write(bytes.array());}
+        Object track=invoke(library,"createTrack","CI synthetic",wav.getName(),wav.getPath(),"CI synthetic",wav.length(),"audio/wav");
+        invoke(library,"addImportedTrack",track);check(wav.equals(invoke(library,"resolveTrack",track)),"Library path not preserved");
+        File foreign=new File(getContext().getFilesDir(),"private.bin");try(FileOutputStream file=new FileOutputStream(foreign)){file.write(new byte[]{1,2,3});}
+        Object invalid=invoke(library,"createTrack","Private",foreign.getName(),foreign.getPath(),"Private",3L,"audio/wav");
+        boolean rejected=false;try{invoke(library,"resolveTrack",invalid);}catch(Exception e){rejected=true;}check(rejected,"Non-library private file accepted");
+        File index=new File(wav.getParentFile().getParentFile(),"index.json");byte[] original=java.nio.file.Files.readAllBytes(index.toPath());
+        try{
+            try(FileOutputStream file=new FileOutputStream(index)){file.write("{broken".getBytes("UTF-8"));}
+            rejected=false;try{invoke(library,"addImportedTrack",track);}catch(Exception e){rejected=true;}
+            check(rejected&&new String(java.nio.file.Files.readAllBytes(index.toPath()),"UTF-8").equals("{broken"),"Corrupt library overwritten");
+        }finally{try(FileOutputStream file=new FileOutputStream(index)){file.write(original);}}
+        final Object[] control=new Object[1];final Exception[] creation=new Exception[1];
+        final Object unit=loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        final java.lang.reflect.InvocationHandler callback=new java.lang.reflect.InvocationHandler(){public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] args){return unit;}};
+        final Class<?> one=loader.loadClass("kotlin.jvm.functions.Function1"),two=loader.loadClass("kotlin.jvm.functions.Function2");
+        final Object oneCallback=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{one},callback),twoCallback=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{two},callback);
+        runOnMainSync(new Runnable(){public void run(){try{control[0]=loader.loadClass("com.rehab2.radio.RadioPlayerController").getConstructor(android.content.Context.class,one,one,two).newInstance(getContext(),oneCallback,oneCallback,twoCallback);}catch(Exception e){creation[0]=e;}}});
+        if(creation[0]!=null)throw creation[0];
+        try {
+            java.lang.reflect.Field field=control[0].getClass().getDeclaredField("player");field.setAccessible(true);Object nativePlayer=field.get(control[0]);
+            musicOnMain(control[0],"playLocal",wav);
+            long deadline=android.os.SystemClock.elapsedRealtime()+12000;
+            while(!(Boolean)musicOnMain(control[0],"isPlaying")){check(android.os.SystemClock.elapsedRealtime()<deadline,"Native local playback never started");Thread.sleep(100);}
+            for(int i=0;i<3;i++){
+                Thread.sleep(250);musicOnMain(control[0],"pause");long position=((Number)musicOnMain(nativePlayer,"getCurrentPosition")).longValue();Thread.sleep(250);
+                check(!(Boolean)musicOnMain(control[0],"isPlaying"),"Pause ignored");
+                check(Math.abs(((Number)musicOnMain(nativePlayer,"getCurrentPosition")).longValue()-position)<100,"Position advanced while paused");
+                musicOnMain(control[0],"resume");Thread.sleep(350);check((Boolean)musicOnMain(control[0],"isPlaying"),"Resume failed");
+                check(((Number)musicOnMain(nativePlayer,"getCurrentPosition")).longValue()>position,"Resume restarted/wedged track");
+            }
+            float initial=((Number)musicOnMain(nativePlayer,"getVolume")).floatValue();musicOnMain(control[0],"applyDucking",40);
+            check(Math.abs(((Number)musicOnMain(nativePlayer,"getVolume")).floatValue()-initial*.6)<.001,"Existing duck path changed");
+            musicOnMain(control[0],"restoreDucking");check(((Number)musicOnMain(nativePlayer,"getVolume")).floatValue()==initial,"Ducking volume not restored");
+            musicOnMain(control[0],"stop");check(!(Boolean)musicOnMain(control[0],"isPlaying"),"Stop ignored");
+        }finally{musicOnMain(control[0],"release");}
+        Object db=loader.loadClass("com.rehab2.data.RehabDatabase").getConstructor(android.content.Context.class).newInstance(getContext());
+        String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk");
+        Object preferences=loader.loadClass("com.rehab2.music.MusicPreferences").getField("INSTANCE").get(null);
+        org.json.JSONObject favorite=(org.json.JSONObject)invoke(preferences,"snapshot",owner,java.util.Collections.singleton((String)invoke(track,"getId")));
+        invoke(db,"put",owner,"state","music_preferences",0L,favorite);invoke(db,"close");
+        db=loader.loadClass("com.rehab2.data.RehabDatabase").getConstructor(android.content.Context.class).newInstance(getContext());
+        java.util.List<?> rows=(java.util.List<?>)invoke(db,"list",owner,"state");check(rows.size()==1&&invoke(rows.get(0),"getValue").toString().equals(favorite.toString()),"Favourite did not survive reopen");
+        check(((java.util.List<?>)invoke(db,"list",other,"state")).isEmpty(),"Favourite crossed patient");invoke(db,"close");
+        return "PASS: signed native Media3 local PCM playback, three pause/resume cycles preserve position, existing duck/restore volume, stop/release; private-path rejection, corrupt index not overwritten, encrypted patient favourites survive reopen and remain isolated. Synthetic audio only; perceived quality and physical focus remain unverified.";
     }
     private String testDrawing()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Synthetic sandbox required");

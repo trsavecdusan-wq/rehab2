@@ -10,16 +10,17 @@ import java.util.UUID
 class LocalMusicStore(private val context: Context) {
     fun getAllTracks(): List<LocalMusicTrack> {
         val file = getIndexFile()
-        if (!file.exists()) {
+        if (!file.exists() && !File(file.path+".bak").exists()) {
             return emptyList()
         }
 
-        return try {
-            val root = JSONObject(file.readText(Charsets.UTF_8))
-            val tracksArray = root.optJSONArray("tracks") ?: JSONArray()
+        return run {
+            val root = JSONObject(android.util.AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use{it.readText()})
+            val tracksArray = root.getJSONArray("tracks")
             buildList {
                 for (index in 0 until tracksArray.length()) {
-                    val item = tracksArray.optJSONObject(index) ?: continue
+                    val item = tracksArray.getJSONObject(index)
+                    require(item.getString("id").isNotBlank()&&item.getString("localPath").isNotBlank())
                     add(
                         LocalMusicTrack(
                             id = item.optString("id"),
@@ -34,8 +35,6 @@ class LocalMusicStore(private val context: Context) {
                     )
                 }
             }
-        } catch (_: Exception) {
-            emptyList()
         }
     }
 
@@ -49,6 +48,15 @@ class LocalMusicStore(private val context: Context) {
         val tracks = getAllTracks().toMutableList()
         tracks += track
         writeTracks(tracks)
+    }
+
+    /** Index entries cannot point to arbitrary private files or remote URLs. Originals are read only. */
+    fun resolveTrack(track:LocalMusicTrack):File {
+        require(UUID.fromString(track.id).toString()==track.id)
+        val file=File(track.localPath).canonicalFile
+        val roots=(listOf(context.filesDir)+context.getExternalFilesDirs(null).filterNotNull()).map{File(it,"music/library").canonicalFile}
+        require(roots.any{file.parentFile==it}&&file.name==track.localFileName&&file.isFile&&file.canRead())
+        return file
     }
 
     fun createUniqueLibraryFile(displayName: String): File {
@@ -110,7 +118,10 @@ class LocalMusicStore(private val context: Context) {
 
         val file = getIndexFile()
         file.parentFile?.mkdirs()
-        file.writeText(root.toString(2), Charsets.UTF_8)
+        val atomic=android.util.AtomicFile(file)
+        val output=atomic.startWrite()
+        try {output.write(root.toString(2).toByteArray(Charsets.UTF_8));atomic.finishWrite(output)}
+        catch(error:Exception){atomic.failWrite(output);throw error}
     }
 
     private fun getMusicBaseDir(): File {

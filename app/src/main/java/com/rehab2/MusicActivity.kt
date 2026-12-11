@@ -1,0 +1,200 @@
+package com.rehab2
+
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.os.*
+import android.view.View
+import android.widget.*
+import com.rehab2.aac.AacPatientImages
+import com.rehab2.calls.CallLobby
+import com.rehab2.calls.CallNetwork
+import com.rehab2.data.RehabDatabase
+import com.rehab2.music.*
+import com.rehab2.patient.PatientUsage
+import com.rehab2.patient.UsageStore
+import com.rehab2.radio.RadioPlayerController
+import com.rehab2.settings.L10n
+import java.util.UUID
+
+/** Local, voluntary listening. No speech generation, microphone, playlist autoplay or new audio gain. */
+class MusicActivity:com.rehab2.settings.LocalizedActivity() {
+    private lateinit var owner:String
+    private lateinit var db:RehabDatabase
+    private lateinit var store:LocalMusicStore
+    private var player:RadioPlayerController?=null
+    private var lobby:CallLobby?=null
+    private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val handler=Handler(Looper.getMainLooper())
+    private var foreground=false
+    private var closed=false
+    private var revision=0L
+    private var tracks=emptyList<LocalMusicTrack>()
+    private var favorites=emptySet<String>()
+    private var selected:LocalMusicTrack?=null
+    private var favoritePending=false
+    private var playing=false
+    private var ended=false
+    private var failed=false
+    private var desiredPlay=false
+    private var generation=0L
+    private var favoritesOnly=false
+    private var shown=20
+    private var rhythmEnabled=false
+    private val rhythm=MusicPreferences.Rhythm()
+    private lateinit var root:LinearLayout
+    private lateinit var status:TextView
+    private var playButton:Button?=null
+    private var rhythmButton:Button?=null
+    private var cover:Cover?=null
+    private var picture:Bitmap?=null
+    private var permission=UsageStore.Permission(false,0)
+    private var usage:PatientUsage.Collector?=null
+    private var usageFailed=false
+    private var usageNotice:TextView?=null
+    private val usageRun=UUID.randomUUID().toString()
+    private val heartbeat=object:Runnable {override fun run(){
+        if(playing&&current()&&foreground){saveUsage(true);handler.postDelayed(this,30000)}else saveUsage(false)
+    }}
+    private fun t(key:String,vararg args:Pair<String,String>)=L10n.text("music.$key",L10n.ui(this),*args)
+    private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
+    private fun current()=::owner.isInitialized&&!closed&&AacPatientImages.store(this).currentPatientId()==owner
+    private fun actionable()=current()&&foreground&&CallNetwork.active==null
+    private fun clock()=PatientUsage.Clock(System.currentTimeMillis(),SystemClock.elapsedRealtime(),usageRun)
+    private fun beginUsage(){if(!permission.enabled||usageFailed||!actionable())return
+        if(usage==null)usage=PatientUsage.Collector(owner,"music",UUID.randomUUID().toString(),permission.revision)
+        if(usage?.begin(clock())==true){handler.removeCallbacks(heartbeat);handler.postDelayed(heartbeat,30000)}
+    }
+    private fun saveUsage(keep:Boolean){if(!keep)handler.removeCallbacks(heartbeat)
+        val collector=usage?:return
+        val segment=if(keep)collector.checkpoint(clock())else collector.pause(clock())
+        if(segment!=null)worker.execute{
+            val ok=runCatching{AacPatientImages.store(this).currentPatientId()==owner&&UsageStore(db).append(owner,"music",collector.session,segment)}.getOrDefault(false)
+            if(!ok)runOnUiThread{if(current()){usageFailed=true;usage=null;handler.removeCallbacks(heartbeat);usageNotice?.text=L10n.uiText(this,"usage.unavailable")}}
+        }
+    }
+    override fun onCreate(saved:Bundle?){super.onCreate(saved)
+        if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
+        owner=AacPatientImages.store(this).currentPatientId();db=RehabDatabase(this);store=LocalMusicStore(this)
+        page();status.text=t("loading")
+        worker.execute{val result=runCatching{
+            val record=db.list(owner,"state").firstOrNull{it.id=="music_preferences"}
+            val list=store.getAllTracks()
+            require(list.size<=5000&&list.map{it.id}.distinct().size==list.size)
+            list.forEach{require(UUID.fromString(it.id).toString()==it.id)}
+            Triple(list,record,UsageStore(db).permission(owner))
+        };runOnUiThread{if(current())result.fold({(list,record,allowed)->
+            runCatching{favorites=MusicPreferences.favorites(owner,record?.value)}.onFailure{status.text=t("storageError");return@fold}
+            revision=record?.revision?:0;tracks=list;permission=allowed;library()
+        },{status.text=t("storageError")})}}
+    }
+    private fun page(){playButton=null;rhythmButton=null;cover=null
+        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))}
+        shell.addView(Button(this).apply{text=t("exit");textSize=21f;isAllCaps=false;minHeight=dp(60);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
+        root.addView(TextView(this).apply{text=t("title");textSize=26f})
+        status=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
+        usageNotice=if(permission.enabled)TextView(this).apply{text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
+    }
+    private fun button(label:String,action:()->Unit)=Button(this).apply{
+        text=label;textSize=21f;isAllCaps=false;minHeight=dp(64);setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
+    }
+    private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
+        if(tracks.isEmpty())return
+        button(t(if(favoritesOnly)"all" else "favorites")){favoritesOnly=!favoritesOnly;shown=20;library()}
+        val list=tracks.filter{!favoritesOnly||it.id in favorites}.sortedByDescending{it.id in favorites}
+        if(list.isEmpty())status.text=t("noFavorites")
+        list.take(shown).forEach{track->button((if(track.id in favorites)"★ " else "♫ ")+track.displayName){select(track)}}
+        if(list.size>shown)button(t("more")){shown+=20;library()}
+    }
+    private fun releasePlayer(){generation++;desiredPlay=false;playing=false;saveUsage(false);player?.release();player=null;ended=false}
+    private fun select(track:LocalMusicTrack){
+        releasePlayer();selected=track;failed=false;rhythm.reset();usage=null;picture=null;playable=null;prepared=false;detail()
+        val token=generation
+        worker.execute{val result=runCatching{store.resolveTrack(track)}
+            runOnUiThread{if(current()&&token==generation)result.fold({file->
+                val control=RadioPlayerController(this,{state->if(current()&&token==generation){
+                    when(state){RadioPlayerController.Status.LOADING->status.text=t("loading");RadioPlayerController.Status.PLAYING->Unit;RadioPlayerController.Status.ERROR->{failed=true;pause();status.text=t("playError")}}
+                }},onPlaybackChanged={isPlaying,isEnded->if(current()&&token==generation){
+                    playing=isPlaying;ended=isEnded
+                    if(isEnded)desiredPlay=false
+                    if(isPlaying)beginUsage()else saveUsage(false)
+                    updatePlayback()
+                }})
+                player=control
+                // Selection is not playback: prepare only after an explicit Play press.
+                buttonReady(file,token)
+            },{failed=true;status.text=t("missing");playButton?.isEnabled=false})}
+            val bitmap=result.getOrNull()?.let{file->runCatching{
+                val reader=MediaMetadataRetriever()
+                try {reader.setDataSource(file.path);val bytes=reader.embeddedPicture?:return@runCatching null
+                    if(bytes.size>2*1024*1024)return@runCatching null
+                    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+                    if(bounds.outWidth<=0||bounds.outHeight<=0||bounds.outWidth>20000||bounds.outHeight>20000)return@runCatching null
+                    var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>512)sample*=2
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})
+                }finally{reader.release()}
+            }.getOrNull()}
+            runOnUiThread{if(current()&&token==generation){picture=bitmap;cover?.invalidate()}else bitmap?.recycle()}
+        }
+    }
+    private var playable:java.io.File?=null
+    private var prepared=false
+    private fun buttonReady(file:java.io.File,token:Long){if(token!=generation)return;playable=file;prepared=false;playButton?.isEnabled=true;updatePlayback()}
+    private fun detail(){page();val track=selected?:return
+        root.addView(TextView(this).apply{text=track.displayName;textSize=23f})
+        cover=Cover();root.addView(cover,LinearLayout.LayoutParams(-1,dp(180)))
+        playButton=button(t("play")){
+            if(desiredPlay){pause()}else if(!failed){
+                val file=playable?:return@button;desiredPlay=true
+                runCatching{if(!prepared){prepared=true;player?.playLocal(file)}else player?.resume()}.onFailure{failed=true;pause();status.text=t("playError")}
+            };updatePlayback()
+        }.apply{isEnabled=player!=null&&!failed}
+        button(t(if(track.id in favorites)"removeFavorite" else "addFavorite")){toggleFavorite(track)}
+        val toggle=CheckBox(this).apply{text=t("rhythm");textSize=21f;minHeight=dp(60);isChecked=rhythmEnabled
+            setOnCheckedChangeListener{_,value->rhythmEnabled=value;rhythmButton?.visibility=if(value)View.VISIBLE else View.GONE}}
+        root.addView(toggle)
+        rhythmButton=button(t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))){
+            if(playing&&rhythmEnabled&&rhythm.tap(SystemClock.elapsedRealtime()))rhythmButton?.text=t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))
+        }.apply{visibility=if(rhythmEnabled)View.VISIBLE else View.GONE}
+        root.addView(TextView(this).apply{text=t("rhythmHelp");textSize=16f})
+        button(t("chooseOther")){releasePlayer();selected=null;picture=null;library()}
+        updatePlayback()
+    }
+    private fun toggleFavorite(track:LocalMusicTrack){
+        if(favoritePending)return
+        val next=if(track.id in favorites)favorites-track.id else favorites+track.id
+        if(next.size>500){status.text=t("favoriteLimit");return}
+        val value=MusicPreferences.snapshot(owner,next);val expected=revision
+        // Disable the action while its optimistic, patient-owned transaction is pending.
+        favoritePending=true;val token=generation
+        worker.execute{val result=runCatching{check(current());db.put(owner,"state","music_preferences",expected,value)}
+            runOnUiThread{favoritePending=false;if(current())result.fold({revision=it;favorites=next;if(token==generation)detail()},{status.text=t("storageError")})}}
+    }
+    private fun updatePlayback(){if(!::status.isInitialized)return
+        playButton?.text=t(if(desiredPlay)"pause" else if(ended)"again" else "play")
+        if(!failed&&selected!=null)status.text=t(if(playing)"playing" else if(ended)"ended" else if(desiredPlay)"loading" else "paused")
+        rhythmButton?.isEnabled=playing
+    }
+    private fun pause(){desiredPlay=false;player?.pause();playing=false;saveUsage(false);updatePlayback()}
+    private fun exit(){pause();finish()}
+    override fun onBackPressed(){exit()}
+    override fun onResume(){super.onResume();foreground=true
+        if(::owner.isInitialized&&!current()){finish();return}
+        if(::db.isInitialized&&CallNetwork.enabled(this))lobby=CallLobby(this){pause()}
+    }
+    override fun onPause(){foreground=false;pause();lobby?.close();lobby=null;super.onPause()}
+    override fun onDestroy(){releasePlayer();closed=true;handler.removeCallbacksAndMessages(null)
+        if(::db.isInitialized)worker.execute{db.close()};worker.shutdown();super.onDestroy()}
+    private inner class Cover:View(this@MusicActivity){private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        init{contentDescription=t("cover")}
+        override fun onDraw(canvas:Canvas){super.onDraw(canvas)
+            val side=minOf(width,height)*.9f;val x=(width-side)/2;val y=(height-side)/2
+            paint.color=0xff31536b.toInt();canvas.drawRoundRect(x,y,x+side,y+side,dp(16).toFloat(),dp(16).toFloat(),paint)
+            val bitmap=picture
+            if(bitmap!=null){val scale=side/maxOf(bitmap.width,bitmap.height);val w=bitmap.width*scale;val h=bitmap.height*scale
+                canvas.drawBitmap(bitmap,null,RectF((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2),paint)
+            }else{paint.color=Color.WHITE;paint.textSize=side*.65f;paint.textAlign=Paint.Align.CENTER;canvas.drawText("♫",width/2f,height/2f-(paint.ascent()+paint.descent())/2,paint)}
+        }
+    }
+}

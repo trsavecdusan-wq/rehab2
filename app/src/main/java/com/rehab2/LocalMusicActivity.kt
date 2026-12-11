@@ -48,6 +48,8 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnImportLocalMusic).setOnClickListener {
+            val importButton=findViewById<Button>(R.id.btnImportLocalMusic)
+            if(!importButton.isEnabled)return@setOnClickListener
             val treeUri = selectedTreeUri
             if (treeUri == null) {
                 Toast.makeText(this, t("screen.system.00663c1c236c"), Toast.LENGTH_SHORT).show()
@@ -55,15 +57,19 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
             }
 
             resultsContainer.removeAllViews()
+            importButton.isEnabled=false
             Thread {
                 val importer = LocalMusicImporter(this)
-                val result = importer.importFromTree(treeUri) { message ->
+                val imported = runCatching { importer.importFromTree(treeUri) { message ->
                     mainHandler.post {
-                        statusText.text = message
+                        if(!isFinishing&&!isDestroyed)statusText.text = message
                     }
-                }
+                } }
 
                 mainHandler.post {
+                    if(isFinishing||isDestroyed)return@post
+                    importButton.isEnabled=true
+                    val result=imported.getOrElse{statusText.text=com.rehab2.settings.L10n.uiText(this,"music.storageError");return@post}
                     statusText.text = buildString {
                         append(t("screen.system.22837426a4c2"))
                         append(t("screen.system.6b14fd138bdb", "p0" to (result.importedTracks.size).toString()))
@@ -88,7 +94,9 @@ class LocalMusicActivity : com.rehab2.settings.LocalizedActivity() {
         val treeUri = data?.data ?: return
         val flags = data.flags and
             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        contentResolver.takePersistableUriPermission(treeUri, flags)
+        if(runCatching{contentResolver.takePersistableUriPermission(treeUri, flags)}.isFailure){
+            statusText.text=com.rehab2.settings.L10n.uiText(this,"music.storageError");return
+        }
         selectedTreeUri = treeUri
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .edit()
