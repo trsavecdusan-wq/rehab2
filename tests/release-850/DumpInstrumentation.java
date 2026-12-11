@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(callSpeechTest){result.putString("callSpeechTest",testCallSpeech());finish(-1,result);return;}
             if(localizationTest){result.putString("localizationTest",testLocalization());finish(-1,result);return;}
             if(learningTest){result.putString("learningTest",testLearning());finish(-1,result);return;}
             if(databaseTest){result.putString("databaseTest",testDatabase());finish(-1,result);return;}
@@ -60,6 +61,75 @@ public class DumpInstrumentation extends Instrumentation {
     private byte[] digest(File file)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         try(java.io.InputStream in=new java.io.FileInputStream(file)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)d.update(b,0,n);}return d.digest();
+    }
+    private byte[] syntheticWav(int frequency){
+        int rate=16000,count=3200;java.nio.ByteBuffer b=java.nio.ByteBuffer.allocate(44+count*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        try{b.put("RIFF".getBytes("US-ASCII")).putInt(36+count*2).put("WAVEfmt ".getBytes("US-ASCII")).putInt(16).putShort((short)1).putShort((short)1)
+            .putInt(rate).putInt(rate*2).putShort((short)2).putShort((short)16).put("data".getBytes("US-ASCII")).putInt(count*2);
+        }catch(Exception e){throw new RuntimeException(e);}
+        for(int i=0;i<count;i++)b.putShort((short)(Math.sin(i*2*Math.PI*frequency/rate)*3000));return b.array();
+    }
+    /** Real installed renderer and codecs, but only synthetic files in the inspector's private UID. */
+    private String testCallSpeech()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        final ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        final Object unit=loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        Class<?> f0=loader.loadClass("kotlin.jvm.functions.Function0");final Class<?> f2=loader.loadClass("kotlin.jvm.functions.Function2");
+        final java.util.concurrent.atomic.AtomicBoolean owner=new java.util.concurrent.atomic.AtomicBoolean(true);
+        Object current=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f0},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){return owner.get();}});
+        Object always=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f0},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){return true;}});
+        Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);invoke(l10n,"init",getContext());
+        Object voiceSettings=loader.loadClass("com.rehab2.aac.AacPatientVoiceSettings").getField("INSTANCE").get(null);invoke(voiceSettings,"bind",getContext());
+        String voice=(String)invoke(voiceSettings,"voice",getContext(),false);
+        Object config=invoke(loader.loadClass("com.rehab2.aac.AacSpeechApiConfig").getField("Companion").get(null),"read",getContext());
+        check(!(Boolean)invoke(config,"isOpenAiEnabled"),"Synthetic renderer test must not use a real API key");
+        double speed=(Double)invoke(config,"normalizedSpeed");
+        Object cache=loader.loadClass("com.rehab2.aac.AacSpeechCache").getConstructor(android.content.Context.class).newInstance(getContext());
+        Object prepare=loader.loadClass("com.rehab2.aac.SpeechPlaybackPreparation").getField("INSTANCE").get(null);
+        Object factory=loader.loadClass("com.rehab2.aac.DraftContent").getField("INSTANCE").get(null);
+        final Object item=invoke(factory,"toItem",new org.json.JSONObject().put("id","water").put("labelSl","VODA"));
+        for(String key:new String[]{"userEdited","locked","translationManualOverride"}){java.lang.reflect.Field f=item.getClass().getDeclaredField(key);f.setAccessible(true);f.set(item,false);}
+        java.lang.reflect.Field meaning=item.getClass().getDeclaredField("meaningId");meaning.setAccessible(true);meaning.set(item,"drink.water");
+        Object selections=loader.loadClass("com.rehab2.calls.CallSpeechSelection").getField("Companion").get(null);
+        final java.util.Map<String,String> words=new java.util.HashMap<>();final java.util.Map<String,File> audio=new java.util.HashMap<>();final java.util.Map<String,byte[]> fingerprints=new java.util.HashMap<>();
+        android.content.Context resources=getContext().createPackageContext("com.rehab2",0);
+        for(String lang:new String[]{"sl","uk"}){
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=resources.getAssets().open("localization/"+lang+".json")){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)bytes.write(b,0,n);}
+            String text=new org.json.JSONObject(bytes.toString("UTF-8")).getString("content.starter.water.speech");words.put(lang,text);
+            File source=(File)invoke(cache,"saveGeneratedSpeech",text,lang,voice,speed,syntheticWav(lang.equals("sl")?440:660),false);check(source!=null,"Synthetic cached audio rejected");
+            File ready=(File)invoke(prepare,"prepare",getContext(),source,always);audio.put(lang,ready);fingerprints.put(lang,digest(ready));
+        }
+        check(!java.util.Arrays.equals(fingerprints.get("sl"),fingerprints.get("uk")),"Test assets must differ, not only labels");
+        final Object renderer=loader.loadClass("com.rehab2.calls.CallSpeechRenderer").getConstructor(android.content.Context.class,File.class,f0)
+            .newInstance(getContext(),new File(getContext().getCacheDir(),"synthetic-call-speech"),current);
+        final java.util.List<Object[]> received=java.util.Collections.synchronizedList(new java.util.ArrayList<Object[]>());
+        final Throwable[] error=new Throwable[1];
+        try {
+            for(String source:new String[]{"sl","uk"})for(String heard:new String[]{"sl","uk"}){
+                final Object selection=invoke(selections,"create",words.get(source),source,item);
+                received.clear();final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+                final Object callback=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f2},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);latch.countDown();return unit;}});
+                final String target=heard;final File original=audio.get(source);
+                runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selection,false,target,original,callback);}catch(Throwable e){error[0]=e;latch.countDown();}}});
+                check(latch.await(10,java.util.concurrent.TimeUnit.SECONDS),"Cached translated speech timed out");if(error[0]!=null)throw new RuntimeException(error[0]);
+                Thread.sleep(100);check(received.size()==1,"Duplicate render delivery");Object[] value=received.get(0);
+                check(invoke(value[1],"getLanguage").equals(heard)&&invoke(value[1],"getText").equals(words.get(heard)),"Actual remote speech has wrong language/text");
+                check(!(Boolean)invoke(value[1],"getOriginalFallback"),"Known cached language fell back");
+                check(java.util.Arrays.equals(digest((File)value[0]),fingerprints.get(heard)),"Flag changed but actual audio did not");
+                check(java.util.Arrays.equals(digest(original),fingerprints.get(source)),"Source speech modified");
+            }
+            final Object personal=invoke(selections,"create","Ім’я лишається оригінальним.","uk",null);
+            received.clear();final Object capture=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f2},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);return unit;}});
+            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",personal,false,"sl",audio.get("uk"),capture);}catch(Throwable e){error[0]=e;}}});
+            check(error[0]==null&&received.size()==1,"Missing personal translation did not retain original");
+            check(invoke(received.get(0)[1],"getLanguage").equals("uk")&&(Boolean)invoke(received.get(0)[1],"getOriginalFallback"),"Personal original mislabeled");
+            final Object selected=invoke(selections,"create",words.get("sl"),"sl",item);received.clear();
+            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"uk",audio.get("sl"),capture);invoke(renderer,"cancel");}catch(Throwable e){error[0]=e;}}});
+            Thread.sleep(700);check(error[0]==null&&received.isEmpty(),"Cancelled translated file still delivered");
+            owner.set(false);runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"sl",audio.get("sl"),capture);}catch(Throwable e){error[0]=e;}}});
+            check(error[0]==null&&received.isEmpty(),"Old patient/profile delivered speech");
+        }finally{runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"close");}catch(Exception ignored){}}});}
+        return "PASS: actual Android renderer, SL/SL SL/UK UK/SL UK/UK with distinct cached synthetic waveforms; selected file hashes, original fallback, one delivery, cancellation and profile guard. No real voice, credentials, microphone or patient data used; pronunciation and physical sound remain unverified.";
     }
     /** Executes the real installed APK implementation with Android codecs; synthetic files only. */
     private String testImages()throws Exception{

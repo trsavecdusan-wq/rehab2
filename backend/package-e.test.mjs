@@ -39,12 +39,11 @@ test('portrait survives connected signaling until a real frame, and ignores stal
  run("setPortrait('https://novarehab.invalid/asset/local')");assert.equal(nodes.portraitImage.hidden,false);
  run('awaitRemoteFrame(pc);stopped=true');callbacks.shift()();assert.equal(nodes.portrait.hidden,false);
 });
-test('rapid call language changes reject delayed replies and preserve PeerConnection/camera',async()=>{
+test('rapid local call language changes preserve PeerConnection and do not send a shared server update',async()=>{
  const {run,native,nodes}=page();run("let originalPeer=pc;let replies=[];api=async()=>new Promise(resolve=>replies.push(resolve));");
  const first=run('chooseLanguage()'),second=run('chooseLanguage()');
- assert.equal(run('cfg.language'),'sl');run("replies[1]({language:'sl',languageRevision:2})");await second;
- run("replies[0]({language:'uk',languageRevision:1})");await first;
- assert.equal(run('cfg.language'),'sl');assert.equal(run('languageRevision'),2);assert.equal(run('pc===originalPeer'),true);
+ await second;await first;
+ assert.equal(run('cfg.language'),'sl');assert.equal(run('replies.length'),0);assert.equal(run('pc===originalPeer'),true);
  assert.deepEqual(native,['uk','sl']);assert.equal(nodes.language.textContent,'🇸🇮 SL');
- assert.equal(run('speechGeneration'),2);
+ assert.equal(run('speechGeneration'),0); // Other participant's current playback is not cancelled.
 });

@@ -927,6 +927,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 if(media==null)ready(true) else media.beforeSpeech(ready)
             }
             override fun handlesCommunicationAudio() = callMedia != null
+            override fun onSpeechRequested(text:String, language:String, item:AacItem?, guide:Boolean) {
+                callMedia?.symbol(text,item?.let{com.rehab2.aac.AacPatientImages.resolve(this@MainActivity,it)},language,item,guide)
+            }
             override fun onAudioStopped() { callMedia?.finishSpeech(); callMedia?.cancelSpeech() }
             override fun onAudioFileReady(file:java.io.File) { callMedia?.audio(file) }
             override fun onSpeechStarted() {
@@ -2494,13 +2497,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         languageCode: String,
         delayMs: Long = 0L
     ) {
-        if(callMedia!=null){val item=mainAacItemsById[itemId];callMedia?.symbol(text,item?.let{com.rehab2.aac.AacPatientImages.resolve(this,it)})}
         mainAacSpeakCallNumberForTap += 1
         recordLastAudioEvent(
             "AAC speakCall #$mainAacSpeakCallNumberForTap tapId=$mainAacTapId source=$source itemId=$itemId delayMs=$delayMs resolvedSpeechText='${text.take(80)}' language=$languageCode"
         )
         // A selected utterance starts immediately; do not retain anonymous delayed requests.
-        aacAudioPlayer.speakPatientText(text, languageCode)
+        aacAudioPlayer.speakPatientText(text, languageCode, mainAacItemsById[itemId])
     }
 
     private fun recordMainAacSpeechDiagnostics(

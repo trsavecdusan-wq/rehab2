@@ -141,3 +141,15 @@ test('a late successful play promise after cancellation cannot log a new active 
  const work=f.run("displayAsset('synthetic',pcm,'audio',1)");f.run('stopRemoteSpeech();finishPlay()');await work;
  assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,0);
 });
+
+test('duplicate received audio for one patient selection is never spoken twice',async()=>{
+ const f=audioFixture();f.c.pcm=pcmFixture([1,2]);await f.run("displayAsset('synthetic',pcm,'audio',1)");
+ await f.run("displayAsset('synthetic',pcm,'audio',1)");assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,1);
+ f.run('remoteSound.onended()');await f.run("displayAsset('synthetic',pcm,'audio',1)");assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,1);
+ await f.run("displayAsset('synthetic',pcm,'audio',2)");assert.equal(f.events.filter(([e])=>e==='REMOTE_AAC_STARTED').length,2);
+});
+
+test('old data channel cannot submit a late language preference to the current call',()=>{
+ const {run}=fixture();run("cfg.role='patient';let changes=0;NativeCall.peerLanguage=()=>changes++;let first={send(){}},second={send(){}};bind(first);bind(second);first.onmessage({data:JSON.stringify({call:'call',type:'heardLanguage',version:2,language:'uk',heardEpoch:99})})");
+ assert.equal(run('changes'),0);assert.equal(run('peerHeardEpoch'),0);
+});

@@ -1,5 +1,11 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Govor ikon med klicem — testna 906
+
+Zastava v oknu klica izbira jezik, ki ga poslušate na tej napravi. Ne spremeni jezika druge naprave ali jezika menijev. Primer: tablica ukrajinsko, telefon slovensko. Izbira velja samo do konca klica; naslednji klic uporabi nastavitev kontakta. Za to potrebujeta obe napravi novo testno različico.
+
+Osebna izjava brez potrjenega prevoda ostane v izvirniku. Obvestilo pove, kadar prevod ni na voljo. Nov prevod se ne ugiba in sprememba zastave sama ne izgovori stare izjave. Prva priprava znanega prevoda lahko potrebuje internet; že shranjeni posnetki uporabljajo predpomnilnik. Ob neuspešni pripravi se ohrani izvirni posnetek. Ta razvojni sklop še potrebuje praktično poslušanje na obeh napravah.
+
 ## Telefonska začetna stran 902
 
 Pri obstoječi povezavi so na začetku fotografija in ime pacienta, velik gumb za klic ter zgodovina klicev. Zastava spremeni jezik menijev tega telefona. Zobnik odpre diagnostiko, nastavitve prepisa, prikaza ikon in posodobitev; Nazaj vrne na začetek. Če strežnik ni dosegljiv, počakajte na povezavo in uporabite Osveži. Dovoljena obvestila sama ne pomenijo, da je pacient dosegljiv. Ta testna stran še podpira eno povezavo s pacientom.

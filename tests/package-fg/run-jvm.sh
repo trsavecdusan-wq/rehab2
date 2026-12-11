@@ -18,3 +18,7 @@ done
 java -cp "build/package-fg-jvm:$cp" SuggestionLanguageTest app/src/main/assets/localization
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/PhoneStartPolicyTest.java
 java -cp "build/package-fg-jvm:$cp" PhoneStartPolicyTest
+
+javac -encoding UTF-8 -cp "build/package-fg-jvm:$cp" -d build/package-fg-jvm tests/package-fg/CallSpeechSelectionTest.java tests/package-fg/CallSpeechDeliveryTest.java
+java -cp "build/package-fg-jvm:$cp" CallSpeechSelectionTest app/src/main/assets/localization
+java -cp "build/package-fg-jvm:$cp" CallSpeechDeliveryTest

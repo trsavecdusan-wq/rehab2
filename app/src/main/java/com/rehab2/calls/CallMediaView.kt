@@ -19,6 +19,13 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val imageWorker=Executors.newSingleThreadExecutor()
     private val imageGeneration=java.util.concurrent.atomic.AtomicLong()
     private val transportFolder=File(activity.cacheDir,"call-transport/"+java.util.UUID.randomUUID())
+    private val speechRenderer=CallSpeechRenderer(activity,transportFolder){!closed&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient}
+    private var selection:CallSpeechSelection?=null
+    private var selectionGuide=false
+    private var selectionShowsSymbols=true
+    private var heardLanguage=call.language
+    private var heardEpoch=0L
+    private var localLanguageChange=false
     private val transcriptionBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val reviewBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val consentBusy=java.util.concurrent.atomic.AtomicBoolean(false)
@@ -68,7 +75,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
-                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
                 imageWorker.execute {
                     fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
                         activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
@@ -101,7 +108,16 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     inner class Bridge {
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {
             if(!closed&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
-                imageGeneration.incrementAndGet();speechGate.cancel();CallNetwork.active=CallNetwork.active?.copy(language=value);languageChanged()
+                CallNetwork.active=CallNetwork.active?.copy(language=value)
+                // Changing this device's voice may stop its old local utterance, not the peer's.
+                localLanguageChange=true
+                try{languageChanged()}finally{localLanguageChange=false}
+            }
+        }}
+        @JavascriptInterface fun peerLanguage(value:String,version:Long){activity.runOnUiThread {
+            if(!closed&&call.role=="patient"&&version>heardEpoch&&version<=Int.MAX_VALUE&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
+                heardLanguage=value;heardEpoch=version;cancelSpeech()
+                CallDiagnostics.event(activity,"AAC_HEARD_LANGUAGE_CHANGED",JSONObject().put("generation",version))
             }
         }}
         @JavascriptInterface fun speechGateReady(token:Long,allowed:Boolean){activity.runOnUiThread {
@@ -157,37 +173,46 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }},2000)
     }
     fun finishSpeech(){speechGate.cancel()}
-    fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
+    fun cancelSpeech(){if(localLanguageChange)return;selection=null;imageGeneration.incrementAndGet();speechRenderer.cancel();js("window.cancelSpeech&&cancelSpeech()")}
     fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
-    private fun offerFile(kind:String,file:File){
+    private fun offerFile(kind:String,file:File,version:Long=heardEpoch){
         val key=java.util.UUID.randomUUID().toString()
         synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}
-        js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+")")
+        js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+",$version)")
     }
     fun audio(file:File){
         if(closed || call.role!="patient" || file.length()>8*1024*1024)return
-        CallDiagnostics.event(activity,"AAC_AUDIO_OFFER",JSONObject().put("bytesSent",file.length()))
-        offerFile("audio",file)
+        val chosen=selection?:return
+        val version=heardEpoch
+        speechRenderer.render(chosen,selectionGuide,if(version>0)heardLanguage else chosen.sourceLanguage,file){prepared,actual->
+            if(closed||chosen!==selection||version!=heardEpoch)return@render
+            js("sendSpeechMeaning("+JSONObject().put("semantic",chosen.semantic).put("catalogRevision",chosen.catalogRevision).put("sourceLanguage",chosen.sourceLanguage).put("language",actual.language).put("text",actual.text).put("originalFallback",actual.originalFallback).put("heardEpoch",version).put("showSymbols",selectionShowsSymbols).toString()+")")
+            CallDiagnostics.event(activity,"AAC_AUDIO_OFFER",JSONObject().put("bytesSent",prepared.length()))
+            offerFile("audio",prepared,version)
+        }
     }
-    fun symbol(label:String,file:File?){
+    fun symbol(label:String,file:File?,language:String,item:com.rehab2.aac.AacItem?,guide:Boolean){
         if(closed || call.role!="patient")return
+        selection=runCatching{CallSpeechSelection.create(label,language,item)}.getOrNull()
+        selectionGuide=guide
         CallReview.selection(activity,call,label,file)
         js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
-        if(runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols==false}.getOrDefault(true))return
-        js("sendLabel("+JSONObject.quote(label)+")")
+        selectionShowsSymbols=runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols!=false}.getOrDefault(false)
+        if(!selectionShowsSymbols)return
         val generation=imageGeneration.incrementAndGet()
+        val version=heardEpoch
         if(file==null){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
         imageWorker.execute {
             if(closed || generation!=imageGeneration.get())return@execute
             val result=runCatching { CallImageTransport.prepare(file,File(transportFolder,"$generation.img")) }
             activity.runOnUiThread {
                 if(closed || generation!=imageGeneration.get() || CallContactStore.patient(activity)!=call.patient){result.getOrNull()?.delete();return@runOnUiThread}
-                result.onSuccess { CallDiagnostics.event(activity,"AAC_IMAGE_READY",JSONObject().put("bytesSent",it.length()));offerFile("image",it) }
+                result.onSuccess { CallDiagnostics.event(activity,"AAC_IMAGE_READY",JSONObject().put("bytesSent",it.length()));offerFile("image",it,version) }
                     .onFailure { CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE") }
             }
         }
     }
-    fun close(){if(closed)return;speechGate.cancel();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
+    fun close(){if(closed)return;speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
         try { view.removeJavascriptInterface("NativeCall");view.destroy() }
         finally { com.rehab2.camera.CameraOwnership.cancel(cameraLease);cameraLease=null;CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
     }

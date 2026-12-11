@@ -28,7 +28,7 @@ try{
         await page.evaluate(({n,value})=>reply(n,value,false),{n,value});
       }catch{await page.evaluate(n=>reply(n,null,true),n);}
     });
-    await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
+    await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},peerLanguage:(language,epoch)=>{window.remoteHeard={language,epoch};},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
     await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',uiLanguage:role==='patient'?'sl':'uk',language:role==='patient'?'sl':'uk',leftControls:true,microphone:true,camera:true,transcription});
     if(role==='patient'){
@@ -45,10 +45,22 @@ try{
   for(const page of pages)await page.waitForFunction(()=>document.getElementById('portrait').hidden,null,{timeout:10000});
   evidence.portraitWaitsForDecodedFrame=true;
   for(const page of pages)await page.evaluate(()=>{window.originalPeer=pc;window.originalVideo=stream.getVideoTracks()[0];});
+  for(const page of pages)await page.waitForFunction(()=>speechProtocol===2,null,{timeout:10000});
   await pages[0].evaluate(()=>chooseLanguage('sl'));
-  await pages[1].waitForFunction(()=>cfg.language==='sl',null,{timeout:10000});
+  if(await pages[1].evaluate(()=>cfg.language)!=='uk')throw Error('Patient language changed peer listening language');
   await pages[1].evaluate(async()=>{await chooseLanguage('uk');await chooseLanguage('sl');await chooseLanguage('uk');});
-  await pages[0].waitForFunction(()=>cfg.language==='uk',null,{timeout:10000});
+  await pages[0].waitForFunction(()=>window.remoteHeard?.language==='uk',null,{timeout:10000});
+  if(await pages[0].evaluate(()=>cfg.language)!=='sl')throw Error('Peer language changed patient listening language');
+  evidence.languagePairs=[];
+  for(const source of ['sl','uk'])for(const heard of ['sl','uk']){
+    await pages[0].evaluate(l=>chooseLanguage(l),source);await pages[1].evaluate(l=>chooseLanguage(l),heard);
+    await pages[0].waitForFunction(l=>window.remoteHeard?.language===l,heard);
+    await pages[0].evaluate(({source,heard})=>{cancelSpeech();sendSpeechMeaning({semantic:'content.starter.water.speech',catalogRevision:'a'.repeat(64),sourceLanguage:source,language:heard,text:heard==='sl'?'Želim vodo.':'Я хочу води.',originalFallback:false,heardEpoch:peerHeardEpoch});},{source,heard});
+    await pages[1].waitForFunction(l=>document.getElementById('label').textContent===(l==='sl'?'Želim vodo.':'Я хочу води.'),heard);
+    const snapshot=await pages[0].evaluate(()=>({local:cfg.language,ui:cfg.uiLanguage,recognition:cfg.recognitionLanguage}));
+    if(snapshot.local!==source||snapshot.ui!=='sl'||snapshot.recognition!=='sl')throw Error('Speech choice altered another language role');
+    evidence.languagePairs.push(source+'/'+heard);
+  }
   for(const page of pages)if(!await page.evaluate(()=>pc===window.originalPeer&&stream.getVideoTracks()[0]===window.originalVideo&&pc.connectionState==='connected'))throw Error('Language switch replaced camera or connection');
   evidence.uiStates=[];
   for(const [i,page] of pages.entries()){const expected=i===0?'POVEZANO':'З’ЄДНАНО';const state=await page.evaluate(()=>({language:cfg.uiLanguage,text:document.getElementById('status').textContent,key:lastStatus.key}));evidence.uiStates.push(state);if(state.text!==expected)throw Error('UI language changed with speech language');}evidence.independentUiLanguage=true;
@@ -90,6 +102,8 @@ try{
   await callerPage.waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
   for(const page of pages)await page.waitForFunction(()=>pc.connectionState==='connected'&&pc.signalingState==='stable',null,{timeout:30000});
   evidence.iceRestart=true; evidence.retriesLostHandoverNotification=true;
+  if(await pages[0].evaluate(()=>cfg.language)!=='uk'||await pages[1].evaluate(()=>cfg.language)!=='uk')throw Error('Reconnection reset local heard preferences');
+  evidence.reconnectionPreservesHeardPreferences=true;
   evidence.candidates=await pages[0].evaluate(async()=>{const stats=await pc.getStats();const pair=[...stats.values()].find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;});
   if(relay&&evidence.candidates?.local!=='relay')throw Error('Relay not used');
   // Actual WebAudio tap with synthetic browser microphone; this does not validate human recognition.

@@ -26,6 +26,8 @@ class AacAudioPlayer(
     interface SpeechListener {
         fun beforeAudioPlayback(ready: (Boolean) -> Unit) { ready(true) }
         fun handlesCommunicationAudio(): Boolean = false
+        /** After invalidating the old utterance, before any file or TTS can start. */
+        fun onSpeechRequested(text:String, language:String, item:AacItem?, guide:Boolean) {}
         fun onAudioFileReady(file:File) {}
         fun onAudioStopped() {}
         fun onSpeechStarted()
@@ -153,6 +155,7 @@ class AacAudioPlayer(
             notifySpeechError()
             return
         }
+        speechListener?.onSpeechRequested(fallbackText, speechLanguageCode, item, false)
 
         // Existing speech must work immediately, including offline. Exact reviewed
         // generation wins; personal/legacy item recordings are never overwritten.
@@ -213,6 +216,7 @@ class AacAudioPlayer(
         val trimmed=AacPatientVoiceSettings.text(context,text,languageCode).trim()
         if(trimmed.isBlank())return
         val requestSerial=beginSpeechRequest()
+        speechListener?.onSpeechRequested(trimmed, languageCode, null, true)
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode statusLocalFirst=true")
         val config=AacSpeechApiConfig.read(context)
         val voice=AacPatientVoiceSettings.voice(context,true)
@@ -236,11 +240,11 @@ class AacAudioPlayer(
         speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, guide = true)
     }
 
-    fun speakPatientText(text: String, languageCode: String) {
-        speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS)
+    fun speakPatientText(text: String, languageCode: String, item:AacItem? = null) {
+        speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, item = item)
     }
 
-    private fun speakTextWithGenerationTimeout(text: String, languageCode: String, timeoutMs: Long, guide: Boolean = false) {
+    private fun speakTextWithGenerationTimeout(text: String, languageCode: String, timeoutMs: Long, guide: Boolean = false, item:AacItem? = null) {
         val trimmed = AacPatientVoiceSettings.text(context, text, languageCode).trim()
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode")
         if (trimmed.isEmpty()) {
@@ -249,6 +253,7 @@ class AacAudioPlayer(
         }
 
         val requestSerial = beginSpeechRequest()
+        speechListener?.onSpeechRequested(trimmed, languageCode, item, guide)
 
         playGeneratedSpeechOrFallback(
             text = trimmed,

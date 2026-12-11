@@ -80,3 +80,10 @@ if($LASTEXITCODE -ne 0){throw 'Patient overview tests failed'}
 
 & java -cp "$out;$cp" PatientUsageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Patient usage tests failed'}
+
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'CallSpeechSelectionTest.java') (Join-Path $PSScriptRoot 'CallSpeechDeliveryTest.java')
+if($LASTEXITCODE -ne 0){throw 'Call speech test compilation failed'}
+& java -cp "$out;$cp" CallSpeechSelectionTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Call speech selection tests failed'}
+& java -cp "$out;$cp" CallSpeechDeliveryTest
+if($LASTEXITCODE -ne 0){throw 'Call speech delivery tests failed'}

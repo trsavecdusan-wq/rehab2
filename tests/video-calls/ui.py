@@ -146,6 +146,13 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='call_speech':
+  speech=adb('shell','am','instrument','-w','-e','callSpeechTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'call-speech-test.txt').write_text(speech)
+  assert 'callSpeechTest=PASS:' in speech,speech
+  checks.append('Actual signed APK speech renderer, four language pairs with distinct synthetic cached audio, original fallback, stale/cancelled delivery and profile guard; no human voice or real call claimed')
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused signed Android speech renderer and upgrade; synthetic inspector sandbox only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='phone_home':
   exec(Path('tests/package-fg/phone_home_ui.py').read_text())
   phone_home_ui()

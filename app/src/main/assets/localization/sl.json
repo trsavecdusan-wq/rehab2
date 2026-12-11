@@ -796,7 +796,7 @@
   "web.reviewReady": "Prepis pripravljen za pregled in e-pošto",
   "web.reviewRetry": "Pregled še ni uspel; ponovim",
   "web.end": "KONČAJ KLIC",
-  "web.changeLanguage": "Spremeni jezik govora",
+  "web.changeLanguage": "Jezik govora ikon na tej napravi",
   "web.peer": "Sogovornik",
   "web.camera": "Lastna kamera",
   "web.receivedSymbol": "Prejeta ikona",
@@ -6333,5 +6333,6 @@
   "phone.notificationsEnabled": "Sistemska obvestila so dovoljena. Za zvonjenje v ozadju je potrebna tudi internetna povezava; dovoljenje samo ne potrjuje dosegljivosti pacienta.",
   "phone.notificationsDisabled": "Sistemska obvestila so izključena. Vključite jih, da lahko telefon opozori na dohodne klice.",
   "phone.backHome": "Na začetni zaslon",
-  "phone.onePairingHelp": "Ta zaslon uporablja trenutno povezavo iz osebnega povabila. V tej testni različici še ni izbire med več povezanimi pacienti. Fotografija in ime izhajata iz pacientove naprave; tu ju ne spreminjate."
+  "phone.onePairingHelp": "Ta zaslon uporablja trenutno povezavo iz osebnega povabila. V tej testni različici še ni izbire med več povezanimi pacienti. Fotografija in ime izhajata iz pacientove naprave; tu ju ne spreminjate.",
+  "web.originalSpeech": "Prevod ni na voljo. Predvajam izvirno sporočilo."
 }

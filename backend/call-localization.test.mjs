@@ -31,14 +31,31 @@ test('a third language pack extends the call selector without replacing the UI o
  await run('chooseLanguage()');assert.equal(run('cfg.language'),'de');assert.equal(nodes.get('language').textContent,'DE');
  assert.equal(nodes.get('end').textContent,'ЗАВЕРШИТИ ДЗВІНОК');assert.equal(run('cfg.uiLanguage'),'uk');assert.equal(run('pc===originalPc'),true);
  await run('chooseLanguage()');assert.equal(run('cfg.language'),'sl');
- assert.equal(run('chosen.join(",")'),'de,sl');
+ assert.equal(run('chosen.length'),0); // Listening preference must never change the other device via the server.
 });
 test('unsupported explicit call language does not silently toggle or send a request',async()=>{
  const {run}=fixture();run("cfg={uiLanguage:'uk',language:'uk'};let requests=0;api=async()=>{requests++;return {language:'sl'}};");
  assert.equal(await run("chooseLanguage('unsupported')"),false);assert.equal(run('cfg.language'),'uk');assert.equal(run('requests'),0);assert.equal(run('speechGeneration'),0);
 });
-test('an unsupported reply cannot advance call language revision',async()=>{
- const {nodes,run}=fixture();run("cfg={uiLanguage:'uk',language:'uk'};api=async()=>({language:'unsupported',languageRevision:99});");
- await run("chooseLanguage('sl')");assert.equal(run('cfg.language'),'sl');assert.equal(run('languageRevision'),0);assert.equal(run('languagePending'),false);
- assert.equal(nodes.get('status').textContent,run("t('web.languageUnconfirmed')"));
+test('heard language does not issue a shared server update or change recognition and UI language',async()=>{
+ const {run}=fixture();run("cfg={role:'peer',uiLanguage:'uk',language:'uk',recognitionLanguage:'uk'};let requests=0;api=async()=>{requests++;throw Error('must not send')}" );
+ await run("chooseLanguage('sl')");assert.equal(run('cfg.language'),'sl');assert.equal(run('cfg.recognitionLanguage'),'uk');assert.equal(run('cfg.uiLanguage'),'uk');assert.equal(run('requests'),0);
+});
+
+test('a peer preference changes only remote delivery and rejects stale or unsupported preferences',()=>{
+ const {run}=fixture();run("cfg={id:'test',role:'patient',language:'sl',uiLanguage:'sl'};let changed=[];NativeCall.peerLanguage=(...args)=>changed.push(args);let messages=[];const dc={readyState:'open',bufferedAmount:0,send:s=>messages.push(JSON.parse(s))};bind(dc)");
+ const inject=m=>run(`dc.onmessage({data:${JSON.stringify(JSON.stringify({call:'test',...m}))}})`);
+ inject({type:'heardLanguage',version:2,language:'uk',heardEpoch:2});
+ inject({type:'heardLanguage',version:2,language:'sl',heardEpoch:1});
+ inject({type:'heardLanguage',version:2,language:'de',heardEpoch:3});
+ inject({type:'heardLanguage',version:1,language:'sl',heardEpoch:4});
+ assert.equal(run('changed.length'),1);assert.equal(run('changed[0].join(",")'),'uk,2');assert.equal(run('cfg.language'),'sl');assert.equal(run('peerHeardEpoch'),2);
+});
+
+test('rapid local language changes reject delayed received files without changing camera or manual microphone preference',async()=>{
+ const {run}=fixture();run("cfg={id:'test',role:'peer',language:'sl',uiLanguage:'uk',recognitionLanguage:'uk',microphone:false};pc={};const before=pc;let prefs=[];const dc={readyState:'open',send:s=>prefs.push(JSON.parse(s))};bind(dc);dc.onmessage({data:JSON.stringify({call:'test',type:'speechHello',version:2,seq:1})})");
+ const old=run('heardEpoch');
+ for(const lang of ['uk','sl','uk'])await run(`chooseLanguage('${lang}')`);
+ assert.equal(run('cfg.language'),'uk');assert.equal(run('heardEpoch'),old+3);assert.equal(run(`validHeard({heardEpoch:${old}})`),false);assert.equal(run('validHeard({heardEpoch})'),true);
+ assert.equal(run('cfg.microphone'),false);assert.equal(run('pc===before'),true);assert.equal(run('cfg.recognitionLanguage'),'uk');assert.equal(run('cfg.uiLanguage'),'uk');assert.equal(run('prefs.at(-1).language'),'uk');
 });
