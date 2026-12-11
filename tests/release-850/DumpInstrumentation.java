@@ -327,7 +327,7 @@ public class DumpInstrumentation extends Instrumentation {
         for(int i=0;i<frames;i++)bytes.putShort((short)(1500*Math.sin(i*2*Math.PI*440/16000)));
         try(FileOutputStream file=new FileOutputStream(wav)){file.write(bytes.array());}
         Object track=invoke(library,"createTrack","CI synthetic",wav.getName(),wav.getPath(),"CI synthetic",wav.length(),"audio/wav");
-        invoke(library,"addImportedTrack",track);check(wav.equals(invoke(library,"resolveTrack",track)),"Library path not preserved");
+        invoke(library,"addImportedTrack",track);check(wav.getCanonicalFile().equals(invoke(library,"resolveTrack",track)),"Library path not preserved");
         File foreign=new File(getContext().getFilesDir(),"private.bin");try(FileOutputStream file=new FileOutputStream(foreign)){file.write(new byte[]{1,2,3});}
         Object invalid=invoke(library,"createTrack","Private",foreign.getName(),foreign.getPath(),"Private",3L,"audio/wav");
         boolean rejected=false;try{invoke(library,"resolveTrack",invalid);}catch(Exception e){rejected=true;}check(rejected,"Non-library private file accepted");
