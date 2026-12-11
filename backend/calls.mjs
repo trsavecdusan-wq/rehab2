@@ -3,6 +3,7 @@ import {callIce} from './call-ice.mjs';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
 import {pcmWav,createCallTranscriber,createCallReviewer} from './call-transcript.mjs';
+import {supportedLanguages} from './localization.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
@@ -182,7 +183,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       v.state='accepted';v.expires=now()+7200000;return {accepted:true};
     }
     if(action==='language'){
-      if(!['sl','uk'].includes(b.language))fail(400,'Unsupported call language');
+      if(!supportedLanguages.includes(b.language))fail(400,'Unsupported call language');
       if(v.language!==b.language){v.language=b.language;v.languageRevision=(v.languageRevision||0)+1;
         if(v.capture){v.capture.epoch++;for(const job of v.capture.jobs.values())job.abort();v.capture.jobs.clear();}}
       return {language:v.language,languageRevision:v.languageRevision||0};

@@ -395,4 +395,12 @@ class LocalizationTest(unittest.TestCase):
         self.assertIn('if (profileFile.exists())',source)
         self.assertIn('L10n.supported()',source)
         self.assertNotIn('speechSl = "',source)
+    def test_call_language_uses_central_manifest(self):
+        js=(ROOT/'app/src/main/assets/calls/call.js').read_text(encoding='utf-8')
+        native=(ROOT/'app/src/main/java/com/rehab2/calls/CallMediaView.kt').read_text(encoding='utf-8')
+        backend=(ROOT/'backend/calls.mjs').read_text(encoding='utf-8')
+        self.assertIn('Object.keys(globalThis.REHAB_CALL_I18N.languages)',js)
+        self.assertNotIn("['sl','uk'].includes",js)
+        self.assertIn('value in com.rehab2.settings.L10n.supported()',native)
+        self.assertIn('supportedLanguages.includes(b.language)',backend)
 if __name__=='__main__':unittest.main()

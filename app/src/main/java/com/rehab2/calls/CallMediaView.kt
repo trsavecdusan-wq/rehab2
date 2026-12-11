@@ -100,7 +100,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {
-            if(!closed&&value in listOf("sl","uk")&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
+            if(!closed&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
                 imageGeneration.incrementAndGet();speechGate.cancel();CallNetwork.active=CallNetwork.active?.copy(language=value);languageChanged()
             }
         }}
@@ -158,7 +158,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){js("window.cancelSpeech&&cancelSpeech()")}
-    fun selectLanguage(language:String){if(language in listOf("sl","uk"))js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
+    fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
     private fun offerFile(kind:String,file:File){
         val key=java.util.UUID.randomUUID().toString()
         synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}

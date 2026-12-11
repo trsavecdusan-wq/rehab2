@@ -75,12 +75,14 @@ function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');con
  if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(()=>ready());
  else {const check=()=>{if(!valid())return;if(video.readyState>=2&&video.currentTime>before)ready();else setTimeout(check,150);};setTimeout(check,150);}
 }
-function applyLanguage(language){if(!['sl','uk'].includes(language))return;const changed=cfg.language!==language;cfg.language=language;
+function callLanguages(){return Object.keys(globalThis.REHAB_CALL_I18N.languages).filter(code=>globalThis.REHAB_CALL_I18N.packs[code]);}
+function applyLanguage(language){if(!callLanguages().includes(language))return false;const changed=cfg.language!==language;cfg.language=language;
  document.documentElement.lang=cfg.uiLanguage;$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent=t('web.end');status(lastStatus.key,lastStatus.args);
- if(changed){cancelSpeech();stopRemoteSpeech();clearRemoteSymbol();clearSamples();queuedAudio=null;try{NativeCall.language?.(language);}catch{}}
+ if(changed){cancelSpeech();stopRemoteSpeech();clearRemoteSymbol();clearSamples();queuedAudio=null;try{NativeCall.language?.(language);}catch{}}return true;
 }
-async function chooseLanguage(selected){if(stopped||!cfg)return;const request=++languageRequest,language=['sl','uk'].includes(selected)?selected:cfg.language==='uk'?'sl':'uk';languagePending=true;applyLanguage(language);
- try{const r=await api('language',{language});if(!stopped&&request===languageRequest){languageRevision=r.languageRevision||0;applyLanguage(r.language);}}
+async function chooseLanguage(selected){if(stopped||!cfg)return;const languages=callLanguages();if(!languages.length||(typeof selected==='string'&&!languages.includes(selected)))return false;
+ const language=typeof selected==='string'?selected:languages[(languages.indexOf(cfg.language)+1)%languages.length],request=++languageRequest;languagePending=true;applyLanguage(language);
+ try{const r=await api('language',{language});if(!stopped&&request===languageRequest){if(applyLanguage(r.language))languageRevision=r.languageRevision||0;else status('web.languageUnconfirmed');}}
  catch{if(request===languageRequest)status('web.languageUnconfirmed');}
  finally{if(request===languageRequest)languagePending=false;}
 }
@@ -237,7 +239,7 @@ async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')re
  }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
 async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
  if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}
- if(!languagePending&&Number.isSafeInteger(r.languageRevision)&&r.languageRevision>languageRevision){languageRevision=r.languageRevision;applyLanguage(r.language);}
+ if(!languagePending&&Number.isSafeInteger(r.languageRevision)&&r.languageRevision>languageRevision&&applyLanguage(r.language)){languageRevision=r.languageRevision;}
  if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();await media();if(stopped)return;
   for(const e of r.events||[]){if(e.seq<=after)continue;
    if(e.kind==='restart'&&cfg.role===cfg.caller)await networkChanged();
