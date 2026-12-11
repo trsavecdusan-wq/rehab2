@@ -619,24 +619,9 @@ class AacAudioPlayer(
         if (resolvedSpeech.usedLanguageFallback) {
             traceAudio("speech language fallback itemId=${item.id} language=${resolvedSpeech.languageCode}")
         }
-        if (AacLanguageResolver.normalize(languageCode) != AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            return resolvedSpeech
-        }
-
-        val slText = when (resolvedText.trim().uppercase(Locale.ROOT)) {
-            "VODA" -> "Želim piti vodo."
-            "MRZLA VODA" -> "Želim piti mrzlo vodo."
-            "TOPLA VODA" -> "Želim piti toplo vodo."
-            "VODA Z MEHURČKI" -> "Želim piti vodo z mehurčki."
-            "VODA BREZ MEHURČKOV" -> "Želim piti vodo brez mehurčkov."
-            "ČAJ" -> "Želim piti čaj."
-            "SOK" -> "Želim piti sok."
-            "KAVA" -> "Želim piti kavo."
-            "MLEKO" -> "Želim piti mleko."
-            "LIMONADA" -> "Želim piti limonado."
-            else -> resolvedText
-        }
-        return resolvedSpeech.copy(text = slText)
+        if (item.userEdited || item.locked || item.translationManualOverride || resolvedSpeech.usedLanguageFallback) return resolvedSpeech
+        val text = AacDrinkVocabulary.tile(resolvedText, languageCode) ?: resolvedText
+        return resolvedSpeech.copy(text = text)
     }
 
     fun release() {

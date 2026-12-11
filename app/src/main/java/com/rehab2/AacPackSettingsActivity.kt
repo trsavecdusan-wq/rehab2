@@ -5206,7 +5206,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun buildLocalAacProfilesReport(overview: LocalAacOverview): String {
         return buildString {
             append(t("screen.pack.c8e87287452c"))
-            append(t("screen.pack.295edbf8abcd", "p0" to (if (overview.hasAacItems) "prisotni" else "niso prisotni")))
+            append(t("screen.pack.295edbf8abcd", "p0" to (if (overview.hasAacItems) t("screen.pack.594b06cffc84") else t("screen.pack.69907b2f67d5"))))
             append(t("screen.pack.3019b1931c16", "p0" to (overview.iconCount)))
 
             if (overview.profiles.isEmpty()) {

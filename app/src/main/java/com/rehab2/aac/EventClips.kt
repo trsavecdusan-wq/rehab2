@@ -12,11 +12,8 @@ import java.util.zip.ZipOutputStream
 
 /** Private event bundles. Optional real MP4 capture needs a separate opt-in. */
 object EventClips {
-    fun formatLabel(c:Context,row:JSONObject):String = when(val original=row.optString("format")) {
-        "WAV + časovno označene JPEG slike; NI VIDEO" -> com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipFormat.images")
-        "MP4 video + ločen WAV zvok na skupni časovnici; brez sklepanja o razumevanju" -> com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipFormat.video")
-        else -> original // Unknown original metadata is not rewritten or guessed.
-    }
+    fun formatLabel(c:Context,row:JSONObject):String = com.rehab2.settings.EventClipText.format(row,com.rehab2.settings.L10n.ui(c))
+    fun questionLabel(c:Context,row:JSONObject):String = com.rehab2.settings.EventClipText.question(row,com.rehab2.settings.L10n.ui(c))
     fun stateLabel(c:Context,row:JSONObject):String {
         val state=row.optString("state").takeIf { it in setOf("local","waiting","delete_pending","deleted","stored_private") } ?: "unknown"
         return com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipState.$state")
@@ -44,10 +41,10 @@ object EventClips {
             .put("RIFF".toByteArray()).putInt(36).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
             .putInt(16000).putInt(32000).putShort(2).putShort(16).put("data".toByteArray()).putInt(0).array()
         val ms=LiveTestSession.elapsedMs()
-        capture(c,owner,LiveTestSession.sessionId,"ROČNI TEHNIČNI PREIZKUS — brez prepoznanega vprašanja",JSONObject()
-            .put("wav",Base64.encodeToString(emptyWav,Base64.NO_WRAP)).put("startMs",ms).put("endMs",ms))
+        capture(c,owner,LiveTestSession.sessionId,"",JSONObject()
+            .put("wav",Base64.encodeToString(emptyWav,Base64.NO_WRAP)).put("startMs",ms).put("endMs",ms),technicalTest=true)
     }
-    fun capture(c:Context,owner:String,session:String,question:String,audio:JSONObject) {
+    fun capture(c:Context,owner:String,session:String,question:String,audio:JSONObject,technicalTest:Boolean=false) {
         if(!prefs(c,owner).getBoolean("capture",false))return
         if(captureQueued.incrementAndGet()>2){captureQueued.decrementAndGet();status=com.rehab2.settings.L10n.message("screen.monitor.018671e6dcb2");return}
         val camera=synchronized(this){latestCamera?.takeIf { it.first==owner&&it.second==session&&kotlin.math.abs(it.third.optLong("endMs")-audio.optLong("startMs"))<=20000 }?.third}
@@ -55,8 +52,8 @@ object EventClips {
             if(AacPatientImages.store(c).currentPatientId()!=owner||!prefs(c,owner).getBoolean("capture",false))return@runCatching
             if(rows(c,owner).size>=20){status=com.rehab2.settings.L10n.message("screen.monitor.444ca8b0d1ed");return@runCatching}
             val id=UUID.randomUUID().toString();val folder=dir(c,owner);val file=File(folder,"$id.zip");val pending=File(folder,"$id.pending")
-            val manifest=JSONObject().put("format","WAV + časovno označene JPEG slike; NI VIDEO").put("session",session)
-                .put("question",question.take(2000)).put("speaker","unknown").put("understanding","ni potrjeno")
+            val manifest=JSONObject().put("format",com.rehab2.settings.EventClipText.IMAGES).put("formatCode",com.rehab2.settings.EventClipText.IMAGES).put("session",session)
+                .put("question",question.take(2000)).put("questionKind",if(technicalTest)"technical_test" else "original").put("speaker","unknown").put("understanding","unconfirmed")
                 .put("audioStartMs",audio.optLong("startMs")).put("audioEndMs",audio.optLong("endMs"))
                 .put("cameraStartMs",camera?.optLong("startMs")).put("cameraEndMs",camera?.optLong("endMs"))
             try {
@@ -67,7 +64,7 @@ object EventClips {
                     val frames=camera?.optJSONArray("frames");if(frames!=null)for(i in 0 until frames.length())entry("frame-$i.jpg",Base64.decode(frames.getString(i),Base64.NO_WRAP))
                 }
                 check(pending.length()<=2_000_000){"Izsek presega omejitev 2 MB."};check(pending.renameTo(file))
-                write(File(folder,"$id.json"),JSONObject().put("id",id).put("patient",owner).put("createdAt",System.currentTimeMillis()).put("state","local").put("question",question.take(500)).put("format",manifest.getString("format")))
+                write(File(folder,"$id.json"),JSONObject().put("id",id).put("patient",owner).put("createdAt",System.currentTimeMillis()).put("state","local").put("question",question.take(500)).put("questionKind",manifest.getString("questionKind")).put("formatCode",manifest.getString("formatCode")).put("format",manifest.getString("format")))
                 status=com.rehab2.settings.L10n.message("screen.monitor.839dc166b6d6")
                 if(prefs(c,owner).getBoolean("video",false))LiveCapture.eventVideo(owner,session){result->
                     if(result==null){status=com.rehab2.settings.L10n.message("screen.monitor.6315db1589b7")}
@@ -86,7 +83,7 @@ object EventClips {
             try {
                 java.util.zip.ZipFile(target).use { old->
                     val manifest=JSONObject(old.getInputStream(old.getEntry("manifest.json")).bufferedReader().use{it.readText()})
-                    manifest.put("format","MP4 video + ločen WAV zvok na skupni časovnici; brez sklepanja o razumevanju")
+                    manifest.put("format",com.rehab2.settings.EventClipText.VIDEO).put("formatCode",com.rehab2.settings.EventClipText.VIDEO)
                         .put("videoStartMs",result.startMs).put("videoEndMs",result.endMs)
                         .put("videoAudioStartMs",result.audioStartMs).put("videoAudioEndMs",result.audioEndMs)
                         .put("videoHasEmbeddedAudio",false).put("pairedAudioAvailable",result.wav!=null)
@@ -102,7 +99,7 @@ object EventClips {
                         entry("event.mp4",result.video.readBytes());result.wav?.let{entry("video-audio.wav",it)}
                     }
                     check(pending.length()<=2_000_000);android.system.Os.rename(pending.path,target.path)
-                    row.put("format",manifest.getString("format"));write(File(folder,"$id.json"),row)
+                    row.put("format",manifest.getString("format")).put("formatCode",manifest.getString("formatCode"));write(File(folder,"$id.json"),row)
                     status=com.rehab2.settings.L10n.message("screen.monitor.a8384c48c99a", "p0" to (if(result.wav!=null)com.rehab2.settings.L10n.message("screen.monitor.e91acc197367") else com.rehab2.settings.L10n.message("screen.monitor.86c6e55c892f")))
                 }
             }finally{pending.delete()}

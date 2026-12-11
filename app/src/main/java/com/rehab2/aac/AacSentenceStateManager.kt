@@ -39,12 +39,9 @@ class AacSentenceStateManager {
         val normalizedTexts = items.map { it.text.trim() }.filter { it.isNotEmpty() }
         if (normalizedTexts.isEmpty()) return ""
 
-        if (AacLanguageResolver.normalize(languageCode) != AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            return buildSimpleSentence(normalizedTexts)
+        if (items.all { it.allowFactoryComposition }) {
+            AacDrinkVocabulary.sentence(normalizedTexts, languageCode)?.let { return it }
         }
-
-        val upperSet = normalizedTexts.map { it.uppercase() }.toSet()
-        getDrinkSpeakText(upperSet)?.let { return it }
 
         return buildSimpleSentence(normalizedTexts)
     }
@@ -58,19 +55,4 @@ class AacSentenceStateManager {
         } + "."
     }
 
-    private fun getDrinkSpeakText(upperSet: Set<String>): String? {
-        return when {
-            upperSet.contains("MRZLA VODA") -> "Rada bi mrzlo vodo."
-            upperSet.contains("TOPLA VODA") -> "Rada bi toplo vodo."
-            upperSet.contains("VODA Z MEHURČKI") -> "Rada bi vodo z mehurčki."
-            upperSet.contains("VODA BREZ MEHURČKOV") -> "Rada bi vodo brez mehurčkov."
-            upperSet.contains("VODA") -> "Rada bi vodo."
-            upperSet.contains("ČAJ") -> "Rada bi čaj."
-            upperSet.contains("SOK") -> "Rada bi sok."
-            upperSet.contains("KAVA") -> "Rada bi kavo."
-            upperSet.contains("MLEKO") -> "Rada bi mleko."
-            upperSet.contains("LIMONADA") -> "Rada bi limonado."
-            else -> null
-        }
-    }
 }

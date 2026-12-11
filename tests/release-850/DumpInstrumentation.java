@@ -615,6 +615,16 @@ public class DumpInstrumentation extends Instrumentation {
         check(invoke(completeComposition,"buildSentence",composedItems,"uk").equals("У мене болить голова."),"Complete composition uses wrong language/verb");
         check(invoke(completeComposition,"buildSentence",composedItems,"sl").equals("Boli me glava."),"Complete SL composition changed");
         check(invoke(completeComposition,"buildFactorySentence",composedItems,"uk").equals(""),"Factory sentence overwrote caregiver-edited content");
+        Object drinkVocabulary=loader.loadClass("com.rehab2.aac.AacDrinkVocabulary").getField("INSTANCE").get(null);
+        check(invoke(drinkVocabulary,"tile","ЧАЙ","uk").equals("Я хочу випити чаю."),"UK reserve drink phrase missing");
+        check(invoke(drinkVocabulary,"tile","ČAJ","sl").equals("Želim piti čaj."),"SL reserve drink phrase changed");
+        Object sentenceState=loader.loadClass("com.rehab2.aac.AacSentenceStateManager").getConstructor().newInstance();
+        Class<?> sentenceItem=loader.loadClass("com.rehab2.aac.AacSentenceItem");
+        invoke(sentenceState,"addItem",sentenceItem.getConstructor(String.class,String.class,String.class,boolean.class).newInstance("water","ВОДА",null,false));
+        check(invoke(sentenceState,"getSpeakText","uk").equals("Вода."),"Protected phrase replaced by factory drink sentence");
+        Object clipText=loader.loadClass("com.rehab2.settings.EventClipText").getField("INSTANCE").get(null);
+        org.json.JSONObject technicalClip=new org.json.JSONObject().put("questionKind","technical_test").put("question","");
+        check(((String)invoke(clipText,"question",technicalClip,"uk")).startsWith("РУЧНИЙ ТЕХНІЧНИЙ ТЕСТ"),"Technical test question still SL");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

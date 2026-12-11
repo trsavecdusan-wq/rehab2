@@ -634,7 +634,8 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 sentenceManager.addItem(AacSentenceItem(
                     conceptId = item.conceptId ?: item.id,
                     text = sentenceText,
-                    role = item.sentenceRole
+                    role = item.sentenceRole,
+                    allowFactoryComposition = !item.userEdited && !item.locked && !item.translationManualOverride
                 ))
                 updateSentenceBar()
                 clearPromptText()
@@ -647,7 +648,8 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 AacSentenceItem(
                     conceptId = item.conceptId ?: item.id,
                     text = sentenceText,
-                    role = item.sentenceRole
+                    role = item.sentenceRole,
+                    allowFactoryComposition = !item.userEdited && !item.locked && !item.translationManualOverride
                 )
             )
             logTechnical(TAG, "AAC_SENTENCE ITEM_ADDED count=${sentenceManager.getItems().size} item=${item.id}")

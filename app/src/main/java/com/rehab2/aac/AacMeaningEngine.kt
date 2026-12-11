@@ -29,7 +29,9 @@ data class AacSuggestion(
 )
 
 object AacMeaningEngine {
-    fun suggest(context: AacMeaningContext): List<AacSuggestion> {
+    fun suggest(context: AacMeaningContext): List<AacSuggestion> = suggest(context, "sl")
+
+    fun suggest(context: AacMeaningContext, language: String): List<AacSuggestion> {
         val normalizedSequence = context.currentSequence.map(::normalizeToken)
         val last = normalizedSequence.lastOrNull().orEmpty()
         val painContext = normalizedSequence.any { it in PAIN_TOKENS }
@@ -37,51 +39,53 @@ object AacMeaningEngine {
         val drinkContext = normalizedSequence.any { it in DRINK_TOKENS }
 
         return when {
-            last in WANT_TOKENS -> suggestions(
-                "drink" to "Po želji najprej ponudi pijačo.",
-                "food" to "Po želji ponudi hrano.",
-                "wc" to "Pogosta osnovna potreba.",
-                "help" to "Pomoč mora ostati hitro dosegljiva.",
-                "rest" to "Počitek je pogosta potreba po naporu."
+            last in WANT_TOKENS -> suggestions(language,
+                "drink" to "content.meaning.59dd6bdce2e1",
+                "food" to "content.meaning.cf045788e896",
+                "wc" to "content.meaning.60c80c51f275",
+                "help" to "content.meaning.770e763c9d4f",
+                "rest" to "content.meaning.469ad35487ab"
             )
-            last in GO_TOKENS -> suggestions(
-                "question_where" to "Po gibanju vprašaj kam.",
-                "home" to "Domov je pogost cilj.",
-                "wc" to "WC je pogost cilj.",
-                "room" to "Soba je varna osnovna možnost.",
-                "walk" to "Sprehod je pogosta aktivnost."
+            last in GO_TOKENS -> suggestions(language,
+                "question_where" to "content.meaning.90a525eeecba",
+                "home" to "content.meaning.3c2330df87e0",
+                "wc" to "content.meaning.2ec1f810cea3",
+                "room" to "content.meaning.b4dc8d6b9e2f",
+                "walk" to "content.meaning.175e1e4597ed"
             )
-            last in PAIN_TOKENS -> suggestions(
-                "question_where" to "Pri bolečini je najprej pomembno mesto.",
-                "head" to "Pogost odgovor na bolečino.",
-                "arm" to "Pogost odgovor na bolečino.",
-                "leg" to "Pogost odgovor na bolečino.",
-                "belly" to "Pogost odgovor na bolečino."
+            last in PAIN_TOKENS -> suggestions(language,
+                "question_where" to "content.meaning.0362770c5d10",
+                "head" to "content.meaning.b2a2249cdfdf",
+                "arm" to "content.meaning.b2a2249cdfdf",
+                "leg" to "content.meaning.b2a2249cdfdf",
+                "belly" to "content.meaning.b2a2249cdfdf"
             )
-            last in WHERE_TOKENS && painContext -> suggestions(
-                "head" to "Mesto bolečine.",
-                "arm" to "Mesto bolečine.",
-                "leg" to "Mesto bolečine.",
-                "belly" to "Mesto bolečine.",
-                "back" to "Mesto bolečine."
+            last in WHERE_TOKENS && painContext -> suggestions(language,
+                "head" to "content.meaning.f8668162de45",
+                "arm" to "content.meaning.f8668162de45",
+                "leg" to "content.meaning.f8668162de45",
+                "belly" to "content.meaning.f8668162de45",
+                "back" to "content.meaning.f8668162de45"
             )
-            last in WHAT_TOKENS && foodContext -> suggestions(
-                "soup" to "Hrana: juha.",
-                "bread" to "Hrana: kruh.",
-                "fruit" to "Hrana: sadje."
+            last in WHAT_TOKENS && foodContext -> suggestions(language,
+                "soup" to "content.meaning.6407d2d31fee",
+                "bread" to "content.meaning.9ce5e094555c",
+                "fruit" to "content.meaning.105461413dad"
             )
-            last in WHAT_TOKENS && drinkContext -> suggestions(
-                "water" to "Pijača: voda.",
-                "juice" to "Pijača: sok.",
-                "tea" to "Pijača: čaj.",
-                "coffee" to "Pijača: kava."
+            last in WHAT_TOKENS && drinkContext -> suggestions(language,
+                "water" to "content.meaning.6bed4461b55e",
+                "juice" to "content.meaning.93ee320121d8",
+                "tea" to "content.meaning.e0baa016d822",
+                "coffee" to "content.meaning.66271510b29f"
             )
             else -> emptyList()
         }
     }
 
-    fun buildDebugSuggestions(sequenceLabels: List<String>): List<String> {
-        return suggest(AacMeaningContext(currentSequence = sequenceLabels))
+    fun buildDebugSuggestions(sequenceLabels: List<String>): List<String> = buildDebugSuggestions(sequenceLabels, "sl")
+
+    fun buildDebugSuggestions(sequenceLabels: List<String>, language: String): List<String> {
+        return suggest(AacMeaningContext(currentSequence = sequenceLabels), language)
             .map { suggestion -> "${suggestion.itemId}: ${suggestion.reason}" }
     }
 
@@ -102,11 +106,11 @@ object AacMeaningEngine {
         }
     }
 
-    private fun suggestions(vararg pairs: Pair<String, String>): List<AacSuggestion> {
+    private fun suggestions(language: String, vararg pairs: Pair<String, String>): List<AacSuggestion> {
         return pairs.mapIndexed { index, pair ->
             AacSuggestion(
                 itemId = pair.first,
-                reason = pair.second,
+                reason = com.rehab2.settings.L10n.text(pair.second, language),
                 priority = index + 1
             )
         }
@@ -114,7 +118,7 @@ object AacMeaningEngine {
 
     private fun normalizeToken(value: String): String {
         return value.trim()
-            .lowercase()
+            .lowercase(java.util.Locale.ROOT)
             .replace("č", "c")
             .replace("š", "s")
             .replace("ž", "z")

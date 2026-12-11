@@ -155,9 +155,9 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
-        AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${it.optString("question")}" }.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${EventClips.questionLabel(this,it)}" }.toTypedArray()){_,i->
             val row=rows[i];val id=row.getString("id")
-            AlertDialog.Builder(this).setMessage(t("screen.monitor.185120ea856e", "p0" to EventClips.formatLabel(this,row), "p1" to row.optString("question")))
+            AlertDialog.Builder(this).setMessage(t("screen.monitor.185120ea856e", "p0" to EventClips.formatLabel(this,row), "p1" to EventClips.questionLabel(this,row)))
                 .setPositiveButton(t("screen.monitor.4601aab6d5b0")){_,_->EventClips.share(this,id)}
                 .setNegativeButton(t("screen.monitor.6c7066c601c7")){_,_->EventClips.delete(this,id)}
                 .setNeutralButton(t("screen.monitor.981b7f039813")){_,_->EventClips.link(this,id){url->if(url==null)toast(t("screen.monitor.79bdaa69308c"))else show(t("screen.monitor.a063f475f832"),url)}}.show()

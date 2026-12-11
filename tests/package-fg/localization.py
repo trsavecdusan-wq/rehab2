@@ -351,4 +351,14 @@ class LocalizationTest(unittest.TestCase):
             self.assertEqual(self.packs['uk'][key],translation)
         self.assertNotRegex(source,r'-> "[^"\n]*[čšžČŠŽ]')
         self.assertNotIn('return "Boli me."',source)
+    def test_reserve_speech_and_clip_metadata_are_localized(self):
+        for id in ['cold_water','warm_water','sparkling_water','still_water','water','tea','juice','coffee','milk','lemonade']:
+            for field in ['label','tile','sentence']:
+                for pack in self.packs.values():self.assertIn(f'content.drink.{id}.{field}',pack)
+        for name in ['AacMeaningEngine','AacSentenceStateManager','AacAudioPlayer']:
+            source=(ROOT/'app/src/main/java/com/rehab2/aac'/f'{name}.kt').read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'(?:->|return) "[^"\n]*[čšžČŠŽ]')
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/EventClips.kt').read_text(encoding='utf-8')
+        self.assertIn('.put("understanding","unconfirmed")',source)
+        self.assertIn('.put("questionKind",if(technicalTest)',source)
 if __name__=='__main__':unittest.main()

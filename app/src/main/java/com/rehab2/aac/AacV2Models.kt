@@ -56,9 +56,10 @@ data class AacConversationNode(
     val sentenceRole: String?
 )
 
-data class AacSentenceItem(
+data class AacSentenceItem @JvmOverloads constructor(
     val conceptId: String,
     val text: String,
-    val role: String?
+    val role: String?,
+    val allowFactoryComposition: Boolean = true
 )
 
