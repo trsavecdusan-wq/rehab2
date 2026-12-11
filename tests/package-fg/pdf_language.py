@@ -65,3 +65,20 @@ for language in ['sl','uk','bilingual','private']:
     assert '2020' in text and '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED events {language}: {len(reader.pages)} A4 pages, historical reference, archive flag and original opt-in')
+
+for language in ['sl','uk','bilingual','private']:
+    reader=PdfReader(directory/f'fg-rehabilitation-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    expected=['sl','uk'] if language=='bilingual' else ['uk' if language=='private' else language]
+    for code in expected:
+        for key in ['rehab.courses','patient.referenceDate','rehab.active','rehab.paused','rehab.help']:
+            assert packs[code][key] in text,(language,key)
+    if len(expected)==1:
+        code=expected[0];other='uk' if code=='sl' else 'sl'
+        assert packs[other]['rehab.courses'] not in text
+        for key,number in [('rehab.duration',5),('rehab.active',2),('rehab.paused',3)]:
+            assert packs[code][key]+': '+str(number) in text,(language,'wrong historical duration',key)
+    assert ('REHAB_ORIGINAL ČŠŽ Її Ґґ {value}' in text)==(language!='private')
+    assert '\ufffd' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    print(f'VERIFIED rehabilitation {language}: {len(reader.pages)} A4 pages, historical 5/2/3 days, optional original')

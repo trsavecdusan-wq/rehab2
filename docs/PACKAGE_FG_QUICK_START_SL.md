@@ -10,3 +10,9 @@
 Starost se izračuna iz datuma rojstva in ni ročno nastavljiva. Brez veljavnega datuma ostane neznana. Rojstni dan 29. februarja v neprestopnem letu šteje 1. marca. Zgodovinski terapevtski PDF uporablja starost ob zaključku izbranega obdobja; datum rojstva ni izpisan.
 
 Ta navodila opisujejo delovno vejo F/G, ne potrjene produkcijske namestitve. Celotna združena časovnica, rehabilitacijske prekinitve in druge naloge paketa so še v razvoju. Uporabljajte sintetične podatke do zaključka preverjanja.
+
+## Rehabilitacijska obdobja
+
+V zaščitenih terapevtskih zapisih odprite REHABILITACIJSKA OBDOBJA. Vnesite začetek, po potrebi zaključek, izvajalca in opombe. Z DODAJ PREKINITEV vnesite začetni datum prekinitve; njen konec je datum ponovnega začetka. Prazni konec pomeni, da še traja. Za zaprto obdobje morate zaključiti tudi njegove odprte prekinitve.
+
+Na seznamu lahko izberete pretekli referenčni datum. Skupni aktivni dnevi izključijo arhivirane zapise in ne štejejo prekrivanj dvakrat. Z vprašajem odprite razlago izračuna. Koledarski dnevi niso dejanske terapevtske ure. Poročilo ima izbiro jezika ter izvirnih opomb; popravljene datume preverite v zgodovini.

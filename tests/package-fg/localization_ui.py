@@ -11,6 +11,7 @@ def localization_ui(active):
    adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-patient-{name}-{language}.pdf',str(out/f'fg-patient-{name}-{language}.pdf'))
  for language in ['sl','uk','bilingual','private']:
   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-events-{language}.pdf',str(out/f'fg-events-{language}.pdf'))
+  adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-rehabilitation-{language}.pdf',str(out/f'fg-rehabilitation-{language}.pdf'))
  checks.append('Installed catalog: encrypted atomic settings/audit, idempotency, rollback, profile isolation, cross-language CSV, SL/UK/bilingual A4 PDF, original Unicode notes; synthetic inspector UID only')
  restart();t=save('fg-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -157,7 +158,39 @@ def localization_ui(active):
  assert sl['patient.eventField.archived'] in ET.tostring(t,encoding='unicode') and sl['patient.localActor'] in ET.tostring(t,encoding='unicode')
  checks.append('Protected health timeline: missing date rejected in place, two same-type sources retained, date-only clock absent, archive explicit/reversible in filter, original prose export opt-in, local actor audit; synthetic emulator only')
  restart()
+ rehabilitation_ui(active)
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
  adb('pull','/data/anr',str(startup_traces),check=False)
  checks.append('Protected catalog and native hub SL/UK; translated gender/speed save stable MALE/0.75 across language and process restart; patient UUID unchanged. Synthetic emulator only, network blocked')
+
+def rehabilitation_ui(active):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ def open_courses():
+  t=save('fg-rehab-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+  tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
+  tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+  tap(seek(sl['rehab.courses']),sl['rehab.courses'])
+ open_courses()
+ tap(seek(sl['rehab.add']),sl['rehab.add']);tap(save('fg-rehab-empty'),'android:id/button1')
+ assert node(save('fg-rehab-invalid'),sl['rehab.invalid']) is not None
+ tap(seek(sl['rehab.start']),sl['rehab.start']);tap(save('fg-rehab-start-calendar'),'android:id/button1')
+ tap(seek(sl['patient.eventField.provider']),sl['patient.eventField.provider']);enter('FG_SYNTHETIC_REHAB');hide_keyboard()
+ tap(seek(sl['rehab.addPause']),sl['rehab.addPause'])
+ # An open pause has a source start but no invented resume/end date.
+ tap(seek(sl['rehab.pauseStart']),sl['rehab.pauseStart']);tap(save('fg-rehab-pause-calendar'),'android:id/button1')
+ tap(save('fg-rehab-source'),'android:id/button1')
+ t=save('fg-rehab-saved');assert 'FG_SYNTHETIC_REHAB' in ET.tostring(t,encoding='unicode')
+ assert sl['rehab.ongoing'] in ET.tostring(t,encoding='unicode')
+ tap(seek(sl['ui.report']),sl['ui.report']);t=save('fg-rehab-report')
+ assert node(t,sl['patient.includeEventOriginals']).get('checked')=='false'
+ tap(t,'android:id/button2')
+ tap(seek(sl['patient.eventHistory']),sl['patient.eventHistory']);t=save('fg-rehab-history')
+ assert 'FG_SYNTHETIC_REHAB' in ET.tostring(t,encoding='unicode') and sl['patient.localActor'] in ET.tostring(t,encoding='unicode')
+ restart();open_courses();assert 'FG_SYNTHETIC_REHAB' in ET.tostring(save('fg-rehab-reopened'),encoding='unicode')
+ assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
+ checks.append('Protected rehabilitation source editor: missing date rejected, explicit calendar start/open pause, no invented end, report originals off, audited source and process restart; patient UUID preserved')
+ restart()

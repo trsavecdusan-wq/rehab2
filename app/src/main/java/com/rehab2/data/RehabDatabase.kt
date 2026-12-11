@@ -90,9 +90,17 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
                 val existing=list(patient,kind).associateBy {it.id}
                 for(i in 0 until items.length()) {
                     val o=items.getJSONObject(i);val id=o.getString("id");check(seen.add(id));val value=o.getJSONObject("value")
+                    require(id.length in 1..96&&id.matches(Regex("[a-zA-Z0-9_-]+")))
+                    require(o.get("revision") is Int||o.get("revision") is Long){"INVALID_REVISION"}
+                    val revision=o.getLong("revision");require(revision in 1 until Long.MAX_VALUE){"INVALID_REVISION"}
                     val old=existing[id]
-                    if(old!=null)check(old.value.toString()==value.toString()) {"IMPORT_CONFLICT"}
-                    else put(patient,kind,id,0,value)
+                    if(old!=null)check(old.revision==revision&&old.value.toString()==value.toString()) {"IMPORT_CONFLICT"}
+                    else {
+                        // Import is not a new edit. Retain the source revision so optimistic
+                        // edits and its audit history still refer to the same committed value.
+                        val encrypted=ProtectedEnvelope.seal(key,aad(patient,kind,id,revision),value.toString().toByteArray(Charsets.UTF_8))
+                        db.execSQL("INSERT INTO records(patient,kind,id,revision,payload) VALUES(?,?,?,?,?)",arrayOf(patient,kind,id,revision,encrypted))
+                    }
                 }
             }
             db.setTransactionSuccessful()

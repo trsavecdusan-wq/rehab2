@@ -745,6 +745,7 @@ public class DumpInstrumentation extends Instrumentation {
         String a=syntheticProfile(loader,"sl"),b=syntheticProfile(loader,"sl");
         Object initial=invoke(store,"read",a);long rev=(Long)invoke(initial,"getRevision");
         testPatientEventTransactions(loader,db);
+        testRehabilitationTransactions(loader,db);
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
         invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
@@ -853,6 +854,58 @@ public class DumpInstrumentation extends Instrumentation {
             android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
             check(renderer.getPageCount()>0,"Event PDF empty");renderer.close();
         }
+    }
+    private void testRehabilitationTransactions(final ClassLoader loader,final Object db)throws Exception {
+        final Object store=loader.loadClass("com.rehab2.patient.RehabilitationStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        final String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk"),id=java.util.UUID.randomUUID().toString(),transaction=java.util.UUID.randomUUID().toString();
+        final org.json.JSONObject value=new org.json.JSONObject().put("startDate","2020-02-20").put("endDate","2020-03-11")
+            .put("pauses",new org.json.JSONArray().put(new org.json.JSONObject().put("start","2020-02-22").put("end","2020-02-28")))
+            .put("provider","SYNTHETIC").put("notes","REHAB_ORIGINAL ČŠŽ Її Ґґ {value}").put("archived",false);
+        invoke(db,"put",owner,"period","legacy_therapy",0L,new org.json.JSONObject().put("state","complete").put("start",1575979200000L).put("plannedDays",3));
+        check(invoke(store,"save",owner,id,0L,value,transaction,"local_pin").equals(1L),"Rehabilitation save failed");
+        invoke(store,"save",owner,id,0L,value,transaction,"local_pin");
+        check(((java.util.List<?>)invoke(store,"list",owner)).size()==1&&((java.util.List<?>)invoke(store,"history",owner)).size()==1,"Rehabilitation duplicated or captured legacy visit period");
+        check(((java.util.List<?>)invoke(store,"list",other)).isEmpty(),"Cross-patient rehabilitation data");
+        for(String failure:new String[]{"stale","invalid","permission","replay"}) {
+            org.json.JSONObject next=new org.json.JSONObject(value.toString()).put("endDate",failure.equals("invalid")?"2020-01-01":"2020-03-12");
+            boolean rejected=false;try{invoke(store,"save",owner,id,failure.equals("stale")||failure.equals("replay")?0L:1L,next,
+                failure.equals("replay")?transaction:java.util.UUID.randomUUID().toString(),failure.equals("permission")?"remote_unknown":"local_pin");}
+            catch(java.lang.reflect.InvocationTargetException expected){rejected=true;}check(rejected,"Invalid rehabilitation save accepted: "+failure);
+        }
+        final Class<?> function=loader.loadClass("kotlin.jvm.functions.Function0");
+        Object failing=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{function},new java.lang.reflect.InvocationHandler(){
+            public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] arguments)throws Throwable {
+                if(method.getName().equals("invoke")) {
+                    DumpInstrumentation.invoke(store,"save",owner,id,1L,new org.json.JSONObject(value.toString()).put("endDate","2020-03-12"),java.util.UUID.randomUUID().toString(),"local_pin");
+                    throw new IllegalStateException("SYNTHETIC_REHAB_ABORT");
+                }return null;
+            }
+        });
+        boolean aborted=false;try{invoke(db,"atomic",failing);}catch(java.lang.reflect.InvocationTargetException expected){aborted=true;}
+        Object row=((java.util.List<?>)invoke(store,"list",owner)).get(0);
+        check(aborted&&invoke(row,"getRevision").equals(1L)&&((java.util.List<?>)invoke(store,"history",owner)).size()==1,"Rehabilitation rollback left partial source or audit");
+        Object reports=loader.loadClass("com.rehab2.settings.RehabilitationReports").getField("INSTANCE").get(null);
+        for(String language:new String[]{"sl","uk","bilingual","private"}) {
+            byte[] pdf=(byte[])invoke(reports,"pdf",999999L,invoke(store,"list",owner),language.equals("sl")?"sl":"uk",language.equals("bilingual")?"sl":null,"2020-02-25",!language.equals("private"));
+            File output=new File(getContext().getExternalFilesDir(null),"fg-rehabilitation-"+language+".pdf");try(FileOutputStream stream=new FileOutputStream(output)){stream.write(pdf);}
+            android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+            check(renderer.getPageCount()>0,"Rehabilitation PDF empty");renderer.close();
+        }
+        invoke(store,"save",owner,id,1L,new org.json.JSONObject(value.toString()).put("endDate","2020-03-12"),java.util.UUID.randomUUID().toString(),"local_pin");
+        Object audit=((java.util.List<?>)invoke(store,"history",owner)).get(0);org.json.JSONObject history=(org.json.JSONObject)invoke(audit,"getValue");
+        check(history.getJSONObject("before").getString("endDate").equals("2020-03-11")&&history.getJSONObject("after").getString("endDate").equals("2020-03-12"),"Original rehab date lost in correction");
+        org.json.JSONObject backup=(org.json.JSONObject)invoke(db,"snapshot",owner);invoke(db,"restore",backup);invoke(db,"restore",backup);
+        check(((java.util.List<?>)invoke(store,"history",owner)).size()==2&&((java.util.List<?>)invoke(db,"list",owner,"period")).size()==2,"Restore changed therapy or rehabilitation identities");
+        // Empty synthetic destination exercises the new-record branch, not only no-op replay.
+        org.json.JSONObject copy=new org.json.JSONObject(backup.toString()).put("patient",other);invoke(db,"restore",copy);invoke(db,"restore",copy);
+        Object restored=((java.util.List<?>)invoke(store,"list",other)).get(0);
+        check(invoke(restored,"getRevision").equals(2L),"Fresh restore reset source revision and detached audit");
+        invoke(store,"save",other,id,2L,new org.json.JSONObject(value.toString()).put("endDate","2020-03-13"),java.util.UUID.randomUUID().toString(),"local_pin");
+        check(invoke(((java.util.List<?>)invoke(store,"list",owner)).get(0),"getRevision").equals(2L),"Editing restored synthetic owner changed source owner");
+        String invalidOwner=syntheticProfile(loader,"sl");org.json.JSONObject invalid=new org.json.JSONObject(backup.toString()).put("patient",invalidOwner);
+        invalid.getJSONArray("observation").getJSONObject(0).put("revision",0);
+        boolean invalidRejected=false;try{invoke(db,"restore",invalid);}catch(java.lang.reflect.InvocationTargetException expected){invalidRejected=true;}
+        check(invalidRejected&&((java.util.List<?>)invoke(db,"list",invalidOwner,"period")).isEmpty(),"Invalid import left partial earlier-kind rows");
     }
     private void testHistoricalAgeReport(ClassLoader loader)throws Exception {
         Object reports=loader.loadClass("com.rehab2.settings.ClinicalReports").getField("INSTANCE").get(null);

@@ -55,14 +55,31 @@ object PatientDates {
     /** Half-open calendar periods [start,end); an open end is capped at reference.
      * Overlaps/duplicates count once. Invalid/reversed periods fail rather than disappearing. */
     data class Period(val start:String,val end:String?)
-    fun activeDays(periods:List<Period>,reference:String):Long {
+    fun activeDays(periods:List<Period>,reference:String):Long = union(calendarIntervals(periods,reference))
+    private fun calendarIntervals(periods:List<Period>,reference:String):List<Interval> {
         val limit=ordinal(requireNotNull(parse(reference)))
-        return union(periods.map { p->
+        require(periods.size<=100000)
+        return periods.map { p->
             val start=ordinal(requireNotNull(parse(p.start)))
             val end=p.end?.let{ordinal(requireNotNull(parse(it)))}?:maxOf(start,limit)
             require(end>=start)
             Interval(minOf(start,limit),minOf(end,limit))
-        })
+        }
+    }
+    /** Subtract pauses from each course before combining courses. Closed periods never
+     * grow; historical views stop at reference. Concurrent active days count only once. */
+    fun activeIntervals(period:Period,pauses:List<Period>,reference:String):List<Interval> {
+        var result=calendarIntervals(listOf(period),reference).filter{it.end>it.start}
+        for(pause in calendarIntervals(pauses,reference)) {
+            result=result.flatMap { span->
+                if(pause.end<=span.start||pause.start>=span.end)listOf(span)
+                else buildList {
+                    if(pause.start>span.start)add(Interval(span.start,pause.start))
+                    if(pause.end<span.end)add(Interval(pause.end,span.end))
+                }
+            }
+        }
+        return result
     }
     /** Union of explicitly observed elapsed intervals only. This never treats device uptime as use. */
     data class Interval(val start:Long,val end:Long)
