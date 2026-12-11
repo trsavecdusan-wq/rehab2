@@ -36,6 +36,11 @@ class CalendarDateField(private val context:Context, private val edit:EditText, 
             val date=L10n.calendarDateValue(y,m+1,d)
             if(!pastOnly||com.rehab2.patient.PatientDates.validBirthDate(date))setOriginal(date)
         },parts[0],parts[1]-1,parts[2])
+        // DatePicker's delegate initially reads the process default locale, independently
+        // of its localized Context. Refresh its date formatters via the public View API;
+        // changing Locale.setDefault would also affect unrelated users/reports.
+        dialog.datePicker.dispatchConfigurationChanged(configuration)
+        dialog.datePicker.firstDayOfWeek=Calendar.getInstance(L10n.locale(code)).firstDayOfWeek
         if(pastOnly)dialog.datePicker.maxDate=System.currentTimeMillis()
         dialog.setTitle(L10n.text("ui.chooseDate",code))
         dialog.setButton(DatePickerDialog.BUTTON_NEUTRAL,L10n.text("ui.clearDate",code)){_,_->setOriginal("")}

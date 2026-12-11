@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Jezik dejanskega koledarja — testna 1.2.892 / 11080
+
+- **FAILED_TEST → popravek; ponovitev še čaka**: emulator 888, drugi poskus [48765057732](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48765057732), odpre koledar brez prejšnjega BadToken/crasha. Zajem pokaže ukrajinski mesec in gumbe, a angleško glavo datuma. Androidov DatePicker svojo glavo inicializira s procesnim Locale.getDefault. Lokalni Configuration se zdaj posreduje tudi widgetu prek javnega dispatchConfigurationChanged; prvi dan tedna sledi izbranemu jeziku. Procesnega jezika drugih uporabnikov/poročil ne spreminjamo.
+- Test ni več vezan na naslov, ki ga Android v koledarskem načinu skrije: preveri dejanski datePicker, preveden gumb, jezik glave datuma in nespremenjen PID. Zahteva tako odkrije dejansko mešanje jezikov. Preveri UK in SL v istem procesu.
+- **VERIFIED**: Kotlin kompilacija in Python sintaksa. Štirje novi PDF-ji zdravstvenih dogodkov iz dejanskega Androida 888 so besedilno in vizualno pregledani: SL, UK, dvojezično in izključeni izvirniki; pravilna cirilica/šumniki, referenčni datum, arhiv in izrecni izvoz opomb, brez odrezanega besedila.
+- **VERIFIED**: podpisana 890 je uspela že prvič; debug opravilo je prvič odpovedalo pri pridobivanju knjižnic. Ponovitev neuspešnega opravila iste kode [48767644908](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48767644908) uspe. Celotni novi UI preizkus 890 še teče; to ni potrditev fizičnih naprav.
+- Nova vsebina dobi prosto sodo testno številko **1.2.892 / 11080**. F/G ostaja **IN_PROGRESS**. Ni produkcijske objave, uvedbe backend ali fizične namestitve.
+
 ## Rehabilitacijska obdobja in varna obnova — razvojna 1.2.890 / 11078
 
 - **IMPLEMENTED; VERIFIED lokalno; Android čaka**: nov zaščiten urejevalnik koledarskih rehabilitacijskih obdobij uporablja obstoječi šifrirani period in iste pacientove UUID-je. Zapis je ločen z module=rehabilitation; obstoječi seznam terapevtskih obiskov ga ne zamenja za štoparico/obravnavo. Začetek, zaključek, več prekinitev/ponovnih začetkov, izvajalec in izvirne opombe so izvorni podatki. Prazni konec pomeni odprto obdobje, ne izmišljen datum.

@@ -117,7 +117,17 @@ def localization_ui(active):
   assert age.get('focusable')=='false','Computed age is still editable'
   tap(seek('com.rehab2:id/editPatientBirthDate'),'com.rehab2:id/editPatientBirthDate')
   calendar=save('fg-birth-calendar-'+language)
-  assert node(calendar,pack['ui.chooseDate']) is not None and node(calendar,pack['ui.clearDate']) is not None, 'Localized calendar did not open; inspect logcat for crash'
+  # Calendar mode suppresses the dialog title. Inspect the actual picker and header;
+  # merely checking translated buttons would miss Android's cached English formatter.
+  assert node(calendar,'android:id/datePicker') is not None, 'Native calendar did not open; inspect logcat for crash'
+  clear=node(calendar,'android:id/button3')
+  assert clear is not None and clear.get('text','').casefold()==pack['ui.clearDate'].casefold()
+  header=node(calendar,'android:id/date_picker_header_date')
+  assert header is not None and header.get('text','').strip(),'Calendar date header missing'
+  date_text=header.get('text','').casefold()
+  weekdays={'uk':['пн','вт','ср','чт','пт','сб','нд'],'sl':['pon','tor','sre','čet','pet','sob','ned']}
+  assert any(re.search(r'(?<!\w)'+day+r'(?!\w)',date_text) for day in weekdays[language]), ('Mixed calendar header',language,date_text)
+  assert not re.search(r'(?<!\w)(mon|tue|wed|thu|fri|sat|sun)(?!\w)',date_text),('English calendar header',date_text)
   assert shell('pidof '+pkg).strip()==pid_before,'Opening calendar crashed/restarted the app'
   tap(calendar,'android:id/button2')
   shell('input keyevent KEYCODE_BACK')
