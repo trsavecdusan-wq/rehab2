@@ -81,6 +81,7 @@ object L10n {
         val keys=loaded.getValue("sl").keys;check(loaded.values.all{it.keys==keys&&it.values.all(String::isNotBlank)}){"INCOMPLETE_LANGUAGE_PACK"};packs=loaded
     }
     fun supported()=packs.keys.toList()
+    fun contains(key:String,language:String):Boolean { requireLanguage(language);return packs.getValue(language).containsKey(key) }
     fun requireLanguage(language:String){require(packs.containsKey(language)){"UNSUPPORTED_LANGUAGE"}}
     fun text(key:String,language:String,vararg arguments:Pair<String,String>):String {
         requireLanguage(language);val text=packs.getValue(language)[key]?:error("MISSING_TRANSLATION:$key")

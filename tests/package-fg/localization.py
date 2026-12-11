@@ -252,6 +252,21 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/'app/src/main/java/com/rehab2'/path).read_text(encoding='utf-8')
             self.assertIn('AacEditorStorage.syncProfileSpeech(this, previous, profile)',source)
             self.assertNotIn('profile.speechByItemId().map',source)
+    def test_monitoring_messages_are_translated_after_storage(self):
+        base=ROOT/'app/src/main/java/com/rehab2'
+        for name in ['LiveTestSession','LiveCapture','LiveQuestionChoices','EventVideo']:
+            source=(base/'aac'/f'{name}.kt').read_text(encoding='utf-8')
+            for key in re.findall(r'"(monitor\.system\.[A-Za-z_]+)"',source):
+                for pack in self.packs.values():self.assertIn(key,pack)
+        for kind in ['session_start','session_stop','tap','ai_transcript','ai_visible','question_recognized','question_ended','capture_audio','capture_camera','video_start','video_end','note_observed','note_confirmed','review_unknown','review_confirmed']:
+            for pack in self.packs.values():self.assertIn('monitor.event.'+kind,pack)
+        source=(base/'aac/LiveReporting.kt').read_text(encoding='utf-8')
+        self.assertIn('MonitoringText.jsonLine(row,language)',source)
+        self.assertIn('L10n.messageToJson(it)',source)
+        source=(base/'aac/LiveQuestionChoices.kt').read_text(encoding='utf-8')
+        self.assertNotIn('if(language=="uk")',source)
+        for id in ['no','yes','not_this']:
+            for pack in self.packs.values():self.assertIn('content.answer.'+id,pack)
     def test_legacy_errors_and_audio_diagnostics_use_shared_packs(self):
         import hashlib
         originals=json.loads((ROOT/'tests/package-fg/legacy-error-keys.json').read_text(encoding='utf-8'))

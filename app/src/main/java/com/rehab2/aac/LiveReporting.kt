@@ -111,7 +111,9 @@ object LiveReporting {
             val rows = json.getJSONArray("events")
             json.put("omitted",json.optInt("omitted")+omittedEvents.getAndSet(0))
             if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
-            rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)).put("referenceMs",event.referenceMs))
+            rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)).put("referenceMs",event.referenceMs).apply {
+                event.presentation?.let { put("presentation",L10n.messageToJson(it)) }
+            })
             save(file, json)
         }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.15b3487572d4").copy(failed=true) } }finally{queuedEvents.decrementAndGet()} }
     }
@@ -130,10 +132,17 @@ object LiveReporting {
             val interval = preferences.getInt("minutes", 5).coerceIn(1, 60) * 60000L
             if (System.currentTimeMillis() - json.getLong("since") >= interval) {
                 val rows = json.getJSONArray("events")
-                val complete = (0 until rows.length()).joinToString("\n") { i -> val row = rows.getJSONObject(i); "${row.optString("session")} ${row.optLong("ms")} ms [${row.optString("kind")}] ${row.optString("detail")}" }
-                val body = complete.take(22000)
-                val truncated=complete.length>22000 || json.optInt("omitted")>0
-                if (put(c, patient, json.getString("id"), "events", L10n.supported().associateWith{header(c,patient,it)+L10n.text("mail.eventsOriginal",it)+"\n"+body+(if(truncated) L10n.text("screen.monitor.d31045455946",it) else "")})) events.delete()
+                val texts=L10n.supported().associateWith { language ->
+                    val complete=(0 until rows.length()).joinToString("\n") { i ->
+                        val row=rows.getJSONObject(i)
+                        "${row.optString("session")} • "+com.rehab2.settings.MonitoringText.jsonLine(row,language)
+                    }
+                    val body=complete.take(22000).let { if(it.lastOrNull()?.isHighSurrogate()==true)it.dropLast(1) else it }
+                    val truncated=complete.length>body.length || json.optInt("omitted")>0
+                    header(c,patient,language)+L10n.text("mail.eventsOriginal",language)+"\n"+body+
+                        if(truncated)L10n.text("screen.monitor.d31045455946",language) else ""
+                }
+                if (put(c, patient, json.getString("id"), "events", texts)) events.delete()
             }
         }
         var networkAttempts=0

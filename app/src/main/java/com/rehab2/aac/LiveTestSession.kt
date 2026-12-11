@@ -6,10 +6,12 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.Button
 import com.rehab2.R
+import com.rehab2.settings.L10n
+import com.rehab2.settings.MonitoringText
 
 /** Bounded session timeline. Capture consent and lifecycle are owned by LiveCapture. */
 object LiveTestSession {
-    data class Event @JvmOverloads constructor(val elapsedMs: Long, val kind: String, val detail: String, val tap: Int, val referenceMs:Long? = null)
+    data class Event @JvmOverloads constructor(val elapsedMs: Long, val kind: String, val detail: String, val tap: Int, val referenceMs:Long? = null, val presentation:L10n.Message? = null)
     private val events = ArrayList<Event>()
     private var started = 0L
     private var tap = 0
@@ -28,7 +30,7 @@ object LiveTestSession {
         started = SystemClock.elapsedRealtime()
         expires = started + 24 * 60 * 60 * 1000L
         active = true
-        record("session_start", "Začetek skupne časovnice; podatki AI ostanejo nepotrjeni.")
+        recordSystem("session_start", L10n.message("monitor.system.start"))
     }
     @Synchronized fun stop() { record("session_stop"); active = false; LiveCapture.manualStop() }
     @Synchronized fun clear() { active = false; LiveCapture.stop(); events.clear(); tap = 0; patient = ""; expires = 0L }
@@ -40,16 +42,23 @@ object LiveTestSession {
         append(Event(elapsedMs(),kind,detail.take(2000),tap,referenceMs?.takeIf { it in 0..elapsedMs() }))
     }
     @Synchronized fun observation(kind:String,detail:String,startMs:Long) {
+        observationWithContext(kind,detail,startMs,null)
+    }
+    @Synchronized fun observationWithContext(kind:String,detail:String,startMs:Long,presentation:L10n.Message?) {
         app?.let { validate(it) }
         if(!active || startMs<0 || startMs>elapsedMs())return
         if(events.size>=2000)events.removeAt(0)
-        append(Event(startMs,kind,detail.take(2000),tap))
+        append(Event(startMs,kind,detail.take(2000),tap,presentation=presentation))
     }
     @Synchronized fun validate(context: Context) {
         if (expires > 0 && (SystemClock.elapsedRealtime() >= expires ||
                 runCatching { AacPatientImages.store(context).currentPatientId() }.getOrNull() != patient)) clear()
     }
     @Synchronized fun record(kind: String, detail: String = "") {
+        recordEvent(kind,detail,null)
+    }
+    @Synchronized fun recordSystem(kind:String,presentation:L10n.Message) { recordEvent(kind,"",presentation) }
+    private fun recordEvent(kind:String,detail:String,presentation:L10n.Message?) {
         LiveCapture.speechEvent(kind)
         if (!active) return
         val context = app ?: return
@@ -60,7 +69,7 @@ object LiveTestSession {
         if (SystemClock.elapsedRealtime() >= expires) { clear(); return }
         if (kind == "tap") tap++
         if (events.size >= 2000) events.removeAt(0)
-        append(Event(SystemClock.elapsedRealtime() - started, kind, detail.take(2000), tap))
+        append(Event(SystemClock.elapsedRealtime() - started, kind, detail.take(2000), tap,presentation=presentation))
     }
     private fun append(event: Event) { events += event; LiveReporting.record(patient, sessionId, event) }
     @Synchronized fun snapshot(): List<Event> {
@@ -109,7 +118,7 @@ object LiveTestSession {
             rows.filter { it.kind=="question_ended" }.takeLast(30).forEach { question ->
                 val selection=rows.firstOrNull { it.kind=="tap" && it.elapsedMs>=question.elapsedMs && it.elapsedMs-question.elapsedMs<=120000 }
                 val visible=rows.filter { it.kind=="ai_visible" && kotlin.math.abs(it.elapsedMs-question.elapsedMs)<=20000 }
-                appendLine(t("screen.monitor.d63ea1490782", "p0" to (question.elapsedMs).toString(), "p1" to (selection?.detail?:t("screen.monitor.debe489a21db")).toString(), "p2" to (selection?.let { com.rehab2.settings.L10n.measure(it.elapsedMs-question.elapsedMs,"ms",language) }?:"—").toString(), "p3" to (visible.joinToString { "${it.elapsedMs} ms: ${it.detail}" }.ifBlank { t("screen.monitor.none") }).toString()))
+                appendLine(t("screen.monitor.d63ea1490782", "p0" to (question.elapsedMs).toString(), "p1" to (selection?.detail?:t("screen.monitor.debe489a21db")).toString(), "p2" to (selection?.let { com.rehab2.settings.L10n.measure(it.elapsedMs-question.elapsedMs,"ms",language) }?:"—").toString(), "p3" to (visible.joinToString { MonitoringText.line(it.kind,it.elapsedMs,it.detail,it.presentation,language) }.ifBlank { t("screen.monitor.none") }).toString()))
             }
             rows.filter { it.kind == "tap" }.takeLast(50).forEach { t ->
                 val group = rows.filter { it.tap == t.tap }
@@ -120,7 +129,7 @@ object LiveTestSession {
             if (corrections > 0) appendLine(t("screen.monitor.d674ef33aa00", "p0" to (corrections).toString()))
             appendLine(t("screen.monitor.5ac066829c5c"))
             appendLine(t("screen.monitor.originalEvidence"))
-            rows.takeLast(200).forEach { appendLine("${com.rehab2.settings.L10n.measure(it.elapsedMs,"ms",language)} [${it.kind}]: ${it.detail}") }
+            rows.takeLast(200).forEach { appendLine(MonitoringText.line(it.kind,it.elapsedMs,it.detail,it.presentation,language)) }
             appendLine(t("screen.monitor.765181408ef6"))
         }
     }

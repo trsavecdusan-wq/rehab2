@@ -561,8 +561,12 @@ public class DumpInstrumentation extends Instrumentation {
         String originalObservation="ČŠŽ — ОРИГІНАЛ: Її Єє Ґґ; {p0}";
         try {
             events.clear();events.add(eventType.getConstructor(long.class,String.class,String.class,int.class,Long.class).newInstance(1000L,"note_observed",originalObservation,0,null));
+            Object central=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
+            Object metadata=invoke(central,"messageFromJson",new org.json.JSONObject().put("messageVersion",1).put("key","monitor.system.questionEnded").put("failed",false).put("arguments",new org.json.JSONObject().put("start",1000).put("end",1500)));
+            events.add(eventType.getConstructor(long.class,String.class,String.class,int.class,Long.class,loader.loadClass("com.rehab2.settings.L10n$Message")).newInstance(1500L,"question_ended","",0,null,metadata));
             String slReport=(String)invoke(timeline,"report",getContext(),"sl"),ukReport=(String)invoke(timeline,"report",getContext(),"uk");
             check(slReport.contains("Dogodki seje")&&ukReport.contains("Події сеансу")&&!ukReport.contains("Dogodki seje"),"Session report has wrong language");
+            check(slReport.contains("Konec vprašanja")&&ukReport.contains("Кінець запитання")&&ukReport.contains("Початок:")&&!ukReport.contains("Začetek:"),"Stored system event was not localized for the report recipient");
             check(slReport.contains(originalObservation)&&ukReport.contains(originalObservation),"Original observation translated or interpolated");
         } finally {events.clear();}
         for(String language:new String[]{"sl","uk"}) {

@@ -1,5 +1,7 @@
 package com.rehab2.aac
 
+import com.rehab2.settings.L10n
+
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -31,7 +33,7 @@ object LiveQuestionChoices {
         val endedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-endMs)
         val startedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-startMs)
         if(owner!=state.patient || sessionId!=session || startedAt<cutoff || endedAt<=cutoff || state.isAnswering()) {
-            LiveTestSession.record("question_stale","session/selection cutoff");return
+            LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleSelection"));return
         }
         val epoch=revision
         io.execute {
@@ -42,11 +44,11 @@ object LiveQuestionChoices {
             main.post {
                 if(epoch!=revision || !LiveCapture.questionSessionValid(sessionId,owner) ||
                     runCatching { AacPatientImages.store(c).currentPatientId() }.getOrNull()!=owner) {
-                    LiveTestSession.record("question_stale","result invalidated");return@post
+                    LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.invalidated"));return@post
                 }
                 if(decision==null)return@post // Ordinary conversation never replaces a pending question.
-                LiveTestSession.observation("question_recognized","language=${decision.language}; UNCONFIRMED speaker=unknown; $text",startMs)
-                LiveTestSession.observation("question_ended","Začetek $startMs ms; konec $endMs ms; prepis nepotrjen.",endMs)
+                LiveTestSession.observationWithContext("question_recognized",text,startMs,L10n.message("monitor.system.recognized","language" to decision.language))
+                LiveTestSession.observationWithContext("question_ended","",endMs,L10n.message("monitor.system.questionEnded","start" to startMs,"end" to endMs))
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())
                 if(decision.reason !in setOf("explicit_two_options","specific_question"))
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
@@ -70,10 +72,8 @@ object LiveQuestionChoices {
         LiveTestSession.record("question_answer_$kind", "id=${state.current?.serial}")
         clear("answer_$kind")
     }
-    fun speechText(item:AacItem,language:String):String? = when(item.id) {
-        "no" -> if(language=="uk")"Ні." else "Ne."
-        "yes" -> if(language=="uk")"Так." else "Da."
-        "not_this" -> if(language=="uk")"Нічого з цього." else "Nič od tega."
-        else -> null // Existing item speech/cache, including personal edits, remains authoritative.
+    fun speechText(item:AacItem,language:String):String? {
+        if(language !in L10n.supported() || item.id !in setOf("no","yes","not_this"))return null
+        return L10n.text("content.answer.${item.id}",language)
     }
 }

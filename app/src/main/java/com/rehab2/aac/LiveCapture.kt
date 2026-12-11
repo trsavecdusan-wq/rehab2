@@ -1,5 +1,7 @@
 package com.rehab2.aac
 
+import com.rehab2.settings.L10n
+
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -136,7 +138,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 } else if (result.isSuccess) {
                     remoteId=createdId;remoteToken=createdToken
                     sessionReady=true
-                    LiveTestSession.record("external_consent", "OpenAI prek nastavljenega backenda; mikrofon=$mic, kamera=$camera; brez trajne hrambe posnetkov")
+                    LiveTestSession.recordSystem("external_consent", L10n.message("monitor.system.consent", "mic" to mic, "camera" to camera))
                     status=com.rehab2.settings.L10n.message("screen.monitor.109c31bee059"); resumeCapture(); done(true)
                 } else { status=com.rehab2.settings.L10n.message("screen.monitor.b5e7b5de4a0c").copy(failed=true); done(false) }
             }
@@ -319,35 +321,36 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         if(!valid(epoch))return
         if(kind=="camera")app?.let { EventClips.camera(it,sessionPatient,LiveTestSession.sessionId,body) }
         if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
-        LiveTestSession.record("capture_${kind}","${body.optLong("startMs")}–${body.optLong("endMs")} ms; dejanski zajem; brez razlage pomena")
+        LiveTestSession.recordSystem("capture_${kind}",L10n.message("monitor.system.capture","start" to body.optLong("startMs"),"end" to body.optLong("endMs")))
         if(keepRaw) app?.let { c -> runCatching {
             if(kind=="audio")LivePatientNotes.saveRaw(c,sessionPatient,"wav",Base64.decode(body.getString("wav"),Base64.NO_WRAP))
             else for(i in 0 until body.getJSONArray("frames").length()) LivePatientNotes.saveRaw(c,sessionPatient,"jpg",Base64.decode(body.getJSONArray("frames").getString(i),Base64.NO_WRAP))
         } }
         if(!sendAi){status=com.rehab2.settings.L10n.message("screen.monitor.3e3ad9c0fc2b", "p0" to (audioVerified), "p1" to (cameraVerified));return}
-        if(!busy.compareAndSet(false,true)){LiveTestSession.record("capture_skipped","Storitev zasedena; brez čakalne vrste.");return}
+        if(!busy.compareAndSet(false,true)){LiveTestSession.recordSystem("capture_skipped",L10n.message("monitor.system.busy"));return}
         val id=remoteId;val token=remoteToken;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
         io.execute {
             try {
                 if(!valid(epoch))return@execute
                 val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,token)
-                if(!valid(epoch) || id!=remoteId){LiveTestSession.record("question_stale","capture generation");return@execute}
-                if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.record("audio_excluded","Speech began during transcription; result discarded.");return@execute}
+                if(!valid(epoch) || id!=remoteId){LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleCapture"));return@execute}
+                if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.recordSystem("audio_excluded",L10n.message("monitor.system.speechOverlap"));return@execute}
                 check(!result.optBoolean("simulated",true))
                 if(kind=="audio")audioVerified=true else cameraVerified=true
-                val description=if(kind=="camera")when(result.optString("text")){
-                    "head_up_down"->"Premik glave gor/dol; pomen ni potrjen."
-                    "head_left_right"->"Premik glave levo/desno; pomen ni potrjen."
-                    "head_turn"->"Obrat glave; pomen ni potrjen."
-                    "gaze_away"->"Možen pogled stran; pomen ni potrjen."
-                    else->"Ni jasno opaznega dogodka; to ne pomeni odgovora NE."
-                }else result.optString("text").ifBlank{"Nerazumljiv ali tih odziv. Preverite z DA / NE / NE VEM ali skrbnikom."}
-                val detail="${body.optLong("startMs")}–${body.optLong("endMs")} ms; vir AI; govorec NEZNAN; NEPOTRJENO: $description"
-                LiveTestSession.observation(if(kind=="audio")"ai_transcript" else "ai_visible",detail,body.optLong("startMs"))
+                val original=if(kind=="audio")result.optString("text") else ""
+                val metadata=if(kind=="audio" && original.isNotBlank())
+                    L10n.message("monitor.system.transcript","start" to body.optLong("startMs"),"end" to body.optLong("endMs"))
+                else {
+                    val observation=if(kind=="audio")"noSpeech" else result.optString("text")
+                        .takeIf { it in setOf("head_up_down","head_left_right","head_turn","gaze_away") }?:"noObservation"
+                    L10n.message("monitor.system.observation","start" to body.optLong("startMs"),"end" to body.optLong("endMs"),
+                        "description" to L10n.message("monitor.system.$observation"))
+                }
+                LiveTestSession.observationWithContext(if(kind=="audio")"ai_transcript" else "ai_visible",original,body.optLong("startMs"),metadata)
                 if(kind=="audio") main.post {
                     if(valid(epoch) && id==remoteId && audioGate.accepts(speech))
                         LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body)
-                    else LiveTestSession.record("question_stale","capture/speech changed before display")
+                    else LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleDisplay"))
                 }
                 status=com.rehab2.settings.L10n.message("screen.monitor.39e0fe099a90", "p0" to (if(mic) if(audioVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.81a35fe2a783") else com.rehab2.settings.L10n.message("screen.monitor.1afac640b4cc")), "p1" to (if(camera) if(cameraVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.2a86234bcf3a") else com.rehab2.settings.L10n.message("screen.monitor.572e0228f5a1")))
             }catch(error:Exception){if(valid(epoch)){main.post { if(valid(epoch))LiveQuestionChoices.clear("network_unavailable") };status=com.rehab2.settings.L10n.message("screen.monitor.2ac1bc3ed409").copy(failed=true);LiveTestSession.record("network_error",kind)

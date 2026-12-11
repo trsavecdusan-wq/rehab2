@@ -107,7 +107,7 @@ object EventVideo {
                                     }.build()
                                     s.setRepeatingRequest(request,null,handler);recorder!!.start()
                                     synchronized(this@EventVideo){started=LiveTestSession.elapsedMs();lastStarted=android.os.SystemClock.elapsedRealtime();pcm.reset();audioStart=-1;audioEnd=-1;recording=true}
-                                    LiveTestSession.record("video_start","Foreground event MP4; paired WAV uses same session clock")
+                                    LiveTestSession.recordSystem("video_start",com.rehab2.settings.L10n.message("monitor.system.videoStart"))
                                     handler.postDelayed({if(token==serial)finish(stillAllowed())},8000)
                                 }catch(_:Exception){finish(false)}
                             }
@@ -140,7 +140,7 @@ object EventVideo {
             .putInt(16000).putInt(32000).putShort(2).putShort(16).put("data".toByteArray()).putInt(bytes.size).put(bytes).array()
         val result=if(valid)Result(video!!,wav,started,end,audioStart,audioEnd)else null
         if(!valid)video?.delete()
-        LiveTestSession.record(if(valid)"video_end" else "video_unavailable","Event capture; ${end-started} ms; no inference of understanding")
+        LiveTestSession.recordSystem(if(valid)"video_end" else "video_unavailable",com.rehab2.settings.L10n.message("monitor.system.videoEnd","duration" to (end-started)))
         main.post{done(result)}
     }
 }

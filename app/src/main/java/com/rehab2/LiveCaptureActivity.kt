@@ -198,17 +198,17 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     }
     private fun review(){
         val rows=LiveTestSession.snapshot().filter{it.kind.startsWith("ai_") || it.kind=="note_observed"}.takeLast(50)
-        AlertDialog.Builder(this).setTitle(t("screen.monitor.5ab66487cd15")).setItems(rows.map{"${it.elapsedMs} ms ${it.detail}"}.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.5ab66487cd15")).setItems(rows.map{com.rehab2.settings.MonitoringText.line(it.kind,it.elapsedMs,it.detail,it.presentation,com.rehab2.settings.L10n.ui(this))}.toTypedArray()){_,i->
             val event=rows[i];val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             val meaning=EditText(this).apply{hint=t("screen.monitor.c824a0f75d7e");form.addView(this)}
             val source=Spinner(this).apply{adapter=ArrayAdapter(this@LiveCaptureActivity,android.R.layout.simple_spinner_dropdown_item,listOf(t("screen.monitor.ed17cf4268b6"),t("screen.monitor.b0fe5cab7ae6"),t("screen.monitor.f250121e78c4")));form.addView(this)}
-            AlertDialog.Builder(this).setTitle(t("screen.monitor.48a523c36bf2")).setMessage(event.detail).setView(form)
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.48a523c36bf2")).setMessage(com.rehab2.settings.MonitoringText.detail(event.detail,event.presentation,com.rehab2.settings.L10n.ui(this))).setView(form)
                 .setPositiveButton(t("screen.monitor.8bc60eccdf06")){_,_->
                     val detail=t("screen.monitor.4439a4bf917c", "p0" to (event.elapsedMs).toString(), "p1" to (source.selectedItem).toString(), "p2" to (meaning.text).toString())
                     LiveTestSession.annotate(if(source.selectedItemPosition==0)"review_unknown" else "review_confirmed",detail,event.elapsedMs)
                 }.setNeutralButton(t("screen.monitor.0d84ddf10da4")){_,_->
                     if(source.selectedItemPosition==0 || meaning.text.isBlank())toast(t("screen.monitor.f633fd385b9c"))
-                    else LivePatientNotes.add(this,meaning.text.toString(),listOf("observed_unknown","patient_confirmed","caregiver_confirmed")[source.selectedItemPosition],t("screen.monitor.d6d8ad2d3719", "p0" to (LiveTestSession.sessionId).toString(), "p1" to (event.elapsedMs).toString(), "p2" to (event.detail).toString()))
+                    else LivePatientNotes.add(this,meaning.text.toString(),listOf("observed_unknown","patient_confirmed","caregiver_confirmed")[source.selectedItemPosition],t("screen.monitor.d6d8ad2d3719", "p0" to (LiveTestSession.sessionId).toString(), "p1" to (event.elapsedMs).toString(), "p2" to com.rehab2.settings.MonitoringText.detail(event.detail,event.presentation,com.rehab2.settings.L10n.ui(this))))
                 }.setNegativeButton(t("screen.monitor.0d434e303c42"),null).show()
         }.show()
     }
