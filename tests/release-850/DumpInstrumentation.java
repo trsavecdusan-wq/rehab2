@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
+    private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(mirrorSettingsTest){result.putString("mirrorSettingsTest",testMirrorSettings());finish(-1,result);return;}
             if(musicTest){result.putString("musicTest",testMusic());finish(-1,result);return;}
             if(drawingTest){result.putString("drawingTest",testDrawing());finish(-1,result);return;}
             if(gamesTest){result.putString("gamesTest",testGames());finish(-1,result);return;}
@@ -304,6 +305,39 @@ public class DumpInstrumentation extends Instrumentation {
         rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Changed work copy used in old puzzle");
         invoke(repo,"removePhoto",a,id);rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Removed photo still offered");
         check(java.util.Arrays.equals(before,digest(source)),"Personal gallery original modified");
+    }
+    private String testMirrorSettings()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object db=loader.loadClass("com.rehab2.data.RehabDatabase").getConstructor(android.content.Context.class).newInstance(getContext());
+        Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        try{testMirrorSettings(loader,db,store);}finally{invoke(store,"close");}
+        return "PASS: four legacy mirror preferences preserved, canonical camera reader, no duplicate migration, mixed-source protection, patient isolation, atomic save/rollback, invalid migration leaves source intact and can retry";
+    }
+    private void testMirrorSettings(ClassLoader loader,Object db,Object store)throws Exception {
+        String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"sl");
+        android.content.SharedPreferences prefs=getContext().getSharedPreferences("mirror_"+owner,0);
+        check(prefs.edit().putBoolean("photo",false).putBoolean("sound",true).putInt("rear_seconds",60).putInt("idle_seconds",120).putString("unknown","DO_NOT_EXPORT").commit(),"Legacy fixture write");
+        Object migrated=invoke(store,"read",owner);org.json.JSONObject values=(org.json.JSONObject)invoke(migrated,"getValues");
+        check(!values.getBoolean("mirrorPhoto")&&values.getBoolean("mirrorSound")&&values.getString("mirrorRearSeconds").equals("60")&&values.getString("mirrorIdleSeconds").equals("120"),"Existing mirror values changed");
+        check(!values.toString().contains("DO_NOT_EXPORT")&&invoke(migrated,"getRevision").equals(1L),"Migration imports unregistered value or wrong revision");
+        invoke(store,"read",owner);int count=0;for(Object row:(java.util.List<?>)invoke(db,"list",owner,"observation"))if(invoke(row,"getId").equals("mirror_settings_migration"))count++;
+        check(count==1&&((java.util.List<?>)invoke(store,"history",owner)).isEmpty(),"Migration duplicated or falsely claimed value edit");
+        check(prefs.getInt("rear_seconds",0)==60&&!prefs.getBoolean("photo",true)&&prefs.getString("unknown","").equals("DO_NOT_EXPORT"),"Legacy source modified");
+        check(prefs.edit().putInt("rear_seconds",10).commit(),"Legacy stale fixture write");
+        check(((org.json.JSONObject)invoke(invoke(store,"read",owner),"getValues")).getString("mirrorRearSeconds").equals("60"),"Legacy source overwrites canonical state");
+        check(((org.json.JSONObject)invoke(invoke(store,"read",other),"getValues")).getBoolean("mirrorPhoto"),"Mirror preferences leak between patients");
+        java.util.Map<String,String> edits=new java.util.LinkedHashMap<>();edits.put("mirror.mirrorPhoto","true");edits.put("mirror.mirrorRearSeconds","15");
+        String tx=java.util.UUID.randomUUID().toString();invoke(store,"save",owner,1L,edits,"manual","local_pin","",tx);
+        Object configuration=loader.loadClass("com.rehab2.settings.MirrorConfiguration").getField("INSTANCE").get(null);
+        Object actual=invoke(configuration,"load",getContext(),owner);check((Boolean)invoke(actual,"getPhoto")&&invoke(actual,"getRearSeconds").equals(15),"Camera reader does not use catalog");
+        invoke(store,"rollback",owner,tx,2L);actual=invoke(configuration,"load",getContext(),owner);
+        check(!(Boolean)invoke(actual,"getPhoto")&&invoke(actual,"getRearSeconds").equals(60)&&((java.util.List<?>)invoke(store,"history",owner)).size()==2,"Mirror rollback not atomic/audited");
+        String invalid=syntheticProfile(loader,"sl");android.content.SharedPreferences bad=getContext().getSharedPreferences("mirror_"+invalid,0);check(bad.edit().putInt("rear_seconds",7).commit(),"Invalid fixture write");
+        boolean rejected=false;try{invoke(store,"read",invalid);}catch(Exception e){rejected=true;}check(rejected,"Invalid legacy delay silently migrated");
+        check(((java.util.List<?>)invoke(db,"list",invalid,"state")).isEmpty()&&((java.util.List<?>)invoke(db,"list",invalid,"observation")).isEmpty()&&bad.getInt("rear_seconds",0)==7,"Rejected migration changed source or left partial marker");
+        check(bad.edit().putInt("rear_seconds",30).commit(),"Repair fixture write");invoke(store,"read",invalid);
+        check(invoke(invoke(store,"read",invalid),"getRevision").equals(1L),"Failed migration cannot retry");
     }
     private void testReportPagination(ClassLoader loader)throws Exception {
         Object document=loader.loadClass("com.rehab2.settings.ReportDocument").getField("INSTANCE").get(null);
@@ -1057,6 +1091,7 @@ public class DumpInstrumentation extends Instrumentation {
         testTherapyCourses(loader,db);
         testPatientOverview(loader,db);
         testUsageTransactions(loader,db,store);
+        testMirrorSettings(loader,db,store);
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
         invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);

@@ -106,7 +106,7 @@ def games_ui(active):
  tap(seek(sl['games.puzzle.piece'].replace('{count}','2')),sl['games.puzzle.piece'].replace('{count}','2'));tap(seek(sl['games.puzzle.slot'].replace('{count}','2')),sl['games.puzzle.slot'].replace('{count}','2'))
  assert node(save('puzzle-completed-sl'),sl['games.complete']) is not None
  tap(seek(sl['games.exit']),sl['games.exit']);tap(save('puzzle-language-switch'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('puzzle-ua'),'UA')
- tap(open_games(uk),uk['games.puzzle.title']);tap(seek(uk['games.puzzle.photo'].replace('{count}','1')),uk['games.puzzle.photo'].replace('{count}','1'));tap(save('puzzle-choice-uk'),uk['games.start'])
+ tap(open_games(uk),uk['games.puzzle.title']);t=seek(uk['games.puzzle.photo'].replace('{count}','1'));click_node(next(n for n in t.iter('node') if n.get('class')=='android.widget.Button' and n.get('text')==uk['games.puzzle.photo'].replace('{count}','1')));tap(save('puzzle-choice-uk'),uk['games.start'])
  tap(seek(uk['games.help']),uk['games.help']);t=save('puzzle-help-uk');assert node(t,uk['games.next']) is not None
  shell('input keyevent KEYCODE_BACK');assert node(save('puzzle-back-main'),'com.rehab2:id/mainAacGridContainer') is not None
  assert shell(f'sha256sum {directory}/ci-puzzle.jpg').split()[0]==before_photo

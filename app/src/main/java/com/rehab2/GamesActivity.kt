@@ -127,7 +127,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }){(allowed,count,photos)->
             message.text=t(if(!allowed)"puzzle.permission" else if(count==0)"puzzle.empty" else if(photos.isEmpty())"puzzle.missing" else "puzzle.selectPhoto")
             photos.forEach{(index,photo)->
-                root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.photo","count" to number(index))},LinearLayout.LayoutParams(-1,dp(140)))
+                root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.photo","count" to number(index))
+                    isFocusable=true;setOnClickListener{if(!busy&&current()){puzzlePhoto=photo;choose("puzzle")}}
+                },LinearLayout.LayoutParams(-1,dp(140)))
                 button(t("puzzle.photo","count" to number(index))){puzzlePhoto=photo;choose("puzzle")}
             }
             if(offset>0)button(t("puzzle.previousPhotos")){choosePhotos((offset-4).coerceAtLeast(0))}

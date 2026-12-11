@@ -28,6 +28,13 @@ class LocalizationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.languages=load('manifest.json')['languages'];cls.packs={lang:load(lang+'.json') for lang in cls.languages}
+    def test_mirror_settings_catalog_labels(self):
+        for pack in self.packs.values():
+            self.assertIn('ui.category.mirror',pack)
+            for field in ['mirrorPhoto','mirrorSound','mirrorRearSeconds','mirrorIdleSeconds']:
+                for part in ['title','help']:
+                    self.assertTrue(pack['setting.mirror.'+field+'.'+part].strip())
+
     def test_supported_contract(self):
         self.assertIn('sl',self.languages);self.assertIn('uk',self.languages);self.assertEqual(len(set(self.languages)),len(self.languages))
         for lang,d in self.packs.items():

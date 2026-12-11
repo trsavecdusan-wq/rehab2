@@ -16,10 +16,13 @@ import org.json.JSONArray
 /** Protected catalog editor. Staging never writes until the full diff is confirmed. */
 class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
-        private var grant:Pair<Long,String>?=null
-        @Synchronized fun openAfterPin(c:Context,owner:String){require(java.util.UUID.fromString(owner).toString()==owner);grant=SystemClock.elapsedRealtime()+10000 to owner;c.startActivity(Intent(c,SettingsCenterActivity::class.java))}
-        @Synchronized private fun consume():String?{val g=grant;grant=null;return g?.takeIf{it.first>SystemClock.elapsedRealtime()}?.second}
+        private data class Grant(val until:Long,val owner:String,val category:String?)
+        private var grant:Grant?=null
+        @Synchronized fun openAfterPin(c:Context,owner:String)=openCategoryAfterPin(c,owner,null)
+        @Synchronized fun openCategoryAfterPin(c:Context,owner:String,category:String?){require(java.util.UUID.fromString(owner).toString()==owner);require(category==null||SettingsCatalog.all.any{it.category==category});grant=Grant(SystemClock.elapsedRealtime()+10000,owner,category);c.startActivity(Intent(c,SettingsCenterActivity::class.java))}
+        @Synchronized private fun consume():Grant?{val g=grant;grant=null;return g?.takeIf{it.until>SystemClock.elapsedRealtime()}}
     }
+    private var initialCategory:String?=null
     private lateinit var owner:String;private lateinit var store:SettingsStore;private lateinit var snapshot:SettingsStore.Snapshot
     private lateinit var root:LinearLayout;private lateinit var status:TextView
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -39,7 +42,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             SettingsCsv.preview(bytes,snapshot,templateImport)
         }){previewImport(it)}
     }
-    override fun onCreate(state:Bundle?){super.onCreate(state);owner=consume()?:run{finish();return};L10n.init(this);store=SettingsStore(this,RehabDatabase(this));page("center");reload()}
+    override fun onCreate(state:Bundle?){super.onCreate(state);val access=consume()?:run{finish();return};owner=access.owner;initialCategory=access.category;L10n.init(this);store=SettingsStore(this,RehabDatabase(this));page("center");reload()}
     private fun page(title:String){root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,24)};setContentView(ScrollView(this).apply{addView(root)})
         text(t(title),24f);button(t("back")){onBackPressed()};status=TextView(this).apply{textSize=18f};root.addView(status)}
     private fun text(value:String,size:Float=18f){root.addView(TextView(this).apply{text=value;textSize=size;setPadding(0,12,0,12)})}
@@ -47,7 +50,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(!closed)result.fold(done){e->message(if(e.message?.contains("CONFLICT")==true)t("conflict") else t("error"))}}}
     }
-    private fun reload(){work({store.read(owner)}){snapshot=it;draft.clear();home()}}
+    private fun reload(){work({store.read(owner)}){snapshot=it;draft.clear();val category=initialCategory;initialCategory=null;if(category==null)home()else catalog(category)}}
     private fun chooseLanguage(title:String,current:String,done:(String)->Unit){val codes=L10n.supported();AlertDialog.Builder(this).setTitle(title)
         .setSingleChoiceItems(codes.map{L10n.text("ui.languageName",it)}.toTypedArray(),codes.indexOf(current)){dialog,i->dialog.dismiss();done(codes[i])}.setNegativeButton(t("cancel"),null).show()}
     private fun home(){page("center");text(t("scope"));text(t("applyNextSession"))

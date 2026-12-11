@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Kandidat 922 — ogledalo uporablja iste nastavitve
+
+`MirrorConfiguration` prenese štiri registrirane legacy preference v en obstoječi šifrirani state zapis. Izvor ostane nedotaknjen; idempotentni marker je sam zapis, pripadajoče opazovanje dokumentira prenos brez izmišljenega izvajalca ali vrednostne spremembe. Neveljaven vhod ne ustvari delnega markerja. `SettingsStore`, `SettingsCatalog` (33 polj, različica 7), `MirrorSettings`, `MirrorPanel` in `SettingsCenterActivity` povežejo stare zaščitene menije z isto centralno shrambo. Ogledalo bere konfiguracijo v ozadju pred pridobitvijo kamere; rezultat po premoru/zaprtju je zavrnjen. Vsebina/časovniki/kamera videoklica niso predelani. Nastavitve so lokalne, izključene iz predlog, izrecno urejanje CSV pa uporablja ista preverjanja.
+
+SL/UK pomoč opisuje pomen, privzeto vrednost, območje, čas uveljavitve in obnovitev. Native preizkus pokrije štiri stare vrednosti, izključitev neznanega polja, nespremenjen izvirnik, ponovljeno branje, zastareli legacy zapis, lastništvo, centralno spremembo in rollback, zavrnjeno migracijo ter ponovitev po popravku. Nov ločeni emulator preveri resnično pot od starega PIN-vhoda do kataloga, gumb fotografiranja pred/po shranitvi, kamero, pomoč obeh jezikov in nespremenjeno mrežo.
+
+918 je imel uspešen native preizkus in neuspešno UI izbiro fotografije: avtomatika je izbrala neaktivno sliko, ne istoimenske tipke. V 922 je tudi slika aktivna, ker je to smiselna grafična izbirna površina. Igra ostane ročno začeta. Novi scenarij preverja oba vhoda. Spremenjena sta `GamesActivity` in UI test; izguba podatkov ali slaba migracija nista bila opažena. Ponovitev še čaka.
+
 ## Kandidat 920 — skupna postavitev poročil in ime jezika
 
 Vizualni pregled 916 je pokazal, da naslov ostane na prejšnji strani in da se kratek rezultat razdeli. `ReportDocument` dobi poimenovane skupine odstavkov; skupina, ki se prilega eni strani A4, ostane skupaj. Predolga skupina se normalno razdeli, naslovi pa zadržijo vsaj začetek naslednjega odstavka. `PatientOverviewReports` to uporablja za igre in risanje. `GameReports` uporabi obstoječi centralni `L10n.languageName`, da je ime jezika prevedeno za dokument. Noben izvirnik, metrika ali CSV identifikator ni spremenjen.

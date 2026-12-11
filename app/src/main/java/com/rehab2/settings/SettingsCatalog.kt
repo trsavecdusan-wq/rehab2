@@ -9,12 +9,12 @@ import org.json.JSONObject
 /** Shared metadata; each setting identifies its authoritative encrypted record. */
 object SettingsCatalog {
     const val SCHEMA=1
-    const val VERSION="fg-catalog-6"
-    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5",VERSION)
-    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4","fg-catalog-5",VERSION->setOf("learning","usage","games","drawing");else->emptySet()}
+    const val VERSION="fg-catalog-7"
+    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5","fg-catalog-6",VERSION)
+    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4","fg-catalog-5","fg-catalog-6"->setOf("learning","usage","games","drawing");VERSION->setOf("learning","usage","games","drawing","mirror");else->emptySet()}
     fun supports(version:String,spec:Spec)=spec.namespace in namespaces(version)&&
-        (version in setOf("fg-catalog-5",VERSION)||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))&&
-        (version==VERSION||spec.id !in setOf("games.puzzleLevel","games.puzzlePhotosEnabled"))
+        (version in setOf("fg-catalog-5","fg-catalog-6",VERSION)||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))&&
+        (version in setOf("fg-catalog-6",VERSION)||spec.id !in setOf("games.puzzleLevel","games.puzzlePhotosEnabled"))
     enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE }
     data class Text(val key:String) {fun get(language:String)=L10n.text(key,language)}
     data class Spec(val key:String,val category:String,val title:Text,val help:Text,val kind:Kind,
@@ -42,6 +42,8 @@ object SettingsCatalog {
         Spec(key,"games",Text("setting.games.$key.title"),Text("setting.games.$key.help"),kind,value,min,max,unit=unit,namespace="games",storage="games_settings")
     private fun drawing(key:String,kind:Kind,value:Any,min:Int=0,max:Int=0,choices:List<String> = emptyList(),unit:String="")=
         Spec(key,"drawing",Text("setting.drawing.$key.title"),Text("setting.drawing.$key.help"),kind,value,min,max,choices,unit,namespace="drawing",storage="drawing_settings")
+    private fun mirror(key:String,kind:Kind,value:Any,choices:List<String> = emptyList(),unit:String="")=
+        Spec(key,"mirror",Text("setting.mirror.$key.title"),Text("setting.mirror.$key.help"),kind,value,choices=choices,unit=unit,namespace="mirror",storage="mirror_settings",scope="device",templateAllowed=false)
     val all get()=listOf(
         s("enabled","learning",Kind.BOOLEAN,true),
         s("instructionLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
@@ -73,7 +75,11 @@ object SettingsCatalog {
         drawing("drawingEnabled",Kind.BOOLEAN,false),
         drawing("drawingWidth",Kind.INTEGER,8,2,24,unit="dp"),
         drawing("drawingColor",Kind.ENUM,"blue",choices=com.rehab2.rehabilitation.DrawingDocument.colors),
-        drawing("drawingMotifs",Kind.SET,JSONArray(com.rehab2.rehabilitation.DrawingDocument.motifs),choices=com.rehab2.rehabilitation.DrawingDocument.motifs)
+        drawing("drawingMotifs",Kind.SET,JSONArray(com.rehab2.rehabilitation.DrawingDocument.motifs),choices=com.rehab2.rehabilitation.DrawingDocument.motifs),
+        mirror("mirrorPhoto",Kind.BOOLEAN,true),
+        mirror("mirrorSound",Kind.BOOLEAN,false),
+        mirror("mirrorRearSeconds",Kind.ENUM,"30",choices=listOf("0","10","15","30","60","120","300"),unit="s"),
+        mirror("mirrorIdleSeconds",Kind.ENUM,"0",choices=listOf("0","10","15","30","60","120","300"),unit="s")
     )
     val byId get()=all.associateBy{it.id}
     fun defaults(c:Context,owner:String):JSONObject {

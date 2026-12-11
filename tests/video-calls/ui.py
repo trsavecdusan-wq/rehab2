@@ -131,6 +131,8 @@ try:
  pref=data+'/shared_prefs/aac_calls_v1_'+owner+'.xml'
  push_text(pref,'<map><string name="contacts">'+html.escape(json.dumps(contacts))+'</string></map>')
  marker=root+'/'+owner+'/ci-upgrade-marker.txt';push_text(marker,'synthetic personal file - preserve across update')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
+  push_text(data+'/shared_prefs/mirror_'+owner+'.xml','<map><boolean name="photo" value="false"/><boolean name="sound" value="false"/><int name="rear_seconds" value="10"/><int name="idle_seconds" value="0"/></map>')
  adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('upgraded-candidate')
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
@@ -152,6 +154,11 @@ try:
   assert 'callSpeechTest=PASS:' in speech,speech
   checks.append('Actual signed APK speech renderer, four language pairs with distinct synthetic cached audio, original fallback, stale/cancelled delivery and profile guard; no human voice or real call claimed')
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused signed Android speech renderer and upgrade; synthetic inspector sandbox only'},indent=2))
+  raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
+  exec(Path('tests/package-fg/mirror_settings_ui.py').read_text())
+  mirror_settings_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed mirror preference migration and existing PIN route; synthetic emulator only'},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='games':
   exec(Path('tests/package-fg/games_ui.py').read_text())

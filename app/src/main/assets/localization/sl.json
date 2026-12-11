@@ -32,7 +32,7 @@
   "ui.category.speech": "Govor",
   "ui.category.access": "Dostopnost",
   "ui.center": "NASTAVITVE, POMOČ IN POROČILA",
-  "ui.scope": "Ta katalog zajema učne nastavitve, igre, risanje in izrecno evidenco uporabe. Druge obstoječe nastavitve še urejate v njihovih menijih.",
+  "ui.scope": "Ta katalog zajema učne nastavitve, igre, risanje, ogledalo in izrecno evidenco uporabe. Druge obstoječe nastavitve še urejate v njihovih menijih.",
   "ui.back": "NAZAJ",
   "ui.menu": "MENI",
   "ui.save": "SHRANI SKUPINO SPREMEMB",
@@ -92,7 +92,7 @@
   "ui.reportCurrentTitle": "Trenutne nastavitve",
   "ui.reportChangesTitle": "Spremembe nastavitev",
   "ui.reportGuideTitle": "Pregled nastavitev",
-  "ui.reportScope": "Izvoz razpoložljivih izvozljivih nastavitev učenja, iger, risanja in evidence uporabe. Druge kategorije še niso vključene.",
+  "ui.reportScope": "Izvoz razpoložljivih izvozljivih nastavitev učenja, iger, risanja, ogledala in evidence uporabe. Druge kategorije še niso vključene.",
   "ui.reportNumber": "Evidenčna številka",
   "ui.reportVersion": "Različica aplikacije",
   "ui.reportDevice": "Naprava",
@@ -6558,5 +6558,14 @@
   "setting.games.puzzleLevel.title": "Začetna stopnja sestavljanke",
   "setting.games.puzzleLevel.help": "Od 1 do 6: 2, 4, 6, 9, 12 ali 16 delov. Celotna fotografija ostane vidna. Predlog stopnje upošteva tri primerljive končane igre iste fotografije brez pomoči; uporaba je vedno ročna.",
   "setting.games.puzzlePhotosEnabled.title": "Učne fotografije dovoljene v igrah",
-  "setting.games.puzzlePhotosEnabled.help": "Dovoli sestavljanke samo z že izbranimi fotografijami pacientove učne zbirke. Ne pregleduje celotne galerije in ne spreminja izvirnikov. Privzeto izključeno; dovoljenje se ne prenaša s predlogo. Izklop prepreči nov začetek ali nadaljevanje po premoru; shranjeni rezultati ostanejo."
+  "setting.games.puzzlePhotosEnabled.help": "Dovoli sestavljanke samo z že izbranimi fotografijami pacientove učne zbirke. Ne pregleduje celotne galerije in ne spreminja izvirnikov. Privzeto izključeno; dovoljenje se ne prenaša s predlogo. Izklop prepreči nov začetek ali nadaljevanje po premoru; shranjeni rezultati ostanejo.",
+  "ui.category.mirror": "Ogledalo",
+  "setting.mirror.mirrorPhoto.title": "Fotografiranje v ogledalu",
+  "setting.mirror.mirrorPhoto.help": "Omogoči gumb za fotografiranje v ogledalu za tega pacienta na tej napravi. Privzeto vključeno. Slika nastane samo po pacientovem dotiku in se shrani v njegovo lokalno galerijo; nastavitev sama ne vključi kamere in ne pošilja slik. Sprememba velja ob naslednjem odpiranju ogledala. Obnovite jo z Obnovi ali v zgodovini.",
+  "setting.mirror.mirrorSound.title": "Zvok ob fotografiranju",
+  "setting.mirror.mirrorSound.help": "Ob pacientovi izbiri fotografiranja v ogledalu predvaja kratek zvok zaklopa. Privzeto izključeno. Ne spreminja glasnosti govora ali radia. Velja za tega pacienta na tej napravi ob naslednjem odpiranju ogledala; obnovitev je v zgodovini.",
+  "setting.mirror.mirrorRearSeconds.title": "Vrnitev na sprednjo kamero",
+  "setting.mirror.mirrorRearSeconds.help": "Po preklopu na zadnjo kamero ogledalo po izbranem času znova pokaže sprednjo. Privzeto 30 sekund; 0 pomeni brez samodejne vrnitve. Dovoljene vrednosti so 0, 10, 15, 30, 60, 120 in 300 sekund. Ne spreminja kamere videoklica. Velja pri naslednjem odprtju ogledala na tej napravi; obnovitev v zgodovini.",
+  "setting.mirror.mirrorIdleSeconds.title": "Zapiranje ogledala brez dotika",
+  "setting.mirror.mirrorIdleSeconds.help": "Če pacient v ogledalu ničesar ne pritisne, se po izbranem času vrne komunikator. Privzeto 0, brez samodejnega zapiranja. Dovoljene vrednosti so 0, 10, 15, 30, 60, 120 in 300 sekund. To ni čas zaklepanja Androida. Velja pri naslednjem odprtju ogledala na tej napravi; obnovitev v zgodovini."
 }

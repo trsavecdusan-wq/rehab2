@@ -12,6 +12,7 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
     data class Snapshot(val owner:String,val revision:Long,val values:JSONObject)
     fun read(owner:String):Snapshot = db.atomic {
         require(UUID.fromString(owner).toString()==owner)
+        MirrorConfiguration.migrate(c,db,owner)
         val records=db.list(owner,"state").associateBy{it.id}
         val defaults=SettingsCatalog.defaults(c,owner)
         // Retain legacy extensions, but never let another record shadow a registered key.

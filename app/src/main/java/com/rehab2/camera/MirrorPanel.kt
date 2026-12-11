@@ -30,6 +30,8 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
     private var surface:Surface?=null
     private var opening=false
     private var releasing:(()->Unit)?=null
+    private var config:com.rehab2.settings.MirrorConfiguration.Values?=null
+    private var configGeneration=0L
     private var resumed=false
     private var destroyed=false
     private var capturePending=false
@@ -59,19 +61,26 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         policy.open();photo.isEnabled=false;switch.isEnabled=false
         texture.setOnTouchListener {_,e->if(e.action==MotionEvent.ACTION_DOWN)touch();true}
     }
-    fun resume() {if(destroyed)return;resumed=true;if(owner!=AacPatientImages.store(a).currentPatientId()){exit();return};touch();start()}
-    fun pause() {resumed=false;idleToken++;main.removeCallbacksAndMessages(null);release()}
+    fun resume() {if(destroyed)return;resumed=true;if(owner!=AacPatientImages.store(a).currentPatientId()){exit();return}
+        val generation=++configGeneration;config=null
+        io.execute{val value=runCatching{com.rehab2.settings.MirrorConfiguration.load(a,owner)}
+            main.post{if(!destroyed&&resumed&&generation==configGeneration&&owner==AacPatientImages.store(a).currentPatientId()){
+                value.onSuccess{config=it;touch();start()}.onFailure{message.text=t("screen.camera.06cbf97ee50e")}
+            }}
+        }
+    }
+    fun pause() {resumed=false;configGeneration++;idleToken++;main.removeCallbacksAndMessages(null);release()}
     fun destroy() {destroyed=true;pause();policy.close();io.shutdown()}
     private fun valid(token:Long)=!destroyed&&resumed&&policy.current(token)&&owner==AacPatientImages.store(a).currentPatientId()
     private fun touch() {
         val token=++idleToken
-        val seconds=MirrorSettings.prefs(a,owner).getInt("idle_seconds",0)
+        val seconds=config?.idleSeconds?:0
         if(MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(resumed&&token==idleToken)exit()},seconds*1000L)
     }
     private fun restart() {release();main.post{start()}}
     private fun release() {val old=ticket;ticket=null;CameraOwnership.cancel(old)}
     private fun start() {
-        if(destroyed||!resumed||!texture.isAvailable||ticket!=null)return
+        if(destroyed||!resumed||config==null||!texture.isAvailable||ticket!=null)return
         if(ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
             message.text=t("screen.camera.be2ccb19d300");return
         }
@@ -113,7 +122,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
                     val capture=captureSerial
                     io.execute {
                         val result=runCatching{check(valid(token)&&capture==captureSerial);PatientGallery.save(a,owner,bytes)}
-                        main.post {if(valid(token)&&capture==captureSerial) {capturePending=false;photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true)
+                        main.post {if(valid(token)&&capture==captureSerial) {capturePending=false;photo.isEnabled=(config?.photo==true)
                             message.text=if(result.isSuccess)t("screen.camera.843e33701b50") else t("screen.camera.4f1e17ee4d51")
                             val notice=++noticeSerial
                             if(result.isSuccess)main.postDelayed({if(valid(token)&&notice==noticeSerial)message.text=""},1800)
@@ -131,8 +140,8 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
                             if(!valid(token)||ticket?.active(leaseToken)!=true){s.close();device.close();return}
                             session=s
                             try {s.setRepeatingRequest(device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(surface!!);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)}.build(),null,main)
-                                photo.isEnabled=MirrorSettings.prefs(a,owner).getBoolean("photo",true);switch.isEnabled=true;message.text=""
-                                val seconds=MirrorSettings.prefs(a,owner).getInt("rear_seconds",30)
+                                photo.isEnabled=(config?.photo==true);switch.isEnabled=true;message.text=""
+                                val seconds=config?.rearSeconds?:0
                                 if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(valid(token)&&policy.returnToFront(token))restart()},seconds*1000L)
                             }catch(_:Exception){fail()}
                         }
@@ -158,7 +167,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         texture.setTransform(Matrix().apply {setTranslate(-w/2,-h/2);postScale(bw/w,bh/h);postRotate(r.toFloat());postScale(if(policy.isFront())-fit else fit,fit);postTranslate(w/2,h/2)})
     }
     private fun capture() {
-        if(capturePending||!MirrorSettings.prefs(a,owner).getBoolean("photo",true))return
+        if(capturePending||!(config?.photo==true))return
         val device=camera?:return;val s=session?:return;val images=reader?:return
         val token=policy.generation();val capture=++captureSerial
         capturePending=true;photo.isEnabled=false
@@ -167,7 +176,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
             s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,rotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
                 override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial){capturePending=false;fail()}}
             },main)
-            if(MirrorSettings.prefs(a,owner).getBoolean("sound",false))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
+            if((config?.sound==true))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
         }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("screen.camera.d90060f2f4ea")}
     }
     override fun onSurfaceTextureAvailable(s:SurfaceTexture,w:Int,h:Int){start()}

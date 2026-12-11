@@ -15,11 +15,11 @@ for language in ['sl','uk','bilingual']:
   if language!='bilingual':assert packs[code]['usage.total']+': 2' in text,(language,'double counted usage')
  if language!='bilingual':assert packs['sl' if language=='uk' else 'uk']['gameReport.title'] not in text
  if language=='sl':assert packs['uk']['ui.languageName'] not in text,'Language label is not localized'
- page_texts=[unicodedata.normalize('NFKC',' '.join(page.extract_text().split())) for page in reader.pages]
+ page_lines=[[unicodedata.normalize('NFKC',line.strip()) for line in page.extract_text().splitlines()] for page in reader.pages]
  for kind in ['memory','bubbles','butterfly','puzzle']:
   heading=packs[codes[0]]['games.'+kind+'.title']
   metric=packs[codes[0]]['gameReport.started']
-  assert any(heading in body and metric in body[body.index(heading):] and packs[codes[0]]['gameReport.pauses'] in body[body.index(heading):] for body in page_texts),(language,kind,'detail split or orphaned')
+  assert any(metric in ' '.join(lines[index+1:]) and packs[codes[0]]['gameReport.pauses'] in ' '.join(lines[index+1:]) for lines in page_lines for index,line in enumerate(lines) if line.startswith(heading)),(language,kind,'detail split or orphaned')
  assert '\ufffd' not in text and 'PRIVATE_GAME_SOURCE' not in text
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
  embedded=False

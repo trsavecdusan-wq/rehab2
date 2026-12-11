@@ -1,5 +1,11 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Nastavitve ogledala — testni kandidat 922
+
+V obstoječih nastavitvah KOMUNIKATOR → OGLEDALO po skrbniškem PIN-u odprete isto kategorijo kot v centralnem katalogu. Izberite fotografiranje, zvok ali časovnik. Opis razloži delovanje in privzeto vrednost. Potrdite izbiro, nato pritisnite SHRANI in potrdite skupino sprememb. Uveljavi se pri naslednjem odprtju ogledala.
+
+Stare nastavitve se ohranijo. Zgodovina omogoča povrnitev nove spremembe; sprememba se prikaže tudi v PDF/CSV. 0 sekund pomeni, da ustrezni časovnik ni vključen. To ne spreminja Androidovega zaklepa, govora, radia ali kamere klica. Nastavitve veljajo za tega pacienta na tej napravi in niso del predloge za drugega pacienta.
+
 ## Osebna sestavljanka — testni kandidat 918
 
 Skrbnik naj najprej v obstoječih učnih nastavitvah izbere dovoljeno fotografijo. Nato v centralnem katalogu → IGRE vključi UČNE FOTOGRAFIJE DOVOLJENE V IGRAH in shrani. To ne uvozi celotne galerije. Izvirnik ostane, igra uporabi že pripravljeno učno kopijo.
