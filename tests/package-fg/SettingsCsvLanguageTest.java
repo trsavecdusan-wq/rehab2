@@ -38,6 +38,9 @@ public final class SettingsCsvLanguageTest {
             check(CSV.preview(bytes(rows),snapshot,false).getValid(),"Missing/changed display language rejected valid identifiers");
             List<List<String>> old=rows(data);old.get(0).set(1,"1");old.remove(1);
             check(CSV.preview(bytes(old),snapshot,false).getValid(),"Existing v1 export no longer readable");
+            old=rows(data);old.get(0).set(2,"fg-learning-1");old.removeIf(r->!r.isEmpty()&&r.get(0).startsWith("usage."));
+            for(int i=3;i<old.size();i++)old.get(i).set(12,"fg-learning-1");
+            check(CSV.preview(bytes(old),snapshot,false).getValid(),"Previous catalog CSV no longer readable");
             for(int column:new int[]{0,3,5,6,7,8,9,10,11,12,13,14}){
                 List<List<String>> bad=rows(data);item(bad,"learning.rounds").set(column,"tampered");invalid(bad,snapshot);
             }
@@ -53,6 +56,8 @@ public final class SettingsCsvLanguageTest {
             check(!CSV.preview(data,other,false).getValid(),"Another patient's export accepted");
             byte[] template=CSV.export(snapshot,language,true);
             check(CSV.preview(template,other,true).getValid()&&!CSV.preview(template,other,false).getValid(),"Template acceptance not explicit");
+            check(rows(template).stream().noneMatch(r->r.get(0).startsWith("usage.")),"Template transferred tracking permission or personal start date");
+            bad=rows(data);item(bad,"usage.startedOn").set(4,"2026-02-29");invalid(bad,snapshot);
         }
         check(original.equals(values.toString()),"Preview mutated settings");
         System.out.println("PASS: "+checks+" multilingual CSV v1/v2, stable identifiers, immutable previews and rejection checks");

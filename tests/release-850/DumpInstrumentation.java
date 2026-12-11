@@ -473,7 +473,7 @@ public class DumpInstrumentation extends Instrumentation {
         }
         boolean skippedDay=false;try{invoke(reportDates,"calendarDay","2011-12-30",java.util.TimeZone.getTimeZone("Pacific/Apia"));}catch(java.lang.reflect.InvocationTargetException expected){skippedDay=true;}
         check(skippedDay,"A wholly skipped civil date was silently shifted");
-        for(String[] item:new String[][]{{"2018-11-04","America/Sao_Paulo","23"},{"2026-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"}}) {
+        for(String[] item:new String[][]{{"2018-11-04","America/Sao_Paulo","23"},{"2015-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"}}) {
             java.util.TimeZone zone=java.util.TimeZone.getTimeZone(item[1]);
             long start=(Long)invoke(reportDates,"calendarDay",item[0],zone),end=(Long)invoke(reportDates,"dayEnd",start,zone);
             check(end-start+1==Long.parseLong(item[2])*3600000L,"Midnight gap/fold/skipped following date changed selected report period");
@@ -758,6 +758,7 @@ public class DumpInstrumentation extends Instrumentation {
         testRehabilitationTransactions(loader,db);
         testTherapyCourses(loader,db);
         testPatientOverview(loader,db);
+        testUsageTransactions(loader,db,store);
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
         invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
@@ -790,6 +791,87 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testUsageTransactions(final ClassLoader loader,final Object db,final Object settings)throws Exception {
+        final String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk");
+        final Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
+        check(!(Boolean)invoke(invoke(usage,"permission",owner),"getEnabled"),"New usage tracking must be explicitly enabled");
+        final java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.rounds","4");values.put("usage.tracking","true");values.put("usage.startedOn","2020-02-25");
+        final String tx=java.util.UUID.randomUUID().toString();
+        invoke(settings,"save",owner,0L,values,"manual","local_pin","",tx);invoke(settings,"save",owner,0L,values,"manual","local_pin","",tx);
+        Object current=invoke(settings,"read",owner);
+        check(invoke(current,"getRevision").equals(2L)&&((java.util.List<?>)invoke(settings,"history",owner)).size()==1,"Cross-record save/replay duplicated history or wrong catalog revision");
+        org.json.JSONObject snapshot=(org.json.JSONObject)invoke(db,"snapshot",owner),legacy=null;
+        org.json.JSONArray states=snapshot.getJSONArray("state");
+        for(int i=0;i<states.length();i++)if(states.getJSONObject(i).getString("id").equals("learning_settings"))legacy=states.getJSONObject(i).getJSONObject("value");
+        check(legacy!=null&&!legacy.has("tracking")&&!legacy.has("startedOn"),"Usage settings duplicated in learning source");
+        legacy.put("rounds",5).put("tracking",false).put("startedOn","").put("legacy_private_extension","KEEP_PRIVATE");
+        invoke(settings,"saveLegacy",owner,legacy);
+        check((Boolean)invoke(invoke(usage,"permission",owner),"getEnabled"),"Legacy learning editor revoked unrelated usage permission");
+        check(((org.json.JSONObject)invoke(invoke(settings,"read",owner),"getValues")).getString("startedOn").equals("2020-02-25"),"Legacy editor reset known start");
+        final long revision=(Long)invoke(invoke(settings,"read",owner),"getRevision");
+        final Class<?> function=loader.loadClass("kotlin.jvm.functions.Function0");
+        Object abort=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{function},new java.lang.reflect.InvocationHandler(){
+            public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] arguments)throws Throwable {
+                if(method.getName().equals("invoke")) {
+                    java.util.Map<String,String> edits=new java.util.LinkedHashMap<>();edits.put("learning.rounds","6");edits.put("usage.tracking","false");
+                    DumpInstrumentation.invoke(settings,"save",owner,revision,edits,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+                    throw new IllegalStateException("SYNTHETIC_ATOMIC_ABORT");
+                }return null;
+            }
+        });
+        boolean failed=false;try{invoke(db,"atomic",abort);}catch(java.lang.reflect.InvocationTargetException expected){failed=true;}
+        check(failed&&invoke(invoke(settings,"read",owner),"getRevision").equals(revision)&&(Boolean)invoke(invoke(usage,"permission",owner),"getEnabled"),"Aborted catalog save partially changed permission");
+        final String session=java.util.UUID.randomUUID().toString(),run=java.util.UUID.randomUUID().toString();
+        Class<?> clock=loader.loadClass("com.rehab2.patient.PatientUsage$Clock");
+        Object collector=loader.loadClass("com.rehab2.patient.PatientUsage$Collector").getConstructor(String.class,String.class,String.class,long.class).newInstance(owner,"learning",session,1L);
+        long start=1582675190000L; // 2020-02-25 23:59:50 UTC, synthetic; crosses midnight.
+        invoke(collector,"begin",clock.getConstructor(long.class,long.class,String.class).newInstance(start,100L,run));
+        org.json.JSONObject segment=(org.json.JSONObject)invoke(collector,"pause",clock.getConstructor(long.class,long.class,String.class).newInstance(start+60000L,60100L,run));
+        check((Boolean)invoke(usage,"append",owner,"learning",session,segment),"Enabled foreground segment rejected");
+        check((Boolean)invoke(usage,"append",owner,"learning",session,segment),"Identical segment replay not idempotent");
+        org.json.JSONObject reordered=new org.json.JSONObject();java.util.List<String> keys=new java.util.ArrayList<>();java.util.Iterator<String> sourceKeys=segment.keys();
+        while(sourceKeys.hasNext())keys.add(sourceKeys.next());java.util.Collections.reverse(keys);for(String key:keys)reordered.put(key,segment.get(key));
+        check((Boolean)invoke(usage,"append",owner,"learning",session,reordered),"Object field order broke idempotent segment replay");
+        boolean conflict=false;try{invoke(usage,"append",owner,"learning",session,new org.json.JSONObject(segment.toString()).put("elapsedEnd",60099L));}catch(java.lang.reflect.InvocationTargetException expected){conflict=true;}
+        check(conflict,"Conflicting interval ID silently overwrote original");
+        check(!(Boolean)invoke(usage,"append",other,"learning",session,segment),"Unconsented patient accepted segment");
+        String rollbackOwner=syntheticProfile(loader,"sl"),rollbackTx=java.util.UUID.randomUUID().toString();
+        Object beforeRollback=invoke(settings,"read",rollbackOwner);
+        invoke(settings,"save",rollbackOwner,0L,values,"manual","local_pin","",rollbackTx);
+        invoke(settings,"rollback",rollbackOwner,rollbackTx,2L);
+        org.json.JSONObject rollbackValues=(org.json.JSONObject)invoke(invoke(settings,"read",rollbackOwner),"getValues");
+        org.json.JSONObject baselineValues=(org.json.JSONObject)invoke(beforeRollback,"getValues");
+        check(rollbackValues.getInt("rounds")==baselineValues.getInt("rounds")&&!rollbackValues.getBoolean("tracking")&&rollbackValues.getString("startedOn").isEmpty(),"Cross-record rollback failed");
+        check(invoke(invoke(settings,"read",rollbackOwner),"getRevision").equals(4L)&&((java.util.List<?>)invoke(settings,"history",rollbackOwner)).size()==2,"Rollback lost monotonic revision/audit");
+        Object projection=loader.loadClass("com.rehab2.patient.PatientOverview").getField("INSTANCE").get(null);
+        Object reports=loader.loadClass("com.rehab2.settings.PatientOverviewReports").getField("INSTANCE").get(null);
+        Object csv=loader.loadClass("com.rehab2.settings.PatientUsageReports").getField("INSTANCE").get(null);
+        org.json.JSONObject full=(org.json.JSONObject)invoke(db,"snapshot",owner);String unchanged=full.toString();
+        Object source=invoke(projection,"source",owner,full,"");
+        Object view=invoke(projection,"view",source,"2020-02-26","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        Object earlier=invoke(projection,"view",source,"2020-02-25","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        Object metrics=invoke(view,"getUsage");
+        check(invoke(metrics,"getTotalMs").equals(60000L)&&invoke(metrics,"getActiveDays").equals(2)&&invoke(metrics,"getAverageMs").equals(30000L),"Stored usage totals/count/replay incorrect");
+        check(invoke(invoke(earlier,"getUsage"),"getTotalMs").equals(10000L),"Historical usage included next day");
+        for(String language:new String[]{"sl","uk","bilingual"}) {
+            String primary=language.equals("sl")?"sl":"uk",secondary=language.equals("bilingual")?"sl":null;
+            byte[] pdf=(byte[])invoke(reports,"pdf",source,view,earlier,primary,secondary,false,false);
+            try(FileOutputStream output=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-usage-"+language+".pdf"))){output.write(pdf);}
+            String data=new String((byte[])invoke(csv,"csv",source,view,primary),"UTF-8");
+            check(data.contains("#REHAB_PATIENT_USAGE")&&data.contains("60000")&&data.contains("learning")&&!data.contains("KEEP_PRIVATE")&&!data.contains(owner),"Usage CSV leaked private values or localized machine values");
+            try(FileOutputStream output=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-usage-"+language+".csv"))){output.write(data.getBytes("UTF-8"));}
+        }
+        check(((org.json.JSONObject)invoke(db,"snapshot",owner)).toString().equals(unchanged),"Usage report modified original evidence");
+        java.util.Map<String,String> disable=java.util.Collections.singletonMap("usage.tracking","false");
+        invoke(settings,"save",owner,invoke(invoke(settings,"read",owner),"getRevision"),disable,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        org.json.JSONObject next=new org.json.JSONObject(segment.toString()).put("id",java.util.UUID.randomUUID().toString());
+        check(!(Boolean)invoke(usage,"append",owner,"learning",session,next),"Revoked permission accepted queued interval");
+        invoke(settings,"save",owner,invoke(invoke(settings,"read",owner),"getRevision"),java.util.Collections.singletonMap("usage.tracking","true"),"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        check(!(Boolean)invoke(usage,"append",owner,"learning",session,next),"Old interval revived after off/on permission change");
+        invoke(db,"close"); // Reopen the same helper/Keystore after committed data.
+        Object reopened=invoke(projection,"source",owner,invoke(db,"snapshot",owner),"");
+        check(invoke(invoke(invoke(projection,"view",reopened,"2020-02-26","","",false,java.util.TimeZone.getTimeZone("UTC")),"getUsage"),"getTotalMs").equals(60000L),"Usage lost after database reopen");
     }
     private void testReportUiLanguage(final ClassLoader loader,final Object l10n)throws Exception {
         final Throwable[] problem=new Throwable[1];

@@ -1,5 +1,16 @@
 # F + G – razvojni pregled
 
+## Dopolnitev 900 — dovoljena evidenca aktivnih intervalov
+
+- Novi `patient/PatientUsage.kt` in `UsageStore.kt` uporabljata isti UUID ter šifrirano tabelo observation. Intervali vsebujejo samo tehnične ure, stanje, revizijo dovoljenja in identifikator aktivnosti/seje; ne vsebujejo izjav, zvoka ali odgovorov. Stroga shema, zgornje meje, izločitev negotovih ur in preverba ponovljenega ID preprečijo pripisovanje izmišljenega časa. Izvirni interval ostane nespremenjen.
+- `LearningActivity.kt` začne merjenje po pacientovi izbiri in prikazu naloge. Kontrolna točka je vsakih 30 sekund; premor, klic ali ozadje interval zaključijo. Po izgubi procesa zadnji nezaključeni interval manjka, ne teče dalje. Neuspešna hramba ustavi evidenco z vidnim pojasnilom, ne učenja.
+- `SettingsCatalog`, `SettingsStore`, `SettingsCsv`, `SettingsReports` in `SettingsCenterActivity` podpirajo isto atomsko spremembo učnih/novih nastavitev uporabe; revizija zajema oba izvorna zapisa. Urejevalnik starega modula ne ponastavi drugega. Vklop evidence in osebni začetni datum sta izključena iz prenosljivih predlog. DATE uporablja skupni koledar. Stari CSV ostane združljiv.
+- `PatientOverview`, `PatientOverviewReports`, `PatientUsageReports` in `TherapyActivity` dodajo pregled, zgodovinsko primerjavo in ročni CSV. Intervali se združujejo pred seštevanjem in delijo po civilnih dnevih izbranega časovnega pasu. Neznana aktivacija ostane neznana. Posamezne dejavnosti zunaj učenja še niso merjene; pomoč to izrecno pove.
+- Napaka praznega gumba izvirnika je bila posledica zasenčenja `Button.text` z lokalnim `text`. Ime je popravljeno in dostopni napis izrecen. Ohranjena UI regresija mora odpreti dejanski izvirnik. Regresija Havane za 25-urni dan uporablja zgodovinski datum, ne različnega prihodnjega pravila TZDB; neodvisni vseconski test za 2026 ostaja.
+- Lokalno: 47 kontrol slovarjev; 240 merilnih kontrol (monotona ura, premor, izguba procesa, stari rezultati, dva pacienta, meje dni/DST, naključni neodvisni model združevanja); 61 CSV kontrol in prejšnji sklopi. Novi Androidovi testi še čakajo: skupni rollback/abort, spremenjen ponovljeni interval, odvzem/ponovni vklop, ohranitev po zaprtju baze, trije PDF/CSV in dejanske zaščitene nastavitve. Uspešna lokalna kompilacija ni potrditev fizične uporabe.
+- Kandidat 1.2.900 / 11088; brez produkcijske objave ali namestitve. Celotni paket ostaja IN_PROGRESS, katalog je še delen (16 nastavitev).
+- Končna lokalna kompilacija in JVM uspeta. Vizualni pregled petih preglednih strani 896 je odkril napačno množino dni, zato skupni `L10n.measure` zdaj uporabi ista pravila kot starost; 24 dodatnih testov preveri SL/UK in negativni odmik z lokaliziranim minusom. Datumski sklop ima 11189 kontrol. Nove izvoze 900 bo treba ponovno izdelati na Androidu in pregledati.
+
 ## Dopolnitev 898 — primerjalni koledar in zaključena preverjanja 894
 
 - `SettingsCenterActivity.range` uporablja `CalendarDateField`; to odpravi preostali stari DatePicker kontekst in poveže jezik uporabnika z dejanskim koledarjem. `ReportDates` loči koledarski datum in časovni pas, vključuje zgodnejšo dvojno polnoč, pravilno omeji polnočne vrzeli in zavrne izpuščeni datum.

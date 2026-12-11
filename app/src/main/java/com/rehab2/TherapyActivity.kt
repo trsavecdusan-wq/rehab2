@@ -298,16 +298,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
                 list.removeAllViews();val view=current?:return
                 if(view.entries.isEmpty())card(list,t("overview.empty"),"")
                 for(entry in view.entries.take(count)) {
-                    var text="● "+com.rehab2.settings.PatientOverviewReports.date(entry,language)+"\n"+t("overview.category."+entry.category)+"\n"+com.rehab2.settings.PatientOverviewReports.title(entry,language)
-                    if(entry.archived)text+="\n"+t("patient.eventCsv.archived")
-                    if(entry.category=="health")text+="\n"+com.rehab2.settings.L10n.measure(com.rehab2.patient.PatientDates.daysBetween(entry.date,view.reference)?:0,"days",language)
-                    if(entry.sourceKind=="session")text+="\n"+(entry.actualMs?.let{com.rehab2.settings.L10n.measure(it/1000,"s",language)}?:t("clinical.unconfirmed"))
-                    card(list,text,entry.category,"overview.help")
-                    if(entry.originals.isNotEmpty())list.addView(Button(this).apply{text=t("ui.original");minHeight=64;setOnClickListener {
+                    var entryText="● "+com.rehab2.settings.PatientOverviewReports.date(entry,language)+"\n"+t("overview.category."+entry.category)+"\n"+com.rehab2.settings.PatientOverviewReports.title(entry,language)
+                    if(entry.archived)entryText+="\n"+t("patient.eventCsv.archived")
+                    if(entry.category=="health")entryText+="\n"+com.rehab2.settings.L10n.measure(com.rehab2.patient.PatientDates.daysBetween(entry.date,view.reference)?:0,"days",language)
+                    if(entry.sourceKind=="session")entryText+="\n"+(entry.actualMs?.let{com.rehab2.settings.L10n.measure(it/1000,"s",language)}?:t("clinical.unconfirmed"))
+                    card(list,entryText,entry.category,"overview.help")
+                    if(entry.originals.isNotEmpty())list.addView(Button(this).apply{text=t("ui.original");contentDescription=text;isAllCaps=false;minHeight=64;setOnClickListener {
                         AlertDialog.Builder(this@TherapyActivity).setTitle(t("ui.original")).setMessage(entry.originals.joinToString("\n\n"){t(it.first)+": "+it.second}).setPositiveButton(t("ui.back"),null).show()
                     }})
                 }
-                if(view.entries.size>count)list.addView(Button(this).apply{text=t("overview.more");minHeight=64;setOnClickListener{count+=40;renderEntries()}})
+                if(view.entries.size>count)list.addView(Button(this).apply{text=t("overview.more");contentDescription=text;isAllCaps=false;minHeight=64;setOnClickListener{count+=40;renderEntries()}})
             }
             fun display() {
                 val ticket=++request;val at=reference.value.ifEmpty{com.rehab2.patient.PatientDates.today()};val first=from.value;val cat=categories[category.selectedItemPosition];val archived=archive.isChecked
@@ -346,10 +346,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         val originals=CheckBox(this).apply{text=t("patient.includeEventOriginals");body.addView(this)}
         val age=CheckBox(this).apply{text=t("overview.includeAge");body.addView(this)}
         val compare=com.rehab2.settings.CalendarDateField(this,EditText(this).apply{hint=t("overview.compareDate");contentDescription=t("overview.compareDate");body.addView(this)}){language}.apply{pastOnly=true}
+        val usageCsv=Button(this).apply{text=t("usage.exportCsv");minHeight=64;body.addView(this)}
         val error=TextView(this).apply{body.addView(this)}
         val dialog=AlertDialog.Builder(this).setTitle(t("overview.export")).setView(ScrollView(this).apply{addView(body)})
             .setPositiveButton(t("clinical.pdf"),null).setNeutralButton(t("clinical.csv"),null).setNegativeButton(t("ui.back"),null).create()
         dialog.setOnShowListener {
+            usageCsv.setOnClickListener {
+                if(busy)return@setOnClickListener
+                val code=languages.primary;dialog.dismiss()
+                work({com.rehab2.settings.PatientUsageReports.csv(source,view,code)}){pendingExport=it;export.launch("REHAB-usage.csv")}
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if(busy)return@setOnClickListener
                 val at=compare.value;if(at.isNotEmpty()&&com.rehab2.patient.PatientDates.daysBetween(at,view.reference)==null){error.text=t("overview.invalidRange");return@setOnClickListener}

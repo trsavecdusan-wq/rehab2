@@ -1,5 +1,13 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Evidenca aktivne uporabe
+
+V zaščitenih NASTAVITVE, POMOČ IN POROČILA odprite Evidenca uporabe. Spremljanje aktivne uporabe je privzeto izključeno. Če ga vključite, potrdite skupino sprememb; ob naslednjem odprtju učenja se pokaže vidno obvestilo. Merijo se samo prostovoljno začete naloge v ospredju, ne meni, premor ali čas prižgane tablice. Izklop prepreči nove intervale, ohrani pa stare. Druge dejavnosti še niso merjene.
+
+Znani datum začetka uporabe vnesite le, če je dejansko znan. Prazno ni napaka. Namestitev APK in prvi ohranjeni interval nista samodejni dokaz prve uporabe. Popravki ostanejo v zgodovini.
+
+V PREGLEDU PACIENTA so izmerjeni čas, aktivni dnevi in povprečje, če podatki obstajajo. Pri izvozu izberite SL/UK oziroma dvojezični PDF; gumb CSV — evidentirana uporaba izvozi dnevne in skupne podatke. Neznani in negotovi podatki niso dopolnjeni z oceno. Pri izgubi procesa lahko zadnji nezaključeni interval manjka. Ročni izvoz ne pošlje e-pošte.
+
 1. Odprite nastavitve in po obstoječem PIN-u izberite Pacient → Terapevtski zapisi.
 2. Preverite ime in evidenčno številko pacienta. Odprite časovnico in izberite dodajanje dogodka.
 3. Izberite vrsto in datum na koledarju. Ura ni obvezna; če jo vnesete, preverite časovni pas. Vnesete lahko več dogodkov iste vrste. Opis in strokovne opombe ostanejo v izvirnem jeziku.

@@ -13,6 +13,7 @@ object PatientOverviewReports {
         if(includeAge)add("patient.ageAtReference" to (view.age?.let{L10n.quantity("patient.years",it.toLong(),language)}?:L10n.text("ui.unknown",language)))
         view.rehabilitationDays?.let{add("overview.rehabilitationUnion" to L10n.measure(it,"days",language))}
         view.lastActivity?.let{add("overview.lastActivity" to L10n.date(it,language,TimeZone.getTimeZone(view.zone)))}
+        addAll(PatientUsageReports.summary(view.usage,language,TimeZone.getTimeZone(view.zone)))
     }
     fun pdf(source:PatientOverview.Source,view:PatientOverview.View,comparison:PatientOverview.View?,language:String,secondary:String?,originals:Boolean,age:Boolean):ByteArray {
         ReportDocument.validateLanguages(language,secondary)

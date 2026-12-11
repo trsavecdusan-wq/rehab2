@@ -6,6 +6,8 @@ def localization_ui(active):
  assert 'localizationTest=PASS:' in probe,probe
  for language in ['sl','uk','bilingual']:
   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-settings-{language}.pdf',str(out/f'fg-settings-{language}.pdf'))
+  for extension in ['pdf','csv']:
+   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-usage-{language}.{extension}',str(out/f'fg-usage-{language}.{extension}'))
  for language in ['sl','uk']:
   for name in ['age','no-age']:
    adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-patient-{name}-{language}.pdf',str(out/f'fg-patient-{name}-{language}.pdf'))
@@ -175,6 +177,7 @@ def localization_ui(active):
  rehabilitation_ui(active)
  therapy_courses_ui(active)
  overview_ui(active)
+ usage_ui(active)
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
  adb('pull','/data/anr',str(startup_traces),check=False)
@@ -243,8 +246,8 @@ def overview_ui(active):
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
  def locate(label,partial=False):
   for down in [True,False]:
-   for _ in range(18):
-    t=save('fg-overview-scroll')
+   for index in range(18):
+    t=save('fg-overview-scroll-'+re.sub(r'[^\w]+','_',label)+'-'+str(down)+'-'+str(index))
     if node(t,label) is not None or (partial and any(label in n.get('text','') for n in t.iter('node') if n.get('visible')!='false')):return t
     scroll_page(t,down);time.sleep(.4)
   raise AssertionError('Overview control not reachable: '+label)
@@ -270,6 +273,63 @@ def overview_ui(active):
  tap(t,'android:id/button2')
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  checks.append('Protected overview: existing rehabilitation and health sources, category filter, original detail action, PDF comparison/date and sensitive opt-ins off; patient UUID unchanged')
+ restart()
+
+def usage_ui(active):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ def hub():
+  restart();t=save('fg-usage-hub-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ def permission(enabled):
+  hub();tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+  tap(seek('▦ '+sl['ui.category.usage']),'▦ '+sl['ui.category.usage'])
+  tap(seek(sl['setting.usage.tracking.title']),sl['setting.usage.tracking.title'])
+  t=save('fg-usage-permission-'+str(enabled))
+  switch=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch')
+  assert switch.get('checked')==str(not enabled).lower(),'Permission was not preserved/default off'
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',switch.get('bounds')));shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}')
+  tap(save('fg-usage-permission-edited'),'android:id/button1')
+  tap(seek(sl['ui.save']),sl['ui.save'])
+  t=save('fg-usage-permission-confirm');assert sl['setting.usage.tracking.title'] in ET.tostring(t,encoding='unicode')
+  tap(t,'android:id/button1');time.sleep(1)
+ def learning():
+  restart();t=save('fg-usage-learning-entry')
+  if node(t,'UČENJE') is None:tap(t,'VEČ …');t=save('fg-usage-overflow')
+  tap(t,'UČENJE')
+ def top():
+  for index in range(10):
+   t=save('fg-usage-learning-top-'+str(index))
+   if node(t,'◀ NAZAJ — KOMUNIKATOR') is not None:return t
+   scroll_page(t,False)
+  raise AssertionError('No exit from usage test')
+ def total():
+  hub();tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
+  tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+  tap(seek(sl['overview.title']),sl['overview.title'])
+  for index in range(14):
+   t=save('fg-usage-summary-'+str(index))
+   values=[n.get('text','') for n in t.iter('node') if n.get('visible')!='false' and n.get('text','').startswith(sl['usage.total']+':')]
+   if values:return values[0]
+   scroll_page(t)
+  raise AssertionError('Measured interval missing from patient overview')
+ learning();assert node(save('fg-usage-default-disabled'),sl['usage.visibleNotice']) is None
+ permission(True);learning()
+ assert node(save('fg-usage-visible-permission'),sl['usage.visibleNotice']) is not None
+ tap(seek('Predmeti'),'Predmeti');tap(seek('Dve enaki sliki'),'Dve enaki sliki')
+ tap(seek('ZAČNI'),'ZAČNI');time.sleep(2)
+ tap(seek('PREMOR'),'PREMOR');t=save('fg-usage-paused');assert node(t,'NADALJUJ') is not None
+ time.sleep(3);tap(t,'KONČAJ');tap(top(),'◀ NAZAJ — KOMUNIKATOR')
+ first=total();assert int(re.search(r':\s*([\d\s\u00a0\u202f]+)',first).group(1).replace(' ','').replace('\u00a0','').replace('\u202f',''))>0
+ time.sleep(3);second=total();assert second==first,'Usage grew in menus/background or across process restart'
+ permission(False);learning()
+ assert node(save('fg-usage-revoked-notice'),sl['usage.visibleNotice']) is None
+ tap(seek('Predmeti'),'Predmeti');tap(seek('Dve enaki sliki'),'Dve enaki sliki');tap(seek('ZAČNI'),'ZAČNI')
+ time.sleep(2);tap(seek('KONČAJ'),'KONČAJ');tap(top(),'◀ NAZAJ — KOMUNIKATOR')
+ assert total()==first,'Revoked permission still collected intervals'
+ assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
+ checks.append('Usage through protected real UI: default off, explicit enable with visible notice, voluntary task/pause/stop, persisted positive interval, no growth in menus/process restart, revoke prevents later task intervals; synthetic emulator only')
  restart()
 
 def therapy_courses_ui(active):

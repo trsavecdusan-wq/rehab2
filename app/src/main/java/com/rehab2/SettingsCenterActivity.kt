@@ -78,7 +78,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         val search=EditText(this).apply{hint=t("search");isSingleLine=true};root.addView(search)
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
         fun render(query:String){list.removeAllViews();SettingsCatalog.all.filter{(category==null||it.category==category)&&("${it.title.get(lang())} ${it.help.get(lang())} ${it.id}").contains(query,true)}.forEach{s->
-            list.addView(Button(this).apply{isAllCaps=false;minHeight=80;text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(draft[s.id]?:s.text(snapshot.values.get(s.key))),lang());setOnClickListener{if(!busy)edit(s){catalog(category)}}})}}
+            list.addView(Button(this).apply{isAllCaps=false;minHeight=80;contentDescription=s.title.get(lang());text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(draft[s.id]?:s.text(snapshot.values.get(s.key))),lang());setOnClickListener{if(!busy)edit(s){catalog(category)}}})}}
         search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun afterTextChanged(e:android.text.Editable?){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render(s.toString())}});render("")
     }
     private fun edit(s:SettingsCatalog.Spec,done:()->Unit){
@@ -87,6 +87,8 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         val raw=draft[s.id]?:s.text(snapshot.values.get(s.key));var read:()->String={raw}
         when(s.kind){
             SettingsCatalog.Kind.BOOLEAN->{val control=Switch(this).apply{text=s.title.get(lang());isChecked=raw=="true"};body.addView(control);read={control.isChecked.toString()}}
+            SettingsCatalog.Kind.DATE->{val control=EditText(this).apply{hint=s.title.get(lang());contentDescription=s.title.get(lang());minHeight=64};body.addView(control)
+                val field=CalendarDateField(this,control){lang()}.apply{pastOnly=true;setOriginal(raw)};read={field.value}}
             SettingsCatalog.Kind.ENUM->{val control=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,s.choices.map{SettingsReports.display(s,it,lang())});setSelection(s.choices.indexOf(raw).coerceAtLeast(0))};body.addView(control);read={s.choices[control.selectedItemPosition]}}
             SettingsCatalog.Kind.SET->{val values=JSONArray(raw);val selected=(0 until values.length()).map{values.getString(it)}.toMutableSet();s.choices.forEach{choice->body.addView(CheckBox(this).apply{text=L10n.text("content.$choice",lang());isChecked=choice in selected;setOnCheckedChangeListener{_,checked->if(checked)selected.add(choice) else selected.remove(choice)}})};read={JSONArray(s.choices.filter{it in selected}).toString()}}
             else->{val control=EditText(this).apply{setText(raw);isSingleLine=true;if(s.kind==SettingsCatalog.Kind.INTEGER)inputType=android.text.InputType.TYPE_CLASS_NUMBER};body.addView(control);read={control.text.toString()}}

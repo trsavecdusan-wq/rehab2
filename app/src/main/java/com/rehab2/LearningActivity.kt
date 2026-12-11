@@ -24,6 +24,34 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private var duration=0L;private var responseElapsed=0L;private var closed=false;private var foreground=false;private var screen=0L;private var pendingPlan=emptyList<String>()
     private var lobby:CallLobby?=null;private var busy=false;private var programSpent=0L
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var usagePermission=com.rehab2.patient.UsageStore.Permission(false,0)
+    private var usageCollector:com.rehab2.patient.PatientUsage.Collector?=null
+    private val usageRun=UUID.randomUUID().toString()
+    private val usageHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private var usageNotice:TextView?=null;private var usageUnavailable=false
+    private val usageHeartbeat=object:Runnable {override fun run(){
+        if(foreground&&current()&&session?.state()==ActivitySession.State.ACTIVE) {
+            saveUsage(true);usageHandler.postDelayed(this,30000)
+        }else saveUsage(false)
+    }}
+    private fun usageClock()=com.rehab2.patient.PatientUsage.Clock(System.currentTimeMillis(),SystemClock.elapsedRealtime(),usageRun)
+    private fun beginUsage() {
+        val s=session?:return
+        if(!foreground||!current()||!usagePermission.enabled||usageUnavailable||s.state()!=ActivitySession.State.ACTIVE)return
+        if(usageCollector==null)usageCollector=com.rehab2.patient.PatientUsage.Collector(owner,"learning",s.activity(),usagePermission.revision)
+        if(usageCollector?.begin(usageClock())==true){usageHandler.removeCallbacks(usageHeartbeat);usageHandler.postDelayed(usageHeartbeat,30000)}
+    }
+    private fun saveUsage(keep:Boolean) {
+        val collector=usageCollector?:return
+        if(!keep)usageHandler.removeCallbacks(usageHeartbeat)
+        val segment=if(keep)collector.checkpoint(usageClock()) else collector.pause(usageClock())
+        if(segment!=null)worker.execute {
+            val stored=runCatching{if(AacPatientImages.store(this).currentPatientId()==owner)com.rehab2.patient.UsageStore(repo.db).append(owner,"learning",collector.session,segment) else false}.getOrDefault(false)
+            if(!stored)runOnUiThread{if(current()){
+                usageUnavailable=true;usageCollector=null;usageHandler.removeCallbacks(usageHeartbeat);usageNotice?.text=t("usage.unavailable")
+            }}
+        }
+    }
     private fun uiLanguage()=com.rehab2.settings.L10n.ui(this)
     private fun wordLanguage()=session?.language()?:settings.getString("wordLanguage")
     private fun instruction(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.text(key,if(session!=null)record.getString("instructionLanguage") else settings.getString("instructionLanguage"),*args)
@@ -34,8 +62,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
         speech=LearningSpeech(this,owner){if(current())message.text=t("screen.learning.2595ebf7fba0")}
-        page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Pair(repo.settings(owner),repo.photos(owner))}){(s,p)->
-            settings=s;personal=p.map{LearningCatalog.personal(it.id,it.value)}
+        page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Triple(repo.settings(owner),repo.photos(owner),com.rehab2.patient.UsageStore(repo.db).permission(owner))}){(s,p,permission)->
+            settings=s;personal=p.map{LearningCatalog.personal(it.id,it.value)};usagePermission=permission
             if(!s.optBoolean("enabled",true))finish() else home()
         }
     }
@@ -45,6 +73,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
         root.addView(TextView(this).apply{text=title;textSize=26f})
         message=TextView(this).apply{textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+        usageNotice=if(usagePermission.enabled)TextView(this).apply{text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
     private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;textSize=21f;minHeight=dp(64);isAllCaps=false;setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}
     private fun <T> work(run:()->T,done:(T)->Unit){if(closed)return;busy=true;val token=screen
@@ -80,7 +109,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     }}
     private fun propose(){val kind="${category}_$mode";val lang=settings.getString("wordLanguage")
         work({repo.proposal(owner,kind,lang,settings)}){proposal->
-            duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false
+            duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             level=proposal.level;session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
             record=JSONObject().put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
@@ -153,11 +182,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }}
         if(answered)button(t("screen.learning.c3528155a310")){if(round==index&&s.resultAllowed(owner,token)){round++;nextQuestion()}}
         button(t("screen.learning.7d03e278e7bb")){pauseSession()};button(t("screen.learning.9a8b424098c6")){stopSession();home()}
+        beginUsage()
     }
     private fun speak(item:LearningCatalog.Item){val token=session?.generation();val s=session?:return;val lang=wordLanguage()
         work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground&&s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth")}
     }
-    private fun accountTime(){if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
+    private fun accountTime(){saveUsage(false);if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
     private fun contentStamp()=java.security.MessageDigest.getInstance("SHA-256").digest(choices.joinToString("\u001f"){"${it.id}\u001e${it.sl}\u001e${it.uk}\u001e${it.file}"}.toByteArray()).joinToString(""){"%02x".format(it)}
     private fun pauseSession(){val s=session?:return;if(s.state()==ActivitySession.State.ACTIVE){accountTime();if(!answered&&shown>0)responseElapsed+=SystemClock.elapsedRealtime()-shown;shown=0;s.incomingCall();transition();record.put("pauses",record.getInt("pauses")+1);speech.stop();persist("PAUSED")};if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()}
     private fun pausedPage(){page(t("screen.learning.7d03e278e7bb"));message.text=t("screen.learning.64cf5733ffbd")
@@ -181,5 +211,5 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onBackPressed(){finishActivity()}
     override fun onResume(){super.onResume();foreground=true;if(::owner.isInitialized&&!current()){finish();return};if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED)pausedPage();if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}}}
     override fun onPause(){foreground=false;if(::speech.isInitialized)pauseSession();lobby?.close();lobby=null;super.onPause()}
-    override fun onDestroy(){if(::speech.isInitialized){if(session?.state()!=ActivitySession.State.PAUSED)stopSession();speech.close()};closed=true;worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){usageHandler.removeCallbacksAndMessages(null);if(::speech.isInitialized){if(session?.state()!=ActivitySession.State.PAUSED)stopSession();speech.close()};closed=true;worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }

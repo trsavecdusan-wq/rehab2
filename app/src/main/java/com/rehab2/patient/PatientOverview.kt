@@ -11,7 +11,7 @@ import java.util.UUID
 object PatientOverview {
     val categories=listOf("health","rehabilitation","therapy","activity","settings","correction")
     data class Source(val owner:String,val number:Long,val birth:String,val periods:List<RehabDatabase.Record>,
-        val sessions:List<RehabDatabase.Record>,val observations:List<RehabDatabase.Record>,val results:List<RehabDatabase.Record>)
+        val sessions:List<RehabDatabase.Record>,val observations:List<RehabDatabase.Record>,val results:List<RehabDatabase.Record>,val states:List<RehabDatabase.Record>)
     data class Entry(val sourceKind:String,val sourceId:String,val revision:Long,val part:String,val category:String,
         val date:String,val time:String,val zone:String,val instant:Long?,val title:String,val detail:String?,val archived:Boolean,
         val actualMs:Long?,val originals:List<Pair<String,String>>) {
@@ -19,7 +19,7 @@ object PatientOverview {
     }
     data class Course(val record:RehabDatabase.Record,val metrics:TherapyCourseStore.Companion.Metrics)
     data class View(val owner:String,val reference:String,val from:String,val category:String,val zone:String,val includeArchived:Boolean,
-        val age:Int?,val rehabilitationDays:Long?,val courses:List<Course>,val lastActivity:Long?,val entries:List<Entry>,val invalidSources:Int)
+        val age:Int?,val rehabilitationDays:Long?,val courses:List<Course>,val lastActivity:Long?,val entries:List<Entry>,val invalidSources:Int,val usage:PatientUsage.Metrics)
 
     fun source(expectedOwner:String,snapshot:JSONObject,birth:String):Source {
         require(UUID.fromString(expectedOwner).toString()==expectedOwner&&snapshot.getString("patient")==expectedOwner){"PATIENT_MISMATCH"}
@@ -31,7 +31,7 @@ object PatientOverview {
                 require(ids.add(id)&&r.getLong("revision")>0){"INVALID_SOURCE_RECORD"}
                 RehabDatabase.Record(id,r.getLong("revision"),JSONObject(r.getJSONObject("value").toString()))}
         }
-        return Source(expectedOwner,snapshot.getLong("number"),birth,rows("period"),rows("session"),rows("observation"),rows("result"))
+        return Source(expectedOwner,snapshot.getLong("number"),birth,rows("period"),rows("session"),rows("observation"),rows("result"),rows("state"))
     }
     fun view(source:Source,reference:String,from:String,category:String,includeArchived:Boolean,zone:TimeZone):View {
         require(PatientDates.parse(reference)!=null&&(from.isEmpty()||PatientDates.daysBetween(from,reference)!=null)){"INVALID_DATE_RANGE"}
@@ -113,12 +113,19 @@ object PatientOverview {
             instant(r,"result","activity","activity",at,"overview.learningActivity")
             if(PatientDates.today(at,zone)<=reference)activity.add(at)
         }
+        var startedOn=""
+        source.states.firstOrNull{it.id=="usage_settings"}?.let{r->guarded {
+            val date=r.value.optString("startedOn")
+            if(date.isNotEmpty()){require(PatientDates.parse(date)!=null);startedOn=date;add(r,"state","usage_start","activity",date,"usage.startedOn",archived=false)}
+        }}
+        val usage=PatientUsage.metrics(source.owner,source.observations,startedOn,reference,zone)
+        usage.lastObserved?.let{activity.add(it)}
         val selected=entries.filter{it.date<=reference&&(from.isEmpty()||it.date>=from)&&(category.isEmpty()||it.category==category)&&(includeArchived||!it.archived)}
             .sortedWith(compareByDescending<Entry>{it.date}.thenByDescending{it.instant?:0L}.thenBy{it.key})
         require(selected.map{it.key}.distinct().size==selected.size){"DUPLICATE_TIMELINE_ENTRY"}
         // Union across courses counts concurrent rehabilitation days once, including archived
         // courses only when explicitly selected. Do not sum unrelated therapy timers or uptime.
         val days=if(rehabilitation.isEmpty())null else PatientDates.union(rehabilitation.flatMap{RehabilitationStore.intervals(it.value,reference)})
-        return View(source.owner,reference,from,category,zone.id,includeArchived,PatientDates.age(source.birth,reference),days,courses,activity.maxOrNull(),selected,invalid)
+        return View(source.owner,reference,from,category,zone.id,includeArchived,PatientDates.age(source.birth,reference),days,courses,activity.maxOrNull(),selected,invalid,usage)
     }
 }

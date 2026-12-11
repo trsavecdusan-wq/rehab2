@@ -118,3 +118,28 @@ for language in ['sl','uk','bilingual','private']:
     assert '2020' in text and 'UTC' in text and '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED overview {language}: {len(reader.pages)} A4 pages, historical comparison, source originals, patient and secret isolation')
+
+for language in ['sl','uk','bilingual']:
+    reader=PdfReader(directory/f'fg-usage-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    expected=['sl','uk'] if language=='bilingual' else [language]
+    for code in expected:
+        for key in ['usage.startedOn','usage.firstActivation','usage.total','usage.activeDays','usage.average','usage.activity.learning']:
+            assert packs[code][key] in text,(language,key)
+        assert packs[code]['ui.unknown'] in text,(language,'Fabricated first activation')
+        if len(expected)==1:
+            assert packs[code]['usage.firstActivation']+': '+packs[code]['ui.unknown'] in text,(language,'Fabricated first activation')
+            assert packs[code]['usage.total']+': 60' in text and packs[code]['usage.total']+': 10' in text,(language,'Historical usage comparison changed')
+    if len(expected)==1:
+        other='uk' if language=='sl' else 'sl'
+        assert packs[other]['usage.total'] not in text,(language,'Mixed usage labels')
+    assert '\ufffd' not in text and 'KEEP_PRIVATE' not in text and 'legacy_private_extension' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    import csv,io
+    rows=list(csv.reader(io.StringIO((directory/f'fg-usage-{language}.csv').read_text(encoding='utf-8-sig'))))
+    assert rows[0][0]=='#REHAB_PATIENT_USAGE'
+    columns=rows[1];values=[dict(zip(columns,row)) for row in rows[3:]]
+    assert next(row for row in values if row['row_kind']=='summary')['duration_ms']=='60000'
+    assert sum(int(row['duration_ms']) for row in values if row['row_kind']=='day')==60000
+    assert next(row for row in values if row['row_kind']=='activity')['activity']=='learning'
+    print(f'VERIFIED usage {language}: {len(reader.pages)} A4 pages, 60s/10s historical comparison, unknown activation, private-field exclusion and language-independent CSV values')

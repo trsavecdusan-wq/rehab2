@@ -36,7 +36,7 @@ public final class PatientDatesTest {
         age("1990-12-11",D.today(boundary-1,lj),35);age("1990-12-11",D.today(boundary,lj),36);
         check(D.daysBetween("2026-03-28","2026-03-30")==2,"DST changed calendar days");
         var dates=com.rehab2.settings.ReportDates.INSTANCE;
-        for(String[] item:new String[][]{{"2026-03-29","Europe/Ljubljana","23"},{"2026-10-25","Europe/Ljubljana","25"},{"2018-11-04","America/Sao_Paulo","23"},{"2026-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"},{"2026-12-11","Pacific/Kiritimati","24"}}) {
+        for(String[] item:new String[][]{{"2026-03-29","Europe/Ljubljana","23"},{"2026-10-25","Europe/Ljubljana","25"},{"2018-11-04","America/Sao_Paulo","23"},{"2015-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"},{"2026-12-11","Pacific/Kiritimati","24"}}) {
             TimeZone zone=TimeZone.getTimeZone(item[1]);long start=dates.calendarDay(item[0],zone),end=dates.dayEnd(start,zone);
             check(D.today(start,zone).equals(item[0]),"Calendar selection changed civil date");
             check(end-start+1==Long.parseLong(item[2])*3600000L,"Calendar-selected range has wrong DST duration: "+Arrays.toString(item));
@@ -73,6 +73,9 @@ public final class PatientDatesTest {
             for(int i=1;i<=2;i++){String lang=i==1?"sl":"uk";check(L10n.INSTANCE.quantity("patient.years",Long.parseLong(row[0]),lang).equals(row[0]+" "+row[i]),"Age plural "+lang);}
         }
         PatientProfileSettings legacy=new PatientProfileSettings("","","FEMALE","62","","","","","","","");
+        for(String[] row:new String[][]{{"0","dni","днів"},{"1","dan","день"},{"2","dneva","дні"},{"3","dni","дні"},{"4","dni","дні"},{"5","dni","днів"},{"11","dni","днів"},{"21","dni","день"},{"101","dan","день"},{"102","dneva","дні"},{"-1","dan","день"},{"-2","dneva","дні"}}){
+            for(int i=1;i<=2;i++){String lang=i==1?"sl":"uk";long count=Long.parseLong(row[0]);String actual=L10n.INSTANCE.measure(count,"days",lang);check(actual.equals(L10n.INSTANCE.number(count,lang)+" "+row[i]),"Day plural "+lang+" "+row[0]+": "+actual);}
+        }
         check(legacy.speechForItem("my_age","sl","2026-12-11").equals(L10n.INSTANCE.text("content.profile.empty","sl",new kotlin.Pair[0])),"Manual age substituted for unknown DOB");
         check(legacy.getAge().equals("62")&&legacy.getBirthDate().isEmpty(),"Migration invented DOB or removed original");
         System.out.println("PASS: "+checks+" reference dates, birthdays, DST, historical periods, overlaps and age language checks");

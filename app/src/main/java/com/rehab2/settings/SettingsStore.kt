@@ -10,12 +10,18 @@ import java.util.UUID
 class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeable {
     init {L10n.init(c)}
     data class Snapshot(val owner:String,val revision:Long,val values:JSONObject)
-    fun read(owner:String):Snapshot {
+    fun read(owner:String):Snapshot = db.atomic {
         require(UUID.fromString(owner).toString()==owner)
-        val row=db.list(owner,"state").firstOrNull{it.id=="learning_settings"}
+        val records=db.list(owner,"state").associateBy{it.id}
         val defaults=SettingsCatalog.defaults(c,owner)
-        row?.value?.keys()?.forEach{defaults.put(it,row.value.get(it))}
-        return Snapshot(owner,row?.revision?:0,defaults)
+        // Retain legacy extensions, but never let another record shadow a registered key.
+        records["learning_settings"]?.value?.let{v->v.keys().forEach{key->if(SettingsCatalog.all.none{it.key==key})defaults.put(key,v.get(key))}}
+        SettingsCatalog.all.forEach{s->records[s.storage]?.value?.opt(s.key)?.let{defaults.put(s.key,it)}}
+        // Rows are only updated, never deleted. Their sum is a monotonic revision of
+        // the whole catalog; the old single-record catalog retains its revision.
+        val revision=SettingsCatalog.all.map{it.storage}.distinct().fold(0L){total,id->
+            val revision=records[id]?.revision?:0L;require(revision>=0&&total<=Long.MAX_VALUE-revision){"REVISION_OVERFLOW"};total+revision}
+        Snapshot(owner,revision,defaults)
     }
     fun history(owner:String)=db.list(owner,"observation").filter{it.value.optString("module")=="settings_audit"}.sortedBy{it.value.optLong("at")}
     private fun canonical(v:Any)=v.toString()
@@ -33,6 +39,7 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         values.forEach{(id,raw)->val spec=SettingsCatalog.byId[id]?:error("UNKNOWN_SETTING:$id")
             check(role in spec.roles&&!spec.sensitive&&spec.importable){"ACCESS_DENIED"}
             val parsed=spec.parse(raw);val stored=if(spec.key=="suggestionMinutes")parsed.toString().toInt() else parsed
+            if(spec.kind==SettingsCatalog.Kind.DATE&&raw.isNotEmpty())require(raw<=com.rehab2.patient.PatientDates.today()){"FUTURE_SOURCE_DATE"}
             if(canonical(next.get(spec.key))!=canonical(stored)){
                 changes.put(JSONObject().put("id",id).put("before",next.get(spec.key)).put("after",stored));next.put(spec.key,stored)
             }
@@ -42,7 +49,17 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         if(changes.length()==0&&!extensionChanged)return@atomic ""
         // Encrypted pre-change copy is in the same transaction, before modifying the source of truth.
         db.put(owner,"state","settings_backup_$transaction",0,JSONObject().put("catalog",SettingsCatalog.VERSION).put("revision",before.revision).put("values",before.values))
-        val revision=db.put(owner,"state","learning_settings",before.revision,next)
+        val records=db.list(owner,"state").associateBy{it.id}
+        val affected=(0 until changes.length()).map{SettingsCatalog.byId.getValue(changes.getJSONObject(it).getString("id")).storage}.toMutableSet()
+        if(extensionChanged)affected.add("learning_settings")
+        require(before.revision<=Long.MAX_VALUE-affected.size){"REVISION_OVERFLOW"}
+        for(storage in affected) {
+            val old=records[storage];val value=JSONObject(old?.value?.toString()?:"{}")
+            SettingsCatalog.all.filter{it.storage==storage}.forEach{s->value.put(s.key,next.get(s.key))}
+            if(storage=="learning_settings")extensions?.keys()?.forEach{value.put(it,extensions.get(it))}
+            db.put(owner,"state",storage,old?.revision?:0L,value)
+        }
+        val revision=before.revision+affected.size
         val version=runCatching{c.packageManager.getPackageInfo("com.rehab2",0).versionName}.getOrNull().orEmpty()
         db.put(owner,"observation","settings_$transaction",0,JSONObject().put("module","settings_audit").put("schema",1).put("catalog",SettingsCatalog.VERSION)
             .put("transaction",transaction).put("at",System.currentTimeMillis()).put("clock","device_unverified").put("actor","unknown").put("role",role)
@@ -53,7 +70,7 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
     /** Existing protected editor routes through the same transaction; an unverified person's name is never fabricated. */
     fun saveLegacy(owner:String,value:JSONObject) = db.atomic {
         val snapshot=read(owner)
-        val fields=SettingsCatalog.all.associate{it.id to value.opt(it.key).let{v->if(v==null)it.text(snapshot.values.get(it.key)) else it.text(v)}}
+        val fields=SettingsCatalog.all.filter{it.storage=="learning_settings"}.associate{it.id to value.opt(it.key).let{v->if(v==null)it.text(snapshot.values.get(it.key)) else it.text(v)}}
         // Preserve extensions in the SAME value revision; never expose their contents in exportable history.
         val extra=JSONObject();value.keys().asSequence().filter{k->SettingsCatalog.all.none{it.key==k}}.forEach{extra.put(it,value.get(it))}
         commit(owner,snapshot.revision,fields,"legacy_editor","local_pin","",UUID.randomUUID().toString(),extra)

@@ -147,18 +147,24 @@ object L10n {
     /** Integer cardinal rules selected by the language pack, shared by UI, speech and documents. */
     fun quantity(key:String,value:Long,language:String):String {
         require(value>=0)
-        val last=value%10;val lastTwo=value%100
-        val category=when(text("language.integerPluralRule",language)) {
-            "oneOther" -> if(value==1L)"one" else "other"
+        return text("$key.${integerPlural(value,language)}",language,"value" to number(value,language))
+    }
+    private fun integerPlural(value:Long,language:String):String {
+        val last=kotlin.math.abs(value%10);val lastTwo=kotlin.math.abs(value%100)
+        return when(text("language.integerPluralRule",language)) {
+            "oneOther" -> if(value==1L||value == -1L)"one" else "other"
             "oneTwoFewOther" -> when(lastTwo){1L->"one";2L->"two";3L,4L->"few";else->"other"}
             "oneFewMany" -> if(last==1L&&lastTwo!=11L)"one" else if(last in 2L..4L&&lastTwo !in 12L..14L)"few" else "many"
             else -> error("UNSUPPORTED_PLURAL_RULE")
         }
-        return text("$key.$category",language,"value" to number(value,language))
     }
     fun measure(value:Number,unit:String,language:String):String {
         requireLanguage(language)
         val formatted=java.text.NumberFormat.getInstance(locale(language)).apply{maximumFractionDigits=1}.format(value)
+        if(value is Long||value is Int||value is Short||value is Byte) {
+            val key="unit.$unit.${integerPlural(value.toLong(),language)}"
+            if(packs.getValue(language).containsKey(key))return text(key,language,"value" to formatted)
+        }
         return text("unit.format",language,"value" to formatted,"unit" to text("unit.$unit",language))
     }
     /** UI input only. Serialized settings/CSV continue using canonical machine values. */
