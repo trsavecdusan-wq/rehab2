@@ -11,10 +11,10 @@ import com.rehab2.aac.AacPatientImages
 
 /** Registry exposes implemented modules only. New games require explicit central-settings opt-in. */
 object PatientModules {
-    private val ids=listOf("video","gallery","mirror","apps","music","learning","games")
-    private fun gamesEnabled(a:Context,owner:String)=android.os.Build.VERSION.SDK_INT>=26&&runCatching{
-        com.rehab2.data.RehabDatabase(a).use{db->db.list(owner,"state").firstOrNull{it.id=="games_settings"}?.value?.optBoolean("gamesEnabled")==true}
-    }.getOrDefault(false)
+    private val ids=listOf("video","gallery","mirror","apps","music","learning","games","drawing")
+    private fun registeredEnabled(a:Context,owner:String)=if(android.os.Build.VERSION.SDK_INT<26) emptySet<String>() else runCatching{
+        com.rehab2.data.RehabDatabase(a).use{db->val rows=db.list(owner,"state");listOf("games","drawing").filter{kind->rows.firstOrNull{it.id=="${kind}_settings"}?.value?.optBoolean("${kind}Enabled")==true}.toSet()}
+    }.getOrDefault(emptySet())
     private fun t(a:Context,key:String)=com.rehab2.settings.L10n.uiText(a,"screen.modules.$key")
     private fun label(a:Context,id:String)=t(a,"label.$id")
     private fun prefs(a:Context,owner:String)=a.getSharedPreferences("modules_$owner",Context.MODE_PRIVATE)
@@ -27,11 +27,12 @@ object PatientModules {
         val views=mapOf("video" to video,"gallery" to a.findViewById(R.id.btnPatientGallery),"mirror" to a.findViewById(R.id.btnMirror),"apps" to a.findViewById<View>(R.id.btnAllowedApps),
             "music" to Button(a).apply {setOnClickListener{a.startActivity(Intent(a,com.rehab2.LocalMusicActivity::class.java))}},
             "learning" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.LearningActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
-            "games" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.GamesActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}})
+            "games" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.GamesActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
+            "drawing" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.DrawingActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}})
         val height=p.getInt("height",58).coerceIn(58,96)
         host.layoutParams=host.layoutParams.apply{this.height=(height*a.resources.displayMetrics.density).toInt()}
-        val games=gamesEnabled(a,owner)
-        val visible=order(a,owner).filter{(if(it=="games")games else p.getBoolean(it,it!="music"))&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
+        val registered=registeredEnabled(a,owner)
+        val visible=order(a,owner).filter{(if(it in listOf("games","drawing"))it in registered else p.getBoolean(it,it!="music"))&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
         val capacity=(a.resources.displayMetrics.widthPixels/a.resources.displayMetrics.density/96).toInt().coerceIn(2,6)
         val direct=if(visible.size>capacity)visible.take(capacity-1) else visible
         host.removeAllViews()
@@ -53,12 +54,12 @@ object PatientModules {
         val values=order(a,owner).toMutableList()
         val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
         body.addView(TextView(a).apply{text=t(a,"help")})
-        val enabled=ids.filter{it!="games"}.associateWith{p.getBoolean(it,it!="music")}.toMutableMap()
+        val enabled=ids.filter{it !in listOf("games","drawing")}.associateWith{p.getBoolean(it,it!="music")}.toMutableMap()
         val rows=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL};body.addView(rows)
         fun render() {
             rows.removeAllViews()
             values.forEachIndexed {i,id->rows.addView(LinearLayout(a).apply{
-                if(id=="games")addView(TextView(a).apply{text=t(a,"gamesSettings")},LinearLayout.LayoutParams(0,-2,1f))
+                if(id in listOf("games","drawing"))addView(TextView(a).apply{text=t(a,"${id}Settings")},LinearLayout.LayoutParams(0,-2,1f))
                 else addView(CheckBox(a).apply{text=label(a,id);isChecked=enabled.getValue(id);setOnCheckedChangeListener{_,v->enabled[id]=v}},LinearLayout.LayoutParams(0,64,1f))
                 addView(Button(a).apply{text="↑";contentDescription=t(a,"moveUp");isEnabled=i>0;setOnClickListener{java.util.Collections.swap(values,i,i-1);render()}})
             })}

@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 912 — zasebno risanje in skupna evidenca
+
+Dodani `DrawingActivity`, `DrawingDocument`, `DrawingRecord` in `DrawingReports` uporabljajo obstoječi življenjski cikel, šifrirano bazo in izvoz. Spremenjeni `LearningRepository`, `PatientModules`, `SettingsCatalog`, `SettingsReports`, `SettingsCenterActivity`, `PatientOverview`, `PatientOverviewReports`, `TherapyActivity` in manifest jih povežejo z dejanskimi meniji. Spremenjeni centralni SL/UK slovarji se preslikajo v backend, brez uvedbe strežnika. Nova uporabniška vsebina zato dobi 912/11100.
+
+Risalni načini so prosti list, sledenje in prepisovanje; ne merijo samostojnega prepoznavanja ali zdravstvenega okrevanja. Motivi so izvirne geometrijske predloge. Velika orodja, barve, debeline, undo/redo, premor in shranjevanje ne uporabljajo kamere, mikrofona ali AI-govora. Vektorske poteze imajo omejitve pomnilnika, ostanejo zasebno šifrirane in se ne prenesejo v običajno poročilo. Izvoz vsebuje samo preverjene podatke o dejavnosti. Nov sistem pacientov ali baze ni dodan.
+
+Avtomatski preizkusi zajamejo obrnjene/robne geometrije, meje dokumenta, lastništvo, kopiranje vhodnih seznamov, undo/redo po ponovnem branju, različne načine, zgodovinske reference in izključitev izvirnih potez iz izvoza. Prvi testni compile je zahteval popravek podvojene Java spremenljivke, prva Kotlin kompilacija pa eksplicitno ime zunanjega `foreground`. Androidova instrumentacija in dejanski UI scenarij sta pripravljena, vendar fizičnega delovanja ne potrjujeta pred izvedbo.
+
+910 je medtem potrjen z gradnjo 48805256325 in UI 48805270893. Vseh šest strani novih igralnih PDF je vizualno pregledanih. 12 s rezultata in 2 s ločene izrecno dovoljene uporabe ostaneta razločena; CSV vsebuje stabilne strojne vrednosti. Nobena fizična naprava ni bila spreminjana.
+
 ## Kandidat 910 — igralna časovnica, izvoz in dovoljena uporaba
 
 `GamesActivity` uporablja isti `UsageStore` kot učenje, z vidnim obvestilom, monotono uro, preverbo trenutnega dovoljenja ob shranjevanju in ustavitvijo v ozadju. Rezultati igre in meritev uporabe ostanejo različna vira; iz 12 sekund igralnega rezultata ne nastane dodatnih 12 sekund uporabe.

@@ -158,6 +158,11 @@ try:
   games_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed games UI, protected configuration, common encrypted persistence; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='drawing':
+  exec(Path('tests/package-fg/drawing_ui.py').read_text())
+  drawing_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed drawing UI and shared encrypted persistence; synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='phone_home':
   exec(Path('tests/package-fg/phone_home_ui.py').read_text())
   phone_home_ui()

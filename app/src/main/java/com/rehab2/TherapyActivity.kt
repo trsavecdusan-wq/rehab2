@@ -311,6 +311,11 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
                     if(entry.originals.isNotEmpty())list.addView(Button(this).apply{text=t("ui.original");contentDescription=text;isAllCaps=false;minHeight=64;setOnClickListener {
                         AlertDialog.Builder(this@TherapyActivity).setTitle(t("ui.original")).setMessage(entry.originals.joinToString("\n\n"){t(it.first)+": "+it.second}).setPositiveButton(t("ui.back"),null).show()
                     }})
+                    if(entry.sourceKind=="result"&&entry.title=="drawing.title")list.addView(Button(this).apply{text=t("drawingReport.detail");isAllCaps=false;minHeight=64;setOnClickListener{
+                        val drawing=com.rehab2.settings.DrawingReports.rows(source,view).firstOrNull{it.id==entry.sourceId}
+                        val detail=if(drawing==null)t("gameReport.historyUnknown") else com.rehab2.settings.DrawingReports.summary(drawing,language,java.util.TimeZone.getTimeZone(view.zone)).joinToString("\n"){t(it.first)+": "+it.second}
+                        AlertDialog.Builder(this@TherapyActivity).setTitle(t("drawingReport.title")).setMessage(detail+"\n\n"+t("drawing.meaning")).setPositiveButton(t("ui.back"),null).show()
+                    }})
                 }
                 if(view.entries.size>count)list.addView(Button(this).apply{text=t("overview.more");contentDescription=text;isAllCaps=false;minHeight=64;setOnClickListener{count+=40;renderEntries()}})
             }
@@ -353,10 +358,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         val compare=com.rehab2.settings.CalendarDateField(this,EditText(this).apply{hint=t("overview.compareDate");contentDescription=t("overview.compareDate");body.addView(this)}){language}.apply{pastOnly=true}
         val usageCsv=Button(this).apply{text=t("usage.exportCsv");minHeight=64;body.addView(this)}
         val gamesCsv=Button(this).apply{text=t("gameReport.exportCsv");minHeight=64;body.addView(this)}
+        val drawingCsv=Button(this).apply{text=t("drawingReport.exportCsv");minHeight=64;body.addView(this)}
         val error=TextView(this).apply{body.addView(this)}
         val dialog=AlertDialog.Builder(this).setTitle(t("overview.export")).setView(ScrollView(this).apply{addView(body)})
             .setPositiveButton(t("clinical.pdf"),null).setNeutralButton(t("clinical.csv"),null).setNegativeButton(t("ui.back"),null).create()
         dialog.setOnShowListener {
+            drawingCsv.setOnClickListener {
+                if(busy)return@setOnClickListener
+                val code=languages.primary;dialog.dismiss()
+                work({com.rehab2.settings.DrawingReports.csv(source,view,code)}){pendingExport=it;export.launch("REHAB-drawing.csv")}
+            }
             gamesCsv.setOnClickListener {
                 if(busy)return@setOnClickListener
                 val code=languages.primary;dialog.dismiss()

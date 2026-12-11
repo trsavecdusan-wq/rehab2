@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(drawingTest){result.putString("drawingTest",testDrawing());finish(-1,result);return;}
             if(gamesTest){result.putString("gamesTest",testGames());finish(-1,result);return;}
             if(callSpeechTest){result.putString("callSpeechTest",testCallSpeech());finish(-1,result);return;}
             if(localizationTest){result.putString("localizationTest",testLocalization());finish(-1,result);return;}
@@ -306,6 +307,47 @@ public class DumpInstrumentation extends Instrumentation {
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".pdf"))){file.write(pdf);}
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".csv"))){file.write(csv);}
         }
+    }
+    private String testDrawing()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Synthetic sandbox required");
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        String owner=syntheticProfile(loader,"uk"),other=syntheticProfile(loader,"sl"),id=java.util.UUID.randomUUID().toString();
+        Object db=invoke(repo,"getDb");Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        Object initial=invoke(store,"read",owner);check(!((org.json.JSONObject)invoke(initial,"getValues")).getBoolean("drawingEnabled"),"Drawing enabled without choice");
+        java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("drawing.drawingEnabled","true");allow.put("drawing.drawingWidth","12");
+        String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",owner,invoke(initial,"getRevision"),allow,"manual","local_pin","",transaction);
+        check(!((org.json.JSONObject)invoke(invoke(store,"read",other),"getValues")).getBoolean("drawingEnabled"),"Drawing preference crossed patient");
+        invoke(store,"rollback",owner,transaction,invoke(invoke(store,"read",owner),"getRevision"));
+        check(!((org.json.JSONObject)invoke(invoke(store,"read",owner),"getValues")).getBoolean("drawingEnabled"),"Drawing settings rollback failed");
+        org.json.JSONObject stroke=new org.json.JSONObject().put("tool","pen").put("color","blue").put("width",8).put("points",new org.json.JSONArray("[[2000,3000],[7000,8000]]"));
+        org.json.JSONObject drawing=new org.json.JSONObject().put("schema",1).put("motif","letter").put("mode","copy").put("character","Ї")
+            .put("strokes",new org.json.JSONArray().put(stroke)).put("undone",new org.json.JSONArray().put(stroke)).put("undoCount",1).put("redoCount",0);
+        org.json.JSONObject value=new org.json.JSONObject().put("module","drawing").put("patient",owner).put("session",id).put("language","uk")
+            .put("generation",3).put("sequence",1).put("at",1582502400000L).put("updatedAt",1582588800000L).put("durationMs",12000)
+            .put("pauses",1).put("help",0).put("outcome","PAUSED").put("drawing",drawing).put("notes","PRIVATE_DRAWING_SOURCE");
+        check((Boolean)invoke(repo,"writeDrawingResult",owner,id,value)&&(Boolean)invoke(repo,"writeDrawingResult",owner,id,value),"Drawing save or idempotency failed");
+        check(((java.util.List<?>)invoke(repo,"results",owner)).isEmpty()&&((java.util.List<?>)invoke(repo,"drawings",other)).isEmpty(),"Drawing contaminated another module or profile");
+        boolean rejected=false;try{invoke(repo,"writeDrawingResult",other,id,value);}catch(Exception e){rejected=true;}check(rejected,"Wrong drawing owner accepted");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());db=invoke(repo,"getDb");
+        java.util.List<?> records=(java.util.List<?>)invoke(repo,"drawings",owner);check(records.size()==1,"Offline drawing lost or duplicated");
+        org.json.JSONObject saved=(org.json.JSONObject)invoke(records.get(0),"getValue");check(saved.getJSONObject("drawing").toString().equals(drawing.toString()),"Drawing/redo data changed after reopen");
+        check(!(Boolean)invoke(repo,"writeDrawingResult",owner,id,new org.json.JSONObject(value.toString()).put("sequence",1).put("generation",2)),"Old writer unexpectedly accepted");
+        Object projection=loader.loadClass("com.rehab2.patient.PatientOverview").getField("INSTANCE").get(null),reports=loader.loadClass("com.rehab2.settings.PatientOverviewReports").getField("INSTANCE").get(null);
+        Object drawingReports=loader.loadClass("com.rehab2.settings.DrawingReports").getField("INSTANCE").get(null);
+        Object source=invoke(projection,"source",owner,invoke(db,"snapshot",owner),""),view=invoke(projection,"view",source,"2020-02-25","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        check(invoke(invoke(view,"getUsage"),"getTotalMs")==null,"Drawing duration invented measured use");
+        check(((java.util.List<?>)invoke(drawingReports,"rows",source,invoke(projection,"view",source,"2020-02-24","","",false,java.util.TimeZone.getTimeZone("UTC")))).isEmpty(),"Future drawing metrics leaked");
+        for(String language:new String[]{"sl","uk","bilingual"}){
+            String code=language.equals("bilingual")?"sl":language;
+            byte[] pdf=(byte[])invoke(reports,"pdf",source,view,null,code,language.equals("bilingual")?"uk":null,false,false),csv=(byte[])invoke(drawingReports,"csv",source,view,code);
+            check(!new String(csv,"UTF-8").contains("PRIVATE_DRAWING_SOURCE")&&!new String(csv,"UTF-8").contains("[[2000"),"Handwriting exported as metadata");
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-drawing-"+language+".pdf"))){file.write(pdf);}
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-drawing-"+language+".csv"))){file.write(csv);}
+        }
+        check((Boolean)invoke(repo,"writeDrawingResult",owner,id,new org.json.JSONObject(value.toString()).put("sequence",2).put("generation",4).put("outcome","COMPLETED")),"Drawing completion lost");
+        check(!(Boolean)invoke(repo,"writeDrawingResult",owner,id,value),"Completed drawing overwritten");
+        invoke(repo,"close");return "PASS: actual signed encrypted drawing/redo restart, module and patient isolation, settings audit/rollback, idempotency, stale and terminal guards, separate historical metrics and three language exports; synthetic UID";
     }
     private static Object invoke(Object target,String name,Object... arguments)throws Exception {
         for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length){

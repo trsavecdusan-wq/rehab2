@@ -1,5 +1,19 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Risanje — testni kandidat 912
+
+V zaščitenem katalogu izberite RISANJE in vključite modul. Izberete lahko dovoljene motive, začetno debelino in barvo; spremembe potrdite s SHRANI. Modul se pokaže v spodnjem meniju ali VEČ, glavna mreža ostane enaka.
+
+NOVA RISBA ponudi motiv in način. Prosti list je brez predloge, SLEDENJE ima predlogo na listu, PREPISOVANJE vzorec nad listom. Znak je lahko latiničen ali ciriličen. Začnite z ZAČNI. Orodja omogočajo pisalo, črto, elipso, pravokotnik in trikotnik. Prst ali pisalo premikajte znotraj obrobljenega lista. Dolgo potezo lahko nadaljujete z novo; aplikacija opozori na omejitev, ne izbriše starega dela.
+
+RAZVELJAVI in PONOVI ostaneta uporabna tudi po ponovnem zagonu. SHRANI ustavi risanje in potrdi shranitev, PREMOR počaka. Izberite NADALJUJ za novo potezo. KOMUNIKATOR in Android Nazaj sta vedno izhod; dohodni zaslon oziroma ozadje pomeni premor. Na seznamu MOJE RISBE odprite prejšnji zapis. Zaključeno risbo nadaljujete kot novo kopijo, izvirnik ostane.
+
+Risba je zasebna, šifrirana in vezana na pacienta. Pregled in PDF/CSV opisujeta dejavnost, ne izvažata rokopisa ali izbranega znaka. Prepisovanje ni test samostojnega prepoznavanja. Zdravstvenega okrevanja aplikacija iz risbe ne ocenjuje. Evidenca aktivne uporabe je ločena izrecna nastavitev; ob vključitvi je med risanjem vidno obvestilo.
+
+## Igralni rezultati — testni kandidat 910
+
+V terapevtskem PREGLEDU PACIENTA so igre na časovnici. PODROBNOSTI IGRE pokažejo shranjeno stopnjo, pomoč, premore in ustrezna merila. V izvozu izberite jezik, dvojezični PDF ali CSV — igralni rezultati. Zgodovinskih meritev brez znanega časa shranitve ne ugibamo. Čas igre ni dodatni čas uporabe. Ročni izvoz sam ne pošlje pošte.
+
 ## Igre — testni kandidat 908
 
 Po obstoječem PIN-u odprite NASTAVITVE, POMOČ IN POROČILA → Igre. Vključite Igre omogočene, potrdite vrednost in shranite skupino sprememb. Nastavite lahko začetno število parov in stopnjo oblik; samodejno padanje je privzeto izključeno in se na prvi stopnji nikoli ne vključi. Spremembe je mogoče povrniti v zgodovini centralnih nastavitev.

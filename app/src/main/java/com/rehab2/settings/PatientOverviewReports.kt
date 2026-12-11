@@ -62,6 +62,15 @@ object PatientOverviewReports {
                 GameReports.summary(game,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:"")))}
             }
         }
+        val drawings=DrawingReports.rows(source,view)
+        if(drawings.isNotEmpty()){
+            rows.add(ReportDocument.Paragraph(label("drawingReport.title"),16f,true));rows.add(ReportDocument.Paragraph(label("drawing.meaning")))
+            if(drawings.size>100)rows.add(ReportDocument.Paragraph(label("gameReport.limit")))
+            for(drawing in drawings.take(100)){
+                val other=secondary?.let{DrawingReports.summary(drawing,it,TimeZone.getTimeZone(view.zone)).toMap()}
+                DrawingReports.summary(drawing,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:"")))}
+            }
+        }
         return ReportDocument.pdf(rows,language,secondary)
     }
     fun csv(source:PatientOverview.Source,view:PatientOverview.View,language:String,originals:Boolean):ByteArray {

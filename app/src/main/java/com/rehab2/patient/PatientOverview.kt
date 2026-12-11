@@ -108,15 +108,15 @@ object PatientOverview {
             if((includeArchived||!archived)&&PatientDates.today(end,zone)<=reference)activity.add(end)
         }
         for(r in source.results)guarded {
-            val v=r.value;val module=v.optString("module");if(module !in setOf("learning","games"))return@guarded
+            val v=r.value;val module=v.optString("module");if(module !in setOf("learning","games","drawing"))return@guarded
             val at=v.getLong("at")
-            if(module=="games"){
-                val result=com.rehab2.rehabilitation.GameRecord.validate(source.owner,r.id,v)
+            if(module=="games"||module=="drawing"){
+                val result=if(module=="games")com.rehab2.rehabilitation.GameRecord.validate(source.owner,r.id,v) else com.rehab2.rehabilitation.DrawingRecord.validate(source.owner,r.id,v)
                 // A 908 record has no update timestamp. Keep its known start, but never
                 // attribute a later stored duration to an earlier historical report.
                 val updated=v.optLong("updatedAt",0)
                 val known=updated>=at&&updated>0&&PatientDates.today(updated,zone)<=reference
-                instant(r,"result","activity","activity",at,"games.${v.getString("exercise")}.title",
+                instant(r,"result","activity","activity",at,if(module=="games")"games.${v.getString("exercise")}.title" else "drawing.title",
                     detail=if(known)"gameReport.outcome.${result.outcome.name}" else "gameReport.historyUnknown",
                     actual=if(known)result.actualDurationMs else null)
             }else instant(r,"result","activity","activity",at,"overview.learningActivity")

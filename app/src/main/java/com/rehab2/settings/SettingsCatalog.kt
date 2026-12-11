@@ -9,9 +9,9 @@ import org.json.JSONObject
 /** Shared metadata; each setting identifies its authoritative encrypted record. */
 object SettingsCatalog {
     const val SCHEMA=1
-    const val VERSION="fg-catalog-3"
-    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2",VERSION)
-    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");VERSION->setOf("learning","usage","games");else->emptySet()}
+    const val VERSION="fg-catalog-4"
+    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3",VERSION)
+    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");VERSION->setOf("learning","usage","games","drawing");else->emptySet()}
     enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE }
     data class Text(val key:String) {fun get(language:String)=L10n.text(key,language)}
     data class Spec(val key:String,val category:String,val title:Text,val help:Text,val kind:Kind,
@@ -37,6 +37,8 @@ object SettingsCatalog {
         Spec(key,category,Text("setting.learning.$key.title"),Text("setting.learning.$key.help"),kind,value,min,max,choices,unit)
     private fun game(key:String,kind:Kind,value:Any,min:Int=0,max:Int=0,unit:String="")=
         Spec(key,"games",Text("setting.games.$key.title"),Text("setting.games.$key.help"),kind,value,min,max,unit=unit,namespace="games",storage="games_settings")
+    private fun drawing(key:String,kind:Kind,value:Any,min:Int=0,max:Int=0,choices:List<String> = emptyList(),unit:String="")=
+        Spec(key,"drawing",Text("setting.drawing.$key.title"),Text("setting.drawing.$key.help"),kind,value,min,max,choices,unit,namespace="drawing",storage="drawing_settings")
     val all get()=listOf(
         s("enabled","learning",Kind.BOOLEAN,true),
         s("instructionLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
@@ -60,7 +62,11 @@ object SettingsCatalog {
         game("memoryPairs",Kind.INTEGER,2,2,6),
         game("blocksLevel",Kind.INTEGER,1,1,6),
         game("automaticFall",Kind.BOOLEAN,false),
-        game("fallIntervalMs",Kind.INTEGER,3000,800,10000,"ms")
+        game("fallIntervalMs",Kind.INTEGER,3000,800,10000,"ms"),
+        drawing("drawingEnabled",Kind.BOOLEAN,false),
+        drawing("drawingWidth",Kind.INTEGER,8,2,24,unit="dp"),
+        drawing("drawingColor",Kind.ENUM,"blue",choices=com.rehab2.rehabilitation.DrawingDocument.colors),
+        drawing("drawingMotifs",Kind.SET,JSONArray(com.rehab2.rehabilitation.DrawingDocument.motifs),choices=com.rehab2.rehabilitation.DrawingDocument.motifs)
     )
     val byId get()=all.associateBy{it.id}
     fun defaults(c:Context,owner:String):JSONObject {

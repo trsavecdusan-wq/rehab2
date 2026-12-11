@@ -54,6 +54,7 @@
         <activity android:name=".TherapyActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".LearningActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".GamesActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".DrawingActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".LearningSettingsActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SettingsCenterActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".ReportPreviewActivity" android:exported="false" android:screenOrientation="portrait" />

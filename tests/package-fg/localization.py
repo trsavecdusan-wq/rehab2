@@ -77,6 +77,16 @@ class LocalizationTest(unittest.TestCase):
         placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
         for lang,d in self.packs.items():
             for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
+    def test_drawing_catalog(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/DrawingActivity.kt').read_text(encoding='utf-8')
+        for pack in self.packs.values():
+            for key in re.findall(r'\bt\("([a-zA-Z0-9_.]+)"',source):
+                if not key.endswith('.'):self.assertTrue('drawing.'+key in pack,key)
+            for name in ['drawingEnabled','drawingWidth','drawingColor','drawingMotifs']:
+                for part in ['title','help']:self.assertTrue(f'setting.drawing.{name}.{part}' in pack,name)
+            for group,values in {'motif':['free','line','circle','square','triangle','flower','tree','butterfly','dots','letter'],'mode':['free','trace','copy'],'tool':['pen','line','ellipse','rectangle','triangle'],'color':['blue','black','green','red']}.items():
+                for value in values:self.assertTrue(f'drawing.{group}.{value}' in pack,(group,value))
+            self.assertTrue('ui.category.drawing' in pack)
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
             for key in re.findall(r'"((?:android|ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|phone|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):

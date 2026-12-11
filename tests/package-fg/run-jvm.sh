@@ -20,6 +20,8 @@ done
 java -cp "build/package-fg-jvm:$cp" SuggestionLanguageTest app/src/main/assets/localization
 javac -encoding UTF-8 -cp "build/package-fg-jvm:$cp" -d build/package-fg-jvm tests/package-fg/GameReportsTest.java
 java -cp "build/package-fg-jvm:$cp" GameReportsTest app/src/main/assets/localization
+javac -encoding UTF-8 -cp "build/package-fg-jvm:$cp" -d build/package-fg-jvm tests/package-fg/DrawingTest.java
+java -cp "build/package-fg-jvm:$cp" DrawingTest app/src/main/assets/localization
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/PhoneStartPolicyTest.java
 java -cp "build/package-fg-jvm:$cp" PhoneStartPolicyTest
 
