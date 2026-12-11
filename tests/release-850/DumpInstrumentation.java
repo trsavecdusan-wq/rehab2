@@ -655,6 +655,25 @@ public class DumpInstrumentation extends Instrumentation {
         Object weatherLanguage=loader.loadClass("com.rehab2.aac.StatusOrientationSettings").getConstructor(boolean.class,boolean.class,boolean.class,boolean.class,boolean.class,String.class,String.class,long.class,String.class)
             .newInstance(true,true,true,true,false,"https://example.invalid","Ročni vir",0L,"");
         check(invoke(weatherLanguage,"sourceName","uk").equals("Власне джерело")&&invoke(weatherLanguage,"getSelectedWeatherSourceName").equals("Ročni vir"),"Weather source original overwritten or untranslated");
+        final File sampleRoot=new File(getContext().getCacheDir(),"synthetic-sample-"+java.util.UUID.randomUUID());
+        final android.content.res.AssetManager sampleAssets=getContext().createPackageContext("com.rehab2",0).getAssets();
+        android.content.Context sampleContext=new android.content.ContextWrapper(getContext()) {
+            @Override public File getExternalFilesDir(String type){return sampleRoot;}
+            @Override public android.content.res.AssetManager getAssets(){return sampleAssets;}
+        };
+        Object sampleCreator=loader.loadClass("com.rehab2.aac.AacSampleContentCreator").getField("INSTANCE").get(null);
+        Object createdSamples=invoke(sampleCreator,"createIfMissing",sampleContext);
+        check(!(Boolean)invoke(createdSamples,"getFailed")&&((java.util.List<?>)invoke(createdSamples,"getCreatedFiles")).size()==4,"Localized sample creation failed");
+        File sampleItems=new File(sampleRoot,"NovaRehab/data/aac_items.json");
+        org.json.JSONArray sampleRows=new org.json.JSONObject(new String(readAll(sampleItems),"UTF-8")).getJSONArray("items");
+        check(sampleRows.length()==38&&sampleRows.getJSONObject(3).getJSONObject("labelByLanguage").getString("uk").equals("ДЯКУЮ"),"Sample labels are not fully UK");
+        java.util.List<File> existingSamples=new java.util.ArrayList<File>();
+        for(Object path:(java.util.List<?>)invoke(createdSamples,"getCreatedFiles"))existingSamples.add(new File((String)path));
+        byte[] keepSample="  ОРИГІНАЛ Її Єє Ґґ — ČŠŽ {p0}  ".getBytes("UTF-8");
+        for(File file:existingSamples){try(FileOutputStream output=new FileOutputStream(file)){output.write(keepSample);}}
+        Object skippedSamples=invoke(sampleCreator,"createIfMissing",sampleContext);
+        check(!(Boolean)invoke(skippedSamples,"getFailed")&&((java.util.List<?>)invoke(skippedSamples,"getCreatedFiles")).isEmpty()&&((java.util.List<?>)invoke(skippedSamples,"getSkippedFiles")).size()==4,"Existing samples not skipped");
+        for(File file:existingSamples)check(java.util.Arrays.equals(readAll(file),keepSample),"Sample creation overwrote a personal file");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

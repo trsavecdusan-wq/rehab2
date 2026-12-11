@@ -383,4 +383,16 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotIn('Pacient /',source);self.assertNotIn('Kontakt /',source)
         for field in ['patient','contact']:
             for pack in self.packs.values():self.assertIn('call.identity.'+field,pack)
+    def test_sample_catalog_translations_and_shape(self):
+        rows=json.loads((ROOT/'app/src/main/assets/aac/sample_catalog.json').read_text(encoding='utf-8'))['items']
+        self.assertEqual(len(rows),38)
+        for row in rows:
+            self.assertNotIn('labelSl',row);self.assertNotIn('speakTextUk',row)
+            for field in ['label','speech']:
+                for pack in self.packs.values():self.assertIn('content.sample.'+row['id']+'.'+field,pack)
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacSampleContentCreator.kt').read_text(encoding='utf-8')
+        self.assertIn('if (itemsFile.exists())',source)
+        self.assertIn('if (profileFile.exists())',source)
+        self.assertIn('L10n.supported()',source)
+        self.assertNotIn('speechSl = "',source)
 if __name__=='__main__':unittest.main()

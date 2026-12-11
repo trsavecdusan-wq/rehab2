@@ -1,0 +1,605 @@
+{
+  "items": [
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "YES",
+      "imagePath": "",
+      "priority": 0,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "yes",
+      "id": "yes",
+      "fixedTopRowPosition": 1,
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "I DON'T UNDERSTAND",
+      "imagePath": "",
+      "priority": 1,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I don't understand",
+      "conceptId": "dont_understand",
+      "id": "dont_understand",
+      "fixedTopRowPosition": 5,
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "NO",
+      "imagePath": "",
+      "priority": 2,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "no",
+      "id": "no",
+      "fixedTopRowPosition": 2,
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "",
+      "priority": 3,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "conceptId": "thank_you",
+      "id": "thank_you",
+      "fixedTopRowPosition": 3,
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "",
+      "priority": 4,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "conceptId": "sorry",
+      "id": "sorry",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "",
+      "labelEn": "HELP",
+      "priority": 5,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "Help me",
+      "id": "help",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "",
+      "labelEn": "PAIN",
+      "priority": 6,
+      "addsToSentence": false,
+      "iconSource": "SYSTEM",
+      "actionType": "open_subicons",
+      "questionByLanguage": {
+        "en": "Where does it hurt?"
+      },
+      "children": [
+        "head",
+        "arm",
+        "leg",
+        "belly",
+        "back",
+        "chest",
+        "throat"
+      ],
+      "speechTextEn": "I am in pain",
+      "speaksImmediately": false,
+      "opensSubicons": true,
+      "id": "pain",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "",
+      "labelEn": "THIRSTY",
+      "priority": 7,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "children": [
+        "water",
+        "juice",
+        "coffee",
+        "tea"
+      ],
+      "speechTextEn": "I am thirsty",
+      "conceptId": "thirsty",
+      "id": "thirsty",
+      "isRootItem": true,
+      "hasFollowUpQuestion": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "HUNGRY",
+      "imagePath": "",
+      "priority": 8,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I am hungry",
+      "conceptId": "hungry",
+      "id": "hungry",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "FOOD",
+      "imagePath": "",
+      "priority": 9,
+      "addsToSentence": false,
+      "iconSource": "SYSTEM",
+      "actionType": "open_subicons",
+      "questionByLanguage": {
+        "en": "What do you want to eat?"
+      },
+      "children": [
+        "soup",
+        "bread",
+        "fruit"
+      ],
+      "speechTextEn": "What do you want to eat",
+      "speaksImmediately": false,
+      "opensSubicons": true,
+      "conceptId": "food",
+      "id": "food",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "TOILET",
+      "imagePath": "",
+      "priority": 9,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I need the toilet",
+      "conceptId": "wc",
+      "id": "wc",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "TURN ME",
+      "imagePath": "",
+      "priority": 10,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "Please turn me",
+      "conceptId": "turn_me",
+      "id": "turn_me",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "SLEEP",
+      "imagePath": "",
+      "priority": 11,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I want to sleep",
+      "conceptId": "sleep",
+      "id": "sleep",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "TIRED",
+      "imagePath": "",
+      "priority": 12,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I am tired",
+      "conceptId": "tired",
+      "id": "tired",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "COLD",
+      "imagePath": "",
+      "priority": 13,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I am cold",
+      "conceptId": "cold",
+      "id": "cold",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "HOT",
+      "imagePath": "",
+      "priority": 14,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I am hot",
+      "conceptId": "hot",
+      "id": "hot",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "GOOD",
+      "imagePath": "",
+      "priority": 15,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I am good",
+      "conceptId": "good",
+      "id": "good",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "BAD",
+      "imagePath": "",
+      "priority": 16,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I feel bad",
+      "conceptId": "bad",
+      "id": "bad",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "DOCTOR",
+      "imagePath": "",
+      "priority": 17,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "Call the doctor",
+      "conceptId": "doctor",
+      "id": "doctor",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "labelEn": "FAMILY",
+      "imagePath": "",
+      "priority": 18,
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "Call my family",
+      "conceptId": "family",
+      "id": "family",
+      "isRootItem": true
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "vendingNumber": "12",
+      "labelEn": "WATER",
+      "imagePath": "custom/water.png",
+      "priority": 10,
+      "parentId": "thirsty",
+      "iconSource": "CUSTOM",
+      "actionType": "speak",
+      "speechTextEn": "I want to drink water",
+      "conceptId": "water",
+      "id": "water",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "vendingNumber": "14",
+      "labelEn": "JUICE",
+      "imagePath": "custom/juice.png",
+      "priority": 11,
+      "parentId": "thirsty",
+      "iconSource": "CUSTOM",
+      "actionType": "speak",
+      "speechTextEn": "I want to drink juice",
+      "conceptId": "juice",
+      "id": "juice",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "vendingNumber": "21",
+      "labelEn": "COFFEE",
+      "imagePath": "custom/coffee.png",
+      "priority": 12,
+      "parentId": "thirsty",
+      "iconSource": "CUSTOM",
+      "actionType": "speak",
+      "speechTextEn": "I want to drink coffee",
+      "conceptId": "coffee",
+      "id": "coffee",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "vendingNumber": "22",
+      "labelEn": "TEA",
+      "imagePath": "custom/tea.png",
+      "priority": 13,
+      "parentId": "thirsty",
+      "iconSource": "CUSTOM",
+      "actionType": "speak",
+      "speechTextEn": "I want to drink tea",
+      "conceptId": "tea",
+      "id": "tea",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "SOUP",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "food"
+      ],
+      "priority": 14,
+      "parentId": "food",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I want to eat soup",
+      "conceptId": "soup",
+      "id": "soup",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "BREAD",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "food"
+      ],
+      "priority": 15,
+      "parentId": "food",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I want to eat bread",
+      "conceptId": "bread",
+      "id": "bread",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "FRUIT",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "food"
+      ],
+      "priority": 16,
+      "parentId": "food",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "I want to eat fruit",
+      "conceptId": "fruit",
+      "id": "fruit",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "HEAD",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 17,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My head hurts",
+      "conceptId": "head",
+      "id": "head",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "ARM",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 18,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My arm hurts",
+      "conceptId": "arm",
+      "id": "arm",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "LEG",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 19,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My leg hurts",
+      "conceptId": "leg",
+      "id": "leg",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "BELLY",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 20,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My stomach hurts",
+      "conceptId": "belly",
+      "id": "belly",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "BACK",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 21,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My back hurts",
+      "conceptId": "back",
+      "id": "back",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "CHEST",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 22,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My chest hurts",
+      "conceptId": "chest",
+      "id": "chest",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": true,
+      "labelEn": "THROAT",
+      "imagePath": "",
+      "visibleUnderIds": [
+        "pain"
+      ],
+      "priority": 23,
+      "parentId": "pain",
+      "iconSource": "SYSTEM",
+      "actionType": "speak",
+      "speechTextEn": "My throat hurts",
+      "conceptId": "throat",
+      "id": "throat",
+      "isRootItem": false
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "soca/voda.png",
+      "visibleUnderIds": [
+        "drinks",
+        "want",
+        "basic_needs"
+      ],
+      "placements": [
+        {
+          "position5x5": 1,
+          "pageId": "drinks"
+        }
+      ],
+      "priority": 20,
+      "iconSource": "SOCA",
+      "actionType": "speak",
+      "conceptId": "water",
+      "id": "soca_water",
+      "categoryId": "basic_needs",
+      "isRootItem": true,
+      "labelEn": "WATER",
+      "speechTextEn": "water"
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "soca/wc.png",
+      "priority": 21,
+      "iconSource": "SOCA",
+      "actionType": "speak",
+      "conceptId": "wc",
+      "id": "soca_wc",
+      "categoryId": "basic_needs",
+      "isRootItem": true,
+      "labelEn": "TOILET",
+      "speechTextEn": "toilet"
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "soca/pomoc.png",
+      "visibleUnderIds": [
+        "home",
+        "emergency",
+        "basic_needs"
+      ],
+      "placements": [
+        {
+          "position5x5": 3,
+          "pageId": "home"
+        },
+        {
+          "position5x5": 3,
+          "pageId": "basic_needs"
+        }
+      ],
+      "priority": 22,
+      "iconSource": "SOCA",
+      "actionType": "speak",
+      "conceptId": "help",
+      "id": "soca_help",
+      "categoryId": "basic_needs",
+      "isRootItem": true,
+      "labelEn": "HELP",
+      "speechTextEn": "help"
+    },
+    {
+      "targetPageId": "",
+      "isHiddenUntilParent": false,
+      "imagePath": "soca/boli.png",
+      "priority": 23,
+      "iconSource": "SOCA",
+      "actionType": "speak",
+      "conceptId": "pain",
+      "id": "soca_pain",
+      "categoryId": "basic_needs",
+      "isRootItem": true,
+      "labelEn": "PAIN",
+      "speechTextEn": "pain"
+    }
+  ]
+}

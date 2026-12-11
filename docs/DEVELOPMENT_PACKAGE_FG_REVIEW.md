@@ -194,3 +194,8 @@ Skupni bralni adapter ne spreminja shranjene datoteke. Izvirne vrednosti in oseb
 
 - **VERIFIED – CI**: rezervne fraze `5d57f727` / emulator `48740620300` uspejo. Starejše strani `f2e445dd` / podpisana in debug gradnja `48742516312` uspejo, emulator `48742570235` še teče. Fizičnih sprememb ni.
 
+## Vzorci za nove lokalne kataloge
+
+- **VERIFIED lokalno / Android čaka – vzorčni katalog**: 6117 skupnih ključev, 40 kontrol slovarja in 917 novih JVM preverjanj dejanske kode. Vseh 38 vzorčnih ikon ohrani ID, vrstni red, povezave, slike, pozicije in stare SL stavke. Dve prazni in štiri napačno angleške UK oznake/govor so ciljno dopolnjeni; angleški izvirniki so ohranjeni kot EN, dodano manjkajoče UK spremljevalno vprašanje. Strukturni vzorec je ločen od centralnega besedila. Ustvarjanje še vedno preskoči vsako obstoječo datoteko. Kotlin/Java in prejšnji JVM testi uspejo; instrumentacija sveže mape in nespremenjenih obstoječih datotek je pripravljena, še ni izvedena. Prva kompilacija instrumentacije je odkrila napačno ime testne bralne metode, popravljeno na obstoječi readAll.
+
+- **VERIFIED – emulator starejših strani**: `f2e445dd` / `48742570235` uspešno potrdi V1/V2 jezikovne zemljevide, izvirnike in prejšnje sklope. Fizični SM-T575 ter VOG-L29 sta dosegljiva prek ADB; za zdaj ostajata na E/882 in nista prejela razvojnih sprememb F/G.
