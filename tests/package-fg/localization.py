@@ -243,4 +243,12 @@ class LocalizationTest(unittest.TestCase):
                 self.assertRegex(values[0],r'[А-ЯІЇЄҐ]',identity)
             else:self.assertEqual(hashlib.sha256('\u001f'.join(values).encode()).hexdigest(),expected,identity)
         self.assertNotIn('defaultUkSpeechText(',source)
+    def test_profile_speech_has_full_packs_and_safe_sync(self):
+        for field in ['empty','my_name','my_age.FEMALE','my_age.MALE','my_birth_date.FEMALE','my_birth_date.MALE',
+                      'my_home','my_country','my_language','my_caregiver','my_therapist','call_my_caregiver','call_my_therapist']:
+            for pack in self.packs.values():self.assertIn('content.profile.'+field,pack)
+        for path in ['SettingsActivity.kt','PatientSetupWizardActivity.kt']:
+            source=(ROOT/'app/src/main/java/com/rehab2'/path).read_text(encoding='utf-8')
+            self.assertIn('AacEditorStorage.syncProfileSpeech(this, previous, profile)',source)
+            self.assertNotIn('profile.speechByItemId().map',source)
 if __name__=='__main__':unittest.main()

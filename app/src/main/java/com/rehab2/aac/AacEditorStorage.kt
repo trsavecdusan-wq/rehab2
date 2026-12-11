@@ -81,6 +81,35 @@ object AacEditorStorage {
         return updateSpeechText(context, itemId, "sl", speechTextSl)
     }
 
+    /** An explicit profile save updates generated phrases, not manually edited translations. */
+    fun syncProfileSpeech(context: Context, previous: PatientProfileSettings, current: PatientProfileSettings): Boolean {
+        com.rehab2.settings.L10n.init(context)
+        return PATIENT_PROFILE_ITEM_IDS.map { id ->
+            updateItem(context, id) { applyProfileSpeech(it, previous, current) }
+        }.all { it }
+    }
+
+    fun applyProfileSpeech(item: JSONObject, previous: PatientProfileSettings, current: PatientProfileSettings) {
+        val id = item.optString("id")
+        if (id !in PATIENT_PROFILE_ITEM_IDS || item.optBoolean("locked") || item.optBoolean("translationManualOverride")) return
+        val stored = draftSpeechTexts(item)
+        val generated = JSONObject(item.optJSONObject("profileSpeechGeneratedByLanguage")?.toString() ?: "{}")
+        var changed = false
+        com.rehab2.settings.L10n.supported().forEach { language ->
+            val before = stored.optString(language)
+            val factory = com.rehab2.settings.L10n.text("content.starter.$id.speech", language)
+            val matchesGenerated = if (generated.has(language)) before == generated.optString(language)
+                else before == previous.speechForItem(id, language) || before == factory
+            if (before.isBlank() || matchesGenerated) {
+                val next = current.speechForItem(id, language)
+                setLanguageText(item, language, null, next)
+                generated.put(language, next)
+                changed = true
+            }
+        }
+        if (changed) item.put("profileSpeechGeneratedByLanguage", generated)
+    }
+
     /** Edits only the requested language; IDs, media, other translations and recordings survive. */
     fun updateLabel(context: Context, itemId: String, language: String, value: String): Boolean {
         com.rehab2.settings.L10n.init(context)
@@ -397,7 +426,9 @@ object AacEditorStorage {
             for (index in 0 until itemsArray.length()) {
                 val item = itemsArray.optJSONObject(index) ?: continue
                 if (item.optString("id").trim() != itemId) continue
+                val before = item.toString()
                 mutate(item)
+                if (before == item.toString()) return true
                 item.put("userEdited", true)
                 updated = true
                 break

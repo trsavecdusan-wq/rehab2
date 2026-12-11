@@ -477,6 +477,7 @@ public class DumpInstrumentation extends Instrumentation {
         }
         check(!((String)invoke(invitation,"create",issued,"de")).contains("?"),"Unsupported invitation language advertised");
         testLocalizedEditor(loader,l10n);
+        testProfileSpeechLanguages(loader);
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);
         testPackDiagnosticRendering(loader,l10n);
@@ -641,6 +642,37 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testProfileSpeechLanguages(ClassLoader loader)throws Exception {
+        Class<?> profileType=loader.loadClass("com.rehab2.aac.PatientProfileSettings");
+        Class<?>[] types=new Class<?>[11];java.util.Arrays.fill(types,String.class);
+        java.lang.reflect.Constructor<?> constructor=profileType.getConstructor(types);
+        Object before=constructor.newInstance("ČŠŽ","Ґґ","FEMALE","42","11. 12. 1990","Ljubljana","Slovenija","sl","Опікун","Терапевт","Оригінал: ČŠŽ {value}.");
+        Object after=constructor.newInstance("Novo","Ім’я","MALE","43","12. 12. 1990","Kyiv","Ukrajina","uk","Опікун","Терапевт","Оригінал: ČŠŽ {value}.");
+        check(invoke(before,"speechForItem","my_name","uk").equals("Мене звати ČŠŽ Ґґ."),"Profile speech has wrong language or changed name");
+        check(invoke(before,"speechForItem","my_age","sl").equals("Stara sem 42 let.")&&invoke(after,"speechForItem","my_age","sl").equals("Star sem 43 let."),"Profile gender lost");
+        check(invoke(before,"speechForItem","my_birth_date","uk").equals("Я народилася 11. 12. 1990.")&&invoke(after,"speechForItem","my_birth_date","uk").equals("Я народився 12. 12. 1990."),"UK grammatical gender lost");
+        check(invoke(before,"speechForItem","about_me","sl").equals("Оригінал: ČŠŽ {value}."),"Personal original was translated or interpolated");
+        check(invoke(before,"speechForItem","my_name","de").equals(""),"Unsupported profile language fell back to SL");
+        Object editor=loader.loadClass("com.rehab2.aac.AacEditorStorage").getField("INSTANCE").get(null);
+        org.json.JSONObject item=new org.json.JSONObject().put("id","my_name").put("baseLanguage","sl")
+            .put("speechTextByLanguage",new org.json.JSONObject().put("sl",invoke(before,"speechForItem","my_name","sl")).put("uk","МОЯ ВЛАСНА ФРАЗА").put("de","MEIN ORIGINAL"))
+            .put("imagePath","custom/KEEP.png").put("audioSl","KEEP.mp3").put("privateExtension",42);
+        invoke(editor,"applyProfileSpeech",item,before,after);
+        check(item.getJSONObject("speechTextByLanguage").getString("sl").equals("Ime mi je Novo Ім’я."),"Generated profile speech not updated");
+        check(item.getJSONObject("speechTextByLanguage").getString("uk").equals("МОЯ ВЛАСНА ФРАЗА")&&item.getJSONObject("speechTextByLanguage").getString("de").equals("MEIN ORIGINAL"),"Profile save replaced manually edited/extra language");
+        check(item.getString("imagePath").equals("custom/KEEP.png")&&item.getString("audioSl").equals("KEEP.mp3")&&item.getInt("privateExtension")==42,"Profile save changed personal media/metadata");
+        item.getJSONObject("speechTextByLanguage").put("sl","Ročna izjava.");
+        invoke(editor,"applyProfileSpeech",item,after,before);
+        check(item.getJSONObject("speechTextByLanguage").getString("sl").equals("Ročna izjava."),"Later manual edit replaced by stale generated marker");
+        for(String flag:new String[]{"locked","translationManualOverride"}) {
+            org.json.JSONObject protectedItem=new org.json.JSONObject(item.toString()).put(flag,true);
+            String original=protectedItem.toString();invoke(editor,"applyProfileSpeech",protectedItem,before,after);
+            check(protectedItem.toString().equals(original),"Protected profile icon changed: "+flag);
+        }
+        org.json.JSONObject empty=new org.json.JSONObject().put("id","my_name");
+        invoke(editor,"applyProfileSpeech",empty,before,after);
+        check(empty.getJSONObject("speechTextByLanguage").getString("uk").equals("Мене звати Novo Ім’я."),"New profile did not receive UK speech");
     }
     private void testGuidedLanguages(ClassLoader loader,Object l10n,Object starter)throws Exception {
         Object guides=loader.loadClass("com.rehab2.aac.AacGuidedPromptEngine").getField("INSTANCE").get(null);

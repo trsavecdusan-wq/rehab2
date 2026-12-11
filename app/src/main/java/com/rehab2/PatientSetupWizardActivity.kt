@@ -193,15 +193,13 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderLanguageStep() {
         helperView.text = t("screen.patient.85a94999724b")
         content.addView(sectionText(t("screen.patient.a3f66754c7e7")))
-        content.addView(editText(t("screen.patient.85a94999724b"), mainLanguage.ifBlank { "slovenščina" }) { mainLanguage = it })
-        content.addView(choiceButton(t("screen.patient.88029694be00")) {
-            mainLanguage = "slovenščina"
-            renderStep()
-        })
-        content.addView(choiceButton(t("screen.patient.1525f64359c2")) {
-            mainLanguage = "ukrajinščina"
-            renderStep()
-        })
+        content.addView(editText(t("screen.patient.85a94999724b"), PatientProfileSettings.languageDisplay(mainLanguage.ifBlank { "sl" }, com.rehab2.settings.L10n.ui(this))) { mainLanguage = it })
+        com.rehab2.settings.L10n.supported().forEach { language ->
+            content.addView(choiceButton(com.rehab2.settings.L10n.languageName(language, language)) {
+                mainLanguage = language
+                renderStep()
+            })
+        }
     }
 
     private fun renderGridStep() {
@@ -250,7 +248,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         content.addView(sectionText(t("screen.patient.e9e2f7a470ca")))
         content.addView(summaryText(t("screen.patient.0dbb4efc98d2"), patientName.ifBlank { t("screen.patient.c587f24f872c") }))
         content.addView(summaryText(t("screen.patient.b1f8eb5f48b1"), t(if(patientGender == PatientProfileSettings.GENDER_MALE) "screen.settings.genderMale" else "screen.settings.genderFemale")))
-        content.addView(summaryText(t("screen.patient.85a94999724b"), mainLanguage.ifBlank { "slovenščina" }))
+        content.addView(summaryText(t("screen.patient.85a94999724b"), PatientProfileSettings.languageDisplay(mainLanguage.ifBlank { "sl" }, com.rehab2.settings.L10n.ui(this))))
         content.addView(summaryText(t("screen.patient.792468a10563"), "${gridSize}x$gridSize"))
         content.addView(summaryText(t("screen.patient.0b1d1942fdb1"), selectedPhotoFile?.takeIf { it.exists() && it.length() > 0L }?.name ?: t("screen.patient.6bfb235d880f")))
     }
@@ -265,7 +263,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
                 step += 1
             }
             1 -> {
-                if (mainLanguage.isBlank()) mainLanguage = "slovenščina"
+                if (mainLanguage.isBlank()) mainLanguage = "sl"
                 step += 1
             }
             2, 3 -> step += 1
@@ -282,10 +280,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         val updatedProfile = currentProfile.copy(
             firstName = patientName,
             gender = patientGender,
-            mainLanguage = mainLanguage.ifBlank { "slovenščina" }
+            mainLanguage = mainLanguage.ifBlank { "sl" }
         )
         val profileSaved = PatientProfileSettings.save(this, updatedProfile)
-        val speechSynced = syncPatientProfileAacSpeech(updatedProfile)
+        val speechSynced = profileSaved && syncPatientProfileAacSpeech(currentProfile, updatedProfile)
         val normalizedTopRowCount = gridSize
         prefs.edit()
             .putInt(PREF_AAC_GRID_SIZE, gridSize)
@@ -365,12 +363,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
             .firstOrNull { it.exists() && it.isFile && it.length() > 0L }
     }
 
-    private fun syncPatientProfileAacSpeech(profile: PatientProfileSettings): Boolean {
+    private fun syncPatientProfileAacSpeech(previous: PatientProfileSettings, profile: PatientProfileSettings): Boolean {
         return try {
             AacContentBootstrap.ensurePatientStartupContent(this, AacStarterContentV1.items())
-            profile.speechByItemId().map { (itemId, speechText) ->
-                AacEditorStorage.updateSpeechTextSl(this, itemId, speechText)
-            }.all { it }
+            AacEditorStorage.syncProfileSpeech(this, previous, profile)
         } catch (_: Exception) {
             false
         }

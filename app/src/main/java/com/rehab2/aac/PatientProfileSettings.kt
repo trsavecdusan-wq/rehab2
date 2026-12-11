@@ -17,9 +17,19 @@ data class PatientProfileSettings(
     val shortDescription: String = ""
 ) {
     companion object {
-        const val EMPTY_FIELD_SENTENCE = "Ta podatek \u0161e ni vpisan."
+        val EMPTY_FIELD_SENTENCE get() = com.rehab2.settings.L10n.text("content.profile.empty", "sl")
         const val GENDER_FEMALE = "FEMALE"
         const val GENDER_MALE = "MALE"
+
+        /** Read-only adapter for former free-text SL/UK language names. */
+        fun languageDisplay(value: String, language: String): String {
+            val code = when(value.trim().lowercase(java.util.Locale.ROOT)) {
+                "slovenščina", "slovenscina", "словенська" -> "sl"
+                "ukrajinščina", "ukrajinscina", "українська" -> "uk"
+                else -> value.trim().takeIf { it.matches(Regex("[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*")) }
+            }
+            return code?.let { com.rehab2.settings.L10n.languageName(it, language) } ?: value
+        }
 
         fun load(context: Context): PatientProfileSettings {
             AacPatientImages.store(context) // Complete an interrupted UUID/profile switch first.
@@ -68,15 +78,12 @@ data class PatientProfileSettings(
         }
 
         fun speechForItem(context: Context, itemId: String): String {
-            return load(context).speechForItem(itemId)
+            com.rehab2.settings.L10n.init(context)
+            return load(context).speechForItem(itemId, AacLanguageResolver.readSelectedLanguageCode(context))
         }
 
-        fun genderDisplayLabel(gender: String): String {
-            return when (normalizeGender(gender)) {
-                GENDER_MALE -> "Mo\u0161ki"
-                else -> "\u017denska"
-            }
-        }
+        fun genderDisplayLabel(gender: String, language: String = "sl"): String =
+            com.rehab2.settings.L10n.text(if (normalizeGender(gender) == GENDER_MALE) "screen.settings.genderMale" else "screen.settings.genderFemale", language)
 
         fun genderFromDisplayLabel(label: String): String {
             val value = label.trim().uppercase()
@@ -96,27 +103,30 @@ data class PatientProfileSettings(
         }
     }
 
-    fun speechForItem(itemId: String): String {
+    /** Personal free text is an original, never silently translated or replaced. */
+    fun speechForItem(itemId: String, language: String = "sl"): String {
+        if (language !in com.rehab2.settings.L10n.supported()) return ""
         val fullName = listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" ")
-        return when (itemId) {
-            "about_me" -> shortDescription.ifBlank { fullName }.sentenceOrEmpty { it.ensureSentenceEnding() }
-            "my_name" -> fullName.ifBlank { "" }.let { if (it.isBlank()) EMPTY_FIELD_SENTENCE else "Ime mi je $it." }
-            "my_age" -> age.sentenceOrEmpty { "${if (gender == GENDER_MALE) "Star" else "Stara"} sem $it let." }
-            "my_birth_date" -> birthDate.sentenceOrEmpty { "${if (gender == GENDER_MALE) "Rojen" else "Rojena"} sem $it." }
-            "my_home" -> homeTown.sentenceOrEmpty { "\u017divim v $it." }
-            "my_country" -> country.sentenceOrEmpty { "Sem iz $it." }
-            "my_language" -> mainLanguage.sentenceOrEmpty { "Govorim $it." }
-            "my_caregiver" -> caregiverContact.sentenceOrEmpty { "Moj skrbnik je $it." }
-            "my_therapist" -> therapistContact.sentenceOrEmpty { "Moj terapevt je $it." }
-            "call_my_caregiver" -> caregiverContact.sentenceOrEmpty { "Prosim, pokli\u010dite mojega skrbnika: $it." }
-            "call_my_therapist" -> therapistContact.sentenceOrEmpty { "Prosim, pokli\u010dite mojega terapevta: $it." }
-            else -> EMPTY_FIELD_SENTENCE
-        }
+        val value = when (itemId) {
+            "about_me" -> shortDescription.ifBlank { fullName }
+            "my_name" -> fullName
+            "my_age" -> age
+            "my_birth_date" -> birthDate
+            "my_home" -> homeTown
+            "my_country" -> country
+            "my_language" -> languageDisplay(mainLanguage, language)
+            "my_caregiver", "call_my_caregiver" -> caregiverContact
+            "my_therapist", "call_my_therapist" -> therapistContact
+            else -> ""
+        }.trim()
+        if (value.isBlank()) return com.rehab2.settings.L10n.text("content.profile.empty", language)
+        if (itemId == "about_me") return value.ensureSentenceEnding()
+        val field = if (itemId in setOf("my_age", "my_birth_date")) "$itemId.${normalizeGender(gender)}" else itemId
+        return com.rehab2.settings.L10n.text("content.profile.$field", language, "value" to value)
     }
 
-    fun speechByItemId(): Map<String, String> {
-        return PATIENT_PROFILE_ITEM_IDS.associateWith(::speechForItem)
-    }
+    fun speechByItemId(language: String = "sl"): Map<String, String> =
+        PATIENT_PROFILE_ITEM_IDS.associateWith { speechForItem(it, language) }
 
     private fun normalized(): PatientProfileSettings {
         return copy(
@@ -132,10 +142,6 @@ data class PatientProfileSettings(
             therapistContact = therapistContact.trim(),
             shortDescription = shortDescription.trim()
         )
-    }
-
-    private fun String.sentenceOrEmpty(build: (String) -> String = { it }): String {
-        return trim().takeIf { it.isNotBlank() }?.let(build) ?: EMPTY_FIELD_SENTENCE
     }
 
     private fun String.ensureSentenceEnding(): String {

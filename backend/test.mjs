@@ -52,6 +52,7 @@ test('authenticated session contract, consent, privacy, limits, failure and dele
   assert.equal((await call('/v1/health')).json.ready,true);
   assert.equal((await call('/v1/health')).status,200);
   assert.equal((await call('/v1/sessions',{language:'sl'})).status,400);
+  assert.equal((await call('/v1/sessions',{consent:true,language:'zz',microphone:true})).status,400);
   const s=await call('/v1/sessions',{consent:true,language:'sl',microphone:true,camera:false});assert.equal(s.status,201);
   const path='/v1/sessions/'+s.json.id;
   assert.equal((await call('/v1/sessions',{consent:true,language:'sl'})).status,409);
@@ -68,8 +69,12 @@ test('authenticated session contract, consent, privacy, limits, failure and dele
   failure=true;assert.equal((await call(path+'/audio',body,s.json.token)).status,502);failure=false;
   assert.equal((await call(path,{},s.json.token,'DELETE')).json.rawStored,false);
   assert.equal((await call(path+'/audio',body,s.json.token)).status,401);
-  const c=await call('/v1/sessions',{consent:true,language:'uk',camera:true});
-  const cp='/v1/sessions/'+c.json.id;const jpg=Buffer.from([255,216,255,217]).toString('base64');
+  const c=await call('/v1/sessions',{consent:true,language:'uk',camera:true,microphone:true});
+  const cp='/v1/sessions/'+c.json.id;
+  const ukTranscript=await call(cp+'/audio',body,c.json.token);assert.equal(ukTranscript.json.text,'voda');
+  assert.deepEqual(requests.at(-1).options.body.getAll('languages[]'),['uk','sl']);
+  assert(!requests.at(-1).options.body.get('prompt').includes('Slovenian and Ukrainian'));
+  const jpg=Buffer.from([255,216,255,217]).toString('base64');
   const vision=await call(cp+'/camera',{startMs:0,endMs:1000,frames:[jpg,jpg,jpg]},c.json.token);
   assert.equal(vision.json.text,'head_turn');assert.equal(vision.json.uncertain,true);
   const providerBody=JSON.parse(requests.at(-1).options.body);assert.equal(providerBody.store,false);assert.equal(providerBody.input[0].content.length,4);

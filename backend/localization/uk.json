@@ -4776,5 +4776,18 @@
   "content.home.thirsty.speech": "Я хочу пити.",
   "content.home.hungry.speech": "Я хочу їсти.",
   "content.home.sleepy.speech": "Я хочу спати.",
-  "content.home.understand.speech": "Я розумію."
+  "content.home.understand.speech": "Я розумію.",
+  "content.profile.empty": "Ці дані ще не внесено.",
+  "content.profile.my_name": "Мене звати {value}.",
+  "content.profile.my_age.FEMALE": "Мій вік: {value}.",
+  "content.profile.my_age.MALE": "Мій вік: {value}.",
+  "content.profile.my_birth_date.FEMALE": "Я народилася {value}.",
+  "content.profile.my_birth_date.MALE": "Я народився {value}.",
+  "content.profile.my_home": "Я живу в {value}.",
+  "content.profile.my_country": "Я з {value}.",
+  "content.profile.my_language": "Я розмовляю: {value}.",
+  "content.profile.my_caregiver": "Мій опікун: {value}.",
+  "content.profile.my_therapist": "Мій терапевт: {value}.",
+  "content.profile.call_my_caregiver": "Будь ласка, зателефонуйте моєму опікуну: {value}.",
+  "content.profile.call_my_therapist": "Будь ласка, зателефонуйте моєму терапевту: {value}."
 }

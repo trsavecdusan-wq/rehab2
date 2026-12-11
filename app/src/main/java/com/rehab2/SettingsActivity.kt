@@ -2078,6 +2078,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun savePatientProfileSettings() {
+        val previous = PatientProfileSettings.load(this)
         val profile = PatientProfileSettings(
             firstName = editPatientFirstName.text?.toString().orEmpty(),
             lastName = editPatientLastName.text?.toString().orEmpty(),
@@ -2092,7 +2093,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             shortDescription = editPatientShortDescription.text?.toString().orEmpty()
         )
         val saved = PatientProfileSettings.save(this, profile)
-        val synced = if (saved) syncPatientProfileAacSpeech(profile) else false
+        val synced = if (saved) syncPatientProfileAacSpeech(previous, profile) else false
         Toast.makeText(
             this,
             when {
@@ -2105,13 +2106,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         refreshPatientProfileSection()
     }
 
-    private fun syncPatientProfileAacSpeech(profile: PatientProfileSettings): Boolean {
+    private fun syncPatientProfileAacSpeech(previous: PatientProfileSettings, profile: PatientProfileSettings): Boolean {
         return try {
             AacContentBootstrap.ensurePatientStartupContent(this, AacStarterContentV1.items())
             val linked = ensurePatientProfileAacLink()
-            profile.speechByItemId().map { (itemId, speechText) ->
-                AacEditorStorage.updateSpeechTextSl(this, itemId, speechText)
-            }.all { it } && linked
+            AacEditorStorage.syncProfileSpeech(this, previous, profile) && linked
         } catch (_: Exception) {
             false
         }

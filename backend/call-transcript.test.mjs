@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCalls} from './call-test-fixture.mjs';
-import {pcmWav,createCallReviewer,createDraftIllustrator} from './call-transcript.mjs';
+import {pcmWav,createCallReviewer,createDraftIllustrator,createCallTranscriber} from './call-transcript.mjs';
 const draft={question:'Želim odejo.',labelSl:'ODEJA',labelUk:'КОВДРА',speechSl:'Prosim odejo.',speechUk:'Прошу ковдру.',motif:'Zložena modra odeja.',reason:'Izrecno omenjena odeja.',placementSl:'Predlog pod ŽELIM; umestitev preveri skrbnik.',meaningSl:'Z izbiro bi lahko prosila za odejo.'};
 const providerDraft={question:draft.question,content:{
  sl:{label:draft.labelSl,speech:draft.speechSl,motif:draft.motif,reason:draft.reason,placement:draft.placementSl,meaning:draft.meaningSl},
@@ -13,6 +13,7 @@ test('review supplies placement, meaning and illustration, excluding duplicate c
  const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async motif=>{assert.equal(motif,draft.motif);illustrations++;return '/9j/2Q==';},fetcher:async(url,request)=>{
   const body=JSON.parse(request.body);assert.deepEqual(body.text.format.schema.properties.proposals.items.properties.content.required,['sl','uk']);
   assert.deepEqual(JSON.parse(body.input).languages.map(x=>x.code),['sl','uk']);
+  assert(!body.instructions.includes('Lana'));assert(!body.instructions.includes('Use feminine first person'));assert(body.instructions.includes('original speech'));
   return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[providerDraft,providerDraft]})}]}]})};
  }});
  const args={rows:[{seq:1,text:draft.question}],catalog:[],signal:new AbortController().signal};
@@ -120,4 +121,16 @@ test('communicator text is explicit evidence, separate from microphone speech an
  await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
  await assert.rejects(f.peer('selection',{text:'not allowed'}),{status:403});await f.patient('selection',{text:'Boli me.'});
  const row=(await f.patient('poll')).transcripts[0];assert.equal(row.text,'Boli me.');assert.equal(row.source,'communicator_text');
+});
+
+test('call transcription includes the selected language and central packs without translating originals',async()=>{
+ let form;
+ const transcribe=createCallTranscriber({apiKey:'synthetic',fetcher:async(url,request)=>{
+  form=request.body;return {ok:true,json:async()=>({text:'Je veux du thé.'})};
+ }});
+ const original=await transcribe({wav:pcmWav(audio()),language:'fr-FR',signal:new AbortController().signal});
+ assert.equal(original,'Je veux du thé.');assert.deepEqual(form.getAll('languages[]'),['fr','sl','uk']);
+ assert(!form.get('prompt').includes('Translate'));
+ await transcribe({wav:pcmWav(audio()),language:'uk',signal:new AbortController().signal});
+ assert.deepEqual(form.getAll('languages[]'),['uk','sl']);
 });

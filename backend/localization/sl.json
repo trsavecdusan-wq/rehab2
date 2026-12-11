@@ -4776,5 +4776,18 @@
   "content.home.thirsty.speech": "Želim piti.",
   "content.home.hungry.speech": "Želim jesti.",
   "content.home.sleepy.speech": "Rada bi spala.",
-  "content.home.understand.speech": "Razumem."
+  "content.home.understand.speech": "Razumem.",
+  "content.profile.empty": "Ta podatek še ni vpisan.",
+  "content.profile.my_name": "Ime mi je {value}.",
+  "content.profile.my_age.FEMALE": "Stara sem {value} let.",
+  "content.profile.my_age.MALE": "Star sem {value} let.",
+  "content.profile.my_birth_date.FEMALE": "Rojena sem {value}.",
+  "content.profile.my_birth_date.MALE": "Rojen sem {value}.",
+  "content.profile.my_home": "Živim v {value}.",
+  "content.profile.my_country": "Sem iz {value}.",
+  "content.profile.my_language": "Govorim {value}.",
+  "content.profile.my_caregiver": "Moj skrbnik je {value}.",
+  "content.profile.my_therapist": "Moj terapevt je {value}.",
+  "content.profile.call_my_caregiver": "Prosim, pokličite mojega skrbnika: {value}.",
+  "content.profile.call_my_therapist": "Prosim, pokličite mojega terapevta: {value}."
 }

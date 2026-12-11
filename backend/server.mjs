@@ -3,7 +3,7 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {createDelivery} from './delivery.mjs';
 import {publicPaths,publicPage} from './public-pages.mjs';
-import {pageLanguage} from './localization.mjs';
+import {pageLanguage,supportedLanguages} from './localization.mjs';
 import {createCalls} from './calls.mjs';
 import {callPageFor} from './call-page.mjs';
 
@@ -78,7 +78,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       if(req.method!=='POST')return send(404,{error:'Not found'});
       if(req.url==='/v1/sessions' && device){
         if(!apiKey)return send(503,{error:'Provider not configured'});
-        if(body.consent!==true || !['sl','uk'].includes(body.language))return send(400,{error:'Consent and language required'});
+        if(body.consent!==true || !supportedLanguages.includes(body.language))return send(400,{error:'Consent and language required'});
         const previous=[...sessions].filter(([,s])=>s.owner===owner);
         if(previous.length && body.replace!==true)return send(409,{error:'Stop the previous session first'});
         for(const [id,s] of previous){s.controller.abort();sessions.delete(id);}
@@ -110,8 +110,8 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
             wav.readUInt16LE(20)!==1||wav.readUInt16LE(22)!==1||wav.readUInt32LE(24)!==16000||wav.readUInt16LE(34)!==16||body.endMs-body.startMs>15000)
             return send(400,{error:'Bounded 16 kHz mono PCM WAV required'});
           const form=new FormData();form.set('model',audioModel);form.set('file',new Blob([wav],{type:'audio/wav'}),'segment.wav');
-          form.set('languages[]','sl');form.append('languages[]','uk');
-          form.set('prompt','Slovenian and Ukrainian conversation. May contain long silence, isolated words and unclear vocalizations. Transcribe only audible words, never complete missing speech or infer speaker identity.');
+          for(const language of new Set([session.language,...supportedLanguages]))form.append('languages[]',language);
+          form.set('prompt','Transcribe speech in its original language. The conversation may contain long silence, isolated words and unclear vocalizations. Transcribe only audible words, never complete missing speech or infer speaker identity.');
           const result=await upstream('audio/transcriptions',{method:'POST',body:form,signal:captureSignal});
           observation={type:'transcript',text:String(result.text||'').slice(0,2000),uncertain:true,speaker:'unknown',confirmation:'pending'};
         }else{
