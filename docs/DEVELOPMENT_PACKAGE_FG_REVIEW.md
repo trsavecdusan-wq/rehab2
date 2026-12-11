@@ -1,5 +1,8 @@
 # F + G – razvojni pregled
 
+- **VERIFIED lokalno / Android čaka – jezik terapevtskega izvoza**: odpravljeno mešanje jezika terapevta z jezikom tablice v skupnem izbirniku in predogledu PDF. Jezik uporabniških kontrol je ločen od izbranega jezika dokumenta; enkratna zaščitena predaja hrani kopijo bajtov in jezik skupaj. Terapija uporablja lokalno oblikovanje količin in časovne enote. Dodana Androidova instrumentacija ločenega jezika, nespremenjenega lokalnega UI in neponovljive predaje. 44 kontrol slovarja, Java instrumentacija in končna Kotlin kompilacija uspejo; emulator nove predaje še čaka. Koledarska podpisana/debug gradnja 48756043445 (3bb72851) je uspešna. Obe fizični napravi sta dosegljivi prek ADB; nista bili spremenjeni.
+- **FAILED_TEST → popravljena testna predpostavka**: `48754268289` (`8411fad4`) je uspešno opravil prejšnje sklope, nato se ustavil pred novo izbiro zastave, ker svež sintetični profil nima datoteke report_recipient_languages.xml. Test zdaj primerja tudi odsotnost; ne ustvarja prejemnikov in ne znižuje zahtev za preklop jezika. Nova ponovitev mora še uspeti. Produkcijska koda zaradi te napake ni spremenjena.
+
 ## Trenutni pregled (novejši zapis prevlada nad zgodovinskimi spodaj)
 
 Razvoj F/G je **IN_PROGRESS**, kandidat **1.2.884 / 11072**, centralna paketa SL/UK imata **6132 ključev**. Celotni dosedanji emulator `48751391510` je uspešen; novejši jezikovni dopolnitvi sta v ločenem preverjanju. Fizični napravi ostajata na E/882 in produkcijski backend ni uveden. Zgodovinski FAILED_TEST zapisi spodaj opisujejo posamezne takratne izvedbe, ne stanja zadnje gradnje.

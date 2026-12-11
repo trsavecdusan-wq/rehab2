@@ -80,7 +80,10 @@ def localization_ui(active):
  def professional_preferences():
   return [(n.get('name'),n.text,n.get('value')) for n in ET.fromstring(shell(f'cat {data}/shared_prefs/rehab_ui_locale.xml')) if n.get('name')!='language']
  professionals_before=professional_preferences()
- recipients_before=shell(f'cat {data}/shared_prefs/report_recipient_languages.xml')
+ def recipient_preferences():
+  # A fresh app has no recipient preference file; absence must remain absence.
+  return adb('shell','cat',f'{data}/shared_prefs/report_recipient_languages.xml',check=False)
+ recipients_before=recipient_preferences()
  before_flag=save('fg-main-flag-before');pid_before=shell('pidof '+pkg).strip()
  grid_before=node(before_flag,'com.rehab2:id/mainAacGridContainer')
  grid_ids=[n.get('resource-id') for n in grid_before.iter('node') if n.get('resource-id')]
@@ -96,7 +99,7 @@ def localization_ui(active):
   assert current['displayLanguage']==language and current['speechLanguage']==language
   assert all(current.get(k)==v for k,v in profile_before.items() if k not in ['displayLanguage','speechLanguage']),'Flag changed unrelated patient settings'
   assert professional_preferences()==professionals_before,'Flag changed professional/document language'
-  assert shell(f'cat {data}/shared_prefs/report_recipient_languages.xml')==recipients_before,'Flag changed recipient languages'
+  assert recipient_preferences()==recipients_before,'Flag changed recipient languages'
   n=node(changed,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
   shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1)
   prompt=save('fg-main-flag-pin-'+language)

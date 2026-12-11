@@ -208,7 +208,7 @@ class LocalizationTest(unittest.TestCase):
         base=ROOT/'app/src/main/java/com/rehab2'
         for path in ['TherapyActivity.kt','SettingsCenterActivity.kt']:
             source=(base/path).read_text(encoding='utf-8')
-            self.assertIn('ReportLanguagePicker(this)',source)
+            self.assertRegex(source,r'ReportLanguagePicker\(this(?:,language)?\)')
             self.assertNotIn('languages.firstOrNull{it!=code}',source)
         for path in ['aac/AacAudioPlayer.kt','aac/OpenAiAacSpeechApiClient.kt','radio/RadioSettingsBackup.kt']:
             source=(base/path).read_text(encoding='utf-8')

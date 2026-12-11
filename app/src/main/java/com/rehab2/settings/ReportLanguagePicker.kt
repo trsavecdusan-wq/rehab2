@@ -5,7 +5,7 @@ import android.view.View
 import android.widget.*
 
 /** Shared document preference; does not change the patient, UI or professional profile. */
-class ReportLanguagePicker(context: Context) : LinearLayout(context) {
+class ReportLanguagePicker @JvmOverloads constructor(context: Context, private val displayLanguage:String=L10n.ui(context)) : LinearLayout(context) {
     private val languages = L10n.supported()
     private val first = Spinner(context)
     private val second = Spinner(context)
@@ -18,14 +18,14 @@ class ReportLanguagePicker(context: Context) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         first.id = View.generateViewId(); second.id = View.generateViewId()
-        addView(TextView(context).apply { text = L10n.uiText(context,"ui.reportLanguage"); labelFor = first.id; textSize = 18f })
+        addView(TextView(context).apply { text = L10n.text("ui.reportLanguage",displayLanguage); labelFor = first.id; textSize = 18f })
         first.adapter = adapter(languages)
         first.setSelection(languages.indexOf(L10n.professional(context)).coerceAtLeast(0))
         addView(first)
-        bilingual.text = L10n.uiText(context,"ui.bilingual")
+        bilingual.text = L10n.text("ui.bilingual",displayLanguage)
         bilingual.isEnabled = languages.size > 1
         addView(bilingual)
-        secondLabel.text = L10n.uiText(context,"ui.reportSecondaryLanguage")
+        secondLabel.text = L10n.text("ui.reportSecondaryLanguage",displayLanguage)
         secondLabel.labelFor = second.id; secondLabel.textSize = 18f
         addView(secondLabel); addView(second)
         fun refresh() {

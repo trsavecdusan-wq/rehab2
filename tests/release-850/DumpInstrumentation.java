@@ -459,6 +459,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
         testCalendarDates(loader,l10n);
+        testReportUiLanguage(loader,l10n);
         Object reportDates=loader.loadClass("com.rehab2.settings.ReportDates").getField("INSTANCE").get(null);
         java.util.TimeZone ljubljana=java.util.TimeZone.getTimeZone("Europe/Ljubljana");
         for(int[] day:new int[][]{{2026,2,29,23},{2026,9,25,25},{2026,11,11,24}}){
@@ -774,6 +775,32 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testReportUiLanguage(final ClassLoader loader,final Object l10n)throws Exception {
+        final Throwable[] problem=new Throwable[1];
+        final String oldUi=(String)invoke(l10n,"ui",getContext());
+        try {runOnMainSync(new Runnable(){public void run(){try {
+            invoke(l10n,"setUi",getContext(),"sl");
+            android.widget.LinearLayout picker=(android.widget.LinearLayout)loader.loadClass("com.rehab2.settings.ReportLanguagePicker").getConstructor(android.content.Context.class,String.class).newInstance(getContext(),"uk");
+            Object noArguments=java.lang.reflect.Array.newInstance(loader.loadClass("kotlin.Pair"),0);
+            check(((android.widget.TextView)picker.getChildAt(0)).getText().toString().equals(invoke(l10n,"text","ui.reportLanguage","uk",noArguments)),"Professional report picker mixed with device UI language");
+            check(((android.widget.CheckBox)picker.getChildAt(2)).getText().toString().equals(invoke(l10n,"text","ui.bilingual","uk",noArguments)),"Bilingual label has wrong UI language");
+            final android.content.Intent[] launched=new android.content.Intent[1];
+            android.content.Context context=new android.content.ContextWrapper(getContext()) {
+                @Override public void startActivity(android.content.Intent intent){launched[0]=intent;}
+            };
+            Object preview=loader.loadClass("com.rehab2.ReportPreviewActivity").getField("Companion").get(null);
+            byte[] original=new byte[]{37,80,68,70};invoke(preview,"open",context,original,"uk");original[0]=0;
+            java.lang.reflect.Method consume=preview.getClass().getDeclaredMethod("consume");consume.setAccessible(true);
+            Object grant=consume.invoke(preview);check(grant!=null&&launched[0]!=null,"Report preview handoff missing");
+            java.lang.reflect.Method language=grant.getClass().getDeclaredMethod("getLanguage");language.setAccessible(true);
+            java.lang.reflect.Method bytes=grant.getClass().getDeclaredMethod("getBytes");bytes.setAccessible(true);
+            check(language.invoke(grant).equals("uk")&&((byte[])bytes.invoke(grant))[0]==37,"Preview lost professional language or immutable document");
+            check(consume.invoke(preview)==null,"Report preview grant reused");
+            check(invoke(l10n,"ui",getContext()).equals("sl"),"Professional report changed device language");
+        }catch(Throwable failure){problem[0]=failure;}}});}
+        finally {invoke(l10n,"setUi",getContext(),oldUi);}
+        if(problem[0]!=null)throw new Exception("Professional report UI language",problem[0]);
     }
     private void testCalendarDates(final ClassLoader loader,final Object l10n)throws Exception {
         final Throwable[] problem=new Throwable[1];

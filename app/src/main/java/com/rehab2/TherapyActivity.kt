@@ -134,7 +134,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         page(t("screen.therapy.30dc56d1d847"));val owner=selected
         button(t("screen.therapy.50a459bc1dd0")){renderPatient()}
         work({db.list(owner,"period")}){items->status.text=if(items.isEmpty())tr(t("screen.therapy.a48b131c617f")) else ""
-            items.reversed().forEach{period->button("${date(period.value.optLong("start"))} • ${stateLabel(period.value.optString("state"))} • ${period.value.optInt("plannedDays")} ${t("screen.therapy.325dcebd5cbf")}"){period(period.id)}}
+            items.reversed().forEach{period->button("${date(period.value.optLong("start"))} • ${stateLabel(period.value.optString("state"))} • ${com.rehab2.settings.L10n.number(period.value.optInt("plannedDays"),com.rehab2.settings.L10n.professional(this))} ${t("screen.therapy.325dcebd5cbf")}"){period(period.id)}}
         }
     }
     private fun boot()=if(android.os.Build.VERSION.SDK_INT>=24)android.provider.Settings.Global.getInt(contentResolver,"boot_count",-1) else -1
@@ -143,7 +143,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         page(t("screen.therapy.b3a0dc6704df"));val owner=selected
         button(t("screen.therapy.04614f1af043")){periods()}
         work({Pair(db.list(owner,"period").first{it.id==id},db.list(owner,"session").filter{it.value.optString("period")==id})}){(p,sessions)->
-            title("${t("screen.therapy.2e19c4fefa72")}: ${date(p.value.getLong("start"))}; ${t("screen.therapy.1e4c8a0c8104")}: ${p.value.optInt("plannedDays")} ${t("screen.therapy.325dcebd5cbf")}")
+            title("${t("screen.therapy.2e19c4fefa72")}: ${date(p.value.getLong("start"))}; ${t("screen.therapy.1e4c8a0c8104")}: ${com.rehab2.settings.L10n.number(p.value.optInt("plannedDays"),com.rehab2.settings.L10n.professional(this))} ${t("screen.therapy.325dcebd5cbf")}")
             val active=sessions.firstOrNull{it.value.optString("state")=="active"}
             if(p.value.optString("state")=="active") {
                 if(active==null)button(t("screen.therapy.9a6dc6717c2c")) {work({db.atomic {check(db.list(owner,"period").first{it.id==id}.value.optString("state")=="active");check(db.list(owner,"session").none{it.value.optString("state")=="active"});db.put(owner,"session",UUID.randomUUID().toString(),0,JSONObject().put("period",id).put("state","active").put("start",System.currentTimeMillis()).put("elapsedStart",SystemClock.elapsedRealtime()).put("boot",boot()));Unit}}){period(id)}}
@@ -155,7 +155,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
                 }){period(id)}}}
                 if(active==null)button(t("screen.therapy.553d6eebf017")){work({db.atomic {check(db.list(owner,"session").none{it.value.optString("period")==id&&it.value.optString("state")=="active"});db.put(owner,"period",id,p.revision,p.value.put("state","complete").put("end",System.currentTimeMillis()));Unit}}){period(id)}}
             }
-            sessions.forEach{title("${date(it.value.optLong("start"))} • ${stateLabel(it.value.optString("state"))} • ${if(it.value.has("actualMs")&&!it.value.isNull("actualMs"))"${it.value.optLong("actualMs")/1000} s" else t("screen.therapy.90195d804a23")}")}
+            sessions.forEach{title("${date(it.value.optLong("start"))} • ${stateLabel(it.value.optString("state"))} • ${if(it.value.has("actualMs")&&!it.value.isNull("actualMs"))com.rehab2.settings.L10n.measure(it.value.optLong("actualMs")/1000,"s",com.rehab2.settings.L10n.professional(this)) else t("screen.therapy.90195d804a23")}")}
             if(p.value.optString("state")=="complete")button(t("screen.therapy.7b7ff297ab7f")){report(p,sessions)}
             status.text=tr(t("screen.therapy.9d323b3318f8"))
         }
@@ -172,11 +172,12 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
     private fun report(period:RehabDatabase.Record,sessions:List<RehabDatabase.Record>) {
         val number=db.number(selected)
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
-        val languages=com.rehab2.settings.ReportLanguagePicker(this);body.addView(languages)
+        val language=com.rehab2.settings.L10n.professional(this)
+        val languages=com.rehab2.settings.ReportLanguagePicker(this,language);body.addView(languages)
         val original=CheckBox(this).apply{text=t("clinical.includeNotes")};body.addView(original)
         AlertDialog.Builder(this).setTitle(t("ui.report")).setView(ScrollView(this).apply{addView(body)})
             .setPositiveButton(t("clinical.pdf")){_,_->val code=languages.primary;val other=languages.secondary;val notes=original.isChecked
-                work({com.rehab2.settings.ClinicalReports.pdf(number,period.value,sessions,code,other,notes)}){ReportPreviewActivity.open(this,it)}}
+                work({com.rehab2.settings.ClinicalReports.pdf(number,period.value,sessions,code,other,notes)}){ReportPreviewActivity.open(this,it,language)}}
             .setNeutralButton(t("clinical.csv")){_,_->val code=languages.primary;work({com.rehab2.settings.ClinicalReports.csv(number,sessions,code)}){pendingExport=it;export.launch("REHAB-$number-report.csv")}}
             .setNegativeButton(t("ui.back"),null).show()
     }
