@@ -30,7 +30,7 @@ object OrientationWeatherCache {
         if(!busy.compareAndSet(false,true))return
         attempted=now
         worker.execute { try {
-            val result=WeatherClient.fetchOrientationSentence(s.weatherSourceUrl,lang)
+            val result=WeatherClient.fetchOrientationSentence(c.applicationContext,s.weatherSourceUrl,lang)
             sentence=result;fetched=SystemClock.elapsedRealtime();key=requestedKey
         }finally{busy.set(false)} }
     }

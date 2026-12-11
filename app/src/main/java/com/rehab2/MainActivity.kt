@@ -81,6 +81,7 @@ import com.rehab2.aac.WeatherClient
 import com.rehab2.radio.RadioPlayerController
 import com.rehab2.radio.SavedRadioStation
 import com.rehab2.radio.RadioStationStore
+import com.rehab2.settings.L10n
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -91,6 +92,15 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 class MainActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun uiText(key: String) = L10n.uiText(this, key)
+    private fun patientText(key: String, language: String, fallback: String = ""): String {
+        L10n.init(this)
+        return if (language in L10n.supported()) L10n.text(key, language) else fallback
+    }
+    private fun patientDisplayLanguage(): String {
+        L10n.init(this)
+        return AacLanguageResolver.displayLanguage(this).takeIf { it in L10n.supported() } ?: L10n.ui(this)
+    }
     private fun logTechnical(tag: String, message: String) {
         val safe = com.rehab2.aac.TechnicalAudioEvent.redact(message)
         if (safe.isNotBlank()) android.util.Log.d(tag, safe)
@@ -832,9 +842,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private val mainAacInputUnlockRunnable = Runnable {
         completeMainAacSpeechLock()
     }
-    private val dayFormat = SimpleDateFormat("EEEE", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("dd.MM.", Locale.getDefault())
-    private val yearTimeFormat = SimpleDateFormat("yyyy HH:mm", Locale.getDefault())
     private val distanceDayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
     private val statusRefreshRunnable = object : Runnable {
         override fun run() {
@@ -1044,7 +1051,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
         findViewById<View>(R.id.btnVideoCalls).setOnClickListener {
             if (callMedia != null) {
-                Toast.makeText(this, "Najprej končajte trenutni klic. / Спочатку завершіть поточний дзвінок.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, uiText("screen.main.finishCall"), Toast.LENGTH_SHORT).show()
             } else {
                 aacAudioPlayer.interruptCurrentSpeechForNewInput()
                 startActivity(Intent(this, CallContactsActivity::class.java))
@@ -1991,7 +1998,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 showPreviousMainAacItems()
             } else {
                 val language = getActiveSpeechLanguage()
-                aacAudioPlayer.speakPatientText(if (language == "uk") "Ні." else "Ne.", language)
+                val text = patientText("content.aac.no", language, AacLocalizedTextResolver.resolveSpeakText(item, language))
+                if (text.isNotBlank()) aacAudioPlayer.speakPatientText(text, language)
             }
             return
         }
@@ -2034,7 +2042,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             if(mode!="navigate_only" && AacSpeechTimingSettings.read(this).speakSingleIconEnabled) {
                 val language=getActiveSpeechLanguage()
                 val text=if(item.id=="dont_understand") {
-                    if(language=="uk") "Я не розумію." else "Ne razumem."
+                    patientText("content.aac.dontUnderstand", language, AacLocalizedTextResolver.resolveSpeakText(item, language))
                 } else if(mode=="speak_label") AacLocalizedTextResolver.resolveLabel(item,language) else AacLocalizedTextResolver.resolveSpeakText(item,language)
                 if(text.isNotBlank()) {
                     shouldLockMainAacInputOnSpeechStart=false
@@ -2109,16 +2117,13 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         clearMainAacSentenceState(clearConversationContext = false)
         val languageCode = getActiveSpeechLanguage()
-        val text = when (languageCode) {
-            "uk" -> "Будь ласка, допоможіть мені."
-            "en" -> "Please help me."
-            else -> "Prosim, pomagajte mi."
-        }
+        val text = patientText("content.aac.helpRequest", languageCode, AacLocalizedTextResolver.resolveSpeakText(item, languageCode))
         recordMainAacUsage(item)
         pendingMainAacHelpShortcuts = true
         shouldLockMainAacInputOnSpeechStart = true
         lockMainAacInput()
-        speakMainAacTextOnce("direct_help", item.id, text, languageCode)
+        if (text.isNotBlank()) speakMainAacTextOnce("direct_help", item.id, text, languageCode)
+        else completeMainAacSpeechLock()
     }
 
     private fun openMainAacHelpShortcuts() {
@@ -2652,9 +2657,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         val prompt = if (temperatureItem == null) {
-            "Mrzla ali topla?"
+            patientText("content.aac.waterTemperature", languageCode)
         } else {
-            "Gazirana ali negazirana?"
+            patientText("content.aac.waterCarbonation", languageCode)
         }
         showMainAacQuestion(prompt)
         return true
@@ -2715,7 +2720,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             val modifiers = selectedModifierItems.joinToString(" ") { selectedItem ->
                 AacLocalizedTextResolver.resolveLabel(selectedItem, languageCode).lowercase(Locale("sl", "SI"))
             }
-            "Rada bi $modifiers vodo."
+            L10n.text("content.aac.waterModifiers", languageCode, "modifiers" to modifiers)
         }
     }
 
@@ -3752,7 +3757,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         // Review-only entry: preserve the patient's stored catalogue and every existing ID.
         if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.id in setOf("family_group","friends_group","i_want")) {
             val group=when(item.id) { "family_group"->"family"; "friends_group"->"friends"; else->"all" }
-            val call=AacItem(id="call_preview_$group",labelSl="KLIC",labelUk="ДЗВІНОК",imagePath="system/action_call.png",
+            L10n.init(this)
+            val call=AacItem(id="call_preview_$group",labelSl=L10n.text("content.aac.callLabel","sl"),labelUk=L10n.text("content.aac.callLabel","uk"),
+                labelByLanguage=L10n.supported().associateWith { L10n.text("content.aac.callLabel",it) },imagePath="system/action_call.png",
                 actionType="call_contacts",targetPageId=group,isRootItem=false,addsToSentence=false,speaksImmediately=false)
             return listOf(call)+existing
         }
@@ -3935,11 +3942,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         topSuggestionItemId: String?
     ): String {
         if (currentMainAacPageDebugId == "help_shortcuts" && item.id == "please") {
-            return when (languageCode) {
-                "uk" -> "БІЛЬШЕ ВАРІАНТІВ"
-                "en" -> "MORE OPTIONS"
-                else -> "VEČ MOŽNOSTI"
-            }
+            return patientText("content.aac.moreOptions", languageCode, AacLocalizedTextResolver.resolveLabel(item, languageCode))
         }
         val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, languageCode).trim()
         val safeLabel = if (isLikelyCorruptAacDisplayText(resolvedLabel)) {
@@ -3948,8 +3951,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             resolvedLabel
         }.uppercase(Locale.ROOT).ifBlank {
             when (item.id) {
-                "yes" -> if (languageCode == "uk") "ТАК" else if (languageCode == "en") "YES" else "DA"
-                "no" -> if (languageCode == "uk") "НІ" else if (languageCode == "en") "NO" else "NE"
+                "yes" -> patientText("content.aac.word.yes.label", languageCode, "✓")
+                "no" -> patientText("content.aac.word.no.label", languageCode, "✕")
                 else -> ""
             }
         }
@@ -4962,7 +4965,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun refreshStatusModule() {
-        findViewById<TextView>(R.id.btnAllowedApps).text=if(getActiveSpeechLanguage()=="uk")"ПРОГРАМИ" else "APLIKACIJE"
+        val displayLanguage = patientDisplayLanguage()
+        findViewById<TextView>(R.id.btnAllowedApps).text=L10n.text("screen.main.apps", displayLanguage)
         com.rehab2.aac.OrientationWeatherCache.warm(this,getActiveSpeechLanguage())
         val activeLanguage = getActiveSpeechLanguage()
         if (::mainAacTileBindings.isInitialized &&
@@ -4981,12 +4985,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             txtStatusLanguageFlag.background = null
             txtStatusLanguageFlag.text = flagForLanguage(activeLanguage)
         }
-        val batteryLabel = readBatteryPercentage()?.let { "$it%" } ?: getString(R.string.battery_unknown_short)
+        val batteryLabel = readBatteryPercentage()?.let { java.text.NumberFormat.getPercentInstance(L10n.locale(displayLanguage)).format(it / 100.0) } ?: getString(R.string.battery_unknown_short)
         txtStatusBatteryNetwork.text = "$batteryLabel ${readNetworkLabel()}"
         val now = Date()
-        txtStatusDay.text = dayFormat.format(now).replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        txtStatusDate.text = dateFormat.format(now)
-        txtStatusYearTime.text = yearTimeFormat.format(now)
+        txtStatusDay.text = L10n.dateSkeleton(now.time, "EEEE", displayLanguage).replaceFirstChar { it.titlecase(L10n.locale(displayLanguage)) }
+        txtStatusDate.text = L10n.dateSkeleton(now.time, "Md", displayLanguage)
+        txtStatusYearTime.text = L10n.dateSkeleton(now.time, "yHm", displayLanguage)
         refreshCompactStatusWeather()
         txtStatusSpeed.text = formatSpeedKmh(currentSpeedKmh, hasCurrentSpeedData)
         txtStatusTodayDistance.text = formatTodayDistance(readTodayDistanceMeters())
@@ -5018,10 +5022,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
         isStatusWeatherFetchRunning = true
         lastStatusWeatherFetchAtMs = nowMs
+        val language = patientDisplayLanguage()
         Thread {
-            val compactWeather = WeatherClient.fetchCompactStatus(settings.weatherSourceUrl)
+            val compactWeather = WeatherClient.fetchCompactStatus(applicationContext, settings.weatherSourceUrl, language)
             runOnUiThread {
-                currentStatusWeatherText = compactWeather
+                currentStatusWeatherText = compactWeather.takeIf { language == patientDisplayLanguage() }
                 isStatusWeatherFetchRunning = false
                 refreshCompactStatusWeather()
             }
@@ -5032,27 +5037,18 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val tapped=android.os.SystemClock.elapsedRealtime()
         ++statusOrientationRequestSerial
         val languageCode=getActiveSpeechLanguage()
+        L10n.init(this)
+        if (languageCode !in L10n.supported()) {
+            Toast.makeText(this,uiText("screen.main.speechUnavailable"),Toast.LENGTH_SHORT).show();return
+        }
         val speechText=StatusOrientationSpeaker.buildSpeechText(this,
             weatherSentence=com.rehab2.aac.OrientationWeatherCache.fresh(this,languageCode),languageCode=languageCode)
         logTechnical(TAG,"STATUS_TIMING eventReceivedMs=$tapped textPreparedMs=${android.os.SystemClock.elapsedRealtime()-tapped}")
         if(speechText.isBlank()) {
-            Toast.makeText(this,"Statusni govor je izklopljen.",Toast.LENGTH_SHORT).show();return
+            Toast.makeText(this,uiText("screen.main.statusOff"),Toast.LENGTH_SHORT).show();return
         }
         aacAudioPlayer.speakStatusText(speechText,languageCode)
         com.rehab2.aac.OrientationWeatherCache.warm(this,languageCode)
-    }
-
-    private fun shortDayLabel(now: Date): String {
-        return when (dayFormat.format(now).lowercase(Locale.getDefault())) {
-            "monday", "ponedeljek" -> "Pon"
-            "tuesday", "torek" -> "Tor"
-            "wednesday", "sreda" -> "Sre"
-            "thursday", "četrtek", "cetrtek" -> "Čet"
-            "friday", "petek" -> "Pet"
-            "saturday", "sobota" -> "Sob"
-            "sunday", "nedelja" -> "Ned"
-            else -> dayFormat.format(now).take(3).replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        }
     }
 
     private fun readBatteryPercentage(): Int? {
@@ -5423,7 +5419,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (speedKmh < 0.05f) {
             return "0"
         }
-        return speedKmh.roundToInt().coerceAtLeast(0).toString()
+        return L10n.number(speedKmh.roundToInt().coerceAtLeast(0), patientDisplayLanguage())
     }
 
     private fun readTodayDistanceMeters(): Long {
@@ -5431,12 +5427,14 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun formatTodayDistance(distanceMeters: Long): String {
-        val distanceText = if (distanceMeters < 1000L) {
-            "${distanceMeters} m"
-        } else {
-            String.format(Locale.US, "%.2f km", distanceMeters / 1000f)
-        }
-        return "Pot:\n$distanceText"
+        val language = patientDisplayLanguage()
+        val unit = if (distanceMeters < 1000L) "m" else "km"
+        val amount = if (unit == "m") L10n.number(distanceMeters, language) else
+            java.text.NumberFormat.getInstance(L10n.locale(language)).apply {
+                minimumFractionDigits=2;maximumFractionDigits=2
+            }.format(distanceMeters / 1000.0)
+        val distanceText = L10n.text("unit.format", language, "value" to amount, "unit" to L10n.text("unit.$unit", language))
+        return L10n.text("screen.main.distance", language, "distance" to distanceText)
     }
 
     private fun gpsSignalForAccuracy(location: Location): String {

@@ -39,6 +39,8 @@ class Handler {
 class Thread(val action:()->Unit){fun start()=Clock.post(Clock.delay,action)}
 object Toast {val LENGTH_SHORT=0;fun makeText(c:Any,s:String,n:Int)=this;fun show(){}}
 object Log {fun d(tag:String,message:String){}}
+fun logTechnical(tag:String,message:String){} // Logging is outside this timing test.
+object L10n {fun init(c:Any){};fun supported()=listOf("sl","uk")}
 class Coordinator {
  var available=true
  fun getOrGenerateSpeechFile(text:String,languageCode:String,voiceId:String,speed:Double=0.88):File?=if(available) File("fake.wav") else null
@@ -79,6 +81,7 @@ class Speaker {val spoken=mutableListOf<String>();var language="";fun speakStatu
 class Status {
  var statusOrientationRequestSerial=0;val mainHandler=Handler();val TAG="test";val aacAudioPlayer=Speaker()
  fun getActiveSpeechLanguage()="uk"
+ fun uiText(key:String)=key
  fun runOnUiThread(action:()->Unit)=Clock.post(0,action)
 '''+function(main,'speakStatusOrientation')+'''
 }

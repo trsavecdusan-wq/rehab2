@@ -1,6 +1,8 @@
 package com.rehab2.aac
 
 import android.util.Log
+import android.content.Context
+import com.rehab2.settings.L10n
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -11,10 +13,12 @@ object WeatherClient {
     private const val TAG = "WeatherClient"
 
     fun fetchOrientationSentence(
+        context: Context,
         sourceUrl: String,
         languageCode: String = AacLanguageResolver.DEFAULT_LANGUAGE_CODE
     ): String? {
-        Log.d(TAG, "STATUS_ORIENTATION weatherUrl=$sourceUrl")
+        L10n.init(context)
+        if (AacLanguageResolver.normalize(languageCode) !in L10n.supported()) return null
         if (sourceUrl.isBlank()) {
             logWeatherFailure()
             return null
@@ -47,7 +51,8 @@ object WeatherClient {
         }
     }
 
-    fun fetchCompactStatus(sourceUrl: String): String? {
+    fun fetchCompactStatus(context: Context, sourceUrl: String, languageCode: String): String? {
+        L10n.init(context)
         if (sourceUrl.isBlank()) {
             return null
         }
@@ -66,7 +71,7 @@ object WeatherClient {
             }
 
             val body = activeConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            parseOpenMeteoCompact(body)
+            parseOpenMeteoCompact(body, languageCode)
         } catch (_: Exception) {
             null
         } finally {
@@ -88,7 +93,7 @@ object WeatherClient {
             current.has("temperature") -> current.optDouble("temperature")
             else -> Double.NaN
         }
-        if (temperature.isNaN()) {
+        if (!temperature.isFinite()) {
             Log.d(TAG, "STATUS_ORIENTATION temperature=null")
             Log.d(TAG, "STATUS_ORIENTATION weatherCode=null")
             return null
@@ -101,58 +106,24 @@ object WeatherClient {
         }
         Log.d(TAG, "STATUS_ORIENTATION temperature=${temperature.roundToInt()}")
         Log.d(TAG, "STATUS_ORIENTATION weatherCode=$weatherCode")
-        val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
-        val weatherText = weatherCode?.let {
-            if (normalizedLanguage == "uk") weatherDescriptionUk(it) else weatherDescriptionSl(it)
-        }
-        return if (normalizedLanguage == "uk") {
-            buildString {
-                append("Надворі приблизно ${temperature.roundToInt()} градусів")
-                if (!weatherText.isNullOrBlank()) {
-                    append(", ")
-                    append(weatherText)
-                }
-                append(".")
-            }
-        } else {
-            buildString {
-                append("Zunaj je približno ${temperature.roundToInt()} stopinj")
-                if (!weatherText.isNullOrBlank()) {
-                    append(", ")
-                    append(weatherText)
-                }
-                append(".")
-            }
-        }
+        val language = AacLanguageResolver.normalize(languageCode)
+        if (language !in L10n.supported()) return null
+        val description = when (weatherCode) {
+            0 -> "clear"
+            1, 2, 3 -> "cloud"
+            45, 48 -> "fog"
+            51, 53, 55 -> "drizzle"
+            61, 63, 65 -> "rain"
+            71, 73, 75 -> "snow"
+            95 -> "storm"
+            else -> null
+        }?.let { L10n.text("content.orientation.weather.$it", language) }
+        val condition = description?.let { L10n.text("content.orientation.condition", language, "description" to it) }.orEmpty()
+        return L10n.text("content.orientation.weather", language,
+            "temperature" to L10n.number(temperature.roundToInt(), language), "condition" to condition)
     }
 
-    private fun weatherDescriptionSl(code: Int): String {
-        return when (code) {
-            0 -> "jasno"
-            1, 2, 3 -> "delno oblačno"
-            45, 48 -> "megla"
-            51, 53, 55 -> "rosenje"
-            61, 63, 65 -> "dež"
-            71, 73, 75 -> "sneg"
-            95 -> "je nevihta"
-            else -> ""
-        }
-    }
-
-    private fun weatherDescriptionUk(code: Int): String {
-        return when (code) {
-            0 -> "ясно"
-            1, 2, 3 -> "мінлива хмарність"
-            45, 48 -> "туман"
-            51, 53, 55 -> "мряка"
-            61, 63, 65 -> "дощ"
-            71, 73, 75 -> "сніг"
-            95 -> "гроза"
-            else -> ""
-        }
-    }
-
-    private fun parseOpenMeteoCompact(body: String): String? {
+    private fun parseOpenMeteoCompact(body: String, languageCode: String): String? {
         val root = JSONObject(body)
         val current = root.optJSONObject("current")
             ?: root.optJSONObject("current_weather")
@@ -162,7 +133,7 @@ object WeatherClient {
             current.has("temperature") -> current.optDouble("temperature")
             else -> Double.NaN
         }
-        if (temperature.isNaN()) {
+        if (!temperature.isFinite()) {
             return null
         }
         val weatherCode = when {
@@ -170,7 +141,7 @@ object WeatherClient {
             current.has("weathercode") -> current.optInt("weathercode")
             else -> null
         }
-        return "${weatherIcon(weatherCode)} ${temperature.roundToInt()}\u00b0"
+        return "${weatherIcon(weatherCode)} ${L10n.number(temperature.roundToInt(), languageCode)}\u00b0"
     }
 
     private fun weatherIcon(code: Int?): String {

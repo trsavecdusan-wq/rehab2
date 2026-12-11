@@ -258,6 +258,49 @@ public class DumpInstrumentation extends Instrumentation {
             }
         }
     }
+    private void testOrientationLanguages(ClassLoader loader,Object l10n)throws Exception {
+        Object speaker=loader.loadClass("com.rehab2.aac.StatusOrientationSpeaker").getField("INSTANCE").get(null);
+        File settings=new File(getContext().getExternalFilesDir(null),"NovaRehab/data/status_orientation_settings.json");
+        byte[] previous=settings.exists()?readAll(settings):null;settings.getParentFile().mkdirs();
+        String oldUi=(String)invoke(l10n,"ui",getContext());
+        try {
+            org.json.JSONObject enabled=new org.json.JSONObject().put("enabled",true).put("speakGreeting",true).put("speakDate",true).put("speakTime",true)
+                .put("speakWeather",false).put("weatherSourceUrl","https://example.invalid").put("selectedWeatherSourceName","synthetic");
+            try(FileOutputStream file=new FileOutputStream(settings)){file.write(enabled.toString().getBytes("UTF-8"));}
+            java.util.Calendar c=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));c.clear();c.set(2026,11,11,9,5);
+            invoke(l10n,"setUi",getContext(),"sl");
+            String uk=(String)invoke(speaker,"buildBaseSpeechText",getContext(),c,"uk");
+            check(uk.startsWith("Доброго ранку. Сьогодні п'ятниця, 11 грудня.")&&uk.contains("09:05")&&!uk.contains("Danes"),"Spoken orientation follows UI instead of patient language");
+            invoke(l10n,"setUi",getContext(),"uk");
+            String sl=(String)invoke(speaker,"buildBaseSpeechText",getContext(),c,"sl");
+            check(sl.startsWith("Dobro jutro. Danes je petek, enajsti december.")&&sl.contains("09:05")&&!sl.contains("Сьогодні"),"Slovenian date speech changed or mixed languages");
+            check(invoke(speaker,"buildBaseSpeechText",getContext(),c,"zz").equals(""),"Unsupported patient language silently speaks Slovenian");
+            for(int month=0;month<12;month++)for(int day=1;day<=28;day++) {
+                c.set(2026,month,day,19,4);
+                for(String language:new String[]{"sl","uk"}) {
+                    String text=(String)invoke(speaker,"buildBaseSpeechText",getContext(),c,language);
+                    check(!text.contains("{")&&text.contains("19:04")&&!text.contains("content.orientation"),"Missing calendar translation");
+                }
+            }
+            for(int day=29;day<=31;day++) {
+                c.set(2026,0,day,0,1);
+                for(String language:new String[]{"sl","uk"})check(!((String)invoke(speaker,"buildBaseSpeechText",getContext(),c,language)).contains("{"),"Missing late-month ordinal");
+            }
+            enabled.put("enabled",false);try(FileOutputStream file=new FileOutputStream(settings)){file.write(enabled.toString().getBytes("UTF-8"));}
+            check(invoke(speaker,"buildBaseSpeechText",getContext(),c,"uk").equals(""),"Disabled date speech became enabled");
+        } finally {
+            invoke(l10n,"setUi",getContext(),oldUi);
+            if(previous==null)settings.delete();else try(FileOutputStream file=new FileOutputStream(settings)){file.write(previous);}
+        }
+        Object weather=loader.loadClass("com.rehab2.aac.WeatherClient").getField("INSTANCE").get(null);
+        java.lang.reflect.Method parse=weather.getClass().getDeclaredMethod("parseOpenMeteo",String.class,String.class);parse.setAccessible(true);
+        for(String body:new String[]{"{\"current\":{\"temperature_2m\":-2,\"weather_code\":71}}","{\"current_weather\":{\"temperature\":-2,\"weathercode\":71}}"}) {
+            check(parse.invoke(weather,body,"sl").equals("Zunaj je približno -2 stopinj, sneg."),"Slovenian weather changed");
+            check(parse.invoke(weather,body,"uk").equals("Надворі приблизно -2 градусів, сніг."),"Ukrainian weather mixed languages");
+            check(parse.invoke(weather,body,"zz")==null,"Unsupported weather language silently translated");
+        }
+        check(parse.invoke(weather,"{\"current\":{}}","uk")==null,"Missing temperature invented");
+    }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -271,6 +314,7 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(l10n,"init",getContext());
         testLocalizedEditor(loader,l10n);
         testZipMessages(loader,l10n);
+        testOrientationLanguages(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");

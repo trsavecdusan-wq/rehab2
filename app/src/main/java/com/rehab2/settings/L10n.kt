@@ -90,6 +90,12 @@ object L10n {
     fun locale(language:String)=Locale.forLanguageTag(language)
     fun languageName(language:String,displayLanguage:String)=locale(language).getDisplayName(locale(displayLanguage))
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
+    /** A CLDR skeleton describes required fields without imposing one language's ordering. */
+    fun dateSkeleton(at:Long,skeleton:String,language:String,zone:java.util.TimeZone=java.util.TimeZone.getDefault()):String {
+        val locale=locale(language)
+        return java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale,skeleton),locale)
+            .apply{timeZone=zone}.format(java.util.Date(at))
+    }
     /** Existing manifests may contain a local wall clock without a zone. Preserve its time fields;
      * UTC manifests are converted to the device zone. Unrecognized original values are not guessed. */
     fun timestamp(original:String,language:String):String {

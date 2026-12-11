@@ -152,4 +152,14 @@ class LocalizationTest(unittest.TestCase):
             for digit in range(10):self.assertIn('content.aac.digit.'+str(digit),pack)
             source=(ROOT/'app/src/main/java/com/rehab2/aac/AacVendingScenario.kt').read_text(encoding='utf-8')
             for product in re.findall(r'Product\("([a-z_]+)"',source):self.assertIn('content.vending.product.'+product,pack)
+    def test_calendar_and_weather_keys(self):
+        for language,pack in self.packs.items():
+            for field,values in [('weekday',range(1,8)),('ordinal',range(1,32)),('month',range(12)),
+                                 ('greeting',['morning','day','evening','night']),
+                                 ('weather',['clear','cloud','fog','drizzle','rain','snow','storm'])]:
+                for value in values:self.assertIn(f'content.orientation.{field}.{value}',pack)
+        for name in ['StatusOrientationSpeaker','WeatherClient']:
+            source=(ROOT/f'app/src/main/java/com/rehab2/aac/{name}.kt').read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'normalizedLanguage == "uk"|languageCode == "uk"')
+            self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"')
 if __name__=='__main__':unittest.main()
