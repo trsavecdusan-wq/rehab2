@@ -16,6 +16,8 @@ import com.rehab2.aac.ai.*
 import java.util.concurrent.Executors
 
 class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     companion object {
         private var grantUntil = 0L
@@ -136,7 +138,7 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         worker.execute { runCatching { action() }.onSuccess { runOnUiThread { if (!isFinishing && !isDestroyed) refresh() } }.onFailure { showError(it) } }
     }
     private fun showError(error: Throwable) = runOnUiThread {
-        if (!isFinishing && !isDestroyed) Toast.makeText(this, t("screen.patient.1cd7c86f2753", "p0" to (error.message).toString()), Toast.LENGTH_LONG).show()
+        if (!isFinishing && !isDestroyed) Toast.makeText(this, t("screen.patient.1cd7c86f2753", "p0" to userError(error)), Toast.LENGTH_LONG).show()
     }
     private fun edit(s: AacSuggestion) {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

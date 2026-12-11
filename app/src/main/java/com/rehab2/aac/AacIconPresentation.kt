@@ -8,7 +8,7 @@ object AacIconPresentation {
     fun hidden(c: Context): Boolean = prefs(c).getBoolean("hidden_"+AacPatientImages.store(c).currentPatientId(),false)
     fun light(c: Context): Boolean = prefs(c).getBoolean("light_"+AacPatientImages.store(c).currentPatientId(),AacGridV4.enabled(c))
     fun save(c: Context, patient: String, hidden: Boolean, light: Boolean) {
-        check(patient==AacPatientImages.store(c).currentPatientId()) { "Pacient se je spremenil." }
-        check(prefs(c).edit().putBoolean("hidden_$patient",hidden).putBoolean("light_$patient",light).commit()) { "Nastavitve ni mogoče shraniti." }
+        check(patient==AacPatientImages.store(c).currentPatientId()) { throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.patient.2d3d0b26c128")) }
+        check(prefs(c).edit().putBoolean("hidden_$patient",hidden).putBoolean("light_$patient",light).commit()) { throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("personal.error.saveSettings")) }
     }
 }

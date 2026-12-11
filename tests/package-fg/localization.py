@@ -252,6 +252,17 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/'app/src/main/java/com/rehab2'/path).read_text(encoding='utf-8')
             self.assertIn('AacEditorStorage.syncProfileSpeech(this, previous, profile)',source)
             self.assertNotIn('profile.speechByItemId().map',source)
+    def test_legacy_errors_and_audio_diagnostics_use_shared_packs(self):
+        import hashlib
+        originals=json.loads((ROOT/'tests/package-fg/legacy-error-keys.json').read_text(encoding='utf-8'))
+        for original in originals:
+            key='error.legacy.'+hashlib.sha256(original.encode()).hexdigest()[:16]
+            for pack in self.packs.values():self.assertIn(key,pack)
+        for key in ['started','completed','cancelled','failed','inputReady','unknown','timing','playerStartMs','firstPositionMs','cacheLookupMs','mediaPosition']:
+            for pack in self.packs.values():self.assertIn('audio.diagnostic.'+key,pack)
+        for name in ['AllowedAppsActivity','KioskSettingsActivity','AdminSuggestionsActivity','LanaGridImportActivity','DevelopmentReviewActivity','PersonalIconImportActivity','PersonalIconDisplayActivity']:
+            source=(ROOT/'app/src/main/java/com/rehab2'/f'{name}.kt').read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'(?:it|error|exceptionOrNull\(\)\?)\.message',name)
     def test_update_diagnostics_have_no_language_dependent_state(self):
         base=ROOT/'app/src/main/java/com/rehab2'
         client=(base/'update/GitHubUpdateClient.kt').read_text(encoding='utf-8')

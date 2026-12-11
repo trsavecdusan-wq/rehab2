@@ -13,6 +13,8 @@ import java.io.File
 
 /** Both bounded archives are validated before review. Only the final confirmation publishes state. */
 class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private fun label(item: AacItem) = AacLocalizedTextResolver.resolveLabel(item, com.rehab2.settings.L10n.ui(this))
     private lateinit var patient:String
@@ -32,7 +34,7 @@ class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
         if(uri!=null&&!busy) {
             busy=true
             Thread { val result=runCatching { val file=saved(exportIndex);check(PersonalIconZip.sha256(file)==HASHES[exportIndex]);contentResolver.openOutputStream(uri)!!.use{out->file.inputStream().use{it.copyTo(out)}} }
-                runOnUiThread{busy=false;status.text=if(result.isSuccess)t("screen.personal.15a0d05eb4d1") else t("screen.personal.3cd72265ca61", "p0" to (result.exceptionOrNull()?.message).toString())}
+                runOnUiThread{busy=false;status.text=if(result.isSuccess)t("screen.personal.15a0d05eb4d1") else t("screen.personal.3cd72265ca61", "p0" to userError(result.exceptionOrNull()))}
             }.start()
         }
     }
@@ -45,16 +47,16 @@ class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.personal.db4befca4a49")){cancelled=true}
         button(t("screen.personal.970f15b6cd61")){if(!busy)prepare { readAll(HASHES.indices.map { i-> { saved(i).inputStream() } }) }}
         button(t("screen.personal.c93ad7b331aa")){if(!busy)local.launch(arrayOf("application/zip","application/octet-stream"))}
-        for(i in HASHES.indices)button(t("screen.personal.23ddd9657465", "p0" to (if(i==0)"25 GLAVNIH" else "47 PODIKON").toString())){if(!busy){exportIndex=i;export.launch(NAMES[i])}}
+        for(i in HASHES.indices)button(t("screen.personal.23ddd9657465", "p0" to (t(if(i==0)"screen.personal.mainPackage" else "screen.personal.subPackage")).toString())){if(!busy){exportIndex=i;export.launch(NAMES[i])}}
         if(state==null&&intent.getBooleanExtra("offerLana",false))body.post{download()}
     }
     private fun owner():String? { val s=AacPatientImages.store(this);return s.confirmedSeedPatient(HASHES[0])?:s.confirmedSeedPatient(VerifiedPackageDownload.LANA_SHA256)?:s.confirmedSeedPatient(VerifiedPackageDownload.PREVIOUS_LANA_SHA256) }
-    private fun identity(){check(patient==AacPatientImages.store(this).currentPatientId()){ t("screen.personal.2d3d0b26c128") };check(owner()==null||owner()==patient){t("screen.personal.899ed125a0df")}}
+    private fun identity(){check(patient==AacPatientImages.store(this).currentPatientId()){ throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.personal.2d3d0b26c128")) };check(owner()==null||owner()==patient){throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.personal.899ed125a0df"))}}
     private fun saved(i:Int)=File(noBackupFilesDir,"aac-patients/$patient/v4-packages/${HASHES[i]}.zip")
     private fun read(input:java.io.InputStream)=PersonalIconZip.read(input,File(noBackupFilesDir,"aac-patients/$patient/import-staging"))
     private fun download(){
         if(busy)return
-        runCatching{identity()}.onFailure{status.text=it.message;return}
+        runCatching{identity()}.onFailure{status.text=userError(it);return}
         AlertDialog.Builder(this).setTitle(t("screen.personal.065fb0298ee5"))
             .setMessage(t("screen.personal.23cccad6561d", "p0" to (profileName()).toString(), "p1" to (patient).toString()))
             .setNegativeButton(t("screen.personal.245fb6f29e34"),null).setPositiveButton(t("screen.personal.9c3f43e665e2")){_,_->
@@ -95,7 +97,7 @@ class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
                 };identity()
                 AacGridV4.previewCatalog(this,AacHomeLayout.catalog(this,AacEditorStorage.loadItems(this)))
             }
-            runOnUiThread{busy=false;if(closed||result.isFailure){prepared.forEach{it.close()};if(!closed)status.text=t("screen.personal.dad90ed117a3", "p0" to (result.exceptionOrNull()?.message).toString())}else{packs.forEach{it.close()};packs=prepared;runCatching{review()}.onFailure{status.text=t("screen.personal.bdafbde6d4e9", "p0" to (it.message).toString())}}}
+            runOnUiThread{busy=false;if(closed||result.isFailure){prepared.forEach{it.close()};if(!closed)status.text=t("screen.personal.dad90ed117a3", "p0" to userError(result.exceptionOrNull()))}else{packs.forEach{it.close()};packs=prepared;runCatching{review()}.onFailure{status.text=t("screen.personal.bdafbde6d4e9", "p0" to userError(it))}}}
         }.start()
     }
     private fun review(){
@@ -125,7 +127,7 @@ class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
         if(busy)return
         val selected=choices.filterKeys{it.isChecked&&it.isEnabled}.values.toList()
         if(selected.isEmpty()){status.text=t("screen.personal.86bb8e5d7b05");return}
-        runCatching{identity()}.onFailure{status.text=it.message;return}
+        runCatching{identity()}.onFailure{status.text=userError(it);return}
         AlertDialog.Builder(this).setTitle(t("screen.personal.0277bc22f9f2"))
             .setMessage(t("screen.personal.9e56c5c4c72b", "p0" to (profileName()).toString(), "p1" to (patient).toString(), "p2" to (selected.size).toString(), "p3" to (selected.joinToString{it.candidates.single()}).toString()))
             .setNegativeButton(t("screen.personal.245fb6f29e34"),null).setPositiveButton(t("screen.personal.a4f37489e399")){_,_->
@@ -135,7 +137,7 @@ class LanaGridImportActivity:com.rehab2.settings.LocalizedActivity() {
                     val now=AacGridV4.previewCatalog(this,AacHomeLayout.catalog(this,AacEditorStorage.loadItems(this))).associateBy{it.id}
                     check(selected.all{now[it.candidates.single()]?.locked==false}){t("screen.personal.a4a4f8fb16ce")}
                     store.importGridV4(patient,selected.associate{it.candidates.single() to it.file},selected.associate{it.candidates.single() to it.sha256}){file->val b=BitmapFactory.decodeFile(file.path,BitmapFactory.Options().apply{inSampleSize=8});val ok=b!=null;b?.recycle();ok}
-                };runOnUiThread{busy=false;if(!closed)result.fold({packs.forEach{it.close()};packs=emptyList();body.removeAllViews();header();status=text(t("screen.personal.f5d819df8d2f", "p0" to (selected.size).toString(), "p1" to (it.name).toString()));button(t("screen.personal.1baf330253cc")){startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK));finish()}},{status.text=t("screen.personal.2268ee766950", "p0" to (it.message).toString())})else{packs.forEach{it.close()};packs=emptyList()}}}.start()
+                };runOnUiThread{busy=false;if(!closed)result.fold({packs.forEach{it.close()};packs=emptyList();body.removeAllViews();header();status=text(t("screen.personal.f5d819df8d2f", "p0" to (selected.size).toString(), "p1" to (it.name).toString()));button(t("screen.personal.1baf330253cc")){startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK));finish()}},{status.text=t("screen.personal.2268ee766950", "p0" to userError(it))})else{packs.forEach{it.close()};packs=emptyList()}}}.start()
             }.show()
     }
     private fun profileName():String {val p=org.json.JSONObject(String(AacPatientImages.profiles(this).profileFor(patient),Charsets.UTF_8));return "${p.optString("firstName")} ${p.optString("lastName")}"}

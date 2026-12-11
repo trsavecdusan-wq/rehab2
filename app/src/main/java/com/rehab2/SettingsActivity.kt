@@ -2299,7 +2299,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 appendLine(t("screen.settings.runtime.e5b22fb74ba2"))
             } else {
                 events.forEach { event ->
-                    appendLine("${formatAudioEventTime(event.timestamp)}  ${event.text}")
+                    appendLine("${formatAudioEventTime(event.timestamp)}  ${com.rehab2.settings.AudioDiagnosticText.render(event.text, com.rehab2.settings.L10n.ui(this@SettingsActivity))}")
                 }
             }
         }
@@ -2332,7 +2332,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun latestAudioEvent(events: List<AudioDiagnosticEvent>, marker: String): String {
-        return events.lastOrNull { it.text.contains(marker, ignoreCase = true) }?.text ?: "-"
+        return events.lastOrNull { it.text.contains(marker, ignoreCase = true) }?.let { com.rehab2.settings.AudioDiagnosticText.render(it.text, com.rehab2.settings.L10n.ui(this)) } ?: "—"
     }
 
     private fun formatAudioEventTime(timestamp: Long): String {

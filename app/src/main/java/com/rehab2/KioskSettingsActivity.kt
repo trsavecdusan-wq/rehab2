@@ -9,13 +9,15 @@ import androidx.appcompat.app.AppCompatActivity
 
 /** Non-exported; reached only through the existing caregiver PIN or the apps-page PIN. */
 class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     override fun onCreate(state:Bundle?){super.onCreate(state)}
     override fun onResume(){super.onResume();render()}
     private fun render() {
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
         fun text(s:String){root.addView(TextView(this).apply{text=s;textSize=18f})}
-        fun button(s:String,action:()->Unit){root.addView(Button(this).apply{text=s;minHeight=72;setOnClickListener{runCatching(action).onFailure{Toast.makeText(context,it.message,Toast.LENGTH_LONG).show()}}})}
+        fun button(s:String,action:()->Unit){root.addView(Button(this).apply{text=s;minHeight=72;setOnClickListener{runCatching(action).onFailure{Toast.makeText(context,userError(it),Toast.LENGTH_LONG).show()}}})}
         text(KioskPolicy.status(this))
         text(t("screen.system.2c25864c0cd2"))
         val selected=KioskPolicy.packages(this).toMutableSet()
@@ -42,7 +44,7 @@ class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         }
         button(t("screen.system.3396f4ca3945")) {
             AlertDialog.Builder(this).setMessage(t("screen.system.83773de9295a"))
-                .setNegativeButton(t("screen.system.0d434e303c42"),null).setPositiveButton(t("screen.system.270f66598375")){_,_->runCatching{KioskPolicy.enable(this)}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}}.show()
+                .setNegativeButton(t("screen.system.0d434e303c42"),null).setPositiveButton(t("screen.system.270f66598375")){_,_->runCatching{KioskPolicy.enable(this)}.onFailure{Toast.makeText(this,userError(it),Toast.LENGTH_LONG).show()}}.show()
         }
         button(t("screen.system.b01e6d22b569")) {KioskPolicy.disable(this);render()}
         text(t("screen.system.4545597c5cf2"))

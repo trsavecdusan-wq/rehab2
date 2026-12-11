@@ -10,12 +10,14 @@ import org.json.JSONObject
 
 /** Internal activity: reachable only from the existing caregiver/PIN settings route. */
 class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private lateinit var owner:String
     private var selected=""
     private val picker=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null)runCatching { DevelopmentDrafts.importImage(this,owner,selected,uri) }
-            .onSuccess { toast(t("screen.review.96e9a11d6e64"));render() }.onFailure { toast(it.message?:t("screen.review.50dd141d46ba")) }
+            .onSuccess { toast(t("screen.review.96e9a11d6e64"));render() }.onFailure { toast(userError(it)) }
     }
     override fun onCreate(state:Bundle?) { super.onCreate(state);owner=state?.getString("owner")?:AacPatientImages.store(this).currentPatientId();selected=state?.getString("selected").orEmpty();render() }
     private fun render() {
@@ -31,7 +33,7 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
                     val result=runCatching { com.rehab2.calls.CallReview.syntheticTest(applicationContext) }
                     runOnUiThread {
                         if(!isFinishing) {
-                            text=result.fold({t("screen.review.d8d8e1551b74", "p0" to (it).toString())},{t("screen.review.2141ba62c199", "p0" to (it.message?.take(100)).toString())})
+                            text=result.fold({t("screen.review.d8d8e1551b74", "p0" to (it).toString())},{t("screen.review.2141ba62c199", "p0" to userError(it))})
                             isEnabled=true
                         }
                     }
@@ -70,16 +72,16 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         form.addView(TextView(this).apply { text=t("screen.review.bd1d52ce2fd4", "p0" to (row.optString("question")).toString(), "p1" to (row.optString("session")).toString(), "p2" to (row.optLong("elapsedMs")).toString()) })
         DevelopmentDrafts.image(this,owner,row.getString("id"))?.let { file->form.addView(ImageView(this).apply { setImageURI(android.net.Uri.fromFile(file));adjustViewBounds=true;maxHeight=240 }) }
         fun save(approve:Boolean=false){edits.forEach { (key,input)->row.put(key,input.text.toString().trim()) };DevelopmentDrafts.save(this,owner,row,approve)}
-        form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) } } })
-        form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) } } })
+        form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(userError(it)) } } })
+        form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(userError(it)) } } })
         val dialog=AlertDialog.Builder(this).setTitle(t("screen.review.a6dc3ee548f9")).setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton(t("screen.review.254e7b677684"),null).setNeutralButton(t("screen.review.72045a5bbfe4"),null).setNegativeButton(t("screen.review.0d434e303c42"),null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                runCatching { save(true) }.onSuccess { dialog.dismiss();render();toast(t("screen.review.ca8deff4b044")) }.onFailure { toast(it.message?:t("screen.review.86116b8efc19")) }
+                runCatching { save(true) }.onSuccess { dialog.dismiss();render();toast(t("screen.review.ca8deff4b044")) }.onFailure { toast(userError(it)) }
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                runCatching { if(row.optString("state")=="approved")row.put("state","pending");save() }.onSuccess { dialog.dismiss();render() }.onFailure { toast(it.message?:t("screen.review.66d89744c064")) }
+                runCatching { if(row.optString("state")=="approved")row.put("state","pending");save() }.onSuccess { dialog.dismiss();render() }.onFailure { toast(userError(it)) }
             }
         };dialog.show()
     }

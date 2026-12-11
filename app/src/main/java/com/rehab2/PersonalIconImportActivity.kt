@@ -13,6 +13,8 @@ import java.io.File
 
 /** Private review; optional consented HTTPS package download. No generator or catalogue writes. */
 class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private fun label(item: AacItem) = AacLocalizedTextResolver.resolveLabel(item, com.rehab2.settings.L10n.ui(this))
     private lateinit var patient: String
@@ -66,7 +68,7 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
             runOnUiThread {
                 busy = false
                 if (closed) result.getOrNull()?.close()
-                else result.fold({ pack?.close(); pack = it; review() }, { status.text = t("screen.personal.6c3c5d721395", "p0" to (it.message).toString()) })
+                else result.fold({ pack?.close(); pack = it; review() }, { status.text = t("screen.personal.6c3c5d721395", "p0" to userError(it)) })
             }
         }.start()
     }
@@ -94,7 +96,7 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
             .setNegativeButton(t("screen.personal.245fb6f29e34"),null)
             .setPositiveButton(t("screen.personal.9c3f43e665e2")) { _, _ ->
                 if (!busy && samePatient()) {
-                    runCatching { store.confirmSeedPatient(hash,patient) }.onFailure { status.text = t("screen.personal.772e2ec5c25d", "p0" to (it.message).toString()) }.onSuccess {
+                    runCatching { store.confirmSeedPatient(hash,patient) }.onFailure { status.text = t("screen.personal.772e2ec5c25d", "p0" to userError(it)) }.onSuccess {
                         prepare {
                             val file = com.rehab2.patient.VerifiedPackageDownload().download(
                                 com.rehab2.patient.VerifiedPackageDownload.LANA_URL,hash,
@@ -247,7 +249,7 @@ class PersonalIconImportActivity : com.rehab2.settings.LocalizedActivity() {
                                 button(t("screen.personal.1baf330253cc")) {
                                     startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish()
                                 }
-                            }, { status.text = t("screen.personal.3245d75644d7", "p0" to (it.message).toString()); choices.keys.forEach { it.isEnabled = true } })
+                            }, { status.text = t("screen.personal.3245d75644d7", "p0" to userError(it)); choices.keys.forEach { it.isEnabled = true } })
                             else { pack?.close(); pack = null }
                         }
                     }.start()

@@ -54,6 +54,19 @@ object L10n {
     }
     /** User-facing failures expose a stable code, never arbitrary exception contents. */
     class Failure(val localized:Message):IllegalStateException(localized.key)
+    /** Compatibility boundary for exact, known messages from older Java storage/import code.
+     * The message hash is a catalog key, never a business decision. Unknown exception text is
+     * not displayed: it may contain provider responses, private paths or conversation content. */
+    fun userError(error:Throwable?,language:String):String {
+        requireLanguage(language)
+        if(error is Failure)return error.localized.render(language)
+        val original=error?.message.orEmpty()
+        val key="error.legacy."+java.security.MessageDigest.getInstance("SHA-256")
+            .digest(original.toByteArray(Charsets.UTF_8)).take(8).joinToString(""){"%02x".format(it)}
+        return if(packs.getValue(language).containsKey(key))text(key,language)
+            else text("ui.actionFailed",language,"code" to (error?.javaClass?.simpleName?:"UNKNOWN"))
+    }
+    fun userErrorForUi(c:Context,error:Throwable?):String=userError(error,ui(c))
     private var packs:Map<String,Map<String,String>> = emptyMap()
     private val placeholders=Regex("\\{([a-zA-Z][a-zA-Z0-9_]*)\\}")
     @Synchronized fun init(context:Context) {

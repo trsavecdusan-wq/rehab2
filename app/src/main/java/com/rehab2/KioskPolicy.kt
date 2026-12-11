@@ -27,7 +27,7 @@ object KioskPolicy {
             t(c,"requirements")
     }
     fun enable(a:Activity) {
-        check(Build.VERSION.SDK_INT>=28&&owner(a)){t(a,"notProvisioned")}
+        check(Build.VERSION.SDK_INT>=28&&owner(a)){throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.kiosk.notProvisioned"))}
         val dpm=manager(a);val component=admin(a)
         // Keep system power controls. No notifications, overview or external settings.
         dpm.setLockTaskPackages(component,(packages(a)+a.packageName).toTypedArray())
@@ -55,7 +55,7 @@ object KioskPolicy {
     }
     fun launch(a:Activity,pkg:String) {
         check(pkg in packages(a))
-        val intent=a.packageManager.getLaunchIntentForPackage(pkg)?:error(t(a,"missingApp"))
+        val intent=a.packageManager.getLaunchIntentForPackage(pkg)?:throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.kiosk.missingApp"))
         if(enabled(a)) {
             check(Build.VERSION.SDK_INT>=28&&owner(a)&&manager(a).isLockTaskPermitted(pkg))
             a.startActivity(intent,ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())

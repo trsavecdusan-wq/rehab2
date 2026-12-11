@@ -7,6 +7,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
+    private fun userError(error:Throwable?)=com.rehab2.settings.L10n.userErrorForUi(this,error)
+
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     override fun onCreate(state:Bundle?){super.onCreate(state)}
     override fun onResume(){super.onResume();showApps()}
@@ -19,7 +21,7 @@ class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
             root.addView(Button(this).apply{
                 text=packageManager.getApplicationLabel(info);minHeight=120
                 setCompoundDrawables(icon,null,null,null)
-                setOnClickListener{runCatching{KioskPolicy.launch(this@AllowedAppsActivity,pkg)}.onFailure{Toast.makeText(context,it.message,Toast.LENGTH_LONG).show()}}
+                setOnClickListener{runCatching{KioskPolicy.launch(this@AllowedAppsActivity,pkg)}.onFailure{Toast.makeText(context,userError(it),Toast.LENGTH_LONG).show()}}
             })
         }
         root.addView(Button(this).apply{text=t("screen.system.b454ab3cad9b");setOnClickListener{finish()}})

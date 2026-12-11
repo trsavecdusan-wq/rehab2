@@ -2,6 +2,8 @@
 
 ## Aktivni paket F + G – EXTRA HIGH
 
+- **VERIFIED lokalno / IN_PROGRESS – napake osebnih vsebin in zvoka**: 5098 ključev, 31 kontrol slovarja. Sedem starih skrbniških zaslonov uporablja centralno oblikovanje napak; 73 znanih sporočil starega Java uvoza ima SL/UK prevod, neznano besedilo izjeme se ne izpisuje. 157 JVM kontrol preveri jezike, izvirnike, nerazkrivanje zasebnega odziva in samo bralni izris obstoječih zvočnih dogodkov; še 17 kontrol profila in 32 kontrol OTA uspe. Kotlin kompilacija uspe. Rezervni katalog `f13f2859` je prestal emulator `48728583739`, diagnostika posodobitev `ecd01ee0` podpisano/debug gradnjo in nove CI JVM teste `48730065124`.
+
 - **VERIFIED lokalno / IN_PROGRESS – diagnostika posodobitev**: 5010 ključev, 30 kontrol slovarja. OTA rezultat in prenos uporabljata stabilne vrste/ključe, uporabniška sporočila se izrišejo v trenutnem jeziku. Ni več odločanja po slovenskih besedah ali izpisovanja surovega odgovora/izjeme ponudnika. 32 JVM kontrol izbire rednih/rollback izdaj in varne lokalizacije ter 17 kontrol profila uspe; Kotlin kompilacija uspe. Politika izbire in namestitve ostane nespremenjena. Emulator `7285e291` / `48727218652` je potrdil osebne večjezične stavke; rezervni katalog še v preverjanju.
 
 - **VERIFIED lokalno / IN_PROGRESS – rezervni katalog**: 4959 ključev SL/UK; vseh 70 rezervnih ikon glavnega zaslona uporablja skupni slovar. Slovenska besedila, ID-ji, povezave in položaji so nespremenjeni; dopolnjeni manjkajoči ukrajinski napisi/stavki/vprašanja. 29 testov slovarja, Kotlin in Java kompilacija uspejo; instrumentacija novega rezervnega kataloga še čaka. Tovarniški katalog iz `5b3e6202` je prestal emulator `48725847699`.

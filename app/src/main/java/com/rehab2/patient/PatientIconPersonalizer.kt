@@ -46,7 +46,7 @@ class PatientIconPersonalizer(private val context: Context) {
             } ?: fail("personal.error.photoOpen")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(source.path, bounds)
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Neveljavna fotografija." }
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { fail("personal.error.invalidImage") }
             var sample = 1
             while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
             val bitmap = BitmapFactory.decodeFile(source.path, BitmapFactory.Options().apply { inSampleSize = sample })
