@@ -109,7 +109,9 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
                     rows.forEach { (s, duplicate, image) ->
                         cards.addView(TemporaryIconRenderer.create(this, s, image))
                         cards.addView(TextView(this).apply {
-                            text = t("screen.patient.a530be69027e", "p0" to s.labelSl, "p1" to s.labelUk, "p2" to s.sourceType, "p3" to s.sourceContext,
+                            text = s.languages().filter { s.label(it).isNotBlank() }.joinToString("\n") { language ->
+                                t("screen.ai.contentLabel","language" to com.rehab2.settings.L10n.languageName(language,com.rehab2.settings.L10n.ui(this@AdminSuggestionsActivity)),"text" to s.label(language))
+                            } + "\n" + t("screen.ai.details", "source" to s.sourceType, "context" to s.sourceContext,
                                 "p4" to com.rehab2.settings.L10n.number(s.confidence, com.rehab2.settings.L10n.ui(this@AdminSuggestionsActivity)),
                                 "p5" to s.suggestedParentId.orEmpty(), "p6" to t("screen.ai.duplicate.${duplicate.kind.name}"),
                                 "p7" to duplicate.itemIds.joinToString(), "p8" to t("screen.ai.status.${s.status.name}"))
@@ -144,8 +146,17 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun field(label: String, value: String) = EditText(this).apply { hint = label; setText(value); form.addView(this) }
         val meaning = field(t("screen.patient.359a10b0c180"), s.normalizedMeaning)
-        val sl = field(t("screen.patient.a752511c2e3f"), s.labelSl); val uk = field(t("screen.patient.ca199bcf865a"), s.labelUk)
-        val speechSl = field(t("screen.patient.bac8ef7be74d"), s.speechSl); val speechUk = field(t("screen.patient.c3d90914f159"), s.speechUk)
+        val languages=s.languages()
+        form.addView(TextView(this).apply { text=t("screen.ai.baseLanguage") })
+        val base=Spinner(this).apply {
+            adapter=ArrayAdapter(this@AdminSuggestionsActivity,android.R.layout.simple_spinner_dropdown_item,
+                languages.map { com.rehab2.settings.L10n.languageName(it,com.rehab2.settings.L10n.ui(this@AdminSuggestionsActivity)) })
+            setSelection(languages.indexOf(s.baseLanguage));form.addView(this)
+        }
+        val localizedFields=languages.associateWith { language ->
+            val name=com.rehab2.settings.L10n.languageName(language,com.rehab2.settings.L10n.ui(this))
+            field(t("screen.ai.labelField","language" to name),s.label(language)) to field(t("screen.ai.speechField","language" to name),s.speech(language))
+        }
         val parent = field(t("screen.patient.9db1a8a9cb7c"), s.suggestedParentId.orEmpty())
         val tags = field(t("screen.patient.b17a2a3b1e2b"), s.semanticTags.joinToString(","))
         val note = field(t("screen.patient.ac345823819b"), s.adminNote)
@@ -155,8 +166,12 @@ class AdminSuggestionsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         AlertDialog.Builder(this).setTitle(t("screen.patient.7776e5f71a7a")).setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton(t("screen.patient.4c8cd7d9b5c7")) { _, _ ->
-                val updated = s.copy(normalizedMeaning = meaning.text.toString().trim(), labelSl = sl.text.toString().trim(), labelUk = uk.text.toString().trim(),
-                    speechSl = speechSl.text.toString(), speechUk = speechUk.text.toString(), suggestedParentId = parent.text.toString().trim().ifBlank { null },
+                val content=s.contentJson().put("baseLanguage",languages[base.selectedItemPosition])
+                localizedFields.forEach { (language,fields) ->
+                    com.rehab2.aac.DraftContent.set(content,language,"label",fields.first.text.toString())
+                    com.rehab2.aac.DraftContent.set(content,language,"speech",fields.second.text.toString())
+                }
+                val updated = s.withContent(content).copy(normalizedMeaning = meaning.text.toString().trim(), suggestedParentId = parent.text.toString().trim().ifBlank { null },
                     semanticTags = tags.text.toString().split(',').map { it.trim() }.filter { it.isNotBlank() }, adminNote = note.text.toString(),
                     temporaryCategory = TemporaryCategory.values()[category.selectedItemPosition])
                 mutate { repository.update(updated) }

@@ -34,8 +34,12 @@ object TemporaryIconRenderer {
             contentDescription = com.rehab2.settings.L10n.uiText(context,"screen.ai.category.${suggestion.temporaryCategory.name}")
         }, LinearLayout.LayoutParams(96, 96))
         val language=com.rehab2.settings.L10n.ui(context)
-        val original=mapOf("sl" to suggestion.labelSl,"uk" to suggestion.labelUk)[language].orEmpty().ifBlank { suggestion.labelSl }
+        val translated=suggestion.label(language)
+        val original=translated.ifBlank { suggestion.label(suggestion.baseLanguage) }
         addView(TextView(context).apply { text = original; textSize = 26f; setTextColor(Color.BLACK) })
+        if(translated.isBlank())addView(TextView(context).apply {
+            text=com.rehab2.settings.L10n.uiText(context,"screen.ai.originalLanguage","language" to com.rehab2.settings.L10n.languageName(suggestion.baseLanguage,language))
+        })
         addView(TextView(context).apply {
             text = com.rehab2.settings.L10n.uiText(context,"screen.ai.temporary","category" to com.rehab2.settings.L10n.uiText(context,"screen.ai.category.${suggestion.temporaryCategory.name}"))
             textSize = 18f; setTextColor(Color.DKGRAY)

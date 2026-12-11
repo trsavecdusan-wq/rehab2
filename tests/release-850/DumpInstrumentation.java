@@ -479,6 +479,7 @@ public class DumpInstrumentation extends Instrumentation {
         testLocalizedEditor(loader,l10n);
         testProfileSpeechLanguages(loader);
         testMainFallbackLanguages(loader);
+        testSuggestionLanguages(loader);
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);
         testPackDiagnosticRendering(loader,l10n);
@@ -772,6 +773,33 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testSuggestionLanguages(final ClassLoader loader)throws Exception {
+        final Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
+        final Object renderer=loader.loadClass("com.rehab2.aac.ai.TemporaryIconRenderer").getField("INSTANCE").get(null);
+        final String previous=(String)invoke(l10n,"ui",getContext());
+        java.lang.reflect.Constructor<?> constructor=null;
+        for(java.lang.reflect.Constructor<?> candidate:loader.loadClass("com.rehab2.aac.ai.AacSuggestion").getConstructors())if(candidate.getParameterTypes().length==19)constructor=candidate;
+        check(constructor!=null,"Missing multilingual suggestion model");
+        Object status=java.lang.Enum.valueOf((Class)loader.loadClass("com.rehab2.aac.ai.SuggestionStatus"),"DETECTED");
+        Object category=java.lang.Enum.valueOf((Class)loader.loadClass("com.rehab2.aac.ai.TemporaryCategory"),"OTHER");
+        Object draft=constructor.newInstance("synthetic",1L,1L,"unique","","","","",null,java.util.Collections.emptyList(),"fixture","Original context",0.8,status,category,null,"","sl",java.util.Collections.emptyMap());
+        final Object translated=invoke(draft,"withContent",new org.json.JSONObject().put("baseLanguage","uk").put("content",new org.json.JSONObject()
+            .put("uk",new org.json.JSONObject().put("label","Їжак ґанок").put("speech","Оригінальний голос."))
+            .put("fr",new org.json.JSONObject().put("label","  texte conservé  "))));
+        check(invoke(translated,"label","sl").equals("")&&invoke(translated,"label","fr").equals("  texte conservé  "),"Original draft language was overwritten");
+        final Throwable[] problem=new Throwable[1];
+        try {runOnMainSync(new Runnable(){public void run(){try {
+            for(String language:new String[]{"sl","uk"}) {
+                invoke(l10n,"setUi",getContext(),language);
+                android.widget.LinearLayout view=(android.widget.LinearLayout)invoke(renderer,"create",getContext(),translated,null);
+                check(((android.widget.TextView)view.getChildAt(1)).getText().toString().equals("Їжак ґанок"),"Draft preview changed original");
+                if(language.equals("sl"))check(view.getChildCount()==4&&((android.widget.TextView)view.getChildAt(2)).getText().toString().contains("Izvirno besedilo"),"Missing translation was not marked as original");
+                else check(view.getChildCount()==3&&((android.widget.TextView)view.getChildAt(2)).getText().toString().contains("ТИМЧАСОВО"),"UK preview is mixed or mislabeled");
+            }
+        }catch(Throwable failure){problem[0]=failure;}}});}
+        finally {invoke(l10n,"setUi",getContext(),previous);}
+        if(problem[0]!=null)throw new Exception("Suggestion language preview",problem[0]);
     }
     private void testMainFallbackLanguages(final ClassLoader loader)throws Exception {
         final Throwable[] problem=new Throwable[1];

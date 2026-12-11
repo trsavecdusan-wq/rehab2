@@ -12,8 +12,9 @@ object AacDuplicateDetector {
         .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
 
     fun detect(suggestion: AacSuggestion, catalog: List<AacItem>): DuplicateResult {
-        val queries = listOf(suggestion.id, suggestion.normalizedMeaning, suggestion.labelSl, suggestion.labelUk,
-            suggestion.speechSl, suggestion.speechUk).map(::normalize).filter { it.isNotBlank() }.toSet()
+        val queries = (listOf(suggestion.id, suggestion.normalizedMeaning) + suggestion.languages().flatMap {
+            listOf(suggestion.label(it),suggestion.speech(it))
+        }).map(::normalize).filter { it.isNotBlank() }.toSet()
         val tags = suggestion.semanticTags.map(::normalize).filter { it.isNotBlank() }.toSet()
         val exact = mutableListOf<String>(); val possible = mutableListOf<String>()
         catalog.forEach { item ->

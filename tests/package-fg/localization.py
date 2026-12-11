@@ -403,4 +403,16 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotIn("['sl','uk'].includes",js)
         self.assertIn('value in com.rehab2.settings.L10n.supported()',native)
         self.assertIn('supportedLanguages.includes(b.language)',backend)
+    def test_ai_review_does_not_require_sl_original(self):
+        root=ROOT/'app/src/main/java/com/rehab2'
+        model=(root/'aac/ai/AacSuggestion.kt').read_text(encoding='utf-8')
+        repository=(root/'aac/ai/AacSuggestionRepository.kt').read_text(encoding='utf-8')
+        ui=(root/'AdminSuggestionsActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('DraftContent.value',model)
+        self.assertIn('value.label(value.baseLanguage).isBlank()',repository)
+        self.assertNotIn('value.labelSl.isNotBlank()',repository)
+        self.assertIn('val languages=s.languages()',ui)
+        self.assertNotIn('"p0" to s.labelSl',ui)
+        for key in ['limit','exactDuplicate','possibleDuplicate','unknownId','required']:
+            for pack in self.packs.values():self.assertIn('screen.ai.error.'+key,pack)
 if __name__=='__main__':unittest.main()

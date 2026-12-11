@@ -6115,5 +6115,16 @@
   "content.sample.soca_help.label": "POMOČ",
   "content.sample.soca_help.speech": "pomoč",
   "content.sample.soca_pain.label": "BOLI",
-  "content.sample.soca_pain.speech": "boli"
+  "content.sample.soca_pain.speech": "boli",
+  "screen.ai.error.limit": "Dosežena je omejitev predlogov.",
+  "screen.ai.error.exactDuplicate": "Enak pojem že obstaja ({ids}). Uporabite združitev z obstoječo ikono.",
+  "screen.ai.error.possibleDuplicate": "Pred potrditvijo preverite opozorilo o možni podvojitvi.",
+  "screen.ai.error.unknownId": "Izbrani identifikator ikone ne obstaja.",
+  "screen.ai.error.required": "Vnesite pomen in napis v osnovnem jeziku predloga.",
+  "screen.ai.originalLanguage": "Izvirno besedilo — {language}; prevod ni na voljo.",
+  "screen.ai.baseLanguage": "Osnovni jezik izvirnika",
+  "screen.ai.labelField": "Napis — {language}",
+  "screen.ai.speechField": "Govor — {language}",
+  "screen.ai.contentLabel": "{language}: {text}",
+  "screen.ai.details": "Izvirni vir: {source}\nIzvirni kontekst: {context}\nOcena zaupanja: {p4}\nNadrejena ikona: {p5}\nPodvojitev: {p6} {p7}\nStanje: {p8}"
 }

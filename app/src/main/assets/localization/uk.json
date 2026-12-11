@@ -6115,5 +6115,16 @@
   "content.sample.soca_help.label": "ДОПОМОГА",
   "content.sample.soca_help.speech": "допомога",
   "content.sample.soca_pain.label": "БОЛИТЬ",
-  "content.sample.soca_pain.speech": "болить"
+  "content.sample.soca_pain.speech": "болить",
+  "screen.ai.error.limit": "Досягнуто обмеження кількості пропозицій.",
+  "screen.ai.error.exactDuplicate": "Такий самий зміст уже існує ({ids}). Об’єднайте з наявною піктограмою.",
+  "screen.ai.error.possibleDuplicate": "Перед підтвердженням перевірте попередження про можливий дублікат.",
+  "screen.ai.error.unknownId": "Вибраного ідентифікатора піктограми не існує.",
+  "screen.ai.error.required": "Введіть значення та напис основною мовою пропозиції.",
+  "screen.ai.originalLanguage": "Оригінальний текст — {language}; переклад недоступний.",
+  "screen.ai.baseLanguage": "Основна мова оригіналу",
+  "screen.ai.labelField": "Напис — {language}",
+  "screen.ai.speechField": "Озвучення — {language}",
+  "screen.ai.contentLabel": "{language}: {text}",
+  "screen.ai.details": "Початкове джерело: {source}\nПочатковий контекст: {context}\nОцінка впевненості: {p4}\nБатьківська піктограма: {p5}\nДублікат: {p6} {p7}\nСтан: {p8}"
 }
