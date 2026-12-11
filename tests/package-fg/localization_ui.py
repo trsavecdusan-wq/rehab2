@@ -24,6 +24,26 @@ def localization_ui(active):
  t=save('fg-native-hub-uk');hubtext=ET.tostring(t,encoding='unicode')
  assert uk['screen.settings.patientDetail'] in hubtext and 'Ime, jezik in podatki skrbnika' not in hubtext
  assert node(t,uk['android.layout_activity_settings_txtsettingstitle_text']) is not None
+ # Actual translated controls must still save stable enums/numbers. Disposable emulator only.
+ tap(t,'com.rehab2:id/btnSettingsModeAdvanced');pin('1604')
+ tap(save('fg-uk-advanced'),'com.rehab2:id/btnSettingsHubPatient')
+ tap(seek('com.rehab2:id/editPatientGender'),'com.rehab2:id/editPatientGender')
+ tap(save('fg-uk-gender-picker'),uk['screen.settings.genderMale'])
+ tap(seek('com.rehab2:id/btnSavePatientProfile'),'com.rehab2:id/btnSavePatientProfile')
+ shell('input keyevent KEYCODE_BACK')
+ tap(save('fg-uk-gender-saved'),'com.rehab2:id/btnSettingsHubPatient')
+ gender=node(seek('com.rehab2:id/editPatientGender'),'com.rehab2:id/editPatientGender')
+ assert gender.get('text')==uk['screen.settings.genderMale'],'Translated gender changed on save'
+ shell('input keyevent KEYCODE_BACK')
+ tap(save('fg-uk-speech-entry'),'com.rehab2:id/btnSettingsHubSpeech')
+ tap(seek('com.rehab2:id/editSpeechApiKey'),'com.rehab2:id/editSpeechApiKey');enter('ci-only-not-a-real-key');hide_keyboard()
+ tap(seek('com.rehab2:id/editSpeechApiSpeed'),'com.rehab2:id/editSpeechApiSpeed')
+ slow=uk['screen.settings.speed.0'].replace('{value}','0,75')
+ tap(save('fg-uk-speed-picker'),slow)
+ tap(seek('com.rehab2:id/btnSaveSpeechApiSettings'),'com.rehab2:id/btnSaveSpeechApiSettings')
+ speech=json.loads(shell(f'cat {data}/files/NovaRehab2/aac/config/speech_api.json'))
+ assert speech['speed']==0.75,'Localized speed lost or stored as text'
+ shell('input keyevent KEYCODE_BACK');t=save('fg-uk-values-saved')
  tap(t,'com.rehab2:id/btnSettingsCatalog');pin('0416');t=save('fg-catalog-uk-again')
  # Native language names are intentional and are not mixed-language report labels.
  picker=next(n.get('text') for n in t.iter('node') if n.get('text','').startswith('🌐 ') and 'Українська' in n.get('text',''))
@@ -31,5 +51,17 @@ def localization_ui(active):
  tap(seek('⚙ VSE NASTAVITVE KATALOGA'),'⚙ VSE NASTAVITVE KATALOGA')
  assert node(save('fg-catalog-items'),'Poiščite nastavitev ali opis') is not None
  shell('input keyevent KEYCODE_BACK');restart()
+ # Reopen in SL after the UK save, proving the value survives language and process changes.
+ t=save('fg-sl-roundtrip');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(save('fg-sl-patient-entry'),'com.rehab2:id/btnSettingsHubPatient')
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ gender=node(seek('com.rehab2:id/editPatientGender'),'com.rehab2:id/editPatientGender')
+ assert gender.get('text')==sl['screen.settings.genderMale'],'Stored enum did not survive language switch'
+ shell('input keyevent KEYCODE_BACK');tap(save('fg-sl-speech-entry'),'com.rehab2:id/btnSettingsHubSpeech')
+ speed=node(seek('com.rehab2:id/editSpeechApiSpeed'),'com.rehab2:id/editSpeechApiSpeed')
+ assert speed.get('text')==sl['screen.settings.speed.0'].replace('{value}','0,75')
+ restart()
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
- checks.append('Protected catalog accessible, SL/UK context-help UI switch, return to communicator; patient UUID unchanged')
+ checks.append('Protected catalog and native hub SL/UK; translated gender/speed save stable MALE/0.75 across language and process restart; patient UUID unchanged. Synthetic emulator only, network blocked')

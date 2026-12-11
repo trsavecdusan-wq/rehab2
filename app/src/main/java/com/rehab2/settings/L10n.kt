@@ -42,6 +42,19 @@ object L10n {
     fun locale(language:String)=Locale.forLanguageTag(language)
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
     fun number(value:Number,language:String)=java.text.NumberFormat.getInstance(locale(language)).format(value)
+    fun measure(value:Number,unit:String,language:String):String {
+        requireLanguage(language)
+        val formatted=java.text.NumberFormat.getInstance(locale(language)).apply{maximumFractionDigits=1}.format(value)
+        return text("unit.format",language,"value" to formatted,"unit" to text("unit.$unit",language))
+    }
+    /** UI input only. Serialized settings/CSV continue using canonical machine values. */
+    fun parseNumber(value:String,language:String):Double? {
+        requireLanguage(language);val raw=value.trim()
+        raw.toDoubleOrNull()?.takeIf{it.isFinite()}?.let{return it}
+        val position=java.text.ParsePosition(0)
+        val number=java.text.NumberFormat.getInstance(locale(language)).apply{isGroupingUsed=false}.parse(raw,position)
+        return number?.toDouble()?.takeIf{position.index==raw.length&&it.isFinite()}
+    }
     fun recipientKey(address:String)=java.security.MessageDigest.getInstance("SHA-256").digest(address.trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
     fun recipient(c:Context,address:String):String?{init(c);return c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).getString(recipientKey(address),null)?.takeIf{it in packs}}
     fun setRecipient(c:Context,address:String,language:String){init(c);requireLanguage(language);require(android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches());check(c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).edit().putString(recipientKey(address),language).commit())}

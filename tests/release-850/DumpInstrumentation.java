@@ -184,6 +184,30 @@ public class DumpInstrumentation extends Instrumentation {
         Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
+        invoke(l10n,"init",getContext());
+        for(String language:new String[]{"sl","uk"}) {
+            check(Math.abs((Double)invoke(l10n,"parseNumber","0,88",language)-0.88)<0.00001,"Localized speech speed misread");
+            check(Math.abs((Double)invoke(l10n,"parseNumber","1.10",language)-1.10)<0.00001,"Canonical speed rejected");
+            check(invoke(l10n,"parseNumber","0,88 invalid",language)==null,"Partial numeric input accepted");
+            check(invoke(l10n,"parseNumber","NaN",language)==null,"Non-finite input accepted");
+            check(invoke(l10n,"number",0.88,language).equals("0,88"),"Decimal separator not localized");
+        }
+        check(invoke(l10n,"measure",500,"ms","uk").equals("500 мс"),"Unit not localized");
+        invoke(l10n,"selectProfessional",getContext(),"local");
+        invoke(l10n,"setProfessional",getContext(),"sl");
+        invoke(l10n,"createProfessional",getContext(),"SYNTHETIC THERAPIST","therapist","uk");
+        java.util.List<org.json.JSONObject> professionals=(java.util.List<org.json.JSONObject>)invoke(l10n,"professionals",getContext());
+        String therapist=professionals.get(professionals.size()-1).getString("id");
+        invoke(l10n,"setUi",getContext(),"sl");
+        check(invoke(l10n,"professional",getContext()).equals("uk"),"UI language overwrote therapist preference");
+        invoke(l10n,"setRecipient",getContext(),"synthetic-a@example.invalid","sl");
+        invoke(l10n,"setRecipient",getContext(),"synthetic-b@example.invalid","uk");
+        invoke(l10n,"selectProfessional",getContext(),"local");invoke(l10n,"setUi",getContext(),"uk");
+        check(invoke(l10n,"professional",getContext()).equals("sl"),"Caregiver language lost");
+        invoke(l10n,"selectProfessional",getContext(),therapist);
+        check(invoke(l10n,"professional",getContext()).equals("uk"),"Therapist preference lost on user switch");
+        check(invoke(l10n,"recipient",getContext(),"SYNTHETIC-A@example.invalid").equals("sl"),"First recipient language changed");
+        check(invoke(l10n,"recipient",getContext(),"synthetic-b@example.invalid").equals("uk"),"Second recipient language changed");
         org.json.JSONObject first=new org.json.JSONObject().put("id","first").put("language","sl"),second=new org.json.JSONObject().put("id","second").put("language","uk");
         org.json.JSONObject mail=new org.json.JSONObject().put("deliveries",new org.json.JSONArray().put(first).put(second));
         invoke(delivery,"failed",mail,first,1000L,true);check(invoke(delivery,"next",mail,1000L)==second,"One recipient failure blocks another");

@@ -107,7 +107,10 @@ private data class PeoplePhotoAudit(
 )
 
 class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
-    private fun t(key: String) = com.rehab2.settings.L10n.uiText(this, key)
+    private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
+    private fun measure(value: Number, unit: String) = com.rehab2.settings.L10n.measure(value, unit, com.rehab2.settings.L10n.ui(this))
+    private var selectedPatientGender = PatientProfileSettings.GENDER_FEMALE
+    private fun patientGenderLabel(gender: String) = t(if(gender == PatientProfileSettings.GENDER_MALE) "screen.settings.genderMale" else "screen.settings.genderFemale")
     private enum class SettingsSection {
         PATIENT,
         COMMUNICATOR,
@@ -1357,7 +1360,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showModulePlaceholder(moduleName: String) {
-        Toast.makeText(this, "$moduleName bo dodan v naslednji fazi.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, t("screen.settings.runtime.08ce3eb845c8", "p0" to (moduleName).toString()), Toast.LENGTH_SHORT).show()
     }
 
     override fun onResume() {
@@ -1436,9 +1439,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             DEFAULT_KEEP_SCREEN_ON_WHILE_CHARGING
         )
 
-        txtAllowedUnplugValue.text = "$allowedUnplugMinutes MIN"
-        txtWarningGraceValue.text = "$warningGraceMinutes MIN"
-        txtCriticalBatteryValue.text = "$criticalBatteryPercent %"
+        txtAllowedUnplugValue.text = measure(allowedUnplugMinutes, "min")
+        txtWarningGraceValue.text = measure(warningGraceMinutes, "min")
+        txtCriticalBatteryValue.text = measure(criticalBatteryPercent, "percent")
         txtPowerStatusValue.text = buildPowerStatus(powerMode)
         btnKeepScreenOnWhileCharging.text = if (keepScreenOnWhileCharging) {
             getString(R.string.keep_screen_on_charging_enabled)
@@ -1465,7 +1468,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val ignoredReason = prefs.getString(PREF_GPS_LAST_IGNORED_REASON, "NONE").orEmpty().ifBlank { "NONE" }
         txtGpsSignalValue.text = signal
         txtGpsAccuracyValue.text = if (accuracyMeters >= 0f) {
-            String.format(Locale.ROOT, "%.1f M", accuracyMeters)
+            measure(accuracyMeters, "m")
         } else {
             getString(R.string.gps_no_accuracy)
         }
@@ -1475,16 +1478,16 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun refreshSpeechApiSection() {
         val config = AacSpeechApiConfig.read(this)
         txtSpeechApiStatus.text = if (config.apiKey.isBlank()) {
-            "Ključ za govor: ni nastavljen"
+            t("screen.settings.runtime.63642ec33737")
         } else {
-            "Ključ za govor: nastavljen (${maskApiKey(config.apiKey)})"
+            t("screen.settings.runtime.1b5a9e262c66", "p0" to (maskApiKey(config.apiKey)).toString())
         }
 
         editSpeechApiKey.setText("")
         editSpeechApiKey.hint = if (config.apiKey.isBlank()) {
-            "Prilepi ključ za govor"
+            t("screen.settings.runtime.228f40db4d45")
         } else {
-            "Nov ključ ali pusti prazno"
+            t("screen.settings.runtime.625c1ddac339")
         }
         editSpeechApiBaseUrl.setText(config.baseUrl.ifBlank { AacSpeechApiConfig.DEFAULT_BASE_URL })
         editSpeechApiModel.setText(config.model.ifBlank { AacSpeechApiConfig.DEFAULT_MODEL })
@@ -1506,18 +1509,18 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         switchReturnToRootAfterSentence.isChecked = settings.returnToRootAfterSentenceEnabled
         switchClearSentenceAfterSentence.isChecked = settings.clearSentenceAfterSentenceEnabled
         switchPartialSentenceAutoReturn.isChecked = settings.partialSentenceAutoReturnEnabled
-        editFixedTopRowDelay.setText("${settings.fixedTopRowSpeakDelayMs} ms")
-        editSingleIconDelay.setText("${settings.mainIconSpeakDelayMs} ms")
-        editSubIconDelay.setText("${settings.subIconSpeakDelayMs} ms")
+        editFixedTopRowDelay.setText(measure(settings.fixedTopRowSpeakDelayMs, "ms"))
+        editSingleIconDelay.setText(measure(settings.mainIconSpeakDelayMs, "ms"))
+        editSubIconDelay.setText(measure(settings.subIconSpeakDelayMs, "ms"))
         editAutoSentenceDelay.setText(
             if (settings.autoSpeakSentenceEnabled) {
-                "${settings.autoSpeakSentenceDelayMs} ms"
+                measure(settings.autoSpeakSentenceDelayMs, "ms")
             } else {
-                "OFF"
+                t("ui.off")
             }
         )
-        editVoiceAssistantQuestionDelay.setText("${voiceAssistantQuestionDelayMs()} ms")
-        editPartialSentenceAutoReturnDelay.setText("${settings.partialSentenceAutoReturnMs / 1000L}s")
+        editVoiceAssistantQuestionDelay.setText(measure(voiceAssistantQuestionDelayMs(), "ms"))
+        editPartialSentenceAutoReturnDelay.setText(measure(settings.partialSentenceAutoReturnMs / 1000L, "s"))
         editFixedTopRowDelay.isEnabled = settings.speakSingleIconEnabled
         editSingleIconDelay.isEnabled = settings.speakSingleIconEnabled
         editSubIconDelay.isEnabled = settings.speakSingleIconEnabled
@@ -1535,12 +1538,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         switchPersistentTopRowEnabled.isChecked = enabled
         switchPersistentTopRowEnabled.isEnabled = false
         txtPersistentTopRowStatus.text = buildString {
-            append("Stalna zgornja vrstica: ")
-            append(if (enabled) "VKLOP" else "IZKLOP")
-            append("\nIkone: ")
+            append(t("screen.settings.runtime.99387e95947f"))
+            append(if (enabled) t("screen.settings.runtime.e02782c74b21") else t("screen.settings.runtime.63c730d12002"))
+            append(t("screen.settings.runtime.267072f89189"))
             append(itemIds.joinToString(", ") { persistentTopRowLabel(it) })
         }
-        editPersistentTopRowCount.setText("$count ikon")
+        editPersistentTopRowCount.setText(t("screen.settings.runtime.6cc5e7420f1e", "p0" to (count).toString()))
         editPersistentTopRowCount.isEnabled = false
         bindPersistentTopRowSwitchListener()
     }
@@ -1575,9 +1578,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val activeProfile = AacProfileStore.getActiveAacProfile(this)
         val contextMode = AacProfileStore.getActiveAacContext(this)
         val realWorldHelpersEnabled = AacCommunicationContextPrefs.areRealWorldHelpersEnabled(this)
-        txtActiveAacProfileStatus.text = "Aktivni AAC profil: ${activeProfile.displayName}"
+        txtActiveAacProfileStatus.text = t("screen.settings.runtime.434eef55746f", "p0" to (activeProfile.displayName).toString())
         editActiveAacProfile.setText(activeProfile.displayName)
-        txtAacCommunicationContextStatus.text = "Način komunikacije: ${aacCommunicationContextLabel(contextMode)}"
+        txtAacCommunicationContextStatus.text = t("screen.settings.runtime.cd0bd5ef3580", "p0" to (aacCommunicationContextLabel(contextMode)).toString())
         editAacCommunicationContext.setText(aacCommunicationContextLabel(contextMode))
         switchRealWorldHelpersEnabled.setOnCheckedChangeListener(null)
         switchRealWorldHelpersEnabled.isChecked = realWorldHelpersEnabled
@@ -1587,7 +1590,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun refreshAacGridSizeSection() {
         val gridSize = getAacGridSize()
-        txtAacGridSizeStatus.text = "Velikost mreže komunikatorja: $gridSize x $gridSize"
+        txtAacGridSizeStatus.text = t("screen.settings.runtime.cba5af62f6b0", "p0" to (gridSize).toString(), "p1" to (gridSize).toString())
         editAacGridSize.setText("$gridSize x $gridSize")
     }
 
@@ -1597,10 +1600,10 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun confirmRepairMissingCoreAacIcons() {
         AlertDialog.Builder(this)
-            .setTitle("DODAJ OSNOVNE IKONE")
-            .setMessage("Aplikacija bo dodala samo manjkajoče osnovne ikone. Obstoječih ikon ne bo izbrisala ali prepisala.")
-            .setPositiveButton("DODAJ") { _, _ -> repairMissingCoreAacIcons() }
-            .setNegativeButton("PREKLIČI", null)
+            .setTitle(t("screen.settings.runtime.1718b812136d"))
+            .setMessage(t("screen.settings.runtime.f49d79b0e9a3"))
+            .setPositiveButton(t("screen.learningsettings.a0368ea902cc")) { _, _ -> repairMissingCoreAacIcons() }
+            .setNegativeButton(t("ui.cancel"), null)
             .show()
     }
 
@@ -1609,32 +1612,32 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val currentItems = AacEditorStorage.loadItems(this)
             val missingCoreItems = missingCoreAacRepairItems(currentItems)
             if (missingCoreItems.isEmpty()) {
-                Toast.makeText(this, "Osnovne ikone so že pripravljene.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.runtime.cff55a881b2a"), Toast.LENGTH_SHORT).show()
                 refreshAacPatientAuditPanel()
                 return
             }
 
             val addedCount = AacEditorStorage.addMissingCoreStarterItems(this, missingCoreItems)
             if (addedCount > 0) {
-                Toast.makeText(this, "Manjkajoče osnovne ikone so dodane.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.runtime.c0f27484b766"), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Osnovnih ikon ni bilo mogoče dodati.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.runtime.27e53e094936"), Toast.LENGTH_SHORT).show()
             }
             refreshAacPatientAuditPanel()
         } catch (_: Exception) {
-            Toast.makeText(this, "Osnovnih ikon ni bilo mogoče dodati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.27e53e094936"), Toast.LENGTH_SHORT).show()
             refreshAacPatientAuditPanel()
         }
     }
 
     private fun showCoreIconFilenamesDialog() {
         val message = CORE_AAC_AUDIT_ITEMS.joinToString("\n") { core ->
-            "${core.label}: NovaRehab/icons/system/core/${core.filename}"
+            "${auditContentLabel(core.starterIds.first(), core.label)}: NovaRehab/icons/system/core/${core.filename}"
         }
         AlertDialog.Builder(this)
-            .setTitle("IMENA DATOTEK")
+            .setTitle(t("screen.settings.runtime.2d6041715b2a"))
             .setMessage(message)
-            .setPositiveButton("V REDU", null)
+            .setPositiveButton(t("call.ok"), null)
             .show()
     }
 
@@ -1670,175 +1673,175 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             ).all { it in itemIds }
             val missingAboutMeLabels = ABOUT_ME_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingEmergencyLabels = EMERGENCY_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingTimeLabels = TIME_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingPlaceLabels = PLACE_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingActivityLabels = ACTIVITY_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingAnimalsLabels = ANIMALS_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingCareLabels = CARE_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingClothingLabels = CLOTHING_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val missingOutdoorSmokingLabels = OUTDOOR_SMOKING_PACK_AUDIT_ITEMS
                 .filter { (itemId, _) -> itemId !in itemIds }
-                .map { (_, label) -> label }
+                .map { (id, label) -> auditContentLabel(id, label) }
             val coreWithoutSpeech = emptySpeechItems.filter { item ->
                 CORE_AAC_AUDIT_ITEMS.any { core ->
                     matchesCoreAacItem(item, core)
                 }
             }
             val warnings = mutableListOf<String>()
-            if (fixedCount != gridSize) warnings += "fiksna zgornja vrstica ima premalo ikon"
-            if (firstPageCount < minimumFirstPageCount) warnings += "prva stran ima premalo ikon"
-            if (blankItems > 0) warnings += "nekaj ikon je praznih"
-            if (imageQuality.smallImages > 0) warnings += "nekaj slik ikon je premajhnih"
-            if (coreIconVisualAudit.missingFilenames.isNotEmpty()) warnings += "manjkajo kakovostne osnovne slike ikon"
-            if (coreIconVisualAudit.smallCount > 0) warnings += "nekaj osnovnih slik ikon je premajhnih"
-            if (peoplePhotoAudit.missingFilenames.isNotEmpty()) warnings += "manjkajo fotografije oseb"
-            if (missingCore.isNotEmpty()) warnings += "manjkajo osnovne ikone"
-            if (missingTimeLabels.isNotEmpty()) warnings += "manjkajo časovne ikone"
-            if (missingPlaceLabels.isNotEmpty()) warnings += "manjkajo ikone za kraje"
-            if (missingActivityLabels.isNotEmpty()) warnings += "manjkajo ikone za dejavnosti"
-            if (missingAnimalsLabels.isNotEmpty()) warnings += "manjkajo ikone za živali"
-            if (missingCareLabels.isNotEmpty()) warnings += "manjkajo ikone za nego"
-            if (missingClothingLabels.isNotEmpty()) warnings += "manjkajo ikone za oblačila"
-            if (missingOutdoorSmokingLabels.isNotEmpty()) warnings += "manjkajo ikone za zunaj/cigareto"
-            if (!painSideOk) warnings += "manjkajo ikone za stran bolečine"
-            if (!painTimeOk) warnings += "manjkajo ikone za čas bolečine"
-            if (missingAboutMeLabels.isNotEmpty()) warnings += "manjkajo ikone O MENI"
-            if (missingEmergencyLabels.isNotEmpty()) warnings += "manjkajo nujne ikone"
-            if (coreWithoutSpeech.isNotEmpty()) warnings += "osnovne ikone nimajo govora"
-            val overall = if (warnings.isEmpty()) "PRIPRAVLJENO ZA TEST" else "POTREBNA DOPOLNITEV"
+            if (fixedCount != gridSize) warnings += t("screen.settings.runtime.19edf33b3cb0")
+            if (firstPageCount < minimumFirstPageCount) warnings += t("screen.settings.runtime.98a8b9d50855")
+            if (blankItems > 0) warnings += t("screen.settings.runtime.bdf1789cf8cf")
+            if (imageQuality.smallImages > 0) warnings += t("screen.settings.runtime.c19277277fd3")
+            if (coreIconVisualAudit.missingFilenames.isNotEmpty()) warnings += t("screen.settings.runtime.b2afd8670ceb")
+            if (coreIconVisualAudit.smallCount > 0) warnings += t("screen.settings.runtime.9469477df968")
+            if (peoplePhotoAudit.missingFilenames.isNotEmpty()) warnings += t("screen.settings.runtime.4150d6a3ab2d")
+            if (missingCore.isNotEmpty()) warnings += t("screen.settings.runtime.b206ee197e21")
+            if (missingTimeLabels.isNotEmpty()) warnings += t("screen.settings.runtime.cc70f350f208")
+            if (missingPlaceLabels.isNotEmpty()) warnings += t("screen.settings.runtime.96447e63b146")
+            if (missingActivityLabels.isNotEmpty()) warnings += t("screen.settings.runtime.18ab73d85bf1")
+            if (missingAnimalsLabels.isNotEmpty()) warnings += t("screen.settings.runtime.234c90403d29")
+            if (missingCareLabels.isNotEmpty()) warnings += t("screen.settings.runtime.c034a2b3069f")
+            if (missingClothingLabels.isNotEmpty()) warnings += t("screen.settings.runtime.361559d41f07")
+            if (missingOutdoorSmokingLabels.isNotEmpty()) warnings += t("screen.settings.runtime.b9c16810a8ef")
+            if (!painSideOk) warnings += t("screen.settings.runtime.9412282a73be")
+            if (!painTimeOk) warnings += t("screen.settings.runtime.b1aaa073c18e")
+            if (missingAboutMeLabels.isNotEmpty()) warnings += t("screen.settings.runtime.7595f958d6c2")
+            if (missingEmergencyLabels.isNotEmpty()) warnings += t("screen.settings.runtime.93a106b68eb4")
+            if (coreWithoutSpeech.isNotEmpty()) warnings += t("screen.settings.runtime.624cc765461c")
+            val overall = if (warnings.isEmpty()) t("screen.settings.runtime.e6436a0f4790") else t("screen.settings.runtime.97aa11c8146c")
             val activeProfile = AacProfileStore.getActiveAacProfile(this).displayName.ifBlank { "DOM" }
 
             listOf(
-                "PREGLED KOMUNIKATORJA",
+                t("screen.settings.runtime.dcc5dbda6062"),
                 "",
-                "Aktivni profil: $activeProfile",
-                "Velikost mreže: ${gridSize}x$gridSize",
-                statusLine("Fiksna zgornja vrstica", "$fixedCount ikon", fixedCount == gridSize),
-                "Trenutna fiksna zgornja vrstica: ${getPersistentTopRowItemIds().joinToString(" | ") { persistentTopRowLabel(it) }}",
-                statusLine("Prva stran", "$firstPageCount ikon", firstPageCount >= minimumFirstPageCount),
-                "Prva stran, položaji 6-25:",
+                t("screen.settings.runtime.cb33bf6a6ea7", "p0" to (activeProfile).toString()),
+                t("screen.settings.runtime.23b1750db294", "p0" to (gridSize).toString(), "p1" to (gridSize).toString()),
+                statusLine(t("screen.settings.runtime.2b5c658a4ea1"), t("screen.settings.runtime.6cc5e7420f1e", "p0" to (fixedCount).toString()), fixedCount == gridSize),
+                t("screen.settings.runtime.143302761794", "p0" to (getPersistentTopRowItemIds().joinToString(" | ") { persistentTopRowLabel(it) }).toString()),
+                statusLine(t("screen.settings.runtime.b05035089057"), t("screen.settings.runtime.6cc5e7420f1e", "p0" to (firstPageCount).toString()), firstPageCount >= minimumFirstPageCount),
+                t("screen.settings.runtime.e82f10eb850b"),
                 AAC_FIRST_PAGE_VISIBLE_SNAPSHOT.joinToString("\n") { (position, item) ->
-                    "$position. ${item.first} [${item.second}]"
+                    "$position. ${auditContentLabel(item.second, item.first)} [${item.second}]"
                 },
-                "Testne poti za tablico:",
-                AAC_FIRST_PAGE_TEST_PATHS.joinToString("\n") { path -> "NI PREVERJENO - $path" },
-                statusLine("Prazne ikone", "$blankItems", blankItems == 0),
+                t("screen.settings.runtime.84d6cbd0b461"),
+                AAC_FIRST_PAGE_TEST_PATHS.indices.map { t("screen.settings.auditPath.$it") }.joinToString("\n") { path -> t("screen.settings.runtime.d401c1c8263e", "p0" to (path).toString()) },
+                statusLine(t("screen.settings.runtime.dbdc5fe3703e"), "$blankItems", blankItems == 0),
                 statusLine(
-                    "Ikone - kakovost slik",
-                    "${imageQuality.checkedImages} preverjenih, ${imageQuality.smallImages} manjših od 256x256, ${imageQuality.largeImages} vsaj 512x512",
+                    t("screen.settings.runtime.a0878fb36805"),
+                    t("screen.settings.runtime.807e5a8df591", "p0" to (imageQuality.checkedImages).toString(), "p1" to (imageQuality.smallImages).toString(), "p2" to (imageQuality.largeImages).toString()),
                     imageQuality.smallImages == 0
                 ),
-                "Priporočeno: PNG 512x512 px, prozorno ozadje, brez teksta na ikoni.",
+                t("screen.settings.runtime.26ea61089630"),
                 statusLine(
-                    "Osnovne slike ikon",
-                    "${coreIconVisualAudit.existingCount}/20 najdenih, ${coreIconVisualAudit.smallCount} premajhnih",
+                    t("screen.settings.runtime.46f5362e8be6"),
+                    t("screen.settings.runtime.16ebd72695f4", "p0" to (coreIconVisualAudit.existingCount).toString(), "p1" to (coreIconVisualAudit.smallCount).toString()),
                     coreIconVisualAudit.missingFilenames.isEmpty() && coreIconVisualAudit.smallCount == 0
                 ),
                 if (coreIconVisualAudit.missingFilenames.isEmpty()) {
-                    "Manjkajoče osnovne slike: nič."
+                    t("screen.settings.runtime.6f2457c6740a")
                 } else {
-                    "Manjkajoče osnovne slike: ${coreIconVisualAudit.missingFilenames.joinToString(", ")}"
+                    t("screen.settings.runtime.0afc3ed5dc05", "p0" to (coreIconVisualAudit.missingFilenames.joinToString(", ")).toString())
                 },
-                "Ikone kopirajte v NovaRehab/icons/system/core/ kot PNG 512x512.",
+                t("screen.settings.runtime.7039d89055fd"),
                 "",
-                "PEOPLE PHOTO STATUS",
+                t("screen.settings.runtime.14823c49fda9"),
                 statusLine(
-                    "Fotografije oseb",
-                    "${peoplePhotoAudit.existingCount}/${PEOPLE_PHOTO_AUDIT_ITEMS.size} najdenih",
+                    t("screen.settings.runtime.36f13388c3f5"),
+                    t("screen.settings.runtime.fbe6258a9a24", "p0" to (peoplePhotoAudit.existingCount).toString(), "p1" to (PEOPLE_PHOTO_AUDIT_ITEMS.size).toString()),
                     peoplePhotoAudit.missingFilenames.isEmpty()
                 ),
                 if (peoplePhotoAudit.missingFilenames.isEmpty()) {
-                    "Manjkajoče fotografije oseb: nič."
+                    t("screen.settings.runtime.85f5d51473c1")
                 } else {
-                    "Manjkajoče fotografije oseb: ${peoplePhotoAudit.missingFilenames.joinToString(", ")}"
+                    t("screen.settings.runtime.38d9088cb69e", "p0" to (peoplePhotoAudit.missingFilenames.joinToString(", ")).toString())
                 },
-                "Pričakovana mapa: NovaRehab/icons/patient/",
+                t("screen.settings.runtime.7b6cc441d787"),
                 peoplePhotoAudit.lines.joinToString("\n"),
                 "",
-                "Manjkajoči družinski člani za kasnejši vnos: svak, nečak 1, nečak 2.",
-                "Dodajte jih šele, ko imate ime in fotografijo.",
+                t("screen.settings.runtime.d0bb1265d573"),
+                t("screen.settings.runtime.c1ff6246ffd8"),
                 statusLine(
-                    "ČAS",
-                    if (missingTimeLabels.isEmpty()) "DA" else "manjka: ${missingTimeLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.bd3ed63bad0d"),
+                    if (missingTimeLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingTimeLabels.joinToString(", ")).toString()),
                     missingTimeLabels.isEmpty()
                 ),
                 statusLine(
-                    "KRAJ",
-                    if (missingPlaceLabels.isEmpty()) "DA" else "manjka: ${missingPlaceLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.bb01faba561a"),
+                    if (missingPlaceLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingPlaceLabels.joinToString(", ")).toString()),
                     missingPlaceLabels.isEmpty()
                 ),
                 statusLine(
-                    "DEJAVNOSTI",
-                    if (missingActivityLabels.isEmpty()) "DA" else "manjka: ${missingActivityLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.0fd07a69a826"),
+                    if (missingActivityLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingActivityLabels.joinToString(", ")).toString()),
                     missingActivityLabels.isEmpty()
                 ),
                 statusLine(
-                    "ŽIVALI",
-                    if (missingAnimalsLabels.isEmpty()) "DA" else "manjka: ${missingAnimalsLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.af565bde9bd7"),
+                    if (missingAnimalsLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingAnimalsLabels.joinToString(", ")).toString()),
                     missingAnimalsLabels.isEmpty()
                 ),
                 statusLine(
-                    "NEGA",
-                    if (missingCareLabels.isEmpty()) "DA" else "manjka: ${missingCareLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.4ea7c73ae0b0"),
+                    if (missingCareLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingCareLabels.joinToString(", ")).toString()),
                     missingCareLabels.isEmpty()
                 ),
                 statusLine(
-                    "OBLAČILA",
-                    if (missingClothingLabels.isEmpty()) "DA" else "manjka: ${missingClothingLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.758643671a66"),
+                    if (missingClothingLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingClothingLabels.joinToString(", ")).toString()),
                     missingClothingLabels.isEmpty()
                 ),
                 statusLine(
-                    "ZUNAJ / CIGARETA",
-                    if (missingOutdoorSmokingLabels.isEmpty()) "DA" else "manjka: ${missingOutdoorSmokingLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.3d8c151d5e8b"),
+                    if (missingOutdoorSmokingLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingOutdoorSmokingLabels.joinToString(", ")).toString()),
                     missingOutdoorSmokingLabels.isEmpty()
                 ),
-                "BOLEČINA: stran telesa ${if (painSideOk) "DA" else "NE"}",
-                "BOLEČINA: čas ${if (painTimeOk) "DA" else "NE"}",
+                t("screen.settings.runtime.8dbdfa4dcc7c", "p0" to (if (painSideOk) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()),
+                t("screen.settings.runtime.49b6b40e9cbb", "p0" to (if (painTimeOk) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()),
                 statusLine(
-                    "O MENI",
-                    if (missingAboutMeLabels.isEmpty()) "DA" else "manjka: ${missingAboutMeLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.8c5b11938177"),
+                    if (missingAboutMeLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingAboutMeLabels.joinToString(", ")).toString()),
                     missingAboutMeLabels.isEmpty()
                 ),
                 statusLine(
-                    "NUJNO",
-                    if (missingEmergencyLabels.isEmpty()) "DA" else "manjka: ${missingEmergencyLabels.joinToString(", ")}",
+                    t("screen.settings.runtime.4a682b804d12"),
+                    if (missingEmergencyLabels.isEmpty()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingEmergencyLabels.joinToString(", ")).toString()),
                     missingEmergencyLabels.isEmpty()
                 ),
                 statusLine(
-                    "Osnovne ikone",
-                    if (missingCore.isEmpty()) "vse najdene" else "manjka: ${missingCore.joinToString(", ")}",
+                    t("screen.settings.runtime.b1a7511f4f57"),
+                    if (missingCore.isEmpty()) t("screen.settings.runtime.8624c13a052c") else t("screen.settings.runtime.9141f0c0aacd", "p0" to (missingCore.joinToString(", ")).toString()),
                     missingCore.isEmpty()
                 ),
-                statusLine("Govor", "${emptySpeechItems.size} ikon brez vpisanega govora", coreWithoutSpeech.isEmpty()),
-                "Popravki z NAZAJ: $backCorrections",
-                "Samodejni povratki po delnem stavku: $partialAutoReturns",
-                "Fotografija: ${if (patientProfilePhotoExists()) "DA" else "NE"}",
+                statusLine(t("screen.settings.runtime.7abb6e7fc141"), t("screen.settings.runtime.043806120882", "p0" to (emptySpeechItems.size).toString()), coreWithoutSpeech.isEmpty()),
+                t("screen.settings.runtime.4f3485b54bd8", "p0" to (backCorrections).toString()),
+                t("screen.settings.runtime.5d8b2693bd94", "p0" to (partialAutoReturns).toString()),
+                t("screen.settings.runtime.c5508117a4e3", "p0" to (if (patientProfilePhotoExists()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()),
                 "",
-                "Skupno stanje: $overall"
+                t("screen.settings.runtime.24543f4f7299", "p0" to (overall).toString())
             ).joinToString("\n")
         } catch (_: Exception) {
-            "PREGLED KOMUNIKATORJA\n\nPOZOR: Pregleda trenutno ni mogoče pripraviti.\nSkupno stanje: POTREBNA DOPOLNITEV"
+            t("screen.settings.runtime.1b1949102330")
         }
     }
 
     private fun statusLine(label: String, value: String, ok: Boolean): String {
-        return "${if (ok) "OK" else "POZOR"} - $label: $value"
+        return "${if (ok) "OK" else t("screen.settings.runtime.c3798b1112fb")} - $label: $value"
     }
 
     private fun explicitSlSpeechText(item: AacItem): String {
@@ -1918,7 +1921,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             } else {
                 missingFilenames += person.filename
             }
-            "${person.label}: ${if (exists) "DA" else "NE"} (${person.filename})"
+            "${person.label}: ${if (exists) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")} (${person.filename})"
         }
         return PeoplePhotoAudit(
             existingCount = existingCount,
@@ -1934,7 +1937,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     matchesCoreAacItem(item, core)
                 }
             }
-            .map { it.label }
+            .map { auditContentLabel(it.starterIds.first(), it.label) }
     }
 
     private fun missingCoreAacRepairItems(items: List<AacItem>): List<AacEditorStorage.CoreRepairItem> {
@@ -1986,7 +1989,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     if (index > 0) appendLine()
                     appendLine(machine.labelSl)
                     AacVendingScenario.productsForMachine(machine.id).forEach { product ->
-                        val code = machine.codes[product.itemId].orEmpty().ifBlank { "brez kode" }
+                        val code = machine.codes[product.itemId].orEmpty().ifBlank { t("screen.settings.runtime.ac3321f6e93d") }
                         appendLine("${product.label}: $code")
                     }
                 }
@@ -1996,20 +1999,20 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun refreshAudioDuckingSection() {
         val settings = AudioDuckingSettings.load(this)
-        val settingsPath = AudioDuckingSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { "ni poti" }
+        val settingsPath = AudioDuckingSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { t("screen.settings.runtime.f370f6dfe3d1") }
         switchAudioDuckingEnabled.setOnCheckedChangeListener(null)
         switchAudioDuckingEnabled.isChecked = settings.enabled
         txtAudioDuckingStatus.text = if (settings.enabled && settings.duckingPercent > 0) {
-            "Radio med govorom: utišan (${settings.duckingPercent} %)"
+            t("screen.settings.runtime.92be25e4edaf", "p0" to (settings.duckingPercent).toString())
         } else {
-            "Radio med govorom: ne utiša se"
+            t("screen.settings.runtime.350d68931cbf")
         }
         editAudioDuckingPercent.setText("${settings.duckingPercent} %\n$settingsPath")
         bindAudioDuckingSwitchListener()
     }
 
     private fun refreshAacSpeechLoudnessSection() {
-        txtAacSpeechLoudnessStatus.text = "Govor uporablja skupni drsnik glasnosti."
+        txtAacSpeechLoudnessStatus.text = t("screen.settings.runtime.3a7957b5fc0e")
         editAacSpeechLoudnessGain.visibility = View.GONE
     }
 
@@ -2018,7 +2021,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         txtPatientProfileStatus.text = buildPatientSummaryText(profile)
         editPatientFirstName.setText(profile.firstName)
         editPatientLastName.setText(profile.lastName)
-        editPatientGender.setText(PatientProfileSettings.genderDisplayLabel(profile.gender))
+        selectedPatientGender = profile.gender
+        editPatientGender.setText(patientGenderLabel(selectedPatientGender))
         editPatientAge.setText(profile.age)
         editPatientBirthDate.setText(profile.birthDate)
         editPatientHomeTown.setText(profile.homeTown)
@@ -2034,24 +2038,24 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .joinToString(" ")
-            .ifBlank { "Ni vpisano" }
-        val language = profile.mainLanguage.trim().ifBlank { "Ni nastavljen" }
-        val gender = PatientProfileSettings.genderDisplayLabel(profile.gender)
+            .ifBlank { t("screen.settings.runtime.c587f24f872c") }
+        val language = profile.mainLanguage.trim().ifBlank { t("screen.settings.runtime.afb15b144feb") }
+        val gender = patientGenderLabel(profile.gender)
         val gridSize = getAacGridSize()
-        val photoStatus = if (patientProfilePhotoExists()) "DA" else "NE"
+        val photoStatus = if (patientProfilePhotoExists()) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")
         val activeProfile = AacProfileStore.getActiveAacProfile(this).displayName.ifBlank { "DOM" }
         val lastUpdated = patientProfileLastUpdatedLabel()
 
         return listOf(
-            "PACIENTKA",
+            t("screen.settings.runtime.f39f22c89426"),
             patientName,
             "",
-            "Jezik: $language",
-            "Spol: $gender",
-            "Mreža: ${gridSize}x$gridSize",
-            "Fotografija: $photoStatus",
-            "AAC profil: $activeProfile",
-            "Zadnja sprememba: $lastUpdated"
+            t("screen.settings.runtime.973e43e2dfb4", "p0" to (language).toString()),
+            t("screen.settings.runtime.9038a5336c9d", "p0" to (gender).toString()),
+            t("screen.settings.runtime.3a2daab86cd6", "p0" to (gridSize).toString(), "p1" to (gridSize).toString()),
+            t("screen.settings.runtime.c5508117a4e3", "p0" to (photoStatus).toString()),
+            t("screen.settings.runtime.e365937cad70", "p0" to (activeProfile).toString()),
+            t("screen.settings.runtime.984fce3f142a", "p0" to (lastUpdated).toString())
         ).joinToString("\n")
     }
 
@@ -2063,8 +2067,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun patientProfileLastUpdatedLabel(): String {
         val profileFile = AacStoragePaths.getPatientProfileFile(this)
             ?.takeIf { it.exists() && it.isFile && it.lastModified() > 0L }
-            ?: return "Ni podatka"
-        return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale("sl", "SI"))
+            ?: return t("screen.settings.runtime.f70ae41c9ad6")
+        return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, com.rehab2.settings.L10n.locale(com.rehab2.settings.L10n.ui(this)))
             .format(Date(profileFile.lastModified()))
     }
 
@@ -2077,7 +2081,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val profile = PatientProfileSettings(
             firstName = editPatientFirstName.text?.toString().orEmpty(),
             lastName = editPatientLastName.text?.toString().orEmpty(),
-            gender = PatientProfileSettings.genderFromDisplayLabel(editPatientGender.text?.toString().orEmpty()),
+            gender = selectedPatientGender,
             age = editPatientAge.text?.toString().orEmpty(),
             birthDate = editPatientBirthDate.text?.toString().orEmpty(),
             homeTown = editPatientHomeTown.text?.toString().orEmpty(),
@@ -2092,9 +2096,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         Toast.makeText(
             this,
             when {
-                saved && synced -> "Podatki o pacientu so shranjeni."
-                saved -> "Podatki so shranjeni. AAC odgovori bodo osve\u017eeni ob naslednjem zagonu."
-                else -> "Podatkov o pacientu ni bilo mogo\u010de shraniti."
+                saved && synced -> t("screen.settings.runtime.b0d4f9402ae8")
+                saved -> t("screen.settings.runtime.568de18f3c49")
+                else -> t("screen.settings.runtime.d4b7ad6da58c")
             },
             Toast.LENGTH_SHORT
         ).show()
@@ -2130,7 +2134,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 )
             )
             if (!saved) {
-                Toast.makeText(this, "Nastavitve radia med govorom niso bile shranjene.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.runtime.73019056c7f4"), Toast.LENGTH_SHORT).show()
             }
             refreshAudioDuckingSection()
         }
@@ -2140,11 +2144,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val options = intArrayOf(0, 25, 50, 70, 75, 90)
         val current = AudioDuckingSettings.load(this).duckingPercent
         val labels = options.map { percent ->
-            if (percent == 0) "0 % - radio ostane enako glasen" else "$percent %"
+            if (percent == 0) t("screen.settings.runtime.e8d3e81b7a24") else "$percent %"
         }.toTypedArray()
         val selectedIndex = options.indexOf(current).takeIf { it >= 0 } ?: options.indexOf(AudioDuckingSettings.DEFAULT_DUCKING_PERCENT)
         AlertDialog.Builder(this)
-            .setTitle("Stopnja zni\u017eanja radia")
+            .setTitle(t("screen.settings.runtime.1580432c8360"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val currentSettings = AudioDuckingSettings.load(this)
                 val saved = AudioDuckingSettings.save(
@@ -2155,7 +2159,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     )
                 )
                 if (!saved) {
-                    Toast.makeText(this, "Nastavitve radia med govorom niso bile shranjene.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.settings.runtime.73019056c7f4"), Toast.LENGTH_SHORT).show()
                 }
                 dialog.dismiss()
                 refreshAudioDuckingSection()
@@ -2173,7 +2177,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .takeIf { it >= 0 }
             ?: gains.indexOfFirst { kotlin.math.abs(it - AacSpeechLoudnessSettings.DEFAULT_GAIN) < 0.001 }
         AlertDialog.Builder(this)
-            .setTitle("Jakost AAC govora")
+            .setTitle(t("screen.settings.runtime.4362a1f02c52"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val saved = AacSpeechLoudnessSettings.save(
                     this,
@@ -2183,7 +2187,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     )
                 )
                 if (!saved) {
-                    Toast.makeText(this, "Nastavitve glasnosti govora niso bile shranjene.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.settings.runtime.bffaf75850de"), Toast.LENGTH_SHORT).show()
                 }
                 dialog.dismiss()
                 refreshAacSpeechLoudnessSection()
@@ -2208,14 +2212,14 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     releaseSpeechLoudnessTestPlayer()
                 }
             })
-            speakText("To je test glasnosti govora.")
+            speakText(t("screen.settings.runtime.21e00f5c3824"), com.rehab2.settings.L10n.ui(this@SettingsActivity))
         }
     }
 
     private fun testFixedTopRowDelay() {
         releaseFixedTopRowDelayTestPlayer()
         val delayMs = AacSpeechTimingSettings.read(this).fixedTopRowSpeakDelayMs
-        Toast.makeText(this, "Test prve vrstice: ${delayMs} ms", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, t("screen.settings.runtime.284e65723b02", "p0" to (delayMs).toString()), Toast.LENGTH_SHORT).show()
         val runnable = Runnable {
             fixedTopRowDelayTestRunnable = null
             fixedTopRowDelayTestPlayer = AacAudioPlayer(this).apply {
@@ -2234,7 +2238,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         releaseFixedTopRowDelayTestPlayer()
                     }
                 })
-                speakText("To je test prve vrstice.")
+                speakText(t("screen.settings.runtime.12b763f76c5b"), com.rehab2.settings.L10n.ui(this@SettingsActivity))
             }
         }
         if (delayMs <= 0L) {
@@ -2262,9 +2266,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     releaseAudioDuckingTestPlayer()
                 }
             })
-            speakText("To je test govora med radiem.")
+            speakText(t("screen.settings.runtime.aa74eb32b401"), com.rehab2.settings.L10n.ui(this@SettingsActivity))
         }
-        Toast.makeText(this, "Test govora. \u010ce radio igra, se za\u010dasno zni\u017ea.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, t("screen.settings.runtime.4b2c65404a66"), Toast.LENGTH_SHORT).show()
     }
 
     private fun showAudioDiagnosticsDialog() {
@@ -2272,28 +2276,28 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val events = readAudioDiagnosticEvents()
         val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
         val report = buildString {
-            appendLine("APP")
+            appendLine(t("screen.settings.audio.application"))
             appendLine("versionName: ${packageInfo?.versionName ?: "unknown"}")
             @Suppress("DEPRECATION")
             appendLine("versionCode: ${packageInfo?.versionCode ?: -1}")
             appendLine()
-            appendLine("NAPRAVA")
-            appendLine("media volume: ${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)} / ${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}")
-            appendLine("active speech language: ${prefs.getString(PREF_ACTIVE_SPEECH_LANGUAGE, "sl").orEmpty().ifBlank { "sl" }}")
+            appendLine(t("screen.settings.runtime.f29562e64f49"))
+            appendLine("${t("screen.settings.audio.volume")}: ${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)} / ${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}")
+            appendLine("${t("screen.settings.audio.language")}: ${prefs.getString(PREF_ACTIVE_SPEECH_LANGUAGE, "sl").orEmpty().ifBlank { "sl" }}")
             appendLine()
-            appendLine("ZADNJI KLJUCNI DOGODKI")
-            appendLine("last AAC click: ${latestAudioEvent(events, "AAC click")}")
-            appendLine("last resolved speechText: ${latestAudioEvent(events, "AAC resolved")}")
-            appendLine("last speakText call: ${latestAudioEvent(events, "speakText called")}")
-            appendLine("last TTS status/error: ${latestAudioEvent(events, "TTS")}")
-            appendLine("last audio focus result: ${latestAudioEvent(events, "audio focus request")}")
-            appendLine("last radio click: ${latestAudioEvent(events, "RADIO tile click")}")
-            appendLine("last radio play request: ${latestAudioEvent(events, "RADIO play request")}")
-            appendLine("last radio player error: ${latestAudioEvent(events, "player error")}")
+            appendLine(t("screen.settings.runtime.0376b7fd5b7e"))
+            appendLine("${t("screen.settings.audio.aacClick")}: ${latestAudioEvent(events, "AAC click")}")
+            appendLine("${t("screen.settings.audio.aacResolved")}: ${latestAudioEvent(events, "AAC resolved")}")
+            appendLine("${t("screen.settings.audio.speechRequest")}: ${latestAudioEvent(events, "speakText called")}")
+            appendLine("${t("screen.settings.audio.tts")}: ${latestAudioEvent(events, "TTS")}")
+            appendLine("${t("screen.settings.audio.focus")}: ${latestAudioEvent(events, "audio focus request")}")
+            appendLine("${t("screen.settings.audio.radioClick")}: ${latestAudioEvent(events, "RADIO tile click")}")
+            appendLine("${t("screen.settings.audio.radioPlay")}: ${latestAudioEvent(events, "RADIO play request")}")
+            appendLine("${t("screen.settings.audio.radioError")}: ${latestAudioEvent(events, "player error")}")
             appendLine()
-            appendLine("ZADNJIH 20 AUDIO DOGODKOV")
+            appendLine(t("screen.settings.runtime.41a0ee5b7e31"))
             if (events.isEmpty()) {
-                appendLine("(ni zabelezenih audio dogodkov)")
+                appendLine(t("screen.settings.runtime.e5b22fb74ba2"))
             } else {
                 events.forEach { event ->
                     appendLine("${formatAudioEventTime(event.timestamp)}  ${event.text}")
@@ -2302,7 +2306,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("AUDIO DIAGNOSTIKA")
+            .setTitle(t("android.layout_activity_settings_btnaudiodiagnostics_text"))
             .setMessage(report)
             .setPositiveButton(R.string.dialog_ok, null)
             .show()
@@ -2334,12 +2338,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatAudioEventTime(timestamp: Long): String {
         if (timestamp <= 0L) return "--:--:--"
-        return DateFormat.getTimeInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(timestamp))
+        return DateFormat.getTimeInstance(DateFormat.MEDIUM, com.rehab2.settings.L10n.locale(com.rehab2.settings.L10n.ui(this))).format(Date(timestamp))
     }
 
     private fun refreshStatusOrientationSection() {
         val settings = StatusOrientationSettings.load(this)
-        val settingsPath = StatusOrientationSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { "ni poti" }
+        val settingsPath = StatusOrientationSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { t("screen.settings.runtime.f370f6dfe3d1") }
         switchStatusOrientationEnabled.setOnCheckedChangeListener(null)
         switchStatusOrientationGreeting.setOnCheckedChangeListener(null)
         switchStatusOrientationDate.setOnCheckedChangeListener(null)
@@ -2354,23 +2358,23 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         switchStatusOrientationDate.isEnabled = settings.enabled
         switchStatusOrientationTime.isEnabled = settings.enabled
         switchStatusOrientationWeather.isEnabled = settings.enabled && settings.weatherSourceUrl.isNotBlank()
-        editStatusWeatherSourceName.setText(settings.selectedWeatherSourceName.ifBlank { "Ni izbranega vira" })
+        editStatusWeatherSourceName.setText(settings.selectedWeatherSourceName.ifBlank { t("screen.settings.runtime.275a6aa1221d") })
         editStatusWeatherSourceUrl.setText(settings.weatherSourceUrl)
         txtStatusOrientationStatus.text = if (settings.enabled) {
-            "Statusni govor: VKLOPLJEN"
+            t("screen.settings.runtime.cd2c7acfb139")
         } else {
-            "Statusni govor: IZKLOPLJEN"
+            t("screen.settings.runtime.d64ebc0c5eed")
         }
         editStatusOrientationInfo.setText(
             buildString {
-                appendLine("Klik na datum v statusu pove orientacijski stavek.")
-                appendLine("Pozdrav glede na uro: ${if (settings.speakGreeting) "DA" else "NE"}")
-                appendLine("Dan in datum: ${if (settings.speakDate) "DA" else "NE"}")
-                appendLine("Ura: ${if (settings.speakTime) "DA" else "NE"}")
-                appendLine("Vreme: ${if (settings.speakWeather) "VKLOPLJENO" else "IZKLOPLJENO"}")
-                appendLine("Internet: samo za izbrani vremenski vir")
-                appendLine("Lokacija: NE")
-                append("Lokalna datoteka: $settingsPath")
+                appendLine(t("screen.settings.runtime.962a387a15f9"))
+                appendLine(t("screen.settings.runtime.a6a79d3258dc", "p0" to (if (settings.speakGreeting) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()))
+                appendLine(t("screen.settings.runtime.cf186ead20b2", "p0" to (if (settings.speakDate) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()))
+                appendLine(t("screen.settings.runtime.822d8519e7df", "p0" to (if (settings.speakTime) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()))
+                appendLine(t("screen.settings.runtime.5e8918bfc617", "p0" to (if (settings.speakWeather) t("screen.settings.runtime.65cd0f8c0324") else t("screen.settings.runtime.81752e310eec")).toString()))
+                appendLine(t("screen.settings.runtime.e398cbeed222"))
+                appendLine(t("screen.settings.runtime.2269d97a4f87"))
+                append(t("screen.settings.runtime.009b11781cab", "p0" to (settingsPath).toString()))
             }
         )
         bindStatusOrientationSwitchListeners()
@@ -2413,7 +2417,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             )
         )
         if (!saved) {
-            Toast.makeText(this, "Nastavitve statusnega govora niso bile shranjene.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.cc3ac60ac0b9"), Toast.LENGTH_SHORT).show()
         }
         refreshStatusOrientationSection()
     }
@@ -2424,7 +2428,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val currentName = StatusOrientationSettings.load(this).selectedWeatherSourceName
         val selectedIndex = sources.indexOfFirst { it.name == currentName }.coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Vir vremena")
+            .setTitle(t("screen.settings.runtime.7e225238a112"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val selected = sources[which]
                 StatusOrientationSettings.save(
@@ -2454,9 +2458,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             )
         )
         if (!saved) {
-            Toast.makeText(this, "Vir vremena ni bil shranjen.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.e9f9b2eca9c1"), Toast.LENGTH_SHORT).show()
         } else {
-            Toast.makeText(this, "Vir vremena shranjen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.e4461acdd743"), Toast.LENGTH_SHORT).show()
         }
         refreshStatusOrientationSection()
     }
@@ -2513,22 +2517,22 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun refreshAacAssistSection() {
         val settings = AacAssistSettings.load(this)
         val contextSuggestionsReady = settings.enabled && settings.showSuggestions
-        val stateLabel = if (contextSuggestionsReady) "TESTNO" else "IZKLOPLJENO"
-        val settingsPath = AacAssistSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { "ni poti" }
+        val stateLabel = if (contextSuggestionsReady) t("screen.settings.runtime.5bc438f19575") else t("screen.settings.runtime.81752e310eec")
+        val settingsPath = AacAssistSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { t("screen.settings.runtime.f370f6dfe3d1") }
         switchAacAssistShowSuggestions.setOnCheckedChangeListener(null)
         switchAacAssistShowSuggestions.isChecked = contextSuggestionsReady
-        txtAacAssistStatus.text = "AI kontekstni predlogi: pripravljeni, trenutno izklopljeni"
+        txtAacAssistStatus.text = t("android.layout_activity_settings_txtaacassiststatus_text")
         editAacAssistInfo.setText(
             buildString {
-                appendLine("AI predlogi so pripravljeni, vendar še niso aktivni.")
-                appendLine("Stanje: $stateLabel")
-                appendLine("Način: ${settings.mode}")
-                appendLine("Predlogi na zaslonu: ${if (settings.showSuggestions) "DA" else "NE"}")
-                appendLine("Kontekstni predlagalnik: ${if (contextSuggestionsReady) "TESTNO" else "IZKLOPLJEN"}")
-                appendLine("Mikrofon: IZKLOPLJEN")
-                appendLine("Internet: IZKLOPLJEN")
-                appendLine("Poslušanje: NE")
-                append("Lokalna datoteka: $settingsPath")
+                appendLine(t("screen.settings.runtime.b58b4067459c"))
+                appendLine(t("screen.settings.runtime.8c1b9a8f4574", "p0" to (stateLabel).toString()))
+                appendLine(t("screen.settings.runtime.69ad4467a6aa", "p0" to (settings.mode).toString()))
+                appendLine(t("screen.settings.runtime.c7de32adfe90", "p0" to (if (settings.showSuggestions) t("screen.settings.runtime.41a556b38313") else t("screen.settings.runtime.d539cd97ca1a")).toString()))
+                appendLine(t("screen.settings.runtime.e5ed4f74b653", "p0" to (if (contextSuggestionsReady) t("screen.settings.runtime.5bc438f19575") else t("screen.settings.runtime.566121dd1a12")).toString()))
+                appendLine(t("screen.settings.runtime.33076ed7d94e"))
+                appendLine(t("screen.settings.runtime.760c21fed78e"))
+                appendLine(t("screen.settings.runtime.c1552db14cf0"))
+                append(t("screen.settings.runtime.009b11781cab", "p0" to (settingsPath).toString()))
             }
         )
         bindAacAssistSwitchListeners()
@@ -2549,7 +2553,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 )
             )
             if (!saved) {
-                Toast.makeText(this, "AI nastavitve niso bile shranjene.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.settings.runtime.f4271a14c2dc"), Toast.LENGTH_SHORT).show()
             }
             refreshAacAssistSection()
         }
@@ -2557,19 +2561,19 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun refreshKeywordListenerSection() {
         val settings = AacKeywordListenerSettings.load(this)
-        val settingsPath = AacKeywordListenerSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { "ni poti" }
-        txtKeywordListenerStatus.text = "Stari poslušalec: ločen od živega spremljanja"
+        val settingsPath = AacKeywordListenerSettings.settingsFile(this)?.absolutePath.orEmpty().ifBlank { t("screen.settings.runtime.f370f6dfe3d1") }
+        txtKeywordListenerStatus.text = t("screen.settings.runtime.35daf8fcae4b")
         editKeywordListenerInfo.setText(
             buildString {
-                appendLine("Novi mikrofon in kamera: PREIZKUS, NOVA MREŽA IN GOVOR → MIKROFON, KAMERA IN INDIVIDUALNI PROFIL.")
-                appendLine("Stanje novega spremljanja: ${com.rehab2.aac.LiveCapture.status}")
-                appendLine("Stanje: ${if (settings.enabled) "TESTNO" else "IZKLOPLJENO"}")
-                appendLine("Na\u010din: ${settings.mode}")
-                appendLine("Mikrofon: IZKLOPLJEN")
-                appendLine("Poslu\u0161anje v ozadju: IZKLOPLJENO")
-                appendLine("Internet: IZKLOPLJEN")
-                appendLine("Klju\u010dne besede: ${settings.keywords.joinToString(", ")}")
-                append("Lokalna datoteka: $settingsPath")
+                appendLine(t("screen.settings.runtime.546ca5ea1c5d"))
+                appendLine(t("screen.settings.runtime.1a8114002543", "p0" to (com.rehab2.aac.LiveCapture.status).toString()))
+                appendLine(t("screen.settings.runtime.8c1b9a8f4574", "p0" to (if (settings.enabled) t("screen.settings.runtime.5bc438f19575") else t("screen.settings.runtime.81752e310eec")).toString()))
+                appendLine(t("screen.settings.runtime.69ad4467a6aa", "p0" to (settings.mode).toString()))
+                appendLine(t("screen.settings.runtime.33076ed7d94e"))
+                appendLine(t("screen.settings.runtime.abb50421eff8"))
+                appendLine(t("screen.settings.runtime.760c21fed78e"))
+                appendLine(t("screen.settings.runtime.8a0fefbcbbe4", "p0" to (settings.keywords.joinToString(", ")).toString()))
+                append(t("screen.settings.runtime.009b11781cab", "p0" to (settingsPath).toString()))
             }
         )
     }
@@ -2577,13 +2581,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun runKeywordMatcherTest() {
         val input = editKeywordMatcherInput.text?.toString().orEmpty().trim()
         if (input.isBlank()) {
-            txtKeywordMatcherResult.text = "Ni vnosa."
+            txtKeywordMatcherResult.text = t("android.layout_activity_settings_txtkeywordmatcherresult_text")
             return
         }
 
         val matches = AacKeywordMatcher.matchToAacItems(input)
         txtKeywordMatcherResult.text = if (matches.isEmpty()) {
-            "Ni predlogov."
+            t("screen.settings.runtime.ce4f3d866866")
         } else {
             formatKeywordMatcherResults(matches)
         }
@@ -2591,7 +2595,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatKeywordMatcherResults(itemIds: List<String>): String {
         val labelsById = AacLocalJsonLoader.loadItems(this, AacStarterContentV1.items())
-            .associate { item -> item.id to item.labelSl.trim() }
+            .associate { item -> item.id to com.rehab2.aac.AacLocalizedTextResolver.resolveLabel(item, com.rehab2.settings.L10n.ui(this)).trim() }
         return itemIds.joinToString(separator = "\n") { itemId ->
             val label = labelsById[itemId].orEmpty()
             if (label.isBlank()) itemId else "$label ($itemId)"
@@ -2599,9 +2603,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun refreshAiObservationSection() {
-        txtAiObservationStatus.text = "AI FOUNDATION — ODPRI ADMIN PREGLED (PIN)"
-        editAiObservationInfo.setText("Lokalno beleženje AAC dogodkov je privzeto izklopljeno. Nastavitev in predlogi so v admin pregledu. " +
-            "Odobritev ne spreminja pacientkinega AAC. Ta admin analiza je lokalna. Mikrofon in kamera se upravljata ločeno v PREIZKUS, NOVA MREŽA IN GOVOR.")
+        txtAiObservationStatus.text = t("screen.settings.runtime.98a7bb36fb07")
+        editAiObservationInfo.setText(t("screen.settings.runtime.a2ee92df67d0") +
+            t("screen.settings.runtime.83a649447939"))
     }
 
     private fun saveSpeechApiSettings(showSavedToast: Boolean): Boolean {
@@ -2610,8 +2614,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val keyToSave = enteredKey.ifBlank { currentConfig.apiKey }
 
         if (keyToSave.isBlank()) {
-            txtSpeechApiStatus.text = "Ključ za govor: ni nastavljen"
-            Toast.makeText(this, "Ključ za govor ni nastavljen.", Toast.LENGTH_SHORT).show()
+            txtSpeechApiStatus.text = t("android.layout_activity_settings_txtspeechapistatus_text")
+            Toast.makeText(this, t("screen.settings.runtime.e41b7992ce5f"), Toast.LENGTH_SHORT).show()
             return false
         }
 
@@ -2627,19 +2631,19 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         )
 
         if (!saved) {
-            Toast.makeText(this, "Nastavitev govora ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.f9972f4c39fc"), Toast.LENGTH_SHORT).show()
             return false
         }
 
         refreshSpeechApiSection()
         if (showSavedToast) {
-            Toast.makeText(this, "Nastavitve govora so shranjene.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.b9ce523f4f64"), Toast.LENGTH_SHORT).show()
         }
         return true
     }
 
     private fun testSpeechApi() {
-        txtSpeechApiStatus.text = "Preverjam govor..."
+        txtSpeechApiStatus.text = t("screen.settings.runtime.c1a75dc996af")
         Thread {
             val file = AacSpeechCoordinator(
                 speechCache = AacSpeechCache(this),
@@ -2647,17 +2651,17 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 voiceIdProvider = { AacSpeechApiConfig.read(this).normalizedVoiceId() },
                 speedProvider = { AacSpeechApiConfig.read(this).normalizedSpeed() }
             ).getOrGenerateSpeechFile(
-                text = "To je test govora.",
-                languageCode = AacLanguageResolver.DEFAULT_LANGUAGE_CODE
+                text = t("screen.settings.runtime.84223bfa8017"),
+                languageCode = com.rehab2.settings.L10n.ui(this)
             )
 
             runOnUiThread {
                 if (file != null && playSpeechApiTestFile(file.absolutePath)) {
-                    txtSpeechApiStatus.text = "Govor deluje."
-                    Toast.makeText(this, "Govor deluje.", Toast.LENGTH_SHORT).show()
+                    txtSpeechApiStatus.text = t("screen.settings.runtime.401c0e8d94ab")
+                    Toast.makeText(this, t("screen.settings.runtime.401c0e8d94ab"), Toast.LENGTH_SHORT).show()
                 } else {
-                    txtSpeechApiStatus.text = "Govor trenutno ne deluje."
-                    Toast.makeText(this, "Govor trenutno ne deluje.", Toast.LENGTH_SHORT).show()
+                    txtSpeechApiStatus.text = t("screen.settings.runtime.0f90760ac27d")
+                    Toast.makeText(this, t("screen.settings.runtime.0f90760ac27d"), Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
@@ -2694,7 +2698,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val current = editSpeechApiVoice.text?.toString().orEmpty()
         val selectedIndex = SPEECH_VOICE_OPTIONS.indexOf(current).coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Izberi glas")
+            .setTitle(t("screen.settings.runtime.b4aa7d98befd"))
             .setSingleChoiceItems(SPEECH_VOICE_OPTIONS, selectedIndex) { dialog, which ->
                 editSpeechApiVoice.setText(SPEECH_VOICE_OPTIONS[which])
                 dialog.dismiss()
@@ -2704,8 +2708,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showPersistentTopRowCountPicker() {
         AlertDialog.Builder(this)
-            .setTitle("Zaklenjene komunikacijske ikone")
-            .setMessage(AAC_FIRST_PAGE_FIXED_ROW_SNAPSHOT)
+            .setTitle(t("screen.settings.runtime.abd2c413eba3"))
+            .setMessage(getPersistentTopRowItemIds().joinToString(" | ") { persistentTopRowLabel(it) })
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -2717,7 +2721,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .indexOf(currentGridSize)
             .coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Velikost mreže komunikatorja")
+            .setTitle(t("screen.settings.runtime.cd17774d0f7d"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val gridSize = AAC_GRID_SIZE_OPTIONS[which]
                 val normalizedTopRowCount = normalizePersistentTopRowCount(getPersistentTopRowCount(), gridSize)
@@ -2736,12 +2740,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val currentSpeed = selectedSpeechSpeed()
         val selectedIndex = SPEECH_SPEED_OPTIONS
             .indexOfFirst { (_, value) -> value == currentSpeed }
-            .coerceAtLeast(1)
-        val labels = SPEECH_SPEED_OPTIONS.map { it.first }.toTypedArray()
+            .takeIf { it >= 0 } ?: 1
+        val labels = SPEECH_SPEED_OPTIONS.map { formatSpeechSpeedLabel(it.second) }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Izberi hitrost govora")
+            .setTitle(t("screen.settings.runtime.af40158c9415"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
-                editSpeechApiSpeed.setText(SPEECH_SPEED_OPTIONS[which].first)
+                editSpeechApiSpeed.setText(formatSpeechSpeedLabel(SPEECH_SPEED_OPTIONS[which].second))
                 dialog.dismiss()
             }
             .show()
@@ -2749,11 +2753,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showMainIconDelayPicker() {
         val settings = AacSpeechTimingSettings.read(this)
-        val labels = MAIN_ICON_DELAY_OPTIONS.map { it.first }.toTypedArray()
+        val labels = MAIN_ICON_DELAY_OPTIONS.map { measure(it.second, "ms") }.toTypedArray()
         val selectedIndex = MAIN_ICON_DELAY_OPTIONS
             .indexOfFirst { it.second == settings.mainIconSpeakDelayMs }
         AlertDialog.Builder(this)
-            .setTitle("Pavza glavnih ikon")
+            .setTitle(t("android.layout_activity_settings_editsingleicondelay_hint"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = MAIN_ICON_DELAY_OPTIONS[which].second
                 prefs.edit()
@@ -2767,12 +2771,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showFixedTopRowDelayPicker() {
         val settings = AacSpeechTimingSettings.read(this)
-        val labels = FIXED_TOP_ROW_DELAY_OPTIONS.map { it.first }.toTypedArray()
+        val labels = FIXED_TOP_ROW_DELAY_OPTIONS.map { measure(it.second, "ms") }.toTypedArray()
         val selectedIndex = FIXED_TOP_ROW_DELAY_OPTIONS
             .indexOfFirst { it.second == settings.fixedTopRowSpeakDelayMs }
             .coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Pavza po prvi vrstici")
+            .setTitle(t("android.layout_activity_settings_editfixedtoprowdelay_hint"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = FIXED_TOP_ROW_DELAY_OPTIONS[which].second
                 prefs.edit()
@@ -2786,12 +2790,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showSubIconDelayPicker() {
         val settings = AacSpeechTimingSettings.read(this)
-        val labels = SUB_ICON_DELAY_OPTIONS.map { it.first }.toTypedArray()
+        val labels = SUB_ICON_DELAY_OPTIONS.map { measure(it.second, "ms") }.toTypedArray()
         val selectedIndex = SUB_ICON_DELAY_OPTIONS
             .indexOfFirst { it.second == settings.subIconSpeakDelayMs }
             .coerceAtLeast(5)
         AlertDialog.Builder(this)
-            .setTitle("Pavza podikon")
+            .setTitle(t("android.layout_activity_settings_editsubicondelay_hint"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = SUB_ICON_DELAY_OPTIONS[which].second
                 prefs.edit()
@@ -2805,12 +2809,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showPatientGenderPicker() {
-        val options = arrayOf("\u017denska", "Mo\u0161ki")
-        val currentGender = PatientProfileSettings.genderFromDisplayLabel(editPatientGender.text?.toString().orEmpty())
+        val options = arrayOf(patientGenderLabel(PatientProfileSettings.GENDER_FEMALE), patientGenderLabel(PatientProfileSettings.GENDER_MALE))
+        val currentGender = selectedPatientGender
         val selectedIndex = if (currentGender == PatientProfileSettings.GENDER_MALE) 1 else 0
         AlertDialog.Builder(this)
-            .setTitle("Spol pacientke")
+            .setTitle(t("screen.settings.runtime.850a2190ee33"))
             .setSingleChoiceItems(options, selectedIndex) { dialog, which ->
+                selectedPatientGender = if(which == 1) PatientProfileSettings.GENDER_MALE else PatientProfileSettings.GENDER_FEMALE
                 editPatientGender.setText(options[which])
                 dialog.dismiss()
             }
@@ -2819,7 +2824,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showAutoSentenceDelayPicker() {
         val settings = AacSpeechTimingSettings.read(this)
-        val labels = AUTO_SENTENCE_DELAY_OPTIONS.map { it.first }.toTypedArray()
+        val labels = AUTO_SENTENCE_DELAY_OPTIONS.map { option -> option.second?.let { measure(it, "ms") } ?: t("ui.off") }.toTypedArray()
         val selectedIndex = if (!settings.autoSpeakSentenceEnabled) {
             0
         } else {
@@ -2828,7 +2833,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 .coerceAtLeast(4)
         }
         AlertDialog.Builder(this)
-            .setTitle("Samodejni govor stavka")
+            .setTitle(t("screen.settings.runtime.1f8e5d9320a1"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = AUTO_SENTENCE_DELAY_OPTIONS[which].second
                 prefs.edit().apply {
@@ -2848,12 +2853,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showPartialSentenceAutoReturnDelayPicker() {
         val settings = AacSpeechTimingSettings.read(this)
-        val labels = PARTIAL_SENTENCE_AUTO_RETURN_OPTIONS.map { it.first }.toTypedArray()
+        val labels = PARTIAL_SENTENCE_AUTO_RETURN_OPTIONS.map { measure(it.second / 1000L, "s") }.toTypedArray()
         val selectedIndex = PARTIAL_SENTENCE_AUTO_RETURN_OPTIONS
             .indexOfFirst { it.second == settings.partialSentenceAutoReturnMs }
             .coerceAtLeast(1)
         AlertDialog.Builder(this)
-            .setTitle("Povratek po delnem stavku")
+            .setTitle(t("android.layout_activity_settings_switchpartialsentenceautoreturn_text"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = PARTIAL_SENTENCE_AUTO_RETURN_OPTIONS[which].second
                 prefs.edit()
@@ -2866,12 +2871,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showVoiceAssistantQuestionDelayPicker() {
-        val labels = VOICE_ASSISTANT_QUESTION_DELAY_OPTIONS.map { it.first }.toTypedArray()
+        val labels = VOICE_ASSISTANT_QUESTION_DELAY_OPTIONS.map { measure(it.second, "ms") }.toTypedArray()
         val selectedIndex = VOICE_ASSISTANT_QUESTION_DELAY_OPTIONS
             .indexOfFirst { it.second == voiceAssistantQuestionDelayMs() }
             .coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Pavza pred vprašanjem")
+            .setTitle(t("android.layout_activity_settings_editvoiceassistantquestiondelay_hint"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val delayMs = VOICE_ASSISTANT_QUESTION_DELAY_OPTIONS[which].second
                 prefs.edit()
@@ -2900,7 +2905,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val current = AacProfileStore.getActiveAacProfile(this)
         val selectedIndex = options.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Aktivni AAC profil")
+            .setTitle(t("screen.settings.runtime.c88a389c0235"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 prefs.edit()
                     .putString(AacProfileStore.PREF_ACTIVE_PROFILE_ID, options[which].id)
@@ -2922,11 +2927,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
         val labels = editableItems.map { (machine, product) ->
-            val code = machine.codes[product.itemId].orEmpty().ifBlank { "brez kode" }
+            val code = machine.codes[product.itemId].orEmpty().ifBlank { t("screen.settings.runtime.ac3321f6e93d") }
             "${machine.labelSl} – ${product.label}: $code"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("AVTOMAT – KODE PO LOKACIJI")
+            .setTitle(t("screen.settings.runtime.7290442e91aa"))
             .setItems(labels) { _, which ->
                 val (machine, product) = editableItems[which]
                 showVendingCodeEditor(machine, product)
@@ -2941,7 +2946,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val currentCode = machine.codes[product.itemId].orEmpty()
         val input = EditText(this).apply {
             setText(currentCode)
-            hint = "npr. B07"
+            hint = t("screen.settings.runtime.04c5cb281561")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             setSelectAllOnFocus(true)
             setPadding(40, 24, 40, 24)
@@ -2949,7 +2954,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this)
             .setTitle("${machine.labelSl} – ${product.label}")
             .setView(input)
-            .setPositiveButton("Shrani") { _, _ ->
+            .setPositiveButton(t("screen.settings.runtime.f5c38d4466d3")) { _, _ ->
                 val saved = AacVendingScenario.saveCode(
                     this,
                     machine.id,
@@ -2959,11 +2964,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 refreshVendingCodesSection()
                 Toast.makeText(
                     this,
-                    if (saved) "Koda shranjena lokalno." else "Kode ni bilo mogoče shraniti.",
+                    if (saved) t("screen.settings.runtime.5effde446675") else t("screen.settings.runtime.95366c5f4164"),
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.settings.runtime.c516106b8488"), null)
             .show()
     }
 
@@ -3017,7 +3022,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 .putBoolean(KEY_AAC_PAIN_EXTENDED_VERSION_ENABLED, isChecked)
                 .apply()
             refreshPainScopeSection()
-            Toast.makeText(this, "Zaprite in ponovno odprite komunikator.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.81510e308579"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3053,9 +3058,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun aacCommunicationContextLabel(contextMode: AacCommunicationContext): String {
         return when (contextMode) {
-            AacCommunicationContext.NORMAL_COMMUNICATION -> "Normalna komunikacija"
-            AacCommunicationContext.VIDEO_CALL_COMMUNICATION -> "Video klic"
-            AacCommunicationContext.REAL_WORLD_ASSISTANT -> "Pomoč v realnem svetu"
+            AacCommunicationContext.NORMAL_COMMUNICATION -> t("screen.settings.runtime.08317e670128")
+            AacCommunicationContext.VIDEO_CALL_COMMUNICATION -> t("screen.settings.runtime.145bd80fa294")
+            AacCommunicationContext.REAL_WORLD_ASSISTANT -> t("screen.settings.runtime.2e1785dd655b")
         }
     }
 
@@ -3065,13 +3070,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 input.readBytes().toString(Charsets.UTF_8)
             }.orEmpty()
         } catch (_: Exception) {
-            Toast.makeText(this, "Datoteke s ključem za govor ni bilo mogoče prebrati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.f62a1cedb0c9"), Toast.LENGTH_SHORT).show()
             return
         }
 
         val importedKey = parseImportedApiKey(raw)
         if (importedKey.isBlank()) {
-            Toast.makeText(this, "Ključ za govor ni bil najden.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.settings.runtime.7a03ffdf7105"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -3122,15 +3127,16 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun selectedSpeechSpeed(): Double {
         val current = editSpeechApiSpeed.text?.toString().orEmpty()
-        return SPEECH_SPEED_OPTIONS.firstOrNull { (label, _) -> label == current }?.second
-            ?: current.trim().toDoubleOrNull()
+        return SPEECH_SPEED_OPTIONS.firstOrNull { (label, value) -> label == current || formatSpeechSpeedLabel(value) == current }?.second
+            ?: com.rehab2.settings.L10n.parseNumber(current, com.rehab2.settings.L10n.ui(this))
             ?: AacSpeechApiConfig.DEFAULT_SPEED
     }
 
     private fun formatSpeechSpeedLabel(speed: Double): String {
         val normalized = String.format(Locale.ROOT, "%.2f", speed.coerceIn(0.25, 4.0)).toDouble()
-        return SPEECH_SPEED_OPTIONS.firstOrNull { (_, value) -> value == normalized }?.first
-            ?: String.format(Locale.ROOT, "%.2f", normalized)
+        val value = com.rehab2.settings.L10n.number(normalized, com.rehab2.settings.L10n.ui(this))
+        val index = SPEECH_SPEED_OPTIONS.indexOfFirst { it.second == normalized }
+        return if(index >= 0) t("screen.settings.speed.$index", "value" to value) else value
     }
 
     private fun getPersistentTopRowCount(): Int {
@@ -3143,16 +3149,22 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun getPersistentTopRowItemIds(): List<String> = AacFixedTopRow.rowIds(getAacGridSize())
 
+    private val auditStarterById by lazy { AacStarterContentV1.items().associateBy { it.id } }
+    private fun auditContentLabel(id: String, original: String): String {
+        val item = auditStarterById[id] ?: return original
+        return com.rehab2.aac.AacLocalizedTextResolver.resolveLabel(item, com.rehab2.settings.L10n.ui(this)).ifBlank { original }
+    }
+
     private fun persistentTopRowLabel(itemId: String): String {
         return when (itemId) {
-            "no" -> "NE"
-            "yes" -> "DA"
-            "dont_understand", "no_understand" -> "NE RAZUMEM"
-            "thank_you" -> "HVALA"
-            "sorry" -> "OPROSTI"
-            "help" -> "POMOČ"
-            "pain" -> "BOLI"
-            "stop" -> "STOP"
+            "no" -> t("screen.settings.runtime.d539cd97ca1a")
+            "yes" -> t("screen.settings.runtime.41a556b38313")
+            "dont_understand", "no_understand" -> t("screen.settings.runtime.4cd97f80c65c")
+            "thank_you" -> t("screen.settings.runtime.a854780ea816")
+            "sorry" -> t("screen.settings.runtime.613a309d8d77")
+            "help" -> t("screen.settings.runtime.a60d5e57df3d")
+            "pain" -> t("screen.settings.runtime.a927c263f9f4")
+            "stop" -> t("screen.settings.runtime.04dedf8afeb8")
             "wc" -> "WC"
             else -> itemId.uppercase(Locale.ROOT)
         }
@@ -3176,15 +3188,15 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun createSampleAacPack() {
         val result = AacSampleContentCreator.createIfMissing(this)
         val message = when {
-            result.failed -> "Testnega AAC paketa ni bilo mogoče ustvariti."
+            result.failed -> t("screen.settings.runtime.cd7eaaaf3d22")
             result.createdFiles.isNotEmpty() && result.skippedFiles.isEmpty() ->
-                "Testni AAC paket je ustvarjen."
+                t("screen.settings.runtime.2ac0f1bfc172")
             result.createdFiles.isNotEmpty() ->
-                "Del testnega AAC paketa je ustvarjen."
+                t("screen.settings.runtime.c579c13735e2")
             result.skippedFiles.isNotEmpty() ->
-                "Testni AAC paket že obstaja."
+                t("screen.settings.runtime.02d9e4b11532")
             else ->
-                "Ni sprememb."
+                t("screen.settings.runtime.ad0ddcdf17e9")
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
@@ -3194,9 +3206,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val message = buildAacDiagnosticsMessage(report)
 
         AlertDialog.Builder(this)
-            .setTitle("AAC diagnostika")
+            .setTitle(t("screen.settings.runtime.fcba11796673"))
             .setMessage(message)
-            .setPositiveButton("V redu", null)
+            .setPositiveButton(t("screen.settings.runtime.d1759f8ce24c"), null)
             .show()
     }
 
@@ -3204,90 +3216,90 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     // Brez Android terminologije, brez razvijalskih napak (npr. JSONException).
     private fun buildAacDiagnosticsMessage(report: AacContentDiagnostics.Report): String {
         if (report.storageUnavailable) {
-            return "Shramba tablice trenutno ni dosegljiva.\n" +
-                "Komunikator deluje s SYSTEM vsebino."
+            return t("screen.settings.runtime.7acc4ef45c24") +
+                t("screen.settings.runtime.3602c2c9a4a3")
         }
 
         return buildString {
-            append("SKUPNA OCENA: ")
+            append(t("screen.settings.runtime.549f23e929fe"))
             append(aacSeverityLabel(report.severity))
             append("\n\n")
 
             if (report.severity == AacContentDiagnostics.Severity.NO_PACKAGE) {
-                append("Lokalni AAC paket še ni nameščen.\n")
-                append("Uporablja se SYSTEM vsebina. To ni napaka.\n\n")
+                append(t("screen.settings.runtime.73076578936d"))
+                append(t("screen.settings.runtime.297ea98fe2dd"))
             }
 
-            append("── AAC ELEMENTI ──\n")
+            append(t("screen.settings.runtime.4647a03c8907"))
             when (report.itemsJsonState) {
                 AacContentDiagnostics.JsonState.OK ->
-                    append("Najdenih elementov: ${report.itemCount}\n")
+                    append(t("screen.settings.runtime.e198db6fea47", "p0" to (report.itemCount).toString()))
                 AacContentDiagnostics.JsonState.MISSING ->
-                    append("Seznam elementov še ni nameščen.\n")
+                    append(t("screen.settings.runtime.aa79cdadcd61"))
                 AacContentDiagnostics.JsonState.CORRUPT ->
-                    append("POKVARJEN: seznam elementov (aac_items.json)\n")
+                    append(t("screen.settings.runtime.b0974979a6df"))
             }
             append("\n")
 
-            append("── PROFILI ──\n")
+            append(t("screen.settings.runtime.cbea4e63a3a5"))
             if (report.validProfileCount > 0) {
-                append("Najdenih profilov: ${report.validProfileCount}\n")
+                append(t("screen.settings.runtime.6aea0a1e0fdc", "p0" to (report.validProfileCount).toString()))
                 append(report.validProfileFileNames.joinToString("\n") { "- ${profileDisplayName(it)}" })
                 append("\n")
             } else {
-                append("Noben profil še ni nameščen.\n")
+                append(t("screen.settings.runtime.fe02cbab9dfc"))
             }
             if (report.corruptProfileFileNames.isNotEmpty()) {
-                append("POKVARJENI profili:\n")
+                append(t("screen.settings.runtime.93aee7017801"))
                 append(report.corruptProfileFileNames.joinToString("\n") { "- ${profileDisplayName(it)}" })
                 append("\n")
             }
             append("\n")
 
-            append("── IKONE ──\n")
-            append("Lastne slike: ${report.customIconFileCount}\n")
-            append("Soča slike: ${report.socaIconFileCount}\n")
-            append("ARASAAC slike: ${report.arasaacIconFileCount}\n")
+            append(t("screen.settings.runtime.d8557992be19"))
+            append(t("screen.settings.runtime.2dd7ffeaee59", "p0" to (report.customIconFileCount).toString()))
+            append(t("screen.settings.runtime.64abb1efedff", "p0" to (report.socaIconFileCount).toString()))
+            append(t("screen.settings.runtime.8b990548076c", "p0" to (report.arasaacIconFileCount).toString()))
             when {
                 report.iconCheckSkipped ->
-                    append("Manjkajočih slik ni bilo mogoče preveriti,\n" +
-                        "ker seznam elementov ni berljiv.\n")
+                    append(t("screen.settings.runtime.9b5067e89d4a") +
+                        t("screen.settings.runtime.69bb6da73a17"))
                 report.missingIconPaths.isEmpty() ->
-                    append("Manjkajoče slike: nobena\n")
+                    append(t("screen.settings.runtime.a04b6c68808a"))
                 else -> {
-                    append("MANJKAJOČE SLIKE (${report.missingIconPaths.size}):\n")
+                    append(t("screen.settings.runtime.b948deb8309d", "p0" to (report.missingIconPaths.size).toString()))
                     val shown = report.missingIconPaths.take(MAX_MISSING_ICONS_SHOWN)
                     append(shown.joinToString("\n") { "- $it" })
                     append("\n")
                     val remaining = report.missingIconPaths.size - shown.size
                     if (remaining > 0) {
-                        append("... in še $remaining\n")
+                        append(t("screen.settings.runtime.13ba5bfeff71", "p0" to (remaining).toString()))
                     }
                 }
             }
             append("\n")
 
             if (report.packageTotalBytes > 0L) {
-                append("── PAKET ──\n")
-                append("Velikost: ${formatPackageSize(report.packageTotalBytes)}\n")
+                append(t("screen.settings.runtime.24525db92e89"))
+                append(t("screen.settings.runtime.b90792f2bbe4", "p0" to (formatPackageSize(report.packageTotalBytes)).toString()))
                 if (report.packageLastModified > 0L) {
-                    append("Zadnja sprememba: ${formatPackageDate(report.packageLastModified)}\n")
+                    append(t("screen.settings.runtime.caf8e850532e", "p0" to (formatPackageDate(report.packageLastModified)).toString()))
                 }
                 append("\n")
             }
 
-            append("── SYSTEM VSEBINA ──\n")
-            append("SYSTEM vsebina je na voljo.\n")
-            append("Komunikator deluje tudi brez lokalnega paketa.")
+            append(t("screen.settings.runtime.c69d62092d60"))
+            append(t("screen.settings.runtime.ded0fc926974"))
+            append(t("screen.settings.runtime.aac2bc5cd35f"))
         }.trimEnd()
     }
 
     private fun aacSeverityLabel(severity: AacContentDiagnostics.Severity): String {
         return when (severity) {
-            AacContentDiagnostics.Severity.OK -> "V REDU"
-            AacContentDiagnostics.Severity.WARNING -> "OPOZORILO"
-            AacContentDiagnostics.Severity.ERROR -> "NAPAKA"
-            AacContentDiagnostics.Severity.NO_PACKAGE -> "NI PAKETA"
+            AacContentDiagnostics.Severity.OK -> t("screen.settings.runtime.905073f2e437")
+            AacContentDiagnostics.Severity.WARNING -> t("screen.settings.runtime.59eb7568a825")
+            AacContentDiagnostics.Severity.ERROR -> t("screen.settings.runtime.6d89bfbe1e21")
+            AacContentDiagnostics.Severity.NO_PACKAGE -> t("screen.settings.runtime.9d5c5d805ad9")
         }
     }
 
@@ -3303,15 +3315,14 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatPackageSize(bytes: Long): String {
         return when {
-            bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
-            bytes >= 1024L -> String.format(Locale.ROOT, "%.0f KB", bytes / 1024.0)
-            else -> "$bytes B"
+            bytes >= 1024L * 1024L -> measure(bytes / (1024.0 * 1024.0), "MiB")
+            bytes >= 1024L -> measure(bytes / 1024.0, "KiB")
+            else -> measure(bytes, "B")
         }
     }
 
     private fun formatPackageDate(epochMs: Long): String {
-        return java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT)
-            .format(java.util.Date(epochMs))
+        return com.rehab2.settings.L10n.date(epochMs, com.rehab2.settings.L10n.ui(this))
     }
 
     private fun releaseSpeechApiTestPlayer() {
@@ -3375,9 +3386,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatDistance(meters: Long): String {
         return if (meters >= 1000L) {
-            String.format(Locale.ROOT, "%.1f KM", meters / 1000f)
+            measure(meters / 1000f, "km")
         } else {
-            "$meters M"
+            measure(meters, "m")
         }
     }
 

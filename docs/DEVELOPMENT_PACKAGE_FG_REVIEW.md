@@ -33,6 +33,8 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+Dopolnitev 11. 12.: `2ef752e5` je prestal podpisano/debug gradnjo `48695469535` in celotno sintetično matriko štirih klicev `48695468964`. Popravek UTF-8 testnega strežnika je s tem preverjen v CI. Naslednji sklop vsebuje 1730 skupnih ključev; dodatno migrira dinamične statuse/povzetke/diagnostiko glavnih nastavitev. Enote in decimalni prikaz so lokalizirani, shranjevanje pa uporablja stabilne vrednosti (FEMALE/MALE, številska hitrost, način napajanja). Popravljena je tudi napačno označena prva izbira hitrosti v obstoječem izbirniku. Lokalna kompilacija in 12 testov slovarja uspejo. Novi testi ločitve jezika strokovnih uporabnikov/prejemnikov in dejanskega UK → SL shranjevanja še čakajo emulator; niso navedeni kot uspešni.
+
 LANG-GLOBAL-001 še ni dokončan: ostajajo stari dinamični meniji/izpisi, nekatera sistemska in AI-sporočila ter obstoječe spletne strani. XML-postavitve so prevedene, vendar to ne pomeni, da so prevedena tudi vsa besedila, ki jih pozneje ustvari programska koda. Centralni sistem ne pomeni samodejne potrditve prevodov celotnega izdelka. Nemščina še ni podprta; ni tihega označevanja slovenskega dokumenta kot nemškega. Aktivni že odprti stari zaslon se po spremembi jezika osveži ob ponovnem odprtju; zaščitenih zaslonov ne zaženemo mimo PIN-a.
 
 F/G prav tako še ni končan: širitev kataloga na vse stare nastavitve, zaščitena dostava PDF-prilog nastavitev, neodvisni jeziki poslušanja na obeh napravah, novo telefonsko domače okno, igre/risanje/glasba, skupna klinična statistika vseh modulov in neodvisne naloge D. Odprti zvočni testi H niso potrjeni s kompilacijo.
