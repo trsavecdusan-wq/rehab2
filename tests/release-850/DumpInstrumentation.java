@@ -289,6 +289,18 @@ public class DumpInstrumentation extends Instrumentation {
         org.json.JSONObject sortingStop=new org.json.JSONObject(sortingValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
         check((Boolean)invoke(repo,"writeGameResult",a,sortingId,sortingStop)&&!(Boolean)invoke(repo,"writeGameResult",a,sortingId,sortingValue),"Sorting terminal callback");
         check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Sorting mixed owners or learning evidence");
+        String gardenId=java.util.UUID.randomUUID().toString();
+        Object garden=loader.loadClass("com.rehab2.rehabilitation.GardenGame").getConstructor(int.class).newInstance(2);
+        invoke(garden,"select",1);invoke(garden,"care",1);invoke(garden,"care",0);
+        org.json.JSONObject gardenValue=new org.json.JSONObject(event.toString()).put("session",gardenId).put("exercise","garden").put("game",invoke(garden,"snapshot"));
+        check((Boolean)invoke(repo,"writeGameResult",a,gardenId,gardenValue),"Garden save");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        rows=(java.util.List<?>)invoke(repo,"gameResults",a);check(rows.size()==3,"Garden offline count");
+        boolean foundGarden=false;for(Object row:rows){org.json.JSONObject v=(org.json.JSONObject)invoke(row,"getValue");if(v.optString("exercise").equals("garden")){foundGarden=true;org.json.JSONObject state=v.getJSONObject("game");check(state.getInt("selection")==1&&state.getJSONArray("stages").getInt(1)==1&&state.getJSONArray("stages").getInt(0)==0&&state.getInt("otherActions")==1,"Garden sequence lost");}}
+        check(foundGarden,"Garden not persisted");
+        org.json.JSONObject gardenStop=new org.json.JSONObject(gardenValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
+        check((Boolean)invoke(repo,"writeGameResult",a,gardenId,gardenStop)&&!(Boolean)invoke(repo,"writeGameResult",a,gardenId,gardenValue),"Garden terminal writer");
+        check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Garden polluted owner/learning results");
         testPuzzlePhotos(loader,repo,a,b);
         testGameReports(loader,invoke(repo,"getDb"));
         invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
@@ -502,6 +514,9 @@ public class DumpInstrumentation extends Instrumentation {
         int sortingTarget=((Number)invoke(sorting,"getTarget")).intValue();invoke(sorting,"choose",1-sortingTarget);invoke(sorting,"choose",sortingTarget);
         String sortingId=java.util.UUID.randomUUID().toString();
         invoke(db,"put",owner,"result",sortingId,0L,new org.json.JSONObject(value.toString()).put("session",sortingId).put("exercise","sorting").put("game",invoke(sorting,"snapshot")));
+        Object garden=loader.loadClass("com.rehab2.rehabilitation.GardenGame").getConstructor(int.class).newInstance(2);
+        invoke(garden,"select",1);invoke(garden,"care",1);invoke(garden,"care",0);String gardenId=java.util.UUID.randomUUID().toString();
+        invoke(db,"put",owner,"result",gardenId,0L,new org.json.JSONObject(value.toString()).put("session",gardenId).put("exercise","garden").put("game",invoke(garden,"snapshot")));
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");

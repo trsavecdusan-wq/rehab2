@@ -141,6 +141,34 @@ def games_ui(active):
  tap(seek(sl['games.exit']),sl['games.exit']);t=save('sorting-main')
  assert ET.tostring(node(t,'com.rehab2:id/mainAacGridContainer'),encoding='unicode')==grid_before
  checks.append('SL/UK sorting: wrong/right baskets, stable basket positions, explicit Next, solved-state process restart, assistance without counted selection/advance, voluntary stop and preserved main grid')
+ for language,pack in [('sl',sl),('uk',uk)]:
+  if language=='uk':
+   tap(save('garden-language-switch'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('garden-language-ua'),'UA')
+  tap(open_games(pack),pack['games.garden.title']);t=save('garden-choice-'+language)
+  if language=='uk':
+   spinner=next(n for n in t.iter('node') if n.get('class')=='android.widget.Spinner');click_node(spinner)
+   tap(save('garden-size-uk'),pack['games.level'].replace('{count}','2'));t=save('garden-two-beds-uk')
+  tap(t,pack['games.start']);t=save('garden-start-'+language)
+  assert node(t,pack['games.garden.chooseBed']) is not None
+  for action in range(3):assert node(t,pack[f'games.garden.action.{action}']).get('enabled')=='false'
+  bed=pack['games.garden.bed'].replace('{count}','2' if language=='uk' else '1')
+  tap(seek(bed),bed);tap(seek(pack['games.garden.action.1']),pack['games.garden.action.1'])
+  assert node(save('garden-other-action-'+language),pack['games.garden.other']) is not None
+  tap(seek(pack['games.garden.action.0']),pack['games.garden.action.0']);t=save('garden-sown-'+language)
+  assert any(pack['games.garden.stage.1'] in n.get('text','') for n in t.iter('node'))
+  tap(seek(pack['games.exit']),pack['games.exit']);restart();tap(open_games(pack),pack['games.resumeSaved']);tap(save('garden-pause-after-restart-'+language),pack['games.resume'])
+  t=save('garden-restored-'+language);assert any(pack['games.garden.stage.1'] in n.get('text','') for n in t.iter('node'))
+  tap(seek(pack['games.help']),pack['games.help']);t=save('garden-help-'+language)
+  assert all(node(t,pack[f'games.garden.action.{action}']).get('enabled')=='false' for action in range(3))
+  tap(seek(pack['games.next']),pack['games.next']);tap(seek(pack['games.garden.action.1']),pack['games.garden.action.1']);t=save('garden-bloom-'+language)
+  assert any(pack['games.garden.stage.2'] in n.get('text','') for n in t.iter('node'))
+  tap(seek(pack['games.garden.action.2']),pack['games.garden.action.2']);t=save('garden-bouquet-'+language)
+  if language=='sl':assert node(t,pack['games.complete']) is not None
+  else:
+   assert node(t,pack['games.complete']) is None and node(t,pack['games.garden.finishedBed']) is not None
+   tap(seek(pack['games.stop']),pack['games.stop'])
+  tap(seek(pack['games.exit']),pack['games.exit']);assert node(save('garden-return-main-'+language),'com.rehab2:id/mainAacGridContainer') is not None
+ checks.append('SL/UK garden: explicit bed/action, incorrect action preserves bed, restart keeps planted state and selection, help makes no progress, explicit watering/gathering, completion of one bed vs voluntary stop of unfinished two-bed garden')
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
  checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

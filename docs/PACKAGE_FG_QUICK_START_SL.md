@@ -115,3 +115,7 @@ Začetni stopnji sta v zaščitenem centralnem katalogu, kategorija IGRE. Igre, 
 ## Razvrščanje barv in oblik — testna 936
 
 V IGRE izberite BARVE IN OBLIKE, stopnjo in ZAČNI. Kartico uvrstite v košarico z enako barvo in obliko. Košarice se ne premikajo. Napačna izbira ohrani isto kartico; po pravilni izberite NAPREJ. POMOČ pokaže ustrezno košarico brez štetja uspeha. PREMOR ali KOMUNIKATOR ohranita stanje, KONČAJ IGRO pa zaključi dejavnost. Osem kartic zaključi krog. Stopnja v zaščitenem katalogu in pacientova izrecna izbira uporabljata obstoječa pravila iger. Poročilo loči uvrščene kartice in izbire drugih košaric od drugih iger; to ni ocena samostojnega prepoznavanja ali okrevanja.
+
+## Moj vrt — testna 938
+
+V IGRE izberite MOJ VRT, velikost (ena do šest gredic) in ZAČNI. Izberite gredico, nato POSEJ, ZALIJ in ZBERI CVET. Naslednji korak je viden; napačna izbira gredice ne spremeni. Vrstni red gredic izbirate sami. POMOČ poudari naslednje dejanje, NAPREJ zapre pomoč brez izvedbe dejanja. PREMOR ali KOMUNIKATOR ohranita vrt; KONČAJ IGRO ga prostovoljno zaključi. Rastline ne propadajo in ničesar ni treba čakati. Poročilo loči izvedene korake nege, druge izbire, pomoč in premore. Vidna navodila ostanejo prisotna, zato to ni test samostojnega načrtovanja.

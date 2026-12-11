@@ -50,7 +50,7 @@ public final class PhotoPuzzleTest {
   var source=PatientOverview.INSTANCE.source(owner,snapshot,"");var view=PatientOverview.INSTANCE.view(source,"2026-01-01","","",false,TimeZone.getTimeZone("UTC"));
   for(String language:Arrays.asList("sl","uk")){
    String csv=new String(GameReports.INSTANCE.csv(source,view,language),StandardCharsets.UTF_8);var data=SafeCsv.read(csv);var fields=data.get(1);var row=data.get(3);
-   check(data.get(0).get(1).equals("4")&&row.get(fields.indexOf("placed_photo_tiles")).equals("4")&&row.get(fields.indexOf("other_tile_placements")).equals("5"),"Wrong puzzle fields");
+   check(data.get(0).get(1).equals("5")&&row.get(fields.indexOf("placed_photo_tiles")).equals("4")&&row.get(fields.indexOf("other_tile_placements")).equals("5"),"Wrong puzzle fields");
    check(row.get(fields.indexOf("matched_pairs")).isEmpty()&&row.get(fields.indexOf("target_hits")).isEmpty(),"Task metrics mixed");
    check(!csv.contains(photo)&&!csv.contains(hash)&&!csv.contains("seed"),"Private photo metadata exported");
   }

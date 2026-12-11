@@ -31,6 +31,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var blocks:FallingBlocks?=null
     private var target:TargetGame?=null
     private var sorting:SortingGame?=null
+    private var garden:GardenGame?=null
     private var puzzle:PhotoPuzzle?=null
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
@@ -103,7 +104,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
-    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
+    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
@@ -118,6 +119,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("butterfly.title")){choose("butterfly")}
             button(t("puzzle.title")){choosePhotos(0)}
             button(t("sorting.title")){choose("sorting")}
+            button(t("garden.title")){choose("garden")}
             button(t("notNow")){finish()}
         }
     }
@@ -153,6 +155,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
         if(kind=="sorting"){val suggested=GameRecord.sortingProposal(history,owner,L10n.ui(this),default)
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
+        if(kind=="garden"){val suggested=GameRecord.gardenProposal(history,owner,L10n.ui(this),default)
+            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
         if(kind=="puzzle")puzzlePhoto?.let{photo->
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(160)))
             val suggested=GameRecord.puzzleProposal(history,owner,L10n.ui(this),default,photo.id,photo.fingerprint)
@@ -177,6 +181,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         blocks=if(kind=="blocks")FallingBlocks(level,java.security.SecureRandom().nextLong())else null
         target=if(kind in TargetGame.kinds)TargetGame(kind,level,java.security.SecureRandom().nextLong())else null
         sorting=if(kind=="sorting")SortingGame(level,java.security.SecureRandom().nextLong())else null
+        garden=if(kind=="garden")GardenGame(level)else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
@@ -192,6 +197,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
         target=if(kind in TargetGame.kinds)TargetGame.restore(value.getJSONObject("game"))else null
         sorting=if(kind=="sorting")SortingGame.restore(value.getJSONObject("game"))else null
+        garden=if(kind=="garden")GardenGame.restore(value.getJSONObject("game"))else null
         puzzle=if(kind=="puzzle")PhotoPuzzle.restore(value.getJSONObject("game"))else null;puzzlePhoto=null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
@@ -271,6 +277,24 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
         }
+        garden?.let{g->
+            val selected=g.selection
+            message.text=if(selected<0)t("garden.chooseBed")else if(g.stage(selected)==3)t("garden.finishedBed")else
+                t("garden.nextAction","action" to t("garden.action.${g.stage(selected)}"))
+            (0 until g.size).toList().chunked(2).forEach{indices->val row=LinearLayout(this);root.addView(row)
+                indices.forEach{i->button(t("garden.bed","count" to number(i+1))+"\n"+t("garden.stage.${g.stage(i)}"),row){
+                    if(active()&&!helpShowing&&g.select(i)){persist("ACTIVE");render()}
+                }.apply{minHeight=dp(114);contentDescription=t("garden.bed","count" to number(i+1));isEnabled=!helpShowing
+                    setCompoundDrawables(null,GardenPicture(g.stage(i),dp(68)),null,null)
+                    if(i==selected)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe4efe1.toInt());setStroke(dp(3),0xff315b35.toInt())}
+                }}
+            }
+            for(action in 0..2)button(t("garden.action.$action")){
+                if(active()&&!helpShowing){val before=g.steps;if(g.care(action)){persist("ACTIVE");if(g.complete)complete()else{render();if(g.steps==before)message.text=t("garden.other")}}}
+            }.apply{isEnabled=selected>=0&&g.stage(selected)<3&&!helpShowing
+                if(helpShowing&&selected>=0&&g.stage(selected)==action)setBackgroundColor(0xfff7dc82.toInt())}
+            if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
+        }
         puzzle?.let{g->
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
@@ -292,7 +316,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
         beginUsage()
@@ -315,10 +339,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }
         button(t("stop")){stop();loadHome()}
     }
-    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true)complete() else render()}}
+    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
-        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:puzzle!!.snapshot())
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:puzzle!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
@@ -329,6 +353,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         blocks?.let{g->root.addView(TextView(this).apply{text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
         target?.let{g->root.addView(TextView(this).apply{text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
         sorting?.let{g->root.addView(TextView(this).apply{text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
+        garden?.let{g->root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))
+            root.addView(TextView(this).apply{text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
         puzzle?.let{g->root.addView(TextView(this).apply{text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
             puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
         }
