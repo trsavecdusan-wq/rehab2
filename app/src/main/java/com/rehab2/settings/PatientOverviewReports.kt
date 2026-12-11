@@ -52,6 +52,16 @@ object PatientOverviewReports {
             if(entry.sourceKind=="session")rows.add(ReportDocument.Paragraph(label("clinical.duration")+": "+bilingual{code->entry.actualMs?.let{L10n.measure(it/1000,"s",code)}?:L10n.text("clinical.unconfirmed",code)}))
             if(originals)entry.originals.forEach{(key,value)->rows.add(ReportDocument.Paragraph(label(key)+" • "+label("ui.original")+": "+value))}
         }
+        val games=GameReports.rows(source,view)
+        if(games.isNotEmpty()){
+            rows.add(ReportDocument.Paragraph(label("gameReport.title"),16f,true));rows.add(ReportDocument.Paragraph(label("gameReport.meaning")))
+            if(games.size>100)rows.add(ReportDocument.Paragraph(label("gameReport.limit")))
+            for(game in games.take(100)){
+                rows.add(ReportDocument.Paragraph(label("games.${game.kind}.title"),13f,true))
+                val other=secondary?.let{GameReports.summary(game,it,TimeZone.getTimeZone(view.zone)).toMap()}
+                GameReports.summary(game,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:"")))}
+            }
+        }
         return ReportDocument.pdf(rows,language,secondary)
     }
     fun csv(source:PatientOverview.Source,view:PatientOverview.View,language:String,originals:Boolean):ByteArray {

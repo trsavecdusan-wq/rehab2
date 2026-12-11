@@ -4,6 +4,8 @@ def games_ui(active):
  probe=adb('shell','am','instrument','-w','-e','gamesTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'games-repository.txt').write_text(probe)
  assert 'gamesTest=PASS:' in probe,probe
+ for language in ['sl','uk','bilingual']:
+  for extension in ['pdf','csv']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-games-{language}.{extension}',str(out/f'fg-games-{language}.{extension}'))
  checks.append('Signed game repository: encrypted common storage, atomic mixed-module settings and rollback, offline reopen, profile/module isolation, duplicate/stale/terminal write rejection')
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  def click_node(n):
@@ -22,9 +24,14 @@ def games_ui(active):
  tap(seek(sl['setting.games.gamesEnabled.title']),sl['setting.games.gamesEnabled.title'])
  t=save('games-opt-in');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='false';click_node(control)
  tap(save('games-opt-in-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('games-save-confirm'),sl['ui.confirm'])
+ tap(seek('▦ '+sl['ui.category.usage']),'▦ '+sl['ui.category.usage'])
+ tap(seek(sl['setting.usage.tracking.title']),sl['setting.usage.tracking.title'])
+ t=save('games-usage-opt-in');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='false';click_node(control)
+ tap(save('games-usage-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('games-usage-save'),sl['ui.confirm'])
  restart();t=save('games-after-opt-in');assert ET.tostring(node(t,'com.rehab2:id/mainAacGridContainer'),encoding='unicode')==grid_before
  t=open_games(sl);assert node(t,sl['games.start']) is None # entry never starts a game
  tap(t,sl['games.memory.title']);tap(save('games-memory-choice'),sl['games.start']);t=save('games-memory-start-sl')
+ assert node(t,sl['usage.visibleNotice']) is not None
  assert len([n for n in t.iter('node') if n.get('text')=='?'])==4
  tap(t,sl['games.hiddenCard'].replace('{count}','1'));t=save('games-memory-first')
  assert len([n for n in t.iter('node') if n.get('text')=='?'])==3

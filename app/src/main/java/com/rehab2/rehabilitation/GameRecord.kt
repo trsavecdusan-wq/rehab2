@@ -6,12 +6,12 @@ import org.json.JSONObject
 object GameRecord {
     fun validate(owner:String,id:String,v:JSONObject):ExerciseResult {
         require(v.getString("module")=="games"&&v.getString("patient")==owner&&v.getString("session")==id)
-        java.util.UUID.fromString(id);require(v.getLong("generation")>0&&v.getLong("sequence")>0)
+        java.util.UUID.fromString(id);require(v.getLong("generation")>0&&v.getLong("sequence")>0&&v.getLong("at")>0)
         val kind=v.getString("exercise");val game=v.getJSONObject("game")
         val counts=when(kind){
             "memory"->{val g=MemoryGame.restore(game);require(v.getInt("level")==g.pairs);Triple(g.attempts,g.matches,g.misses)}
             "blocks"->{val g=FallingBlocks.restore(game);require(v.getInt("level")==g.level);Triple(g.placed,0,0)}
-            else->error("UNKNOWN_GAME")
+            else->throw IllegalArgumentException("UNKNOWN_GAME")
         }
         val helped=v.getInt("help");require(helped in 0..100000)
         val outcome=ExerciseResult.Outcome.valueOf(v.getString("outcome"))

@@ -41,8 +41,31 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var helpShowing=false
     private var lobby:CallLobby?=null
     private var boardView:View?=null
+    private var usagePermission=com.rehab2.patient.UsageStore.Permission(false,0)
+    private var usage:com.rehab2.patient.PatientUsage.Collector?=null
+    private val usageRun=UUID.randomUUID().toString()
+    private var usageUnavailable=false
+    private var usageNotice:TextView?=null
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
+    private val heartbeat=object:Runnable {override fun run(){
+        if(active()){saveUsage(true);handler.postDelayed(this,30000)}else saveUsage(false)
+    }}
+    private fun clock()=com.rehab2.patient.PatientUsage.Clock(System.currentTimeMillis(),SystemClock.elapsedRealtime(),usageRun)
+    private fun beginUsage(){val s=session?:return
+        if(!active()||!usagePermission.enabled||usageUnavailable)return
+        if(usage==null)usage=com.rehab2.patient.PatientUsage.Collector(owner,"game",s.activity(),usagePermission.revision)
+        if(usage?.begin(clock())==true){handler.removeCallbacks(heartbeat);handler.postDelayed(heartbeat,30000)}
+    }
+    private fun saveUsage(keep:Boolean){val collector=usage?:return
+        if(!keep)handler.removeCallbacks(heartbeat)
+        val segment=if(keep)collector.checkpoint(clock())else collector.pause(clock())
+        if(segment!=null)worker.execute{
+            val stored=runCatching{if(AacPatientImages.store(this).currentPatientId()==owner)com.rehab2.patient.UsageStore(repo.db).append(owner,"game",collector.session,segment)else false}.getOrDefault(false)
+            if(!stored)runOnUiThread{if(current()){usageUnavailable=true;usage=null;handler.removeCallbacks(heartbeat);usageNotice?.text=L10n.uiText(this,"usage.unavailable")}}
+        }
+    }
+    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission)
     private val fall=object:Runnable {override fun run(){
         val g=blocks
         if(!active()||g==null||!settings.optBoolean("automaticFall")||g.level==1)return
@@ -65,6 +88,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
         root.addView(TextView(this).apply{text=title;textSize=26f})
         message=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+        usageNotice=if(usagePermission.enabled)TextView(this).apply{text=L10n.uiText(this@GamesActivity,if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,parent:LinearLayout=root,action:()->Unit):Button {
         val token=screen
@@ -76,9 +100,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
     private fun loadHome(){session=null;memory=null;blocks=null;page(t("title"));message.text=t("loading")
-        work({repo.db.atomic{Triple(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
-            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value})}}){(snapshot,records,prefs)->
-            val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=prefs
+        work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
+            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
+            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
             message.text=t("homeHelp")
             records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
@@ -107,7 +131,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         session=ActivitySession(owner,id,language).also{check(it.accept(owner,it.generation()));check(it.start(owner,it.generation()))}
         memory=if(kind=="memory")MemoryGame(level,java.security.SecureRandom().nextLong())else null
         blocks=if(kind=="blocks")FallingBlocks(level,java.security.SecureRandom().nextLong())else null
-        duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false
+        duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
         val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision).put("at",System.currentTimeMillis())
@@ -120,7 +144,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memory=if(kind=="memory")MemoryGame.restore(value.getJSONObject("game"))else null
         blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
-        duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing")
+        duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
         persist("PAUSED");pausedPage()
     }.onFailure{message.text=t("storageError")}}
     private fun render(){if(!active())return
@@ -158,9 +182,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null;persist("ACTIVE");if(memory!=null)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
+        beginUsage()
     }
     private fun scheduleFall(){handler.removeCallbacks(fall);if(active()&&blocks?.level?.let{it>1}==true&&settings.optBoolean("automaticFall"))handler.postDelayed(fall,settings.getInt("fallIntervalMs").toLong())}
-    private fun account(){handler.removeCallbacks(fall);if(activeAt>0){duration+=(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0);activeAt=0}}
+    private fun account(){saveUsage(false);handler.removeCallbacks(fall);if(activeAt>0){duration+=(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0);activeAt=0}}
     private fun pause(){val s=session?:return
         if(s.state()==ActivitySession.State.ACTIVE){account();s.incomingCall();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")}
         if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()
@@ -172,7 +197,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
         val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks!!.snapshot())
-            .put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
+            .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
             if(!ok)runOnUiThread{if(current())message.text=t("storageError")}}

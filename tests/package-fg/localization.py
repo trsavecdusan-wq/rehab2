@@ -69,6 +69,10 @@ class LocalizationTest(unittest.TestCase):
                 for part in ['title','help','result']:self.assertIn(f'games.{kind}.{part}',pack)
             for symbol in range(6):self.assertIn(f'games.symbol.{symbol}',pack)
             self.assertIn('ui.category.games',pack)
+            for name in ['TherapyActivity.kt','settings/GameReports.kt','settings/PatientOverviewReports.kt','patient/PatientOverview.kt']:
+                for key in re.findall(r'"(gameReport\.[a-zA-Z0-9_.]+)"',(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')):
+                    if not key.endswith('.'):self.assertTrue(key in pack,key)
+            for outcome in ['ACTIVE','PAUSED','COMPLETED','DECLINED','STOPPED','INTERRUPTED_BY_CALL','INTERRUPTED']:self.assertTrue('gameReport.outcome.'+outcome in pack,outcome)
     def test_placeholder_parity(self):
         placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
         for lang,d in self.packs.items():

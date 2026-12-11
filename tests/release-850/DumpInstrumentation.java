@@ -272,7 +272,40 @@ public class DumpInstrumentation extends Instrumentation {
         check((Boolean)invoke(repo,"writeGameResult",a,id,stopped),"Stop recorded");check(!(Boolean)invoke(repo,"writeGameResult",a,id,paused),"Stopped game reopened by stale callback");
         boolean rejected=false;try{invoke(repo,"writeGameResult",b,id,stopped);}catch(Exception e){rejected=true;}check(rejected,"Wrong game owner accepted");
         rejected=false;try{invoke(repo,"writeResult",a,id,new org.json.JSONObject(stopped.toString()).put("module","learning"));}catch(Exception e){rejected=true;}check(rejected,"Result module collision accepted");
-        invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection; synthetic UID only";
+        testGameReports(loader,invoke(repo,"getDb"));
+        invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
+    }
+    private void testGameReports(ClassLoader loader,Object db)throws Exception {
+        String owner=syntheticProfile(loader,"uk"),id=java.util.UUID.randomUUID().toString();
+        Object game=loader.loadClass("com.rehab2.rehabilitation.MemoryGame").getConstructor(int.class,long.class).newInstance(2,7L);invoke(game,"choose",0);
+        org.json.JSONObject value=new org.json.JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise","memory").put("language","uk")
+            .put("generation",4).put("sequence",2).put("level",2).put("at",1582502400000L).put("updatedAt",1582588800000L).put("durationMs",12000)
+            .put("help",1).put("pauses",1).put("outcome","PAUSED").put("game",invoke(game,"snapshot")).put("notes","PRIVATE_GAME_SOURCE");
+        invoke(db,"put",owner,"result",id,0L,value);
+        Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
+        Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");
+        invoke(settings,"save",owner,invoke(initial,"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        long permission=((Number)invoke(invoke(usage,"permission",owner),"getRevision")).longValue();String run=java.util.UUID.randomUUID().toString();
+        org.json.JSONObject segment=new org.json.JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("permissionRevision",permission)
+            .put("start",1582502400000L).put("observedEnd",1582502402000L).put("elapsedStart",100L).put("elapsedEnd",2100L).put("run",run).put("endRun",run).put("state","measured");
+        check((Boolean)invoke(usage,"append",owner,"game",id,segment)&&(Boolean)invoke(usage,"append",owner,"game",id,segment),"Game usage append/idempotency");
+        Object current=invoke(settings,"read",owner);allow.put("usage.tracking","false");invoke(settings,"save",owner,invoke(current,"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        check(!(Boolean)invoke(usage,"append",owner,"game",id,new org.json.JSONObject(segment.toString()).put("id",java.util.UUID.randomUUID().toString())),"Game usage permission revocation ignored");
+        Object projection=loader.loadClass("com.rehab2.patient.PatientOverview").getField("INSTANCE").get(null);
+        Object reports=loader.loadClass("com.rehab2.settings.PatientOverviewReports").getField("INSTANCE").get(null),games=loader.loadClass("com.rehab2.settings.GameReports").getField("INSTANCE").get(null);
+        Object source=invoke(projection,"source",owner,invoke(db,"snapshot",owner),"");Object view=invoke(projection,"view",source,"2020-02-25","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        Object previous=invoke(projection,"view",source,"2020-02-24","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        check(((java.util.List<?>)invoke(games,"rows",source,previous)).isEmpty(),"Future game metrics in historical report");
+        check(((Number)invoke(invoke(view,"getUsage"),"getTotalMs")).longValue()==2000L,"Result duration double counted as usage");
+        for(String language:new String[]{"sl","uk","bilingual"}){
+            String code=language.equals("bilingual")?"sl":language;
+            byte[] pdf=(byte[])invoke(reports,"pdf",source,view,null,code,language.equals("bilingual")?"uk":null,false,false);
+            byte[] csv=(byte[])invoke(games,"csv",source,view,code);
+            check(!new String(csv,"UTF-8").contains("PRIVATE_GAME_SOURCE"),"Private game fields exported");
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".pdf"))){file.write(pdf);}
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".csv"))){file.write(csv);}
+        }
     }
     private static Object invoke(Object target,String name,Object... arguments)throws Exception {
         for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length){

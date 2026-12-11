@@ -20,7 +20,7 @@ Pri obstoječi povezavi so na začetku fotografija in ime pacienta, velik gumb z
 
 ## Evidenca aktivne uporabe
 
-V zaščitenih NASTAVITVE, POMOČ IN POROČILA odprite Evidenca uporabe. Spremljanje aktivne uporabe je privzeto izključeno. Če ga vključite, potrdite skupino sprememb; ob naslednjem odprtju učenja se pokaže vidno obvestilo. Merijo se samo prostovoljno začete naloge v ospredju, ne meni, premor ali čas prižgane tablice. Izklop prepreči nove intervale, ohrani pa stare. Druge dejavnosti še niso merjene.
+V zaščitenih NASTAVITVE, POMOČ IN POROČILA odprite Evidenca uporabe. Spremljanje aktivne uporabe je privzeto izključeno. Če ga vključite, potrdite skupino sprememb; ob naslednjem odprtju učenja ali začetih iger se pokaže vidno obvestilo. Merijo se samo prostovoljno začete naloge v ospredju, ne meni, premor ali čas prižgane tablice. Izklop prepreči nove intervale, ohrani pa stare. Poleg učenja sta trenutno merjena spomin in padajoče oblike.
 
 Znani datum začetka uporabe vnesite le, če je dejansko znan. Prazno ni napaka. Namestitev APK in prvi ohranjeni interval nista samodejni dokaz prve uporabe. Popravki ostanejo v zgodovini.
 

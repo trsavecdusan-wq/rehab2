@@ -1,0 +1,44 @@
+import com.rehab2.rehabilitation.*;
+import com.rehab2.settings.*;
+import com.rehab2.patient.*;
+import org.json.*;
+import java.util.*;
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+
+public final class GameReportsTest {
+ static int checks;
+ static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+ static String owner="00000000-0000-0000-0000-000000000001",id="00000000-0000-0000-0000-000000000005";
+ static JSONObject snapshot(JSONObject game){JSONObject s=new JSONObject().put("schema",1).put("patient",owner).put("number",99);
+  for(String kind:new String[]{"state","period","session","result","observation","report","archive"})s.put(kind,new JSONArray());
+  s.getJSONArray("result").put(new JSONObject().put("id",id).put("revision",1).put("value",game));return s;}
+ static PatientOverview.View view(PatientOverview.Source s,String date,String category){return PatientOverview.INSTANCE.view(s,date,"",category,false,TimeZone.getTimeZone("UTC"));}
+ public static void main(String[] args)throws Exception {
+  LoadLanguagePacks.initialize(Path.of(args[0]));MemoryGame m=new MemoryGame(2,7);m.choose(0);
+  JSONObject rec=new JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise","memory").put("language","uk")
+   .put("generation",3).put("sequence",1).put("level",2).put("at",1582502400000L).put("updatedAt",1582588800000L).put("durationMs",1234)
+   .put("help",0).put("pauses",1).put("outcome","PAUSED").put("game",m.snapshot()).put("notes","PRIVATE_NOTE").put("token","DO_NOT_EXPORT");
+  var source=PatientOverview.INSTANCE.source(owner,snapshot(rec),"");var before=view(source,"2020-02-24","");var after=view(source,"2020-02-25","");
+  check(before.getEntries().size()==1&&before.getEntries().get(0).getActualMs()==null,"Future duration leaked into historical timeline");
+  check(GameReports.INSTANCE.rows(source,before).isEmpty(),"Future stored metrics included");
+  var rows=GameReports.INSTANCE.rows(source,after);check(rows.size()==1&&rows.get(0).getDuration()==1234L,"Known snapshot omitted");
+  check(after.getUsage().getTotalMs()==null,"Game duration invented measured use");
+  check(after.getEntries().get(0).getActualMs()==1234L,"Known game duration missing from timeline");
+  check(GameReports.INSTANCE.rows(source,view(source,"2020-02-25","health")).isEmpty(),"Activity ignores category filter");
+  var legacy=PatientOverview.INSTANCE.source(owner,snapshot(new JSONObject(rec.toString()).put("updatedAt",JSONObject.NULL)),"");
+  check(GameReports.INSTANCE.rows(legacy,view(legacy,"2026-01-01","")).isEmpty(),"Unknown 908 snapshot chronology invented");
+  check(view(legacy,"2026-01-01","").getEntries().get(0).getActualMs()==null,"Unknown chronology counted duration");
+  for(String language:Arrays.asList("sl","uk")){
+   String csv=new String(GameReports.INSTANCE.csv(source,after,language),StandardCharsets.UTF_8);var data=SafeCsv.read(csv);var fields=data.get(1);
+   check(data.size()==4&&data.get(3).get(fields.indexOf("duration_ms")).equals("1234"),"Stable machine duration");
+   check(data.get(3).get(fields.indexOf("outcome_id")).equals("PAUSED")&&data.get(3).get(fields.indexOf("language")).equals("uk"),"Stable outcome/language");
+   check(!csv.contains("PRIVATE_NOTE")&&!csv.contains("DO_NOT_EXPORT")&&!csv.contains("cards")&&!csv.contains("seed"),"Private payload leaked");
+   check(!GameReports.INSTANCE.summary(rows.get(0),language,TimeZone.getTimeZone("UTC")).isEmpty(),"Localized detail empty");
+  }
+  JSONObject invalid=new JSONObject(rec.toString()).put("patient",UUID.randomUUID().toString());var bad=PatientOverview.INSTANCE.source(owner,snapshot(invalid),"");
+  check(view(bad,"2020-02-25","").getInvalidSources()==1&&GameReports.INSTANCE.rows(bad,view(bad,"2020-02-25","")).isEmpty(),"Wrong patient game included");
+  invalid=new JSONObject(rec.toString()).put("exercise","unknown");bad=PatientOverview.INSTANCE.source(owner,snapshot(invalid),"");check(view(bad,"2020-02-25","").getInvalidSources()==1,"Malformed game blocks whole overview");
+  System.out.println("Game reports: "+checks+" historical, privacy, localization and measured-use separation checks passed");
+ }
+}

@@ -88,6 +88,11 @@ jobs:
         run: |
           python3 -m pip install pypdf==6.1.1
           python3 tests/package-fg/pdf_language.py build/ui850/evidence
+      - name: Validate game document languages and stable CSV
+        if: inputs.scenario == 'games'
+        run: |
+          python3 -m pip install pypdf==6.1.1
+          python3 tests/package-fg/games_pdf.py build/ui850/evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:

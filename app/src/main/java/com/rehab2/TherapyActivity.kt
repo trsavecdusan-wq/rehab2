@@ -301,8 +301,13 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
                     var entryText="● "+com.rehab2.settings.PatientOverviewReports.date(entry,language)+"\n"+t("overview.category."+entry.category)+"\n"+com.rehab2.settings.PatientOverviewReports.title(entry,language)
                     if(entry.archived)entryText+="\n"+t("patient.eventCsv.archived")
                     if(entry.category=="health")entryText+="\n"+com.rehab2.settings.L10n.measure(com.rehab2.patient.PatientDates.daysBetween(entry.date,view.reference)?:0,"days",language)
-                    if(entry.sourceKind=="session")entryText+="\n"+(entry.actualMs?.let{com.rehab2.settings.L10n.measure(it/1000,"s",language)}?:t("clinical.unconfirmed"))
+                    if(entry.sourceKind=="session"||entry.actualMs!=null)entryText+="\n"+(entry.actualMs?.let{com.rehab2.settings.L10n.measure(it/1000,"s",language)}?:t("clinical.unconfirmed"))
                     card(list,entryText,entry.category,"overview.help")
+                    if(entry.sourceKind=="result"&&entry.title.startsWith("games."))list.addView(Button(this).apply{text=t("gameReport.detail");isAllCaps=false;minHeight=64;setOnClickListener{
+                        val game=com.rehab2.settings.GameReports.rows(source,view).firstOrNull{it.id==entry.sourceId}
+                        val detail=if(game==null)t("gameReport.historyUnknown") else com.rehab2.settings.GameReports.summary(game,language,java.util.TimeZone.getTimeZone(view.zone)).joinToString("\n"){t(it.first)+": "+it.second}
+                        AlertDialog.Builder(this@TherapyActivity).setTitle(t(entry.title)).setMessage(detail+"\n\n"+t("gameReport.meaning")).setPositiveButton(t("ui.back"),null).show()
+                    }})
                     if(entry.originals.isNotEmpty())list.addView(Button(this).apply{text=t("ui.original");contentDescription=text;isAllCaps=false;minHeight=64;setOnClickListener {
                         AlertDialog.Builder(this@TherapyActivity).setTitle(t("ui.original")).setMessage(entry.originals.joinToString("\n\n"){t(it.first)+": "+it.second}).setPositiveButton(t("ui.back"),null).show()
                     }})
@@ -347,10 +352,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         val age=CheckBox(this).apply{text=t("overview.includeAge");body.addView(this)}
         val compare=com.rehab2.settings.CalendarDateField(this,EditText(this).apply{hint=t("overview.compareDate");contentDescription=t("overview.compareDate");body.addView(this)}){language}.apply{pastOnly=true}
         val usageCsv=Button(this).apply{text=t("usage.exportCsv");minHeight=64;body.addView(this)}
+        val gamesCsv=Button(this).apply{text=t("gameReport.exportCsv");minHeight=64;body.addView(this)}
         val error=TextView(this).apply{body.addView(this)}
         val dialog=AlertDialog.Builder(this).setTitle(t("overview.export")).setView(ScrollView(this).apply{addView(body)})
             .setPositiveButton(t("clinical.pdf"),null).setNeutralButton(t("clinical.csv"),null).setNegativeButton(t("ui.back"),null).create()
         dialog.setOnShowListener {
+            gamesCsv.setOnClickListener {
+                if(busy)return@setOnClickListener
+                val code=languages.primary;dialog.dismiss()
+                work({com.rehab2.settings.GameReports.csv(source,view,code)}){pendingExport=it;export.launch("REHAB-games.csv")}
+            }
             usageCsv.setOnClickListener {
                 if(busy)return@setOnClickListener
                 val code=languages.primary;dialog.dismiss()

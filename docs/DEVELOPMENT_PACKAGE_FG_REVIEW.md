@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 910 — igralna časovnica, izvoz in dovoljena uporaba
+
+`GamesActivity` uporablja isti `UsageStore` kot učenje, z vidnim obvestilom, monotono uro, preverbo trenutnega dovoljenja ob shranjevanju in ustavitvijo v ozadju. Rezultati igre in meritev uporabe ostanejo različna vira; iz 12 sekund igralnega rezultata ne nastane dodatnih 12 sekund uporabe.
+
+`GameReports`, `PatientOverview`, `PatientOverviewReports` in `TherapyActivity` dodajo pregled podrobnosti ter SL/UK/dvojezični PDF in CSV. Za zgodovinska merila je potreben znan čas zadnje shranitve; stari zapisi 908 ga nimajo in niso samodejno potrjeni kot zgodovinska meritev. Podrobni izvoz filtrira po datumu zadnje shranitve, časovnica pa ohrani začetek aktivnosti. Dovoljene stolpce izberemo iz validiranega zapisa, ne iz poljubnih zasebnih polj. CSV ni uvoz terapevtskih rezultatov.
+
+Lokalno uspejo končna kompilacija, celotni JVM sklop in 48 preverjanj prevodov. Novih 18 kontrol pokriva zgodovinske meje, neveljavne zapise, ločitev pacientov, zasebnost in stabilne strojne vrednosti. Pripravljeni podpisani Androidov scenarij preverja ločeno 2 s uporabo/12 s rezultat, izklop dovoljenja, šest dokumentov in dejansko vidno obvestilo v igri; izvedba in vizualni pregled novih PDF še čakata.
+
+908 je potrjen s CI 48802415960 in 48802466192. Preneseni rezultati potrjujejo pet sklopov, vključno z nadgradnjo iz 882 in ohranitvijo sintetičnih podatkov. SL spomin in UK oblike sta vizualno pregledana. To ni namestitev ali praktični preizkus na fizičnih napravah.
+
 ## Kandidat 908 — prvi igri in skupna shramba
 
 Novi `GamesActivity`, `rehabilitation/MemoryGame`, `FallingBlocks` in `GameRecord` sestavijo dejansko uporabna spomin in padajoče oblike. `LearningRepository` ohranja stare učne metode in ločeno filtriranje, igralni zapisi pa uporabljajo isto šifrirano tabelo z zaščito pred poznim prepisom. `SettingsCatalog`/`SettingsCsv`, centralni SL/UK slovarji, `PatientModules` in manifest dodajo zaščiteno vključitev, stopnje in hitrost. Podpisovanje, zvočna pot, radio, klicna koda, osebne fotografije in glavna mreža niso predelani.

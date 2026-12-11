@@ -22,6 +22,10 @@ if($LASTEXITCODE -ne 0){throw 'Phone start test compilation failed'}
 if($LASTEXITCODE -ne 0){throw 'Phone start tests failed'}
 & java -cp "$out;$cp" ProfileSpeechLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Profile language tests failed'}
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'GameReportsTest.java')
+if($LASTEXITCODE -ne 0){throw 'Game report test compilation failed'}
+& java -cp "$out;$cp" GameReportsTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Game report tests failed'}
 & java -cp "$out;$cp" UpdateDiagnosticsTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Update diagnostic tests failed'}
 
