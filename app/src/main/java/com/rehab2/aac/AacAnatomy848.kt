@@ -16,35 +16,24 @@ object AacAnatomy848 {
     private val picturedSide=mapOf("arm_shoulder" to "left","arm_wrist" to "left","arm_palm" to "right",
         "arm_fingers" to "right","arm_forearm" to "right","arm_upper" to "right",
         "leg_hip" to "right","leg_thigh" to "right","leg_shin" to "left","leg_foot" to "right","leg_toes" to "right")
-    private val parts=mapOf(
-        "arm_shoulder" to listOf("leva rama","desna rama","ліве плече","праве плече"),
-        "arm_upper" to listOf("leva nadlaket","desna nadlaket","ліва верхня частина руки","права верхня частина руки"),
-        "arm_elbow" to listOf("levi komolec","desni komolec","лівий лікоть","правий лікоть"),
-        "arm_forearm" to listOf("leva podlaket","desna podlaket","ліве передпліччя","праве передпліччя"),
-        "arm_wrist" to listOf("levo zapestje","desno zapestje","ліве зап'ястя","праве зап'ястя"),
-        "arm_palm" to listOf("leva dlan","desna dlan","ліва долоня","права долоня"),
-        "arm_fingers" to listOf("prsti leve roke","prsti desne roke","пальці лівої руки","пальці правої руки"),
-        "leg_hip" to listOf("levi kolk","desni kolk","лівий кульшовий суглоб","правий кульшовий суглоб"),
-        "leg_thigh" to listOf("levo stegno","desno stegno","ліве стегно","праве стегно"),
-        "leg_knee" to listOf("levo koleno","desno koleno","ліве коліно","праве коліно"),
-        "leg_shin" to listOf("leva golen","desna golen","ліва гомілка","права гомілка"),
-        "leg_ankle" to listOf("levi gleženj","desni gleženj","ліва щиколотка","права щиколотка"),
-        "leg_foot" to listOf("levo stopalo","desno stopalo","ліва стопа","права стопа"),
-        "leg_toes" to listOf("prsti leve noge","prsti desne noge","пальці лівої ноги","пальці правої ноги"))
+    private val parts=setOf("arm_shoulder","arm_upper","arm_elbow","arm_forearm","arm_wrist","arm_palm","arm_fingers","leg_hip","leg_thigh","leg_knee","leg_shin","leg_ankle","leg_foot","leg_toes")
     fun contextual(item:AacItem)=item.semanticTags.any { it.startsWith(PREFIX) }
     fun children(parent:AacItem,children:List<AacItem>):List<AacItem>{
         val route=parent.id.takeIf { it in roots } ?: parent.semanticTags.firstOrNull { it.startsWith(PREFIX) }?.removePrefix(PREFIX) ?: return children
         return children.map { item->
             if(item.userEdited||item.locked||item.translationManualOverride)item else {
                 val base=item.copy(semanticTags=item.semanticTags.filterNot { it.startsWith(PREFIX) }+(PREFIX+route))
-                val words=parts[item.id]
-                if(words==null)base else {
-                    val side=if(route.startsWith("left"))0 else 1;val sl=words[side];val uk=words[side+2]
-                    val plural=item.id in setOf("arm_fingers","leg_toes")
-                    val speechSl="${if(plural)"Bolijo" else "Boli"} me $sl."
-                    val speechUk="У мене ${if(plural)"болять" else "болить"} $uk."
-                    base.copy(labelSl=sl.uppercase(),labelUk=uk.uppercase(),labelByLanguage=base.labelByLanguage+mapOf("sl" to sl.uppercase(),"uk" to uk.uppercase()),
-                        speakTextSl=speechSl,speechText=speechSl,speakTextUk=speechUk,speechTextByLanguage=base.speechTextByLanguage+mapOf("sl" to speechSl,"uk" to speechUk))
+                if(item.id !in parts)base else {
+                    val side=if(route.startsWith("left"))"left" else "right"
+                    val labels=com.rehab2.settings.L10n.supported().associateWith { language ->
+                        com.rehab2.settings.L10n.text("content.anatomy.${item.id}.$side.label",language)
+                    }
+                    val speech=com.rehab2.settings.L10n.supported().associateWith { language ->
+                        com.rehab2.settings.L10n.text("content.anatomy.${item.id}.$side.speech",language)
+                    }
+                    base.copy(labelSl=labels.getValue("sl"),labelUk=labels["uk"],labelByLanguage=base.labelByLanguage+labels,
+                        speakTextSl=speech.getValue("sl"),speechText=speech[base.baseLanguage]?:base.speechText,
+                        speakTextUk=speech["uk"],speechTextByLanguage=base.speechTextByLanguage+speech)
                 }
             }
         }

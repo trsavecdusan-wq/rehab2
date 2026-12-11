@@ -372,4 +372,15 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/java/com/rehab2/aac/AacV2PageAdapter.kt').read_text(encoding='utf-8')
         for field in ['labelByLanguage','speechTextByLanguage','questionByLanguage','baseLanguage']:
             self.assertIn(field+' =',source)
+    def test_context_labels_match_originals_and_shared_catalog(self):
+        baseline=json.loads((ROOT/'tests/package-fg/anatomy-language-baseline.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(baseline),28)
+        for context,values in baseline.items():
+            for language in self.languages:
+                for field in ['label','speech']:
+                    self.assertEqual(self.packs[language]['content.anatomy.'+context+'.'+field],values[language+'.'+field])
+        source=(ROOT/'app/src/main/java/com/rehab2/calls/CallIdentity.kt').read_text(encoding='utf-8')
+        self.assertNotIn('Pacient /',source);self.assertNotIn('Kontakt /',source)
+        for field in ['patient','contact']:
+            for pack in self.packs.values():self.assertIn('call.identity.'+field,pack)
 if __name__=='__main__':unittest.main()

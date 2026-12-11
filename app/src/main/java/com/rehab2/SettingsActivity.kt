@@ -2357,7 +2357,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         switchStatusOrientationDate.isEnabled = settings.enabled
         switchStatusOrientationTime.isEnabled = settings.enabled
         switchStatusOrientationWeather.isEnabled = settings.enabled && settings.weatherSourceUrl.isNotBlank()
-        editStatusWeatherSourceName.setText(settings.selectedWeatherSourceName.ifBlank { t("screen.settings.runtime.275a6aa1221d") })
+        editStatusWeatherSourceName.setText(settings.editableSourceName())
+        editStatusWeatherSourceName.hint = settings.sourceName(com.rehab2.settings.L10n.ui(this))
         editStatusWeatherSourceUrl.setText(settings.weatherSourceUrl)
         txtStatusOrientationStatus.text = if (settings.enabled) {
             t("screen.settings.runtime.cd2c7acfb139")
@@ -2434,6 +2435,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     this,
                     StatusOrientationSettings.load(this).copy(
                         selectedWeatherSourceName = selected.name,
+                        sourceNameKind = "custom",
                         weatherSourceUrl = selected.url,
                         lastUpdatedAt = System.currentTimeMillis()
                     )
@@ -2450,7 +2452,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val saved = StatusOrientationSettings.save(
             this,
             StatusOrientationSettings.load(this).copy(
-                selectedWeatherSourceName = sourceName.ifBlank { "Ro\u010dni vir" },
+                selectedWeatherSourceName = sourceName,
+                sourceNameKind = if(sourceName.isNotBlank()) "custom" else if(sourceUrl.isBlank() || sourceUrl==StatusOrientationSettings.DEFAULT_WEATHER_SOURCE_URL) "default" else "manual",
                 weatherSourceUrl = sourceUrl,
                 speakWeather = sourceUrl.isNotBlank() && switchStatusOrientationWeather.isChecked,
                 lastUpdatedAt = System.currentTimeMillis()

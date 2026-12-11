@@ -1,0 +1,170 @@
+{
+  "arm_shoulder.left": {
+    "sl.label": "LEVA RAMA",
+    "sl.speech": "Boli me leva rama.",
+    "uk.label": "ЛІВЕ ПЛЕЧЕ",
+    "uk.speech": "У мене болить ліве плече."
+  },
+  "arm_shoulder.right": {
+    "sl.label": "DESNA RAMA",
+    "sl.speech": "Boli me desna rama.",
+    "uk.label": "ПРАВЕ ПЛЕЧЕ",
+    "uk.speech": "У мене болить праве плече."
+  },
+  "arm_upper.left": {
+    "sl.label": "LEVA NADLAKET",
+    "sl.speech": "Boli me leva nadlaket.",
+    "uk.label": "ЛІВА ВЕРХНЯ ЧАСТИНА РУКИ",
+    "uk.speech": "У мене болить ліва верхня частина руки."
+  },
+  "arm_upper.right": {
+    "sl.label": "DESNA NADLAKET",
+    "sl.speech": "Boli me desna nadlaket.",
+    "uk.label": "ПРАВА ВЕРХНЯ ЧАСТИНА РУКИ",
+    "uk.speech": "У мене болить права верхня частина руки."
+  },
+  "arm_elbow.left": {
+    "sl.label": "LEVI KOMOLEC",
+    "sl.speech": "Boli me levi komolec.",
+    "uk.label": "ЛІВИЙ ЛІКОТЬ",
+    "uk.speech": "У мене болить лівий лікоть."
+  },
+  "arm_elbow.right": {
+    "sl.label": "DESNI KOMOLEC",
+    "sl.speech": "Boli me desni komolec.",
+    "uk.label": "ПРАВИЙ ЛІКОТЬ",
+    "uk.speech": "У мене болить правий лікоть."
+  },
+  "arm_forearm.left": {
+    "sl.label": "LEVA PODLAKET",
+    "sl.speech": "Boli me leva podlaket.",
+    "uk.label": "ЛІВЕ ПЕРЕДПЛІЧЧЯ",
+    "uk.speech": "У мене болить ліве передпліччя."
+  },
+  "arm_forearm.right": {
+    "sl.label": "DESNA PODLAKET",
+    "sl.speech": "Boli me desna podlaket.",
+    "uk.label": "ПРАВЕ ПЕРЕДПЛІЧЧЯ",
+    "uk.speech": "У мене болить праве передпліччя."
+  },
+  "arm_wrist.left": {
+    "sl.label": "LEVO ZAPESTJE",
+    "sl.speech": "Boli me levo zapestje.",
+    "uk.label": "ЛІВЕ ЗАП'ЯСТЯ",
+    "uk.speech": "У мене болить ліве зап'ястя."
+  },
+  "arm_wrist.right": {
+    "sl.label": "DESNO ZAPESTJE",
+    "sl.speech": "Boli me desno zapestje.",
+    "uk.label": "ПРАВЕ ЗАП'ЯСТЯ",
+    "uk.speech": "У мене болить праве зап'ястя."
+  },
+  "arm_palm.left": {
+    "sl.label": "LEVA DLAN",
+    "sl.speech": "Boli me leva dlan.",
+    "uk.label": "ЛІВА ДОЛОНЯ",
+    "uk.speech": "У мене болить ліва долоня."
+  },
+  "arm_palm.right": {
+    "sl.label": "DESNA DLAN",
+    "sl.speech": "Boli me desna dlan.",
+    "uk.label": "ПРАВА ДОЛОНЯ",
+    "uk.speech": "У мене болить права долоня."
+  },
+  "arm_fingers.left": {
+    "sl.label": "PRSTI LEVE ROKE",
+    "sl.speech": "Bolijo me prsti leve roke.",
+    "uk.label": "ПАЛЬЦІ ЛІВОЇ РУКИ",
+    "uk.speech": "У мене болять пальці лівої руки."
+  },
+  "arm_fingers.right": {
+    "sl.label": "PRSTI DESNE ROKE",
+    "sl.speech": "Bolijo me prsti desne roke.",
+    "uk.label": "ПАЛЬЦІ ПРАВОЇ РУКИ",
+    "uk.speech": "У мене болять пальці правої руки."
+  },
+  "leg_hip.left": {
+    "sl.label": "LEVI KOLK",
+    "sl.speech": "Boli me levi kolk.",
+    "uk.label": "ЛІВИЙ КУЛЬШОВИЙ СУГЛОБ",
+    "uk.speech": "У мене болить лівий кульшовий суглоб."
+  },
+  "leg_hip.right": {
+    "sl.label": "DESNI KOLK",
+    "sl.speech": "Boli me desni kolk.",
+    "uk.label": "ПРАВИЙ КУЛЬШОВИЙ СУГЛОБ",
+    "uk.speech": "У мене болить правий кульшовий суглоб."
+  },
+  "leg_thigh.left": {
+    "sl.label": "LEVO STEGNO",
+    "sl.speech": "Boli me levo stegno.",
+    "uk.label": "ЛІВЕ СТЕГНО",
+    "uk.speech": "У мене болить ліве стегно."
+  },
+  "leg_thigh.right": {
+    "sl.label": "DESNO STEGNO",
+    "sl.speech": "Boli me desno stegno.",
+    "uk.label": "ПРАВЕ СТЕГНО",
+    "uk.speech": "У мене болить праве стегно."
+  },
+  "leg_knee.left": {
+    "sl.label": "LEVO KOLENO",
+    "sl.speech": "Boli me levo koleno.",
+    "uk.label": "ЛІВЕ КОЛІНО",
+    "uk.speech": "У мене болить ліве коліно."
+  },
+  "leg_knee.right": {
+    "sl.label": "DESNO KOLENO",
+    "sl.speech": "Boli me desno koleno.",
+    "uk.label": "ПРАВЕ КОЛІНО",
+    "uk.speech": "У мене болить праве коліно."
+  },
+  "leg_shin.left": {
+    "sl.label": "LEVA GOLEN",
+    "sl.speech": "Boli me leva golen.",
+    "uk.label": "ЛІВА ГОМІЛКА",
+    "uk.speech": "У мене болить ліва гомілка."
+  },
+  "leg_shin.right": {
+    "sl.label": "DESNA GOLEN",
+    "sl.speech": "Boli me desna golen.",
+    "uk.label": "ПРАВА ГОМІЛКА",
+    "uk.speech": "У мене болить права гомілка."
+  },
+  "leg_ankle.left": {
+    "sl.label": "LEVI GLEŽENJ",
+    "sl.speech": "Boli me levi gleženj.",
+    "uk.label": "ЛІВА ЩИКОЛОТКА",
+    "uk.speech": "У мене болить ліва щиколотка."
+  },
+  "leg_ankle.right": {
+    "sl.label": "DESNI GLEŽENJ",
+    "sl.speech": "Boli me desni gleženj.",
+    "uk.label": "ПРАВА ЩИКОЛОТКА",
+    "uk.speech": "У мене болить права щиколотка."
+  },
+  "leg_foot.left": {
+    "sl.label": "LEVO STOPALO",
+    "sl.speech": "Boli me levo stopalo.",
+    "uk.label": "ЛІВА СТОПА",
+    "uk.speech": "У мене болить ліва стопа."
+  },
+  "leg_foot.right": {
+    "sl.label": "DESNO STOPALO",
+    "sl.speech": "Boli me desno stopalo.",
+    "uk.label": "ПРАВА СТОПА",
+    "uk.speech": "У мене болить права стопа."
+  },
+  "leg_toes.left": {
+    "sl.label": "PRSTI LEVE NOGE",
+    "sl.speech": "Bolijo me prsti leve noge.",
+    "uk.label": "ПАЛЬЦІ ЛІВОЇ НОГИ",
+    "uk.speech": "У мене болять пальці лівої ноги."
+  },
+  "leg_toes.right": {
+    "sl.label": "PRSTI DESNE NOGE",
+    "sl.speech": "Bolijo me prsti desne noge.",
+    "uk.label": "ПАЛЬЦІ ПРАВОЇ НОГИ",
+    "uk.speech": "У мене болять пальці правої ноги."
+  }
+}

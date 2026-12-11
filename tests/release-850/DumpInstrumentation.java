@@ -646,6 +646,15 @@ public class DumpInstrumentation extends Instrumentation {
         Object multilingualPage=invoke(v2Adapter,"toAacPage",invoke(v2Parser,"parse",new org.json.JSONObject().put("version",2).put("pageId","test").put("title","Test").put("titleByLanguage",new org.json.JSONObject().put("uk","Сторінка")).put("nodes",new org.json.JSONArray().put(languageNode))));
         Object multilingualItem=((java.util.List<?>)invoke(multilingualPage,"getItems")).get(0);
         check(invoke(multilingualPage,"titleFor","uk").equals("Сторінка")&&((java.util.Map<?,?>)invoke(multilingualItem,"getSpeechTextByLanguage")).get("de").equals("Meine Aussage."),"V2 page lost additional language");
+        Object anatomyContext=loader.loadClass("com.rehab2.aac.AacAnatomy848").getField("INSTANCE").get(null);
+        Object anatomyParent=parseStoredIcon.invoke(legacyLoader,new org.json.JSONObject().put("id","left_arm").put("labelSl","factory"),0);
+        Object anatomyChild=parseStoredIcon.invoke(legacyLoader,new org.json.JSONObject().put("id","arm_wrist").put("labelSl","factory").put("imagePath","KEEP.png"),0);
+        Object anatomyResult=((java.util.List<?>)invoke(anatomyContext,"children",anatomyParent,java.util.Collections.singletonList(anatomyChild))).get(0);
+        check(((java.util.Map<?,?>)invoke(anatomyResult,"getSpeechTextByLanguage")).get("uk").equals("У мене болить ліве зап'ястя."),"Anatomy context still tied to SL or wrong side");
+        check(invoke(anatomyResult,"getImagePath").equals("KEEP.png"),"Language changed anatomy media");
+        Object weatherLanguage=loader.loadClass("com.rehab2.aac.StatusOrientationSettings").getConstructor(boolean.class,boolean.class,boolean.class,boolean.class,boolean.class,String.class,String.class,long.class,String.class)
+            .newInstance(true,true,true,true,false,"https://example.invalid","Ročni vir",0L,"");
+        check(invoke(weatherLanguage,"sourceName","uk").equals("Власне джерело")&&invoke(weatherLanguage,"getSelectedWeatherSourceName").equals("Ročni vir"),"Weather source original overwritten or untranslated");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

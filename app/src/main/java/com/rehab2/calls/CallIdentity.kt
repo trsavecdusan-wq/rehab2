@@ -19,9 +19,9 @@ object CallIdentity {
     fun remote(c:Context,contact:String="",response:JSONObject?=null):String {
         if(CallNetwork.peer(c)) {
             if(response!=null)remember(c,response)
-            return clean(c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getString("patient_name","").orEmpty()).ifBlank { "Pacient / Пацієнт" }
+            return clean(c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getString("patient_name","").orEmpty()).ifBlank { com.rehab2.settings.L10n.uiText(c,"call.identity.patient") }
         }
         return runCatching { CallContactStore.contacts(c).firstOrNull { CallNetwork.key(c,it)==contact }?.name }
-            .getOrNull()?.let(::clean)?.takeIf { it.isNotBlank() } ?: "Kontakt / Контакт"
+            .getOrNull()?.let(::clean)?.takeIf { it.isNotBlank() } ?: com.rehab2.settings.L10n.uiText(c,"call.identity.contact")
     }
 }

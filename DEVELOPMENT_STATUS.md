@@ -2,6 +2,10 @@
 
 ## Aktivni paket F + G – EXTRA HIGH
 
+- **VERIFIED lokalno / Android čaka – telesni konteksti in nadomestna imena**: 6038 skupnih ključev, 39 testov slovarja in 208 dodatnih JVM kontrol. Vseh 28 kombinacij strani telesa ohrani stare SL/UK napise in stavke, slike, ID-je ter povezave; osebne/zaklenjene vsebine ostanejo nedotaknjene. Nadomestni imeni pacienta/kontakta sta enojezični. Generirana imena vremenskih virov imajo stabilno vrsto, osebna imena ostanejo izvirniki; preveden namig se ne shrani kot osebni vnos. Kotlin/Java in prejšnji JVM testi uspejo. Novi Androidov preizkus še sledi. Prvi dve ponovitvi novega testa sta odkrili napačno sintetično pripravo (osnutek je zaščiten in uporablja content, ne labelByLanguage); kontrolne tovarniške vrednosti so popravljene, zaščita izdelka ni bila oslabljena.
+
+- **VERIFIED – CI**: rezervne fraze `5d57f727` / emulator `48740620300` uspejo. Starejše strani `f2e445dd` / podpisana in debug gradnja `48742516312` uspejo, emulator `48742570235` še teče. Fizičnih sprememb ni.
+
 - **VERIFIED lokalno / Android čaka – starejše strani AAC**: 5978 skupnih ključev, 38 testov lokalizacije in 125 novih JVM kontrol. Nalagalnika V1/V2 ohranita poljubne jezikovne zemljevide, izvirni jezik, izrecno prazne prevode in zaščitene izvirnike. Preverjeni obstoječi ID-ji, otroške povezave, vrstni red in vidnost ostanejo enaki. Tovarniška imena profilov in rezervne oznake se izrišejo v izbranem jeziku; osebna imena ostanejo izvirniki. Kotlin/Java kompilacija in vsi predhodni JVM testi uspejo. Novi Androidov preizkus teh poti še sledi.
 
 - **VERIFIED – zaključeni CI**: celotni sestavljalnik `c2d2da02` je prestal podpisano/debug gradnjo `48739098048` in emulator `48739151479`. Rezervne fraze `5d57f727` so prestale podpisano/debug gradnjo `48740569114`; njihov emulator še teče. Fizični napravi ostajata na E/882; proizvodni strežnik in izdaje niso spremenjeni.

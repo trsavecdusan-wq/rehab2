@@ -12,8 +12,23 @@ data class StatusOrientationSettings(
     val speakWeather: Boolean = false,
     val weatherSourceUrl: String = "",
     val selectedWeatherSourceName: String = "",
-    val lastUpdatedAt: Long = 0L
+    val lastUpdatedAt: Long = 0L,
+    val sourceNameKind: String = ""
 ) {
+    /** Old generated names are read-only aliases; explicitly personal names are never translated. */
+    fun sourceNameKey(): String? = when(sourceNameKind) {
+        "custom" -> null
+        "default" -> "content.weather.source.default"
+        "manual" -> "content.weather.source.manual"
+        else -> when(selectedWeatherSourceName) {
+            DEFAULT_WEATHER_SOURCE_NAME -> "content.weather.source.default"
+            "Ročni vir" -> "content.weather.source.manual"
+            "" -> if(weatherSourceUrl.isBlank() || weatherSourceUrl==DEFAULT_WEATHER_SOURCE_URL) "content.weather.source.default" else "content.weather.source.manual"
+            else -> null
+        }
+    }
+    fun sourceName(language:String):String = sourceNameKey()?.let { com.rehab2.settings.L10n.text(it,language) } ?: selectedWeatherSourceName
+    fun editableSourceName():String = if(sourceNameKey()==null)selectedWeatherSourceName else ""
     companion object {
         private const val SETTINGS_FILE = "NovaRehab/data/status_orientation_settings.json"
         const val DEFAULT_WEATHER_SOURCE_NAME = "Open-Meteo test"
@@ -43,7 +58,8 @@ data class StatusOrientationSettings(
                     speakWeather = json.optBoolean("speakWeather", json.optBoolean("weatherEnabled", false)),
                     weatherSourceUrl = json.optString("weatherSourceUrl", ""),
                     selectedWeatherSourceName = json.optString("selectedWeatherSourceName", ""),
-                    lastUpdatedAt = json.optLong("lastUpdatedAt", 0L)
+                    lastUpdatedAt = json.optLong("lastUpdatedAt", 0L),
+                    sourceNameKind = json.optString("sourceNameKind", "")
                 )
                 val normalized = withDefaultWeatherSource(loaded)
                 if (normalized != loaded) {
@@ -70,6 +86,7 @@ data class StatusOrientationSettings(
                     .put("speakWeather", safeSettings.speakWeather)
                     .put("weatherSourceUrl", safeSettings.weatherSourceUrl)
                     .put("selectedWeatherSourceName", safeSettings.selectedWeatherSourceName)
+                    .put("sourceNameKind", safeSettings.sourceNameKind)
                     .put("lastUpdatedAt", safeSettings.lastUpdatedAt)
                 file.writeText(json.toString(2), Charsets.UTF_8)
                 true
@@ -81,17 +98,13 @@ data class StatusOrientationSettings(
         private fun withDefaultWeatherSource(settings: StatusOrientationSettings): StatusOrientationSettings {
             val trimmedUrl = settings.weatherSourceUrl.trim()
             val weatherSourceUrl = trimmedUrl.ifBlank { DEFAULT_WEATHER_SOURCE_URL }
-            val selectedWeatherSourceName = settings.selectedWeatherSourceName.trim().ifBlank {
-                if (weatherSourceUrl == DEFAULT_WEATHER_SOURCE_URL) {
-                    DEFAULT_WEATHER_SOURCE_NAME
-                } else {
-                    "Ročni vir"
-                }
-            }
+            val nameKind = if(settings.sourceNameKind.isBlank() && settings.selectedWeatherSourceName.isBlank()) {
+                if(weatherSourceUrl==DEFAULT_WEATHER_SOURCE_URL) "default" else "manual"
+            } else settings.sourceNameKind
             return settings.copy(
                 speakWeather = settings.speakWeather && weatherSourceUrl.isNotBlank(),
                 weatherSourceUrl = weatherSourceUrl,
-                selectedWeatherSourceName = selectedWeatherSourceName
+                sourceNameKind = nameKind
             )
         }
     }
