@@ -314,6 +314,9 @@ public class DumpInstrumentation extends Instrumentation {
         if(failure[0]!=null)throw new RuntimeException(failure[0]);Object activity=holder[0];
         java.lang.reflect.Method inspect=activity.getClass().getDeclaredMethod("readLocalProfileSummary",File.class);inspect.setAccessible(true);
         java.lang.reflect.Method report=activity.getClass().getDeclaredMethod("renderImportReport",String.class);report.setAccessible(true);
+        java.lang.reflect.Method label=activity.getClass().getDeclaredMethod("itemLabel",org.json.JSONObject.class);label.setAccessible(true);
+        java.lang.reflect.Method storedLabel=activity.getClass().getDeclaredMethod("storedItemLabel",org.json.JSONObject.class,String.class);storedLabel.setAccessible(true);
+        java.lang.reflect.Method hasText=activity.getClass().getDeclaredMethod("itemHasLabelOrText",org.json.JSONObject.class);hasText.setAccessible(true);
         File synthetic=new File(getContext().getCacheDir(),"synthetic-localized-profile.json");
         String oldUi=(String)invoke(l10n,"ui",getContext());
         try {
@@ -322,6 +325,16 @@ public class DumpInstrumentation extends Instrumentation {
             boolean[] invalid={true,true,true,false,false,false};
             for(String language:new String[]{"sl","uk"}) {
                 invoke(l10n,"setUi",getContext(),language);
+                org.json.JSONObject icon=new org.json.JSONObject().put("id","synthetic-icon").put("labelSl","VODA").put("labelUk","ВОДА")
+                    .put("labelByLanguage",new org.json.JSONObject().put("de","WASSER"));
+                String beforeIcon=icon.toString();
+                check(label.invoke(activity,icon).equals(language.equals("sl")?"VODA":"ВОДА"),"Library label ignores selected UI language");
+                check(storedLabel.invoke(activity,icon,"sl").equals("VODA")&&storedLabel.invoke(activity,icon,"de").equals("WASSER"),"Editor language reads display fallback");
+                check(storedLabel.invoke(activity,icon,"fr").equals(""),"Missing translation invented");
+                check(beforeIcon.equals(icon.toString()),"Library read modified translations");
+                org.json.JSONObject onlyUk=new org.json.JSONObject().put("baseLanguage","uk").put("labelByLanguage",new org.json.JSONObject().put("uk","ВОДА"));
+                check((Boolean)hasText.invoke(activity,onlyUk),"Valid non-Slovenian content considered empty");
+                check(storedLabel.invoke(activity,onlyUk,"sl").equals(""),"Ukrainian-only label copied to Slovenian field");
                 for(int index=0;index<records.length;index++) {
                     try(FileOutputStream file=new FileOutputStream(synthetic)){file.write(records[index].getBytes("UTF-8"));}
                     byte[] before=digest(synthetic);Object result=inspect.invoke(activity,synthetic);

@@ -166,4 +166,15 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/java/com/rehab2/AacPackSettingsActivity.kt').read_text(encoding='utf-8')
         self.assertNotRegex(source,r'isEmptyOrInvalid = warnings\.any')
         self.assertNotRegex(source,r'hasEnoughSpace = .*skippedLines\.(?:none|any)')
+    def test_library_display_keeps_stored_content_language(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/AacPackSettingsActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('editAacLabelSl.setText(storedItemLabel(item, "sl"))',source)
+        self.assertNotIn('editAacLabelSl.setText(itemLabel(item))',source)
+        for enum,names in [('ItemTranslationStatus',['TRANSLATED','MISSING','PENDING']),
+                           ('TherapistIconSourceFilter',['ALL','SOCA','CUSTOM','ARASAAC','SYSTEM']),
+                           ('LibraryIconSource',['SOCA','CUSTOM','ARASAAC'])]:
+            for name in names:
+                for pack in self.packs.values():self.assertIn(f'screen.pack.{enum}.{name}',pack)
+        body=source[source.index('private fun buildFixedTopRowStatus('):source.index('private fun saveTherapistAacItem(')]
+        self.assertNotRegex(body,r'\.set(?:Title|Message|PositiveButton|NegativeButton|NeutralButton)\("[^"\n]*[A-Za-zČŠŽčšž]')
 if __name__=='__main__':unittest.main()

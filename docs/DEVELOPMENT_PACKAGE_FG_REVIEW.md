@@ -33,6 +33,10 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+**Knjižnica in urejanje strani – 3433 ključev:** prevedeni fiksna vrstica, izbor/grafični predogledi, skupinske spremembe, postavljanje, strani, podikone, uporaba ikon in opozorila. Statusi/vire imajo prikazne jezikovne ključe, strojne enum vrednosti in shranjene povezave so nespremenjene. Knjižnica prednostno prikaže dejanski shranjeni prevod za UI jezik; urejevalnik bere vsako polje posebej, da prikazni nadomestni jezik ne prepiše drugega prevoda. Ikona samo z ukrajinskim jezikovnim zemljevidom je veljavna vsebina. Osebnih podatkov ta migracija ne prepisuje.
+
+**VERIFIED lokalno / izvedba čaka:** 22 testov slovarja in kompilaciji Kotlin/Java. Nova instrumentacija preverja SL/UK prikaz, nemški dodatni zemljevid, manjkajoč francoski prevod, nespremenjeni JSON in UK ikono brez SL polja. Ni še izvedena na APK; 75dcd5b4 emulator za prejšnji sklop še teče.
+
 **AI-poročila – 3204 ključev:** shema AI uporablja jezikovne zemljevide iz istega manifesta kot vmesnik. Vsi napisi, govor, motiv, razlog, pomen in predlagana umestitev se pripravijo za podprte jezike. Izvirni citat ostane izvirnik; prevodi prepisa se ujemajo po stabilnem zaporednem ID, podvojeni odgovori se zavrnejo, prevod istega jezika ne sme prepisati izvirnika. Stari SL/UK atributi ostajajo samo združljiv adapter za stare APK-je. Prejemnikova e-pošta izbere svoj jezik; stari predlog brez prevoda je označen izvirnik, manjkajoč prevod je viden. Znani viri mikrofonov/izbir niso več prikazani kot neznan govorec. Strežnik ni uveden.
 
 **VERIFIED lokalno:** 156 simuliranih backend testov, 21 testov katalogov, Kotlin in Java kompilacija. Nova instrumentacija preverja jezik vsebine neodvisno od UI, nespremenjene Unicode citate, stare podatke, manjkajoč prevod in istojezični izvirnik. Izvedba instrumentacije, dejanska kakovost AI-prevoda in pošiljanje še niso preverjeni.

@@ -1870,13 +1870,13 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun buildFixedTopRowStatus(fixedItems: List<FixedTopRowItem>): String {
         return buildString {
-            append("FIKSNA PRVA VRSTICA\n")
-            append("5x5: vidne so pozicije 1-5.\n")
-            append("4x4: vidne so pozicije 1-4; pozicija 5 gre v normalno vsebino.\n")
-            append("3x3: vidne so pozicije 1-3; poziciji 4-5 gresta v normalno vsebino.\n\n")
+            append(t("screen.pack.5f200b3db509"))
+            append(t("screen.pack.395d9288ae53"))
+            append(t("screen.pack.3ecf873addeb"))
+            append(t("screen.pack.1f67954dc3cd"))
 
             if (fixedItems.isEmpty()) {
-                append("Ni nastavljenih fiksnih ikon v prvi vrstici.")
+                append(t("screen.pack.57c5f6e8293a"))
                 return@buildString
             }
 
@@ -1884,9 +1884,9 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             for (position in 1..5) {
                 val item = itemsByPosition[position]
                 if (item == null) {
-                    append("$position. ni nastavljeno - ne obstaja\n")
+                    append(t("screen.pack.3cbb14cedb58", "p0" to (position)))
                 } else {
-                    append("$position. ${item.label.ifBlank { "brez oznake" }} (${item.itemId}) - obstaja\n")
+                    append(t("screen.pack.1c35ae4437a4", "p0" to (position), "p1" to (item.label.ifBlank { t("screen.pack.5b7dd5380982") }), "p2" to (item.itemId)))
                 }
             }
         }.trimEnd()
@@ -1895,19 +1895,19 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun buildFixedTopRowAvailableItems(items: List<AacListItem>): String {
         val filteredItems = items.filter { item -> therapistIconSourceFilter.matches(item.iconSource) }
         return buildString {
-            append("DOSTOPNI AAC ELEMENTI ZA FIKSNO VRSTICO\n")
-            append("Filter vira ikon: ${therapistIconSourceFilter.label}\n")
-            append("Filter vpliva samo na terapevtski seznam, ne na pacientov zaslon.\n")
+            append(t("screen.pack.da65a556815c"))
+            append(t("screen.pack.f09c3d1fba44", "p0" to (t(therapistIconSourceFilter.labelKey))))
+            append(t("screen.pack.e3864fada910"))
             if (filteredItems.isEmpty()) {
-                append("Ni najdenih AAC elementov za izbran vir.")
+                append(t("screen.pack.98237c034d55"))
                 return@buildString
             }
             filteredItems.take(20).forEach { item ->
-                append("- ${item.itemId}: ${item.label.ifBlank { "brez oznake" }} (${item.iconSource.name})\n")
+                append("- ${item.itemId}: ${item.label.ifBlank { t("screen.pack.5b7dd5380982") }} (${item.iconSource.name})\n")
             }
             val remaining = filteredItems.size - 20
             if (remaining > 0) {
-                append("... se $remaining")
+                append(t("screen.pack.5a8e648efee4", "p0" to (remaining)))
             }
         }.trimEnd()
     }
@@ -1944,7 +1944,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val label = TextView(this).apply {
                 text = cellItem?.let { item ->
                     "F$position\n${item.label.ifBlank { item.itemId }}"
-                } ?: "F$position\nprosto"
+                } ?: t("screen.pack.5ca242a33922", "p0" to (position))
                 gravity = Gravity.CENTER
                 maxLines = 3
                 textSize = 13f
@@ -2010,7 +2010,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .availableItems
             .filter { item -> therapistIconSourceFilter.matches(item.iconSource) }
         if (items.isEmpty()) {
-            txtStatus.text = "Ni AAC elementov za trenutni filter vira."
+            txtStatus.text = t("screen.pack.6b97f218ad1d")
             return
         }
         val labels = items.map { item ->
@@ -2018,13 +2018,13 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             "$title (${item.itemId}, ${item.iconSource.name})"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Izberi AAC element")
+            .setTitle(t("screen.pack.f95d7110fd0a"))
             .setItems(labels) { _, index ->
                 val selectedItem = items[index]
                 editFixedTopRowItemId.setText(selectedItem.itemId)
-                txtStatus.text = "Izbran AAC element.\n${selectedItem.itemId}"
+                txtStatus.text = t("screen.pack.1ca9d73a56fd", "p0" to (selectedItem.itemId))
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -2040,14 +2040,14 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         bulkSelectedAacItemIds.retainAll(items.map { item -> item.itemId }.toSet())
         refreshBulkAacSelectionStatus()
         if (filteredItems.isEmpty()) {
-            aacItemListActions.addView(buildAacItemListMessage("Ni AAC elementov za trenutne filtre."))
+            aacItemListActions.addView(buildAacItemListMessage(t("screen.pack.b64233114ee5")))
             return
         }
 
         aacItemListActions.addView(
             buildAacItemListMessage(
-                "KNJIŽNICA IKON\n" +
-                    "Prikazano: ${filteredItems.size} ikon · filter vira: ${therapistIconSourceFilter.label} · tapni kartico za urejanje."
+                t("screen.pack.61ea5bd40ce6") +
+                    t("screen.pack.f58ecfecd8a2", "p0" to (filteredItems.size), "p1" to (t(therapistIconSourceFilter.labelKey)))
             )
         )
 
@@ -2091,7 +2091,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val remaining = filteredItems.size - MAX_EDITOR_LIST_ITEMS
         if (remaining > 0) {
             aacItemListActions.addView(
-                buildAacItemListMessage("Prikazanih je prvih $MAX_EDITOR_LIST_ITEMS elementov. Preostalih: $remaining.")
+                buildAacItemListMessage(t("screen.pack.a2102753530d", "p0" to (MAX_EDITOR_LIST_ITEMS), "p1" to (remaining)))
             )
         }
     }
@@ -2134,7 +2134,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             )
         )
         card.addView(TextView(this).apply {
-            text = if (isSelected) "✓ ${item.label.ifBlank { "brez oznake" }}" else item.label.ifBlank { "brez oznake" }
+            text = if (isSelected) "✓ ${item.label.ifBlank { t("screen.pack.5b7dd5380982") }}" else item.label.ifBlank { t("screen.pack.5b7dd5380982") }
             gravity = Gravity.CENTER
             maxLines = 2
             textSize = 18f
@@ -2156,7 +2156,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         badges.addView(buildGalleryBadge(item.iconSource.name, 0xFF2F5F9E.toInt()))
         badges.addView(
             buildGalleryBadge(
-                item.translationStatus.label,
+                t(item.translationStatus.labelKey),
                 when (item.translationStatus) {
                     ItemTranslationStatus.TRANSLATED -> 0xFF2F6F50.toInt()
                     ItemTranslationStatus.MISSING -> 0xFF8A5A24.toInt()
@@ -2180,18 +2180,18 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 8.dp(), 0, 0)
         }
-        quickActions.addView(buildLibraryQuickButton("STRAN") {
+        quickActions.addView(buildLibraryQuickButton(t("screen.pack.1e06cf4e57b4")) {
             editPlacementItemId.setText(item.itemId)
             editPlacementPageId.setText(selectedPlacementPageId())
-            txtStatus.text = "Ikona izbrana za postavitev.\n${item.itemId}"
+            txtStatus.text = t("screen.pack.b0fcdb209fde", "p0" to (item.itemId))
         })
-        quickActions.addView(buildLibraryQuickButton("FIKSNO") {
+        quickActions.addView(buildLibraryQuickButton(t("screen.pack.2d09016d6965")) {
             editFixedTopRowItemId.setText(item.itemId)
-            txtStatus.text = "Ikona izbrana za fiksno vrstico.\n${item.itemId}"
+            txtStatus.text = t("screen.pack.7a690c446319", "p0" to (item.itemId))
         })
-        quickActions.addView(buildLibraryQuickButton("POD") {
+        quickActions.addView(buildLibraryQuickButton(t("screen.pack.6aa584558eee")) {
             editSubiconChildId.setText(item.itemId)
-            txtStatus.text = "Ikona izbrana kot podikona.\n${item.itemId}"
+            txtStatus.text = t("screen.pack.56d00153c531", "p0" to (item.itemId))
         })
         card.addView(quickActions)
         return card
@@ -2216,11 +2216,11 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun galleryIndicators(item: AacListItem, isMissingImage: Boolean): List<String> {
         return buildList {
-            if (item.pageCount > 0) add("na ${item.pageCount} str.")
+            if (item.pageCount > 0) add(t("screen.pack.6e9b6257819d", "p0" to (item.pageCount)))
             if (item.fixedTopRowPosition != null) add("F${item.fixedTopRowPosition}")
-            if (item.subiconCount > 0) add("${item.subiconCount} podikon")
-            if (item.translationStatus == ItemTranslationStatus.MISSING) add("manjka prevod")
-            if (isMissingImage) add("manjka slika")
+            if (item.subiconCount > 0) add(t("screen.pack.040463b7a7c5", "p0" to (item.subiconCount)))
+            if (item.translationStatus == ItemTranslationStatus.MISSING) add(t("screen.pack.856c02518973"))
+            if (isMissingImage) add(t("screen.pack.4a06e5db209e"))
         }
     }
 
@@ -2265,9 +2265,9 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val translated = selectedItems.count { it.translationStatus == ItemTranslationStatus.TRANSLATED }
         val missing = selectedItems.count { it.translationStatus == ItemTranslationStatus.MISSING }
         val pending = selectedItems.count { it.translationStatus == ItemTranslationStatus.PENDING }
-        txtBulkAacSelectionStatus.text = "Izbranih ikon: ${bulkSelectedAacItemIds.size}\n" +
-            "Prevodi: prevedeno $translated, manjka $missing, v pripravi $pending\n" +
-            "Skupinske postavitve dodajajo samo proste celice in ne spreminjajo fiksne vrstice."
+        txtBulkAacSelectionStatus.text = t("screen.pack.d3637d117f18", "p0" to (bulkSelectedAacItemIds.size)) +
+            t("screen.pack.5916c5fe96d3", "p0" to (translated), "p1" to (missing), "p2" to (pending)) +
+            t("screen.pack.d57448b601e2")
     }
 
     private fun showBulkAacDryRun(
@@ -2276,7 +2276,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         action: () -> Unit
     ) {
         if (bulkSelectedAacItemIds.isEmpty()) {
-            txtStatus.text = "Najprej izberi AAC ikone. Kartico drzi za izbor ali uporabi IZBERI VIDNE."
+            txtStatus.text = t("screen.pack.a0c1e03fadda")
             return
         }
         val selectedItems = buildLocalAacOverview()
@@ -2285,28 +2285,28 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .filter { item -> item.itemId in bulkSelectedAacItemIds }
         val skippedCount = bulkSelectedAacItemIds.size - selectedItems.size
         val warningLines = buildList {
-            if (skippedCount > 0) add("Preskoceno: $skippedCount ikon ni vec najdenih v lokalnem JSON.")
-            add("Ne brise prevodov, slik, podikon, visibleUnderIds, postavitev ali fiksne vrstice.")
-            add("categoryId je samo terapevtska organizacija, ne pacientova postavitev.")
+            if (skippedCount > 0) add(t("screen.pack.e6efc4a44da1", "p0" to (skippedCount)))
+            add(t("screen.pack.7445f208a3b5"))
+            add(t("screen.pack.a1e7c7bc902f"))
         }
         val previewText = buildString {
-            append("Izbranih ikon: ${bulkSelectedAacItemIds.size}\n")
-            append("Spremenilo se bo:\n")
+            append(t("screen.pack.d3637d117f18", "p0" to (bulkSelectedAacItemIds.size)))
+            append(t("screen.pack.13dc3374f9f9"))
             changeLines.forEach { line -> append("- $line\n") }
-            append("\nPrimer izbranih ikon:\n")
+            append(t("screen.pack.d1d2193cad6c"))
             selectedItems.take(12).forEach { item ->
                 append("- ${item.label.ifBlank { item.itemId }} (${item.itemId})\n")
             }
             val remaining = selectedItems.size - 12
-            if (remaining > 0) append("... se $remaining\n")
-            append("\nOpozorila:\n")
+            if (remaining > 0) append(t("screen.pack.07cc64651166", "p0" to (remaining)))
+            append(t("screen.pack.90ee9b1cdea3"))
             warningLines.forEach { warning -> append("- $warning\n") }
         }.trimEnd()
         AlertDialog.Builder(this)
-            .setTitle("Predogled: $title")
+            .setTitle(t("screen.pack.00c6eb6c2d6e", "p0" to (title)))
             .setMessage(previewText)
-            .setPositiveButton("Potrdi spremembe za izbrane ikone") { _, _ -> action() }
-            .setNegativeButton("Preklici", null)
+            .setPositiveButton(t("screen.pack.88ecad19e2f6")) { _, _ -> action() }
+            .setNegativeButton(t("screen.pack.1703e4bf314e"), null)
             .show()
     }
 
@@ -2325,17 +2325,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         if (result == AacMetadataWriteResult.Success) {
             val skippedCount = (selectedIds.size - updatedCount).coerceAtLeast(0)
-            txtStatus.text = "Skupinska sprememba shranjena.\nSpremenjeno: $updatedCount\nPreskoceno: $skippedCount\nOpozorila: 0"
+            txtStatus.text = t("screen.pack.fca6b5240d3a", "p0" to (updatedCount), "p1" to (skippedCount))
             refreshLocalAacOverview()
         } else {
-            txtStatus.text = "Skupinske spremembe ni bilo mogoce shraniti."
+            txtStatus.text = t("screen.pack.4f816dc138e4")
         }
     }
 
     private fun bulkAssignIconSource() {
         val sourceText = editBulkAacSource.text.toString().trim().uppercase(Locale.ROOT)
         if (sourceText.isBlank() || parseLocalIconSource(sourceText) == null) {
-            txtStatus.text = "Vir mora biti SOCA, CUSTOM, PATIENT, ARASAAC ali SYSTEM."
+            txtStatus.text = t("screen.pack.8087e7a5037b")
             return
         }
         bulkUpdateSelectedItems { item ->
@@ -2350,7 +2350,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .distinct()
             .take(3)
         if (languages.isEmpty()) {
-            txtStatus.text = "Vnesi 1 do 3 jezike, npr. sl,uk,en."
+            txtStatus.text = t("screen.pack.78dc32a73461")
             return
         }
         bulkUpdateSelectedItems { item ->
@@ -2364,53 +2364,53 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val preview = buildBulkPlacementPreview()
         if (preview == null) return
         val previewText = buildString {
-            append("Ciljna stran: ${preview.pageId}\n")
-            append("Zacetna pozicija: ${preview.startPosition}\n")
-            append("Izbranih ikon: ${bulkSelectedAacItemIds.size}\n")
-            append("Za postavitev: ${preview.toPlace.size}\n")
-            append("Preskoceno: ${preview.skippedLines.size}\n")
-            append("Prostora dovolj: ${if (preview.hasEnoughSpace) "DA" else "NE"}\n\n")
-            append("Postavile se bodo:\n")
+            append(t("screen.pack.14723ddf3c0a", "p0" to (preview.pageId)))
+            append(t("screen.pack.f4b743d67399", "p0" to (preview.startPosition)))
+            append(t("screen.pack.d3637d117f18", "p0" to (bulkSelectedAacItemIds.size)))
+            append(t("screen.pack.8dfe9051c60d", "p0" to (preview.toPlace.size)))
+            append(t("screen.pack.62c5927e9a2d", "p0" to (preview.skippedLines.size)))
+            append(t("screen.pack.b8f688160d45", "p0" to (if (preview.hasEnoughSpace) t("screen.pack.41a556b38313") else t("screen.pack.d539cd97ca1a"))))
+            append(t("screen.pack.dc0057525e8d"))
             preview.toPlace.take(15).forEach { line -> append("- $line\n") }
             val remainingToPlace = preview.toPlace.size - 15
-            if (remainingToPlace > 0) append("... se $remainingToPlace\n")
-            append("\nPreskoceno / opozorila:\n")
+            if (remainingToPlace > 0) append(t("screen.pack.07cc64651166", "p0" to (remainingToPlace)))
+            append(t("screen.pack.761c41abbcbc"))
             if (preview.skippedLines.isEmpty()) {
-                append("- Ni preskocenih ikon.\n")
+                append(t("screen.pack.c02bfb9b36bd"))
             } else {
                 preview.skippedLines.take(15).forEach { line -> append("- $line\n") }
                 val remainingSkipped = preview.skippedLines.size - 15
-                if (remainingSkipped > 0) append("... se $remainingSkipped\n")
+                if (remainingSkipped > 0) append(t("screen.pack.07cc64651166", "p0" to (remainingSkipped)))
             }
-            append("\nVarnost:\n")
-            append("- Ne prepisuje zasedenih celic.\n")
-            append("- Ne spreminja fiksne vrstice.\n")
-            append("- Ne brise obstojecih postavitev, prevodov, slik ali podikon.")
+            append(t("screen.pack.3f5111d40833"))
+            append(t("screen.pack.36345be684c6"))
+            append(t("screen.pack.65635f7c7ab8"))
+            append(t("screen.pack.1234e0772eb8"))
         }.trimEnd()
         AlertDialog.Builder(this)
-            .setTitle("Predogled: zaporedna postavitev")
+            .setTitle(t("screen.pack.a3c4871d323d"))
             .setMessage(previewText)
-            .setPositiveButton("Potrdi spremembe za izbrane ikone") { _, _ ->
+            .setPositiveButton(t("screen.pack.88ecad19e2f6")) { _, _ ->
                 bulkPlaceSelectedItemsSequentially(preview)
             }
-            .setNegativeButton("Preklici", null)
+            .setNegativeButton(t("screen.pack.1703e4bf314e"), null)
             .show()
     }
 
     private fun buildBulkPlacementPreview(): BulkPlacementPreview? {
         if (bulkSelectedAacItemIds.isEmpty()) {
-            txtStatus.text = "Najprej izberi AAC ikone."
+            txtStatus.text = t("screen.pack.855c9cb668de")
             return null
         }
         val pageId = editBulkPlacementPageId.text.toString().trim()
             .ifBlank { selectedPlacementPageId() }
         val startPosition = editBulkPlacementStartPosition.text.toString().trim().toIntOrNull() ?: 1
         if (!isSafePatientPageId(pageId)) {
-            txtStatus.text = "Vnesi veljaven ID strani za postavitev."
+            txtStatus.text = t("screen.pack.5a3cc6a1888f")
             return null
         }
         if (startPosition !in 1..25) {
-            txtStatus.text = "Zacetna pozicija mora biti 1-25."
+            txtStatus.text = t("screen.pack.353534a4b054")
             return null
         }
         val orderedSelectedIds = orderedBulkSelectedItemIds()
@@ -2418,7 +2418,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         val itemsArray = currentItemsArray(itemsText)
         if (itemsArray == null) {
-            txtStatus.text = "AAC elementi niso najdeni."
+            txtStatus.text = t("screen.pack.0482ce1fe0b6")
             return null
         }
         val itemById = mutableMapOf<String, org.json.JSONObject>()
@@ -2443,20 +2443,20 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         orderedSelectedIds.forEach { itemId ->
             val item = itemById[itemId]
             if (item == null) {
-                skippedLines += "$itemId: element ni najden"
+                skippedLines += t("screen.pack.d66dfa89ab6a", "p0" to (itemId))
                 return@forEach
             }
             if (itemAlreadyPlacedOnPage(item, pageId)) {
-                skippedLines += "$itemId: ze je na strani $pageId"
+                skippedLines += t("screen.pack.21d3975ab82e", "p0" to (itemId), "p1" to (pageId))
                 return@forEach
             }
             while (nextPosition <= 25 && nextPosition in occupiedPositions) {
-                skippedLines += "pozicija $nextPosition: zasedena"
+                skippedLines += t("screen.pack.2d12985c1cf3", "p0" to (nextPosition))
                 nextPosition += 1
             }
             if (nextPosition > 25) {
                 spaceExhausted = true
-                skippedLines += "$itemId: ni dovolj prostih polj"
+                skippedLines += t("screen.pack.a48f317d601b", "p0" to (itemId))
                 return@forEach
             }
             val label = itemLabel(item).ifBlank { itemId }
@@ -2530,10 +2530,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         if (result == AacMetadataWriteResult.Success) {
             editPlacementPageId.setText(pageId)
-            txtStatus.text = "Skupinska postavitev shranjena.\nSpremenjeno: $placedCount\nPreskoceno: $skippedCount\nOpozorila: $warningCount"
+            txtStatus.text = t("screen.pack.96732586d4aa", "p0" to (placedCount), "p1" to (skippedCount), "p2" to (warningCount))
             refreshLocalAacOverview()
         } else {
-            txtStatus.text = "Skupinske postavitve ni bilo mogoce shraniti."
+            txtStatus.text = t("screen.pack.c5e1937d7ee4")
         }
     }
 
@@ -2576,12 +2576,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         val item = currentItemsArray(itemsText)?.let { findItemById(it, itemId) }
         if (item == null) {
-            txtStatus.text = "AAC element ni bil najden.\n$itemId"
+            txtStatus.text = t("screen.pack.e1d2b0e63274", "p0" to (itemId))
             return
         }
 
         editAacItemId.setText(item.optString("id").trim())
-        editAacLabelSl.setText(itemLabel(item))
+        editAacLabelSl.setText(storedItemLabel(item, "sl"))
         editAacLabelUk.setText(item.optString("labelUk").ifBlank { itemLanguageText(item, "labelByLanguage", "uk") })
         editAacLabelEn.setText(item.optString("labelEn").ifBlank { itemLanguageText(item, "labelByLanguage", "en") })
         val baseLanguage = item.optString("baseLanguage").ifBlank { "sl" }
@@ -2619,7 +2619,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         updateAacImagePreview(imagePath, iconSource)
         renderAacItemUsageInspector(item)
-        txtStatus.text = "AAC element naložen v urejevalnik.\n$itemId"
+        txtStatus.text = t("screen.pack.7e5e6246aed3", "p0" to (itemId))
     }
 
     private fun loadLearningRepresentationChecks(array: org.json.JSONArray?) {
@@ -2639,7 +2639,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         aacItemUsageInspectorActions.removeAllViews()
         val itemId = item.optString("id").trim()
         if (itemId.isBlank()) {
-            aacItemUsageInspectorActions.addView(buildAacItemListMessage("Izberi AAC element za pregled uporabe."))
+            aacItemUsageInspectorActions.addView(buildAacItemListMessage(t("screen.pack.18a4b9413d97")))
             return
         }
         val itemsFile = AacStoragePaths.getAacItemsFile(this)
@@ -2651,17 +2651,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(18.dp(), 16.dp(), 18.dp(), 16.dp())
         }
         card.addView(TextView(this).apply {
-            text = "OSNOVNO / UPORABA AAC ELEMENTA"
+            text = t("screen.pack.9395873504d3")
             textSize = 19f
             setTextColor(0xFFF4F7FA.toInt())
         })
         card.addView(TextView(this).apply {
             text = buildString {
-                append("Osnovno: ${usage.label.ifBlank { usage.itemId }} · ${usage.iconSource.name}\n")
-                append("Prevodi: ${usage.translatedLanguages.joinToString(", ").ifBlank { "ni shranjenih" }}\n")
-                append("Manjkajo: ${usage.missingLanguages.joinToString(", ").ifBlank { "nič" }}\n")
-                append("Vprašanje: ${if (usage.hasQuestion) "prisotno" else "ni nastavljeno"}\n")
-                append("Fiksna vrstica: ${usage.fixedTopRowPosition?.let { "F$it" } ?: "ni nastavljena"}")
+                append(t("screen.pack.f69dae6f1f31", "p0" to (usage.label.ifBlank { usage.itemId }), "p1" to (usage.iconSource.name)))
+                append(t("screen.pack.106c2c777735", "p0" to (usage.translatedLanguages.joinToString(", ").ifBlank { t("screen.pack.c5ae294e785a") })))
+                append(t("screen.pack.f880f0217d60", "p0" to (usage.missingLanguages.joinToString(", ").ifBlank { t("screen.pack.80352a970571") })))
+                append(t("screen.pack.03b9e64f2609", "p0" to (if (usage.hasQuestion) t("screen.pack.9f06e9b6406e") else t("screen.pack.d1bf24d7a727"))))
+                append(t("screen.pack.dacf08fbc9d7", "p0" to (usage.fixedTopRowPosition?.let { "F$it" } ?: t("screen.pack.96bc992e7096"))))
             }
             textSize = 16f
             setTextColor(0xFFB8C0C8.toInt())
@@ -2669,19 +2669,19 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         })
         addUsageSection(
             card = card,
-            title = "UPORABA NA STRANEH (${usage.pageUsages.size})",
-            emptyText = "Element ni postavljen na pacientovi strani.",
+            title = t("screen.pack.329126a21cc2", "p0" to (usage.pageUsages.size)),
+            emptyText = t("screen.pack.449c5f438df2"),
             rows = usage.pageUsages.map { page ->
                 UsageNavigationRow(
-                    label = "${page.pageTitle} (${page.pageId}) · pozicija ${page.position5x5}",
+                    label = t("screen.pack.b41b91d83fba", "p0" to (page.pageTitle), "p1" to (page.pageId), "p2" to (page.position5x5)),
                     action = { openPageInEditor(page.pageId, page.pageTitle) }
                 )
             }
         )
         addUsageSection(
             card = card,
-            title = "STARŠI (${usage.parentItems.size})",
-            emptyText = "Element ni podikona druge ikone.",
+            title = t("screen.pack.e2346df9a9d8", "p0" to (usage.parentItems.size)),
+            emptyText = t("screen.pack.d0f8d7537d4f"),
             rows = usage.parentItems.map { parent ->
                 UsageNavigationRow(
                     label = "${parent.label.ifBlank { parent.itemId }} (${parent.itemId})",
@@ -2691,8 +2691,8 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         )
         addUsageSection(
             card = card,
-            title = "PODIKONE (${usage.childItems.size})",
-            emptyText = "Element nima podikon.",
+            title = t("screen.pack.1ff5ad81916c", "p0" to (usage.childItems.size)),
+            emptyText = t("screen.pack.f209cf1e5f37"),
             rows = usage.childItems.map { child ->
                 UsageNavigationRow(
                     label = "${child.label.ifBlank { child.itemId }} (${child.itemId})",
@@ -2840,12 +2840,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val activeLanguages = loadAacActiveLanguages()
         val baseLanguage = loadAacBaseLanguage()
         txtAacLanguageManagerStatus.text = buildString {
-            append("Aktivni AAC jeziki: ${activeLanguages.joinToString(", ")}\n")
-            append("Osnovni jezik: $baseLanguage\n")
+            append(t("screen.pack.3f6f075151a3", "p0" to (activeLanguages.joinToString(", "))))
+            append(t("screen.pack.8af5f4deb4eb", "p0" to (baseLanguage)))
             AacStoredTranslationCache.readLastPretranslationResult(this@AacPackSettingsActivity)?.let { result ->
-                append("Zadnja priprava prevodov (${result.languageCode}): manjka ${result.missingCount}, prevedeno ${result.translatedCount}, napak ${result.failedCount}.\n")
+                append(t("screen.pack.105ba093383d", "p0" to (result.languageCode), "p1" to (result.missingCount), "p2" to (result.translatedCount), "p3" to (result.failedCount)))
             }
-            append("Najvec 3 aktivni jeziki. Prevodi ostanejo shranjeni tudi, ce jezik ni aktiven.")
+            append(t("screen.pack.f2d87b57cf72"))
         }
         editAacActiveLanguages.setText(activeLanguages.joinToString(","))
         if (editAacBaseLanguage.text.isNullOrBlank()) {
@@ -2856,17 +2856,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun addAacActiveLanguage() {
         val newLanguage = normalizeAacLanguageCode(editAacLanguageCode.text.toString())
         if (newLanguage == null) {
-            txtStatus.text = "Vnesi varen jezikovni kod, npr. sl, uk, en, de, hr, sr ali it."
+            txtStatus.text = t("screen.pack.6b41e48fae69")
             return
         }
         val activeLanguages = loadAacActiveLanguages()
         if (newLanguage in activeLanguages) {
-            txtStatus.text = "Jezik je ze aktiven: $newLanguage"
+            txtStatus.text = t("screen.pack.c6501ee64d48", "p0" to (newLanguage))
             return
         }
         if (activeLanguages.size < 3) {
             saveAacActiveLanguages(activeLanguages + newLanguage)
-            txtStatus.text = "Aktivni jezik dodan.\n$newLanguage"
+            txtStatus.text = t("screen.pack.c9ff17e39289", "p0" to (newLanguage))
             refreshAacLanguageManagerStatus()
             return
         }
@@ -2876,21 +2876,21 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun showReplaceActiveLanguageDialog(activeLanguages: List<String>, newLanguage: String) {
         val baseLanguage = loadAacBaseLanguage()
         AlertDialog.Builder(this)
-            .setTitle("Zamenjaj aktivni jezik")
-            .setMessage("Aktivni so ze 3 jeziki. Prevodi ostanejo shranjeni tudi, ce jezik ni aktiven.")
+            .setTitle(t("screen.pack.005bea0425aa"))
+            .setMessage(t("screen.pack.1eaaaae959aa"))
             .setItems(activeLanguages.toTypedArray()) { _, index ->
                 val replacedLanguage = activeLanguages[index]
                 if (replacedLanguage == baseLanguage) {
-                    txtStatus.text = "Osnovnega jezika $baseLanguage ni mogoce odstraniti. Najprej nastavi drug osnovni jezik."
+                    txtStatus.text = t("screen.pack.8e2d10f7dd57", "p0" to (baseLanguage))
                     return@setItems
                 }
                 val updatedLanguages = activeLanguages.toMutableList()
                 updatedLanguages[index] = newLanguage
                 saveAacActiveLanguages(updatedLanguages.distinct().take(3))
-                txtStatus.text = "Aktivni jezik zamenjan.\n$replacedLanguage -> $newLanguage"
+                txtStatus.text = t("screen.pack.41a9a76886e9", "p0" to (replacedLanguage), "p1" to (newLanguage))
                 refreshAacLanguageManagerStatus()
             }
-            .setNegativeButton("Preklici", null)
+            .setNegativeButton(t("screen.pack.1703e4bf314e"), null)
             .show()
     }
 
@@ -2898,12 +2898,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val language = normalizeAacLanguageCode(editAacLanguageCode.text.toString())
             ?: normalizeAacLanguageCode(editAacBaseLanguage.text.toString())
         if (language == null) {
-            txtStatus.text = "Vnesi varen osnovni jezik, npr. sl, uk ali en."
+            txtStatus.text = t("screen.pack.34bd3333009c")
             return
         }
         val activeLanguages = loadAacActiveLanguages()
         if (language !in activeLanguages) {
-            txtStatus.text = "Osnovni jezik mora biti med aktivnimi jeziki. Najprej dodaj $language."
+            txtStatus.text = t("screen.pack.f118fffb1b79", "p0" to (language))
             return
         }
         getSharedPreferences(AAC_LANGUAGE_PREFS_NAME, Context.MODE_PRIVATE)
@@ -2911,7 +2911,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .putString(KEY_AAC_BASE_LANGUAGE, language)
             .apply()
         editAacBaseLanguage.setText(language)
-        txtStatus.text = "Osnovni AAC jezik nastavljen.\n$language"
+        txtStatus.text = t("screen.pack.a1798bb53205", "p0" to (language))
         refreshAacLanguageManagerStatus()
     }
 
@@ -2969,15 +2969,15 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         val itemsArray = currentItemsArray(itemsText)
         return buildString {
-            append("AKTIVACIJA VIROV ZA KNJIŽNICO\n")
-            append("Filter vira je samo terapevtski pogled. Aktivacija ustvari samo generirane strani knjižnice.\n")
+            append(t("screen.pack.83fc3eb5f56b"))
+            append(t("screen.pack.9aee389c4342"))
             LibraryIconSource.values().forEach { source ->
                 val generatedCount = countGeneratedLibraryPlacements(itemsArray, source)
                 val pageCount = generatedLibraryPageIds(itemsArray, source).size
-                val activeText = if (source in activeSources) "aktivna" else "neaktivna"
-                append("- ${source.label}: $activeText, strani: $pageCount, postavitve: $generatedCount\n")
+                val activeText = if (source in activeSources) t("screen.pack.9e08ccb72426") else t("screen.pack.d204ec51deb3")
+                append(t("screen.pack.28fa5dc9c6b8", "p0" to (t(source.labelKey)), "p1" to (activeText), "p2" to (pageCount), "p3" to (generatedCount)))
             }
-            append("Ročne pacientove postavitve se ne spreminjajo.")
+            append(t("screen.pack.6a55d3911347"))
         }.trimEnd()
     }
 
@@ -2991,17 +2991,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             AacMetadataWriteResult.Success -> {
                 updateActiveLibrarySource(source, active)
                 txtStatus.text = if (active) {
-                    "${source.label} knjižnica aktivirana."
+                    t("screen.pack.41f52e4a737a", "p0" to (t(source.labelKey)))
                 } else {
-                    "${source.label} knjižnica deaktivirana."
+                    t("screen.pack.bd1cead21fbe", "p0" to (t(source.labelKey)))
                 }
                 refreshLocalAacOverview()
             }
             AacMetadataWriteResult.ItemNotFound -> {
-                txtStatus.text = "Ni AAC elementov za vir ${source.label}."
+                txtStatus.text = t("screen.pack.82dd44bc5d59", "p0" to (t(source.labelKey)))
             }
             AacMetadataWriteResult.WriteFailed -> {
-                txtStatus.text = "Aktivacije vira ${source.label} ni bilo mogoče shraniti."
+                txtStatus.text = t("screen.pack.79e8cde7a4a1", "p0" to (t(source.labelKey)))
             }
         }
     }
@@ -3140,8 +3140,8 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsFile = AacStoragePaths.getAacItemsFile(this)
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         return buildString {
-            append("TRENUTNE POSTAVITVE\n")
-            append("categoryId ni postavitev. Ena ikona ima lahko vec postavitev.\n")
+            append(t("screen.pack.870a2a95343b"))
+            append(t("screen.pack.93f819b01c7c"))
             val placementLines = currentItemsArray(itemsText)
                 ?.let { array ->
                     buildList {
@@ -3162,14 +3162,14 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 .orEmpty()
             if (placementLines.isEmpty()) {
-                append("Ni nastavljenih postavitev.")
+                append(t("screen.pack.3d61983d0e7f"))
             } else {
                 placementLines.take(20).forEach { append("$it\n") }
                 val remaining = placementLines.size - 20
-                if (remaining > 0) append("... se $remaining")
+                if (remaining > 0) append(t("screen.pack.5a8e648efee4", "p0" to (remaining)))
             }
             if (items.isEmpty()) {
-                append("\nAAC elementi niso najdeni.")
+                append(t("screen.pack.e50c454e36f6"))
             }
         }.trimEnd()
     }
@@ -3179,21 +3179,21 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val defaultPageId = defaultPatientPageId()
         val itemCounts = patientPageItemCounts()
         return buildString {
-            append("PACIENTOVE STRANI\n")
-            append("Ustvari pacientovo stran, izberi ikono in jo postavi na stran.\n")
-            append("Kategorije so za iskanje ikon; pacientove strani so zaporedne strani.\n")
+            append(t("screen.pack.38333e7decca"))
+            append(t("screen.pack.5d9ed099f5bf"))
+            append(t("screen.pack.bee03aa9c7f3"))
             if (defaultPageId.isBlank()) {
-                append("Začetna stran: varna privzeta stran aplikacije.\n")
+                append(t("screen.pack.137aea4aa0c1"))
             } else {
-                append("Začetna stran: $defaultPageId\n")
+                append(t("screen.pack.c39cbea8ca8f", "p0" to (defaultPageId)))
             }
             if (pages.isEmpty()) {
-                append("Ni shranjenih pacientovih strani.")
+                append(t("screen.pack.6a21457abfcb"))
             } else {
                 pages.forEach { page ->
-                    val marker = if (page.pageId == defaultPageId) " (začetna)" else ""
+                    val marker = if (page.pageId == defaultPageId) t("screen.pack.26051b3ad19b") else ""
                     val count = itemCounts[page.pageId] ?: 0
-                    append("- ${page.pageTitle} (${page.pageId}) - $count ikon$marker\n")
+                    append(t("screen.pack.0013efe82896", "p0" to (page.pageTitle), "p1" to (page.pageId), "p2" to (count), "p3" to (marker)))
                 }
             }
         }.trimEnd()
@@ -3207,13 +3207,13 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val defaultPageId = defaultPatientPageId()
         val selectedPageId = selectedPlacementPageId()
         if (pages.isEmpty()) {
-            patientPageActions.addView(buildAacItemListMessage("Ni pacientovih strani. Ustvari stran, nato izberi postavitve."))
+            patientPageActions.addView(buildAacItemListMessage(t("screen.pack.be0b30cc01f9")))
             return
         }
         pages.forEach { page ->
             val button = Button(this).apply {
-                val marker = if (page.pageId == defaultPageId) " · začetna" else ""
-                text = "${page.pageTitle}\n${page.pageId} · ${itemCounts[page.pageId] ?: 0} ikon · fiksnih: $fixedRowCount$marker"
+                val marker = if (page.pageId == defaultPageId) t("screen.pack.56f0beada76a") else ""
+                text = t("screen.pack.fb193847c574", "p0" to (page.pageTitle), "p1" to (page.pageId), "p2" to (itemCounts[page.pageId] ?: 0), "p3" to (fixedRowCount), "p4" to (marker))
                 setAllCaps(false)
                 textSize = 17f
                 setTextColor(0xFFF4F7FA.toInt())
@@ -3231,7 +3231,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     editPlacementPageId.setText(page.pageId)
                     previewPageStack.clear()
                     previewPageStack += page.pageId
-                    txtStatus.text = "Stran izbrana.\n${page.pageTitle} (${page.pageId})"
+                    txtStatus.text = t("screen.pack.054c3f82af08", "p0" to (page.pageTitle), "p1" to (page.pageId))
                     renderPageWorkspace()
                     renderPlacementGrid()
                     renderPatientFlowPreview()
@@ -3273,7 +3273,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         placementGridActions.removeAllViews()
         val pageId = selectedPlacementPageId()
         if (!isSafePatientPageId(pageId)) {
-            placementGridActions.addView(buildAacItemListMessage("Izberi ali vnesi stran za vizualni predogled 5x5."))
+            placementGridActions.addView(buildAacItemListMessage(t("screen.pack.a276dea04eea")))
             return
         }
         val pageTitle = loadPatientPages()
@@ -3282,11 +3282,11 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             ?: pageId
         val placedItems = pageCellItems(pageId)
         placementGridActions.addView(
-            buildAacItemListMessage("OBLIKOVALEC PACIENTOVE STRANI\n$pageTitle ($pageId)\nFiksna vrstica je vedno zgoraj. Vsebina strani je spodaj. Tapni ikono za urejanje, drzi za zamenjavo ali brisanje.")
+            buildAacItemListMessage(t("screen.pack.de3ae83cacee", "p0" to (pageTitle), "p1" to (pageId)))
         )
-        placementGridActions.addView(buildPlacementGridHeading("FIKSNA VRSTICA"))
+        placementGridActions.addView(buildPlacementGridHeading(t("screen.pack.56261b81750a")))
         placementGridActions.addView(buildPatientDesignerFixedRow())
-        placementGridActions.addView(buildPlacementGridHeading("VSEBINA STRANI"))
+        placementGridActions.addView(buildPlacementGridHeading(t("screen.pack.759bc8b46897")))
         for (rowIndex in 0 until 5) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -3427,7 +3427,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val label = TextView(this).apply {
                 text = cellItem?.let { item ->
                     "F$position\n${item.label.ifBlank { item.itemId }}"
-                } ?: "F$position\nprosto"
+                } ?: t("screen.pack.5ca242a33922", "p0" to (position))
                 gravity = Gravity.CENTER
                 maxLines = 3
                 textSize = 13f
@@ -3476,7 +3476,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun placementCellLabel(position: Int, cellItem: PlacementCellItem?): String {
         if (cellItem == null) {
-            return "PROSTO\n$position"
+            return t("screen.pack.5185aeb9792c", "p0" to (position))
         }
         return buildString {
             append(cellItem.label.ifBlank { cellItem.itemId })
@@ -3484,7 +3484,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 append("\nF$fixedPosition")
             }
             if (placementCellHasProblem(cellItem)) {
-                append("\nPOZOR")
+                append(t("screen.pack.1bec1cd67cb5"))
             }
         }
     }
@@ -3503,7 +3503,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         pageWorkspaceActions.removeAllViews()
         val pageId = selectedPlacementPageId()
         if (!isSafePatientPageId(pageId)) {
-            pageWorkspaceActions.addView(buildAacItemListMessage("Izberi stran za delovni prostor."))
+            pageWorkspaceActions.addView(buildAacItemListMessage(t("screen.pack.c3059c0b030a")))
             return
         }
         val pageTitle = loadPatientPages().firstOrNull { it.pageId == pageId }?.pageTitle ?: pageId
@@ -3515,30 +3515,30 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(18.dp(), 16.dp(), 18.dp(), 16.dp())
         }
         card.addView(TextView(this).apply {
-            text = "PACIENTOVA STRAN: $pageTitle"
+            text = t("screen.pack.bac38cd5396a", "p0" to (pageTitle))
             textSize = 20f
             setTextColor(0xFFF4F7FA.toInt())
         })
         card.addView(TextView(this).apply {
             text = buildString {
-                append("$pageId · ${cells.size} ikon na strani · fiksnih: ${fixedTopRowCellItems().size}/5\n")
-                append("Podikone na strani: ${diagnostics.subiconCount}\n")
-                append("Manjkajoči prevodi: ${diagnostics.missingTranslations}\n")
-                append("Manjkajoče slike: ${diagnostics.missingImages}\n")
-                append("Podvojene pozicije: ${diagnostics.duplicatePlacements}")
+                append(t("screen.pack.a91fa242d057", "p0" to (pageId), "p1" to (cells.size), "p2" to (fixedTopRowCellItems().size)))
+                append(t("screen.pack.343a3558a20f", "p0" to (diagnostics.subiconCount)))
+                append(t("screen.pack.7cda585989bc", "p0" to (diagnostics.missingTranslations)))
+                append(t("screen.pack.4cd294f59be0", "p0" to (diagnostics.missingImages)))
+                append(t("screen.pack.a8b7ca14d790", "p0" to (diagnostics.duplicatePlacements)))
             }
             textSize = 16f
             setTextColor(0xFFB8C0C8.toInt())
             setPadding(0, 8.dp(), 0, 8.dp())
         })
         card.addView(TextView(this).apply {
-            text = "Hitro delo: tapni prazno polje za dodajanje. Tapni ikono za urejanje. Drzi ikono za zamenjavo ali brisanje."
+            text = t("screen.pack.c09162236075")
             textSize = 15f
             setTextColor(0xFFD7DEE7.toInt())
             setPadding(0, 0, 0, 4.dp())
         })
         card.addView(TextView(this).apply {
-            text = "Prihodnje prilagajanje: uporaba, zadnja uporaba in AI predlogi lahko pomagajo pri vrstnem redu, vendar ne smejo premakniti fiksne vrstice ali ročno zaklenjenih mest."
+            text = t("screen.pack.10a4abd89fae")
             textSize = 14f
             setTextColor(0xFF9CA8B5.toInt())
             setPadding(0, 2.dp(), 0, 4.dp())
@@ -3564,7 +3564,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val pageId = editPatientPageId.text.toString().trim()
         val pageTitle = editPatientPageTitle.text.toString().trim().ifBlank { pageId }
         if (!isSafePatientPageId(pageId)) {
-            txtStatus.text = "ID strani lahko vsebuje samo črke, številke, _ ali -."
+            txtStatus.text = t("screen.pack.ec54e6c6b88c")
             return
         }
         val pages = loadPatientPages().toMutableList()
@@ -3572,10 +3572,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val updatedPage = PatientPage(pageId = pageId, pageTitle = pageTitle)
         if (existingIndex >= 0) {
             pages[existingIndex] = updatedPage
-            txtStatus.text = "Pacientova stran posodobljena.\n$pageId: $pageTitle"
+            txtStatus.text = t("screen.pack.a47eec091699", "p0" to (pageId), "p1" to (pageTitle))
         } else {
             pages += updatedPage
-            txtStatus.text = "Pacientova stran dodana.\n$pageId: $pageTitle"
+            txtStatus.text = t("screen.pack.7b6046d146ad", "p0" to (pageId), "p1" to (pageTitle))
         }
         savePatientPages(pages)
         refreshLocalAacOverview()
@@ -3584,19 +3584,19 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun setDefaultPatientPage() {
         val pageId = editPatientPageId.text.toString().trim()
         if (!isSafePatientPageId(pageId)) {
-            txtStatus.text = "Vnesi veljaven ID strani."
+            txtStatus.text = t("screen.pack.364df4485179")
             return
         }
         val pages = loadPatientPages()
         if (pages.none { it.pageId == pageId }) {
-            txtStatus.text = "Stran ne obstaja. Najprej jo shrani."
+            txtStatus.text = t("screen.pack.86c4baa7a69a")
             return
         }
         getSharedPreferences(PATIENT_PAGE_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_DEFAULT_PATIENT_PAGE_ID, pageId)
             .apply()
-        txtStatus.text = "Začetna pacientova stran nastavljena.\n$pageId"
+        txtStatus.text = t("screen.pack.597b9b39c9f7", "p0" to (pageId))
         refreshLocalAacOverview()
     }
 
@@ -3652,12 +3652,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsFile = AacStoragePaths.getAacItemsFile(this)
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         return buildString {
-            append("TRENUTNE PODIKONE\n")
-            append("Podikone so shranjene kot children pri starsu in visibleUnderIds pri otroku.\n")
-            val selectedParent = editSubiconParentId.text.toString().trim().ifBlank { "ni izbran" }
-            val selectedChild = editSubiconChildId.text.toString().trim().ifBlank { "ni izbrana" }
-            append("Izbran stars: $selectedParent\n")
-            append("Izbrana podikona: $selectedChild\n\n")
+            append(t("screen.pack.a70c4fb3595e"))
+            append(t("screen.pack.972a0feb407a"))
+            val selectedParent = editSubiconParentId.text.toString().trim().ifBlank { t("screen.pack.75cd9997426a") }
+            val selectedChild = editSubiconChildId.text.toString().trim().ifBlank { t("screen.pack.310a6a71286e") }
+            append(t("screen.pack.65ea258f750d", "p0" to (selectedParent)))
+            append(t("screen.pack.15c6ed698e5f", "p0" to (selectedChild)))
             val childLines = currentItemsArray(itemsText)
                 ?.let { array ->
                     val labelsById = buildMap {
@@ -3689,11 +3689,11 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 .orEmpty()
             if (childLines.isEmpty()) {
-                append("Ni nastavljenih podikon.")
+                append(t("screen.pack.8a1b3a613f74"))
             } else {
                 childLines.take(40).forEach { append("$it\n") }
                 val remaining = childLines.size - 40
-                if (remaining > 0) append("... se $remaining")
+                if (remaining > 0) append(t("screen.pack.5a8e648efee4", "p0" to (remaining)))
             }
         }.trimEnd()
     }
@@ -3704,28 +3704,28 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .availableItems
             .filter { item -> therapistIconSourceFilter.matches(item.iconSource) }
         if (items.isEmpty()) {
-            txtStatus.text = "Ni AAC elementov za trenutni filter vira."
+            txtStatus.text = t("screen.pack.6b97f218ad1d")
             return
         }
         val labels = items.map { item ->
             val title = item.label.ifBlank { item.itemId }
             "$title (${item.itemId}, ${item.iconSource.name})"
         }.toTypedArray()
-        val title = if (targetParent) "Izberi starša" else "Izberi podikono"
+        val title = if (targetParent) t("screen.pack.c2b61720b8ca") else t("screen.pack.d9a725b2cd21")
         AlertDialog.Builder(this)
             .setTitle(title)
             .setItems(labels) { _, index ->
                 val selectedItem = items[index]
                 if (targetParent) {
                     editSubiconParentId.setText(selectedItem.itemId)
-                    txtStatus.text = "Starš izbran.\n${selectedItem.itemId}"
+                    txtStatus.text = t("screen.pack.4e7a34d021bc", "p0" to (selectedItem.itemId))
                 } else {
                     editSubiconChildId.setText(selectedItem.itemId)
-                    txtStatus.text = "Podikona izbrana.\n${selectedItem.itemId}"
+                    txtStatus.text = t("screen.pack.4800aca3647a", "p0" to (selectedItem.itemId))
                 }
                 txtSubiconStatus.text = buildSubiconStatus()
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -3752,27 +3752,27 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val itemId = editFixedTopRowItemId.text.toString().trim()
         val position = editFixedTopRowPosition.text.toString().trim().toIntOrNull()
         if (itemId.isBlank()) {
-            txtStatus.text = "Vnesi ID AAC elementa."
+            txtStatus.text = t("screen.pack.4711a12661ce")
             return
         }
         if (position == null || position !in 1..5) {
-            txtStatus.text = "Pozicija mora biti 1-5."
+            txtStatus.text = t("screen.pack.0365edb9ea98")
             return
         }
 
         when (val result = writeFixedTopRowPosition(itemId, position)) {
             FixedTopRowWriteResult.Success -> {
-                txtStatus.text = "Shranjeno.\n$itemId -> $position"
+                txtStatus.text = t("screen.pack.4b5f4bc82acb", "p0" to (itemId), "p1" to (position))
                 refreshLocalAacOverview()
             }
             FixedTopRowWriteResult.ItemsFileMissing -> {
-                txtStatus.text = "AAC elementi niso najdeni. Najprej pripravi lokalno AAC vsebino."
+                txtStatus.text = t("screen.pack.9acca623d2aa")
             }
             FixedTopRowWriteResult.ItemNotFound -> {
-                txtStatus.text = "ID AAC elementa ne obstaja."
+                txtStatus.text = t("screen.pack.f763d256c7f0")
             }
             FixedTopRowWriteResult.WriteFailed -> {
-                txtStatus.text = "Fiksne pozicije ni bilo mogoce shraniti."
+                txtStatus.text = t("screen.pack.b194470fc01a")
             }
         }
     }
@@ -3844,18 +3844,18 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showPlacementCellActions(pageId: String, position: Int, currentItem: PlacementCellItem) {
-        val title = "Pozicija $position"
+        val title = t("screen.pack.083c5ef762cc", "p0" to (position))
         val message = "${currentItem.label.ifBlank { currentItem.itemId }}\n${currentItem.itemId}"
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("Uredi ikono") { _, _ ->
+            .setPositiveButton(t("screen.pack.05f5ab0bd159")) { _, _ ->
                 loadAacItemIntoEditor(currentItem.itemId)
             }
-            .setNegativeButton("Zamenjaj") { _, _ ->
+            .setNegativeButton(t("screen.pack.2fa53e418c97")) { _, _ ->
                 showPlacementCellItemChooser(pageId, position, currentItem)
             }
-            .setNeutralButton("Počisti") { _, _ ->
+            .setNeutralButton(t("screen.pack.4b9c8d149601")) { _, _ ->
                 confirmClearPlacementCell(pageId, position, currentItem)
             }
             .show()
@@ -3863,15 +3863,15 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showFixedPlacementCellActions(position: Int, currentItem: PlacementCellItem) {
         AlertDialog.Builder(this)
-            .setTitle("Fiksna pozicija $position")
-            .setMessage("${currentItem.label.ifBlank { currentItem.itemId }}\n${currentItem.itemId}\nTa celica je nadzorovana prek fiksne prve vrstice.")
-            .setPositiveButton("Zamenjaj") { _, _ ->
+            .setTitle(t("screen.pack.13f40887e22c", "p0" to (position)))
+            .setMessage(t("screen.pack.73c28eaa5395", "p0" to (currentItem.label.ifBlank { currentItem.itemId }), "p1" to (currentItem.itemId)))
+            .setPositiveButton(t("screen.pack.2fa53e418c97")) { _, _ ->
                 showFixedPlacementCellItemChooser(position, currentItem)
             }
-            .setNegativeButton("Počisti") { _, _ ->
+            .setNegativeButton(t("screen.pack.4b9c8d149601")) { _, _ ->
                 confirmClearFixedPlacementCell(position, currentItem)
             }
-            .setNeutralButton("Prekliči", null)
+            .setNeutralButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -3881,7 +3881,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .availableItems
             .filter { item -> therapistIconSourceFilter.matches(item.iconSource) }
         if (items.isEmpty()) {
-            txtStatus.text = "Ni AAC elementov za trenutni filter vira."
+            txtStatus.text = t("screen.pack.6b97f218ad1d")
             return
         }
         val labels = items.map { item ->
@@ -3889,7 +3889,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             "$title (${item.itemId}, ${item.iconSource.name})"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Izberi fiksno ikono $position")
+            .setTitle(t("screen.pack.cfc325b1d436", "p0" to (position)))
             .setItems(labels) { _, index ->
                 val selectedItem = items[index]
                 when (writeFixedTopRowPosition(selectedItem.itemId, position)) {
@@ -3897,38 +3897,38 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         editFixedTopRowItemId.setText(selectedItem.itemId)
                         editFixedTopRowPosition.setText(position.toString())
                         txtStatus.text = if (currentItem == null) {
-                            "Fiksna ikona nastavljena.\nF$position -> ${selectedItem.itemId}"
+                            t("screen.pack.0c3bcfbefe79", "p0" to (position), "p1" to (selectedItem.itemId))
                         } else {
-                            "Fiksna ikona zamenjana.\n${currentItem.itemId} -> ${selectedItem.itemId}"
+                            t("screen.pack.14ef6dcfe48a", "p0" to (currentItem.itemId), "p1" to (selectedItem.itemId))
                         }
                         refreshLocalAacOverview()
                     }
-                    FixedTopRowWriteResult.ItemsFileMissing -> txtStatus.text = "AAC elementi niso najdeni."
-                    FixedTopRowWriteResult.ItemNotFound -> txtStatus.text = "ID AAC elementa ne obstaja."
-                    FixedTopRowWriteResult.WriteFailed -> txtStatus.text = "Fiksne pozicije ni bilo mogoce shraniti."
+                    FixedTopRowWriteResult.ItemsFileMissing -> txtStatus.text = t("screen.pack.0482ce1fe0b6")
+                    FixedTopRowWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.f763d256c7f0")
+                    FixedTopRowWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.b194470fc01a")
                 }
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
     private fun confirmClearFixedPlacementCell(position: Int, currentItem: PlacementCellItem) {
         AlertDialog.Builder(this)
-            .setTitle("Počisti fiksno pozicijo?")
-            .setMessage("Odstrani ${currentItem.label.ifBlank { currentItem.itemId }} iz fiksne prve vrstice, pozicija $position?\nIkona, prevodi, postavitve in podikone ostanejo shranjeni.")
-            .setPositiveButton("Počisti") { _, _ ->
+            .setTitle(t("screen.pack.e71b5d311d8c"))
+            .setMessage(t("screen.pack.91a2aa894a36", "p0" to (currentItem.label.ifBlank { currentItem.itemId }), "p1" to (position)))
+            .setPositiveButton(t("screen.pack.4b9c8d149601")) { _, _ ->
                 when (clearFixedTopRowPositionInJson(position)) {
                     FixedTopRowWriteResult.Success -> {
                         editFixedTopRowPosition.setText(position.toString())
-                        txtStatus.text = "Fiksna pozicija počiščena.\n$position"
+                        txtStatus.text = t("screen.pack.c03379ed83b9", "p0" to (position))
                         refreshLocalAacOverview()
                     }
-                    FixedTopRowWriteResult.ItemsFileMissing -> txtStatus.text = "AAC elementi niso najdeni."
-                    FixedTopRowWriteResult.ItemNotFound -> txtStatus.text = "Na poziciji $position ni fiksnega AAC elementa."
-                    FixedTopRowWriteResult.WriteFailed -> txtStatus.text = "Fiksne pozicije ni bilo mogoce počistiti."
+                    FixedTopRowWriteResult.ItemsFileMissing -> txtStatus.text = t("screen.pack.0482ce1fe0b6")
+                    FixedTopRowWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.6c8f3cefb235", "p0" to (position))
+                    FixedTopRowWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.ade671a4ff57")
                 }
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -3938,7 +3938,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .availableItems
             .filter { item -> therapistIconSourceFilter.matches(item.iconSource) }
         if (items.isEmpty()) {
-            txtStatus.text = "Ni AAC elementov za trenutni filter vira."
+            txtStatus.text = t("screen.pack.6b97f218ad1d")
             return
         }
         val labels = items.map { item ->
@@ -3946,7 +3946,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             "$title (${item.itemId}, ${item.iconSource.name})"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Izberi ikono za pozicijo $position")
+            .setTitle(t("screen.pack.6cd67cb55d6b", "p0" to (position)))
             .setItems(labels) { _, index ->
                 val selectedItem = items[index]
                 when (replacePlacementCell(pageId, position, selectedItem.itemId)) {
@@ -3955,35 +3955,35 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         editPlacementPageId.setText(pageId)
                         editPlacementPosition5x5.setText(position.toString())
                         txtStatus.text = if (currentItem == null) {
-                            "Ikona dodana na stran.\n${selectedItem.itemId} -> $pageId / $position"
+                            t("screen.pack.a9b82d48feee", "p0" to (selectedItem.itemId), "p1" to (pageId), "p2" to (position))
                         } else {
-                            "Ikona zamenjana.\n${currentItem.itemId} -> ${selectedItem.itemId}"
+                            t("screen.pack.7ec9434a4979", "p0" to (currentItem.itemId), "p1" to (selectedItem.itemId))
                         }
                         refreshLocalAacOverview()
                     }
-                    AacMetadataWriteResult.ItemNotFound -> txtStatus.text = "ID AAC elementa ne obstaja."
-                    AacMetadataWriteResult.WriteFailed -> txtStatus.text = "Postavitve ni bilo mogoce shraniti."
+                    AacMetadataWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.f763d256c7f0")
+                    AacMetadataWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.0eac3f53d2c9")
                 }
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
     private fun confirmClearPlacementCell(pageId: String, position: Int, currentItem: PlacementCellItem) {
         AlertDialog.Builder(this)
-            .setTitle("Počisti pozicijo?")
-            .setMessage("Odstrani ${currentItem.label.ifBlank { currentItem.itemId }} iz strani $pageId, pozicija $position?\nIkona, prevodi in podikone ostanejo shranjeni.")
-            .setPositiveButton("Počisti") { _, _ ->
+            .setTitle(t("screen.pack.093367465306"))
+            .setMessage(t("screen.pack.b20d409ecdc4", "p0" to (currentItem.label.ifBlank { currentItem.itemId }), "p1" to (pageId), "p2" to (position)))
+            .setPositiveButton(t("screen.pack.4b9c8d149601")) { _, _ ->
                 when (clearPlacementCell(pageId, position)) {
                     AacMetadataWriteResult.Success -> {
-                        txtStatus.text = "Polje počiščeno.\n$pageId / $position"
+                        txtStatus.text = t("screen.pack.94162887fbf1", "p0" to (pageId), "p1" to (position))
                         refreshLocalAacOverview()
                     }
-                    AacMetadataWriteResult.ItemNotFound -> txtStatus.text = "Na tej poziciji ni ikone."
-                    AacMetadataWriteResult.WriteFailed -> txtStatus.text = "Postavitve ni bilo mogoce počistiti."
+                    AacMetadataWriteResult.ItemNotFound -> txtStatus.text = t("screen.pack.8ca87bcfe580")
+                    AacMetadataWriteResult.WriteFailed -> txtStatus.text = t("screen.pack.11169e48c864")
                 }
             }
-            .setNegativeButton("Prekliči", null)
+            .setNegativeButton(t("screen.pack.c516106b8488"), null)
             .show()
     }
 
@@ -3993,12 +3993,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         renderPreviewFixedTopRow()
         val pageId = currentPreviewPageId()
         if (!isSafePatientPageId(pageId)) {
-            previewGridActions.addView(buildAacItemListMessage("Ni izbrane pacientove strani za predogled."))
+            previewGridActions.addView(buildAacItemListMessage(t("screen.pack.acc5436d13f3")))
             return
         }
         val pageTitle = loadPatientPages().firstOrNull { it.pageId == pageId }?.pageTitle ?: pageId
         previewGridActions.addView(
-            buildAacItemListMessage("Predogled pacienta: $pageTitle ($pageId)\nTapni ikono za simulacijo odpiranja strani ali podikon. Podatki se ne spreminjajo.")
+            buildAacItemListMessage(t("screen.pack.4bef54a778d7", "p0" to (pageTitle), "p1" to (pageId)))
         )
         val pageItems = previewPageCellItems(pageId)
         for (rowIndex in 0 until 5) {
@@ -4039,7 +4039,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderPreviewFixedTopRow() {
         val fixedCells = fixedTopRowCellItems()
         previewFixedTopRowActions.addView(
-            buildAacItemListMessage("Fiksna vrstica: 5x5 pokaže F1-F5, 4x4 F1-F4, 3x3 F1-F3. Preostale ikone ostanejo v normalnem toku.")
+            buildAacItemListMessage(t("screen.pack.5107878465da"))
         )
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -4133,7 +4133,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
             addView(
                 TextView(this@AacPackSettingsActivity).apply {
-                    text = if (previewPageStack.size > 1) "NAZAJ" else "DOMOV"
+                    text = if (previewPageStack.size > 1) t("screen.pack.0d434e303c42") else t("content.aac.word.home.label")
                     gravity = Gravity.CENTER
                     textSize = 15f
                     setTextColor(0xFFF4F7FA.toInt())
@@ -4156,7 +4156,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             append("\n")
             append(item.iconSource.name)
             append(" · ")
-            append(item.translationStatus.label)
+            append(t(item.translationStatus.labelKey))
         }
     }
 
@@ -4173,7 +4173,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 renderPatientFlowPreview()
             }
             else -> {
-                txtStatus.text = "Predogled: ${item.label.ifBlank { item.itemId }}\nKončna ikona bi spregovorila po pacientovem toku."
+                txtStatus.text = t("screen.pack.534b805caacf", "p0" to (item.label.ifBlank { item.itemId }))
             }
         }
     }
@@ -4236,10 +4236,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val subiconCount = pageItems.count { previewChildItems(it.itemId).isNotEmpty() }
         val warningLines = mutableListOf<String>()
-        if (missingTranslations > 0) warningLines += "PREVODI: na strani manjkajo prevodi."
-        if (missingImages > 0) warningLines += "SLIKE: nekatere slike niso najdene."
-        if (duplicatePlacements > 0) warningLines += "POSTAVITEV: podvojene pozicije na strani."
-        if (pageItems.isEmpty()) warningLines += "PRAZNA STRAN: klikni prazno polje in izberi ikono."
+        if (missingTranslations > 0) warningLines += t("screen.pack.c85737f2aee7")
+        if (missingImages > 0) warningLines += t("screen.pack.c1d1bebf5d49")
+        if (duplicatePlacements > 0) warningLines += t("screen.pack.89723da582f7")
+        if (pageItems.isEmpty()) warningLines += t("screen.pack.e487c11329b3")
         return PageWorkspaceDiagnostics(
             subiconCount = subiconCount,
             missingTranslations = missingTranslations,
@@ -4278,23 +4278,23 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         communicatorStructureActions.addView(
             buildAacItemListMessage(
                 buildString {
-                    append("Strani: ${loadPatientPages().size}\n")
-                    append("AAC elementi: ${overview.relationAnalysis.availableItems.size}\n")
-                    append("Fiksna vrstica: ${overview.relationAnalysis.fixedTopRowItems.size}/5\n")
-                    append("Elementi brez profila: ${overview.orphanItemCount}\n")
-                    append("Prevodi manjkajo: ${translationStatus.missingCount}\n")
-                    append("Prevodi pripravljeni: ${translationStatus.translatedCount}\n")
-                    append("Prevodi v pripravi: ${translationStatus.pendingCount}")
+                    append(t("screen.pack.3acd8555f67d", "p0" to (loadPatientPages().size)))
+                    append(t("screen.pack.295edbf8abcd", "p0" to (overview.relationAnalysis.availableItems.size)))
+                    append(t("screen.pack.b428430a5736", "p0" to (overview.relationAnalysis.fixedTopRowItems.size)))
+                    append(t("screen.pack.d9d5fc994b6a", "p0" to (overview.orphanItemCount)))
+                    append(t("screen.pack.0c59f2d0ec48", "p0" to (translationStatus.missingCount)))
+                    append(t("screen.pack.9e2579cb8335", "p0" to (translationStatus.translatedCount)))
+                    append(t("screen.pack.f20e167c87e5", "p0" to (translationStatus.pendingCount)))
                 }
             )
         )
         if (itemsArray == null) {
-            communicatorStructureActions.addView(buildAacItemListMessage("AAC elementi niso najdeni."))
+            communicatorStructureActions.addView(buildAacItemListMessage(t("screen.pack.0482ce1fe0b6")))
             return
         }
         val structure = buildCommunicatorStructure(itemsArray)
         if (structure.pages.isEmpty()) {
-            communicatorStructureActions.addView(buildAacItemListMessage("Ni pacientovih strani za prikaz."))
+            communicatorStructureActions.addView(buildAacItemListMessage(t("screen.pack.5847edf60a8f")))
             return
         }
         structure.pages.forEach { page ->
@@ -4319,7 +4319,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             setTextColor(0xFFF4F7FA.toInt())
         }
         val detail = TextView(this).apply {
-            text = "${page.items.size} ikon · tapni za urejanje strani"
+            text = t("screen.pack.3eeea060f0d4", "p0" to (page.items.size))
             textSize = 13f
             setTextColor(0xFFB8C0C8.toInt())
         }
@@ -4332,7 +4332,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
         if (page.items.size > 12) {
-            card.addView(buildAacItemListMessage("... se ${page.items.size - 12} ikon"))
+            card.addView(buildAacItemListMessage(t("screen.pack.daabda189c72", "p0" to (page.items.size - 12))))
         }
         communicatorStructureActions.addView(
             card,
@@ -4348,11 +4348,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun buildStructureItemRow(item: StructureItem, indentLevel: Int): TextView {
         return TextView(this).apply {
             val prefix = if (indentLevel == 1) "  ├ " else "      └ "
-            val translationText = when (item.translationStatus) {
-                ItemTranslationStatus.TRANSLATED -> "prevedeno"
-                ItemTranslationStatus.MISSING -> "manjka prevod"
-                ItemTranslationStatus.PENDING -> "v pripravi"
-            }
+            val translationText = t(item.translationStatus.labelKey)
             text = "$prefix${item.label.ifBlank { item.itemId }} (${item.itemId}) · $translationText"
             textSize = if (indentLevel == 1) 14f else 13f
             setTextColor(if (item.translationStatus == ItemTranslationStatus.MISSING) 0xFFFFD27A.toInt() else 0xFFDEE5EC.toInt())
@@ -4370,7 +4366,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editPatientPageId.setText(pageId)
         editPatientPageTitle.setText(pageTitle)
         editPlacementPageId.setText(pageId)
-        txtStatus.text = "Stran odprta v urejevalniku.\n$pageTitle ($pageId)"
+        txtStatus.text = t("screen.pack.f009ba2a4251", "p0" to (pageTitle), "p1" to (pageId))
         previewPageStack.clear()
         previewPageStack.add(pageId)
         renderPageWorkspace()
@@ -4534,23 +4530,23 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun clearFixedTopRowPosition() {
         val position = editFixedTopRowPosition.text.toString().trim().toIntOrNull()
         if (position == null || position !in 1..5) {
-            txtStatus.text = "Pozicija mora biti 1-5."
+            txtStatus.text = t("screen.pack.0365edb9ea98")
             return
         }
 
         when (clearFixedTopRowPositionInJson(position)) {
             FixedTopRowWriteResult.Success -> {
-                txtStatus.text = "Pozicija počiščena."
+                txtStatus.text = t("screen.pack.edb9c341d28b")
                 refreshLocalAacOverview()
             }
             FixedTopRowWriteResult.ItemsFileMissing -> {
-                txtStatus.text = "AAC elementi niso najdeni. Najprej pripravi lokalno AAC vsebino."
+                txtStatus.text = t("screen.pack.9acca623d2aa")
             }
             FixedTopRowWriteResult.ItemNotFound -> {
-                txtStatus.text = "Na poziciji $position ni fiksnega AAC elementa."
+                txtStatus.text = t("screen.pack.6c8f3cefb235", "p0" to (position))
             }
             FixedTopRowWriteResult.WriteFailed -> {
-                txtStatus.text = "Fiksne pozicije ni bilo mogoce počistiti."
+                txtStatus.text = t("screen.pack.ade671a4ff57")
             }
         }
     }
@@ -5503,19 +5499,29 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun itemHasLabelOrText(item: org.json.JSONObject): Boolean {
-        return listOf("label", "labelSl", "text", "speakTextSl", "name")
-            .any { key -> item.optString(key).trim().isNotEmpty() }
+        return listOf("label", "labelSl", "labelUk", "labelEn", "text", "speakTextSl", "name")
+            .any { key -> (item.opt(key) as? String)?.isNotBlank() == true } ||
+            listOf("labelByLanguage", "speechTextByLanguage").any { field ->
+                item.optJSONObject(field)?.let { map -> map.keys().asSequence().any { (map.opt(it) as? String)?.isNotBlank() == true } } == true
+            }
     }
 
-    private fun itemLabel(item: org.json.JSONObject): String {
-        listOf("labelSl", "label", "text", "speakTextSl", "name").forEach { key ->
-            val value = item.optString(key).trim()
-            if (value.isNotEmpty()) {
-                return value
+    /** Read a stored translation only; do not copy a displayed fallback into another language. */
+    private fun storedItemLabel(item: org.json.JSONObject, language: String): String {
+        (item.optJSONObject("labelByLanguage")?.opt(language) as? String)?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        val legacyKey = when(language) { "sl" -> "labelSl"; "uk" -> "labelUk"; "en" -> "labelEn"; else -> null }
+        legacyKey?.let { (item.opt(it) as? String)?.trim()?.takeIf { value -> value.isNotBlank() }?.let { value -> return value } }
+        if(language == item.optString("baseLanguage").ifBlank { "sl" }) {
+            listOf("label", "text", "name").forEach { key ->
+                (item.opt(key) as? String)?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
             }
         }
         return ""
     }
+
+    private fun itemLabel(item: org.json.JSONObject): String = storedItemLabel(item, com.rehab2.settings.L10n.ui(this))
+        .ifBlank { storedItemLabel(item, item.optString("baseLanguage").ifBlank { "sl" }) }
+        .ifBlank { (item.opt("speakTextSl") as? String).orEmpty().trim() }
 
     private fun itemFixedTopRowPosition(item: org.json.JSONObject): Int? {
         return AacFixedTopRow.positions[item.optString("id").trim()]
@@ -5823,18 +5829,18 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val warningLines: List<String>
     )
 
-    private enum class ItemTranslationStatus(val label: String) {
-        TRANSLATED("prevedeno"),
-        MISSING("manjka prevod"),
-        PENDING("v pripravi")
+    private enum class ItemTranslationStatus(val labelKey: String) {
+        TRANSLATED("screen.pack.ItemTranslationStatus.TRANSLATED"),
+        MISSING("screen.pack.ItemTranslationStatus.MISSING"),
+        PENDING("screen.pack.ItemTranslationStatus.PENDING")
     }
 
-    private enum class TherapistIconSourceFilter(val label: String) {
-        ALL("ALL"),
-        SOCA("SOCA"),
-        CUSTOM("CUSTOM"),
-        ARASAAC("ARASAAC"),
-        SYSTEM("SYSTEM");
+    private enum class TherapistIconSourceFilter(val labelKey: String) {
+        ALL("screen.pack.TherapistIconSourceFilter.ALL"),
+        SOCA("screen.pack.TherapistIconSourceFilter.SOCA"),
+        CUSTOM("screen.pack.TherapistIconSourceFilter.CUSTOM"),
+        ARASAAC("screen.pack.TherapistIconSourceFilter.ARASAAC"),
+        SYSTEM("screen.pack.TherapistIconSourceFilter.SYSTEM");
 
         fun matches(iconSource: IconSource): Boolean {
             return when (this) {
@@ -5881,10 +5887,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private enum class LibraryIconSource(val key: String, val label: String) {
-        SOCA("soca", "SOCA"),
-        CUSTOM("custom", "CUSTOM"),
-        ARASAAC("arasaac", "ARASAAC");
+    private enum class LibraryIconSource(val key: String, val labelKey: String) {
+        SOCA("soca", "screen.pack.LibraryIconSource.SOCA"),
+        CUSTOM("custom", "screen.pack.LibraryIconSource.CUSTOM"),
+        ARASAAC("arasaac", "screen.pack.LibraryIconSource.ARASAAC");
 
         fun matches(iconSource: IconSource): Boolean {
             return when (this) {
