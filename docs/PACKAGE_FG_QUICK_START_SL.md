@@ -110,4 +110,8 @@ Odprite MP3 pri radiu ali vključeni spodnji gumb GLASBA. Izberite že uvožen p
 
 V IGRE izberite MEHURČKI — POIŠČI ENAKO BARVO ali POIŠČI METULJA. Nastavite stopnjo in izberite ZAČNI. Pri mehurčkih izbirate barve po vidnem vzorcu; pri metulju en vidni, mirujoči cilj. Po rešeni plošči izberite NAPREJ. POMOČ pokaže cilje, PREMOR ali KOMUNIKATOR pa ohranita napredek. Osem plošč zaključi krog. Po treh primerljivih končanih igrah se lahko pojavi predlog druge stopnje; sam se ne uporabi.
 
-Začetni stopnji sta v zaščitenem centralnem katalogu, kategorija IGRE. Vse štiri igre, risanje in dejansko lokalno predvajanje glasbe uporabljajo isto izrecno evidenco aktivne uporabe. Rezultati različnih nalog so v poročilih ločeni; niso zdravstvena ocena.
+Začetni stopnji sta v zaščitenem centralnem katalogu, kategorija IGRE. Igre, risanje in dejansko lokalno predvajanje glasbe uporabljajo isto izrecno evidenco aktivne uporabe. Rezultati različnih nalog so v poročilih ločeni; niso zdravstvena ocena.
+
+## Razvrščanje barv in oblik — testna 936
+
+V IGRE izberite BARVE IN OBLIKE, stopnjo in ZAČNI. Kartico uvrstite v košarico z enako barvo in obliko. Košarice se ne premikajo. Napačna izbira ohrani isto kartico; po pravilni izberite NAPREJ. POMOČ pokaže ustrezno košarico brez štetja uspeha. PREMOR ali KOMUNIKATOR ohranita stanje, KONČAJ IGRO pa zaključi dejavnost. Osem kartic zaključi krog. Stopnja v zaščitenem katalogu in pacientova izrecna izbira uporabljata obstoječa pravila iger. Poročilo loči uvrščene kartice in izbire drugih košaric od drugih iger; to ni ocena samostojnega prepoznavanja ali okrevanja.

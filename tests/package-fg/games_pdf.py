@@ -9,14 +9,14 @@ for language in ['sl','uk','bilingual']:
  text=unicodedata.normalize('NFKC',' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split()))
  codes=['sl','uk'] if language=='bilingual' else [language]
  for code in codes:
-  for key in ['gameReport.title','gameReport.started','gameReport.updated','gameReport.pauses','games.memory.title','games.bubbles.title','games.butterfly.title','gameReport.targetHits','gameReport.nonTargetChoices','games.puzzle.title','gameReport.puzzlePlaced','gameReport.puzzleOther','usage.activity.game']:
+  for key in ['gameReport.title','gameReport.started','gameReport.updated','gameReport.pauses','games.memory.title','games.bubbles.title','games.butterfly.title','gameReport.targetHits','gameReport.nonTargetChoices','games.puzzle.title','gameReport.puzzlePlaced','gameReport.puzzleOther','games.sorting.title','gameReport.sortedCards','gameReport.otherBaskets','usage.activity.game']:
    assert packs[code][key] in text,(language,key)
   assert packs[code]['gameReport.outcome.PAUSED'] in text,(language,'outcome')
   if language!='bilingual':assert packs[code]['usage.total']+': 2' in text,(language,'double counted usage')
  if language!='bilingual':assert packs['sl' if language=='uk' else 'uk']['gameReport.title'] not in text
  if language=='sl':assert packs['uk']['ui.languageName'] not in text,'Language label is not localized'
  page_lines=[[unicodedata.normalize('NFKC',line.strip()) for line in page.extract_text().splitlines()] for page in reader.pages]
- for kind in ['memory','bubbles','butterfly','puzzle']:
+ for kind in ['memory','bubbles','butterfly','puzzle','sorting']:
   heading=packs[codes[0]]['games.'+kind+'.title']
   metric=packs[codes[0]]['gameReport.started']
   assert any(metric in ' '.join(lines[index+1:]) and packs[codes[0]]['gameReport.pauses'] in ' '.join(lines[index+1:]) for lines in page_lines for index,line in enumerate(lines) if line.startswith(heading)),(language,kind,'detail split or orphaned')
@@ -31,14 +31,16 @@ for language in ['sl','uk','bilingual']:
     if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
  assert embedded,(language,'missing embedded font')
  data=list(csv.reader(io.StringIO((directory/f'fg-games-{language}.csv').read_text(encoding='utf-8-sig')),delimiter=';'))
- assert data[0][:2]==['#REHAB_GAME_RESULTS','3'] and len(data)==7
+ assert data[0][:2]==['#REHAB_GAME_RESULTS','4'] and len(data)==8
  rows={row['activity_id']:row for row in (dict(zip(data[1],values)) for values in data[3:])}
- assert set(rows)=={'memory','bubbles','butterfly','puzzle'}
+ assert set(rows)=={'memory','bubbles','butterfly','puzzle','sorting'}
  for kind,row in rows.items():
   assert row['duration_ms']=='12000' and row['outcome_id']=='PAUSED' and row['language']=='uk' and row['placed_shapes']==''
   if kind=='memory':assert row['matched_pairs']=='0' and row['target_hits']=='' and row['non_target_choices']==''
   elif kind=='puzzle':assert row['matched_pairs']=='' and row['target_hits']=='' and row['placed_photo_tiles']=='1' and row['other_tile_placements']=='1'
+  elif kind=='sorting':assert row['matched_pairs']=='' and row['target_hits']=='' and row['sorted_cards']=='1' and row['other_basket_choices']=='1'
   else:assert row['matched_pairs']=='' and row['mismatched_pairs']=='' and row['target_hits']=='1' and row['non_target_choices']=='1'
+  if kind!='sorting':assert row['sorted_cards']=='' and row['other_basket_choices']==''
   if kind!='puzzle':assert row['placed_photo_tiles']=='' and row['other_tile_placements']==''
  assert 'PRIVATE_GAME_SOURCE' not in str(data)
  print(f'VERIFIED {language}: {len(reader.pages)} A4 game pages, independent document language, 12s activity vs 2s measured use, private-field exclusion and stable CSV')

@@ -33,7 +33,7 @@ public final class GameReportsTest {
    String csv=new String(GameReports.INSTANCE.csv(source,after,language),StandardCharsets.UTF_8);var data=SafeCsv.read(csv);var fields=data.get(1);
    check(data.size()==4&&data.get(3).get(fields.indexOf("duration_ms")).equals("1234"),"Stable machine duration");
    check(data.get(3).get(fields.indexOf("outcome_id")).equals("PAUSED")&&data.get(3).get(fields.indexOf("language")).equals("uk"),"Stable outcome/language");
-   check(!csv.contains("PRIVATE_NOTE")&&!csv.contains("DO_NOT_EXPORT")&&!csv.contains("cards")&&!csv.contains("seed"),"Private payload leaked");
+   check(!csv.contains("PRIVATE_NOTE")&&!csv.contains("DO_NOT_EXPORT")&&!fields.contains("cards")&&!csv.contains("seed"),"Private payload leaked");
    var summary=GameReports.INSTANCE.summary(rows.get(0),language,TimeZone.getTimeZone("UTC"));
    check(!summary.isEmpty(),"Localized detail empty");
    String languageLabel=summary.stream().filter(x->x.getFirst().equals("gameReport.language")).findFirst().orElseThrow().getSecond();
@@ -51,12 +51,23 @@ public final class GameReportsTest {
    check(GameReports.INSTANCE.rows(targetSource,targetView).size()==1,"Target activity omitted");
    for(String language:Arrays.asList("sl","uk")){
     var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(targetSource,targetView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
-    check(data.get(0).get(1).equals("3"),"New column contract not versioned");
+    check(data.get(0).get(1).equals("4"),"New column contract not versioned");
     check(row.get(fields.indexOf("target_hits")).equals("1")&&row.get(fields.indexOf("non_target_choices")).equals("1"),"Target metrics lost");
     check(row.get(fields.indexOf("matched_pairs")).isEmpty()&&row.get(fields.indexOf("mismatched_pairs")).isEmpty()&&row.get(fields.indexOf("placed_shapes")).isEmpty(),"Mixed task metrics");
     var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(targetSource,targetView).get(0),language,TimeZone.getTimeZone("UTC"));
     check(labels.stream().anyMatch(x->x.getFirst().equals("gameReport.targetHits"))&&labels.stream().noneMatch(x->x.getFirst().equals("gameReport.pairs")),"Wrong task presented");
    }
+  }
+  SortingGame sorting=new SortingGame(2,7);sorting.choose((sorting.getTarget()+1)%sorting.getBaskets().size());sorting.choose(sorting.getTarget());
+  JSONObject sortingRow=new JSONObject(rec.toString()).put("exercise","sorting").put("game",sorting.snapshot());
+  var sorted=PatientOverview.INSTANCE.source(owner,snapshot(sortingRow),"");var sortedView=view(sorted,"2020-02-25","");
+  for(String language:Arrays.asList("sl","uk")){
+   var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(sorted,sortedView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
+   check(data.get(0).get(1).equals("4"),"Sorting CSV not versioned");
+   check(row.get(fields.indexOf("sorted_cards")).equals("1")&&row.get(fields.indexOf("other_basket_choices")).equals("1"),"Sorting metrics lost");
+   for(String field:Arrays.asList("matched_pairs","target_hits","placed_photo_tiles","placed_shapes"))check(row.get(fields.indexOf(field)).isEmpty(),"Different activity metric invented");
+   var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(sorted,sortedView).get(0),language,TimeZone.getTimeZone("UTC"));
+   check(labels.stream().anyMatch(x->x.getFirst().equals("gameReport.sortedCards"))&&labels.stream().anyMatch(x->x.getFirst().equals("gameReport.otherBaskets")),"Sorting detail missing");
   }
   System.out.println("Game reports: "+checks+" historical, privacy, localization and measured-use separation checks passed");
  }

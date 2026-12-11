@@ -277,6 +277,18 @@ public class DumpInstrumentation extends Instrumentation {
         check((Boolean)invoke(repo,"writeGameResult",a,id,stopped),"Stop recorded");check(!(Boolean)invoke(repo,"writeGameResult",a,id,paused),"Stopped game reopened by stale callback");
         boolean rejected=false;try{invoke(repo,"writeGameResult",b,id,stopped);}catch(Exception e){rejected=true;}check(rejected,"Wrong game owner accepted");
         rejected=false;try{invoke(repo,"writeResult",a,id,new org.json.JSONObject(stopped.toString()).put("module","learning"));}catch(Exception e){rejected=true;}check(rejected,"Result module collision accepted");
+        String sortingId=java.util.UUID.randomUUID().toString();
+        Object sorting=loader.loadClass("com.rehab2.rehabilitation.SortingGame").getConstructor(int.class,long.class).newInstance(2,7L);
+        invoke(sorting,"choose",invoke(sorting,"getTarget"));
+        org.json.JSONObject sortingValue=new org.json.JSONObject(event.toString()).put("session",sortingId).put("exercise","sorting").put("game",invoke(sorting,"snapshot"));
+        check((Boolean)invoke(repo,"writeGameResult",a,sortingId,sortingValue),"Sorting save");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        rows=(java.util.List<?>)invoke(repo,"gameResults",a);check(rows.size()==2,"Sorting offline reopen count");
+        boolean foundSorting=false;for(Object row:rows){org.json.JSONObject v=(org.json.JSONObject)invoke(row,"getValue");if(v.optString("exercise").equals("sorting")){foundSorting=true;check(v.getJSONObject("game").getBoolean("solved")&&v.getJSONObject("game").getInt("stage")==0,"Sorting lost explicit Next barrier");}}
+        check(foundSorting,"Sorting missing after reopen");
+        org.json.JSONObject sortingStop=new org.json.JSONObject(sortingValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
+        check((Boolean)invoke(repo,"writeGameResult",a,sortingId,sortingStop)&&!(Boolean)invoke(repo,"writeGameResult",a,sortingId,sortingValue),"Sorting terminal callback");
+        check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Sorting mixed owners or learning evidence");
         testPuzzlePhotos(loader,repo,a,b);
         testGameReports(loader,invoke(repo,"getDb"));
         invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
@@ -486,6 +498,10 @@ public class DumpInstrumentation extends Instrumentation {
         Object puzzle=loader.loadClass("com.rehab2.rehabilitation.PhotoPuzzle").getConstructor(int.class,String.class,String.class,long.class).newInstance(1,photoId,"1111111111111111111111111111111111111111111111111111111111111111",7L);
         invoke(puzzle,"select",0);invoke(puzzle,"place",1);invoke(puzzle,"place",0);
         invoke(db,"put",owner,"result",puzzleId,0L,new org.json.JSONObject(value.toString()).put("session",puzzleId).put("exercise","puzzle").put("level",1).put("game",invoke(puzzle,"snapshot")));
+        Object sorting=loader.loadClass("com.rehab2.rehabilitation.SortingGame").getConstructor(int.class,long.class).newInstance(2,7L);
+        int sortingTarget=((Number)invoke(sorting,"getTarget")).intValue();invoke(sorting,"choose",1-sortingTarget);invoke(sorting,"choose",sortingTarget);
+        String sortingId=java.util.UUID.randomUUID().toString();
+        invoke(db,"put",owner,"result",sortingId,0L,new org.json.JSONObject(value.toString()).put("session",sortingId).put("exercise","sorting").put("game",invoke(sorting,"snapshot")));
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");

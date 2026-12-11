@@ -38,20 +38,21 @@ public final class SettingsCsvLanguageTest {
             check(CSV.preview(bytes(rows),snapshot,false).getValid(),"Missing/changed display language rejected valid identifiers");
             List<List<String>> old=rows(data);old.get(0).set(1,"1");old.remove(1);
             check(CSV.preview(bytes(old),snapshot,false).getValid(),"Existing v1 export no longer readable");
-            for(String previous:Arrays.asList("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5","fg-catalog-6","fg-catalog-7")){
+            for(String previous:Arrays.asList("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5","fg-catalog-6","fg-catalog-7","fg-catalog-8")){
                 old=rows(data);old.get(0).set(2,previous);
                 Set<String> namespaces=new HashSet<>(Arrays.asList("learning"));
                 if(!previous.equals("fg-learning-1"))namespaces.add("usage");
                 if(!previous.equals("fg-learning-1")&&!previous.equals("fg-catalog-2"))namespaces.add("games");
-                if(Arrays.asList("fg-catalog-4","fg-catalog-5","fg-catalog-6","fg-catalog-7").contains(previous))namespaces.add("drawing");
-                if(previous.equals("fg-catalog-7"))namespaces.add("mirror");
-                Set<String> excluded=new HashSet<>();
-                if(!Arrays.asList("fg-catalog-6","fg-catalog-7").contains(previous))excluded.addAll(Arrays.asList("games.puzzleLevel","games.puzzlePhotosEnabled"));
-                if(!Arrays.asList("fg-catalog-5","fg-catalog-6","fg-catalog-7").contains(previous))excluded.addAll(Arrays.asList("games.bubblesLevel","games.butterflyLevel"));
+                if(Arrays.asList("fg-catalog-4","fg-catalog-5","fg-catalog-6","fg-catalog-7","fg-catalog-8").contains(previous))namespaces.add("drawing");
+                if(Arrays.asList("fg-catalog-7","fg-catalog-8").contains(previous))namespaces.add("mirror");
+                if(previous.equals("fg-catalog-8"))namespaces.add("modules");
+                Set<String> excluded=new HashSet<>(List.of("games.sortingLevel"));
+                if(!Arrays.asList("fg-catalog-6","fg-catalog-7","fg-catalog-8").contains(previous))excluded.addAll(Arrays.asList("games.puzzleLevel","games.puzzlePhotosEnabled"));
+                if(!Arrays.asList("fg-catalog-5","fg-catalog-6","fg-catalog-7","fg-catalog-8").contains(previous))excluded.addAll(Arrays.asList("games.bubblesLevel","games.butterflyLevel"));
                 for(int i=old.size()-1;i>=3;i--){String id=old.get(i).get(0);if(!namespaces.contains(id.split("\\.")[0])||excluded.contains(id))old.remove(i);}
                 for(int i=3;i<old.size();i++)old.get(i).set(12,previous);
                 check(CSV.preview(bytes(old),snapshot,false).getValid(),"Previous catalog CSV no longer readable");
-                String injection=previous.equals("fg-catalog-7")?"modules.moduleOrder":previous.equals("fg-catalog-6")?"mirror.mirrorPhoto":previous.equals("fg-catalog-5")?"games.puzzleLevel":previous.equals("fg-catalog-4")?"games.bubblesLevel":"drawing.drawingEnabled";
+                String injection=previous.equals("fg-catalog-8")?"games.sortingLevel":previous.equals("fg-catalog-7")?"modules.moduleOrder":previous.equals("fg-catalog-6")?"mirror.mirrorPhoto":previous.equals("fg-catalog-5")?"games.puzzleLevel":previous.equals("fg-catalog-4")?"games.bubblesLevel":"drawing.drawingEnabled";
                 List<String> injected=new ArrayList<>(item(rows(data),injection));injected.set(12,previous);old.add(injected);invalid(old,snapshot);
             }
             for(int column:new int[]{0,3,5,6,7,8,9,10,11,12,13,14}){

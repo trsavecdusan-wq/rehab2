@@ -18,6 +18,10 @@ if($LASTEXITCODE -ne 0){throw 'Games tests failed'}
 if($LASTEXITCODE -ne 0){throw 'Target test compilation failed'}
 & java -cp "$out;$cp" TargetGamesTest
 if($LASTEXITCODE -ne 0){throw 'Target tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'SortingGameTest.java')
+if($LASTEXITCODE -ne 0){throw 'Sorting test compilation failed'}
+& java -cp "$out;$cp" SortingGameTest
+if($LASTEXITCODE -ne 0){throw 'Sorting tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'MusicTest.java')
 if($LASTEXITCODE -ne 0){throw 'Music test compilation failed'}
 & java -cp "$out;$cp" MusicTest

@@ -30,6 +30,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var memory:MemoryGame?=null
     private var blocks:FallingBlocks?=null
     private var target:TargetGame?=null
+    private var sorting:SortingGame?=null
     private var puzzle:PhotoPuzzle?=null
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
@@ -102,7 +103,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
-    private fun loadHome(){session=null;memory=null;blocks=null;target=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
+    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
@@ -116,6 +117,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("bubbles.title")){choose("bubbles")}
             button(t("butterfly.title")){choose("butterfly")}
             button(t("puzzle.title")){choosePhotos(0)}
+            button(t("sorting.title")){choose("sorting")}
             button(t("notNow")){finish()}
         }
     }
@@ -149,6 +151,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }
         if(kind in TargetGame.kinds){val suggested=GameRecord.targetProposal(history,owner,kind,L10n.ui(this),default)
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
+        if(kind=="sorting"){val suggested=GameRecord.sortingProposal(history,owner,L10n.ui(this),default)
+            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
         if(kind=="puzzle")puzzlePhoto?.let{photo->
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(160)))
             val suggested=GameRecord.puzzleProposal(history,owner,L10n.ui(this),default,photo.id,photo.fingerprint)
@@ -172,6 +176,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memory=if(kind=="memory")MemoryGame(level,java.security.SecureRandom().nextLong())else null
         blocks=if(kind=="blocks")FallingBlocks(level,java.security.SecureRandom().nextLong())else null
         target=if(kind in TargetGame.kinds)TargetGame(kind,level,java.security.SecureRandom().nextLong())else null
+        sorting=if(kind=="sorting")SortingGame(level,java.security.SecureRandom().nextLong())else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
@@ -186,6 +191,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memory=if(kind=="memory")MemoryGame.restore(value.getJSONObject("game"))else null
         blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
         target=if(kind in TargetGame.kinds)TargetGame.restore(value.getJSONObject("game"))else null
+        sorting=if(kind=="sorting")SortingGame.restore(value.getJSONObject("game"))else null
         puzzle=if(kind=="puzzle")PhotoPuzzle.restore(value.getJSONObject("game"))else null;puzzlePhoto=null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
@@ -250,6 +256,21 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
         }
+        sorting?.let{g->
+            message.text=t("sorting.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
+                t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "sorting.choose")
+            root.addView(TextView(this).apply{text=sortingLabel(g.card);textSize=24f;gravity=android.view.Gravity.CENTER
+                contentDescription=t("sorting.card","label" to sortingLabel(g.card));setCompoundDrawables(null,SortingToken(g.card,dp(100)),null,null)
+                setPadding(dp(8),dp(10),dp(8),dp(10))})
+            g.baskets.indices.toList().chunked(2).forEach{indices->val row=LinearLayout(this);root.addView(row)
+                indices.forEach{i->button(sortingLabel(g.baskets[i]),row){
+                    if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete()else{render();if(!g.solved)message.text=t("sorting.another")}}
+                }.apply{minHeight=dp(106);contentDescription=t("sorting.basket","label" to sortingLabel(g.baskets[i]))
+                    setCompoundDrawables(null,SortingToken(g.baskets[i],dp(54)),null,null);isEnabled=!g.solved&&!helpShowing
+                    if(helpShowing&&i==g.target)setBackgroundColor(0xfff7dc82.toInt())}}
+            }
+            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+        }
         puzzle?.let{g->
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
@@ -271,7 +292,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
         beginUsage()
@@ -294,10 +315,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }
         button(t("stop")){stop();loadHome()}
     }
-    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true)complete() else render()}}
+    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
-        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:puzzle!!.snapshot())
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:puzzle!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
@@ -307,6 +328,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memory?.let{g->root.addView(TextView(this).apply{text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
         blocks?.let{g->root.addView(TextView(this).apply{text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
         target?.let{g->root.addView(TextView(this).apply{text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
+        sorting?.let{g->root.addView(TextView(this).apply{text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
         puzzle?.let{g->root.addView(TextView(this).apply{text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
             puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
         }
@@ -322,6 +344,24 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onPause(){foreground=false;if(::repo.isInitialized)pause();lobby?.close();lobby=null;super.onPause()}
     override fun onDestroy(){handler.removeCallbacksAndMessages(null);if(::repo.isInitialized){pause();closed=true;worker.execute{repo.close()}}else closed=true
         worker.shutdown();super.onDestroy()}
+    private fun sortingLabel(token:SortingGame.Token)=L10n.text("content.learning.word.${targetColors[token.color]}",L10n.ui(this))+" · "+t("sorting.shape.${token.shape}")
+    private class SortingToken(private val token:SortingGame.Token,size:Int):android.graphics.drawable.Drawable(){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        init{setBounds(0,0,size,size)}
+        override fun draw(canvas:Canvas){
+            val r=android.graphics.RectF(bounds);r.inset(r.width()*.12f,r.height()*.12f)
+            fun shape(){when(token.shape){
+                0->canvas.drawOval(r,paint)
+                1->canvas.drawRect(r,paint)
+                else->{val path=android.graphics.Path();path.moveTo(r.centerX(),r.top);path.lineTo(r.right,r.bottom);path.lineTo(r.left,r.bottom);path.close();canvas.drawPath(path,paint)}
+            }}
+            paint.style=Paint.Style.FILL;paint.color=targetPaints[token.color];shape()
+            paint.style=Paint.Style.STROKE;paint.color=0xff252525.toInt();paint.strokeWidth=(bounds.width()*.035f).coerceAtLeast(1f);shape()
+        }
+        override fun setAlpha(alpha:Int){paint.alpha=alpha}
+        override fun setColorFilter(filter:android.graphics.ColorFilter?){paint.colorFilter=filter}
+        @Deprecated("Drawable opacity") override fun getOpacity()=android.graphics.PixelFormat.TRANSLUCENT
+    }
     private class PuzzleTile(private val image:android.graphics.Bitmap,game:PhotoPuzzle,index:Int):android.graphics.drawable.Drawable(){
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val source=android.graphics.Rect(index%game.columns*image.width/game.columns,index/game.columns*image.height/game.rows,

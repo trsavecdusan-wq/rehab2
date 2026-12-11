@@ -14,7 +14,7 @@ for language in ['sl','uk','bilingual']:
  assert 'PRIVATE_' not in text and '\ufffd' not in text
  if language!='bilingual':
   assert packs['uk' if language=='sl' else 'sl']['ui.reviewSummary'] not in text
-  for key,count in [('ui.reviewReviewed',0),('ui.reviewChanged',1),('ui.reviewSkipped',2),('ui.reviewRemaining',39)]:assert packs[language][key]+': '+str(count) in text,(language,key)
+  for key,count in [('ui.reviewReviewed',0),('ui.reviewChanged',1),('ui.reviewSkipped',2),('ui.reviewRemaining',40)]:assert packs[language][key]+': '+str(count) in text,(language,key)
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
  print(f'VERIFIED {language}: {len(reader.pages)} review pages, partial outcomes, actual committed change, private content excluded')
 

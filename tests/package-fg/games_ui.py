@@ -111,6 +111,36 @@ def games_ui(active):
  shell('input keyevent KEYCODE_BACK');assert node(save('puzzle-back-main'),'com.rehab2:id/mainAacGridContainer') is not None
  assert shell(f'sha256sum {directory}/ci-puzzle.jpg').split()[0]==before_photo
  checks.append('Photo puzzle: real protected curation and separate permission, preview before start, actual piece/slot taps, wrong placement, restart preserves placed tile, completion, Ukrainian help and Android Back; original photo hash unchanged')
+ # Sort one card into stable reference baskets; never count a help-highlight as a selection.
+ tap(open_games(uk),uk['games.resumeSaved']);tap(seek(uk['games.stop']),uk['games.stop'])
+ for language,pack in [('uk',uk),('sl',sl)]:
+  if language=='sl':
+   tap(seek(uk['games.exit']),uk['games.exit']);tap(save('sorting-switch-sl'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('sorting-si'),'SI');open_games(sl)
+  tap(seek(pack['games.sorting.title']),pack['games.sorting.title']);tap(save('sorting-choice-'+language),pack['games.start'])
+  t=save('sorting-start-'+language)
+  card_prefix=pack['games.sorting.card'].split('{label}')[0];basket_prefix=pack['games.sorting.basket'].split('{label}')[0]
+  def sorting_state(tree):
+   card=next(n.get('content-desc')[len(card_prefix):] for n in tree.iter('node') if n.get('content-desc','').startswith(card_prefix))
+   baskets=[n for n in tree.iter('node') if n.get('content-desc','').startswith(basket_prefix)]
+   return card,baskets
+  card,baskets=sorting_state(t);assert len(baskets)==2
+  basket_order=[n.get('content-desc') for n in baskets]
+  click_node(next(n for n in baskets if n.get('content-desc')!=basket_prefix+card));t=save('sorting-other-'+language)
+  assert node(t,pack['games.sorting.another']) is not None and sorting_state(t)[0]==card
+  click_node(next(n for n in sorting_state(t)[1] if n.get('content-desc')==basket_prefix+card));t=save('sorting-solved-'+language)
+  assert node(t,pack['games.next']) is not None and all(n.get('enabled')=='false' for n in sorting_state(t)[1])
+  tap(seek(pack['games.exit']),pack['games.exit']);restart();tap(open_games(pack),pack['games.resumeSaved']);tap(save('sorting-paused-'+language),pack['games.resume'])
+  t=save('sorting-resumed-'+language);assert sorting_state(t)[0]==card and node(t,pack['games.next']) is not None
+  tap(seek(pack['games.next']),pack['games.next']);t=save('sorting-round2-'+language);new_card,baskets=sorting_state(t)
+  assert new_card!=card and [n.get('content-desc') for n in baskets]==basket_order
+  tap(seek(pack['games.help']),pack['games.help']);t=save('sorting-help-'+language)
+  assert all(n.get('enabled')=='false' for n in sorting_state(t)[1])
+  tap(seek(pack['games.next']),pack['games.next']);t=save('sorting-dismiss-help-'+language)
+  assert sorting_state(t)[0]==new_card and all(n.get('enabled')=='true' for n in sorting_state(t)[1])
+  tap(seek(pack['games.stop']),pack['games.stop']);assert node(save('sorting-stopped-'+language),pack['games.sorting.title']) is not None
+ tap(seek(sl['games.exit']),sl['games.exit']);t=save('sorting-main')
+ assert ET.tostring(node(t,'com.rehab2:id/mainAacGridContainer'),encoding='unicode')==grid_before
+ checks.append('SL/UK sorting: wrong/right baskets, stable basket positions, explicit Next, solved-state process restart, assistance without counted selection/advance, voluntary stop and preserved main grid')
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
  checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

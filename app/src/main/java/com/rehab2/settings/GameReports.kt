@@ -27,8 +27,8 @@ object GameReports {
         add("gameReport.language" to (if(row.language in L10n.supported())L10n.languageName(row.language,language)else row.language))
         add("gameReport.level" to L10n.number(row.level,language));add("clinical.duration" to L10n.measure(row.duration/1000,"s",language))
         add("gameReport.state" to L10n.text("gameReport.outcome.${row.outcome}",language))
-        row.correct?.let{add((when(row.kind){"memory"->"gameReport.pairs";"puzzle"->"gameReport.puzzlePlaced";else->"gameReport.targetHits"}) to L10n.number(it,language));add("gameReport.attempts" to L10n.number(row.attempts,language))}
-        row.misses?.let{add((when(row.kind){"memory"->"gameReport.misses";"puzzle"->"gameReport.puzzleOther";else->"gameReport.nonTargetChoices"}) to L10n.number(it,language))}
+        row.correct?.let{add((when(row.kind){"memory"->"gameReport.pairs";"puzzle"->"gameReport.puzzlePlaced";"sorting"->"gameReport.sortedCards";else->"gameReport.targetHits"}) to L10n.number(it,language));add("gameReport.attempts" to L10n.number(row.attempts,language))}
+        row.misses?.let{add((when(row.kind){"memory"->"gameReport.misses";"puzzle"->"gameReport.puzzleOther";"sorting"->"gameReport.otherBaskets";else->"gameReport.nonTargetChoices"}) to L10n.number(it,language))}
         row.placed?.let{add("gameReport.placed" to L10n.number(it,language))};row.lines?.let{add("gameReport.lines" to L10n.number(it,language))}
         add("gameReport.help" to L10n.number(row.help,language));add("gameReport.pauses" to L10n.number(row.pauses,language))
     }
@@ -40,13 +40,15 @@ object GameReports {
             "mismatched_pairs" to "gameReport.misses","placed_shapes" to "gameReport.placed","cleared_rows" to "gameReport.lines","help_requests" to "gameReport.help",
             "pauses" to "gameReport.pauses","outcome_id" to "gameReport.state","outcome" to "gameReport.state",
             "target_hits" to "gameReport.targetHits","non_target_choices" to "gameReport.nonTargetChoices",
-            "placed_photo_tiles" to "gameReport.puzzlePlaced","other_tile_placements" to "gameReport.puzzleOther")
-        val all=mutableListOf(listOf("#REHAB_GAME_RESULTS","3",language),fields.keys.toList(),fields.values.map{L10n.text(it,language)})
+            "placed_photo_tiles" to "gameReport.puzzlePlaced","other_tile_placements" to "gameReport.puzzleOther",
+            "sorted_cards" to "gameReport.sortedCards","other_basket_choices" to "gameReport.otherBaskets")
+        val all=mutableListOf(listOf("#REHAB_GAME_RESULTS","4",language),fields.keys.toList(),fields.values.map{L10n.text(it,language)})
         rows(source,view).forEach{r->all.add(listOf(source.number.toString(),r.id,r.kind,L10n.text("games.${r.kind}.title",language),r.started.toString(),r.updated.toString(),r.language,
             r.level.toString(),r.duration.toString(),r.attempts.toString(),if(r.kind=="memory")r.correct.toString()else "",if(r.kind=="memory")r.misses.toString()else "",r.placed?.toString().orEmpty(),r.lines?.toString().orEmpty(),
             r.help.toString(),r.pauses.toString(),r.outcome,L10n.text("gameReport.outcome.${r.outcome}",language),
             if(r.kind in com.rehab2.rehabilitation.TargetGame.kinds)r.correct.toString()else "",if(r.kind in com.rehab2.rehabilitation.TargetGame.kinds)r.misses.toString()else "",
-            if(r.kind=="puzzle")r.correct.toString()else "",if(r.kind=="puzzle")r.misses.toString()else ""))}
+            if(r.kind=="puzzle")r.correct.toString()else "",if(r.kind=="puzzle")r.misses.toString()else "",
+            if(r.kind=="sorting")r.correct.toString()else "",if(r.kind=="sorting")r.misses.toString()else ""))}
         return SafeCsv.write(all).toByteArray(Charsets.UTF_8)
     }
 }

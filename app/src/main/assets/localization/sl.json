@@ -6629,5 +6629,20 @@
   "ui.historyRevisionGap": "Med izbranimi skupinami so vrzeli revizij. Vmesnih sprememb ne ugibamo.",
   "ui.historyClockReversed": "Čas naprave se je med zapisi vrnil nazaj. Vrstni red temelji na revizijah, ne na prikazanih urah.",
   "ui.historyOmitted": "Izpuščene nerazpoložljive ali neizvozne nastavitve",
-  "ui.historyNoExportableChanges": "V izbranem obdobju ni zabeleženih sprememb, dovoljenih za ta izvoz."
+  "ui.historyNoExportableChanges": "V izbranem obdobju ni zabeleženih sprememb, dovoljenih za ta izvoz.",
+  "setting.games.sortingLevel.title": "Začetna stopnja razvrščanja",
+  "setting.games.sortingLevel.help": "1: dve obliki; 2: dve barvi; 3: tri oblike; 4: štiri barve; 5–6: kombinacije oblike in barve. Kartico uvrstimo v predal z enakim vidnim vzorcem. To ni preverjanje samostojnega poimenovanja. Vrednost velja pri naslednji izbiri igre; pacient lahko izbere stopnjo ali odneha.",
+  "games.sorting.title": "BARVE IN OBLIKE",
+  "games.sorting.help": "Razvrstite osem kartic v predale z enakim vzorcem. Predali ostanejo na svojih mestih. Brez časovne omejitve; naslednjo kartico pokaže šele NAPREJ. Pomoč poudari ustrezen predal. Beležimo razvrstitve, druge izbire, pomoč in premore; iz tega ne sklepamo o samostojnem prepoznavanju, poimenovanju ali zdravstvenem okrevanju.",
+  "games.sorting.choose": "Izberite predal z enako barvo in obliko.",
+  "games.sorting.round": "Kartica {current} od {total}",
+  "games.sorting.card": "Kartica za razvrščanje: {label}",
+  "games.sorting.basket": "Predal: {label}",
+  "games.sorting.another": "Kartica ostane. Lahko izberete drug predal, pomoč ali odmor.",
+  "games.sorting.result": "Razvrščene kartice: {hits}\nIzbire drugih predalov: {misses}",
+  "games.sorting.shape.0": "krog",
+  "games.sorting.shape.1": "kvadrat",
+  "games.sorting.shape.2": "trikotnik",
+  "gameReport.sortedCards": "Razvrščene kartice po vidnem vzorcu",
+  "gameReport.otherBaskets": "Izbire drugih predalov"
 }
