@@ -11,7 +11,13 @@ def settings_history_ui(active):
  for key,value in [('level','3'),('rounds','5')]:
   title=sl[f'setting.learning.{key}.title'];tap(seek(title),title);t=save('history-edit-'+key)
   edit=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText');x1,y1,x2,y2=map(int,re.findall(r'\d+',edit.get('bounds')));shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}')
-  enter(value);hide_keyboard();tap(save('history-stage-'+key),sl['ui.confirm'])
+  # adb input text appends; clear the existing number before replacement.
+  # The failed 930 test entered 23 instead of 3; the app correctly rejected it.
+  shell('input keyevent KEYCODE_MOVE_END')
+  for _ in edit.get('text',''):shell('input keyevent KEYCODE_DEL')
+  enter(value);hide_keyboard();t=save('history-stage-'+key)
+  assert next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText').get('text')==value
+  tap(t,sl['ui.confirm'])
  tap(seek(sl['ui.save']),sl['ui.save']);tap(save('history-save-two'),sl['ui.confirm'])
  tap(seek('↶ '+sl['ui.history']),'↶ '+sl['ui.history'])
  # A single group has both fields; category filtering retains the whole group.

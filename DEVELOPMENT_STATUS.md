@@ -1,5 +1,11 @@
 # Razvojno stanje REHAB
 
+## Kontrola testu zgodovine 930
+
+- **VERIFIED nativno**: selektivna povrnitev, konflikt, idempotentnost, rollback, ločitev pacientov/uporabnikov in ponovni zagon uspejo v 48851658580. Dejanski UI vodiča, nadaljevanje po procesu ter Androidova izbira deljenja uspejo.
+- **FAILED_TEST avtomatizacija**: novi test zgodovine je v številskem polju pripisal 3 k obstoječi 2; aplikacija je pravilno zavrnila 23. Test zdaj pred vnosom izbriše staro številko in preveri točno novo vrednost. Lokalno branje dvojezičnega PDF je odkrilo še napačno enojno predpono v testu; preverja celotni par oznak in vrednosti. Aplikacijske omejitve niso oslabljene. Ponovitev celotnega scenarija še čaka.
+- **VERIFIED PDF**: vseh sedem dokumentov vodiča/zgodovine prestane popravljeno besedilno preverjanje; vseh deset strani je vizualno pregledanih. Izvirni razlog ostaja izključen razen v izrecnem testu vključitve. Pred/po sliki spodnjega menija 928 sta vizualno pregledani; glavna mreža je enaka.
+
 ## Prelom naslova in zapisa — kandidat 1.2.932 / 11120
 
 - **VERIFIED pregled 926**: pregledanih vseh 45 strani splošnih PDF. Unicode, izvirniki in meje strani so pravilni. **FAILED_TEST vizualni**: v dvojezičnem terapevtskem poročilu naslov zgodovine obiskov ostane na prejšnji strani. Skupni izris zdaj upošteva celotno naslednjo kratko skupino; predolge skupine se še vedno delijo. Dodani dejanski PDF regresiji zahtevata isti list za naslov, datum in obisk ter naslov in sintetično skupino. Nova Androidova izvedba še čaka.

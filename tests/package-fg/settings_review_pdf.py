@@ -24,9 +24,13 @@ for language in ['sl','uk','bilingual','original']:
  expected=['sl','uk'] if language=='bilingual' else ['sl' if language=='sl' else 'uk']
  for lang in expected:
   for key in ['ui.reportTransactionTitle','ui.unverifiedActor','ui.source.manual','setting.learning.rounds.title','setting.games.gamesEnabled.title','ui.before','ui.after']:assert packs[lang][key] in text,(language,key)
-  assert packs[lang]['ui.reportRevision']+': 0 → 2' in text,(language,'Historical revision replaced with current revision')
-  # The source event still describes 3 -> 5 even though rounds were restored to 3.
-  assert packs[lang]['ui.before']+': 3' in text and packs[lang]['ui.after']+': 5' in text
+ order=['uk','sl'] if language=='bilingual' else expected
+ label=lambda key:' / '.join(packs[lang][key] for lang in order)
+ assert label('ui.reportRevision')+': 0 → 2' in text,(language,'Historical revision replaced with current revision')
+ # Compare the complete bilingual labels/values, not a monolingual prefix.
+ # The source event still describes 3 -> 5 even though rounds were restored to 3.
+ assert label('ui.before')+': '+' / '.join(['3']*len(order)) in text
+ assert label('ui.after')+': '+' / '.join(['5']*len(order)) in text
  assert ('PRIVATE_HISTORY_NOTE ČŠŽ Її Ґґ' in text)==(language=='original'),(language,'Reason lost or exported without opt-in')
  assert '\ufffd' not in text and 'PRIVATE_REVIEW_NOTE' not in text
  if len(expected)==1:assert packs['uk' if expected[0]=='sl' else 'sl']['ui.reportTransactionTitle'] not in text
