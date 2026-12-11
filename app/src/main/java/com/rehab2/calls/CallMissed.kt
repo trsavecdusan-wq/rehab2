@@ -97,7 +97,8 @@ class CallMissed(private val a:Activity) {
                 val r=history.getJSONObject(i)
                 if(r.optString("caller")=="peer"&&r.optString("outcome")=="missed"){
                     val name=CallIdentity.remote(c,r.optString("contact"))
-                    LiveReporting.missedCall(c,patient,r.getString("id"),"REHAB — ZGREŠEN KLIC\nKlical: $name\nKlicani: ${CallIdentity.patientName(c)}\nČas: ${date(r.optLong("startedAt"))}\nČasovni pas: ${java.util.TimeZone.getDefault().id}\nKlic ni bil sprejet. Trajanje pogovora: 0 sekund. Prepisa ni, ker pogovor ni bil vzpostavljen.")
+                    com.rehab2.settings.L10n.init(c)
+                    LiveReporting.missedCall(c,patient,r.getString("id"),com.rehab2.settings.L10n.supported().associateWith{com.rehab2.settings.MailReports.missed(it,name,CallIdentity.patientName(c),r.optLong("startedAt"))})
                 }
             }
         }

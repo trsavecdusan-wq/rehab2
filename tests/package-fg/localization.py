@@ -1,0 +1,48 @@
+"""Pack contract checks, not a claim that un-migrated screens are localized."""
+import json,re,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+ASSETS=ROOT/'app/src/main/assets/localization'
+def load(name):
+    def unique(pairs):
+        result={}
+        for k,v in pairs:
+            if k in result:raise ValueError('duplicate key '+k)
+            result[k]=v
+        return result
+    return json.loads((ASSETS/name).read_text(encoding='utf-8'),object_pairs_hook=unique)
+class LocalizationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.languages=load('manifest.json')['languages'];cls.packs={lang:load(lang+'.json') for lang in cls.languages}
+    def test_supported_contract(self):
+        self.assertIn('sl',self.languages);self.assertIn('uk',self.languages);self.assertEqual(len(set(self.languages)),len(self.languages))
+        for lang,d in self.packs.items():
+            self.assertEqual(set(d),set(self.packs['sl']),lang)
+            self.assertTrue(all(isinstance(v,str) and v.strip() for v in d.values()))
+    def test_placeholder_parity(self):
+        placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
+        for lang,d in self.packs.items():
+            for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
+    def test_required_literal_keys(self):
+        for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
+            for key in re.findall(r'"((?:ui|screen|setting|content|value|csv|unit|mail|clinical)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
+                if key.endswith('.') or key in ['content.json']:continue
+                self.assertIn(key,self.packs['sl'],f'{path.name}: {key}')
+    def test_required_dynamic_keys(self):
+        catalog=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsCatalog.kt').read_text(encoding='utf-8')
+        for name,category in re.findall(r's\("(\w+)","(\w+)"',catalog):
+            for suffix in ['title','help']:self.assertIn('setting.learning.'+name+'.'+suffix,self.packs['sl'])
+            self.assertIn('ui.category.'+category,self.packs['sl'])
+        csv=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsCsv.kt').read_text(encoding='utf-8')
+        for col in re.findall(r'"(\w+)"',re.search(r'val columns=listOf\((.*?)\)',csv).group(1)):self.assertIn('csv.'+col,self.packs['sl'])
+    def test_unicode_and_no_encoding_corruption(self):
+        self.assertIn('č',json.dumps(self.packs['sl'],ensure_ascii=False));self.assertIn('ї',json.dumps(self.packs['uk'],ensure_ascii=False))
+        for d in self.packs.values():
+            for key,value in d.items():self.assertNotIn('\ufffd',value,key);self.assertNotIn('\x00',value,key)
+    def test_distinct_language_headers(self):
+        self.assertNotEqual(self.packs['sl']['csv.new_value'],self.packs['uk']['csv.new_value'])
+        for lang in ['sl','uk']:
+            headers=[v for k,v in self.packs[lang].items() if k.startswith('csv.')]
+            self.assertEqual(len(headers),len(set(headers)))
+if __name__=='__main__':unittest.main()

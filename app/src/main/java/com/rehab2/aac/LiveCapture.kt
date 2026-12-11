@@ -358,6 +358,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             finally {busy.set(false)}
         }
     }
+    fun stateForReport() = org.json.JSONObject().put("microphone",recording!=null).put("camera",cameraSession!=null||EventVideo.active).put("video",EventVideo.active).put("ai",sessionReady&&remoteId.isNotBlank()&&sendAi)
     fun indicator() = "MIK ${if(recording != null) "●" else "—"} · KAM ${if(cameraSession != null || EventVideo.active) "●" else "—"}${if(EventVideo.active) " · VIDEO ●" else ""} · AI ${if(sessionReady && remoteId.isNotBlank() && sendAi) "●" else "—"}${if(status.startsWith("Napaka")) " !" else ""}"
     override fun onActivityResumed(a:Activity){
         visible=WeakReference(a)

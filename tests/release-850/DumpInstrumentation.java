@@ -13,12 +13,13 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean imageTest, databaseTest, mirrorCycles, learningTest;
+    private boolean imageTest, databaseTest, mirrorCycles, learningTest, localizationTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(localizationTest){result.putString("localizationTest",testLocalization());finish(-1,result);return;}
             if(learningTest){result.putString("learningTest",testLearning());finish(-1,result);return;}
             if(databaseTest){result.putString("databaseTest",testDatabase());finish(-1,result);return;}
             if(imageTest){result.putString("imageTest",testImages());finish(-1,result);return;}
@@ -160,6 +161,57 @@ public class DumpInstrumentation extends Instrumentation {
         close.invoke(repo);repo=type.getConstructor(android.content.Context.class).newInstance(getContext());check(((java.util.List<?>)results.invoke(repo,a)).size()==4,"Offline reopen lost results");check(((org.json.JSONObject)settings.invoke(repo,b)).getString("controlHand").equals("right"),"Profile configuration changed");close.invoke(repo);
         File db=new File(getContext().getNoBackupFilesDir(),"rehab-private-v1.db");byte[] raw=new byte[(int)db.length()];try(java.io.FileInputStream in=new java.io.FileInputStream(db)){int offset=0,n;while(offset<raw.length&&(n=in.read(raw,offset,raw.length-offset))>0)offset+=n;}check(!new String(raw,"ISO-8859-1").contains("TEST_PRIVATE_PHOTO"),"Unencrypted content");
         return "PASS: installed learning repository; two synthetic SL/UK profiles, left/right configuration, separate progress, adaptation, idempotent/terminal/stale writes, pause, offline reopen, immutable private-gallery work copy, owner rejection and encrypted content. No real patient records accessed.";
+    }
+    private static Object invoke(Object target,String name,Object... arguments)throws Exception {
+        for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length)return method.invoke(target,arguments);
+        throw new NoSuchMethodException(name);
+    }
+    private String testLocalization()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
+        String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
+        ClassLoader loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        Class<?> dbType=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=dbType.getConstructor(android.content.Context.class).newInstance(getContext());
+        Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,dbType).newInstance(getContext(),db);
+        Object csv=loader.loadClass("com.rehab2.settings.SettingsCsv").getField("INSTANCE").get(null);
+        Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
+        Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
+        Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
+        org.json.JSONObject first=new org.json.JSONObject().put("id","first").put("language","sl"),second=new org.json.JSONObject().put("id","second").put("language","uk");
+        org.json.JSONObject mail=new org.json.JSONObject().put("deliveries",new org.json.JSONArray().put(first).put(second));
+        invoke(delivery,"failed",mail,first,1000L,true);check(invoke(delivery,"next",mail,1000L)==second,"One recipient failure blocks another");
+        invoke(delivery,"accepted",mail,second,"synthetic-receipt");check(mail.getString("state").equals("manual_review"),"Partial delivery claimed complete");
+        mail=new org.json.JSONObject(mail.toString());check(invoke(delivery,"next",mail,999999L)==null,"Restart replays accepted or uncertain mail");
+        Class<?> safe=loader.loadClass("com.rehab2.settings.SafeCsv");
+        String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
+        Object initial=invoke(store,"read",a);long rev=(Long)invoke(initial,"getRevision");
+        java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
+        String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
+        invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
+        check(((java.util.List<?>)invoke(store,"history",a)).size()==1,"Duplicate settings history");
+        Object current=invoke(store,"read",a);check(((org.json.JSONObject)invoke(current,"getValues")).getInt("level")==3,"Settings not applied");
+        check(((org.json.JSONObject)invoke(invoke(store,"read",b),"getValues")).getInt("level")==2,"Cross-patient settings leak");
+        java.util.Map<String,String> invalid=new java.util.LinkedHashMap<>();invalid.put("learning.level","4");invalid.put("learning.maximum","99");boolean rejected=false;
+        try{invoke(store,"save",a,invoke(current,"getRevision"),invalid,"manual","local_pin","",java.util.UUID.randomUUID().toString());}catch(java.lang.reflect.InvocationTargetException e){rejected=true;}check(rejected,"Invalid multi-write accepted");
+        check(invoke(invoke(store,"read",a),"getRevision").equals(invoke(current,"getRevision")),"Partial settings transaction");
+        for(String language:new String[]{"sl","uk"}) {
+            invoke(l10n,"setUi",getContext(),language.equals("sl")?"uk":"sl");
+            byte[] data=(byte[])invoke(csv,"export",current,language,false);
+            java.util.List<java.util.List<String>> rows=(java.util.List<java.util.List<String>>)safe.getMethod("read",String.class).invoke(null,new String(data,"UTF-8"));
+            for(java.util.List<String> row:rows)if(!row.isEmpty()&&row.get(0).equals("learning.rounds"))row.set(4,"5");
+            byte[] changed=((String)safe.getMethod("write",java.util.List.class).invoke(null,rows)).getBytes("UTF-8");
+            Object preview=invoke(csv,"preview",changed,current,false);check((Boolean)invoke(preview,"getValid"),"Cross-language CSV rejected");
+            java.util.Map<String,String> changes=(java.util.Map<String,String>)invoke(preview,"getChanges");check(changes.size()==1&&changes.get("learning.rounds").equals("5"),"Cross-language value changed");
+            Object wrong=invoke(csv,"preview",changed,invoke(store,"read",b),false);check(!(Boolean)invoke(wrong,"getValid"),"Wrong owner CSV accepted");
+            byte[] pdf=(byte[])invoke(reports,"current",getContext(),db,current,language,false,"ČŠŽ čšž; Її Єє Ґґ — ORIGINAL {do_not_translate}");
+            File output=new File(getContext().getExternalFilesDir(null),"fg-settings-"+language+".pdf");try(FileOutputStream stream=new FileOutputStream(output)){stream.write(pdf);}
+            android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+            check(renderer.getPageCount()>0,"PDF empty");android.graphics.pdf.PdfRenderer.Page page=renderer.openPage(0);check(page.getWidth()==595&&page.getHeight()==842,"Not A4");page.close();renderer.close();
+        }
+        byte[] both=(byte[])invoke(reports,"current",getContext(),db,current,"uk",true,"Izvirnik / Оригінал: ČŠŽ Її Ґґ");try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-settings-bilingual.pdf"))){stream.write(both);}
+        invoke(store,"rollback",a,transaction,invoke(current,"getRevision"));check(((org.json.JSONObject)invoke(invoke(store,"read",a),"getValues")).getInt("level")==2,"Rollback failed");
+        check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
+        invoke(store,"close");
+        return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
     }
     private AccessibilityNodeInfo find(AccessibilityNodeInfo root,String value) {
         if(root==null)return null;

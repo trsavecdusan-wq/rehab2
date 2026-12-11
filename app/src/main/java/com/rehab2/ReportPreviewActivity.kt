@@ -1,0 +1,43 @@
+package com.rehab2
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.widget.*
+import android.graphics.pdf.PdfRenderer
+import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import com.rehab2.settings.L10n
+
+/** Non-exported, one-use handoff from an authenticated workspace. */
+class ReportPreviewActivity:AppCompatActivity() {
+    companion object {
+        private var grant:Pair<Long,ByteArray>?=null
+        @Synchronized fun open(c:Context,bytes:ByteArray){require(bytes.size<=8*1024*1024);grant=android.os.SystemClock.elapsedRealtime()+10000 to bytes.copyOf();c.startActivity(Intent(c,ReportPreviewActivity::class.java))}
+        @Synchronized private fun consume():ByteArray?{val g=grant;grant=null;return g?.takeIf{it.first>android.os.SystemClock.elapsedRealtime()}?.second}
+    }
+    private var bytes:ByteArray?=null;private var renderer:PdfRenderer?=null;private var file:java.io.File?=null;private var page=0
+    private var bitmap:android.graphics.Bitmap?=null;private lateinit var image:ImageView;private lateinit var counter:TextView
+    private fun t(k:String)=L10n.text("ui.$k",L10n.ui(this))
+    private val save=registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri,"wt")!!.use{it.write(bytes!!)}}.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show()}}
+    override fun onCreate(state:Bundle?){super.onCreate(state);bytes=consume()?:run{finish();return};L10n.init(this)
+        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,16,16,16)};setContentView(root)
+        fun button(key:String,action:()->Unit){root.addView(Button(this).apply{text=t(key);minHeight=64;setOnClickListener{action()}})}
+        button("back"){finish()};button("savePdf"){save.launch("REHAB.pdf")};button("print"){printPdf()}
+        counter=TextView(this).apply{textSize=20f};root.addView(counter)
+        image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER};root.addView(image,LinearLayout.LayoutParams(-1,0,1f))
+        val controls=LinearLayout(this);root.addView(controls)
+        controls.addView(Button(this).apply{text="◀";contentDescription=t("previous");setOnClickListener{if(page>0){page--;showPage()}}},LinearLayout.LayoutParams(0,64,1f))
+        controls.addView(Button(this).apply{text="▶";contentDescription=t("next");setOnClickListener{if(page+1<(renderer?.pageCount?:0)){page++;showPage()}}},LinearLayout.LayoutParams(0,64,1f))
+        runCatching {file=java.io.File.createTempFile("settings-report-",".pdf",cacheDir).apply{writeBytes(bytes!!)};renderer=PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY));showPage()}.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show();finish()}
+    }
+    private fun showPage(){val r=renderer?:return;r.openPage(page).use{p->val next=android.graphics.Bitmap.createBitmap(800,1132,android.graphics.Bitmap.Config.ARGB_8888);next.eraseColor(android.graphics.Color.WHITE);p.render(next,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);image.setImageBitmap(next);bitmap?.recycle();bitmap=next;counter.text="${page+1} / ${r.pageCount}"}}
+    private fun printPdf(){val content=bytes?:return
+        val adapter=object:android.print.PrintDocumentAdapter(){
+            override fun onLayout(old:android.print.PrintAttributes?,new:android.print.PrintAttributes?,signal:android.os.CancellationSignal?,callback:LayoutResultCallback?,extras:Bundle?){if(signal?.isCanceled==true)callback?.onLayoutCancelled() else callback?.onLayoutFinished(android.print.PrintDocumentInfo.Builder("REHAB.pdf").setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(renderer?.pageCount?:android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(),true)}
+            override fun onWrite(pages:Array<android.print.PageRange>?,destination:ParcelFileDescriptor?,signal:android.os.CancellationSignal?,callback:WriteResultCallback?){if(signal?.isCanceled==true){callback?.onWriteCancelled();return};runCatching{java.io.FileOutputStream(destination!!.fileDescriptor).use{it.write(content)}}.onSuccess{callback?.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))}.onFailure{callback?.onWriteFailed(t("error"))}}
+        };(getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager).print("REHAB",adapter,android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build())
+    }
+    override fun onDestroy(){renderer?.close();renderer=null;bitmap?.recycle();file?.delete();bytes=null;super.onDestroy()}
+}

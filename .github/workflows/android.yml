@@ -25,6 +25,12 @@ jobs:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
         run: node --test backend/test.mjs backend/*.test.mjs
+      - name: Test central SL and UK localization and safe CSV
+        run: |
+          python3 tools/sync-localization.py --check
+          python3 tests/package-fg/localization.py
+          javac -encoding UTF-8 -d build/package-fg app/src/main/java/com/rehab2/settings/SafeCsv.java tests/package-fg/SafeCsvTest.java
+          java -cp build/package-fg SafeCsvTest
       - name: Test missed call reminder policy
         run: |
           javac -d build/missed-policy app/src/main/java/com/rehab2/calls/MissedCallPolicy.java tests/video-calls/MissedCallPolicyTest.java

@@ -1,0 +1,46 @@
+package com.rehab2.settings
+
+import android.content.Context
+import org.json.JSONObject
+import java.util.Locale
+
+/** One local pack format for UI, help, reports, CSV labels and recipient languages. */
+object L10n {
+    private var packs:Map<String,Map<String,String>> = emptyMap()
+    @Synchronized fun init(context:Context) {
+        if(packs.isNotEmpty())return
+        val c=if(context.packageName=="com.rehab2")context else context.createPackageContext("com.rehab2",0)
+        val languages=JSONObject(c.assets.open("localization/manifest.json").bufferedReader().use{it.readText()}).getJSONArray("languages")
+        val loaded=linkedMapOf<String,Map<String,String>>()
+        for(i in 0 until languages.length()) {val code=languages.getString(i);require(code.matches(Regex("[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*")));require(Locale.forLanguageTag(code).language.isNotBlank())
+            val json=JSONObject(c.assets.open("localization/$code.json").bufferedReader().use{it.readText()})
+            loaded[code]=json.keys().asSequence().associateWith{json.getString(it)}
+        }
+        val keys=loaded.getValue("sl").keys;check(loaded.values.all{it.keys==keys&&it.values.all(String::isNotBlank)}){"INCOMPLETE_LANGUAGE_PACK"};packs=loaded
+    }
+    fun supported()=packs.keys.toList()
+    fun requireLanguage(language:String){require(packs.containsKey(language)){"UNSUPPORTED_LANGUAGE"}}
+    fun text(key:String,language:String,vararg arguments:Pair<String,String>):String {
+        requireLanguage(language);val text=packs.getValue(language)[key]?:error("MISSING_TRANSLATION:$key")
+        val values=arguments.toMap();check(values.size==arguments.size){"DUPLICATE_TRANSLATION_ARGUMENT"}
+        return Regex("\\{([a-zA-Z][a-zA-Z0-9_]*)\\}").replace(text){match->values[match.groupValues[1]]?:error("MISSING_TRANSLATION_ARGUMENT:${match.groupValues[1]}")}
+    }
+    fun ui(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
+        ?.takeIf{it in packs}?:com.rehab2.aac.AacLanguageResolver.displayLanguage(c).takeIf{it in packs}?:"sl"}
+    fun setUi(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString("language",language).commit())}
+    private fun professionalKey(c:Context):String {val id=c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("currentProfessional","local");return if(id=="local")"professional" else "professional.$id"}
+    fun professional(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString(professionalKey(c),null)?.takeIf{it in packs}?:ui(c)}
+    fun setProfessional(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString(professionalKey(c),language).commit())}
+    fun professionals(c:Context):List<JSONObject>{val a=org.json.JSONArray(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("professionals","[]"));return (0 until a.length()).map{a.getJSONObject(it)}}
+    fun selectProfessional(c:Context,id:String){require(id=="local"||professionals(c).any{it.getString("id")==id});check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString("currentProfessional",id).commit())}
+    fun createProfessional(c:Context,name:String,role:String,language:String){init(c);requireLanguage(language);require(name.isNotBlank()&&name.length<=100&&role in setOf("therapist","caregiver"));val users=professionals(c);require(users.size<200)
+        val id=java.util.UUID.randomUUID().toString();check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit()
+            .putString("professionals",org.json.JSONArray(users+JSONObject().put("id",id).put("name",name.trim()).put("role",role)).toString())
+            .putString("currentProfessional",id).putString("professional.$id",language).commit())}
+    fun locale(language:String)=Locale.forLanguageTag(language)
+    fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
+    fun number(value:Number,language:String)=java.text.NumberFormat.getInstance(locale(language)).format(value)
+    fun recipientKey(address:String)=java.security.MessageDigest.getInstance("SHA-256").digest(address.trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
+    fun recipient(c:Context,address:String):String?{init(c);return c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).getString(recipientKey(address),null)?.takeIf{it in packs}}
+    fun setRecipient(c:Context,address:String,language:String){init(c);requireLanguage(language);require(android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches());check(c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).edit().putString(recipientKey(address),language).commit())}
+}

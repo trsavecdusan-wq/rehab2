@@ -1,6 +1,8 @@
 package com.rehab2.calls
 
 import android.content.Context
+import com.rehab2.settings.L10n
+import com.rehab2.settings.MailReports
 import com.rehab2.aac.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,14 +21,12 @@ object CallReview {
     @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,onStored:(Boolean)->Unit={}) {
         if(call.role!="patient"||CallContactStore.patient(c)!=call.patient){onStored(false);return}
         val info=result.optJSONObject("call")?:JSONObject()
-        fun date(key:String)=info.optLong(key).takeIf{it>0}?.let{java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}?:"Ni potrjeno"
-        val patient=CallIdentity.patientName(c).ifBlank{"Pacient"}
+        L10n.init(c)
+        val patient=CallIdentity.patientName(c)
         val contact=CallIdentity.remote(c,call.contact)
-        val accepted=info.optLong("acceptedAt")
-        val duration=if(accepted>0)"${((info.optLong("endedAt")-accepted).coerceAtLeast(0))/1000} sekund od sprejema" else "Pogovor ni bil sprejet oziroma čas ni potrjen"
         val persisted=CallReportQueue.selections(c,call)
         val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optString("file").takeIf{it.isNotBlank()}?.let{java.io.File(it)}) }else selections[call.id].orEmpty()
-        val header="REHAB — POROČILO KLICA\nKlical: ${if(call.caller=="patient")patient else contact}\nKlicani: ${if(call.caller=="patient")contact else patient}\nZačetek: ${date("startedAt")}\nSprejem: ${date("acceptedAt")}\nKonec: ${date("endedAt")}\nTrajanje: $duration\nČasovni pas: ${java.util.TimeZone.getDefault().id}\nPrepis: ${if(info.optBoolean("transcription"))"vključen; spodaj so prejeti odseki" else "izključen ali ni bil vzpostavljen"}\n\nIzbrane ikone (zaporedje, največ 100):\n${used.joinToString("\n"){it.label}.ifBlank{"Ni zabeleženih izbir."}}\n\n"
+        val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
         val rows=result.optJSONArray("rows")?:JSONArray()
         val proposals=result.optJSONArray("proposals")?:JSONArray()
         for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
@@ -53,8 +53,7 @@ object CallReview {
             bitmap.recycle()
             if(bytes.size()<=210000)attachments.put(JSONObject().put("filename","uporabljene-ikone.jpg").put("content",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)))
         }
-        val recovery=if(info.optBoolean("timingEstimated"))"OPOZORILO: strežnik ali povezava sta se prekinila. Konec in trajanje nista potrjena; čas označuje zadnji shranjeni dogodek. Prepis je lahko nepopoln.\n\n" else ""
-        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=recovery+header,extra=attachments,onStored=onStored)
+        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored)
     }
     private val cursors=linkedMapOf<String,Int>()
     @Synchronized fun cursor(id:String)=cursors[id]?:0
@@ -92,27 +91,12 @@ object CallReview {
         sendReport(c,patient,"call-test-"+java.util.UUID.randomUUID(),(0 until rows.length()).map { rows.getJSONObject(it) },proposals,false,true)
         return proposals.length()
     }
-    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:String="",extra:JSONArray=JSONArray(),onStored:(Boolean)->Unit={}) {
-        val attachments=extra
-        val drafts=(0 until proposals.length()).joinToString("\n\n") { i ->
-            val p=proposals.getJSONObject(i);val filename="draft-${i+1}.jpg"
-            val image=p.optString("imageJpeg").takeIf { it.isNotBlank() && it.length<=280000 }
-            if(image!=null)attachments.put(JSONObject().put("filename",filename).put("content",image))
-            "OSNUTEK ${i+1}: ${p.optString("labelSl")} / ${p.optString("labelUk")}\n"+
-                "Kaj bi z njo lahko izrazila: ${p.optString("meaningSl")}\n"+
-                "Predlog umestitve (ni izveden): ${p.optString("placementSl")}\n"+
-                "Govor SL: ${p.optString("speechSl")}\nGovor UK: ${p.optString("speechUk")}\n"+
-                "Motiv: ${p.optString("motif")}\nRazlog: ${p.optString("reason")}\n"+
-                "Izhodiščni navedek: ${p.optString("question")}\n"+
-                (if(image!=null)"Predlagana slika je v prilogi $filename." else "Slika NI bila izdelana; motiv ostaja besedilni predlog.")
-        }
-        val text=(if(synthetic)"TEHNIČNI PREIZKUS — izmišljeno vprašanje, brez pacientovih podatkov. To ni prepis pravega klica. Testnih ikon ne dodajamo v pacientov dnevnik.\n\n" else "")+
-            "OSNUTKI ZA SKRBNIKOV PREGLED — brez samodejnega dodajanja ali spreminjanja mreže:\n"+drafts+"\n\n"+
-            "Delni samodejni prepis. Lahko manjkajo odseki ob govoru komunikatorja, čakanju na obdelavo ali koncu klica.\n"+
-            (if(reviewUnavailable)"AI-pregled ni bil dosegljiv; posredovan je samo prepis.\n" else "")+
-            fresh.joinToString("\n") { it.optString("source")+": "+it.optString("text")+
-                (if(it.optString("language")=="sl") "" else "\nSlovenski prevod (samodejni): "+it.optString("translationSl").ifBlank { "NI NA VOLJO — izvirnik je ohranjen." }) }+
-            "\n"
-        LiveReporting.callReview(c,patient,id,prefix+text,attachments,onStored)
+    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:Map<String,String> = emptyMap(),extra:JSONArray=JSONArray(),onStored:(Boolean)->Unit={}) {
+        L10n.init(c)
+        val attachments=JSONArray(extra.toString())
+        for(i in 0 until proposals.length()) {val image=proposals.getJSONObject(i).optString("imageJpeg").takeIf{it.isNotBlank()&&it.length<=280000}
+            if(image!=null)attachments.put(JSONObject().put("filename","draft-${i+1}.jpg").put("content",image))}
+        val texts=L10n.supported().associateWith{language->prefix[language].orEmpty()+MailReports.callBody(language,fresh,proposals,reviewUnavailable,synthetic)}
+        LiveReporting.callReview(c,patient,id,texts,attachments,onStored)
     }
 }

@@ -1,0 +1,37 @@
+package com.rehab2.settings
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+
+/** Shared A4 renderer: Android font fallback, Unicode layout, bounded pages, no translation of source text. */
+object ReportDocument {
+    data class Paragraph(val text:String,val size:Float=11f,val bold:Boolean=false)
+    private data class Part(val layout:StaticLayout,val top:Int,val bottom:Int,val y:Float)
+    @Suppress("DEPRECATION") fun pdf(paragraphs:List<Paragraph>,language:String,secondary:String?=null):ByteArray {
+        L10n.requireLanguage(language);secondary?.let{L10n.requireLanguage(it)}
+        require(paragraphs.size<=2000&&paragraphs.sumOf{it.text.length}<=250000)
+        val pages=mutableListOf<MutableList<Part>>(mutableListOf());var y=40f
+        for(p in paragraphs){require(p.size in 8f..30f)
+            val paint=TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{textSize=p.size;color=Color.DKGRAY;typeface=if(p.bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT}
+            val layout=StaticLayout(p.text,paint,523,Layout.Alignment.ALIGN_NORMAL,1.25f,0f,false)
+            var line=0
+            while(line<layout.lineCount){if(y+layout.getLineBottom(line)-layout.getLineTop(line)>780f){pages.add(mutableListOf());y=40f};require(pages.size<=200)
+                val start=line;val top=layout.getLineTop(start)
+                while(line<layout.lineCount&&y+layout.getLineBottom(line)-top<=780f)line++
+                check(line>start);val bottom=layout.getLineBottom(line-1);pages.last().add(Part(layout,top,bottom,y));y+=bottom-top
+            };y+=9f
+        }
+        val doc=PdfDocument();val output=java.io.ByteArrayOutputStream()
+        try {pages.forEachIndexed{i,parts->val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create())
+            for(part in parts){page.canvas.save();page.canvas.clipRect(36f,part.y,559f,part.y+part.bottom-part.top);page.canvas.translate(36f,part.y-part.top);part.layout.draw(page.canvas);page.canvas.restore()}
+            val footer=L10n.text("ui.reportPage",language)+(secondary?.let{" / "+L10n.text("ui.reportPage",it)}?:"")+" ${i+1} / ${pages.size}"
+            page.canvas.drawText(footer,36f,813f,TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{textSize=10f;color=Color.GRAY});doc.finishPage(page)}
+            doc.writeTo(output);return output.toByteArray()
+        }finally{doc.close()}
+    }
+    fun label(key:String,language:String,secondary:String?=null)=L10n.text(key,language)+(secondary?.let{" / "+L10n.text(key,it)}?:"")
+}

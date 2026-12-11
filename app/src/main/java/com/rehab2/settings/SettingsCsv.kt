@@ -1,0 +1,37 @@
+package com.rehab2.settings
+
+import java.util.UUID
+
+object SettingsCsv {
+    val columns=listOf("id","category","description","current_value","new_value","type","unit","allowed","scope","editable","revision","schema","catalog","patient","export_id")
+    data class Preview(val owner:String,val revision:Long,val changes:Map<String,String>,val unchanged:Int,val errors:List<String>,val template:Boolean,val exportId:String) {val valid get()=errors.isEmpty()}
+    fun export(snapshot:SettingsStore.Snapshot,language:String,template:Boolean=false):ByteArray {
+        L10n.requireLanguage(language)
+        val rows=mutableListOf(listOf("#REHAB_SETTINGS","1",SettingsCatalog.VERSION,language),columns.map{L10n.text("csv.$it",language)});val export=UUID.randomUUID().toString()
+        SettingsCatalog.all.filter{it.exportable&&!it.sensitive&&(!template||it.key !in listOf("source","voice"))}.forEach {s->val value=s.text(snapshot.values.get(s.key));rows.add(listOf(s.id,SettingsCatalog.category(s.category,language),s.title.get(language),value,value,s.kind.name,s.unit,s.allowed(),s.scope,s.importable.toString(),if(template)"0" else snapshot.revision.toString(),"1",SettingsCatalog.VERSION,if(template)"template" else snapshot.owner,export))}
+        return SafeCsv.write(rows).toByteArray(Charsets.UTF_8)
+    }
+    fun preview(bytes:ByteArray,snapshot:SettingsStore.Snapshot,allowTemplate:Boolean=false):Preview {
+        require(bytes.size<=524288)
+        val decoder=Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        val rows=SafeCsv.read(decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString());require(rows.size>=3&&rows[0].size==4&&rows[0].take(3)==listOf("#REHAB_SETTINGS","1",SettingsCatalog.VERSION)){"CSV_HEADER"}
+        val language=rows[0][3];L10n.requireLanguage(language);require(rows[1]==columns.map{L10n.text("csv.$it",language)}){"CSV_HEADER"}
+        val errors=mutableListOf<String>();val seen=hashSetOf<String>();val changes=linkedMapOf<String,String>();var unchanged=0;var exportId="";var isTemplate=false
+        for(row in rows.drop(2)){
+            if(row.size!=columns.size){errors.add("CSV_COLUMNS");continue}
+            val id=row[0];if(!seen.add(id)){errors.add("DUPLICATE:$id");continue};val s=SettingsCatalog.byId[id]
+            if(s==null){errors.add("UNKNOWN:$id");continue}
+            val template=row[13]=="template";if(seen.size==1){isTemplate=template;exportId=row[14]}
+            if(template&&s.key in listOf("source","voice"))errors.add("PERSONAL_TEMPLATE_FIELD:$id")
+            if(template!=isTemplate||row[14]!=exportId||runCatching{UUID.fromString(exportId).toString()==exportId}.getOrDefault(false).not())errors.add("EXPORT_ID:$id")
+            if(row[11]!="1"||row[12]!=SettingsCatalog.VERSION)errors.add("SCHEMA:$id")
+            if(if(template)!allowTemplate else row[13]!=snapshot.owner)errors.add("PATIENT:$id")
+            if(row[10]!=(if(template)"0" else snapshot.revision.toString()))errors.add("REVISION:$id")
+            if(row[5]!=s.kind.name||row[6]!=s.unit||row[7]!=s.allowed()||row[8]!=s.scope||row[9]!=s.importable.toString()||!s.importable||s.sensitive)errors.add("METADATA:$id")
+            if(!template&&row[3]!=s.text(snapshot.values.get(s.key)))errors.add("BASELINE:$id")
+            val parsed=runCatching{s.parse(row[4])}.getOrElse{errors.add("INVALID:$id");null}
+            if(parsed!=null){if(s.text(parsed)==s.text(snapshot.values.get(s.key)))unchanged++ else changes[id]=s.text(parsed)}
+        }
+        return Preview(snapshot.owner,snapshot.revision,changes,unchanged,errors.distinct(),isTemplate,exportId)
+    }
+}

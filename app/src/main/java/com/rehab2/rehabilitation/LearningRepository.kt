@@ -14,12 +14,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     fun settings(owner:String):JSONObject {
         val saved=db.list(owner,"state").firstOrNull{it.id=="learning_settings"}?.value
         if(saved!=null)return saved
-        val profile=ProfileDocument.read(c,owner)
-        val language=profile.optString("learningLanguage").ifBlank{profile.optString("primaryLanguage","sl")}.let{if(it=="uk")"uk" else "sl"}
-        return JSONObject().put("enabled",true).put("instructionLanguage",language).put("wordLanguage",language)
-            .put("level",2).put("maximum",4).put("manual",false).put("rounds",3).put("minutes",10)
-            .put("responseDelayMs",300).put("suggestionMinutes",0).put("voice","").put("source","synth")
-            .put("preferred",JSONArray(listOf("objects"))).put("allowed",JSONArray(LearningCatalog.categories))
+        return com.rehab2.settings.SettingsCatalog.defaults(c,owner)
     }
     fun saveSettings(owner:String,value:JSONObject) {
         require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
@@ -28,7 +23,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         require(value.getString("instructionLanguage") in listOf("sl","uk")&&value.getString("wordLanguage") in listOf("sl","uk"))
         require(value.getString("source") in listOf("synth","recording","familiar"))
         require(value.optString("voice").length<=200)
-        write(owner,"state","learning_settings",value)
+        com.rehab2.settings.SettingsStore(c,db).saveLegacy(owner,value)
     }
     fun write(owner:String,kind:String,id:String,value:JSONObject) = db.atomic {
         val old=db.list(owner,kind).firstOrNull{it.id==id};db.put(owner,kind,id,old?.revision?:0,value)

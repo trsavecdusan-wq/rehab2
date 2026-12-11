@@ -60,18 +60,19 @@ def clinical_ui(active):
  tap(seek('ZAKLJUČI OBDOBJE'),'ZAKLJUČI OBDOBJE')
  tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
  t=save('clinical-report-review');assert 'CI_ONLY_PRIVATE_NOTE' not in ET.tostring(t,encoding='unicode')
- assert node(t,'POTRDI IN IZVOZI PDF') is not None and node(t,'POTRDI IN IZVOZI CSV') is not None
- tap(t,'POTRDI IN IZVOZI PDF');t=save('clinical-saf-pdf')
+ assert node(t,'PREGLEJ PDF') is not None and node(t,'IZVOZI CSV') is not None
+ tap(t,'PREGLEJ PDF');tap(save('clinical-pdf-preview'),'SHRANI PDF');t=save('clinical-saf-pdf')
  assert any(n.get('package','').endswith('.documentsui') for n in t.iter('node'))
  tap(t,'android:id/button1');time.sleep(2)
- pdf=shell('ls /sdcard/Download/REHAB-*-porocilo.pdf').strip();assert pdf.endswith('.pdf')
+ pdf=shell('ls /sdcard/Download/REHAB.pdf').strip();assert pdf.endswith('.pdf')
  adb('pull',pdf,str(out/'synthetic-clinical-report.pdf'))
  assert (out/'synthetic-clinical-report.pdf').read_bytes().startswith(b'%PDF-')
+ tap(save('clinical-preview-return'),'NAZAJ')
  tap(seek('PREGLED IN IZVOZ POROČILA'),'PREGLED IN IZVOZ POROČILA')
- tap(save('clinical-csv-review'),'POTRDI IN IZVOZI CSV');tap(save('clinical-saf-csv'),'android:id/button1');time.sleep(2)
- csv=shell('cat /sdcard/Download/REHAB-*-porocilo.csv')
- assert csv.startswith('record_number,start_epoch_ms,actual_ms,status') and 'CI_ONLY_PRIVATE_NOTE' not in csv
- assert re.search(r'\n\d+,\d+,[1-9]\d*,complete',csv),csv
+ tap(save('clinical-csv-review'),'IZVOZI CSV');tap(save('clinical-saf-csv'),'android:id/button1');time.sleep(2)
+ csv=shell('cat /sdcard/Download/REHAB-*-report.csv')
+ assert '#REHAB_CLINICAL' in csv and 'record_number' in csv and 'CI_ONLY_PRIVATE_NOTE' not in csv
+ assert re.search(r'"[0-9]+";"[0-9]+";"[1-9][0-9]*";"complete"',csv),csv
  tap(seek('VSA OBDOBJA'),'VSA OBDOBJA');tap(seek('PACIENT'),'PACIENT')
  tap(seek('ARHIVIRAJ PACIENTA'),'ARHIVIRAJ PACIENTA')
  assert node(seek('PONOVNO AKTIVIRAJ PACIENTA'),'PONOVNO AKTIVIRAJ PACIENTA') is not None
@@ -141,7 +142,7 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
- if os.environ.get('VIDEO_UI_SCENARIO') in ('package_cd','package_e'):
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('package_cd','package_e','package_fg'):
   database=adb('shell','am','instrument','-w','-e','databaseTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'database-test.txt').write_text(database)
   assert 'databaseTest=PASS:' in database,database
@@ -171,9 +172,12 @@ try:
   shell('input keyevent KEYCODE_BACK');assert node(save('mirror-permission-cancel'),'com.rehab2:id/mainAacGridContainer') is not None
   checks.append('Camera permission cancellation leaves communicator available')
   clinical_ui(active)
-  if os.environ.get('VIDEO_UI_SCENARIO')=='package_e':
+  if os.environ.get('VIDEO_UI_SCENARIO') in ('package_e','package_fg'):
    exec(Path('tests/package-e/learning_ui.py').read_text())
    learning_ui(active)
+  if os.environ.get('VIDEO_UI_SCENARIO')=='package_fg':
+   exec(Path('tests/package-fg/localization_ui.py').read_text())
+   localization_ui(active)
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','physical removable SD and full patient backup']},indent=2))
   raise SystemExit(0)

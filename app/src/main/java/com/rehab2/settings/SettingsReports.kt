@@ -1,0 +1,51 @@
+package com.rehab2.settings
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import com.rehab2.data.RehabDatabase
+import org.json.JSONObject
+
+/** Local A4 reports. Original notes are never translated or sent to a provider. */
+object SettingsReports {
+    data class Row(val name:String,val before:String,val after:String,val detail:String="")
+    private fun secondary(language:String,bilingual:Boolean)=if(bilingual)L10n.supported().firstOrNull{it!=language} else null
+    private fun label(key:String,language:String,bilingual:Boolean)=ReportDocument.label(key,language,secondary(language,bilingual))
+    fun current(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,bilingual:Boolean,notes:String):ByteArray {
+        val defaults=SettingsCatalog.defaults(c,snapshot.owner)
+        val rows=SettingsCatalog.all.filter{it.exportable&&!it.sensitive}.map{s->Row(label(s.title.key,language,bilingual),
+            display(s,snapshot.values.get(s.key),language,bilingual),display(s,defaults.get(s.key),language,bilingual),label(s.help.key,language,bilingual))}
+        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,bilingual,"ui.reportCurrentTitle",rows,notes,"ui.current","ui.default")
+    }
+    fun changes(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,bilingual:Boolean,notes:String):ByteArray {
+        val merged=linkedMapOf<String,Pair<Any,Any>>()
+        events.sortedBy{it.optLong("at")}.forEach{e->val a=e.getJSONArray("changes");for(i in 0 until a.length()){val d=a.getJSONObject(i);val id=d.getString("id");merged[id]=(merged[id]?.first?:d.get("before")) to d.get("after")}}
+        val rows=merged.filter{it.value.first.toString()!=it.value.second.toString()}.mapNotNull{(id,values)->SettingsCatalog.byId[id]?.takeIf{it.exportable&&!it.sensitive}?.let{s->Row(label(s.title.key,language,bilingual),display(s,values.first,language,bilingual),display(s,values.second,language,bilingual))}}
+        val period=events.map{it.optLong("at")}.let{if(it.isEmpty())"" else L10n.date(it.min(),language)+" - "+L10n.date(it.max(),language)}
+        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,bilingual,"ui.reportChangesTitle",rows,period+if(notes.isBlank())"" else "\n"+notes,"ui.before","ui.after")
+    }
+    fun display(s:SettingsCatalog.Spec,value:Any,language:String,bilingual:Boolean=false):String {
+        secondary(language,bilingual)?.let{return display(s,value,language)+" / "+display(s,value,it)}
+        return when(s.kind){
+            SettingsCatalog.Kind.BOOLEAN->L10n.text(if(value.toString()=="true")"value.on" else "value.off",language)
+            SettingsCatalog.Kind.INTEGER->L10n.number(value.toString().toInt(),language)+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)
+            SettingsCatalog.Kind.ENUM->when(value.toString()){"sl"->L10n.text("ui.languageSl",language);"uk"->L10n.text("ui.languageUk",language);"synth","recording","familiar"->L10n.text("value.$value",language);else->value.toString()+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)}
+            SettingsCatalog.Kind.SET->{val a=org.json.JSONArray(value.toString());(0 until a.length()).joinToString(", "){L10n.text("content."+a.getString(it),language)}}
+            else->value.toString().ifBlank{L10n.text("value.defaultVoice",language)}
+        }
+    }
+    private fun pdf(c:Context,number:Long,revision:Long,language:String,bilingual:Boolean,title:String,rows:List<Row>,notes:String,first:String,second:String):ByteArray {
+        L10n.requireLanguage(language);require(notes.length<=3000&&rows.size<=500)
+        val secondary=if(bilingual)L10n.supported().firstOrNull{it!=language} else null
+        fun text(k:String)=ReportDocument.label(k,language,secondary)
+        val blocks=mutableListOf(ReportDocument.Paragraph("REHAB",22f,true),ReportDocument.Paragraph(text(title),18f,true))
+        val version=runCatching{c.packageManager.getPackageInfo("com.rehab2",0).versionName}.getOrNull().orEmpty()
+        listOf(text("ui.reportNumber")+": "+number.toString().padStart(6,'0'),text("ui.reportDate")+": "+L10n.date(System.currentTimeMillis(),language),text("ui.reportVersion")+": "+version+"   "+text("ui.reportRevision")+": "+revision,
+            text("ui.reportDevice")+": "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,text(if(title=="ui.reportCurrentTitle")"ui.reportScope" else "ui.reportChangesScope")).forEach{blocks.add(ReportDocument.Paragraph(it,10f))}
+        for(row in rows){blocks.add(ReportDocument.Paragraph(row.name,12f,true));if(row.detail.isNotBlank())blocks.add(ReportDocument.Paragraph(row.detail,10f));blocks.add(ReportDocument.Paragraph(text(first)+": "+row.before+"\n"+text(second)+": "+row.after))}
+        if(notes.isNotBlank()){blocks.add(ReportDocument.Paragraph(text("ui.reportNotes"),12f,true));blocks.add(ReportDocument.Paragraph(notes,10f))}
+        return ReportDocument.pdf(blocks,language,secondary)
+    }
+}

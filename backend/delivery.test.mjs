@@ -8,7 +8,7 @@ const env={RESEND_API_KEY:'SIMULATED-ONLY',REPORT_FROM:'test@example.invalid'};
 const report={id:'boot-test',patient:'patient-a',kind:'test',createdAt:100000,to:['test@example.invalid'],text:'Synthetic technical test, no patient data'};
 test('delivery unconfigured: no fabricated success or provider request',async()=>{
  let called=false;const handle=createDelivery({env:{},fetcher:async()=>{called=true;}});
- assert.deepEqual((await handle('/v1/delivery/status','POST',{},'owner')).data,{protocol:1,mail:false,privateStorage:false,retentionDays:7,linkSeconds:900});
+ assert.deepEqual((await handle('/v1/delivery/status','POST',{},'owner')).data,{protocol:1,mail:false,localizedMail:1,reportLanguages:['sl','uk'],privateStorage:false,retentionDays:7,linkSeconds:900});
  await assert.rejects(handle('/v1/delivery/report','POST',report,'owner'),e=>e.status===503);assert.equal(called,false);
 });
 test('durable email receipt deduplicates concurrent retries AND backend restart',async()=>{

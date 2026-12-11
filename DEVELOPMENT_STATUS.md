@@ -1,6 +1,13 @@
 # Razvojno stanje REHAB
 
-## Aktivni paket E – EXTRA HIGH
+## Aktivni paket F + G – EXTRA HIGH
+
+- **IN_PROGRESS**: veja `codex/development-package-f-g`, osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, kontrolna veja `codex/checkpoint-package-e-20261211`. Lokalno drevo je bilo pred začetkom čisto. Produkcijska izdaja ni dovoljena.
+- **IN_PROGRESS – LANG-GLOBAL-001**: skupni podatkovni slovar SL/UK za vmesnik, pomoč, dokumente in e-pošto; ločen jezik strokovnega uporabnika, dokumenta in prejemnika. Izvirne izjave in opombe ostajajo izvirniki. Migracija starih zaslonov in izpisov še poteka; celotne lokalizacije še ne označujemo kot preverjene.
+- **IN_PROGRESS**: katalog učnih nastavitev nad obstoječim zapisom, atomska revizijska zgodovina, zaščiten CSV in PDF. Katalog trenutno ne zajema vseh starih nastavitev. Gradnja in testi te spremembe še niso izvedeni.
+- Nameščena različica ostaja **1.2.882 / 11070**. Ni sprememb ojačenja, radia, podpisovanja, OTA ali rollbacka. Odprta preverjanja D/H iz E ostajajo odprta.
+
+## Predaja paketa E – EXTRA HIGH
 
 - **IMPLEMENTED / PARTIAL – testna predaja**: veja `codex/development-package-e`, osnova `6fec8f43`, kontrolna veja `codex/checkpoint-package-cd-20261210`; začetno delovno drevo čisto in oddaljena osnova enaka. Odprte omejitve spodaj niso označene kot dokončane.
 - **IMPLEMENTED**: dejanski lokalni modul UČENJE, skupni ActivitySession/ExerciseResult, razložljivi predlogi 2–6 možnosti, ločeni jeziki, osebne fotografije, lokalni posnetki, zaščitene nastavitve/dnevni program in rezultati v isti šifrirani terapevtski bazi. Predlog ne začne govora ali aktivnosti sam.

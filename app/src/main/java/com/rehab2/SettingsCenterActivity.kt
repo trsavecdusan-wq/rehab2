@@ -1,0 +1,156 @@
+package com.rehab2
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import com.rehab2.data.RehabDatabase
+import com.rehab2.settings.*
+import org.json.JSONObject
+import org.json.JSONArray
+
+/** Protected catalog editor. Staging never writes until the full diff is confirmed. */
+class SettingsCenterActivity:AppCompatActivity() {
+    companion object {
+        private var grant:Pair<Long,String>?=null
+        @Synchronized fun openAfterPin(c:Context,owner:String){require(java.util.UUID.fromString(owner).toString()==owner);grant=SystemClock.elapsedRealtime()+10000 to owner;c.startActivity(Intent(c,SettingsCenterActivity::class.java))}
+        @Synchronized private fun consume():String?{val g=grant;grant=null;return g?.takeIf{it.first>SystemClock.elapsedRealtime()}?.second}
+    }
+    private lateinit var owner:String;private lateinit var store:SettingsStore;private lateinit var snapshot:SettingsStore.Snapshot
+    private lateinit var root:LinearLayout;private lateinit var status:TextView
+    private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val draft=linkedMapOf<String,String>();private var busy=false;private var closed=false
+    private var pendingBytes:ByteArray?=null;private var templateImport=false
+    private fun lang()=L10n.ui(this)
+    private fun t(k:String)=L10n.text("ui.$k",lang())
+    private fun message(value:String){if(!closed)Toast.makeText(this,value,Toast.LENGTH_LONG).show()}
+    private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
+        val bytes=pendingBytes;pendingBytes=null
+        if(uri!=null&&bytes!=null)work({contentResolver.openOutputStream(uri,"wt")!!.use{it.write(bytes)}}){message(t("fileSaved"))}
+    }
+    private val importer=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)work({
+            val bytes=contentResolver.openInputStream(uri)!!.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);var count:Int
+                while(input.read(buffer).also{count=it}!=-1){require(out.size()+count<=524288);out.write(buffer,0,count)};out.toByteArray()}
+            SettingsCsv.preview(bytes,snapshot,templateImport)
+        }){previewImport(it)}
+    }
+    override fun onCreate(state:Bundle?){super.onCreate(state);owner=consume()?:run{finish();return};L10n.init(this);store=SettingsStore(this,RehabDatabase(this));page("center");reload()}
+    private fun page(title:String){root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,24)};setContentView(ScrollView(this).apply{addView(root)})
+        text(t(title),24f);button(t("back")){onBackPressed()};status=TextView(this).apply{textSize=18f};root.addView(status)}
+    private fun text(value:String,size:Float=18f){root.addView(TextView(this).apply{text=value;textSize=size;setPadding(0,12,0,12)})}
+    private fun button(label:String,action:()->Unit){root.addView(Button(this).apply{text=label;minHeight=64;isAllCaps=false;setOnClickListener{if(!busy)action()}})}
+    private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true
+        worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(!closed)result.fold(done){e->message(if(e.message?.contains("CONFLICT")==true)t("conflict") else t("error"))}}}
+    }
+    private fun reload(){work({store.read(owner)}){snapshot=it;draft.clear();home()}}
+    private fun chooseLanguage(title:String,current:String,done:(String)->Unit){val codes=L10n.supported();AlertDialog.Builder(this).setTitle(title)
+        .setSingleChoiceItems(codes.map{L10n.text("ui.languageName",it)}.toTypedArray(),codes.indexOf(current)){dialog,i->dialog.dismiss();done(codes[i])}.setNegativeButton(t("cancel"),null).show()}
+    private fun home(){page("center");text(t("scope"));text(t("applyNextSession"))
+        button("🌐 "+t("interfaceLanguage")+": "+L10n.text("ui.languageName",lang())){chooseLanguage(t("interfaceLanguage"),lang()){L10n.setUi(this,it);home()}}
+        button("🌐 "+t("professionalLanguage")+": "+L10n.text("ui.languageName",L10n.professional(this))){chooseLanguage(t("professionalLanguage"),L10n.professional(this)){L10n.setProfessional(this,it);home()}}
+        button(t("professionalProfiles")){professionals()}
+        button("✉ "+t("recipientLanguages")){recipients()}
+        button("⚙ "+t("all")){catalog()}
+        SettingsCatalog.all.map{it.category}.distinct().forEach{category->button("▦ "+SettingsCatalog.category(category,lang())){catalog(category)}}
+        button("▤ "+t("export")){exports()};button("↶ "+t("history")){history()};button("◉ "+t("guide")){startGuide()}
+        if(draft.isNotEmpty())button(t("save")){confirmSave()}
+        button(t("reload")){if(draft.isEmpty())reload() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->reload()}.setNegativeButton(t("cancel"),null).show()}
+    }
+    private fun recipients(){page("recipientLanguages");text(t("recipientHelp"));button(t("menu")){home()}
+        val addresses=com.rehab2.aac.AacEmailRecipients.load(this).map{it.trim()}.filter{it.isNotBlank()}.distinct()
+        if(addresses.isEmpty())text(t("none"))
+        addresses.forEach{address->val current=L10n.recipient(this,address)?:L10n.professional(this)
+            button(address+"\n"+L10n.text("ui.languageName",current)){chooseLanguage(t("recipientLanguage"),current){L10n.setRecipient(this,address,it);recipients()}}}
+    }
+    private fun professionals(){page("professionalProfiles");text(t("professionalProfilesHelp"));button(t("menu")){home()};button(t("localUser")){L10n.selectProfessional(this,"local");home()}
+        L10n.professionals(this).forEach{p->button(p.getString("name")+" — "+t(p.getString("role"))){L10n.selectProfessional(this,p.getString("id"));home()}}
+        button(t("addProfessional")){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};val name=EditText(this).apply{hint=t("userName");filters=arrayOf(android.text.InputFilter.LengthFilter(100))};body.addView(name)
+            val role=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,listOf(t("therapist"),t("caregiver")))};body.addView(role)
+            val dialog=AlertDialog.Builder(this).setTitle(t("addProfessional")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+            dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{L10n.createProfessional(this,name.text.toString(),if(role.selectedItemPosition==0)"therapist" else "caregiver",L10n.professional(this))}.onSuccess{dialog.dismiss();home()}.onFailure{message(t("error"))}}};dialog.show()}
+    }
+    private fun catalog(category:String?=null){page("all");button(t("menu")){home()};button(t("save")){confirmSave()}
+        val search=EditText(this).apply{hint=t("search");isSingleLine=true};root.addView(search)
+        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
+        fun render(query:String){list.removeAllViews();SettingsCatalog.all.filter{(category==null||it.category==category)&&("${it.title.get(lang())} ${it.help.get(lang())} ${it.id}").contains(query,true)}.forEach{s->
+            list.addView(Button(this).apply{isAllCaps=false;minHeight=80;text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(draft[s.id]?:s.text(snapshot.values.get(s.key))),lang());setOnClickListener{if(!busy)edit(s){catalog(category)}}})}}
+        search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun afterTextChanged(e:android.text.Editable?){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render(s.toString())}});render("")
+    }
+    private fun edit(s:SettingsCatalog.Spec,done:()->Unit){
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}
+        body.addView(TextView(this).apply{text=s.help.get(lang())+"\n\n"+t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang())+"\n"+t("restoreHelp");textSize=18f})
+        val raw=draft[s.id]?:s.text(snapshot.values.get(s.key));var read:()->String={raw}
+        when(s.kind){
+            SettingsCatalog.Kind.BOOLEAN->{val control=Switch(this).apply{text=s.title.get(lang());isChecked=raw=="true"};body.addView(control);read={control.isChecked.toString()}}
+            SettingsCatalog.Kind.ENUM->{val control=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,s.choices.map{SettingsReports.display(s,it,lang())});setSelection(s.choices.indexOf(raw).coerceAtLeast(0))};body.addView(control);read={s.choices[control.selectedItemPosition]}}
+            SettingsCatalog.Kind.SET->{val values=JSONArray(raw);val selected=(0 until values.length()).map{values.getString(it)}.toMutableSet();s.choices.forEach{choice->body.addView(CheckBox(this).apply{text=L10n.text("content.$choice",lang());isChecked=choice in selected;setOnCheckedChangeListener{_,checked->if(checked)selected.add(choice) else selected.remove(choice)}})};read={JSONArray(s.choices.filter{it in selected}).toString()}}
+            else->{val control=EditText(this).apply{setText(raw);isSingleLine=true;if(s.kind==SettingsCatalog.Kind.INTEGER)inputType=android.text.InputType.TYPE_CLASS_NUMBER};body.addView(control);read={control.text.toString()}}
+        }
+        val dialog=AlertDialog.Builder(this).setTitle(s.title.get(lang())).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm"),null)
+            .setNeutralButton(t("restore")){_,_->draft[s.id]=s.text(SettingsCatalog.defaults(this,owner).get(s.key));done()}.setNegativeButton(t("cancel"),null).create()
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{s.parse(read())}.onSuccess{draft[s.id]=s.text(it);dialog.dismiss();done()}.onFailure{message(t("error"))}}};dialog.show()
+    }
+    private fun diff(values:Map<String,String>):String=values.mapNotNull{(id,value)->SettingsCatalog.byId[id]?.let{s->
+        if(s.text(snapshot.values.get(s.key))==value)null else s.title.get(lang())+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang())+" → "+SettingsReports.display(s,s.parse(value),lang())}}.joinToString("\n")
+    private fun confirmSave(values:Map<String,String> = draft.toMap(),source:String="manual",after:()->Unit={home()}){
+        val summary=diff(values);if(summary.isBlank()){message(t("noChanges"));after();return}
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)};body.addView(TextView(this).apply{text=summary;textSize=18f});val reason=EditText(this).apply{hint=t("reason");filters=arrayOf(android.text.InputFilter.LengthFilter(1000))};body.addView(reason)
+        AlertDialog.Builder(this).setTitle(t("save")).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm")){_,_->
+            val revision=snapshot.revision;work({store.save(owner,revision,values,source,"local_pin",reason.text.toString());store.read(owner)}){snapshot=it;values.keys.forEach{draft.remove(it)};message(t("saved"));after()}
+        }.setNegativeButton(t("cancel"),null).show()
+    }
+    private fun exports(){page("export");button(t("menu")){home()};text(t("exportPrivate"));text(t("csvRules"))
+        button(t("pdfCurrent")){report()};button(t("csvExport")){prepareCsv(false)};button(t("csvImport")){templateImport=false;importer.launch(arrayOf("text/*","application/octet-stream"))}
+        button(t("templateExport")){prepareCsv(true)};button(t("templateImport")){templateImport=true;importer.launch(arrayOf("text/*","application/octet-stream"))}
+        button(t("daily")){report(since=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis)}
+        button(t("weekly")){report(since=System.currentTimeMillis()-7*86400000L)};button(t("comparison")){range()}
+        button(t("mail")){AlertDialog.Builder(this).setMessage(t("mailUnavailable")).setPositiveButton(t("pdfCurrent")){_,_->report()}.setNegativeButton(t("cancel"),null).show()}
+    }
+    private fun prepareCsv(template:Boolean){chooseLanguage(t("reportLanguage"),L10n.professional(this)){language->work({SettingsCsv.export(store.read(owner),language,template)}){pendingBytes=it;export.launch(if(template)"REHAB-template.csv" else "REHAB-settings.csv")}}}
+    private fun previewImport(preview:SettingsCsv.Preview){page("importPreview");button(t("menu")){home()}
+        text(t("changed")+": "+preview.changes.size+"\n"+t("unchanged")+": "+preview.unchanged+"\n"+t("invalid")+": "+preview.errors.size)
+        if(preview.errors.isNotEmpty())text(preview.errors.joinToString("\n"))
+        text(diff(preview.changes));if(preview.valid)button(t("confirm")){confirmSave(preview.changes,if(preview.template)"template" else "csv")}
+    }
+    private fun report(since:Long?=null,until:Long=System.currentTimeMillis()){
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)};val languages=L10n.supported()
+        body.addView(TextView(this).apply{text=t("reportLanguage")});val language=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,languages.map{L10n.text("ui.languageName",it)});setSelection(languages.indexOf(L10n.professional(this@SettingsCenterActivity)))};body.addView(language)
+        val bilingual=CheckBox(this).apply{text=t("bilingual")};body.addView(bilingual);val notes=EditText(this).apply{hint=t("reportNotes");filters=arrayOf(android.text.InputFilter.LengthFilter(2500))};body.addView(notes)
+        AlertDialog.Builder(this).setTitle(t("report")).setView(body).setPositiveButton(t("confirm")){_,_->val code=languages[language.selectedItemPosition];val both=bilingual.isChecked;val original=notes.text.toString()
+            work({val current=store.read(owner);if(since==null)SettingsReports.current(this,store.db,current,code,both,original) else SettingsReports.changes(this,store.db,current,store.history(owner).map{it.value}.filter{it.optLong("at") in since..until},code,both,original)}){ReportPreviewActivity.open(this,it)}
+        }.setNegativeButton(t("cancel"),null).show()
+    }
+    private fun range(){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};val from=EditText(this).apply{hint=t("from")};val to=EditText(this).apply{hint=t("to")};body.addView(from);body.addView(to)
+        val dialog=AlertDialog.Builder(this).setTitle(t("comparison")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{
+            val format=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).apply{isLenient=false}
+            fun parse(value:String):Long{require(value.matches(Regex("\\d{4}-\\d{2}-\\d{2}")));return format.parse(value)!!.time}
+            val first=parse(from.text.toString());val last=java.util.Calendar.getInstance().apply{timeInMillis=parse(to.text.toString());add(java.util.Calendar.DAY_OF_MONTH,1)}.timeInMillis-1;require(first<=last);first to last
+        }.onSuccess{dialog.dismiss();report(it.first,it.second)}.onFailure{message(t("invalidDate"))}}};dialog.show()
+    }
+    private fun history(){page("history");button(t("menu")){home()};work({store.history(owner)}){rows->if(rows.isEmpty())text(t("none"));rows.reversed().forEach{record->val event=record.value
+        button(L10n.date(event.getLong("at"),lang())+"\n"+t("localPin")){val changes=event.getJSONArray("changes");val lines=(0 until changes.length()).map{changes.getJSONObject(it)}.joinToString("\n"){d->val s=SettingsCatalog.byId.getValue(d.getString("id"));s.title.get(lang())+": "+SettingsReports.display(s,d.get("before"),lang())+" → "+SettingsReports.display(s,d.get("after"),lang())}
+            AlertDialog.Builder(this).setTitle(t("history")).setMessage(lines+"\n"+event.optString("reason")).setPositiveButton(t("rollback")){_,_->work({store.rollback(owner,event.getString("transaction"),snapshot.revision);store.read(owner)}){snapshot=it;draft.clear();history()}}.setNegativeButton(t("close"),null).show()}
+    }}}
+    private var guideIndex=0;private val reviewed=linkedSetOf<String>();private val skipped=linkedSetOf<String>()
+    private fun startGuide(){work({Pair(store.guide(owner),store.read(owner))}){(saved,current)->snapshot=current
+        if(saved!=null&&saved.optString("catalog")==SettingsCatalog.VERSION){guideIndex=saved.optInt("index").coerceIn(0,SettingsCatalog.all.size-1)
+            fun restore(key:String,to:MutableSet<String>){to.clear();saved.optJSONArray(key)?.let{a->for(i in 0 until a.length())to.add(a.getString(i))}};restore("reviewed",reviewed);restore("skipped",skipped)
+            if(saved.optLong("revision")!=snapshot.revision){draft.clear();reviewed.clear();skipped.clear();guideIndex=0;message(t("guideChanged"))}
+        };guide()}}
+    private fun persistGuide(done:Boolean=false){store.saveGuide(owner,JSONObject().put("catalog",SettingsCatalog.VERSION).put("revision",snapshot.revision).put("index",guideIndex).put("reviewed",JSONArray(reviewed.toList())).put("skipped",JSONArray(skipped.toList())).put("complete",done))}
+    private fun guide(){page("guide");text(t("guideInfo"));val s=SettingsCatalog.all[guideIndex];text("${guideIndex+1} / ${SettingsCatalog.all.size} — "+s.title.get(lang()),22f);text(s.help.get(lang()));text(t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang()))
+        button(t("new")){edit(s){guide()}}
+        fun advance(skip:Boolean){if(skip)skipped.add(s.id) else reviewed.add(s.id);draft.remove(s.id);if(guideIndex+1<SettingsCatalog.all.size)guideIndex++ else {work({persistGuide(true)}){message(t("guideDone"));home()};return};work({persistGuide()}){guide()}}
+        button(t("next")){if(draft.containsKey(s.id))confirmSave(mapOf(s.id to draft.getValue(s.id)),"guide"){advance(false)} else advance(false)}
+        button(t("skip")){advance(true)};if(guideIndex>0)button(t("previous")){guideIndex--;guide()}
+        button(t("pause")){work({persistGuide()}){home()}};button(t("finish")){work({persistGuide(true)}){home()}}
+    }
+    @Deprecated("Deprecated in Java") override fun onBackPressed(){if(busy)return;if(draft.isEmpty())finish() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->finish()}.setNegativeButton(t("cancel"),null).show()}
+    override fun onDestroy(){closed=true;pendingBytes=null;worker.execute{if(::store.isInitialized)store.close()};worker.shutdown();super.onDestroy()}
+}

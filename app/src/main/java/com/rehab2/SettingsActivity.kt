@@ -516,6 +516,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        findViewById<Button>(R.id.btnSettingsCatalog).apply {
+            text = com.rehab2.settings.L10n.text("ui.center", com.rehab2.settings.L10n.ui(this@SettingsActivity))
+            setOnClickListener { showAdminPinDialog { SettingsCenterActivity.openAfterPin(this@SettingsActivity, com.rehab2.aac.AacPatientImages.store(this@SettingsActivity).currentPatientId()) } }
+        }
         findViewById<Button>(R.id.btnLiveTestSettings).setOnClickListener {
             showAdminPinDialog { startActivity(Intent(this, LiveTestActivity::class.java)) }
         }
@@ -944,6 +948,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun showSettingsHub() {
         activeSettingsSection = null
         val hubIds = mutableSetOf(
+            R.id.btnSettingsCatalog,
             R.id.txtSettingsTitle,
             R.id.btnExitSettingsToMain,
             R.id.btnSettingsModeTherapist,

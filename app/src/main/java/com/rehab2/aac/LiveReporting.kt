@@ -1,6 +1,8 @@
 package com.rehab2.aac
 
 import android.content.Context
+import com.rehab2.settings.L10n
+import com.rehab2.settings.MailReports
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
@@ -47,52 +49,52 @@ object LiveReporting {
             main.postDelayed(this, 30000)
         } })
     }
-    private fun header(c: Context, patient: String): String {
-        val zone = java.util.TimeZone.getDefault()
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).apply { timeZone = zone }.format(java.util.Date())
-        return "NovaRehab ${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}\nČas: $date; ${zone.id}\nPacient UUID: $patient\nDejansko stanje: ${LiveCapture.indicator()}\n${LiveCapture.status}\nRazumevanje ni potrjeno. Prepis ni Lanina želja; govorec je neznan brez ročne potrditve.\n"
-    }
+    private fun header(c:Context,patient:String,language:String)=MailReports.header(language,"${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}",patient,System.currentTimeMillis(),LiveCapture.stateForReport())
     fun enqueue(c: Context, kind: String = "test", id: String = UUID.randomUUID().toString()) {
-        val patient = owner(c); val text = header(c, patient)
+        val patient = owner(c); L10n.init(c); val texts = L10n.supported().associateWith{header(c,patient,it)}
         worker.execute { runCatching {
             if (owner(c) != patient) return@runCatching
-            put(c, patient, id, kind, text)
+            put(c, patient, id, kind, texts)
             flushAndSend(c)
         }.onFailure { status = "Napaka priprave poročila." } }
     }
-    fun callReview(c: Context, patient: String, id: String, text: String, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
+    fun callReview(c: Context, patient: String, id: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
         worker.execute {
             val stored=runCatching {
                 check(owner(c)==patient)
-                put(c, patient, id, "call", "PREPIS KLICA — samodejen, lahko vsebuje napake. Vir mikrofona ni dokaz identitete ali namena. Osnutke mora preveriti skrbnik.\n" + text, attachments)
+                put(c, patient, id, "call", texts, attachments)
             }.getOrElse { status="Napaka priprave poročila klica.";false }
             onStored(stored)
             if(stored)runCatching { flushAndSend(c) }.onFailure { status="Poročilo čaka v zasebni vrsti." }
         }
     }
     /** Stable call ID plus a durable receipt prevents re-queuing after outbox cleanup/restart. */
-    fun missedCall(c:Context,patient:String,id:String,text:String) {
+    fun missedCall(c:Context,patient:String,id:String,texts:Map<String,String>) {
         worker.execute { runCatching {
             if(owner(c)!=patient)return@runCatching
             val receipts=c.getSharedPreferences("call_mail_$patient",Context.MODE_PRIVATE)
             val stored=JSONArray(receipts.getString("queued_ids","[]"))
             val sent=(0 until stored.length()).map{stored.getString(it)}
             if(id in sent)return@runCatching
-            if(put(c,patient,"missed-$id","call",text)){
+            if(put(c,patient,"missed-$id","call",texts)){
                 check(receipts.edit().putString("queued_ids",JSONArray((sent+id).takeLast(200)).toString()).commit())
                 flushAndSend(c)
             }
         }.onFailure { status="Poročilo zgrešenega klica še ni pripravljeno." } }
     }
-    private fun put(c: Context, patient: String, id: String, kind: String, text: String, attachments: JSONArray = JSONArray()): Boolean {
+    private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray()): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }
         val folder = dir(c, patient)
         val file = File(folder, "mail-$id.json"); if (file.exists()) return true
         if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
+        L10n.init(c)
+        val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
+            JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
+                .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
         save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
-            .put("to", JSONArray(to)).put("text", if(text.length>24000)text.take(23800)+"\n[POROČILO SKRAJŠANO zaradi omejitve velikosti.]" else text).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
+            .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = "Čaka na pošiljanje."
         return true
     }
@@ -130,7 +132,7 @@ object LiveReporting {
                 val rows = json.getJSONArray("events")
                 val complete = (0 until rows.length()).joinToString("\n") { i -> val row = rows.getJSONObject(i); "${row.optString("session")} ${row.optLong("ms")} ms [${row.optString("kind")}] ${row.optString("detail")}" }
                 val body = complete.take(22000) + if(complete.length>22000 || json.optInt("omitted")>0) "\n[OMEJITEV POROČILA: del dogodkov izpuščen; to ni popoln prepis seje.]" else ""
-                if (put(c, patient, json.getString("id"), "events", header(c, patient) + body)) events.delete()
+                if (put(c, patient, json.getString("id"), "events", L10n.supported().associateWith{header(c,patient,it)+L10n.text("mail.eventsOriginal",it)+"\n"+body})) events.delete()
             }
         }
         var networkAttempts=0
@@ -138,7 +140,7 @@ object LiveReporting {
             if (owner(c) != patient) return
             val row = read(file); val age = System.currentTimeMillis() - row.getLong("createdAt")
             if (age > 7 * 86400000L) { file.delete(); return@forEach }
-            if (row.optString("state") in setOf("accepted", "expired", "cancelled")) return@forEach
+            if (row.optString("state") in setOf("accepted", "expired", "cancelled", "manual_review")) return@forEach
             if ((row.getString("kind") == "startup" && !preferences.getBoolean("startup", false)) ||
                 (row.getString("kind") == "events" && !preferences.getBoolean("events", false))) {
                 row.put("state", "cancelled"); save(file, row); return@forEach
@@ -147,6 +149,9 @@ object LiveReporting {
             if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = "Rok ponavljanja je potekel; dostava ni potrjena."; return@forEach }
             if (row.optLong("nextAt") > System.currentTimeMillis()) return@forEach
             if(networkAttempts>=1)return@forEach
+            val deliveries=row.optJSONArray("deliveries")
+            val delivery=if(deliveries==null)null else com.rehab2.settings.RecipientDelivery.next(row,System.currentTimeMillis())
+            if(deliveries!=null&&delivery==null){com.rehab2.settings.RecipientDelivery.refresh(row);save(file,row);return@forEach}
             networkAttempts++ // Bound one worker pass, including during a slow network outage.
             try {
                 val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
@@ -156,13 +161,19 @@ object LiveReporting {
                     "events" -> preferences.getBoolean("events",false)
                     else -> true
                 }) { "Dovoljenje je preklicano ali pacient spremenjen." }
-                val result = LiveBackend.request(c, "/v1/delivery/report", row, track = false)
+                val request=if(delivery==null)row else JSONObject(row.toString()).apply{
+                    check(capability.optInt("localizedMail")>=1){"Localized mail service unavailable"}
+                    remove("deliveries");put("id",delivery.getString("id"));put("to",delivery.getJSONArray("to"));put("language",delivery.getString("language"));put("text",delivery.getString("text"))
+                }
+                val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false)
                 check(result.optString("state") == "accepted")
-                row.put("state", "accepted").put("receipt", result.optString("providerId"))
+                if(delivery!=null)com.rehab2.settings.RecipientDelivery.accepted(row,delivery,result.optString("providerId"))
+                else row.put("state", "accepted").put("receipt", result.optString("providerId"))
                 status = "Sprejeto pri ponudniku; dostava v predal ni potrjena."
             } catch (e: Exception) {
-                val attempt = row.optInt("attempts") + 1
-                row.put("state", "error").put("attempts", attempt).put("nextAt", System.currentTimeMillis() + minOf(3600000L, 30000L * (1L shl minOf(attempt, 6))))
+                if(delivery!=null)com.rehab2.settings.RecipientDelivery.failed(row,delivery,System.currentTimeMillis(),e is LiveBackend.HttpFailure && e.code==409)
+                else {val attempt = row.optInt("attempts") + 1
+                    row.put("state", "error").put("attempts", attempt).put("nextAt", System.currentTimeMillis() + minOf(3600000L, 30000L * (1L shl minOf(attempt, 6))))}
                 status = if (e is LiveBackend.HttpFailure && e.code in setOf(403, 404, 503) || e.message?.contains("nastavljena") == true)
                     "Storitev ni nastavljena ali dostop ni dovoljen; poročilo čaka." else "Napaka pošiljanja; poročilo čaka na ponovitev."
             }
