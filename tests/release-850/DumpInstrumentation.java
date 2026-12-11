@@ -747,6 +747,7 @@ public class DumpInstrumentation extends Instrumentation {
         testPatientEventTransactions(loader,db);
         testRehabilitationTransactions(loader,db);
         testTherapyCourses(loader,db);
+        testPatientOverview(loader,db);
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
         invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
@@ -907,6 +908,37 @@ public class DumpInstrumentation extends Instrumentation {
         invalid.getJSONArray("observation").getJSONObject(0).put("revision",0);
         boolean invalidRejected=false;try{invoke(db,"restore",invalid);}catch(java.lang.reflect.InvocationTargetException expected){invalidRejected=true;}
         check(invalidRejected&&((java.util.List<?>)invoke(db,"list",invalidOwner,"period")).isEmpty(),"Invalid import left partial earlier-kind rows");
+    }
+    private void testPatientOverview(final ClassLoader loader,final Object db)throws Exception {
+        String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk");
+        org.json.JSONObject event=new org.json.JSONObject().put("module","patient_health_event").put("type","operation").put("date","2020-02-21")
+            .put("description","OVERVIEW_ORIGINAL ČŠŽ Її Ґґ {value}").put("notes","PRIVATE_OVERVIEW_NOTE").put("archived",false);
+        invoke(db,"put",owner,"observation","event_one",0L,event);
+        org.json.JSONObject rehab=new org.json.JSONObject().put("module","rehabilitation").put("startDate","2020-02-20").put("endDate","")
+            .put("pauses",new org.json.JSONArray().put(new org.json.JSONObject().put("start","2020-02-22").put("end","2020-02-24")))
+            .put("provider","").put("notes","").put("archived",false);
+        invoke(db,"put",owner,"period","rehab_one",0L,rehab);
+        invoke(db,"put",owner,"observation","settings_one",0L,new org.json.JSONObject().put("module","settings_audit").put("at",1582459200000L).put("request","SECRET_DO_NOT_EXPORT"));
+        invoke(db,"put",other,"observation","foreign",0L,new org.json.JSONObject(event.toString()).put("description","OTHER_PATIENT_SECRET"));
+        org.json.JSONObject snapshot=(org.json.JSONObject)invoke(db,"snapshot",owner);String before=snapshot.toString();
+        Object projection=loader.loadClass("com.rehab2.patient.PatientOverview").getField("INSTANCE").get(null);
+        Object reports=loader.loadClass("com.rehab2.settings.PatientOverviewReports").getField("INSTANCE").get(null);
+        Object source=invoke(projection,"source",owner,snapshot,"1990-02-25");
+        Object view=invoke(projection,"view",source,"2020-02-25","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        Object previous=invoke(projection,"view",source,"2020-02-21","","",false,java.util.TimeZone.getTimeZone("UTC"));
+        check(((Number)invoke(view,"getAge")).intValue()==30&&((Number)invoke(previous,"getAge")).intValue()==29,"Overview uses today's age for historical reference");
+        check(((Number)invoke(view,"getRehabilitationDays")).longValue()==3L,"Overview rehabilitation pause calculation");
+        boolean rejected=false;try{invoke(projection,"source",other,snapshot,"");}catch(java.lang.reflect.InvocationTargetException expected){rejected=true;}
+        check(rejected,"Overview accepts another patient snapshot");
+        for(String language:new String[]{"sl","uk","bilingual","private"}) {
+            String code=language.equals("private")?"uk":language.equals("bilingual")?"sl":language;boolean originals=!language.equals("private");
+            byte[] pdf=(byte[])invoke(reports,"pdf",source,view,previous,code,language.equals("bilingual")?"uk":null,originals,originals);
+            try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-overview-"+language+".pdf"))){stream.write(pdf);}
+            String csv=new String((byte[])invoke(reports,"csv",source,view,code,originals),java.nio.charset.StandardCharsets.UTF_8);
+            check(!csv.contains("SECRET_DO_NOT_EXPORT")&&!csv.contains("OTHER_PATIENT_SECRET")&&!csv.contains("1990-02-25"),"Overview export leaked another scope or secret");
+            check(csv.contains("PRIVATE_OVERVIEW_NOTE")==originals,"Overview original opt-in broken");
+        }
+        check(before.equals(((org.json.JSONObject)invoke(db,"snapshot",owner)).toString()),"Viewing/exporting caused source/audit writes");
     }
     private void testTherapyCourses(final ClassLoader loader,final Object db)throws Exception {
         final Object store=loader.loadClass("com.rehab2.patient.TherapyCourseStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);

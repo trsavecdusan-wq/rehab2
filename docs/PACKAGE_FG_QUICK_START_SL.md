@@ -23,3 +23,9 @@ V zaščitenih terapevtskih zapisih izberite DODAJ TERAPEVTSKO OBRAVNAVO. Izberi
 Na zaslonu obravnave začnite in zaključite posamezni obisk. Naenkrat teče en merjeni obisk pacienta. Zaprtje aplikacije ni zaključek obiska; ob naslednjem vstopu ga zaključite. Po ponovnem zagonu naprave neznano trajanje ostane označeno za pregled. Koledarski dnevi obravnave niso seštevek terapevtskih ur.
 
 Referenčni datum omeji zgodovinske izračune in zaključene obiske v poročilu. Izvirne cilje, opombe in imena vključite v PDF/CSV le z izrecno izbiro. Lokalni skrbnik s PIN-om upravlja te zapise; vpis terapevtovega imena ne ustvari overjenega računa ali oddaljenega dostopa.
+
+## Pregled pacienta in skupna časovnica
+
+V zaščitenih terapevtskih zapisih odprite PREGLED PACIENTA. Izberite referenčni datum, po potrebi začetek časovnice, vrsto dogodka in prikaz arhiva. Prazni referenčni datum sledi današnjemu dnevu. Povzetek zajema podatke do referenčnega datuma; filter vrste in začetka omeji spodnjo časovnico. Dotik barvne kartice odpre razlago, IZVIRNIK pa pripadajoče osebno besedilo. OSVEŽI IZVORNE PODATKE ponovno prebere shranjene zapise.
+
+IZVOZI PREGLED IN ČASOVNICO omogoča SL/UK in dvojezični PDF. Za primerjavo v PDF izberite še zgodnejši primerjalni datum. Starost in izvirniki so privzeto izključeni. CSV vsebuje izbrane dogodke s stabilnimi identifikatorji; ni namenjen neposrednemu uvozu popravkov. Izvoz sam ne pošlje e-pošte. Pregled uporablja trenutno popravljene datume, ne poustvari zgodovine tega, kaj je bilo znano takrat. Skupni čas uporabe ni ocenjen iz prižganosti naprave.

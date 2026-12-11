@@ -43,6 +43,14 @@ class LocalizationTest(unittest.TestCase):
         source=(ROOT/'app/src/main/java/com/rehab2/aac/PatientProfileSettings.kt').read_text(encoding='utf-8')
         self.assertNotIn('.put("age",',source)
         self.assertIn('PatientDates.age(birthDate,reference)',source)
+    def test_overview_catalog(self):
+        for pack in self.packs.values():
+            for category in ['health','rehabilitation','therapy','activity','settings','correction']:
+                self.assertIn('overview.category.'+category,pack)
+            for name in ['TherapyActivity.kt','patient/PatientOverview.kt','settings/PatientOverviewReports.kt']:
+                source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
+                for key in re.findall(r'"((?:overview|patient|therapy|rehab)\.[a-zA-Z0-9_.]+)"',source):
+                    if not key.endswith('.'):self.assertTrue(key in pack or key+'.other' in pack,(name,key))
     def test_placeholder_parity(self):
         placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
         for lang,d in self.packs.items():

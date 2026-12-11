@@ -89,6 +89,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         work({Triple(name(owner),db.number(owner),state(owner)?.value?.optBoolean("archived")==true)}) {data->
             title("${data.first} • ${t("screen.therapy.e196f26d5de3")} ${data.second}")
             status.text=tr(info)
+            button(t("overview.title")){overview()}
             ageBirth=com.rehab2.patient.ProfileDocument.read(this,owner).optString("birthDate")
             ageView=TextView(this).apply {
                 textSize=20f;setPadding(8,20,8,20)
@@ -272,6 +273,96 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
             .setNeutralButton(t("clinical.csv")){_,_->val code=languages.primary;val source=originals.isChecked
                 work({com.rehab2.settings.TherapyCourseReports.csv(db.number(owner),record,visits,code,reference,source,zone)}){pendingExport=it;export.launch("REHAB-therapy-course.csv")}}
             .setNegativeButton(t("ui.back"),null).show()
+    }
+    private fun overview() {
+        page(t("overview.title"));val owner=selected;val language=com.rehab2.settings.L10n.professional(this)
+        button(t("screen.therapy.50a459bc1dd0")){renderPatient()}
+        button("? "+t("overview.title")){AlertDialog.Builder(this).setTitle(t("overview.title")).setMessage(t("overview.help")+"\n\n"+t("overview.usageUnknown")).setPositiveButton(t("ui.back"),null).show()}
+        work({com.rehab2.patient.PatientOverview.source(owner,db.snapshot(owner),com.rehab2.patient.ProfileDocument.read(this,owner).optString("birthDate"))}){source->
+            fun field(key:String)=com.rehab2.settings.CalendarDateField(this,EditText(this).apply{hint=t(key);contentDescription=t(key);root.addView(this)}){language}.apply{pastOnly=true}
+            val reference=field("patient.referenceDate");val from=field("overview.from")
+            val categories=listOf("")+com.rehab2.patient.PatientOverview.categories
+            val category=Spinner(this).apply{contentDescription=t("overview.csv.category");adapter=ArrayAdapter(this@TherapyActivity,android.R.layout.simple_spinner_dropdown_item,
+                categories.map{t(if(it.isEmpty())"overview.allCategories" else "overview.category.$it")});root.addView(this)}
+            val archive=CheckBox(this).apply{text=t("patient.showArchived");root.addView(this)}
+            val summary=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;root.addView(this)}
+            val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+            var current:com.rehab2.patient.PatientOverview.View?=null;var count=40;var request=0L
+            fun color(cat:String)=when(cat){"health"->0xfffce9e7.toInt();"rehabilitation"->0xffe6f4ea.toInt();"therapy"->0xffe3eefb.toInt();"activity"->0xfffff2d9.toInt();else->0xffeeebf7.toInt()}
+            fun card(parent:LinearLayout,textValue:String,cat:String,help:String?=null) {
+                parent.addView(TextView(this).apply{text=textValue;textSize=18f;setTextColor(android.graphics.Color.BLACK);setPadding(18,18,18,18);setBackgroundColor(color(cat))
+                    layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10}
+                    if(help!=null){contentDescription=textValue+". "+t("overview.helpButton");isClickable=true;isFocusable=true;setOnClickListener{AlertDialog.Builder(this@TherapyActivity).setMessage(t(help)).setPositiveButton(t("ui.back"),null).show()}}})
+            }
+            fun renderEntries() {
+                list.removeAllViews();val view=current?:return
+                if(view.entries.isEmpty())card(list,t("overview.empty"),"")
+                for(entry in view.entries.take(count)) {
+                    var text="● "+com.rehab2.settings.PatientOverviewReports.date(entry,language)+"\n"+t("overview.category."+entry.category)+"\n"+com.rehab2.settings.PatientOverviewReports.title(entry,language)
+                    if(entry.archived)text+="\n"+t("patient.eventCsv.archived")
+                    if(entry.category=="health")text+="\n"+com.rehab2.settings.L10n.measure(com.rehab2.patient.PatientDates.daysBetween(entry.date,view.reference)?:0,"days",language)
+                    if(entry.sourceKind=="session")text+="\n"+(entry.actualMs?.let{com.rehab2.settings.L10n.measure(it/1000,"s",language)}?:t("clinical.unconfirmed"))
+                    card(list,text,entry.category,"overview.help")
+                    if(entry.originals.isNotEmpty())list.addView(Button(this).apply{text=t("ui.original");minHeight=64;setOnClickListener {
+                        AlertDialog.Builder(this@TherapyActivity).setTitle(t("ui.original")).setMessage(entry.originals.joinToString("\n\n"){t(it.first)+": "+it.second}).setPositiveButton(t("ui.back"),null).show()
+                    }})
+                }
+                if(view.entries.size>count)list.addView(Button(this).apply{text=t("overview.more");minHeight=64;setOnClickListener{count+=40;renderEntries()}})
+            }
+            fun display() {
+                val ticket=++request;val at=reference.value.ifEmpty{com.rehab2.patient.PatientDates.today()};val first=from.value;val cat=categories[category.selectedItemPosition];val archived=archive.isChecked
+                if(com.rehab2.patient.PatientDates.parse(at)==null||(first.isNotEmpty()&&com.rehab2.patient.PatientDates.daysBetween(first,at)==null)){current=null;summary.removeAllViews();list.removeAllViews();status.text=t("overview.invalidRange");return}
+                // Large timelines are projected away from the UI; obsolete filter completions cannot repaint a newer screen.
+                current=null;status.text=t("screen.therapy.3cd3d804d60a")
+                val parent=root;worker.execute{val result=runCatching{com.rehab2.patient.PatientOverview.view(source,at,first,cat,archived,java.util.TimeZone.getDefault())}
+                    runOnUiThread{if(!closed&&root===parent&&ticket==request)result.fold({view->
+                        current=view;count=40;summary.removeAllViews();status.text=t("patient.referenceDate")+": "+com.rehab2.settings.L10n.calendarDate(at,language)
+                        com.rehab2.settings.PatientOverviewReports.summary(view,language,true).forEach{(key,value)->card(summary,t(key)+": "+value,if(key=="overview.rehabilitationUnion")"rehabilitation" else "activity",if(key=="patient.ageAtReference")"patient.ageHelp" else "overview.help")}
+                        for(course in view.courses){val v=course.record.value
+                            card(summary,t("therapy.type."+v.getString("type"))+" • "+com.rehab2.settings.L10n.calendarDate(v.getString("startDate"),language)+"\n"+
+                                com.rehab2.settings.TherapyCourseReports.summary(course.metrics,language).joinToString("\n"){t(it.first)+": "+it.second},"therapy","therapy.help")
+                            if(v.optString("goals").isNotEmpty())card(summary,t("therapy.goals")+" • "+t("ui.original")+": "+v.getString("goals"),"therapy")
+                        }
+                        if(view.invalidSources>0)card(summary,t("overview.invalidSources")+": "+com.rehab2.settings.L10n.number(view.invalidSources,language),"")
+                        renderEntries()
+                    }){current=null;status.text=t("screen.therapy.1e8a6261d3a7")}}
+                }
+            }
+            button(t("overview.export")){current?.let{overviewReport(source,it)}}
+            button(t("overview.refresh")){overview()}
+            title(t("overview.timeline"));root.addView(list)
+            reference.changed={display()};from.changed={display()};archive.setOnCheckedChangeListener{_,_->display()}
+            category.onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p:android.widget.AdapterView<*>?,v:android.view.View?,position:Int,id:Long){display()}
+                override fun onNothingSelected(p:android.widget.AdapterView<*>?){}
+            }
+            refreshCalendarView={display()};display()
+        }
+    }
+    private fun overviewReport(source:com.rehab2.patient.PatientOverview.Source,view:com.rehab2.patient.PatientOverview.View) {
+        val language=com.rehab2.settings.L10n.professional(this)
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
+        val languages=com.rehab2.settings.ReportLanguagePicker(this,language);body.addView(languages)
+        val originals=CheckBox(this).apply{text=t("patient.includeEventOriginals");body.addView(this)}
+        val age=CheckBox(this).apply{text=t("overview.includeAge");body.addView(this)}
+        val compare=com.rehab2.settings.CalendarDateField(this,EditText(this).apply{hint=t("overview.compareDate");contentDescription=t("overview.compareDate");body.addView(this)}){language}.apply{pastOnly=true}
+        val error=TextView(this).apply{body.addView(this)}
+        val dialog=AlertDialog.Builder(this).setTitle(t("overview.export")).setView(ScrollView(this).apply{addView(body)})
+            .setPositiveButton(t("clinical.pdf"),null).setNeutralButton(t("clinical.csv"),null).setNegativeButton(t("ui.back"),null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if(busy)return@setOnClickListener
+                val at=compare.value;if(at.isNotEmpty()&&com.rehab2.patient.PatientDates.daysBetween(at,view.reference)==null){error.text=t("overview.invalidRange");return@setOnClickListener}
+                val code=languages.primary;val secondary=languages.secondary;val include=originals.isChecked;val includeAge=age.isChecked;dialog.dismiss()
+                work({val earlier=at.takeIf{it.isNotEmpty()}?.let{com.rehab2.patient.PatientOverview.view(source,it,"","",view.includeArchived,java.util.TimeZone.getTimeZone(view.zone))}
+                    com.rehab2.settings.PatientOverviewReports.pdf(source,view,earlier,code,secondary,include,includeAge)}){ReportPreviewActivity.open(this,it,language)}
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                if(busy)return@setOnClickListener
+                val code=languages.primary;val include=originals.isChecked;dialog.dismiss()
+                work({com.rehab2.settings.PatientOverviewReports.csv(source,view,code,include)}){pendingExport=it;export.launch("REHAB-timeline.csv")}
+            }
+        };dialog.show()
     }
     private fun therapyPeriods(owner:String)=db.list(owner,"period").filter{it.value.optString("module")!=com.rehab2.patient.RehabilitationStore.MODULE}
     private fun rehabilitation() {

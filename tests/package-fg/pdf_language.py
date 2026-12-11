@@ -97,3 +97,24 @@ for language in ['sl','uk','bilingual','private']:
     assert '2020' in text and '2027' in text and 'UTC' in text and '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED therapy {language}: {len(reader.pages)} A4 pages, historical visits, future plan, original opt-in and Unicode')
+
+for language in ['sl','uk','bilingual','private']:
+    reader=PdfReader(directory/f'fg-overview-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    expected=['sl','uk'] if language=='bilingual' else ['uk' if language=='private' else language]
+    for code in expected:
+        for key in ['overview.title','overview.timeline','overview.comparison','overview.rehabilitationUnion','patient.referenceDate','overview.usageUnknown']:
+            assert packs[code][key] in text,(language,key)
+        if language!='private':
+            assert packs[code]['patient.ageAtReference'] in text
+            assert ('29 let' if code=='sl' else '29 років') in text and ('30 let' if code=='sl' else '30 років') in text
+    if len(expected)==1:
+        other='uk' if expected[0]=='sl' else 'sl'
+        assert packs[other]['overview.title'] not in text
+    assert ('OVERVIEW_ORIGINAL ČŠŽ Її Ґґ {value}' in text)==(language!='private')
+    assert ('PRIVATE_OVERVIEW_NOTE' in text)==(language!='private')
+    assert all(secret not in text for secret in ['SECRET_DO_NOT_EXPORT','OTHER_PATIENT_SECRET','1990'])
+    if language=='private':assert packs['uk']['patient.ageAtReference'] not in text
+    assert '2020' in text and 'UTC' in text and '\ufffd' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    print(f'VERIFIED overview {language}: {len(reader.pages)} A4 pages, historical comparison, source originals, patient and secret isolation')
