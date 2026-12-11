@@ -24,7 +24,7 @@ object GameReports {
     }
     fun summary(row:Row,language:String,zone:TimeZone):List<Pair<String,String>> = buildList {
         add("gameReport.started" to L10n.date(row.started,language,zone));add("gameReport.updated" to L10n.date(row.updated,language,zone))
-        add("gameReport.language" to (if(row.language in L10n.supported())L10n.text("ui.languageName",row.language)else row.language))
+        add("gameReport.language" to (if(row.language in L10n.supported())L10n.languageName(row.language,language)else row.language))
         add("gameReport.level" to L10n.number(row.level,language));add("clinical.duration" to L10n.measure(row.duration/1000,"s",language))
         add("gameReport.state" to L10n.text("gameReport.outcome.${row.outcome}",language))
         row.correct?.let{add((when(row.kind){"memory"->"gameReport.pairs";"puzzle"->"gameReport.puzzlePlaced";else->"gameReport.targetHits"}) to L10n.number(it,language));add("gameReport.attempts" to L10n.number(row.attempts,language))}

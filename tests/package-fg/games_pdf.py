@@ -14,6 +14,12 @@ for language in ['sl','uk','bilingual']:
   assert packs[code]['gameReport.outcome.PAUSED'] in text,(language,'outcome')
   if language!='bilingual':assert packs[code]['usage.total']+': 2' in text,(language,'double counted usage')
  if language!='bilingual':assert packs['sl' if language=='uk' else 'uk']['gameReport.title'] not in text
+ if language=='sl':assert packs['uk']['ui.languageName'] not in text,'Language label is not localized'
+ page_texts=[unicodedata.normalize('NFKC',' '.join(page.extract_text().split())) for page in reader.pages]
+ for kind in ['memory','bubbles','butterfly','puzzle']:
+  heading=packs[codes[0]]['games.'+kind+'.title']
+  metric=packs[codes[0]]['gameReport.started']
+  assert any(heading in body and metric in body[body.index(heading):] and packs[codes[0]]['gameReport.pauses'] in body[body.index(heading):] for body in page_texts),(language,kind,'detail split or orphaned')
  assert '\ufffd' not in text and 'PRIVATE_GAME_SOURCE' not in text
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
  embedded=False
@@ -36,3 +42,12 @@ for language in ['sl','uk','bilingual']:
   if kind!='puzzle':assert row['placed_photo_tiles']=='' and row['other_tile_placements']==''
  assert 'PRIVATE_GAME_SOURCE' not in str(data)
  print(f'VERIFIED {language}: {len(reader.pages)} A4 game pages, independent document language, 12s activity vs 2s measured use, private-field exclusion and stable CSV')
+
+reader=PdfReader(directory/'fg-pagination.pdf')
+pages=[' '.join(page.extract_text().split()) for page in reader.pages];text=' '.join(pages)
+for prefix,count in [('FILLER',45),('FIELD',12),('LONG',80)]:
+ for index in range(count):assert text.count(f'{prefix}{index:02d}')==1,(prefix,index,'lost or duplicated')
+assert any('GROUP_START' in p and all(f'FIELD{i:02d}' in p for i in range(12)) for p in pages),'Bounded group split'
+assert any('OVERSIZE_START' in p and 'LONG00' in p for p in pages),'Orphan heading'
+assert 'FINAL_ЇҐČŠŽ' in text and 2<len(pages)<10,'Oversize group lost or pagination unbounded'
+print(f'VERIFIED {len(pages)} pagination pages: bounded group, oversized group, heading, Unicode, no dropped or repeated lines')

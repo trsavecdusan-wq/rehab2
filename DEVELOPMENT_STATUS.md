@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Prelom skupnih poročil — kandidat 1.2.920 / 11108
+
+- **IMPLEMENTED; pregled odkril pomanjkljivost**: vizualni pregled vseh devetih strani poročil 916 je pokazal osamljen naslov ter razdeljen kratek igralni rezultat. Skupni `ReportDocument` zdaj drži kratko poimenovano skupino skupaj in naslove poveže z začetkom naslednjega odstavka. Predolge skupine se še vedno prelomijo po vrsticah; omejitve strani in velikosti ostanejo. Igralni in risalni povzetki uporabljajo to skupno pravilo, ne novega izvoznika. Ime jezika igre je prikazano v jeziku dokumenta.
+- **VERIFIED lokalna kompilacija**: Kotlin/Java uspe v 56 s. Dodana regresija preverja ime ukrajinščine v slovenskem dokumentu. Nov dejanski Androidov PDF preizkus vsebuje kratko skupino, večstransko skupino in cirilico; preveril bo tudi izgubljene/podvojene vrstice. Celotni JVM uspe, vključno z 39 kontrolami poročil; Java instrumentacija in Python sintaksa prav tako uspeta. Dokler novi PDF niso izdelani in vizualno pregledani, postavitve ne označujemo kot potrjene.
+- **VERIFIED 916**: [gradnja 48819696495](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48819696495) in [igre/izvozi 48819695767](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48819695767) uspejo. Preverjeni dejanski SL/UK zasloni, izbira drugega polja, rešena plošča po ponovnem zagonu, pomoč, mirujoč metulj in izrecni Naprej. Oba igralna zaslona sta vizualno pregledana. Izvozi ohranijo Unicode, ločeno merjenje in stabilne CSV vrednosti; prelom dokumenta se izboljšuje zgoraj.
+- **VERIFIED gradnja 918**: [48824128323](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48824128323). [Androidove sestavljanke 48824168184](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48824168184) še preverjamo.
+- **IN_PROGRESS**: celotni F/G, celoten katalog (trenutno 29 polj), druge motivacijske aktivnosti, vloge/večnapravnost in fizični H. Obe fizični napravi sta dostopni; novi testni APK še ni nameščen. Produkcijske objave, uvedbe backend ali sprememb main/podpisa/OTA/rollback ni. Kvota ni dostopna.
+
 ## Sestavljanka z dovoljenimi osebnimi fotografijami — kandidat 1.2.918 / 11106
 
 - **IMPLEMENTED; PARTIAL F-003**: prostovoljna sestavljanka z 2, 4, 6, 9, 12 ali 16 deli. Fotografijo izbere pacient med obstoječimi skrbniško potrjenimi učnimi kopijami; potrebna je ločena privzeto izključena nastavitev za igre. Izbor dela in nato mesta, vidna celotna fotografija, pomoč, premor in nadaljevanje po izgubi procesa; brez govora ali časovnega pritiska. Primerljiv predlog stopnje zahteva tri končane igre iste fotografije/odtisa, jezika in stopnje brez pomoči ter izrecno izbiro.

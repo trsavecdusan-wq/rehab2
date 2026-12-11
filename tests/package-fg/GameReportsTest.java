@@ -34,7 +34,11 @@ public final class GameReportsTest {
    check(data.size()==4&&data.get(3).get(fields.indexOf("duration_ms")).equals("1234"),"Stable machine duration");
    check(data.get(3).get(fields.indexOf("outcome_id")).equals("PAUSED")&&data.get(3).get(fields.indexOf("language")).equals("uk"),"Stable outcome/language");
    check(!csv.contains("PRIVATE_NOTE")&&!csv.contains("DO_NOT_EXPORT")&&!csv.contains("cards")&&!csv.contains("seed"),"Private payload leaked");
-   check(!GameReports.INSTANCE.summary(rows.get(0),language,TimeZone.getTimeZone("UTC")).isEmpty(),"Localized detail empty");
+   var summary=GameReports.INSTANCE.summary(rows.get(0),language,TimeZone.getTimeZone("UTC"));
+   check(!summary.isEmpty(),"Localized detail empty");
+   String languageLabel=summary.stream().filter(x->x.getFirst().equals("gameReport.language")).findFirst().orElseThrow().getSecond();
+   check(languageLabel.equals(L10n.INSTANCE.languageName("uk",language)),"Game language label ignores document language");
+   if(language.equals("sl"))check(languageLabel.codePoints().noneMatch(c->c>=0x0400&&c<=0x04ff),"Cyrillic language label leaked into Slovenian report");
   }
   JSONObject invalid=new JSONObject(rec.toString()).put("patient",UUID.randomUUID().toString());var bad=PatientOverview.INSTANCE.source(owner,snapshot(invalid),"");
   check(view(bad,"2020-02-25","").getInvalidSources()==1&&GameReports.INSTANCE.rows(bad,view(bad,"2020-02-25","")).isEmpty(),"Wrong patient game included");

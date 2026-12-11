@@ -305,7 +305,23 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(repo,"removePhoto",a,id);rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Removed photo still offered");
         check(java.util.Arrays.equals(before,digest(source)),"Personal gallery original modified");
     }
+    private void testReportPagination(ClassLoader loader)throws Exception {
+        Object document=loader.loadClass("com.rehab2.settings.ReportDocument").getField("INSTANCE").get(null);
+        java.lang.reflect.Constructor<?> paragraph=loader.loadClass("com.rehab2.settings.ReportDocument$Paragraph").getConstructor(String.class,float.class,boolean.class,String.class);
+        java.util.List<Object> rows=new java.util.ArrayList<>();StringBuilder filler=new StringBuilder();
+        for(int i=0;i<45;i++)filler.append(String.format(java.util.Locale.ROOT,"FILLER%02d\n",i));
+        rows.add(paragraph.newInstance(filler.toString(),11f,false,""));
+        rows.add(paragraph.newInstance("GROUP_START",13f,true,"bounded"));
+        for(int i=0;i<12;i++)rows.add(paragraph.newInstance(String.format(java.util.Locale.ROOT,"FIELD%02d",i),11f,false,"bounded"));
+        StringBuilder longText=new StringBuilder();for(int i=0;i<80;i++)longText.append(String.format(java.util.Locale.ROOT,"LONG%02d\n",i));
+        rows.add(paragraph.newInstance("OVERSIZE_START",13f,true,"oversize"));
+        rows.add(paragraph.newInstance(longText.toString(),11f,false,"oversize"));
+        rows.add(paragraph.newInstance("FINAL_ЇҐČŠŽ",11f,false,""));
+        byte[] pdf=(byte[])invoke(document,"pdf",rows,"sl",null);
+        try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-pagination.pdf"))){stream.write(pdf);}
+    }
     private void testGameReports(ClassLoader loader,Object db)throws Exception {
+        testReportPagination(loader);
         String owner=syntheticProfile(loader,"uk"),id=java.util.UUID.randomUUID().toString();
         Object game=loader.loadClass("com.rehab2.rehabilitation.MemoryGame").getConstructor(int.class,long.class).newInstance(2,7L);invoke(game,"choose",0);
         org.json.JSONObject value=new org.json.JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise","memory").put("language","uk")

@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Kandidat 920 — skupna postavitev poročil in ime jezika
+
+Vizualni pregled 916 je pokazal, da naslov ostane na prejšnji strani in da se kratek rezultat razdeli. `ReportDocument` dobi poimenovane skupine odstavkov; skupina, ki se prilega eni strani A4, ostane skupaj. Predolga skupina se normalno razdeli, naslovi pa zadržijo vsaj začetek naslednjega odstavka. `PatientOverviewReports` to uporablja za igre in risanje. `GameReports` uporabi obstoječi centralni `L10n.languageName`, da je ime jezika prevedeno za dokument. Noben izvirnik, metrika ali CSV identifikator ni spremenjen.
+
+Spremenjeni `GameReportsTest`, instrumentacija ter `games_pdf.py` preverjajo lokalno ime jezika, skupino na isti strani, predolgo skupino in natančno en pojav vsake sintetične vrstice. `games_ui.py` prenese testni PDF iz izoliranega testnega UID. Kompilacija uspe; novi Androidovi izvozi in vizualni pregled še čakajo. Celotni F/G ostaja IN_PROGRESS.
+
 ## Kandidat 918 — prostovoljna fotografska sestavljanka
 
 `PhotoPuzzle`, `PuzzlePhoto`, `GamesActivity` in `GameRecord` dodajo prostorsko postavljanje delov ob stalnem vzorcu. Isti `LearningRepository`, `ActivitySession`, šifrirani rezultati in `UsageStore`; brez drugega registra pacientov ali fotografij. Nastavitev `puzzlePhotosEnabled` je privzeto izključena, preverjena ob začetku/nadaljevanju in izključena iz predlog. Uporablja samo že potrjene učne kopije. Shranjena igra ne oživi odstranjene ali zamenjane fotografije. Izvirne datoteke ostanejo nedotaknjene.

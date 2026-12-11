@@ -57,9 +57,10 @@ object PatientOverviewReports {
             rows.add(ReportDocument.Paragraph(label("gameReport.title"),16f,true));rows.add(ReportDocument.Paragraph(label("gameReport.meaning")))
             if(games.size>100)rows.add(ReportDocument.Paragraph(label("gameReport.limit")))
             for(game in games.take(100)){
-                rows.add(ReportDocument.Paragraph(label("games.${game.kind}.title"),13f,true))
+                val group="game_"+game.id
+                rows.add(ReportDocument.Paragraph(label("games.${game.kind}.title"),13f,true,group))
                 val other=secondary?.let{GameReports.summary(game,it,TimeZone.getTimeZone(view.zone)).toMap()}
-                GameReports.summary(game,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:"")))}
+                GameReports.summary(game,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:""),group=group))}
             }
         }
         val drawings=DrawingReports.rows(source,view)
@@ -68,7 +69,7 @@ object PatientOverviewReports {
             if(drawings.size>100)rows.add(ReportDocument.Paragraph(label("gameReport.limit")))
             for(drawing in drawings.take(100)){
                 val other=secondary?.let{DrawingReports.summary(drawing,it,TimeZone.getTimeZone(view.zone)).toMap()}
-                DrawingReports.summary(drawing,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:"")))}
+                DrawingReports.summary(drawing,language,TimeZone.getTimeZone(view.zone)).forEach{(key,text)->rows.add(ReportDocument.Paragraph(label(key)+": "+text+(other?.get(key)?.let{" / $it"}?:""),group="drawing_"+drawing.id))}
             }
         }
         return ReportDocument.pdf(rows,language,secondary)

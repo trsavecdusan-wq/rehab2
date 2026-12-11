@@ -13,15 +13,32 @@ object ReportDocument {
         L10n.requireLanguage(language)
         secondary?.let{L10n.requireLanguage(it);require(it!=language){"DUPLICATE_DOCUMENT_LANGUAGE"}}
     }
-    data class Paragraph(val text:String,val size:Float=11f,val bold:Boolean=false)
+    data class Paragraph(val text:String,val size:Float=11f,val bold:Boolean=false,val group:String="")
     private data class Part(val layout:StaticLayout,val top:Int,val bottom:Int,val y:Float)
     @Suppress("DEPRECATION") fun pdf(paragraphs:List<Paragraph>,language:String,secondary:String?=null):ByteArray {
         validateLanguages(language,secondary)
         require(paragraphs.size<=2000&&paragraphs.sumOf{it.text.length}<=250000)
-        val pages=mutableListOf<MutableList<Part>>(mutableListOf());var y=40f
-        for(p in paragraphs){require(p.size in 8f..30f)
+        val layouts=paragraphs.map{p->require(p.size in 8f..30f)
             val paint=TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{textSize=p.size;color=Color.DKGRAY;typeface=if(p.bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT}
-            val layout=StaticLayout(p.text,paint,523,Layout.Alignment.ALIGN_NORMAL,1.25f,0f,false)
+            StaticLayout(p.text,paint,523,Layout.Alignment.ALIGN_NORMAL,1.25f,0f,false)
+        }
+        val pages=mutableListOf<MutableList<Part>>(mutableListOf());var y=40f
+        for((index,p) in paragraphs.withIndex()){
+            val layout=layouts[index]
+            // A bounded activity/detail group stays together. Oversized groups still
+            // split normally, so arbitrary source notes can never loop or disappear.
+            var keepHeight=0f
+            if(p.group.isNotEmpty()&&(index==0||paragraphs[index-1].group!=p.group)){
+                var end=index
+                while(end<paragraphs.size&&paragraphs[end].group==p.group){keepHeight+=layouts[end].height+9f;end++}
+                keepHeight-=9f
+            }
+            if(p.bold&&index+1<layouts.size){
+                val next=layouts[index+1]
+                val headingHeight=layout.height+9f+next.getLineBottom(minOf(1,next.lineCount-1))
+                if(keepHeight==0f||keepHeight>740f)keepHeight=headingHeight
+            }
+            if(keepHeight in 1f..740f&&y+keepHeight>780f&&pages.last().isNotEmpty()){pages.add(mutableListOf());y=40f}
             var line=0
             while(line<layout.lineCount){if(y+layout.getLineBottom(line)-layout.getLineTop(line)>780f){pages.add(mutableListOf());y=40f};require(pages.size<=200)
                 val start=line;val top=layout.getLineTop(start)

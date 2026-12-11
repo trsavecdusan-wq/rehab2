@@ -4,6 +4,7 @@ def games_ui(active):
  probe=adb('shell','am','instrument','-w','-e','gamesTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'games-repository.txt').write_text(probe)
  assert 'gamesTest=PASS:' in probe,probe
+ adb('pull','/sdcard/Android/data/com.novarehab.ui850/files/fg-pagination.pdf',str(out/'fg-pagination.pdf'))
  for language in ['sl','uk','bilingual']:
   for extension in ['pdf','csv']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-games-{language}.{extension}',str(out/f'fg-games-{language}.{extension}'))
  checks.append('Signed game repository: encrypted common storage, atomic mixed-module settings and rollback, offline reopen, profile/module isolation, duplicate/stale/terminal write rejection')
