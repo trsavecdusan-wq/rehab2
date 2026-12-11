@@ -4,19 +4,25 @@ import {createHash} from 'node:crypto';
 import {createCalls} from './call-test-fixture.mjs';
 import {pcmWav,createCallReviewer,createDraftIllustrator} from './call-transcript.mjs';
 const draft={question:'Želim odejo.',labelSl:'ODEJA',labelUk:'КОВДРА',speechSl:'Prosim odejo.',speechUk:'Прошу ковдру.',motif:'Zložena modra odeja.',reason:'Izrecno omenjena odeja.',placementSl:'Predlog pod ŽELIM; umestitev preveri skrbnik.',meaningSl:'Z izbiro bi lahko prosila za odejo.'};
+const providerDraft={question:draft.question,content:{
+ sl:{label:draft.labelSl,speech:draft.speechSl,motif:draft.motif,reason:draft.reason,placement:draft.placementSl,meaning:draft.meaningSl},
+ uk:{label:draft.labelUk,speech:draft.speechUk,motif:'Складена синя ковдра.',reason:'Ковдру прямо згадано.',placement:'Пропозиція до меню «БАЖАЮ»; опікун перевіряє розміщення.',meaning:'Цим вибором можна попросити ковдру.'}
+}};
 test('review supplies placement, meaning and illustration, excluding duplicate concepts',async()=>{
  let illustrations=0;
  const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async motif=>{assert.equal(motif,draft.motif);illustrations++;return '/9j/2Q==';},fetcher:async(url,request)=>{
-  const body=JSON.parse(request.body);assert(body.text.format.schema.properties.proposals.items.required.includes('placementSl'));
-  return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[draft,draft]})}]}]})};
+  const body=JSON.parse(request.body);assert.deepEqual(body.text.format.schema.properties.proposals.items.properties.content.required,['sl','uk']);
+  assert.deepEqual(JSON.parse(body.input).languages.map(x=>x.code),['sl','uk']);
+  return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[providerDraft,providerDraft]})}]}]})};
  }});
  const args={rows:[{seq:1,text:draft.question}],catalog:[],signal:new AbortController().signal};
  const result=await reviewer(args);assert.equal(result.length,1);assert.equal(illustrations,1);
  assert.equal(result[0].meaningSl,draft.meaningSl);assert.equal(result[0].imageJpeg,'/9j/2Q==');
+ assert.deepEqual(result[0].content,providerDraft.content);assert.equal(result[0].question,draft.question);
  assert.deepEqual(await reviewer({...args,catalog:['odeja']}),[]);assert.equal(illustrations,1);
 });
 test('failed illustration retains a clearly marked text draft and source text',async()=>{
- const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async()=>{throw Error('offline');},fetcher:async()=>({ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[draft]})}]}]})})});
+ const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async()=>{throw Error('offline');},fetcher:async()=>({ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[providerDraft]})}]}]})})});
  const rows=[{seq:1,text:draft.question}];const result=await reviewer({rows,catalog:[],signal:new AbortController().signal});
  assert.equal(result[0].imageUnavailable,true);assert.equal(result[0].imageJpeg,undefined);assert.equal(rows[0].text,draft.question);
 });
@@ -34,20 +40,30 @@ test('image diagnostics expose status and code but never provider messages or ke
  }finally{console.warn=warn;}
 });
 function audio(){const b=Buffer.alloc(364);b.write('RIFF');b.writeUInt32LE(356,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(320,40);return b.toString('base64');}
-test('review preserves multilingual originals and attaches only matched Slovenian translations',async()=>{
+test('review preserves multilingual originals and attaches only matched language-keyed translations',async()=>{
  const rows=[{seq:1,text:'Не хочу чаю.',source:'peer_microphone'},{seq:2,text:'Boli me.',source:'communicator_text'},{seq:3,text:'No coffee?',source:'peer_microphone'}];
  const original=rows.map(r=>r.text);
  const reviewer=createCallReviewer({apiKey:'synthetic',fetcher:async(url,request)=>{
   const body=JSON.parse(request.body);assert.equal(body.store,false);
   assert.deepEqual(JSON.parse(body.input).transcripts.map(r=>r.seq),[1,2,3]);
   return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({proposals:[],translations:[
-   {seq:1,language:'uk',translationSl:'Nočem čaja.'},{seq:2,language:'sl',translationSl:'Boli me.'},
-   {seq:3,language:'en',translationSl:'Brez kave?'},{seq:3,language:'en',translationSl:'ambiguous duplicate'},
-   {seq:999,language:'en',translationSl:'must not appear'}]})}]}]})};
+   {seq:1,language:'uk',translations:{sl:'Nočem čaja.',uk:'PROVIDER MUST NOT REWRITE ORIGINAL'}},{seq:2,language:'sl',translations:{sl:'CHANGED',uk:'Мені боляче.'}},
+   {seq:3,language:'en',translations:{sl:'Brez kave?',uk:'Без кави?'}},{seq:3,language:'en',translations:{sl:'ambiguous duplicate'}},
+   {seq:999,language:'en',translations:{sl:'must not appear'}}]})}]}]})};
  }});
  assert.deepEqual(await reviewer({rows,catalog:[],signal:new AbortController().signal}),[]);
  assert.deepEqual(rows.map(r=>r.text),original);assert.equal(rows[0].translationSl,'Nočem čaja.');
  assert.equal(rows[1].language,'sl');assert.equal(rows[2].translationSl,undefined);assert.equal(rows.length,3);
+ assert.equal(rows[0].translations.uk,original[0]);assert.equal(rows[1].translationSl,original[1]);
+ assert.equal(rows[1].translations.uk,'Мені боляче.');assert.equal(rows[2].translations,undefined);
+});
+test('draft localization rejects incomplete language sets and translated quotes without losing originals',async()=>{
+ const incomplete=structuredClone(providerDraft);delete incomplete.content.uk.meaning;
+ const changedQuote={...providerDraft,question:'Прошу ковдру.'};let illustrations=0;
+ const reviewer=createCallReviewer({apiKey:'synthetic',illustrate:async()=>{illustrations++;return '/9j/2Q==';},fetcher:async()=>({ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({translations:[{seq:1,language:'sl',translations:{uk:' ',sl:'Changed'}}],proposals:[incomplete,changedQuote,providerDraft]})}]}]})})});
+ const rows=[{seq:1,text:draft.question}];const result=await reviewer({rows,catalog:[],signal:new AbortController().signal});
+ assert.equal(result.length,1);assert.equal(illustrations,1);assert.equal(rows[0].text,draft.question);
+ assert.equal(rows[0].translations.sl,draft.question);assert.equal(rows[0].translations.uk,undefined);
 });
 async function fixture(options={}){
  let record={contacts:{}},time=100000;

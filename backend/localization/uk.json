@@ -3198,5 +3198,9 @@
   "screen.pack.8777a7f58be4": "відсутнє ім'я профілю",
   "screen.pack.f0a197e8644a": "відсутній ідентифікатор профілю",
   "screen.pack.8332da702d17": "JSON профілю не має полів",
-  "screen.pack.170dedd95796": "JSON профілю некоректний"
+  "screen.pack.170dedd95796": "JSON профілю некоректний",
+  "mail.speech": "Мовлення",
+  "mail.translationIn": "Автоматичний переклад — {language}",
+  "mail.communicatorSource": "Вибір у комунікаторі",
+  "mail.syntheticSource": "Синтетичний тест"
 }

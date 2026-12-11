@@ -29,6 +29,10 @@ def hierarchy():
   pid=shell('pidof '+pkg).strip()
   if pid.isdigit():shell('kill -3 '+pid);time.sleep(2)
   (out/'hierarchy-failure-stacks.txt').write_text(adb('logcat','-d','-t','2500'))
+  # Recent Android versions write SIGQUIT stacks to tombstoned, not logcat.
+  # The root-enabled disposable CI emulator contains only synthetic data.
+  trace_dir=out/'hierarchy-anr';trace_dir.mkdir(exist_ok=True)
+  adb('pull','/data/anr',str(trace_dir),check=False)
  raise AssertionError('Inspector produced no hierarchy after three reads: '+result)
 def save(name):
  print('UI checkpoint:',name,flush=True)

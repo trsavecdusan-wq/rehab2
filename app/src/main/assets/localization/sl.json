@@ -3198,5 +3198,9 @@
   "screen.pack.8777a7f58be4": "manjka ime profila",
   "screen.pack.f0a197e8644a": "manjka ID profila",
   "screen.pack.8332da702d17": "profil JSON nima polj",
-  "screen.pack.170dedd95796": "profil JSON ni veljaven"
+  "screen.pack.170dedd95796": "profil JSON ni veljaven",
+  "mail.speech": "Govor",
+  "mail.translationIn": "Samodejni prevod — {language}",
+  "mail.communicatorSource": "Izbira v komunikatorju",
+  "mail.syntheticSource": "Sintetični preizkus"
 }

@@ -54,7 +54,7 @@ public class DumpInstrumentation extends Instrumentation {
                 xml.startTag(null,"hierarchy");node(xml,root,0);xml.endTag(null,"hierarchy");xml.endDocument();
             }
             root.recycle();result.putString("path",target.getAbsolutePath());finish(-1,result);
-        }catch(Exception e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
+        }catch(Throwable e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
     }
     private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private byte[] digest(File file)throws Exception{
@@ -295,8 +295,9 @@ public class DumpInstrumentation extends Instrumentation {
         Object weather=loader.loadClass("com.rehab2.aac.WeatherClient").getField("INSTANCE").get(null);
         java.lang.reflect.Method parse=weather.getClass().getDeclaredMethod("parseOpenMeteo",String.class,String.class);parse.setAccessible(true);
         for(String body:new String[]{"{\"current\":{\"temperature_2m\":-2,\"weather_code\":71}}","{\"current_weather\":{\"temperature\":-2,\"weathercode\":71}}"}) {
-            check(parse.invoke(weather,body,"sl").equals("Zunaj je približno -2 stopinj, sneg."),"Slovenian weather changed");
-            check(parse.invoke(weather,body,"uk").equals("Надворі приблизно -2 градусів, сніг."),"Ukrainian weather mixed languages");
+            String sl=(String)parse.invoke(weather,body,"sl"),uk=(String)parse.invoke(weather,body,"uk");
+            check(sl.equals("Zunaj je približno "+java.text.NumberFormat.getInstance(new java.util.Locale("sl")).format(-2)+" stopinj, sneg."),"Slovenian weather changed: "+sl);
+            check(uk.equals("Надворі приблизно "+java.text.NumberFormat.getInstance(new java.util.Locale("uk")).format(-2)+" градусів, сніг."),"Ukrainian weather mixed languages: "+uk);
             check(parse.invoke(weather,body,"zz")==null,"Unsupported weather language silently translated");
         }
         check(parse.invoke(weather,"{\"current\":{}}","uk")==null,"Missing temperature invented");
@@ -304,13 +305,13 @@ public class DumpInstrumentation extends Instrumentation {
     /** Read-only helper checks on an unattached instance using this inspector's own UID.
      * Does not start a screen, bypass a PIN, or read the installed patient's files. */
     private void testPackDiagnosticRendering(ClassLoader loader,Object l10n)throws Exception {
-        final Object[] holder=new Object[1];final Exception[] failure=new Exception[1];
+        final Object[] holder=new Object[1];final Throwable[] failure=new Throwable[1];
         runOnMainSync(new Runnable(){public void run(){try {
             holder[0]=loader.loadClass("com.rehab2.AacPackSettingsActivity").getConstructor().newInstance();
             java.lang.reflect.Method attach=android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext",android.content.Context.class);
             attach.setAccessible(true);attach.invoke(holder[0],getContext());
-        }catch(Exception e){failure[0]=e;}}});
-        if(failure[0]!=null)throw failure[0];Object activity=holder[0];
+        }catch(Throwable e){failure[0]=e;}}});
+        if(failure[0]!=null)throw new RuntimeException(failure[0]);Object activity=holder[0];
         java.lang.reflect.Method inspect=activity.getClass().getDeclaredMethod("readLocalProfileSummary",File.class);inspect.setAccessible(true);
         java.lang.reflect.Method report=activity.getClass().getDeclaredMethod("renderImportReport",String.class);report.setAccessible(true);
         File synthetic=new File(getContext().getCacheDir(),"synthetic-localized-profile.json");
@@ -342,6 +343,40 @@ public class DumpInstrumentation extends Instrumentation {
             }
         } finally {synthetic.delete();invoke(l10n,"setUi",getContext(),oldUi);}
     }
+    private void testMailReportLanguages(ClassLoader loader,Object l10n)throws Exception {
+        Object reports=loader.loadClass("com.rehab2.settings.MailReports").getField("INSTANCE").get(null);
+        String original="No coffee? Її čšž {language}";
+        org.json.JSONObject contentSl=new org.json.JSONObject().put("label","KAVA").put("speech","Prosim kavo.")
+            .put("motif","Skodelica kave.").put("reason","Kava je izrecno omenjena.").put("placement","Predlog pod PIJAČA.").put("meaning","Lahko bi prosila za kavo.");
+        org.json.JSONObject contentUk=new org.json.JSONObject().put("label","КАВА").put("speech","Прошу каву.")
+            .put("motif","Чашка кави.").put("reason","Каву прямо згадано.").put("placement","Пропозиція до меню НАПОЇ.").put("meaning","Можна попросити каву.");
+        org.json.JSONObject draft=new org.json.JSONObject().put("question",original)
+            .put("labelSl","KAVA").put("speechSl","Prosim kavo.").put("meaningSl","Lahko bi prosila za kavo.")
+            .put("content",new org.json.JSONObject().put("sl",contentSl).put("uk",contentUk));
+        org.json.JSONObject row=new org.json.JSONObject().put("source","peer_microphone").put("language","en").put("text",original)
+            .put("translations",new org.json.JSONObject().put("sl","Brez kave?").put("uk","Без кави?"));
+        String before=row.toString()+draft.toString();
+        String previous=(String)invoke(l10n,"ui",getContext());
+        try {
+            invoke(l10n,"setUi",getContext(),"sl");
+            String uk=(String)invoke(reports,"callBody","uk",java.util.Arrays.asList(row),new org.json.JSONArray().put(draft),false,false);
+            invoke(l10n,"setUi",getContext(),"uk");
+            String sl=(String)invoke(reports,"callBody","sl",java.util.Arrays.asList(row),new org.json.JSONArray().put(draft),false,false);
+            check(uk.contains("Каву прямо згадано.")&&uk.contains("Без кави?")&&!uk.contains("Kava je izrecno omenjena.")&&!uk.contains("Brez kave?"),"UK recipient received SL draft or translation");
+            check(sl.contains("Kava je izrecno omenjena.")&&sl.contains("Brez kave?")&&!sl.contains("Каву прямо згадано.")&&!sl.contains("Без кави?"),"SL recipient received UK draft or translation");
+            check(sl.contains(original)&&uk.contains(original),"Original call quote rewritten");
+            check(!uk.contains("Невідомий мовець"),"Known microphone source became unknown");
+            check(before.equals(row.toString()+draft.toString()),"Rendering changed stored report evidence");
+            org.json.JSONObject legacy=new org.json.JSONObject(draft.toString());legacy.remove("content");
+            org.json.JSONObject oldRow=new org.json.JSONObject(row.toString());oldRow.remove("translations");oldRow.put("translationSl","Brez kave?");
+            String legacyUk=(String)invoke(reports,"callBody","uk",java.util.Arrays.asList(oldRow),new org.json.JSONArray().put(legacy),false,false);
+            check(legacyUk.contains("Lahko bi prosila za kavo.")&&legacyUk.contains(original),"Legacy source evidence lost");
+            check(legacyUk.contains("Переклад недоступний")&&!legacyUk.contains("Brez kave?"),"Legacy Slovenian translation mislabeled as Ukrainian");
+            org.json.JSONObject sameLanguage=new org.json.JSONObject(row.toString()).put("language","uk").put("text","Не хочу кави.");
+            String same=(String)invoke(reports,"callBody","uk",java.util.Arrays.asList(sameLanguage),new org.json.JSONArray(),false,false);
+            check(same.contains("Не хочу кави.")&&!same.contains("Без кави?"),"Same-language original replaced or duplicated by translation");
+        } finally {invoke(l10n,"setUi",getContext(),previous);}
+    }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -357,6 +392,7 @@ public class DumpInstrumentation extends Instrumentation {
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);
         testPackDiagnosticRendering(loader,l10n);
+        testMailReportLanguages(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");

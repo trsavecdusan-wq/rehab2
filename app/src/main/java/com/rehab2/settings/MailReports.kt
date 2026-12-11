@@ -17,18 +17,27 @@ object MailReports {
             t("selections")+"\n"+L10n.text("ui.original",language)+":\n"+selections.joinToString("\n").ifBlank{t("noSelections")}+"\n\n"
     }
     private fun ifName(test:Boolean,a:String,b:String)=if(test)a else b
+    private val draftFields=listOf("label","speech","motif","reason","placement","meaning")
+    private fun draftContent(p:JSONObject,language:String):JSONObject?=p.optJSONObject("content")?.optJSONObject(language)
+        ?.takeIf { content -> draftFields.all { content.optString(it).isNotBlank() } }
+    private fun legacyDraft(p:JSONObject)=JSONObject().put("label",p.optString("labelSl"))
+        .put("speech",p.optString("speechSl")).put("motif",p.optString("motif"))
+        .put("reason",p.optString("reason")).put("placement",p.optString("placementSl")).put("meaning",p.optString("meaningSl"))
     fun callBody(language:String,rows:List<JSONObject>,proposals:JSONArray,unavailable:Boolean,synthetic:Boolean):String {
         fun t(k:String)=L10n.text("mail.$k",language)
         val drafts=(0 until proposals.length()).joinToString("\n\n"){i->val p=proposals.getJSONObject(i)
-            t("draft")+" "+(i+1)+": "+p.optString("labelSl")+" / "+p.optString("labelUk")+"\n"+
-                t("draftOriginal")+"\n"+t("meaning")+": "+p.optString("meaningSl")+"\n"+t("placement")+": "+p.optString("placementSl")+"\n"+
-                t("speechSl")+": "+p.optString("speechSl")+"\n"+t("speechUk")+": "+p.optString("speechUk")+"\n"+t("motif")+": "+p.optString("motif")+"\n"+t("reason")+": "+p.optString("reason")+"\n"+
+            val localized=draftContent(p,language)
+            val content=localized?:legacyDraft(p)
+            t("draft")+" "+L10n.number(i+1,language)+": "+content.optString("label")+"\n"+
+                (if(localized==null)t("draftOriginal")+"\n"+(if(language!="sl")t("translationMissing")+"\n" else "") else "")+
+                listOf("meaning","placement","speech","motif","reason").joinToString("\n"){t(it)+": "+content.optString(it)}+"\n"+
                 t("quote")+": "+p.optString("question")+"\n"+(if(p.optString("imageJpeg").isNotBlank())t("attachment")+" draft-${i+1}.jpg" else t("noImage"))
         }
         return (if(synthetic)t("synthetic")+"\n\n" else "")+t("reviewNotice")+"\n\n"+t("drafts")+"\n"+drafts+"\n\n"+t("partial")+"\n"+(if(unavailable)t("unavailable")+"\n" else "")+
-            rows.joinToString("\n\n"){r->val source=r.optString("source");t("source")+": "+when(source){"patient"->t("patientSource");"peer"->t("peerSource");else->t("unknownSource")}+"\n"+
+            rows.joinToString("\n\n"){r->val source=r.optString("source");t("source")+": "+when(source){"patient","patient_microphone"->t("patientSource");"peer","peer_microphone"->t("peerSource");"communicator_text"->t("communicatorSource");"synthetic_test"->t("syntheticSource");else->t("unknownSource")}+"\n"+
                 L10n.text("ui.original",language)+" ["+r.optString("language")+"]: "+r.optString("text")+
-                (if(r.optString("language")=="sl")"" else "\n"+t("translationSl")+": "+r.optString("translationSl").ifBlank{t("translationMissing")})}+"\n"
+                (if(r.optString("language")==language)"" else "\n"+L10n.text("mail.translationIn",language,"language" to L10n.languageName(language,language))+": "+
+                    (r.optJSONObject("translations")?.optString(language).orEmpty().ifBlank { if(language=="sl")r.optString("translationSl") else "" }).ifBlank{t("translationMissing")})}+"\n"
     }
     fun missed(language:String,caller:String,callee:String,at:Long):String {
         fun t(k:String)=L10n.text("mail.$k",language)
