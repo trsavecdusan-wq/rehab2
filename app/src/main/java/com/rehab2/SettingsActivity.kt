@@ -1984,13 +1984,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val location = AacVendingScenario.activeLocation(this)
         editVendingCodes.setText(
             buildString {
-                appendLine(location.labelSl)
+                appendLine(AacVendingScenario.locationLabel(location,com.rehab2.settings.L10n.ui(this@SettingsActivity)))
                 location.machines.forEachIndexed { index, machine ->
                     if (index > 0) appendLine()
-                    appendLine(machine.labelSl)
+                    appendLine(AacVendingScenario.machineLabel(machine,com.rehab2.settings.L10n.ui(this@SettingsActivity)))
                     AacVendingScenario.productsForMachine(machine.id).forEach { product ->
                         val code = machine.codes[product.itemId].orEmpty().ifBlank { t("screen.settings.runtime.ac3321f6e93d") }
-                        appendLine("${product.label}: $code")
+                        appendLine("${AacVendingScenario.productLabel(product,com.rehab2.settings.L10n.ui(this@SettingsActivity))}: $code")
                     }
                 }
             }
@@ -2928,7 +2928,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val labels = editableItems.map { (machine, product) ->
             val code = machine.codes[product.itemId].orEmpty().ifBlank { t("screen.settings.runtime.ac3321f6e93d") }
-            "${machine.labelSl} – ${product.label}: $code"
+            "${AacVendingScenario.machineLabel(machine,com.rehab2.settings.L10n.ui(this@SettingsActivity))} – ${AacVendingScenario.productLabel(product,com.rehab2.settings.L10n.ui(this@SettingsActivity))}: $code"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(t("screen.settings.runtime.7290442e91aa"))
@@ -2952,7 +2952,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(40, 24, 40, 24)
         }
         AlertDialog.Builder(this)
-            .setTitle("${machine.labelSl} – ${product.label}")
+            .setTitle("${AacVendingScenario.machineLabel(machine,com.rehab2.settings.L10n.ui(this@SettingsActivity))} – ${AacVendingScenario.productLabel(product,com.rehab2.settings.L10n.ui(this@SettingsActivity))}")
             .setView(input)
             .setPositiveButton(t("screen.settings.runtime.f5c38d4466d3")) { _, _ ->
                 val saved = AacVendingScenario.saveCode(

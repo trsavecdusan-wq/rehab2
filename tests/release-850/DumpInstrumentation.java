@@ -472,6 +472,7 @@ public class DumpInstrumentation extends Instrumentation {
         testPackDiagnosticRendering(loader,l10n);
         testMailReportLanguages(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
+        testGuidedLanguages(loader,l10n,starter);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");
         Object vending=loader.loadClass("com.rehab2.aac.AacVendingScenario").getField("INSTANCE").get(null);
@@ -482,6 +483,15 @@ public class DumpInstrumentation extends Instrumentation {
             String slVending=(String)invoke(vending,"speechFor",getContext(),water,"sl");
             check(ukVending.startsWith("Будь ласка,")&&ukVending.contains("воду")&&!ukVending.contains("Prosim"),"Patient speech follows caregiver UI language");
             check(slVending.startsWith("Prosim,")&&slVending.contains("vodo")&&!slVending.contains("Будь ласка"),"Vending speech mixed languages");
+            Object config=invoke(vending,"loadConfig",getContext());
+            Object location=((java.util.List<?>)invoke(config,"getLocations")).get(0);
+            Object machine=((java.util.List<?>)invoke(location,"getMachines")).get(0);
+            check(!invoke(vending,"locationLabel",location,"uk").equals(invoke(location,"getLabelSl")),"Factory location stayed Slovenian");
+            check(!invoke(vending,"machineLabel",machine,"uk").equals(invoke(machine,"getLabelSl")),"Factory machine stayed Slovenian");
+            Object customMachine=machine.getClass().getConstructor(String.class,String.class,String.class,java.util.Map.class).newInstance(invoke(machine,"getId"),"Оригінал ČŠŽ",invoke(machine,"getType"),invoke(machine,"getCodes"));
+            check(invoke(vending,"machineLabel",customMachine,"sl").equals("Оригінал ČŠŽ"),"Personal machine name translated");
+            Object customLocation=location.getClass().getConstructor(String.class,String.class,String.class,java.util.List.class).newInstance(invoke(location,"getId"),"Моє місце",invoke(location,"getActiveMachineId"),invoke(location,"getMachines"));
+            check(invoke(vending,"locationLabel",customLocation,"sl").equals("Моє місце"),"Personal location name translated");
         } finally {invoke(l10n,"setUi",getContext(),oldUi);}
         Class<?> messageType=loader.loadClass("com.rehab2.settings.L10n$Message"),pairType=loader.loadClass("kotlin.Pair");
         Object nested=messageType.getConstructor(String.class,java.util.List.class,boolean.class).newInstance("value.yes",java.util.Collections.emptyList(),false);
@@ -613,6 +623,30 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testGuidedLanguages(ClassLoader loader,Object l10n,Object starter)throws Exception {
+        Object guides=loader.loadClass("com.rehab2.aac.AacGuidedPromptEngine").getField("INSTANCE").get(null);
+        Object questions=loader.loadClass("com.rehab2.aac.AacQuestionEngine").getField("INSTANCE").get(null);
+        java.util.Map<String,Object> items=new java.util.HashMap<>();
+        for(Object item:(java.util.List<?>)invoke(starter,"items"))items.put((String)invoke(item,"getId"),item);
+        String oldUi=(String)invoke(l10n,"ui",getContext());java.util.Locale previous=java.util.Locale.getDefault();
+        try {
+            invoke(l10n,"setUi",getContext(),"sl");
+            check(invoke(guides,"questionFor",items.get("pain"),"uk").equals("Що в тебе болить?"),"Guide follows UI instead of patient language");
+            check(invoke(guides,"questionFor",items.get("hungry"),"uk").equals("Що ти хочеш їсти?"),"Food guide missing UK");
+            check(invoke(guides,"questionFor",items.get("pain"),"de").equals(""),"Missing guide language silently speaks SL");
+            invoke(l10n,"setUi",getContext(),"uk");
+            check(invoke(guides,"questionFor",items.get("pain"),"sl").equals("Kaj te boli?"),"SL guide changed");
+            Object follow=invoke(guides,"followUpFor",java.util.Arrays.asList(items.get("pain")),items.get("head"));
+            check(invoke(follow,"getChildIds").equals(java.util.Arrays.asList("pain_light","pain_medium","pain_strong","pain_very_strong")),"Localization changed existing follow-up IDs/order");
+            check(invoke(follow,"question","uk").equals("Наскільки сильно?"),"Follow-up uses original language");
+            check(invoke(follow,"question","sl").equals("Kako močno?"),"SL follow-up changed");
+            java.util.Locale.setDefault(new java.util.Locale("tr","TR"));
+            check(invoke(questions,"nextQuestion",java.util.Arrays.asList("PAIN","HEAD"),"uk").equals("Наскільки сильно болить?"),"Device locale changes token identity");
+            check(invoke(questions,"nextQuestion",java.util.Arrays.asList("want","water"),"sl").equals("Kakšno vodo?"),"Water question changed");
+            check(invoke(questions,"nextQuestion",java.util.Arrays.asList("want","water"),"uk").equals("Яку воду?"),"UK water question missing");
+            check(invoke(questions,"nextQuestion",java.util.Arrays.asList("pain"),"de")==null,"Unsupported question language falls back");
+        } finally {java.util.Locale.setDefault(previous);invoke(l10n,"setUi",getContext(),oldUi);}
     }
     private AccessibilityNodeInfo find(AccessibilityNodeInfo root,String value) {
         if(root==null)return null;

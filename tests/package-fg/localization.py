@@ -202,4 +202,13 @@ class LocalizationTest(unittest.TestCase):
             self.assertNotRegex(source,r'Toast\.makeText\([^,]+,\s*"[A-Za-zČŠŽčšž]')
         for key in ['ui.reportSecondaryLanguage','ui.bilingual']:
             for pack in self.packs.values():self.assertNotIn('SL + UK',pack[key])
+    def test_guided_content_uses_shared_packs(self):
+        base=ROOT/'app/src/main/java/com/rehab2/aac'
+        source=(base/'AacQuestionEngine.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'question\("(\w+)"\)',source):
+            for pack in self.packs.values():self.assertIn('content.guide.'+key,pack)
+        for path in ['AacGuidedPromptEngine.kt','AacQuestionEngine.kt','AacSpeechPreparation.kt']:
+            source=(base/path).read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"')
+            self.assertNotIn('questionSl = "',source)
 if __name__=='__main__':unittest.main()

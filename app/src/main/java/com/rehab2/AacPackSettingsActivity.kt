@@ -853,8 +853,8 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     append(formatConflictPreview(conflictPreview))
                 }
             )
-            .setNegativeButton("Preklici", null)
-            .setPositiveButton("Uvozi") { _, _ ->
+            .setNegativeButton(t("ui.cancel"), null)
+            .setPositiveButton(t("ui.import")) { _, _ ->
                 startConfirmedImport(uri)
             }
             .show()

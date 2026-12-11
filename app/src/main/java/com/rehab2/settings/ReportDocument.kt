@@ -32,7 +32,7 @@ object ReportDocument {
         val doc=PdfDocument();val output=java.io.ByteArrayOutputStream()
         try {pages.forEachIndexed{i,parts->val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create())
             for(part in parts){page.canvas.save();page.canvas.clipRect(36f,part.y,559f,part.y+part.bottom-part.top);page.canvas.translate(36f,part.y-part.top);part.layout.draw(page.canvas);page.canvas.restore()}
-            val footer=L10n.text("ui.reportPage",language)+(secondary?.let{" / "+L10n.text("ui.reportPage",it)}?:"")+" ${i+1} / ${pages.size}"
+            val footer=L10n.text("ui.reportPage",language)+(secondary?.let{" / "+L10n.text("ui.reportPage",it)}?:"")+" "+L10n.number(i+1,language)+" / "+L10n.number(pages.size,language)
             page.canvas.drawText(footer,36f,813f,TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{textSize=10f;color=Color.GRAY});doc.finishPage(page)}
             doc.writeTo(output);return output.toByteArray()
         }finally{doc.close()}

@@ -1,19 +1,22 @@
 package com.rehab2.aac
 
 object AacQuestionEngine {
-    fun nextQuestion(tokens: List<String>): String? {
+    fun nextQuestion(tokens: List<String>, language:String="sl"): String? {
+        val code=AacLanguageResolver.normalize(language)
+        if(code !in com.rehab2.settings.L10n.supported())return null
+        fun question(key:String)=com.rehab2.settings.L10n.text("content.guide."+key,code)
         val normalized = tokens.map(::normalizeToken).filter { it.isNotBlank() }
         if (normalized.isEmpty()) return null
 
         return when {
-            normalized.containsPain() && normalized.containsBodyPart() -> "Kako močno boli?"
-            normalized.containsPain() -> "Kje boli?"
-            normalized.containsWant() && normalized.containsWater() -> "Kakšno vodo?"
-            normalized.containsWant() && normalized.containsDrink() -> "Kaj bi pila?"
-            normalized.containsWant() && normalized.containsFood() -> "Kaj bi jedli?"
-            normalized.containsGo() -> "Kam bi šli?"
-            normalized.containsCall() -> "Koga naj pokličem?"
-            normalized.containsBadFeeling() -> "Kaj je narobe?"
+            normalized.containsPain() && normalized.containsBodyPart() -> question("painIntensity")
+            normalized.containsPain() -> question("painWhere")
+            normalized.containsWant() && normalized.containsWater() -> question("waterKind")
+            normalized.containsWant() && normalized.containsDrink() -> question("drinkWant")
+            normalized.containsWant() && normalized.containsFood() -> question("foodWant")
+            normalized.containsGo() -> question("goWhere")
+            normalized.containsCall() -> question("callWhom")
+            normalized.containsBadFeeling() -> question("whatsWrong")
             else -> null
         }
     }
@@ -22,7 +25,7 @@ object AacQuestionEngine {
 
     private fun normalizeToken(value: String): String {
         return value.trim()
-            .lowercase()
+            .lowercase(java.util.Locale.ROOT)
             .replace("č", "c")
             .replace("š", "s")
             .replace("ž", "z")

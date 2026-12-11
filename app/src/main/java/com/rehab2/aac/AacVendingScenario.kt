@@ -25,6 +25,17 @@ object AacVendingScenario {
 
     private val supportedProductIds = supportedProducts.map { product -> product.itemId }.toSet()
 
+    fun productLabel(product:Product,language:String)=com.rehab2.settings.L10n.text("content.vending.label.${product.itemId}",language)
+    /** User-assigned names stay original. Only known unchanged factory labels are localized. */
+    fun machineLabel(machine:Machine,language:String):String {
+        val original=defaultConfig().locations.flatMap{it.machines}.firstOrNull{it.id==machine.id}
+        return if(original?.labelSl==machine.labelSl)com.rehab2.settings.L10n.text("content.vending.machine.${machine.id}",language) else machine.labelSl
+    }
+    fun locationLabel(location:Location,language:String):String {
+        val original=defaultConfig().locations.firstOrNull{it.id==location.id}
+        return if(original?.labelSl==location.labelSl)com.rehab2.settings.L10n.text("content.vending.location.${location.id}",language) else location.labelSl
+    }
+
     data class Product(
         val itemId: String,
         val label: String,

@@ -2146,7 +2146,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val languageCode = getActiveSpeechLanguage()
         val guidedPrompt = if (languageCode.trim().lowercase(Locale.ROOT) == "sl") {
-            AacGuidedPromptEngine.questionFor(item)
+            AacGuidedPromptEngine.questionFor(item,languageCode)
         } else {
             ""
         }
@@ -2565,20 +2565,20 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mainAacQuestionFallback(item: AacItem, languageCode: String): String {
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") {
+        if (AacLanguageResolver.normalize(languageCode) !in com.rehab2.settings.L10n.supported()) {
             return ""
         }
         if (isMainAacWaterDetailItem(item)) {
-            return "Kakšno vodo?"
+            return patientText("content.guide.waterKind",languageCode)
         }
-        AacGuidedPromptEngine.questionFor(item).takeIf { it.isNotBlank() }?.let { return it }
+        AacGuidedPromptEngine.questionFor(item,languageCode).takeIf { it.isNotBlank() }?.let { return it }
         if (isMainAacDrinkIntent(item)) {
-            return "Kaj bi pila?"
+            return patientText("content.guide.drinkWant",languageCode)
         }
         if (!isMainAacConversationGroup(item)) {
             return ""
         }
-        return AacQuestionEngine.nextQuestion(mainAacConversationTokens(item, null)).orEmpty()
+        return AacQuestionEngine.nextQuestion(mainAacConversationTokens(item, null),languageCode).orEmpty()
     }
 
     private fun requestMainAacQuestionTranslation(item: AacItem, languageCode: String): Boolean {
@@ -2666,11 +2666,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun handleMainAacGuidedFollowUpSelection(item: AacItem, languageCode: String): Boolean {
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") {
-            return false
-        }
         val followUp = AacGuidedPromptEngine.followUpFor(currentMainAacConversationItems, item)
             ?: return false
+        val question=followUp.question(languageCode).takeIf{it.isNotBlank()}?:return false
         val followUpItems = sortMainAacGuidedItemsByUsage(
             followUp.childIds.mapNotNull { childId -> mainAacItemsById[childId] }
         )
@@ -2687,8 +2685,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         mainAacHistory.addLast(previousPage)
         currentMainAacPageDebugId = "guided:${item.id}"
         updateMainAacGridSelectionDebug(currentMainAacPageDebugId, followUpItems)
-        showMainAacQuestion(followUp.questionSl)
-        aacAudioPlayer.speakGuideText(followUp.questionSl, languageCode)
+        showMainAacQuestion(question)
+        aacAudioPlayer.speakGuideText(question, languageCode)
         lockMainAacInput()
         showMainAacItems(followUpItems)
         return true

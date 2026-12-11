@@ -3,17 +3,23 @@ package com.rehab2.aac
 import java.util.Locale
 
 data class AacGuidedPrompt(
-    val questionSl: String,
+    val questionKey: String,
     val childIds: List<String>
-)
+) {
+    fun question(language:String):String {
+        val code=AacLanguageResolver.normalize(language)
+        return if(code in com.rehab2.settings.L10n.supported())com.rehab2.settings.L10n.text(questionKey,code) else ""
+    }
+    val questionSl:String get()=question("sl")
+}
 
 object AacGuidedPromptEngine {
     fun promptFor(item: AacItem): AacGuidedPrompt? {
         return promptForId(item.id)
     }
 
-    fun questionFor(item: AacItem): String {
-        return promptFor(item)?.questionSl.orEmpty()
+    fun questionFor(item: AacItem, language:String="sl"): String {
+        return promptFor(item)?.question(language).orEmpty()
     }
 
     fun childIdsFor(item: AacItem): List<String> {
@@ -38,7 +44,7 @@ object AacGuidedPromptEngine {
     private fun promptForId(id: String): AacGuidedPrompt? {
         return when (normalize(id)) {
             "thirsty", "drink" -> AacGuidedPrompt(
-                questionSl = "Izberi, kaj želiš piti.",
+                questionKey = "content.guide.chooseDrink",
                 childIds = listOf(
                     "water",
                     "tea",
@@ -49,31 +55,31 @@ object AacGuidedPromptEngine {
                 )
             )
             "hungry", "food" -> AacGuidedPrompt(
-                questionSl = "Kaj bi jedla?",
+                questionKey = "content.guide.chooseFood",
                 childIds = listOf("soup", "bread", "food_yogurt", "food_banana", "food_apple", "food_lunch", "food_dinner", "sweet")
             )
             "pain", "pain_area" -> AacGuidedPrompt(
-                questionSl = "Kaj te boli?",
+                questionKey = "content.guide.painPart",
                 childIds = listOf("head", "left_arm", "right_arm", "left_leg", "right_leg", "back", "belly", "chest")
             )
             "wc" -> AacGuidedPrompt(
-                questionSl = "Izberi, kaj potrebuje\u0161.",
+                questionKey = "content.guide.chooseNeed",
                 childIds = listOf("wc_now", "wc_soon", "wc_help", "dressing_help", "washing_help")
             )
             "real_world" -> AacGuidedPrompt(
-                questionSl = "Kje potrebuje\u0161 pomo\u010d?",
+                questionKey = "content.guide.helpWhere",
                 childIds = listOf("vending_drinks", "vending_coffee_tea", "shop", "restaurant", "transport")
             )
             "vending_drinks" -> AacGuidedPrompt(
-                questionSl = "Kaj \u017eeli\u0161 izbrati?",
+                questionKey = "content.guide.choose",
                 childIds = listOf("drink_fanta", "drink_coca_cola", "drink_pepsi", "water", "juice")
             )
             "vending_coffee_tea" -> AacGuidedPrompt(
-                questionSl = "Kaj \u017eeli\u0161 izbrati?",
+                questionKey = "content.guide.choose",
                 childIds = listOf("coffee", "tea", "drink_milk", "vending_photo_step_1", "vending_photo_step_2")
             )
             "miss_someone" -> AacGuidedPrompt(
-                questionSl = "Koga pogre\u0161a\u0161?",
+                questionKey = "content.guide.missWhom",
                 childIds = listOf(
                     "person_dusan",
                     "person_zana",
@@ -85,7 +91,7 @@ object AacGuidedPromptEngine {
                 )
             )
             "dont_want" -> AacGuidedPrompt(
-                questionSl = "\u010cesa no\u010de\u0161?",
+                questionKey = "content.guide.dontWant",
                 childIds = listOf(
                     "water",
                     "tea",
@@ -108,15 +114,15 @@ object AacGuidedPromptEngine {
     private fun dailyLifeFollowUp(rootId: String, selectedId: String): AacGuidedPrompt? {
         return when {
             rootId in FOOD_ROOT_IDS && selectedId in FOOD_TARGET_IDS -> AacGuidedPrompt(
-                questionSl = "Koliko ali kdaj?",
+                questionKey = "content.guide.amountWhen",
                 childIds = listOf("food_little", "food_more", "food_enough", "food_later")
             )
             rootId in PAIN_ROOT_IDS && selectedId in PAIN_BODY_PART_IDS -> AacGuidedPrompt(
-                questionSl = "Kako mo\u010dno?",
+                questionKey = "content.guide.painStrength",
                 childIds = listOf("pain_light", "pain_medium", "pain_strong", "pain_very_strong")
             )
             rootId in PAIN_ROOT_IDS && selectedId in PAIN_INTENSITY_IDS -> AacGuidedPrompt(
-                questionSl = "Od kdaj?",
+                questionKey = "content.guide.sinceWhen",
                 childIds = listOf("pain_since_today", "pain_since_yesterday", "pain_since_morning", "pain_since_evening", "pain_since_long")
             )
             else -> null
@@ -125,12 +131,12 @@ object AacGuidedPromptEngine {
 
     private fun normalize(value: String): String {
         return value.trim()
-            .lowercase(Locale("sl", "SI"))
-            .replace("\u010d", "c")
-            .replace("\u0161", "s")
-            .replace("\u017e", "z")
-            .replace("\u0107", "c")
-            .replace("\u0111", "d")
+            .lowercase(Locale.ROOT)
+            .replace("č", "c")
+            .replace("š", "s")
+            .replace("ž", "z")
+            .replace("ć", "c")
+            .replace("đ", "d")
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
     }

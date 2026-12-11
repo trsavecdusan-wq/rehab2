@@ -23,12 +23,15 @@ object AacSpeechPreparation {
         val speed = AacSpeechApiConfig.read(app).normalizedSpeed()
         val phrases = items.flatMap { item ->
             val patient = when {
-                item.id == "dont_understand" -> if (language == "uk") "Я не розумію." else "Ne razumem."
+                item.id == "dont_understand" -> if(language in com.rehab2.settings.L10n.supported())com.rehab2.settings.L10n.text("content.aac.dontUnderstand",language) else ""
                 v4 && AacGridV4.mode(app, item.id) == "navigate_only" -> ""
                 v4 && AacGridV4.mode(app, item.id) == "speak_label" -> AacLocalizedTextResolver.resolveLabel(item, language)
                 else -> AacLocalizedTextResolver.resolveSpeakText(item, language)
             }
-            val guide = if (language == "sl") AacGuidedPromptEngine.questionFor(item).ifBlank { AacLocalizedTextResolver.resolveQuestion(item, language).orEmpty() } else AacLocalizedTextResolver.resolveQuestion(item, language)
+            val storedGuide = AacLocalizedTextResolver.resolveQuestion(item, language).orEmpty()
+            // Preserve legacy SL precedence; other languages retain their stored original.
+            val guide = if (language == "sl") AacGuidedPromptEngine.questionFor(item,language).ifBlank { storedGuide }
+                else storedGuide.ifBlank { AacGuidedPromptEngine.questionFor(item,language) }
             listOfNotNull(patient.takeIf { it.isNotBlank() }?.let { it to patientVoice },
                 guide?.takeIf { it.isNotBlank() }?.let { it to guideVoice })
         }.distinct().take(50)

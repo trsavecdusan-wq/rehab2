@@ -384,7 +384,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             val hiddenIds = AacEditorStorage.hiddenItemIds(this)
             val isHidden = currentItem.id in hiddenIds
             bindPreview(preview, currentItem)
-            itemId.text = "itemId: ${currentItem.id}"
+            itemId.text = t("editor.itemIdentity","id" to currentItem.id)
             label.text = t("editor.labelValue", "language" to editLanguage, "value" to storedLabel(currentItem))
             speech.text = t("editor.speechValue", "language" to editLanguage, "value" to storedSpeech(currentItem))
             imagePath.text = imageStatusText(currentItem)
