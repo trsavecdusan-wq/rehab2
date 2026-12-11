@@ -466,8 +466,18 @@ public class DumpInstrumentation extends Instrumentation {
         for(int[] day:new int[][]{{2026,2,29,23},{2026,9,25,25},{2026,11,11,24}}){
             java.util.Calendar date=java.util.Calendar.getInstance(ljubljana);date.clear();date.set(day[0],day[1],day[2],12,0);
             long start=(Long)invoke(reportDates,"dayStart",date.getTimeInMillis(),ljubljana),end=(Long)invoke(reportDates,"dayEnd",date.getTimeInMillis(),ljubljana);
+            String iso=String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",day[0],day[1]+1,day[2]);
+            check(((Long)invoke(reportDates,"calendarDay",iso,ljubljana)).longValue()==start,"Calendar report selection interpreted as UTC");
             check(end-start+1==day[3]*3600000L,"Local report day lost or included an extra DST hour");
             date.setTimeInMillis(end);check(date.get(java.util.Calendar.DAY_OF_MONTH)==day[2]&&date.get(java.util.Calendar.HOUR_OF_DAY)==23,"Report range includes following local day");
+        }
+        boolean skippedDay=false;try{invoke(reportDates,"calendarDay","2011-12-30",java.util.TimeZone.getTimeZone("Pacific/Apia"));}catch(java.lang.reflect.InvocationTargetException expected){skippedDay=true;}
+        check(skippedDay,"A wholly skipped civil date was silently shifted");
+        for(String[] item:new String[][]{{"2018-11-04","America/Sao_Paulo","23"},{"2026-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"}}) {
+            java.util.TimeZone zone=java.util.TimeZone.getTimeZone(item[1]);
+            long start=(Long)invoke(reportDates,"calendarDay",item[0],zone),end=(Long)invoke(reportDates,"dayEnd",start,zone);
+            check(end-start+1==Long.parseLong(item[2])*3600000L,"Midnight gap/fold/skipped following date changed selected report period");
+            check(((Long)invoke(reportDates,"dayStart",start+3600000L,zone)).longValue()==start,"Repeated midnight omitted earlier report records");
         }
         Object invitation=loader.loadClass("com.rehab2.calls.CallInvitationLink").getField("INSTANCE").get(null);
         String code=new String(new char[64]).replace('\0','a')+"."+new String(new char[48]).replace('\0','b');

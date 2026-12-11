@@ -34,6 +34,7 @@ def localization_ui(active):
  assert node(t,'Slovenščina') is not None and node(t,'Українська') is not None
  tap(t,uk['ui.cancel']);tap(save('fg-export-return'),uk['ui.menu'])
  t=save('fg-document-ui-unchanged');assert node(t,uk['ui.center']) is not None
+ report_range_calendar('uk',uk)
  # Reopen the native hub so its Android resources use the selected UI locale.
  shell('input keyevent KEYCODE_BACK');restart();t=save('fg-uk-main')
  n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
@@ -66,6 +67,7 @@ def localization_ui(active):
  # Native language names are intentional and are not mixed-language report labels.
  picker=next(n.get('text') for n in t.iter('node') if n.get('text','').startswith('🌐 ') and 'Українська' in n.get('text',''))
  tap(t,picker);tap(save('fg-language-return'),'Slovenščina')
+ report_range_calendar('sl',json.loads(Path('app/src/main/assets/localization/sl.json').read_text()))
  tap(seek('⚙ VSE NASTAVITVE KATALOGA'),'⚙ VSE NASTAVITVE KATALOGA')
  assert node(save('fg-catalog-items'),'Poiščite nastavitev ali opis') is not None
  shell('input keyevent KEYCODE_BACK');restart(trace_startup=True)
@@ -208,6 +210,33 @@ def rehabilitation_ui(active):
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  checks.append('Protected rehabilitation source editor: missing date rejected, explicit calendar start/open pause, no invented end, report originals off, audited source and process restart; patient UUID preserved')
  restart()
+
+def report_range_calendar(language,pack):
+ tap(seek('▤ '+pack['ui.export']),'▤ '+pack['ui.export'])
+ tap(seek(pack['ui.comparison']),pack['ui.comparison'])
+ before=shell('pidof '+pkg).strip()
+ for key in ['ui.from','ui.to']:
+  t=save('fg-range-entry-'+language+'-'+key)
+  field=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText' and n.get('content-desc')==pack[key])
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')));shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');time.sleep(1)
+  picker=save('fg-range-calendar-'+language+'-'+key)
+  assert node(picker,'android:id/datePicker') is not None
+  clear=node(picker,'android:id/button3');assert clear is not None and clear.get('text','').casefold()==pack['ui.clearDate'].casefold()
+  header=node(picker,'android:id/date_picker_header_date');assert header is not None
+  days={'sl':['pon','tor','sre','čet','pet','sob','ned'],'uk':['пн','вт','ср','чт','пт','сб','нд']}
+  assert any(re.search(r'(?<!\w)'+day+r'(?!\w)',header.get('text','').casefold()) for day in days[language])
+  assert shell('pidof '+pkg).strip()==before,'Comparison calendar crashed the application'
+  tap(picker,'android:id/button1')
+ tap(save('fg-range-chosen-'+language),pack['ui.confirm'])
+ assert node(save('fg-range-document-'+language),pack['ui.reportNotes']) is not None,'Chosen calendar range did not reach report options'
+ tap(save('fg-range-close-'+language),pack['ui.cancel'])
+ # Returning from the long export menu requires an upward scroll.
+ for _ in range(18):
+  t=save('fg-range-return-'+language)
+  if node(t,pack['ui.menu']) is not None:break
+  scroll_page(t,False)
+ tap(t,pack['ui.menu'])
+ checks.append('Settings comparison native calendar '+language+': both dates, localized header/buttons, stable process, chosen local range reaches report options')
 
 def overview_ui(active):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'

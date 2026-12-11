@@ -1,5 +1,14 @@
 # Razvojno stanje REHAB
 
+## Primerjalna poročila in koledarski robovi — kandidat 1.2.898 / 11086
+
+- **IMPLEMENTED; VERIFIED lokalno; Android čaka**: izbira obdobja v centralnih nastavitvah uporablja isti popravljeni koledar kot pacientovi obrazci, z jezikom uporabnika in Activityjevim okenskim žetonom. Izbrana datuma se razrešita v zajetem časovnem pasu poročila; ne kot polnoč UTC. Neveljaven/obrnjeni interval ostane v obrazcu z napako.
+- **FAILED_TEST → popravljeno**: dodajanje dneva normalizirani polnoči 01:00 je ob polnočnem premiku ure vključilo še uro naslednjega dne. Mejo zdaj izračunamo iz naslednjega koledarskega datuma. Dvojna polnoč vključi tudi prvi pojav, povsem izpuščeni datum se zavrne. Android ostaja združljiv brez nove odvisnosti za java.time.
+- **VERIFIED lokalno**: Kotlin kompilacija (17 s), celotni JVM sklop, vključno z 11165 kontrolami datumov in neodvisnim java.time preverjanjem mej v vseh razpoložljivih JVM časovnih pasovih za šest izbranih datumov. Uspejo tudi 46 testov slovarja, sinhronizacija 6291 ključev, Java instrumentacija in Python sintaksa. To ni dokaz fizičnega testiranja. Dodana sta dejanska UI preizkusa obeh datumskih polj SL/UK in Androidova preverba polnočnih prehodov; nova izvedba še čaka.
+- **VERIFIED emulator 894**: [48773587534](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48773587534) uspe. Preverjeni so vzporedne obravnave, monotoni čas obiska, izolacija/rollback in dejanski obrazci. Pet strani štirih novih terapevtskih PDF-jev je besedilno in vizualno pregledanih: SL, UK, obe jezika in zasebni izvoz; cirilica in razpored sta pravilna.
+- **VERIFIED gradnja 896**: [48776954237](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48776954237) uspe za podpisani APK, debug in programske teste. Celotni emulator [48776954071](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48776954071) še teče; novih preglednih PDF-jev še nismo vizualno preverili.
+- **PARTIAL / IN_PROGRESS**: fizični SM-T575 in VOG-L29 sta ob zadnjem branju še na 1.2.882 / 11070. Ni namestitve, produkcijske objave, uvedbe backend ali sprememb podpisovanja/OTA/rollback. Celotni katalog, dejanska uporaba, neodvisna klicna jezika in preostali F/G ostajajo odprti. Uporabnik je dovolil nadaljevanje; kvote ni posredoval in je ne ugibamo.
+
 ## Skupni pregled in časovnica pacienta — kandidat 1.2.896 / 11084
 
 - **IMPLEMENTED; VERIFIED lokalno; Android čaka**: zaščiteni PREGLED PACIENTA bere en posnetek obstoječe šifrirane evidence. Poveže zdravstvene dogodke, operacije, začetke/zaključke/prekinitev rehabilitacije, stare in nove terapevtske obravnave, zaključene obiske, učne rezultate ter shranjene spremembe nastavitev in izvornih datumov. Ne ustvarja drugega registra pacientov ali novih zapisov samo zaradi ogleda/izračuna.

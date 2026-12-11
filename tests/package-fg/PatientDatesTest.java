@@ -35,6 +35,27 @@ public final class PatientDatesTest {
         TimeZone lj=TimeZone.getTimeZone("Europe/Ljubljana");
         age("1990-12-11",D.today(boundary-1,lj),35);age("1990-12-11",D.today(boundary,lj),36);
         check(D.daysBetween("2026-03-28","2026-03-30")==2,"DST changed calendar days");
+        var dates=com.rehab2.settings.ReportDates.INSTANCE;
+        for(String[] item:new String[][]{{"2026-03-29","Europe/Ljubljana","23"},{"2026-10-25","Europe/Ljubljana","25"},{"2018-11-04","America/Sao_Paulo","23"},{"2026-11-01","America/Havana","25"},{"2011-12-29","Pacific/Apia","24"},{"2026-12-11","Pacific/Kiritimati","24"}}) {
+            TimeZone zone=TimeZone.getTimeZone(item[1]);long start=dates.calendarDay(item[0],zone),end=dates.dayEnd(start,zone);
+            check(D.today(start,zone).equals(item[0]),"Calendar selection changed civil date");
+            check(end-start+1==Long.parseLong(item[2])*3600000L,"Calendar-selected range has wrong DST duration: "+Arrays.toString(item));
+            check(D.today(end,zone).equals(item[0]),"Calendar-selected end includes another day");
+        }
+        rejected(()->dates.calendarDay("2011-12-30",TimeZone.getTimeZone("Pacific/Apia")));
+        rejected(()->dates.calendarDay("",lj));rejected(()->dates.calendarDay("2026-02-29",lj));
+        // Independent java.time oracle on the JVM, while app code remains API 21 compatible.
+        for(String zoneId:java.time.ZoneId.getAvailableZoneIds()) {
+            var zone=java.time.ZoneId.of(zoneId);var tz=TimeZone.getTimeZone(zone);
+            for(String date:new String[]{"2026-03-29","2026-10-25","2026-11-01","2018-11-04","2011-12-29","2011-12-31"}) {
+                var civil=java.time.LocalDate.parse(date);long expected=civil.atStartOfDay(zone).toInstant().toEpochMilli();
+                if(!D.today(expected,tz).equals(date))continue;
+                long actual=dates.calendarDay(date,tz);
+                check(actual==expected,"Day start disagrees with time-zone rules: "+zoneId+" "+date);
+                check(dates.dayStart(actual+3600000,tz)==actual,"First repeated hour omitted: "+zoneId+" "+date);
+                check(dates.dayEnd(actual,tz)==civil.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()-1,"Day end disagrees with time-zone rules: "+zoneId+" "+date);
+            }
+        }
         check(D.daysBetween("2026-10-24","2026-10-26")==2,"Autumn DST changed calendar days");
         check(D.daysBetween("2026-12-10","2026-12-09")==null,"Reversed period");
         check(D.daysBetween("2026-12-10","2026-12-12")==2,"Future planned end rejected");

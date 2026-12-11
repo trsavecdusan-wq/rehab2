@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Dopolnitev 898 — primerjalni koledar in zaključena preverjanja 894
+
+- `SettingsCenterActivity.range` uporablja `CalendarDateField`; to odpravi preostali stari DatePicker kontekst in poveže jezik uporabnika z dejanskim koledarjem. `ReportDates` loči koledarski datum in časovni pas, vključuje zgodnejšo dvojno polnoč, pravilno omeji polnočne vrzeli in zavrne izpuščeni datum.
+- Regresija je dokazala napako starega `dayEnd`: v São Paulu 2018-11-04 je zajel 24 ur namesto 23 in dodal uro naslednjega dne. Popravek ohrani API 21, brez novih odvisnosti. JVM preveri šest datumov v vseh svojih časovnih pasovih z neodvisnim java.time izračunom; celotni datumski sklop ima 11165 uspešnih kontrol. Kotlin, celotni JVM, slovarja (46), Java in Python preverbe uspejo.
+- Spremenjene datoteke: `app/build.gradle`, `SettingsCenterActivity.kt`, `settings/ReportDates.kt`, `PatientDatesTest.java`, `localization_ui.py`, `DumpInstrumentation.java` ter razvojni poročili. Nova Androidova UI preverba obeh polj in jezika SL/UK še čaka. Ne trdimo, da je bil ta popravek nameščen na tablici.
+- Emulator 894 **VERIFIED**: [48773587534](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48773587534). Štirje terapevtski PDF-ji (skupaj pet strani) imajo besedilni in vizualni pregled brez manjkajočih znakov ali prekrivanja. Gradnja 896 **VERIFIED**: [48776954237](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48776954237); celotni emulator 896 še poteka.
+- Paket ostaja **IN_PROGRESS**. Datumski izračuni ne ustvarjajo kliničnih zapisov, ne spreminjajo osebnih datotek in ne pošiljajo pošte. Kvote ni na voljo; številke porabe niso izmišljene.
+
 ## Rehabilitacijska obdobja in varna obnova — razvojna 1.2.890 / 11078
 
 - **IMPLEMENTED; VERIFIED lokalno; Android čaka**: nov zaščiten urejevalnik koledarskih rehabilitacijskih obdobij uporablja obstoječi šifrirani period in iste pacientove UUID-je. Zapis je ločen z module=rehabilitation; obstoječi seznam terapevtskih obiskov ga ne zamenja za štoparico/obravnavo. Začetek, zaključek, več prekinitev/ponovnih začetkov, izvajalec in izvirne opombe so izvorni podatki. Prazni konec pomeni odprto obdobje, ne izmišljen datum.
