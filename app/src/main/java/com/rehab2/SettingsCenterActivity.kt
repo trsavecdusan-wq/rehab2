@@ -86,7 +86,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun edit(s:SettingsCatalog.Spec,done:()->Unit){
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}
-        body.addView(TextView(this).apply{text=s.help.get(lang())+"\n\n"+t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang())+"\n"+t("restoreHelp");textSize=18f})
+        body.addView(TextView(this).apply{text=s.help.get(lang())+"\n\n"+t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang())+"\n"+t("default")+": "+SettingsReports.display(s,SettingsCatalog.defaults(this@SettingsCenterActivity,owner).get(s.key),lang())+"\n"+t("restoreHelp");textSize=18f})
         val raw=draft[s.id]?:s.text(snapshot.values.get(s.key));var read:()->String={raw}
         when(s.kind){
             SettingsCatalog.Kind.BOOLEAN->{val control=Switch(this).apply{text=s.title.get(lang());isChecked=raw=="true"};body.addView(control);read={control.isChecked.toString()}}
@@ -96,8 +96,8 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             SettingsCatalog.Kind.SET->{val values=JSONArray(raw);val selected=(0 until values.length()).map{values.getString(it)}.toMutableSet();s.choices.forEach{choice->body.addView(CheckBox(this).apply{text=SettingsReports.choice(s,choice,lang());isChecked=choice in selected;setOnCheckedChangeListener{_,checked->if(checked)selected.add(choice) else selected.remove(choice)}})};read={JSONArray(s.choices.filter{it in selected}).toString()}}
             else->{val control=EditText(this).apply{setText(raw);isSingleLine=true;if(s.kind==SettingsCatalog.Kind.INTEGER)inputType=android.text.InputType.TYPE_CLASS_NUMBER};body.addView(control);read={control.text.toString()}}
         }
-        val dialog=AlertDialog.Builder(this).setTitle(s.title.get(lang())).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm"),null)
-            .setNeutralButton(t("restore")){_,_->draft[s.id]=s.text(SettingsCatalog.defaults(this,owner).get(s.key));done()}.setNegativeButton(t("cancel"),null).create()
+        val dialog=AlertDialog.Builder(this).setTitle(s.title.get(lang())).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+        body.addView(Button(this).apply{text=t("restore");isAllCaps=false;minHeight=64;setOnClickListener{draft[s.id]=s.text(SettingsCatalog.defaults(this@SettingsCenterActivity,owner).get(s.key));dialog.dismiss();done()}})
         dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{s.parse(read())}.onSuccess{draft[s.id]=s.text(it);dialog.dismiss();done()}.onFailure{message(t("error"))}}};dialog.show()
     }
     private fun diff(values:Map<String,String>):String=values.mapNotNull{(id,value)->SettingsCatalog.byId[id]?.let{s->
@@ -149,19 +149,48 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             val reason=event.optString("reason");val detail=if(reason.isBlank())"" else "\n"+t(if(event.optString("source")=="rollback")"restoredTransaction" else "original")+": "+reason
             AlertDialog.Builder(this).setTitle(t("history")).setMessage(lines+detail).setPositiveButton(t("rollback")){_,_->work({store.rollback(owner,event.getString("transaction"),snapshot.revision);store.read(owner)}){snapshot=it;draft.clear();history()}}.setNegativeButton(t("close"),null).show()}
     }}}
-    private var guideIndex=0;private val reviewed=linkedSetOf<String>();private val skipped=linkedSetOf<String>()
-    private fun startGuide(){work({Pair(store.guide(owner),store.read(owner))}){(saved,current)->snapshot=current
-        if(saved!=null&&saved.optString("catalog")==SettingsCatalog.VERSION){guideIndex=saved.optInt("index").coerceIn(0,SettingsCatalog.all.size-1)
-            fun restore(key:String,to:MutableSet<String>){to.clear();saved.optJSONArray(key)?.let{a->for(i in 0 until a.length())to.add(a.getString(i))}};restore("reviewed",reviewed);restore("skipped",skipped)
-            if(saved.optLong("revision")!=snapshot.revision){draft.clear();reviewed.clear();skipped.clear();guideIndex=0;message(t("guideChanged"))}
-        };guide()}}
-    private fun persistGuide(done:Boolean=false){store.saveGuide(owner,JSONObject().put("catalog",SettingsCatalog.VERSION).put("revision",snapshot.revision).put("index",guideIndex).put("reviewed",JSONArray(reviewed.toList())).put("skipped",JSONArray(skipped.toList())).put("complete",done))}
-    private fun guide(){page("guide");text(t("guideInfo"));val s=SettingsCatalog.all[guideIndex];text("${guideIndex+1} / ${SettingsCatalog.all.size} — "+s.title.get(lang()),22f);text(s.help.get(lang()));text(t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang()))
-        button(t("new")){edit(s){guide()}}
-        fun advance(skip:Boolean){if(skip)skipped.add(s.id) else reviewed.add(s.id);draft.remove(s.id);if(guideIndex+1<SettingsCatalog.all.size)guideIndex++ else {work({persistGuide(true)}){message(t("guideDone"));home()};return};work({persistGuide()}){guide()}}
-        button(t("next")){if(draft.containsKey(s.id))confirmSave(mapOf(s.id to draft.getValue(s.id)),"guide"){advance(false)} else advance(false)}
-        button(t("skip")){advance(true)};if(guideIndex>0)button(t("previous")){guideIndex--;guide()}
-        button(t("pause")){work({persistGuide()}){home()}};button(t("finish")){work({persistGuide(true)}){home()}}
+    private var review:SettingsReview?=null
+    private fun startGuide(){
+        if(draft.isNotEmpty()){AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->draft.clear();startGuide()}.setNegativeButton(t("cancel"),null).show();return}
+        val reviewer=L10n.professionalId(this)
+        work({Pair(SettingsReviewStore(store).load(owner,reviewer),store.read(owner))}){(loaded,current)->snapshot=current;review=loaded.progress
+            if(loaded.reset)message(t("guideChanged"));if(loaded.progress.stopped)reviewSummary()else guide()}
+    }
+    private fun checkpointReview(index:Int,stopped:Boolean,done:()->Unit){val p=review?:return
+        fun save(){work({SettingsReviewStore(store).checkpoint(p,index,stopped)}){review=it;draft.clear();done()}}
+        if(draft.isEmpty())save() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->save()}.setNegativeButton(t("cancel"),null).show()
+    }
+    private fun advanceReview(skip:Boolean){val p=review?:return;val key=SettingsCatalog.all[p.index].id
+        val values=if(skip)emptyMap() else draft[key]?.let{mapOf(key to it)}?:emptyMap()
+        fun commit(reason:String){work({val next=SettingsReviewStore(store).advance(p,skip,values,reason);next to store.read(owner)}){(next,current)->review=next;snapshot=current;draft.clear();if(next.stopped)reviewSummary()else guide()}}
+        val summary=diff(values)
+        if(summary.isBlank()){if(skip&&draft.isNotEmpty())AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->commit("")}.setNegativeButton(t("cancel"),null).show() else commit("");return}
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)};body.addView(TextView(this).apply{text=summary;textSize=18f})
+        val reason=EditText(this).apply{hint=t("reason");filters=arrayOf(android.text.InputFilter.LengthFilter(1000))};body.addView(reason)
+        AlertDialog.Builder(this).setTitle(t("save")).setView(body).setPositiveButton(t("confirm")){_,_->commit(reason.text.toString())}.setNegativeButton(t("cancel"),null).show()
+    }
+    private fun guide(){val p=review?:return;page("guide");text(t("guideInfo"));val s=SettingsCatalog.all[p.index]
+        text(L10n.number(p.index+1,lang())+" / "+L10n.number(SettingsCatalog.all.size,lang())+" — "+s.title.get(lang()),22f)
+        text(s.help.get(lang()));text(t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang()))
+        text(t("default")+": "+SettingsReports.display(s,SettingsCatalog.defaults(this,owner).get(s.key),lang()))
+        draft[s.id]?.let{text(t("new")+": "+SettingsReports.display(s,s.parse(it),lang()))}
+        button(t("new")){edit(s){guide()}};button(t("next")){advanceReview(false)};button(t("skip")){advanceReview(true)}
+        if(p.index>0)button(t("previous")){checkpointReview(p.index-1,false){guide()}}
+        button(t("pause")){checkpointReview(p.index,false){home()}};button(t("finish")){checkpointReview(p.index,true){reviewSummary()}}
+    }
+    private fun reviewSummary(){val p=review?:return;page("reviewSummary")
+        work({SettingsReviewReport.paragraphs(p,store.db.number(owner),store.history(owner).map{it.value},lang(),null)}){parts->
+            parts.drop(2).forEach{text(it.text,if(it.bold)21f else 17f)}
+            button(t("reviewResume")){checkpointReview(p.index,false){guide()}}
+            button(t("reviewPdf")){reviewPdf()};button(t("menu")){home()}
+        }
+    }
+    private fun reviewPdf(){val p=review?:return;val languages=ReportLanguagePicker(this)
+        AlertDialog.Builder(this).setTitle(t("reviewPdf")).setView(languages).setPositiveButton(t("confirm")){_,_->val language=languages.primary;val secondary=languages.secondary
+            work({val current=SettingsReviewStore(store).load(owner,p.reviewer);check(!current.reset&&current.progress==p){"REVIEW_CONFLICT"}
+                ReportDocument.pdf(SettingsReviewReport.paragraphs(p,store.db.number(owner),store.history(owner).map{it.value},language,secondary),language,secondary)
+            }){ReportPreviewActivity.open(this,it)}
+        }.setNegativeButton(t("cancel"),null).show()
     }
     @Deprecated("Deprecated in Java") override fun onBackPressed(){if(busy)return;if(draft.isEmpty())finish() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->finish()}.setNegativeButton(t("cancel"),null).show()}
     override fun onDestroy(){closed=true;pendingBytes=null;worker.execute{if(::store.isInitialized)store.close()};worker.shutdown();super.onDestroy()}

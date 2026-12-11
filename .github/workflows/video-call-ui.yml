@@ -13,7 +13,7 @@ on:
       scenario:
         description: full = call UI; package_fg = full package; localization = focused language and export checks
         type: choice
-        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech, games, drawing, music, mirror_settings]
+        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech, games, drawing, music, mirror_settings, settings_review]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
@@ -96,6 +96,11 @@ jobs:
         run: |
           python3 -m pip install pypdf==6.1.1
           python3 tests/package-fg/games_pdf.py build/ui850/evidence
+      - name: Validate guided review document languages
+        if: inputs.scenario == 'settings_review'
+        run: |
+          python3 -m pip install pypdf==6.1.1
+          python3 tests/package-fg/settings_review_pdf.py build/ui850/evidence
       - name: Validate drawing metadata document languages
         if: inputs.scenario == 'drawing'
         run: |

@@ -45,9 +45,13 @@ for language in ['sl','uk','bilingual']:
 
 reader=PdfReader(directory/'fg-pagination.pdf')
 pages=[' '.join(page.extract_text().split()) for page in reader.pages];text=' '.join(pages)
+# pypdf 6.1.1 inserts spaces BETWEEN glyphs in the bold synthetic markers
+# ("G R O U P _ S T A R T"). Keep the per-page assertion; normalize only the
+# marker search, never concatenate pages to prove that a group stayed together.
+markers=[''.join(page.split()) for page in pages]
 for prefix,count in [('FILLER',45),('FIELD',12),('LONG',80)]:
  for index in range(count):assert text.count(f'{prefix}{index:02d}')==1,(prefix,index,'lost or duplicated')
-assert any('GROUP_START' in p and all(f'FIELD{i:02d}' in p for i in range(12)) for p in pages),'Bounded group split'
-assert any('OVERSIZE_START' in p and 'LONG00' in p for p in pages),'Orphan heading'
+assert any('GROUP_START' in p and all(f'FIELD{i:02d}' in p for i in range(12)) for p in markers),'Bounded group split'
+assert any('OVERSIZE_START' in p and 'LONG00' in p for p in markers),'Orphan heading'
 assert 'FINAL_ЇҐČŠŽ' in text and 2<len(pages)<10,'Oversize group lost or pagination unbounded'
 print(f'VERIFIED {len(pages)} pagination pages: bounded group, oversized group, heading, Unicode, no dropped or repeated lines')

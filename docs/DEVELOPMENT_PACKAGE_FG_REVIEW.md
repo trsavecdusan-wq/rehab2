@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 924 — vodič, atomaren napredek in zaključni PDF
+
+`SettingsReview`, `SettingsReviewStore`, `SettingsReviewReport` in `SettingsCenterActivity` nadomestijo nezanesljivo enotno mesto pregleda z napredkom za pacienta in izbrani lokalni profil uporabnika. Lokalni profil ni preverjena identiteta. Nastavitev/audit/napredek se zapišejo v isti obstoječi transakciji `RehabDatabase`; omejitve, konflikt ali neuspešen zapis razveljavijo celoten korak. Ponavljanje starega dogodka ne ustvari nove spremembe. Ob zunanji spremembi revizije se pregled osveži. Stare preference vodiča ostanejo nedotaknjene, niso pripisane novemu uporabniku.
+
+Pregled lahko ustavimo pred koncem; neobiskane možnosti niso lažno potrjene. Povzetek prikaže dejansko potrjene spremembe tega pregleda, vključno s pozneje povrnjenimi, ter ločene pregledane/preskočene/nepregledane možnosti. PDF uporablja isti skupni izris in izbor jezikov. `ReportPreviewActivity` doda izrecno ročno deljenje dokumenta preko Androida; ne pošlje ničesar brez uporabnikove izbire v ciljni aplikaciji. Nov `FileProvider` obseg je samo podmapa predhodno pregledanih poročil. Nima novih omrežnih dovoljenj ali samodejnega prejemnika.
+
+24 JVM kontrol in celoten predhodni sklop uspejo, prav tako začetna kompilacija, 51 kontrol slovarja, instrumentacija in Python sintaksa. Nativni test simulira tudi odpoved zapisa kazalca po spremembi nastavitve in zahteva rollback nastavitev/audita; izvedba na Androidu še čaka. Novi UI test uporabi dejanski PIN, potrjeno spremembo, preskok, ponovni zagon, SL/UK povzetek, PDF in sistemsko izbiro deljenja, brez pošiljanja. Ta sklop ne zaključuje celotnega kataloga, overjenih vlog, oblačne pomoči ali avtomatske pošte.
+
+Ogledalo 922 je preverjeno na podpisanem emulatorju (48828702719), gradnja 48828638152 uspe. Igralni dokumenti 920 so besedilno in vizualno preverjeni: vseh 14 strani treh poročil ter sintetičnega preloma. Neaktivna fotografija je povzročila neuspeh UI 920; popravek se preverja ločeno v 922. Fizična namestitev in poslušanje še nista izvedena.
+
 ## Kandidat 922 — ogledalo uporablja iste nastavitve
 
 `MirrorConfiguration` prenese štiri registrirane legacy preference v en obstoječi šifrirani state zapis. Izvor ostane nedotaknjen; idempotentni marker je sam zapis, pripadajoče opazovanje dokumentira prenos brez izmišljenega izvajalca ali vrednostne spremembe. Neveljaven vhod ne ustvari delnega markerja. `SettingsStore`, `SettingsCatalog` (33 polj, različica 7), `MirrorSettings`, `MirrorPanel` in `SettingsCenterActivity` povežejo stare zaščitene menije z isto centralno shrambo. Ogledalo bere konfiguracijo v ozadju pred pridobitvijo kamere; rezultat po premoru/zaprtju je zavrnjen. Vsebina/časovniki/kamera videoklica niso predelani. Nastavitve so lokalne, izključene iz predlog, izrecno urejanje CSV pa uporablja ista preverjanja.

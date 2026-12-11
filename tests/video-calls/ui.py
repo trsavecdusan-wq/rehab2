@@ -155,6 +155,11 @@ try:
   checks.append('Actual signed APK speech renderer, four language pairs with distinct synthetic cached audio, original fallback, stale/cancelled delivery and profile guard; no human voice or real call claimed')
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused signed Android speech renderer and upgrade; synthetic inspector sandbox only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='settings_review':
+  exec(Path('tests/package-fg/settings_review_ui.py').read_text())
+  settings_review_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed atomic review, explicit UI confirmation, resume and PDF; synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
   exec(Path('tests/package-fg/mirror_settings_ui.py').read_text())
   mirror_settings_ui(active)

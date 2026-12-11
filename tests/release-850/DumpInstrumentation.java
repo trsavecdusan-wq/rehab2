@@ -15,10 +15,12 @@ import java.io.FileOutputStream;
 public class DumpInstrumentation extends Instrumentation {
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private boolean settingsReviewTest;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(settingsReviewTest){result.putString("settingsReviewTest",testSettingsReview());finish(-1,result);return;}
             if(mirrorSettingsTest){result.putString("mirrorSettingsTest",testMirrorSettings());finish(-1,result);return;}
             if(musicTest){result.putString("musicTest",testMusic());finish(-1,result);return;}
             if(drawingTest){result.putString("drawingTest",testDrawing());finish(-1,result);return;}
@@ -305,6 +307,49 @@ public class DumpInstrumentation extends Instrumentation {
         rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Changed work copy used in old puzzle");
         invoke(repo,"removePhoto",a,id);rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Removed photo still offered");
         check(java.util.Arrays.equals(before,digest(source)),"Personal gallery original modified");
+    }
+    private String testSettingsReview()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object db=loader.loadClass("com.rehab2.data.RehabDatabase").getConstructor(android.content.Context.class).newInstance(getContext());
+        Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        Object reviews=loader.loadClass("com.rehab2.settings.SettingsReviewStore").getConstructor(store.getClass()).newInstance(store);
+        String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk"),reviewer=java.util.UUID.randomUUID().toString();
+        java.util.List<String> ids=new java.util.ArrayList<>();Object catalog=loader.loadClass("com.rehab2.settings.SettingsCatalog").getField("INSTANCE").get(null);
+        for(Object spec:(java.util.List<?>)invoke(catalog,"getAll"))ids.add((String)invoke(spec,"getId"));
+        Object p=invoke(invoke(reviews,"load",owner,"local"),"getProgress");
+        check(invoke(p,"getSequence").equals(0L)&&invoke(p,"getIndex").equals(0),"Fresh review mutated source");
+        java.util.Map<String,String> edit=new java.util.LinkedHashMap<>();edit.put("learning.enabled","false");
+        Object next=invoke(reviews,"advance",p,false,edit,"PRIVATE_REVIEW_NOTE");
+        check(invoke(next,"getIndex").equals(1)&&invoke(next,"getRevision").equals(1L)&&invoke(next,"getSequence").equals(1L),"Settings/review did not advance atomically");
+        check(!((org.json.JSONObject)invoke(invoke(store,"read",owner),"getValues")).getBoolean("enabled"),"Guided value not saved");
+        check(((java.util.List<?>)invoke(store,"history",owner)).size()==1,"Audit missing");
+        boolean rejected=false;try{invoke(reviews,"advance",p,false,edit,"");}catch(Exception expected){rejected=true;}check(rejected&&((java.util.List<?>)invoke(store,"history",owner)).size()==1,"Stale event applied twice");
+        Object fromDisk=invoke(invoke(reviews,"load",owner,"local"),"getProgress");check(fromDisk.equals(next),"Reopen lost progress");
+        check(invoke(invoke(invoke(reviews,"load",other,"local"),"getProgress"),"getIndex").equals(0),"Cross-patient review leak");
+        check(((java.util.Set<?>)invoke(invoke(invoke(reviews,"load",owner,reviewer),"getProgress"),"getReviewed")).isEmpty(),"Cross-reviewer leak");
+        next=invoke(reviews,"advance",next,true,java.util.Collections.emptyMap(),"");
+        next=invoke(reviews,"checkpoint",next,0,false);next=invoke(reviews,"advance",next,true,java.util.Collections.emptyMap(),"");
+        check(((java.util.Set<?>)invoke(next,"getReviewed")).isEmpty()&&((java.util.Set<?>)invoke(next,"getSkipped")).size()==2,"Review and skip overlap");
+        next=invoke(reviews,"checkpoint",next,1,true);
+        java.util.List<org.json.JSONObject> events=new java.util.ArrayList<>();for(Object row:(java.util.List<?>)invoke(store,"history",owner))events.add((org.json.JSONObject)invoke(row,"getValue"));
+        Object reports=loader.loadClass("com.rehab2.settings.SettingsReviewReport").getField("INSTANCE").get(null),renderer=loader.loadClass("com.rehab2.settings.ReportDocument").getField("INSTANCE").get(null);
+        for(String language:new String[]{"sl","uk","bilingual"}){String primary=language.equals("uk")?"uk":"sl",secondary=language.equals("bilingual")?"uk":null;
+            Object paragraphs=invoke(reports,"paragraphs",next,invoke(db,"number",owner),events,primary,secondary);
+            byte[] pdf=(byte[])invoke(renderer,"pdf",paragraphs,primary,secondary);
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-review-"+language+".pdf"))){file.write(pdf);}
+        }
+        // Force a failure AFTER the settings write. The outer database transaction must undo all three writes.
+        org.json.JSONObject full=(org.json.JSONObject)invoke(next,"json");full.put("stopped",false).put("index",0);
+        org.json.JSONArray transactions=new org.json.JSONArray();for(int i=0;i<1000;i++)transactions.put(java.util.UUID.randomUUID().toString());full.put("transactions",transactions);
+        Object companion=loader.loadClass("com.rehab2.settings.SettingsReview").getField("Companion").get(null);
+        Object limit=invoke(companion,"read",full,owner,"local",ids);limit=invoke(reviews,"checkpoint",limit,0,false);
+        long before=((Number)invoke(invoke(store,"read",owner),"getRevision")).longValue();int audits=((java.util.List<?>)invoke(store,"history",owner)).size();
+        edit.put("learning.enabled","true");rejected=false;try{invoke(reviews,"advance",limit,false,edit,"");}catch(Exception expected){rejected=true;}
+        check(rejected&&invoke(invoke(store,"read",owner),"getRevision").equals(before)&&((java.util.List<?>)invoke(store,"history",owner)).size()==audits,"Failed cursor write did not roll back value/audit");
+        String tx=java.util.UUID.randomUUID().toString();invoke(store,"save",owner,before,edit,"manual","local_pin","",tx);
+        Object changed=invoke(reviews,"load",owner,"local");check(invoke(changed,"getReset").equals(true)&&invoke(invoke(changed,"getProgress"),"getIndex").equals(0),"Changed settings reused stale progress");
+        invoke(store,"close");return "PASS: atomic value/audit/cursor, stale retry rejected, owner/reviewer isolation, restart, exclusive review/skip, partial summary, rollback on cursor failure, revision reset and three Unicode PDFs";
     }
     private String testMirrorSettings()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");

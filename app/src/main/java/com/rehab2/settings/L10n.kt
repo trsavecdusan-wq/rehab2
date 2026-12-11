@@ -98,6 +98,7 @@ object L10n {
     fun setProfessional(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString(professionalKey(c),language).commit())}
     fun professionals(c:Context):List<JSONObject>{val a=org.json.JSONArray(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("professionals","[]"));return (0 until a.length()).map{a.getJSONObject(it)}}
     fun selectProfessional(c:Context,id:String){require(id=="local"||professionals(c).any{it.getString("id")==id});check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString("currentProfessional",id).commit())}
+    fun professionalId(c:Context):String {val id=c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("currentProfessional","local")?:"local";return id.takeIf{it=="local"||professionals(c).any{p->p.getString("id")==it}}?:"local"}
     fun createProfessional(c:Context,name:String,role:String,language:String){init(c);requireLanguage(language);require(name.isNotBlank()&&name.length<=100&&role in setOf("therapist","caregiver"));val users=professionals(c);require(users.size<200)
         val id=java.util.UUID.randomUUID().toString();check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit()
             .putString("professionals",org.json.JSONArray(users+JSONObject().put("id",id).put("name",name.trim()).put("role",role)).toString())

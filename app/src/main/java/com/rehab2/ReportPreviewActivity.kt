@@ -30,7 +30,7 @@ class ReportPreviewActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onCreate(state:Bundle?){super.onCreate(state);val document=consume()?:run{finish();return};bytes=document.bytes;displayLanguage=document.language;L10n.init(this)
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,16,16,16)};setContentView(root)
         fun button(key:String,action:()->Unit){root.addView(Button(this).apply{text=t(key);minHeight=64;setOnClickListener{action()}})}
-        button("back"){finish()};button("savePdf"){save.launch("REHAB.pdf")};button("print"){printPdf()}
+        button("back"){finish()};button("savePdf"){save.launch("REHAB.pdf")};button("print"){printPdf()};button("sharePdf"){sharePdf()}
         counter=TextView(this).apply{textSize=20f};root.addView(counter)
         image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER};root.addView(image,LinearLayout.LayoutParams(-1,0,1f))
         val controls=LinearLayout(this);root.addView(controls)
@@ -39,6 +39,17 @@ class ReportPreviewActivity:com.rehab2.settings.LocalizedActivity() {
         runCatching {file=java.io.File.createTempFile("settings-report-",".pdf",cacheDir).apply{writeBytes(bytes!!)};renderer=PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY));showPage()}.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show();finish()}
     }
     private fun showPage(){val r=renderer?:return;r.openPage(page).use{p->val next=android.graphics.Bitmap.createBitmap(800,1132,android.graphics.Bitmap.Config.ARGB_8888);next.eraseColor(android.graphics.Color.WHITE);p.render(next,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);image.setImageBitmap(next);bitmap?.recycle();bitmap=next;counter.text=L10n.number(page+1,displayLanguage)+" / "+L10n.number(r.pageCount,displayLanguage)}}
+    private fun sharePdf(){val content=bytes?:return
+        androidx.appcompat.app.AlertDialog.Builder(this).setMessage(t("sharePdfHelp")).setPositiveButton(t("confirm")){_,_->runCatching{
+            val directory=java.io.File(cacheDir,"reviewed_reports").apply{check(isDirectory||mkdirs())}
+            val cutoff=System.currentTimeMillis()-24*60*60*1000L
+            directory.listFiles()?.filter{it.isFile&&it.name.startsWith("REHAB-")&&it.lastModified()<cutoff}?.forEach{it.delete()}
+            val document=java.io.File.createTempFile("REHAB-",".pdf",directory).apply{writeBytes(content)}
+            val uri=androidx.core.content.FileProvider.getUriForFile(this,packageName+".fileprovider",document)
+            val intent=Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_SUBJECT,t("report"));clipData=android.content.ClipData.newRawUri("REHAB",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            startActivity(Intent.createChooser(intent,t("sharePdf")))
+        }.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show()}}.setNegativeButton(t("cancel"),null).show()
+    }
     private fun printPdf(){val content=bytes?:return
         val adapter=object:android.print.PrintDocumentAdapter(){
             override fun onLayout(old:android.print.PrintAttributes?,new:android.print.PrintAttributes?,signal:android.os.CancellationSignal?,callback:LayoutResultCallback?,extras:Bundle?){if(signal?.isCanceled==true)callback?.onLayoutCancelled() else callback?.onLayoutFinished(android.print.PrintDocumentInfo.Builder("REHAB.pdf").setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(renderer?.pageCount?:android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(),true)}

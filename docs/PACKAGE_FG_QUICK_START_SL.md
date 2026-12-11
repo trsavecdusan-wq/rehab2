@@ -1,5 +1,11 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Vodeni pregled in deljenje PDF — testni kandidat 924
+
+V zaščitenem katalogu izberite lokalni uporabniški profil in VODENI PREGLED. Vodič pokaže razlago, trenutno in privzeto vrednost. Spremembo uredite, nato pritisnite NAPREJ in potrdite prikazano razliko. PRESKOČI ni potrditev nastavitve. PREMOR shrani mesto; po ponovnem zagonu nadaljujete pri isti možnosti. Po spremembi kataloga ali nastavitev iz drugega menija vodič zahteva osvežen pregled.
+
+ZAKLJUČI pokaže pregledane, spremenjene, preskočene in še nepregledane možnosti. PDF POVZETKA PREGLEDA omogoča izbiro jezika ali obeh jezikov. V predogledu DELI PDF / POŠLJI PO E-POŠTI odpre Androidovo izbiro nameščene aplikacije. Prejemnika in pošiljanje potrdite tam. To ne vključi samodejnega pošiljanja. Vodič trenutno pokriva 33 registriranih nastavitev; druge so še v obstoječih menijih. Lokalni profil uporabnika ni ločen overjeni strokovni račun.
+
 ## Nastavitve ogledala — testni kandidat 922
 
 V obstoječih nastavitvah KOMUNIKATOR → OGLEDALO po skrbniškem PIN-u odprete isto kategorijo kot v centralnem katalogu. Izberite fotografiranje, zvok ali časovnik. Opis razloži delovanje in privzeto vrednost. Potrdite izbiro, nato pritisnite SHRANI in potrdite skupino sprememb. Uveljavi se pri naslednjem odprtju ogledala.
