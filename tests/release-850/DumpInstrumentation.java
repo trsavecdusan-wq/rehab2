@@ -54,7 +54,7 @@ public class DumpInstrumentation extends Instrumentation {
                 xml.startTag(null,"hierarchy");node(xml,root,0);xml.endTag(null,"hierarchy");xml.endDocument();
             }
             root.recycle();result.putString("path",target.getAbsolutePath());finish(-1,result);
-        }catch(Exception e){result.putString("error",e.toString());finish(1,result);}
+        }catch(Exception e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
     }
     private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private byte[] digest(File file)throws Exception{
@@ -131,6 +131,14 @@ public class DumpInstrumentation extends Instrumentation {
         return "PASS: real Android Keystore AES-GCM, encrypted SQLite, stable numbers, profile isolation, stale revisions, idempotent and transactional restore, reopen. Synthetic inspector sandbox only.";
     }
     /** Real installed learning repository, two synthetic patients, inspector's own UID and Keystore. */
+    private String syntheticProfile(ClassLoader loader,String language)throws Exception {
+        // Settings defaults read the existing profile document. Register a real synthetic profile
+        // in this inspector's UID, not an arbitrary unregistered UUID or the patient's storage.
+        Object images=loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null);
+        Object profiles=images.getClass().getMethod("profiles",android.content.Context.class).invoke(images,getContext());
+        byte[] data=new org.json.JSONObject().put("firstName","SYNTHETIC").put("primaryLanguage",language).toString().getBytes("UTF-8");
+        return (String)profiles.getClass().getMethod("createPatient",byte[].class).invoke(profiles,(Object)data);
+    }
     private String testLearning()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -139,7 +147,7 @@ public class DumpInstrumentation extends Instrumentation {
         java.lang.reflect.Method save=type.getMethod("saveSettings",String.class,org.json.JSONObject.class),settings=type.getMethod("settings",String.class),
             write=type.getMethod("writeResult",String.class,String.class,org.json.JSONObject.class),results=type.getMethod("results",String.class),
             proposal=type.getMethod("proposal",String.class,String.class,String.class,org.json.JSONObject.class),close=type.getMethod("close");
-        String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
+        String a=syntheticProfile(loader,"sl"),b=syntheticProfile(loader,"sl");
         org.json.JSONObject cfg=new org.json.JSONObject().put("enabled",true).put("instructionLanguage","uk").put("wordLanguage","uk").put("level",2).put("maximum",4).put("rounds",3).put("minutes",10).put("manual",false).put("responseDelayMs",300).put("suggestionMinutes",0).put("source","synth").put("voice","").put("controlHand","left");
         save.invoke(repo,a,cfg);org.json.JSONObject cfgB=new org.json.JSONObject(cfg.toString()).put("wordLanguage","sl").put("instructionLanguage","sl").put("controlHand","right");save.invoke(repo,b,cfgB);
         check(((org.json.JSONObject)settings.invoke(repo,a)).getString("wordLanguage").equals("uk"),"A language");check(((org.json.JSONObject)settings.invoke(repo,b)).getString("wordLanguage").equals("sl"),"B language");
@@ -182,7 +190,7 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(delivery,"accepted",mail,second,"synthetic-receipt");check(mail.getString("state").equals("manual_review"),"Partial delivery claimed complete");
         mail=new org.json.JSONObject(mail.toString());check(invoke(delivery,"next",mail,999999L)==null,"Restart replays accepted or uncertain mail");
         Class<?> safe=loader.loadClass("com.rehab2.settings.SafeCsv");
-        String a=java.util.UUID.randomUUID().toString(),b=java.util.UUID.randomUUID().toString();
+        String a=syntheticProfile(loader,"sl"),b=syntheticProfile(loader,"sl");
         Object initial=invoke(store,"read",a);long rev=(Long)invoke(initial,"getRevision");
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
