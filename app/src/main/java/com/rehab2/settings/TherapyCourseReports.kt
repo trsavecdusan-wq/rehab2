@@ -31,12 +31,13 @@ object TherapyCourseReports {
         rows.add(ReportDocument.Paragraph(label("therapy.visitHistory"),15f,true))
         for(visit in TherapyCourseStore.completedVisits(record.id,sessions,reference,zone).sortedBy{it.value.getLong("start")}) {
             val source=visit.value
+            val group="visit_"+visit.id
             fun stamp(field:String)=L10n.date(source.getLong(field),language,zone)+(secondary?.let{" / "+L10n.date(source.getLong(field),it,zone)}?:"")
-            rows.add(ReportDocument.Paragraph(stamp("start")+" → "+stamp("end"),12f,true))
+            rows.add(ReportDocument.Paragraph(stamp("start")+" → "+stamp("end"),12f,true,group))
             val raw=source.opt("actualMs");val ms=if(raw is Int||raw is Long)(raw as Number).toLong().takeIf{it>=0} else null
             fun duration(code:String)=ms?.let{L10n.measure(it/1000,"s",code)}?:L10n.text("clinical.unconfirmed",code)
-            rows.add(ReportDocument.Paragraph(label("clinical.duration")+": "+duration(language)+(secondary?.let{" / "+duration(it)}?:"")))
-            if(originals&&source.optString("notes").isNotEmpty()) {rows.add(ReportDocument.Paragraph(label("ui.original"),11f,true));rows.add(ReportDocument.Paragraph(source.getString("notes")))}
+            rows.add(ReportDocument.Paragraph(label("clinical.duration")+": "+duration(language)+(secondary?.let{" / "+duration(it)}?:""),group=group))
+            if(originals&&source.optString("notes").isNotEmpty()) {rows.add(ReportDocument.Paragraph(label("ui.original"),11f,true,group));rows.add(ReportDocument.Paragraph(source.getString("notes"),group=group))}
         }
         return ReportDocument.pdf(rows,language,secondary)
     }

@@ -87,7 +87,7 @@ object PatientOverview {
                 val pauses=v.getJSONArray("pauses")
                 for(i in 0 until pauses.length()){val p=pauses.getJSONObject(i)
                     add(r,"period","pause_$i",cat,p.getString("start"),"rehab.pauseStart",detail)
-                    if(p.getString("end").isNotEmpty())add(r,"period","resume_$i",cat,p.getString("end"),"rehab.pauseEnd",detail)
+                    if(p.getString("end").isNotEmpty())add(r,"period","resume_$i",cat,p.getString("end"),"rehab.resumed",detail)
                 }
                 if((includeArchived||!v.optBoolean("archived"))&&date<=reference) {
                     if(isTherapy)courses.add(Course(r,requireNotNull(metrics))) else rehabilitation.add(r)

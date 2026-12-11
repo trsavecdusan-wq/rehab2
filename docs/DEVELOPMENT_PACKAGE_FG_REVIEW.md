@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Kandidat 926 — dokončan pregled dokumentov in popravek preloma
+
+Ohranjen je celotni 924 in njegova čista razvojna veja. Naknadno izvedeni CI 924 potrdi igre in ogledalo; vodič uspe v vseh native/UI korakih, ustavi pa se pri branju ligature `ﬁ` v PDF. Normalizacija NFKC v testu odpravi dokazano razliko izvlečka; ne spreminja dokumenta. Vseh šest strani povzetka vodiča in oba popravljena dialoga ogledala sta vizualno pregledana.
+
+Pregled vseh 42 strani splošnih poročil 920 odkrije kratke skupine, razdeljene med strani. `SettingsReports.kt` in `TherapyCourseReports.kt` uporabita že obstoječi mehanizem skupin `ReportDocument`; prevelike izvirne opombe se še vedno lahko normalno nadaljujejo. `PatientOverview.kt` za ponovni začetek uporablja novo centralno SL/UK oznako `rehab.resumed`, ne navodila za prazno polje obrazca. Izvorni datumi, zgodovina in vsebina opomb ostanejo nespremenjeni.
+
+`PatientOverviewTest` doda tri kontrole; `pdf_language.py` preverja vse najdene nastavitve na posameznih straneh ter isti list za datum/opombo obiska. Test `settings_review_pdf.py` uporablja dokazano Unicode normalizacijo. Lokalna Kotlin/Java kompilacija, 51 kontrol slovarja, celotni JVM in Python sintaksa uspejo. Končni podpisani/Androidov preizkus 926 in vizualni pregled njegovih PDF še čakata. To ni potrditev fizičnih naprav in ni zaključek F/G.
+
 ## Kandidat 924 — vodič, atomaren napredek in zaključni PDF
 
 `SettingsReview`, `SettingsReviewStore`, `SettingsReviewReport` in `SettingsCenterActivity` nadomestijo nezanesljivo enotno mesto pregleda z napredkom za pacienta in izbrani lokalni profil uporabnika. Lokalni profil ni preverjena identiteta. Nastavitev/audit/napredek se zapišejo v isti obstoječi transakciji `RehabDatabase`; omejitve, konflikt ali neuspešen zapis razveljavijo celoten korak. Ponavljanje starega dogodka ne ustvari nove spremembe. Ob zunanji spremembi revizije se pregled osveži. Stare preference vodiča ostanejo nedotaknjene, niso pripisane novemu uporabniku.

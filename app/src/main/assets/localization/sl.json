@@ -6211,6 +6211,7 @@
   "rehab.help": "Trajanje je število pretečenih koledarskih dni od začetka do konca; dan zaključka ni vštet. Odprto obdobje se konča na referenčni datum. Prekrivajoče se prekinitve se odštejejo samo enkrat. Skupni aktivni dnevi prekrivajočih se obdobij se štejejo enkrat. To ni meritev opravljenih terapevtskih ur.",
   "rehab.pauseHelp": "Prekinitev mora biti znotraj obdobja. Prazni konec pomeni, da še traja. Ponovni začetek je konec prekinitve.",
   "rehab.pauseStart": "Začetek prekinitve",
+  "rehab.resumed": "Ponovni začetek",
   "rehab.pauseEnd": "Ponovni začetek (prazno, če prekinitev traja)",
   "rehab.addPause": "DODAJ PREKINITEV",
   "rehab.removePause": "ODSTRANI TO PREKINITEV IZ OSNUTKA",

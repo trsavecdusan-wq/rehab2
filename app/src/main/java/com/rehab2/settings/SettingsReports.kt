@@ -48,7 +48,12 @@ object SettingsReports {
         val version=runCatching{c.packageManager.getPackageInfo("com.rehab2",0).versionName}.getOrNull().orEmpty()
         listOf(text("ui.reportNumber")+": "+number.toString().padStart(6,'0'),text("ui.reportDate")+": "+L10n.date(System.currentTimeMillis(),language),text("ui.reportVersion")+": "+version+"   "+text("ui.reportRevision")+": "+revision,
             text("ui.reportDevice")+": "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,text(if(title=="ui.reportCurrentTitle")"ui.reportScope" else "ui.reportChangesScope")).forEach{blocks.add(ReportDocument.Paragraph(it,10f))}
-        for(row in rows){blocks.add(ReportDocument.Paragraph(row.name,12f,true));if(row.detail.isNotBlank())blocks.add(ReportDocument.Paragraph(row.detail,10f));blocks.add(ReportDocument.Paragraph(text(first)+": "+row.before+"\n"+text(second)+": "+row.after))}
+        for((index,row) in rows.withIndex()){
+            val group="setting_$index"
+            blocks.add(ReportDocument.Paragraph(row.name,12f,true,group))
+            if(row.detail.isNotBlank())blocks.add(ReportDocument.Paragraph(row.detail,10f,group=group))
+            blocks.add(ReportDocument.Paragraph(text(first)+": "+row.before+"\n"+text(second)+": "+row.after,group=group))
+        }
         if(notes.isNotBlank()){blocks.add(ReportDocument.Paragraph(text("ui.reportNotes"),12f,true));blocks.add(ReportDocument.Paragraph(notes,10f))}
         return ReportDocument.pdf(blocks,language,secondary)
     }

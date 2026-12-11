@@ -10,6 +10,10 @@ from pypdf import PdfReader
 root=Path(__file__).resolve().parents[2]
 directory=Path(sys.argv[1])
 packs={lang:json.loads((root/f'app/src/main/assets/localization/{lang}.json').read_text(encoding='utf-8')) for lang in ['sl','uk']}
+def compact(value):
+    # pypdf 6.1.1 inserts spaces into some embedded bold text. Keep page boundaries.
+    return ''.join(unicodedata.normalize('NFKC',value).split())
+
 for language in ['sl','uk','bilingual']:
     reader=PdfReader(directory/f'fg-settings-{language}.pdf')
     text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
@@ -34,6 +38,18 @@ for language in ['sl','uk','bilingual']:
                 descriptor=descendant.get_object().get('/FontDescriptor')
                 if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
     assert embedded,(language,'font not embedded')
+    pages=[compact(page.extract_text()) for page in reader.pages]
+    for lang in expected:
+        titles=[compact(v) for k,v in packs[lang].items() if k.startswith('setting.') and k.endswith('.title')]
+        for title in titles:
+            matches=[p[p.index(title)+len(title):] for p in pages if title in p]
+            if not matches:continue
+            assert len(matches)==1,(language,title,'duplicate setting')
+            remainder=matches[0]
+            end=min([remainder.index(t) for t in titles if t in remainder]+[len(remainder)])
+            section=remainder[:end]
+            assert compact(packs[lang]['ui.current']) in section,(language,title,'current value separated from setting')
+            assert compact(packs[lang]['ui.default']) in section,(language,title,'default separated from setting')
     print(f'VERIFIED {language}: {len(reader.pages)} A4 pages, document language, original Unicode and embedded fonts')
 
 for language in ['sl','uk']:
@@ -94,6 +110,9 @@ for language in ['sl','uk','bilingual','private']:
         assert packs[other]['therapy.courses'] not in text,(language,'mixed therapy document')
     for original in ['THERAPY_GOALS ČŠŽ Її Ґґ {value}','THERAPY_NOTES','SYNTHETIC_CLINICIAN','VISIT_ORIGINAL']:
         assert (original in text)==(language!='private'),(language,'therapy original exposure or loss')
+    if language!='private':
+        visit_page=next(compact(p.extract_text()) for p in reader.pages if compact('VISIT_ORIGINAL') in compact(p.extract_text()))
+        assert '12:00' in visit_page and '12:01' in visit_page,(language,'visit note separated from its visit')
     assert '2020' in text and '2027' in text and 'UTC' in text and '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED therapy {language}: {len(reader.pages)} A4 pages, historical visits, future plan, original opt-in and Unicode')
@@ -105,6 +124,8 @@ for language in ['sl','uk','bilingual','private']:
     for code in expected:
         for key in ['overview.title','overview.timeline','overview.comparison','overview.rehabilitationUnion','patient.referenceDate','overview.usageUnknown']:
             assert packs[code][key] in text,(language,key)
+        assert compact(packs[code]['rehab.resumed']) in compact(text)
+        assert compact(packs[code]['rehab.pauseEnd']) not in compact(text),(language,'form instructions leaked into timeline')
         if language!='private':
             assert packs[code]['patient.ageAtReference'] in text
             assert ('29 let' if code=='sl' else '29 років') in text and ('30 let' if code=='sl' else '30 років') in text

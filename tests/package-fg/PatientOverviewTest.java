@@ -37,6 +37,9 @@ public final class PatientOverviewTest {
         JSONObject snap=snapshot();String original=snap.toString();var s=PatientOverview.INSTANCE.source(OWNER,snap,"1990-02-25");
         var v=view(s,"2020-02-25","","",false,UTC);
         check(v.getAge()==30,"Historical age");check(v.getRehabilitationDays()==4,"Rehab union with overlapping pause/resume");
+        var resumed=v.getEntries().stream().filter(e->e.getPart().equals("resume_0")).findFirst().get();
+        check(resumed.getTitle().equals("rehab.resumed"),"Timeline must not reuse form-only instructions");
+        for(String lang:new String[]{"sl","uk"})check(!PatientOverviewReports.INSTANCE.title(resumed,lang).contains("("),"Resume label includes input help");
         check(v.getCourses().size()==1&&v.getCourses().get(0).getMetrics().getKnownActualMs()==60000L,"Therapy duration is separate");
         check(v.getLastActivity()==at("2020-02-25T00:30:00Z"),"Last evidenced activity");
         check(snap.toString().equals(original),"Projection mutated source or history");

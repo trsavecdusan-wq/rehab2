@@ -1,11 +1,14 @@
 """Real Android PDF text checks; review all rendered pages separately."""
-import json,sys
+import json,sys,unicodedata
 from pathlib import Path
 from pypdf import PdfReader
 root=Path(__file__).resolve().parents[2];directory=Path(sys.argv[1])
 packs={lang:json.loads((root/f'app/src/main/assets/localization/{lang}.json').read_text(encoding='utf-8')) for lang in ['sl','uk']}
 for language in ['sl','uk','bilingual']:
- reader=PdfReader(directory/f'fg-review-{language}.pdf');text=' '.join(('\n'.join(p.extract_text() for p in reader.pages)).split())
+ reader=PdfReader(directory/f'fg-review-{language}.pdf')
+ # Android embeds the normal printed "fi" as the U+FB01 ligature. Normalize
+ # extraction, not the document or any original user text.
+ text=unicodedata.normalize('NFKC',' '.join(('\n'.join(p.extract_text() for p in reader.pages)).split()))
  for lang in (['sl','uk'] if language=='bilingual' else [language]):
   for key in ['ui.reviewSummary','ui.reviewReviewed','ui.reviewChanged','ui.reviewSkipped','ui.reviewRemaining','setting.learning.enabled.title','setting.mirror.mirrorPhoto.title']:assert packs[lang][key] in text,(language,key)
  assert 'PRIVATE_' not in text and '\ufffd' not in text
