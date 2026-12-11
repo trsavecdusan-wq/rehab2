@@ -79,10 +79,20 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
     }
     fun rollback(owner:String,transaction:String,expected:Long):String = db.atomic {
         val record=history(owner).first{it.value.getString("transaction")==transaction}.value
-        val current=read(owner);check(current.revision==expected){"REVISION_CONFLICT"};val changes=record.getJSONArray("changes");val restore=linkedMapOf<String,String>()
-        for(i in 0 until changes.length()){val d=changes.getJSONObject(i);val s=SettingsCatalog.byId[d.getString("id")]?:error("SCHEMA_CHANGED")
-            check(current.values.get(s.key).toString()==d.get("after").toString()){ "ROLLBACK_CONFLICT" };restore[s.id]=d.get("before").toString()
-        };save(owner,expected,restore,"rollback","local_pin",transaction)
+        rollbackSelected(owner,transaction,expected,SettingsHistory.ids(record),UUID.randomUUID().toString())
+    }
+    fun rollbackSelected(owner:String,transaction:String,expected:Long,selected:List<String>,requestId:String):String = db.atomic {
+        val record=history(owner).first{it.value.getString("transaction")==transaction}.value
+        // Validate the request before checking an idempotent retry; IDs cannot be repurposed.
+        val known=SettingsHistory.ids(record);require(selected.isNotEmpty()&&selected.distinct().size==selected.size&&selected.all{it in known})
+        val changes=record.getJSONArray("changes");val requested=linkedMapOf<String,String>()
+        for(i in 0 until changes.length()){val d=changes.getJSONObject(i);val id=d.getString("id");if(id in selected)requested[id]=SettingsCatalog.byId.getValue(id).text(d.get("before"))}
+        val prior=history(owner).firstOrNull{it.value.getString("transaction")==requestId}?.value
+        if(prior!=null){check(prior.getString("source")=="rollback"&&prior.getString("reason")==transaction){"TRANSACTION_CONFLICT"}
+            return@atomic save(owner,expected,requested,"rollback","local_pin",transaction,requestId)}
+        val current=read(owner);check(current.revision==expected){"REVISION_CONFLICT"}
+        val restore=SettingsHistory.rollbackPlan(record,current.values,selected)
+        save(owner,expected,restore,"rollback","local_pin",transaction,requestId)
     }
     fun guide(owner:String)=db.list(owner,"state").firstOrNull{it.id=="settings_guide_local_pin"}?.value
     fun saveGuide(owner:String,value:JSONObject)=db.atomic {

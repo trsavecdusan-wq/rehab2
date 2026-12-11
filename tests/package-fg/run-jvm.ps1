@@ -90,6 +90,10 @@ if($LASTEXITCODE -ne 0){throw 'CSV language tests failed'}
 if($LASTEXITCODE -ne 0){throw 'Review test compilation failed'}
 & java -cp "$out;$cp" SettingsReviewTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Review tests failed'}
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'SettingsHistoryTest.java')
+if($LASTEXITCODE -ne 0){throw 'Settings history compilation failed'}
+& java -cp "$out;$cp" SettingsHistoryTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Settings history tests failed'}
 
 & java -cp "$out;$cp" PatientEventValidationTest
 if($LASTEXITCODE -ne 0){throw 'Patient event tests failed'}

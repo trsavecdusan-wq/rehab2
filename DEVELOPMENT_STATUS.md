@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Zgodovina in izbrana povrnitev — kandidat 1.2.930 / 11118
+
+- **IMPLEMENTED; AUDIT-002 / REPORT-SETTINGS-002 delno**: zgodovina ima koledarski in kategorijski filter, strani po 30 skupin, podroben pregled ter PDF ene potrjene skupine. PDF uporablja dejanske prejšnje/nove vrednosti in takratni reviziji tudi po kasnejši povrnitvi; čas je označen kot ura naprave. Izvajalec ni lažno overjen. Izvirni razlog/opomba je privzeto izključen in ga uporabnik lahko izrecno vključi. SL/UK/dvojezično uporablja isti izris, izvoz in deljenje.
+- **IMPLEMENTED**: uporabnik izbere eno ali več nastavitev za povrnitev, nato potrdi natančno razliko. Novejša drugačna vrednost onemogoči to izbiro. Konflikt ali neuspešen zapis razveljavi celotno izbrano skupino; neizbrane vrednosti ostanejo. Idempotentni ID prepreči dvojni audit ob ponovitvi. Povrnitev ustvari novo zgodovino, ne prepiše stare. Pripravljene neshranjene spremembe je treba najprej shraniti ali opustiti.
+- **VERIFIED lokalno**: kompilacija Kotlin/Java (1 min 45 s), celotni JVM, novih 38 kontrol filtrov/izbire/konfliktov/izvirnikov in jezika, 52 kontrol slovarja, instrumentacija in Python sintaksa. Novi Androidov scenarij preverja selektivno povrnitev, dvojno zahtevo, prisiljen rollback, ločitev pacientov, ponovni zagon, izvirni audit ter štiri zgodovinske PDF; dejanski UI preveri skupino dveh polj, filtre, PDF in povrnitev samo enega. Izvedba novega scenarija še čaka.
+- **VERIFIED 926**: [splošni jezikovni/izvozni emulator 48846600625](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48846600625) uspe. Vizualni pregled novih PDF je še v teku. **VERIFIED gradnja 928** [48849401121](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849401121); [spodnji meni/ogledalo 48849485548](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849485548), [vodič 48849490887](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849490887) in [celotni F/G 48849496239](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849496239) še potekajo.
+- **IN_PROGRESS**: celotni F/G, vse nastavitve (katalog ostaja 41 polj), samodejna poročila sprememb, overjene vloge, večnapravnost in preostale dejavnosti. Fizični napravi še nista nadgrajeni. Produkcija, main, podpisovanje in OTA/rollback niso spremenjeni.
+
 ## Spodnji meni v centralnem katalogu — kandidat 1.2.928 / 11116
 
 - **IMPLEMENTED; PARTIAL SETTINGS-CORE-001**: šest izbir vidnosti, višina in celotni vrstni red spodnjih modulov uporabljajo isti katalog, pomoč, skupinsko potrditev, zgodovino, PDF/CSV in obnovo. Katalog ima **41 polj**, še vedno ni celoten. Igre in risanje ohranita svoji ločeni vključitvi. Glavnih 25 ikon se ne ureja.

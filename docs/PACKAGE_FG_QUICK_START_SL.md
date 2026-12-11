@@ -1,5 +1,11 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Zgodovina in povrnitev — testni kandidat 930
+
+V zaščitenem katalogu izberite ZGODOVINA SPREMEMB. Obdobje in kategorija omejita seznam, POČISTI FILTRE vrne vse skupine. Odprite želeno skupino za dejanske prejšnje in nove vrednosti. PDF TE SKUPINE SPREMEMB ponudi jezik; izvirni razlog vključite samo, če ga želite deliti. PDF opisuje takratno spremembo tudi po poznejši obnovi.
+
+POVRNI IZBRANE NASTAVITVE omogoča izbiro posameznih polj. Konfliktne možnosti niso aktivne. Po prvi potrditvi še enkrat preglejte natančno razliko in jo potrdite. Druge vrednosti ostanejo, povrnitev pa dobi nov zapis v zgodovini. Če imate pripravljen neshranjen osnutek, ga prej shranite ali opustite v meniju. Lokalni PIN ne dokazuje identitete konkretnega terapevta.
+
 ## Spodnji meni — testni kandidat 928
 
 V zaščitenih nastavitvah KOMUNIKATOR → OGLEDALO IN SPODNJI GUMBI → SPODNJI GUMBI odprete isti centralni katalog. Vidnost, višino in vrstni red uredite tam; puščici prestavita izbrani modul. Najprej potrdite posamezno vrednost, nato s SHRANI potrdite prikazano skupino sprememb. Spremembe se pokažejo ob vrnitvi v komunikator. Igre in risanje vključite v njunih kategorijah. Glavna mreža ostane nespremenjena.

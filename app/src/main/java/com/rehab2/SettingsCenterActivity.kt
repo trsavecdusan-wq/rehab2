@@ -158,11 +158,66 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             val start=ReportDates.calendarDay(first.value,zone);val end=ReportDates.dayEnd(ReportDates.calendarDay(last.value,zone),zone);require(start<=end);start to end
         }.onSuccess{dialog.dismiss();report(it.first,it.second)}.onFailure{message(t("invalidDate"))}}};dialog.show()
     }
-    private fun history(){page("history");button(t("menu")){home()};work({store.history(owner)}){rows->if(rows.isEmpty())text(t("none"));rows.reversed().forEach{record->val event=record.value
-        button(L10n.date(event.getLong("at"),lang())+"\n"+t("localPin")){val changes=event.getJSONArray("changes");val lines=(0 until changes.length()).map{changes.getJSONObject(it)}.joinToString("\n"){d->val s=SettingsCatalog.byId.getValue(d.getString("id"));s.title.get(lang())+": "+SettingsReports.display(s,d.get("before"),lang())+" → "+SettingsReports.display(s,d.get("after"),lang())}
-            val reason=event.optString("reason");val detail=if(reason.isBlank())"" else "\n"+t(if(event.optString("source")=="rollback")"restoredTransaction" else "original")+": "+reason
-            AlertDialog.Builder(this).setTitle(t("history")).setMessage(lines+detail).setPositiveButton(t("rollback")){_,_->work({store.rollback(owner,event.getString("transaction"),snapshot.revision);store.read(owner)}){snapshot=it;draft.clear();history()}}.setNegativeButton(t("close"),null).show()}
-    }}}
+    private var historyFrom:Long?=null;private var historyUntil:Long?=null;private var historyCategory:String?=null
+    private fun history(offset:Int=0){page("history");button(t("menu")){home()}
+        button(t("historyPeriod")){historyPeriod()}
+        button(t("historyCategory")+": "+(historyCategory?.let{SettingsCatalog.category(it,lang())}?:t("historyAllCategories"))){
+            val categories=SettingsCatalog.all.map{it.category}.distinct()
+            AlertDialog.Builder(this).setTitle(t("historyCategory")).setItems((listOf(t("historyAllCategories"))+categories.map{SettingsCatalog.category(it,lang())}).toTypedArray()){_,index->historyCategory=if(index==0)null else categories[index-1];history()}.setNegativeButton(t("cancel"),null).show()}
+        if(historyFrom!=null)text(L10n.date(historyFrom!!,lang())+" — "+L10n.date(historyUntil!!,lang()))
+        if(historyFrom!=null||historyCategory!=null)button(t("historyClearFilters")){historyFrom=null;historyUntil=null;historyCategory=null;history()}
+        work({SettingsHistory.filter(store.history(owner).map{it.value},historyFrom,historyUntil,historyCategory)}){rows->
+            if(rows.isEmpty())text(t("none"))
+            rows.drop(offset).take(30).forEach{event->val source=event.getString("source")
+                button(L10n.date(event.getLong("at"),lang())+"\n"+t("source.$source")+" · "+L10n.number(SettingsHistory.ids(event).size,lang())){historyEvent(event)}}
+            if(offset>0)button(t("previous")){history((offset-30).coerceAtLeast(0))}
+            if(offset+30<rows.size)button(t("next")){history(offset+30)}
+        }
+    }
+    private fun historyPeriod(){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)};val zone=java.util.TimeZone.getDefault()
+        fun field(key:String,value:Long):CalendarDateField{body.addView(TextView(this).apply{text=t(key)});val edit=EditText(this).apply{contentDescription=t(key);minHeight=64};body.addView(edit)
+            return CalendarDateField(this,edit){lang()}.apply{pastOnly=true;setOriginal(com.rehab2.patient.PatientDates.today(value,zone))}}
+        val first=field("from",historyFrom?:java.util.Calendar.getInstance(zone).apply{add(java.util.Calendar.DAY_OF_MONTH,-7)}.timeInMillis)
+        val last=field("to",historyUntil?:System.currentTimeMillis())
+        val dialog=AlertDialog.Builder(this).setTitle(t("historyPeriod")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{
+            val from=ReportDates.calendarDay(first.value,zone);val until=ReportDates.dayEnd(ReportDates.calendarDay(last.value,zone),zone);require(from<=until);from to until
+        }.onSuccess{(from,until)->historyFrom=from;historyUntil=until;dialog.dismiss();history()}.onFailure{message(t("invalidDate"))}}};dialog.show()
+    }
+    private fun historyEvent(event:JSONObject){page("historyDetail");button(t("history")){history()}
+        text(L10n.date(event.getLong("at"),lang())+"\n"+t("source."+event.getString("source"))+"\n"+t("changeActor")+": "+t("unverifiedActor"))
+        text(t("transaction")+": "+event.getString("transaction"),14f)
+        val changes=event.getJSONArray("changes")
+        for(i in 0 until changes.length()){val d=changes.getJSONObject(i);val s=SettingsCatalog.byId[d.getString("id")]?:continue
+            text(s.title.get(lang()),20f);text(t("before")+": "+SettingsReports.display(s,d.get("before"),lang())+"\n"+t("after")+": "+SettingsReports.display(s,d.get("after"),lang()))}
+        event.optString("reason").takeIf{it.isNotBlank()}?.let{text(t(if(event.optString("source")=="rollback")"restoredTransaction" else "original")+": "+it)}
+        button(t("transactionPdf")){transactionPdf(event.getString("transaction"))}
+        button(t("rollbackSelected")){if(draft.isNotEmpty())message(t("historyUnsaved"))else rollbackSelection(event)}
+    }
+    private fun rollbackSelection(event:JSONObject){work({store.read(owner)}){current->
+        snapshot=current;val selected=linkedSetOf<String>();val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}
+        body.addView(TextView(this).apply{text=t("rollbackSelectionHelp");textSize=18f})
+        SettingsHistory.ids(event).forEach{id->val s=SettingsCatalog.byId[id]?:return@forEach
+            val compatible=runCatching{SettingsHistory.rollbackPlan(event,current.values,listOf(id))}.isSuccess
+            body.addView(CheckBox(this).apply{text=s.title.get(lang())+if(compatible)"" else " — "+t("conflict");contentDescription=s.title.get(lang());isEnabled=compatible;minHeight=64
+                setOnCheckedChangeListener{_,checked->if(checked)selected.add(id)else selected.remove(id)}})}
+        val dialog=AlertDialog.Builder(this).setTitle(t("rollbackSelected")).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+            if(selected.isEmpty()){message(t("rollbackChoose"));return@setOnClickListener}
+            val ids=selected.toList();val plan=runCatching{SettingsHistory.rollbackPlan(event,current.values,ids)}.getOrElse{message(t("conflict"));return@setOnClickListener}
+            val diff=plan.entries.joinToString("\n\n"){(id,value)->val s=SettingsCatalog.byId.getValue(id);s.title.get(lang())+"\n"+SettingsReports.display(s,current.values.get(s.key),lang())+" → "+SettingsReports.display(s,s.parse(value),lang())}
+            dialog.dismiss();val request=java.util.UUID.randomUUID().toString()
+            AlertDialog.Builder(this).setTitle(t("rollbackSelected")).setMessage(diff).setPositiveButton(t("confirm")){_,_->
+                work({store.rollbackSelected(owner,event.getString("transaction"),current.revision,ids,request);store.read(owner)}){snapshot=it;history()}
+            }.setNegativeButton(t("cancel"),null).show()
+        }};dialog.show()
+    }}
+    private fun transactionPdf(transaction:String){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};val languages=ReportLanguagePicker(this);body.addView(languages)
+        val original=CheckBox(this).apply{text=t("historyIncludeReason");isChecked=false};body.addView(original)
+        AlertDialog.Builder(this).setTitle(t("transactionPdf")).setView(body).setPositiveButton(t("confirm")){_,_->val language=languages.primary;val secondary=languages.secondary;val include=original.isChecked
+            work({val event=store.history(owner).first{it.value.getString("transaction")==transaction}.value;SettingsReports.transactionInLanguages(this,store.db,owner,event,language,secondary,include)}){ReportPreviewActivity.open(this,it)}
+        }.setNegativeButton(t("cancel"),null).show()
+    }
     private var review:SettingsReview?=null
     private fun startGuide(){
         if(draft.isNotEmpty()){AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->draft.clear();startGuide()}.setNegativeButton(t("cancel"),null).show();return}

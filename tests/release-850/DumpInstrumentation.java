@@ -349,7 +349,40 @@ public class DumpInstrumentation extends Instrumentation {
         check(rejected&&invoke(invoke(store,"read",owner),"getRevision").equals(before)&&((java.util.List<?>)invoke(store,"history",owner)).size()==audits,"Failed cursor write did not roll back value/audit");
         String tx=java.util.UUID.randomUUID().toString();invoke(store,"save",owner,before,edit,"manual","local_pin","",tx);
         Object changed=invoke(reviews,"load",owner,"local");check(invoke(changed,"getReset").equals(true)&&invoke(invoke(changed,"getProgress"),"getIndex").equals(0),"Changed settings reused stale progress");
-        invoke(store,"close");return "PASS: atomic value/audit/cursor, stale retry rejected, owner/reviewer isolation, restart, exclusive review/skip, partial summary, rollback on cursor failure, revision reset and three Unicode PDFs";
+        testSettingsHistory(loader,db,store);
+        invoke(store,"close");return "PASS: atomic value/audit/cursor, stale retry rejected, owner/reviewer isolation, restart, exclusive review/skip, partial summary, rollback on cursor failure, revision reset, selective audit restoration and Unicode PDFs";
+    }
+    private void testSettingsHistory(final ClassLoader loader,final Object db,final Object store)throws Exception {
+        final String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk"),transaction=java.util.UUID.randomUUID().toString();
+        java.util.Map<String,String> edits=new java.util.LinkedHashMap<>();edits.put("learning.rounds","5");edits.put("games.gamesEnabled","true");
+        invoke(store,"save",owner,0L,edits,"manual","local_pin","PRIVATE_HISTORY_NOTE ČŠŽ Її Ґґ",transaction);
+        final org.json.JSONObject event=(org.json.JSONObject)invoke(((java.util.List<?>)invoke(store,"history",owner)).get(0),"getValue");String original=event.toString();
+        final String request=java.util.UUID.randomUUID().toString();final java.util.List<String> selected=java.util.Collections.singletonList("learning.rounds");
+        invoke(store,"rollbackSelected",owner,transaction,2L,selected,request);invoke(store,"rollbackSelected",owner,transaction,2L,selected,request);
+        Object current=invoke(store,"read",owner);org.json.JSONObject values=(org.json.JSONObject)invoke(current,"getValues");
+        check(values.getInt("rounds")==3&&values.getBoolean("gamesEnabled")&&invoke(current,"getRevision").equals(3L),"Partial restore touched another value or replay changed revision");
+        check(((java.util.List<?>)invoke(store,"history",owner)).size()==2,"Partial rollback duplicate or missing audit");
+        boolean failed=false;try{invoke(store,"rollbackSelected",owner,transaction,3L,java.util.Collections.singletonList("games.gamesEnabled"),request);}catch(Exception e){failed=true;}check(failed,"Rollback request ID reused for different selection");
+        failed=false;try{invoke(store,"rollbackSelected",other,transaction,0L,selected,java.util.UUID.randomUUID().toString());}catch(Exception e){failed=true;}check(failed&&((java.util.List<?>)invoke(store,"history",other)).isEmpty(),"Cross-patient rollback accepted");
+        failed=false;try{invoke(store,"rollbackSelected",owner,transaction,3L,java.util.Arrays.asList("learning.rounds","games.gamesEnabled"),java.util.UUID.randomUUID().toString());}catch(Exception e){failed=true;}
+        check(failed&&((org.json.JSONObject)invoke(invoke(store,"read",owner),"getValues")).getBoolean("gamesEnabled"),"Conflict partially restored other setting");
+        failed=false;try{invoke(store,"rollbackSelected",owner,transaction,2L,java.util.Collections.singletonList("games.gamesEnabled"),java.util.UUID.randomUUID().toString());}catch(Exception e){failed=true;}check(failed,"Stale revision restored a value");
+        final Class<?> function=loader.loadClass("kotlin.jvm.functions.Function0");
+        Object abort=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{function},new java.lang.reflect.InvocationHandler(){
+            public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] arguments)throws Throwable {
+                if(method.getName().equals("invoke")){DumpInstrumentation.invoke(store,"rollbackSelected",owner,transaction,3L,java.util.Collections.singletonList("games.gamesEnabled"),java.util.UUID.randomUUID().toString());throw new IllegalStateException("SYNTHETIC_HISTORY_ABORT");}return null;
+            }
+        });
+        failed=false;try{invoke(db,"atomic",abort);}catch(Exception e){failed=true;}
+        check(failed&&invoke(invoke(store,"read",owner),"getRevision").equals(3L)&&((java.util.List<?>)invoke(store,"history",owner)).size()==2,"Failed selective restore did not roll back audit/value");
+        invoke(db,"close");check(((org.json.JSONObject)invoke(invoke(store,"read",owner),"getValues")).getInt("rounds")==3,"Selected rollback lost on reopen");
+        Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
+        for(String language:new String[]{"sl","uk","bilingual","original"}){
+            String primary=language.equals("sl")?"sl":"uk",secondary=language.equals("bilingual")?"sl":null;
+            byte[] pdf=(byte[])invoke(reports,"transactionInLanguages",getContext(),db,owner,event,primary,secondary,language.equals("original"));
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-history-"+language+".pdf"))){file.write(pdf);}
+        }
+        check(original.equals(((org.json.JSONObject)invoke(((java.util.List<?>)invoke(store,"history",owner)).get(0),"getValue")).toString()),"Historical source changed after restore/report");
     }
     private String testMirrorSettings()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");

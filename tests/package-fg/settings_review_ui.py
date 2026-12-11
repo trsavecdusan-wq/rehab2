@@ -4,6 +4,7 @@ def settings_review_ui(active):
  probe=adb('shell','am','instrument','-w','-e','settingsReviewTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'settings-review-native.txt').write_text(probe);assert 'settingsReviewTest=PASS:' in probe,probe
  for lang in ['sl','uk','bilingual']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-review-{lang}.pdf',str(out/f'fg-review-{lang}.pdf'))
+ for lang in ['sl','uk','bilingual','original']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-history-{lang}.pdf',str(out/f'fg-history-{lang}.pdf'))
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  restart();grid=node(save('review-grid-before'),'com.rehab2:id/mainAacGridContainer');positions=[(n.get('resource-id'),n.get('text')) for n in grid.iter('node')]
  def open_guide(pack):
@@ -37,3 +38,5 @@ def settings_review_ui(active):
  after=node(save('review-grid-after'),'com.rehab2:id/mainAacGridContainer');assert positions==[(n.get('resource-id'),n.get('text')) for n in after.iter('node')]
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Guide: PIN, explicit value confirmation, independent skip, process-death resume, partial summary, document-language picker, real PDF preview/share chooser without sending; SL/UK and unchanged UUID/grid')
+ history_scope=dict(globals());exec(Path('tests/package-fg/settings_history_ui.py').read_text(),history_scope)
+ history_scope['settings_history_ui'](active)

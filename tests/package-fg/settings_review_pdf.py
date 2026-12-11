@@ -17,3 +17,18 @@ for language in ['sl','uk','bilingual']:
   for key,count in [('ui.reviewReviewed',0),('ui.reviewChanged',1),('ui.reviewSkipped',2),('ui.reviewRemaining',39)]:assert packs[language][key]+': '+str(count) in text,(language,key)
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
  print(f'VERIFIED {language}: {len(reader.pages)} review pages, partial outcomes, actual committed change, private content excluded')
+
+for language in ['sl','uk','bilingual','original']:
+ reader=PdfReader(directory/f'fg-history-{language}.pdf')
+ text=unicodedata.normalize('NFKC',' '.join(('\n'.join(p.extract_text() for p in reader.pages)).split()))
+ expected=['sl','uk'] if language=='bilingual' else ['sl' if language=='sl' else 'uk']
+ for lang in expected:
+  for key in ['ui.reportTransactionTitle','ui.unverifiedActor','ui.source.manual','setting.learning.rounds.title','setting.games.gamesEnabled.title','ui.before','ui.after']:assert packs[lang][key] in text,(language,key)
+  assert packs[lang]['ui.reportRevision']+': 0 → 2' in text,(language,'Historical revision replaced with current revision')
+  # The source event still describes 3 -> 5 even though rounds were restored to 3.
+  assert packs[lang]['ui.before']+': 3' in text and packs[lang]['ui.after']+': 5' in text
+ assert ('PRIVATE_HISTORY_NOTE ČŠŽ Її Ґґ' in text)==(language=='original'),(language,'Reason lost or exported without opt-in')
+ assert '\ufffd' not in text and 'PRIVATE_REVIEW_NOTE' not in text
+ if len(expected)==1:assert packs['uk' if expected[0]=='sl' else 'sl']['ui.reportTransactionTitle'] not in text
+ assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
+ print(f'VERIFIED history {language}: exact historical event, no fabricated actor, original reason opt-in, Unicode and document language')

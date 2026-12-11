@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Kandidat 930 — filtrirana zgodovina, posamezna povrnitev in zgodovinski PDF
+
+`SettingsHistory` je projekcija obstoječega audita brez nove zbirke. `SettingsStore.rollbackSelected` preverja izbrana polja, trenutno revizijo in predhodno potrjene vrednosti ter zapiše obnovo/audit v isti transakciji. Neizbrano polje z novejšo spremembo ne blokira dovoljenega posameznega popravka; izbrano konfliktno polje zavrne celo skupino. Ponovitev istega ID z istim zahtevkom je idempotentna, sprememba njegovega pomena je zavrnjena. Stara zgodovina se ne spreminja.
+
+`SettingsCenterActivity` doda filter po obdobju/kategoriji, straničenje, dejanski podrobni pregled in dve izrecni potrditvi izbire ter razlike. Pri neshranjenem osnutku ne izgubi dela zaradi povrnitve. `SettingsReports.transactionInLanguages` izvozi konkreten zgodovinski dogodek, ne trenutne vrednosti; prejšnja/nova revizija sta vidni. Overjen izvajalec ni izmišljen. Razlog se v izvirniku vključi samo po izbiri. Enotni SL/UK viri, PDF in predogled/deljenje ostanejo isti.
+
+38 novih JVM kontrol in celoten obstoječi sklop, kompilacija, 52 kontrol slovarja, Java instrumentacija in Python sintaksa uspejo. Novi nativni test vsebuje preklic zunanje transakcije po uspešnem zapisu obnove, ponovitev dostave, konflikt, drugega pacienta in ponovni zagon. Novi UI test zajame skupinsko shranitev, filtre, predogled in obnovo samo enega od dveh polj. Štirje zgodovinski PDF imajo test izvirnih vrednosti/Unicode/jezika in opt-in razloga. Nova Androidova izvedba in vizualni pregled še čakata. Samodejna pošta, overjeni računi in polni katalog s tem niso zaključeni.
+
 ## Kandidat 928 — isti katalog za spodnji meni
 
 `ModuleConfiguration`, `PatientModules`, `SettingsStore`, `SettingsCatalog`, `SettingsCenterActivity` in `SettingsReports` povežejo šest obstoječih izbir vidnosti, višino in vrstni red z obstoječo šifrirano shrambo in auditom. Nov tip ORDER zahteva točno permutacijo vseh znanih modulov, brez podvojitev/izpustov. Stare CSV sheme ne sprejmejo novega polja pod staro oznako. Izvoz imen in pomoč uporabljata centralne SL/UK vire. Vrstni red glavnih ikon ni del teh nastavitev.

@@ -8,6 +8,21 @@ import org.json.JSONObject
 object SettingsReports {
     data class Row(val name:String,val before:String,val after:String,val detail:String="")
     private fun secondary(language:String,bilingual:Boolean)=if(bilingual)L10n.supported().firstOrNull{it!=language} else null
+    fun transactionInLanguages(c:Context,db:RehabDatabase,owner:String,event:JSONObject,language:String,secondary:String?,includeReason:Boolean):ByteArray {
+        ReportDocument.validateLanguages(language,secondary);SettingsHistory.ids(event)
+        val changes=event.getJSONArray("changes")
+        val rows=(0 until changes.length()).mapNotNull{index->val d=changes.getJSONObject(index)
+            SettingsCatalog.byId[d.getString("id")]?.takeIf{it.exportable&&!it.sensitive}?.let{s->Row(ReportDocument.label(s.title.key,language,secondary),
+                displayInLanguages(s,d.get("before"),language,secondary),displayInLanguages(s,d.get("after"),language,secondary))}}
+        fun text(key:String)=ReportDocument.label(key,language,secondary)
+        val source=event.getString("source");require(source in setOf("manual","csv","template","rollback","guide","legacy_editor"))
+        val transaction=event.getString("transaction");require(java.util.UUID.fromString(transaction).toString()==transaction)
+        val metadata=listOf(text("ui.transaction")+": "+transaction,text("ui.changeTime")+": "+L10n.date(event.getLong("at"),language),
+            text("ui.changeSource")+": "+text("ui.source.$source"),text("ui.changeActor")+": "+text("ui.unverifiedActor"),
+            text("ui.reportRevision")+": "+event.getLong("beforeRevision")+" → "+event.getLong("afterRevision"))
+        val reason=if(includeReason)event.optString("reason").take(1000) else ""
+        return pdf(c,db.number(owner),event.getLong("afterRevision"),language,secondary,"ui.reportTransactionTitle",rows,reason,"ui.before","ui.after",metadata)
+    }
     fun current(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,bilingual:Boolean,notes:String):ByteArray =
         currentInLanguages(c,db,snapshot,language,secondary(language,bilingual),notes)
     fun currentInLanguages(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,secondary:String?,notes:String):ByteArray {
@@ -41,13 +56,14 @@ object SettingsReports {
     fun choice(s:SettingsCatalog.Spec,value:String,language:String)=L10n.text((if(s.id=="modules.moduleOrder")"screen.modules.label." else if(s.id=="drawing.drawingMotifs")"drawing.motif." else "content.")+value,language)
     private fun displayInLanguages(s:SettingsCatalog.Spec,value:Any,language:String,secondary:String?)=
         display(s,value,language)+(secondary?.let{" / "+display(s,value,it)}?:"")
-    private fun pdf(c:Context,number:Long,revision:Long,language:String,secondary:String?,title:String,rows:List<Row>,notes:String,first:String,second:String):ByteArray {
+    private fun pdf(c:Context,number:Long,revision:Long,language:String,secondary:String?,title:String,rows:List<Row>,notes:String,first:String,second:String,metadata:List<String> = emptyList()):ByteArray {
         ReportDocument.validateLanguages(language,secondary);require(notes.length<=3000&&rows.size<=500)
         fun text(k:String)=ReportDocument.label(k,language,secondary)
         val blocks=mutableListOf(ReportDocument.Paragraph("REHAB",22f,true),ReportDocument.Paragraph(text(title),18f,true))
         val version=runCatching{c.packageManager.getPackageInfo("com.rehab2",0).versionName}.getOrNull().orEmpty()
         listOf(text("ui.reportNumber")+": "+number.toString().padStart(6,'0'),text("ui.reportDate")+": "+L10n.date(System.currentTimeMillis(),language),text("ui.reportVersion")+": "+version+"   "+text("ui.reportRevision")+": "+revision,
             text("ui.reportDevice")+": "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,text(if(title=="ui.reportCurrentTitle")"ui.reportScope" else "ui.reportChangesScope")).forEach{blocks.add(ReportDocument.Paragraph(it,10f))}
+        metadata.forEach{blocks.add(ReportDocument.Paragraph(it,10f))}
         for((index,row) in rows.withIndex()){
             val group="setting_$index"
             blocks.add(ReportDocument.Paragraph(row.name,12f,true,group))
