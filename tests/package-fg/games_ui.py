@@ -42,6 +42,21 @@ def games_ui(active):
  # Android Home pauses; returning to the app must not silently resume an activity.
  shell('input keyevent KEYCODE_HOME');restart();tap(open_games(sl),sl['games.resumeSaved']);assert node(save('games-home-paused'),sl['games.resume']) is not None
  tap(seek(sl['games.stop']),sl['games.stop']);assert node(save('games-voluntary-stop'),sl['games.resumeSaved']) is None
+ # Sample matching is a distinct task: wrong choice remains on this board, solving waits for Next.
+ tap(seek(sl['games.bubbles.title']),sl['games.bubbles.title']);tap(save('bubbles-choice-sl'),sl['games.start']);t=save('bubbles-start-sl')
+ sample=next(n.get('text') for n in t.iter('node') if n.get('class')=='android.widget.TextView' and n.get('text') in [sl['content.learning.word.'+c] for c in ['red','blue','green','yellow','white','black']])
+ cells=[n for n in t.iter('node') if n.get('content-desc','').startswith('Polje ')]
+ assert len(cells)==4
+ click_node(next(n for n in cells if not n.get('content-desc').endswith(': '+sample)));t=save('bubbles-other-choice')
+ assert node(t,sl['games.target.another']) is not None
+ click_node(next(n for n in t.iter('node') if n.get('content-desc','').startswith('Polje ') and n.get('content-desc').endswith(': '+sample)))
+ t=save('bubbles-solved');assert node(t,sl['games.next']) is not None
+ tap(t,sl['games.exit']);restart();tap(open_games(sl),sl['games.resumeSaved']);tap(save('bubbles-paused-restart'),sl['games.resume'])
+ t=save('bubbles-resumed-solved');assert node(t,sl['games.next']) is not None
+ tap(t,sl['games.next']);t=save('bubbles-round-two');assert any('Plošča 2 od 8' in n.get('text','') for n in t.iter('node'))
+ tap(seek(sl['games.help']),sl['games.help']);t=save('bubbles-help');assert all(n.get('enabled')=='false' for n in t.iter('node') if n.get('content-desc','').startswith('Polje '))
+ tap(seek(sl['games.next']),sl['games.next']);t=save('bubbles-help-dismissed');assert any('Plošča 2 od 8' in n.get('text','') for n in t.iter('node'))
+ tap(seek(sl['games.stop']),sl['games.stop'])
  tap(save('games-home-exit'),sl['games.exit'])
  tap(save('games-language-change'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('games-language-uk'),'UA')
  t=open_games(uk);tap(t,uk['games.blocks.title']);tap(save('games-blocks-choice-uk'),uk['games.start']);t=save('games-blocks-start-uk')
@@ -49,6 +64,13 @@ def games_ui(active):
  assert node(t,uk['games.exit']) is not None
  tap(seek(uk['games.drop']),uk['games.drop']);tap(seek(uk['games.pause']),uk['games.pause']);t=save('games-blocks-paused-uk');assert node(t,uk['games.resume']) is not None
  tap(t,uk['games.resume']);t=save('games-blocks-resumed-uk');assert node(t,uk['games.blocks.manualHelp']) is not None
+ tap(seek(uk['games.stop']),uk['games.stop']);tap(seek(uk['games.butterfly.title']),uk['games.butterfly.title']);tap(save('butterfly-choice-uk'),uk['games.start'])
+ t=save('butterfly-start-uk');cells=[n for n in t.iter('node') if n.get('content-desc','').startswith('Клітинка ')]
+ assert len(cells)==4 and len([n for n in cells if n.get('text')=='🦋'])==1
+ before=[n.get('content-desc') for n in cells];time.sleep(3);t=save('butterfly-still-uk');assert [n.get('content-desc') for n in t.iter('node') if n.get('content-desc','').startswith('Клітинка ')]==before
+ click_node(next(n for n in t.iter('node') if n.get('text')=='🦋'));t=save('butterfly-solved-uk');assert node(t,uk['games.next']) is not None
+ tap(t,uk['games.next']);assert any('Поле 2 з 8' in n.get('text','') for n in save('butterfly-next-uk').iter('node'))
  shell('input keyevent KEYCODE_BACK');assert node(save('games-android-back'),'com.rehab2:id/mainAacGridContainer') is not None
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
+ checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

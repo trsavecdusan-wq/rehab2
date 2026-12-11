@@ -39,7 +39,7 @@ object SettingsCsv {
             val template=row[13]=="template";if(seen.size==1){isTemplate=template;exportId=row[14]}
             if(template&&(!s.templateAllowed||s.key in listOf("source","voice")))errors.add("PERSONAL_TEMPLATE_FIELD:$id")
             if(template!=isTemplate||row[14]!=exportId||runCatching{UUID.fromString(exportId).toString()==exportId}.getOrDefault(false).not())errors.add("EXPORT_ID:$id")
-            if(row[11]!="1"||row[12]!=catalog||s.namespace !in SettingsCatalog.namespaces(catalog))errors.add("SCHEMA:$id")
+            if(row[11]!="1"||row[12]!=catalog||!SettingsCatalog.supports(catalog,s))errors.add("SCHEMA:$id")
             if(if(template)!allowTemplate else row[13]!=snapshot.owner)errors.add("PATIENT:$id")
             if(row[10]!=(if(template)"0" else snapshot.revision.toString()))errors.add("REVISION:$id")
             if(row[5]!=s.kind.name||row[6]!=s.unit||row[7]!=s.allowed()||row[8]!=s.scope||row[9]!=s.importable.toString()||!s.importable||s.sensitive)errors.add("METADATA:$id")

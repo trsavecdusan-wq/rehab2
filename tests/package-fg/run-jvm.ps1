@@ -14,6 +14,10 @@ New-Item -ItemType Directory -Force $out | Out-Null
 if($LASTEXITCODE -ne 0){throw 'Games test compilation failed'}
 & java -cp "$out;$cp" GamesTest
 if($LASTEXITCODE -ne 0){throw 'Games tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'TargetGamesTest.java')
+if($LASTEXITCODE -ne 0){throw 'Target test compilation failed'}
+& java -cp "$out;$cp" TargetGamesTest
+if($LASTEXITCODE -ne 0){throw 'Target tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'MusicTest.java')
 if($LASTEXITCODE -ne 0){throw 'Music test compilation failed'}
 & java -cp "$out;$cp" MusicTest

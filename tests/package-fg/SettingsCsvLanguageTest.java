@@ -38,11 +38,11 @@ public final class SettingsCsvLanguageTest {
             check(CSV.preview(bytes(rows),snapshot,false).getValid(),"Missing/changed display language rejected valid identifiers");
             List<List<String>> old=rows(data);old.get(0).set(1,"1");old.remove(1);
             check(CSV.preview(bytes(old),snapshot,false).getValid(),"Existing v1 export no longer readable");
-            for(String previous:Arrays.asList("fg-learning-1","fg-catalog-2","fg-catalog-3")){
-                old=rows(data);old.get(0).set(2,previous);old.removeIf(r->!r.isEmpty()&&(r.get(0).startsWith("drawing.")||(!previous.equals("fg-catalog-3")&&r.get(0).startsWith("games."))||(previous.equals("fg-learning-1")&&r.get(0).startsWith("usage."))));
+            for(String previous:Arrays.asList("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4")){
+                old=rows(data);old.get(0).set(2,previous);old.removeIf(r->!r.isEmpty()&&(r.get(0).equals("games.bubblesLevel")||r.get(0).equals("games.butterflyLevel")||(!previous.equals("fg-catalog-4")&&r.get(0).startsWith("drawing."))||((previous.equals("fg-learning-1")||previous.equals("fg-catalog-2"))&&r.get(0).startsWith("games."))||(previous.equals("fg-learning-1")&&r.get(0).startsWith("usage."))));
                 for(int i=3;i<old.size();i++)old.get(i).set(12,previous);
                 check(CSV.preview(bytes(old),snapshot,false).getValid(),"Previous catalog CSV no longer readable");
-                List<String> injected=new ArrayList<>(item(rows(data),"drawing.drawingEnabled"));injected.set(12,previous);old.add(injected);invalid(old,snapshot);
+                List<String> injected=new ArrayList<>(item(rows(data),previous.equals("fg-catalog-4")?"games.bubblesLevel":"drawing.drawingEnabled"));injected.set(12,previous);old.add(injected);invalid(old,snapshot);
             }
             for(int column:new int[]{0,3,5,6,7,8,9,10,11,12,13,14}){
                 List<List<String>> bad=rows(data);item(bad,"learning.rounds").set(column,"tampered");invalid(bad,snapshot);

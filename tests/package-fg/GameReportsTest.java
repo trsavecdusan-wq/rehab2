@@ -39,6 +39,21 @@ public final class GameReportsTest {
   JSONObject invalid=new JSONObject(rec.toString()).put("patient",UUID.randomUUID().toString());var bad=PatientOverview.INSTANCE.source(owner,snapshot(invalid),"");
   check(view(bad,"2020-02-25","").getInvalidSources()==1&&GameReports.INSTANCE.rows(bad,view(bad,"2020-02-25","")).isEmpty(),"Wrong patient game included");
   invalid=new JSONObject(rec.toString()).put("exercise","unknown");bad=PatientOverview.INSTANCE.source(owner,snapshot(invalid),"");check(view(bad,"2020-02-25","").getInvalidSources()==1,"Malformed game blocks whole overview");
+  for(String kind:Arrays.asList("bubbles","butterfly")){
+   TargetGame target=new TargetGame(kind,2,7);int correct=-1,wrong=-1;for(int i=0;i<target.getSize();i++){if(target.isTarget(i))correct=i;else wrong=i;}
+   target.choose(wrong);target.choose(correct);
+   JSONObject targetRow=new JSONObject(rec.toString()).put("exercise",kind).put("game",target.snapshot());
+   var targetSource=PatientOverview.INSTANCE.source(owner,snapshot(targetRow),"");var targetView=view(targetSource,"2020-02-25","");
+   check(GameReports.INSTANCE.rows(targetSource,targetView).size()==1,"Target activity omitted");
+   for(String language:Arrays.asList("sl","uk")){
+    var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(targetSource,targetView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
+    check(data.get(0).get(1).equals("2"),"New column contract not versioned");
+    check(row.get(fields.indexOf("target_hits")).equals("1")&&row.get(fields.indexOf("non_target_choices")).equals("1"),"Target metrics lost");
+    check(row.get(fields.indexOf("matched_pairs")).isEmpty()&&row.get(fields.indexOf("mismatched_pairs")).isEmpty()&&row.get(fields.indexOf("placed_shapes")).isEmpty(),"Mixed task metrics");
+    var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(targetSource,targetView).get(0),language,TimeZone.getTimeZone("UTC"));
+    check(labels.stream().anyMatch(x->x.getFirst().equals("gameReport.targetHits"))&&labels.stream().noneMatch(x->x.getFirst().equals("gameReport.pairs")),"Wrong task presented");
+   }
+  }
   System.out.println("Game reports: "+checks+" historical, privacy, localization and measured-use separation checks passed");
  }
 }

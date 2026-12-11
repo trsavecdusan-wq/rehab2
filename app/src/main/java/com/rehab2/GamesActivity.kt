@@ -29,6 +29,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var record=JSONObject()
     private var memory:MemoryGame?=null
     private var blocks:FallingBlocks?=null
+    private var target:TargetGame?=null
     private var history=emptyList<JSONObject>()
     private var preferences=emptyMap<String,JSONObject>()
     private var settingsRevision=0L
@@ -99,7 +100,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
-    private fun loadHome(){session=null;memory=null;blocks=null;page(t("title"));message.text=t("loading")
+    private fun loadHome(){session=null;memory=null;blocks=null;target=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
@@ -110,12 +111,14 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             button(t("memory.title")){choose("memory")}
             button(t("blocks.title")){choose("blocks")}
+            button(t("bubbles.title")){choose("bubbles")}
+            button(t("butterfly.title")){choose("butterfly")}
             button(t("notNow")){finish()}
         }
     }
     private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
         val levels=if(kind=="memory")(2..6).toList() else (1..6).toList()
-        val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "blocksLevel")
+        val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
         val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
         root.addView(select,LinearLayout.LayoutParams(-1,dp(64)))
@@ -123,6 +126,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val suggested=GameRecord.memoryProposal(history,owner,L10n.ui(this),default)
             if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
         }
+        if(kind in TargetGame.kinds){val suggested=GameRecord.targetProposal(history,owner,kind,L10n.ui(this),default)
+            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
         button(t("start")){start(kind,levels[select.selectedItemPosition])}
         button(t("notNow")){loadHome()}
     }
@@ -131,6 +136,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         session=ActivitySession(owner,id,language).also{check(it.accept(owner,it.generation()));check(it.start(owner,it.generation()))}
         memory=if(kind=="memory")MemoryGame(level,java.security.SecureRandom().nextLong())else null
         blocks=if(kind=="blocks")FallingBlocks(level,java.security.SecureRandom().nextLong())else null
+        target=if(kind in TargetGame.kinds)TargetGame(kind,level,java.security.SecureRandom().nextLong())else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
@@ -143,6 +149,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         record=JSONObject(value.toString());val kind=value.getString("exercise")
         memory=if(kind=="memory")MemoryGame.restore(value.getJSONObject("game"))else null
         blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
+        target=if(kind in TargetGame.kinds)TargetGame.restore(value.getJSONObject("game"))else null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
         persist("PAUSED");pausedPage()
@@ -179,24 +186,54 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("drop")){if(active()){g.drop();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
             scheduleFall()
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null;persist("ACTIVE");if(memory!=null)render() else message.text=t("blocks.help")}}
+        target?.let{g->
+            message.text=t("target.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
+                t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "${g.kind}.choose")
+            if(g.kind=="bubbles")root.addView(TextView(this).apply{
+                text=L10n.text("content.learning.word.${targetColors[g.target]}",L10n.ui(this@GamesActivity));textSize=30f
+                setTextColor(0xff202020.toInt());setBackgroundColor(0xfff0f3f5.toInt());gravity=android.view.Gravity.CENTER;minHeight=dp(60)
+                setPadding(dp(16),dp(6),dp(16),dp(6));compoundDrawablePadding=dp(12)
+                setCompoundDrawables(targetSwatch(g.target),null,null,null)
+            })
+            (0 until g.size).toList().chunked(g.columns).forEach{indices->
+                val row=LinearLayout(this);root.addView(row)
+                indices.forEach{i->
+                    val chosen=g.selected(i);val symbol=g.symbol(i)
+                    val label=if(g.kind=="butterfly"){if(symbol==0)t("butterfly.target") else t("target.empty")}else L10n.text("content.learning.word.${targetColors[symbol]}",L10n.ui(this))
+                    button(if(chosen)"✓" else if(g.kind=="butterfly"){if(symbol==0)"🦋" else "·"}else "",row){
+                        if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.isTarget(i))message.text=t("target.another")}}
+                    }.apply{
+                        textSize=if(g.kind=="butterfly")32f else 42f;minHeight=dp(72)
+                        contentDescription=t("target.cell","count" to number(i+1),"label" to label)
+                        if(g.kind=="bubbles"&&!chosen)setCompoundDrawables(null,targetSwatch(symbol),null,null)
+                        if(helpShowing&&g.isTarget(i))setBackgroundColor(0xfff7dc82.toInt())
+                        isEnabled=!chosen&&!g.awaitingNext&&!helpShowing
+                    }
+                }
+            }
+            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+        }
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
         beginUsage()
     }
     private fun scheduleFall(){handler.removeCallbacks(fall);if(active()&&blocks?.level?.let{it>1}==true&&settings.optBoolean("automaticFall"))handler.postDelayed(fall,settings.getInt("fallIntervalMs").toLong())}
+    private fun targetSwatch(index:Int)=android.graphics.drawable.GradientDrawable().apply{
+        shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(targetPaints[index]);setStroke(dp(2),0xff202020.toInt());setBounds(0,0,dp(40),dp(40))
+    }
     private fun account(){saveUsage(false);handler.removeCallbacks(fall);if(activeAt>0){duration+=(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0);activeAt=0}}
     private fun pause(){val s=session?:return
         if(s.state()==ActivitySession.State.ACTIVE){account();s.incomingCall();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")}
         if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()
     }
     private fun pausedPage(){page(t("pause"));message.text=t("pausedHelp")
-        button(t("resume")){if(session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true)complete() else render()}}
+        button(t("resume")){if(session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true)complete() else render()}}
         button(t("stop")){stop();loadHome()}
     }
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
-        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks!!.snapshot())
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
@@ -205,6 +242,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun complete(){account();session?.complete();persist("COMPLETED");page(t("complete"));message.text=t("resultMeaning")
         memory?.let{g->root.addView(TextView(this).apply{text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
         blocks?.let{g->root.addView(TextView(this).apply{text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
+        target?.let{g->root.addView(TextView(this).apply{text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
         button(t("home")){loadHome()}
     }
     private fun stop(){account();session?.let{if(it.state() in listOf(ActivitySession.State.ACTIVE,ActivitySession.State.PAUSED)){it.stop();persist("STOPPED")}}}
@@ -220,5 +258,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     companion object {
         private val glyphs=listOf("●","■","▲","◆","✚","★")
         private val colors=listOf(0xff2671a5.toInt(),0xffb76b26.toInt(),0xff38805d.toInt(),0xff8a55a0.toInt(),0xffb04152.toInt(),0xff52718b.toInt())
+        private val targetColors=listOf("red","blue","green","yellow","white","black")
+        private val targetPaints=listOf(0xffc72d42.toInt(),0xff2166ab.toInt(),0xff24734c.toInt(),0xffffda43.toInt(),0xffffffff.toInt(),0xff202020.toInt())
     }
 }

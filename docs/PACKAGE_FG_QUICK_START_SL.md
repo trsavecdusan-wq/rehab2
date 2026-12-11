@@ -73,3 +73,9 @@ IZVOZI PREGLED IN ČASOVNICO omogoča SL/UK in dvojezični PDF. Za primerjavo v 
 ## Glasba — testna 914
 
 Odprite MP3 pri radiu ali vključeni spodnji gumb GLASBA. Izberite že uvožen posnetek in pritisnite PREDVAJAJ. PREMOR ustavi na trenutnem mestu; PREDVAJAJ nadaljuje. Zvezdica shrani priljubljeni posnetek za tega pacienta. Skrbnikov dosedanji uvoz ostaja v nastavitvah radia in lokalne glasbe. Ob odhodu ali klicu se glasba prekine, vrnitev je ne zažene sama. Tapkanje ob glasbi je prostovoljno; števec je samo začasen in ne ocenjuje sposobnosti.
+
+## Mehurčki in metulj
+
+V IGRE izberite MEHURČKI — POIŠČI ENAKO BARVO ali POIŠČI METULJA. Nastavite stopnjo in izberite ZAČNI. Pri mehurčkih izbirate barve po vidnem vzorcu; pri metulju en vidni, mirujoči cilj. Po rešeni plošči izberite NAPREJ. POMOČ pokaže cilje, PREMOR ali KOMUNIKATOR pa ohranita napredek. Osem plošč zaključi krog. Po treh primerljivih končanih igrah se lahko pojavi predlog druge stopnje; sam se ne uporabi.
+
+Začetni stopnji sta v zaščitenem centralnem katalogu, kategorija IGRE. Vse štiri igre, risanje in dejansko lokalno predvajanje glasbe uporabljajo isto izrecno evidenco aktivne uporabe. Rezultati različnih nalog so v poročilih ločeni; niso zdravstvena ocena.

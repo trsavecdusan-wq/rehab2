@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 916 — dve ločeni ciljni igri
+
+`TargetGame`, `GameRecord` in `GamesActivity` dodajo barvne mehurčke ter mirujočega metulja. Shranitev, generacije, prostovoljni premor in merjena uporaba uporabljajo obstoječe skupne modele. Brez nove baze, omrežja, govora ali dotika pacientovega osebnega razporeda. Merita izbire ciljev in drugih polj ter čas dejavnosti; ne prepoznavanja besed, poimenovanja ali okrevanja. Barvni vzorec je viden, metulj ne beži. Pomoč je zabeležena in prepreči uporabo tega kroga za predlog težje stopnje.
+
+Spremenjeni `SettingsCatalog`/`SettingsCsv` vključijo dve stopnji, shemo fg-catalog-5 in preverjanje uvedbe polja tudi znotraj iste kategorije. Obstoječi rollback in ročni izbor ostaneta. `GameReports` ohrani pomen starih CSV stolpcev in v različici 2 doda novi ciljni merili; PDF ima ustrezna prevedena naslova. Centralna SL/UK slovarja in njuni generirani backend kopiji sta usklajena brez uvedbe produkcije.
+
+`TargetGamesTest`, razširjeni `GameReportsTest`, CSV testi, nativna instrumentacija in `games_ui.py` preverjajo deterministične plošče, ponovni zagon, pomoč, izrecno nadaljevanje, jezik/profil/vrsto dejavnosti, terminalnost ter dejanske dokumente. Lokalna kompilacija in modeli uspejo; podpisani Androidov UI/izvoz za 916 še ni izveden. Celotni F/G ostaja IN_PROGRESS.
+
+Potrjene ponovitve 914: gradnja 48814381026, glasba 48816880542 in risanje 48814387440. Oba glasbena zaslona SL/UK in štiri nove risalne PDF strani so vizualno pregledani. Nativni glasbeni test uporablja sintetični PCM: ne potrjuje zaznane glasnosti, fizičnega odmeva ali govora.
+
 ## Kandidat 914 — lokalna glasba
 
 `MusicActivity` uporabi obstoječi `LocalMusicStore` in `RadioPlayerController`; `MusicPreferences` hrani samo per-pacientove priljubljene v obstoječi šifrirani bazi. `MainActivity`, `PatientModules` in manifest povežejo novi pacientov zaslon z obstoječim MP3/spodnjim gumbom. `LocalMusicActivity` ostane uvoz; doda preprečitev ponovnega dotika in prikaz napake brez ponastavitve indeksa. `LocalMusicImporter` serializira uvoze. `LocalMusicStore` uporablja AtomicFile in zavrne tuje poti. Ni spremembe gaina, digitalnih filtrov, predpomnilnika govora, OTA ali podpisa.

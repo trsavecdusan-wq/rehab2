@@ -17,9 +17,9 @@ object GameReports {
             val v=record.value;val result=GameRecord.validate(source.owner,record.id,v);val started=v.getLong("at");val updated=v.optLong("updatedAt",0)
             if(updated<started||updated<=0)return@runCatching null
             val day=PatientDates.today(updated,zone);if(day>view.reference||(view.from.isNotEmpty()&&day<view.from))return@runCatching null
-            val memory=result.exerciseId=="memory";val blocks=if(memory)null else FallingBlocks.restore(v.getJSONObject("game"))
+            val matching=result.exerciseId!="blocks";val blocks=if(matching)null else FallingBlocks.restore(v.getJSONObject("game"))
             Row(record.id,started,updated,result.exerciseId,result.language,result.difficulty,result.actualDurationMs,result.attempts,
-                if(memory)result.correct else null,if(memory)result.incorrect else null,blocks?.placed,blocks?.lines,v.getInt("help"),result.pauses,result.outcome.name)
+                if(matching)result.correct else null,if(matching)result.incorrect else null,blocks?.placed,blocks?.lines,v.getInt("help"),result.pauses,result.outcome.name)
         }.getOrNull()}.sortedByDescending{it.updated}
     }
     fun summary(row:Row,language:String,zone:TimeZone):List<Pair<String,String>> = buildList {
@@ -27,8 +27,8 @@ object GameReports {
         add("gameReport.language" to (if(row.language in L10n.supported())L10n.text("ui.languageName",row.language)else row.language))
         add("gameReport.level" to L10n.number(row.level,language));add("clinical.duration" to L10n.measure(row.duration/1000,"s",language))
         add("gameReport.state" to L10n.text("gameReport.outcome.${row.outcome}",language))
-        row.correct?.let{add("gameReport.pairs" to L10n.number(it,language));add("gameReport.attempts" to L10n.number(row.attempts,language))}
-        row.misses?.let{add("gameReport.misses" to L10n.number(it,language))}
+        row.correct?.let{add((if(row.kind=="memory")"gameReport.pairs" else "gameReport.targetHits") to L10n.number(it,language));add("gameReport.attempts" to L10n.number(row.attempts,language))}
+        row.misses?.let{add((if(row.kind=="memory")"gameReport.misses" else "gameReport.nonTargetChoices") to L10n.number(it,language))}
         row.placed?.let{add("gameReport.placed" to L10n.number(it,language))};row.lines?.let{add("gameReport.lines" to L10n.number(it,language))}
         add("gameReport.help" to L10n.number(row.help,language));add("gameReport.pauses" to L10n.number(row.pauses,language))
     }
@@ -38,11 +38,13 @@ object GameReports {
             "activity" to "overview.csv.title","started_ms" to "gameReport.started","updated_ms" to "gameReport.updated","language" to "gameReport.language",
             "level" to "gameReport.level","duration_ms" to "therapy.csv.known_actual_ms","attempts" to "gameReport.attempts","matched_pairs" to "gameReport.pairs",
             "mismatched_pairs" to "gameReport.misses","placed_shapes" to "gameReport.placed","cleared_rows" to "gameReport.lines","help_requests" to "gameReport.help",
-            "pauses" to "gameReport.pauses","outcome_id" to "gameReport.state","outcome" to "gameReport.state")
-        val all=mutableListOf(listOf("#REHAB_GAME_RESULTS","1",language),fields.keys.toList(),fields.values.map{L10n.text(it,language)})
+            "pauses" to "gameReport.pauses","outcome_id" to "gameReport.state","outcome" to "gameReport.state",
+            "target_hits" to "gameReport.targetHits","non_target_choices" to "gameReport.nonTargetChoices")
+        val all=mutableListOf(listOf("#REHAB_GAME_RESULTS","2",language),fields.keys.toList(),fields.values.map{L10n.text(it,language)})
         rows(source,view).forEach{r->all.add(listOf(source.number.toString(),r.id,r.kind,L10n.text("games.${r.kind}.title",language),r.started.toString(),r.updated.toString(),r.language,
-            r.level.toString(),r.duration.toString(),r.attempts.toString(),r.correct?.toString().orEmpty(),r.misses?.toString().orEmpty(),r.placed?.toString().orEmpty(),r.lines?.toString().orEmpty(),
-            r.help.toString(),r.pauses.toString(),r.outcome,L10n.text("gameReport.outcome.${r.outcome}",language)))}
+            r.level.toString(),r.duration.toString(),r.attempts.toString(),if(r.kind=="memory")r.correct.toString()else "",if(r.kind=="memory")r.misses.toString()else "",r.placed?.toString().orEmpty(),r.lines?.toString().orEmpty(),
+            r.help.toString(),r.pauses.toString(),r.outcome,L10n.text("gameReport.outcome.${r.outcome}",language),
+            if(r.kind in com.rehab2.rehabilitation.TargetGame.kinds)r.correct.toString()else "",if(r.kind in com.rehab2.rehabilitation.TargetGame.kinds)r.misses.toString()else ""))}
         return SafeCsv.write(all).toByteArray(Charsets.UTF_8)
     }
 }

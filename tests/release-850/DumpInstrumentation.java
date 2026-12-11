@@ -284,6 +284,13 @@ public class DumpInstrumentation extends Instrumentation {
             .put("generation",4).put("sequence",2).put("level",2).put("at",1582502400000L).put("updatedAt",1582588800000L).put("durationMs",12000)
             .put("help",1).put("pauses",1).put("outcome","PAUSED").put("game",invoke(game,"snapshot")).put("notes","PRIVATE_GAME_SOURCE");
         invoke(db,"put",owner,"result",id,0L,value);
+        for(String kind:new String[]{"bubbles","butterfly"}){
+            Object target=loader.loadClass("com.rehab2.rehabilitation.TargetGame").getConstructor(String.class,int.class,long.class).newInstance(kind,2,7L);
+            int right=-1,wrong=-1;for(int i=0;i<((Number)invoke(target,"getSize")).intValue();i++){if((Boolean)invoke(target,"isTarget",i))right=i;else wrong=i;}
+            invoke(target,"choose",wrong);invoke(target,"choose",right);String targetId=java.util.UUID.randomUUID().toString();
+            org.json.JSONObject targetValue=new org.json.JSONObject(value.toString()).put("session",targetId).put("exercise",kind).put("game",invoke(target,"snapshot"));
+            invoke(db,"put",owner,"result",targetId,0L,targetValue);
+        }
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");
