@@ -13,8 +13,9 @@ import java.util.concurrent.TimeUnit
 class CallPushWork(c:Context,p:WorkerParameters):Worker(c,p){
     override fun doWork():Result {
         val c=applicationContext
-        if(inputData.getString("binding")!=binding(c))return Result.success()
         return try{
+            val current = CallBackendAccess.binding(c) ?: return Result.failure()
+            if(inputData.getString("binding")!=current)return Result.success()
             if(inputData.getString("action")=="history"){
                 CallMissed.sync(c)
             }else if(inputData.getString("action")=="decline"){
@@ -26,16 +27,15 @@ class CallPushWork(c:Context,p:WorkerParameters):Worker(c,p){
             }else{
                 if(!CallNetwork.enabled(c)||FirebaseApp.getApps(c).isEmpty())return Result.success()
                 val token=Tasks.await(FirebaseMessaging.getInstance().token,30,TimeUnit.SECONDS)
-                if(inputData.getString("binding")!=binding(c))return Result.success()
+                if(inputData.getString("binding")!=CallBackendAccess.binding(c))return Result.success()
                 CallNetwork.request(c,"registerPush",JSONObject().put("token",token).put("profile",CallContactStore.patient(c)).put("patientName",if(CallNetwork.peer(c))"" else CallIdentity.patientName(c)))
             }
             Result.success()
         }catch(_:Exception){if(runAttemptCount<8)Result.retry()else Result.failure()}
     }
     companion object {
-        private fun binding(c:Context)=java.security.MessageDigest.getInstance("SHA-256").digest((LiveBackend.deviceToken(c)+":"+CallContactStore.patient(c)).toByteArray()).joinToString(""){"%02x".format(it)}
         fun schedule(c:Context,action:String,id:String=""){
-            val b=binding(c)
+            val b=CallBackendAccess.binding(c) ?: return
             val request=OneTimeWorkRequestBuilder<CallPushWork>().setInputData(workDataOf("binding" to b,"action" to action,"callId" to id))
                 .setInitialDelay(if(action=="history")60 else 0,TimeUnit.SECONDS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -43,7 +43,7 @@ class CallPushWork(c:Context,p:WorkerParameters):Worker(c,p){
             WorkManager.getInstance(c).enqueueUniqueWork("call-push-"+action+"-"+b+"-"+id,ExistingWorkPolicy.KEEP,request)
         }
         fun history(c:Context){
-            val b=binding(c)
+            val b=CallBackendAccess.binding(c) ?: return
             val request=PeriodicWorkRequestBuilder<CallPushWork>(15,TimeUnit.MINUTES)
                 .setInputData(workDataOf("binding" to b,"action" to "history"))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()

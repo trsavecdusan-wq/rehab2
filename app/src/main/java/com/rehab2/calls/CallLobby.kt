@@ -11,9 +11,9 @@ class CallLobby(private val a:Activity,private val changed:()->Unit) {
     private val handler=Handler(Looper.getMainLooper())
     private var stopped=false
     private val patient=CallContactStore.patient(a)
-    private val missed=CallMissed(a)
+    private val missed=if(CallBackendAccess.ready(a))CallMissed(a) else null
     private val poll=object:Runnable { override fun run(){
-        if(stopped)return
+        if(stopped||!CallBackendAccess.ready(a))return
         if(CallNetwork.active!=null){handler.postDelayed(this,2000);return}
         Thread {
             val r=runCatching{CallNetwork.request(a,"poll")}.getOrNull()
@@ -33,7 +33,7 @@ class CallLobby(private val a:Activity,private val changed:()->Unit) {
             }
         }.start()
     }}
-    init{CallPush.register(a);handler.post(poll)}
-    fun close(){stopped=true;handler.removeCallbacksAndMessages(null);missed.close()}
-    fun refreshUi(){if(!stopped)missed.refreshUi()}
+    init{if(missed!=null){CallPush.register(a);handler.post(poll)}}
+    fun close(){stopped=true;handler.removeCallbacksAndMessages(null);missed?.close()}
+    fun refreshUi(){if(!stopped)missed?.refreshUi()}
 }

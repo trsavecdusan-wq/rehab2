@@ -1,4 +1,6 @@
 {
+  "call.backendUnavailable": "Klici še niso povezani s strežnikom ali ključa ni mogoče prebrati. Skrbnik naj preveri HTTPS-naslov in ključ naprave. Komunikator in shranjeni podatki ostanejo na voljo.",
+  "call.contactsPreserved": "Nekaterih kontaktov ni mogoče varno prebrati. Izvirni zapisi so ohranjeni, neveljavni ali podvojeni kontakti ne dovoljujejo klicev. Shranjevanje je ustavljeno do skrbniške obnovitve podatkov.",
   "setting.learning.enabled.title": "Učenje omogočeno",
   "setting.learning.enabled.help": "Omogoči vstop v učne naloge. Izklop ne izbriše rezultatov ali komunikacijskih ikon.",
   "setting.learning.instructionLanguage.title": "Jezik učnih navodil",

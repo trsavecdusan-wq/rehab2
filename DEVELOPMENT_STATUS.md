@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## P0 incident 938 — popravljalni kandidat 1.2.944 / 11132
+
+- **VERIFIED**: logcat druge tablice SM-X306B / Android 16 in izolirana ponovitev iz dejanske kode 938 dokazujeta sesutje zaradi manjkajočega LiveBackend ključa v CallPushWork.history. Nastavitev kontaktov ni dokazana kot vzrok. Dnevniki so zajeti pred spreminjanjem aplikacije.
+- **IMPLEMENTED / IN_PROGRESS**: varno preskakovanje nenastavljenega klicnega modula, brez spreminjanja dovoljenj, ter branje poškodovanih kontaktov brez izgube izvirnika. [Poročilo incidenta](docs/INCIDENT_938_STARTUP.md) loči dokaze, omejitve varnostne kopije in odprte teste.
+- **VERIFIED**: kopija 1051 zunanjih datotek; to ni polna zasebna kopija. 52 testov lokalizacije uspe. Podpisana gradnja, preizkus popravka in fizična nadgradnja še čakajo. Govor in obnovitveni način ostajata odprta.
+- Razvoj F + G do 942 / 13dab43d je ohranjen na codex/development-package-f-g. Ločeni popravek izhaja iz objavljene 938; novih funkcij ne dodajamo. Drugih naprav ne nadgrajujemo. Objava popravka in sprememba skupnega OTA čakata odobritev.
+
 ## Moj vrt — kandidat 1.2.938 / 11126
 
 - **IMPLEMENTED / PARTIAL F-003, F-006**: izbira ene do šestih gredic, nato izrecni koraki posej/zalij/zberi cvet. Gredice se lahko urejajo v poljubnem vrstnem redu; pomoč samo poudari naslednji korak. Ni propadanja, čakanja, samodejnega napredovanja, govora ali kazni. Večja stopnja pomeni več gredic, ne medicinske sposobnosti. Predlog druge velikosti zahteva tri primerljive končane dejavnosti brez pomoči in pacientovo izbiro.
