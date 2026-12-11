@@ -3,7 +3,7 @@
 Run after localization_ui.py; requires pypdf. Visual page inspection remains separate.
 Only synthetic test artifacts are read.
 """
-import json,sys
+import json,sys,unicodedata
 from pathlib import Path
 from pypdf import PdfReader
 
@@ -121,7 +121,9 @@ for language in ['sl','uk','bilingual','private']:
 
 for language in ['sl','uk','bilingual']:
     reader=PdfReader(directory/f'fg-usage-{language}.pdf')
-    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    # Android's embedded font may extract the rendered fi ligature as U+FB01.
+    # Compare its Unicode compatibility form; do not change document/source content.
+    text=unicodedata.normalize('NFKC',' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split()))
     expected=['sl','uk'] if language=='bilingual' else [language]
     for code in expected:
         for key in ['usage.startedOn','usage.firstActivation','usage.total','usage.activeDays','usage.average','usage.activity.learning']:

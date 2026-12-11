@@ -6321,6 +6321,7 @@
   "usage.csv.description": "Opis vrstice",
   "usage.exportCsv": "CSV — evidentirana uporaba",
   "phone.flag": "🇸🇮",
+  "phone.startCall": "POKLIČI",
   "phone.settings": "Nastavitve telefona",
   "phone.patientPhoto": "Fotografija povezanega pacienta",
   "phone.checking": "Preverjam dovoljenje za klic …",

@@ -32,9 +32,14 @@ def phone_home_ui():
    pack=packs[language];t=save('fg-phone-home-'+language)
    assert node(t,'com.rehab2:id/phonePatientName').get('text')=='FG SYNTHETIC PATIENT'
    assert node(t,'com.rehab2:id/phonePatientPhoto') is not None
-   assert node(t,'com.rehab2:id/phoneSettings').get('text')=='⚙'
+   assert node(t,'com.rehab2:id/phoneSettings').get('content-desc')==pack['phone.settings']
+   assert not node(t,'com.rehab2:id/phoneSettings').get('text'),'Gear must not have a caption'
    assert node(t,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
    call=node(t,'com.rehab2:id/phoneStartCall');assert call is not None and call.get('enabled')=='false'
+   assert call.get('text')==pack['phone.startCall']
+   bounds=list(map(int,re.findall(r'\d+',call.get('bounds'))));content=node(t,'android:id/content')
+   frame=list(map(int,re.findall(r'\d+',content.get('bounds'))))
+   assert bounds[2]<=frame[2] and bounds[3]<=frame[3],('Call button partly offscreen at 360dp / font 1.3',bounds,frame)
    assert node(t,pack['call.automaticTranscript']) is None and node(t,pack['diagnostics.title']) is None,'Technical settings leaked onto home'
    tap(t,'com.rehab2:id/phoneSettings')
    tap(seek(pack['diagnostics.title']),pack['diagnostics.title'])

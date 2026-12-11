@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Vizualni pregled telefona in PDF — kandidat 1.2.904 / 11092
+
+- **VERIFIED**: podpisana/debug 902 [48790057750](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48790057750) in dejanski telefonski emulator [48790056946](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48790056946) uspeta. Preverjeni so sintetično ime/fotografija, SL/UK in ponovni zagon, nastavitve za zobnikom, diagnostika, prepis on/off z obnovo, privzeti simboli, obvestila, Android Nazaj in dejanske pokončne dimenzije po zahtevi za ležeče. Ni pravega klica ali produkcijske povezave.
+- **FAILED_TEST vizualni pregled → popravljeno, ponovitev čaka**: pri 360 dp in pisavi 1,3 je bil ukrajinski dolg napis gumba odrezan, gumb pa delno pod robom. Uporabljen je kratek ukrajinski napis ВИКЛИК, fotografija zaseda manj višine, ime ima manjšo pisavo, zobnik je vektorski simbol z dostopnim opisom. Novi test zahteva, da je celoten gumb znotraj vidnega okna; podpisana izvedba 904 še čaka.
+- **VERIFIED delni koraki 900**: celotni emulator [48786057974](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48786057974) opravi vse UI/instrumentacijske korake; job odpove šele pri ločenem preverjanju PDF. Besedilo »profil« se iz Androidove pisave izvleče z ligaturo U+FB01. Preverjevalnik zdaj primerja Unicode NFKC, samega dokumenta/izvirnikov ne spreminja. Zabeležen ostane neuspešen prvotni CI rezultat.
+- **VERIFIED dokumenti**: po popravku preverjevalnika vsi 26 PDF-izvozi 900 prestanejo lokalno jezikovno/besedilno preverjanje; SL/UK/dvojezični CSV uporabe potrdi 60 s ter zgodovinskih 10 s. Šest novih strani uporabe je vizualno pregledanih: brez prekrivanja ali manjkajočih znakov, oznaka prve aktivacije je pravilno Neznano, slovnične oblike 1 dan/2 dneva in 1 день/2 дні so pravilne.
+- **IN_PROGRESS**: neodvisni klicni jeziki še niso vključeni. Lokalni delovni prototip preverjanja semantičnih izvirnikov ima 29 kontrol; to ni potrditev dejanske izgovorjave. Preostali F/G, fizična namestitev in H ostajajo odprti. Produkcija ni spremenjena.
+
 ## Telefonska začetna stran — kandidat 1.2.902 / 11090
 
 - **IMPLEMENTED; PARTIAL PHONE-001**: začetna stran za eno obstoječo povezavo prikazuje ime in omejeno lokalno fotografijo pacienta, velik grafični gumb klica, zgodovino/zgrešene klice, obvestila, zastavo in zobnik. Tehnične možnosti ostanejo v nastavitvah; Android Nazaj iz nastavitev vrne na začetek. Ob nedosegljivem strežniku klic ni navidezno omogočen. Dovoljenje obvestil ni prikazano kot dokaz dosegljivosti pacienta.

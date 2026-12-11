@@ -92,14 +92,17 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         val bar=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;root.addView(this)}
         text(bar,"REHAB",24f).layoutParams=LinearLayout.LayoutParams(0,-2,1f)
         button(bar,t("phone.flag")){chooseLanguage()}.apply{id=R.id.phoneLanguage;contentDescription=t("ui.interfaceLanguage");layoutParams=LinearLayout.LayoutParams(dp(60),dp(56))}
-        button(bar,"⚙"){settingsOpen=true;render()}.apply{id=R.id.phoneSettings;contentDescription=t("phone.settings");textSize=28f;layoutParams=LinearLayout.LayoutParams(dp(60),dp(56)).apply{marginStart=dp(8)}}
+        bar.addView(ImageButton(this).apply{id=R.id.phoneSettings;contentDescription=t("phone.settings");setImageResource(R.drawable.phone_settings)
+            scaleType=ImageView.ScaleType.FIT_CENTER;background=surface(Color.WHITE);setPadding(dp(16),dp(14),dp(16),dp(14))
+            layoutParams=LinearLayout.LayoutParams(dp(60),dp(56)).apply{marginStart=dp(8)};setOnClickListener{settingsOpen=true;render()}})
         val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;background=surface(Color.WHITE)
             setPadding(dp(12),dp(16),dp(12),dp(16));root.addView(this,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})}
         val portrait=ImageView(this).apply{id=R.id.phonePatientPhoto;scaleType=ImageView.ScaleType.FIT_CENTER;adjustViewBounds=true;contentDescription=t("phone.patientPhoto")
-            setImageResource(android.R.drawable.ic_menu_myplaces);background=surface(0xffe6eef4.toInt());card.addView(this,LinearLayout.LayoutParams(-1,minOf(dp(260),(resources.displayMetrics.heightPixels*.30).toInt())))}
-        val name=text(card,CallIdentity.remote(this),28f).apply{id=R.id.phonePatientName;gravity=Gravity.CENTER}
+            setImageResource(android.R.drawable.ic_menu_myplaces);background=surface(0xffe6eef4.toInt());card.addView(this,LinearLayout.LayoutParams(-1,minOf(dp(220),(resources.displayMetrics.heightPixels*.22).toInt())))}
+        val name=text(card,CallIdentity.remote(this),24f).apply{id=R.id.phonePatientName;gravity=Gravity.CENTER}
         val status=text(card,t("phone.checking"),16f).apply{id=R.id.phoneConnectionStatus;gravity=Gravity.CENTER;accessibilityLiveRegion=android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE}
-        val call=button(root,t("call.start")){}.apply{id=R.id.phoneStartCall;minHeight=dp(88);textSize=25f;setTextColor(Color.WHITE)
+        val call=button(root,t("phone.startCall")){}.apply{id=R.id.phoneStartCall;minHeight=dp(88);textSize=25f;setTextColor(Color.WHITE)
+            setSingleLine(false);maxLines=2
             background=surface(green);isEnabled=false;alpha=.55f
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.phone_video_call,0,0,0);compoundDrawablePadding=dp(12)}
         val missed=LinearLayout(this).apply{id=R.id.missedCalls;orientation=LinearLayout.VERTICAL;root.addView(this)}

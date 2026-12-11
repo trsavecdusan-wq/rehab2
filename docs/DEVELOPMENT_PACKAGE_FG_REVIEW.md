@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Rezultati 900/902 in vizualni popravek 904
+
+Telefonski CI 902 (48790056946) in podpisana gradnja (48790057750) uspeta. Vizualni pregled odkrije odrezan dolg ukrajinski napis pri povečani pisavi; 904 dobi krajši ВИКЛИК, nižjo fotografijo, manjše ime in vektorski zobnik. Dodana je zahteva za celoten klicni gumb v vidnem oknu. Nova izvedba še čaka.
+
+Celotni F/G UI/instrumentacija 900 uspe, zaključni PDF checker pa odpove pri U+FB01 v besedi profil. Isti izvoženi PDF po Unicode normalizaciji primerjave prestane preverjanje skupaj z ostalimi 26 dokumenti; podatki niso spremenjeni. Pravilen CSV delimiter je podpičje. Šest novih strani uporabe SL/UK/dvojezično je tudi vizualno pregledanih; izvirniki/skrivnosti so izključeni, zgodovinski izračun je 10 s in poznejši 60 s, prva aktivacija ostane neznana. Prvotni CI ostaja označen FAILED_TEST zaradi preverjevalnika. To niso fizični preizkusi.
+
 ## Telefonski začetek 902 — ena obstoječa povezava
 
 Telefon dobi preprost začetni zaslon z osebno fotografijo pravilnega razmerja, imenom, velikim zelenim klicem, zgodovino, obvestili, jezikom in zobnikom. Diagnostika, zasebnost, prepis, prikaz simbolov, dovoljenja ozadja ter posodobitve ostanejo dostopni v nastavitvah. Povratek iz teh nastavitev ne zapre aplikacije. Izbrani jezik uporabniškega vmesnika se ohrani neodvisno od jezika kontakta; stanje strežnika ga ne prepiše.

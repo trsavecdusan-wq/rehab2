@@ -6321,6 +6321,7 @@
   "usage.csv.description": "Опис рядка",
   "usage.exportCsv": "CSV — обліковане використання",
   "phone.flag": "🇺🇦",
+  "phone.startCall": "ВИКЛИК",
   "phone.settings": "Налаштування телефону",
   "phone.patientPhoto": "Фотографія підключеного пацієнта",
   "phone.checking": "Перевіряємо дозвіл на дзвінок …",
