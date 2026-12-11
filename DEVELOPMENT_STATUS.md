@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Telefonska začetna stran — kandidat 1.2.902 / 11090
+
+- **IMPLEMENTED; PARTIAL PHONE-001**: začetna stran za eno obstoječo povezavo prikazuje ime in omejeno lokalno fotografijo pacienta, velik grafični gumb klica, zgodovino/zgrešene klice, obvestila, zastavo in zobnik. Tehnične možnosti ostanejo v nastavitvah; Android Nazaj iz nastavitev vrne na začetek. Ob nedosegljivem strežniku klic ni navidezno omogočen. Dovoljenje obvestil ni prikazano kot dokaz dosegljivosti pacienta.
+- **IMPLEMENTED**: generacija zaslona in vezava povezave zavrneta zastarele odgovore. Zapoznela uspešna zahteva zapuščenega zaslona se zaključi, že prevzetega aktivnega klica pa ne konča. Napačen odgovor se obravnava kot napaka. Govor, medijski protokol, portretna omejitev, podpisovanje, OTA in glavna mreža niso prenovljeni.
+- **VERIFIED lokalno**: Kotlin kompilacija (58 s), celotni JVM sklop vključno s 17 novimi odločitvami poznega začetka klica, 47 testov lokalizacije, sinhronizacija centralnih slovarjev in Python sintaksa. Novi emulator preizkus uporablja zaščiten vnos sintetičnega strežnika, blokirano omrežje aplikacije, 360 dp širino in povečano pisavo 1,3; izvedba še čaka. To ni preizkus povezave s pravim pacientom.
+- **VERIFIED gradnja 900; emulator še poteka**: podpisana/debug [48786059449](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48786059449) uspe. Celotni F/G [48786057974](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48786057974) še ni zaključen. Preverjevalnik CSV uporabe je imel napačno privzeto vejico; popravljen je na dejanski obstoječi podpični format, brez spremembe izvoza.
+- **NOT_IMPLEMENTED / IN_PROGRESS**: več pacientov/naprav, neodvisna govorna jezika klica in preostali F/G. Telefonski zaslon jasno pojasni sedanjo eno povezavo. Fizični napravi ostajata na zadnji preverjeni 882; ni nove namestitve, produkcijske objave ali uvedbe backend. Kvota ni dostopna in uporabnik je ni posredoval.
+
 ## Aktivni intervali uporabe in večzapisne nastavitve — kandidat 1.2.900 / 11088
 
 - **IMPLEMENTED; PARTIAL obseg**: centralni katalog vsebuje 16 nastavitev. Novi izrecni vklop evidence in znani datum začetka uporabe uporabljata obstoječi šifrirani `state`; učne nastavitve ostajajo v svojem prvotnem zapisu. Skupna sprememba, predhodna kopija in audit so ena transakcija. Stari učni urejevalnik ne prepiše nastavitev uporabe. Predloge ne prenašajo dovoljenja ali osebnega začetnega datuma; stari CSV `fg-learning-1` ostane podprt. To še ni katalog vseh nastavitev aplikacije.

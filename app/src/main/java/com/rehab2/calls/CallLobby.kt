@@ -35,4 +35,5 @@ class CallLobby(private val a:Activity,private val changed:()->Unit) {
     }}
     init{CallPush.register(a);handler.post(poll)}
     fun close(){stopped=true;handler.removeCallbacksAndMessages(null);missed.close()}
+    fun refreshUi(){if(!stopped)missed.refreshUi()}
 }

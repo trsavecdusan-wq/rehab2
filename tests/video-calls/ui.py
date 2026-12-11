@@ -146,6 +146,11 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='phone_home':
+  exec(Path('tests/package-fg/phone_home_ui.py').read_text())
+  phone_home_ui()
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused signed phone home; no real pairing or media call'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO') in ('package_cd','package_e','package_fg'):
   database=adb('shell','am','instrument','-w','-e','databaseTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'database-test.txt').write_text(database)

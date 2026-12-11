@@ -136,7 +136,7 @@ for language in ['sl','uk','bilingual']:
     assert '\ufffd' not in text and 'KEEP_PRIVATE' not in text and 'legacy_private_extension' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     import csv,io
-    rows=list(csv.reader(io.StringIO((directory/f'fg-usage-{language}.csv').read_text(encoding='utf-8-sig'))))
+    rows=list(csv.reader(io.StringIO((directory/f'fg-usage-{language}.csv').read_text(encoding='utf-8-sig')),delimiter=';'))
     assert rows[0][0]=='#REHAB_PATIENT_USAGE'
     columns=rows[1];values=[dict(zip(columns,row)) for row in rows[3:]]
     assert next(row for row in values if row['row_kind']=='summary')['duration_ms']=='60000'

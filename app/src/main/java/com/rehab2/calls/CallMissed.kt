@@ -28,9 +28,12 @@ class CallMissed(private val a:Activity) {
     private val rotate=object:Runnable { override fun run(){if(closed)return;index++;draw();handler.postDelayed(this,MissedCallPolicy.ROTATION_MS)} }
     init{draw();handler.post(refresh);handler.postDelayed(rotate,MissedCallPolicy.ROTATION_MS)}
     fun close(){closed=true;handler.removeCallbacksAndMessages(null)}
+    fun refreshUi(){draw()}
     private fun draw(){
         if(closed||a.isFinishing||CallContactStore.patient(a)!=patient)return
         val host=a.findViewById<LinearLayout>(R.id.missedCalls)?:return
+        // A missing/unreadable pairing must not crash the phone's offline home.
+        if(CallNetwork.peer(a)&&runCatching{LiveBackend.deviceToken(a)}.isFailure){host.removeAllViews();return}
         val all=rows(a)
         val role=if(CallNetwork.peer(a))"peer" else "patient"
         val midnight=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
@@ -39,7 +42,8 @@ class CallMissed(private val a:Activity) {
         if(role=="peer"){
             host.visibility=View.VISIBLE
             val read = prefs(a).getStringSet("read_missed", emptySet()).orEmpty()
-            host.addView(Button(a).apply{text=t("call.missedHistory","count" to com.rehab2.settings.L10n.number(missed.count { it.id !in read },com.rehab2.settings.L10n.ui(a)));setOnClickListener{history(all)}})
+            host.addView(Button(a).apply{text=t("call.missedHistory","count" to com.rehab2.settings.L10n.number(missed.count { it.id !in read },com.rehab2.settings.L10n.ui(a)));isAllCaps=false;textSize=18f
+                minHeight=(64*a.resources.displayMetrics.density).toInt();setTextColor(0xff183344.toInt());setOnClickListener{history(all)}})
             return
         }
         host.visibility=if(missed.isEmpty())View.GONE else View.VISIBLE

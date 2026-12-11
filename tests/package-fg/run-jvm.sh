@@ -16,3 +16,5 @@ for test in PatientUsageTest PatientOverviewTest RehabilitationDatesTest Therapy
   java -cp "build/package-fg-jvm:$cp" "$test" app/src/main/assets/localization
 done
 java -cp "build/package-fg-jvm:$cp" SuggestionLanguageTest app/src/main/assets/localization
+javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/PhoneStartPolicyTest.java
+java -cp "build/package-fg-jvm:$cp" PhoneStartPolicyTest

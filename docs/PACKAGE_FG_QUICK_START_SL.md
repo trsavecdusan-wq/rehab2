@@ -1,5 +1,9 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Telefonska začetna stran 902
+
+Pri obstoječi povezavi so na začetku fotografija in ime pacienta, velik gumb za klic ter zgodovina klicev. Zastava spremeni jezik menijev tega telefona. Zobnik odpre diagnostiko, nastavitve prepisa, prikaza ikon in posodobitev; Nazaj vrne na začetek. Če strežnik ni dosegljiv, počakajte na povezavo in uporabite Osveži. Dovoljena obvestila sama ne pomenijo, da je pacient dosegljiv. Ta testna stran še podpira eno povezavo s pacientom.
+
 ## Evidenca aktivne uporabe
 
 V zaščitenih NASTAVITVE, POMOČ IN POROČILA odprite Evidenca uporabe. Spremljanje aktivne uporabe je privzeto izključeno. Če ga vključite, potrdite skupino sprememb; ob naslednjem odprtju učenja se pokaže vidno obvestilo. Merijo se samo prostovoljno začete naloge v ospredju, ne meni, premor ali čas prižgane tablice. Izklop prepreči nove intervale, ohrani pa stare. Druge dejavnosti še niso merjene.

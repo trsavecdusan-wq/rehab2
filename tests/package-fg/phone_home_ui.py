@@ -1,0 +1,67 @@
+"""Actual signed phone home, disposable CI emulator and synthetic pairing only."""
+def phone_home_ui():
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ import struct,zlib
+ packs={code:json.loads(Path(f'app/src/main/assets/localization/{code}.json').read_text()) for code in ['sl','uk']}
+ # Configure a synthetic credential using the protected production UI, not a bypass.
+ # The UID firewall prevents the app reaching any external service.
+ settings(save('fg-phone-fixture-settings'))
+ for label,value in [('HTTPS-naslov strežnika','https://example.invalid'),('Omejeni ključ naprave (ne OpenAI API-ključ)','ci-phone-home-only-not-a-real-key-0000')]:
+  tap(seek(label),label);enter(value);hide_keyboard()
+ tap(seek('SHRANI POVEZAVO'),'SHRANI POVEZAVO')
+ assert json.loads(shell(f'cat {data}/no_backup/live-backend.json'))['url']=='https://example.invalid'
+ adb('shell','am','force-stop',pkg)
+ binding=hashlib.sha256(b'ci-phone-home-only-not-a-real-key-0000').hexdigest()
+ role='<map><boolean name="peer" value="true"/><boolean name="initial_permissions_requested" value="true"/><boolean name="show_received_symbols" value="true"/><string name="language">sl</string><string name="patient_name">FG SYNTHETIC PATIENT</string></map>'
+ push_text(f'{data}/shared_prefs/call_role.xml',role)
+ push_text(f'{data}/shared_prefs/call_transcription.xml','<map><boolean name="peer_notice_v1" value="true"/><boolean name="peer" value="false"/></map>')
+ push_text(f'{data}/shared_prefs/rehab_ui_locale.xml','<map><string name="language">sl</string></map>')
+ # Six colored blocks, no person's photo. Non-square source tests FIT_CENTER visually.
+ def chunk(kind,value):return struct.pack('>I',len(value))+kind+value+struct.pack('>I',zlib.crc32(kind+value)&0xffffffff)
+ png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',3,2,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(bytes([0,255,0,0,0,255,0,0,0,255,0,255,255,0,0,255,255,255,0,255])))+chunk(b'IEND',b'')
+ photo=out/'phone-synthetic-portrait.png';photo.write_bytes(png)
+ portrait_dir=f'{data}/no_backup/call-portraits';shell(f'mkdir -p {portrait_dir}')
+ adb('push',str(photo),'/data/local/tmp/phone-portrait.png')
+ shell(f'cp /data/local/tmp/phone-portrait.png {portrait_dir}/{binding}.jpg')
+ before=hashlib.sha256(png).hexdigest()
+ font=shell('settings get system font_scale').strip()
+ try:
+  shell('wm size 720x1280');shell('wm density 320');shell('settings put system font_scale 1.3')
+  restart();time.sleep(2)
+  for language in ['sl','uk']:
+   pack=packs[language];t=save('fg-phone-home-'+language)
+   assert node(t,'com.rehab2:id/phonePatientName').get('text')=='FG SYNTHETIC PATIENT'
+   assert node(t,'com.rehab2:id/phonePatientPhoto') is not None
+   assert node(t,'com.rehab2:id/phoneSettings').get('text')=='⚙'
+   assert node(t,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
+   call=node(t,'com.rehab2:id/phoneStartCall');assert call is not None and call.get('enabled')=='false'
+   assert node(t,pack['call.automaticTranscript']) is None and node(t,pack['diagnostics.title']) is None,'Technical settings leaked onto home'
+   tap(t,'com.rehab2:id/phoneSettings')
+   tap(seek(pack['diagnostics.title']),pack['diagnostics.title'])
+   assert node(save('fg-phone-diagnostics-'+language),pack['diagnostics.copy']) is not None
+   shell('input keyevent KEYCODE_BACK')
+   toggle=pack['call.automaticTranscript'];t=seek(toggle);assert node(t,toggle).get('checked')=='false'
+   tap(t,toggle);assert node(save('fg-phone-transcript-on-'+language),toggle).get('checked')=='true'
+   tap(seek(toggle),toggle);assert node(save('fg-phone-transcript-restored-'+language),toggle).get('checked')=='false'
+   symbols=pack['call.showSymbols'];assert node(seek(symbols),symbols).get('checked')=='true'
+   shell('input keyevent KEYCODE_BACK')
+   t=save('fg-phone-android-back-'+language);assert node(t,'com.rehab2:id/phonePatientName') is not None
+   # A manual landscape rotation request must not rotate the locked phone activity.
+   shell('settings put system accelerometer_rotation 0');shell('settings put system user_rotation 1');time.sleep(1)
+   # Screenshot dimensions reflect actual rendered orientation, unlike wm's requested base size.
+   save('fg-phone-portrait-locked-'+language)
+   width,height=struct.unpack('>II',(out/('fg-phone-portrait-locked-'+language+'.png')).read_bytes()[16:24])
+   assert width<height
+   assert 'mResumedActivity' in shell('dumpsys activity activities') and 'CallPhoneActivity' in shell('dumpsys activity activities')
+   if language=='sl':
+    tap(save('fg-phone-language-entry'),'com.rehab2:id/phoneLanguage');tap(save('fg-phone-language-picker'),'Українська')
+  t=seek('com.rehab2:id/phoneNotifications');tap(t,'com.rehab2:id/phoneNotifications')
+  assert node(save('fg-phone-notifications'),packs['uk']['phone.notifications']) is not None
+  tap(save('fg-phone-notification-close'),'android:id/button2')
+  assert 'value="false"' in shell(f'cat {data}/shared_prefs/call_transcription.xml')
+  assert before==shell(f'sha256sum {portrait_dir}/{binding}.jpg').split()[0],'Home modified original portrait'
+  restart();assert node(save('fg-phone-language-restart'),'com.rehab2:id/phoneLanguage').get('text')==packs['uk']['phone.flag']
+  checks.append('Phone home: synthetic bound name and non-square cached portrait, 360dp width/1.3 font, SL/UK flag and persistence, gear-only settings, offline call disabled, diagnostics, opt-out preserved, Android back returns home, portrait lock; no live call or pairing tested')
+ finally:
+  shell('settings put system user_rotation 0');shell('settings put system font_scale '+(font if re.fullmatch(r'[0-9.]+',font) else '1.0'))
+  shell('wm size reset');shell('wm density reset')

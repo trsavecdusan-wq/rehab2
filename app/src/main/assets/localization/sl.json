@@ -6319,5 +6319,18 @@
   "usage.csv.rowKind": "Vrsta podatkovne vrstice",
   "usage.csv.activity": "Stalna oznaka aktivnosti",
   "usage.csv.description": "Opis vrstice",
-  "usage.exportCsv": "CSV — evidentirana uporaba"
+  "usage.exportCsv": "CSV — evidentirana uporaba",
+  "phone.flag": "🇸🇮",
+  "phone.settings": "Nastavitve telefona",
+  "phone.patientPhoto": "Fotografija povezanega pacienta",
+  "phone.checking": "Preverjam dovoljenje za klic …",
+  "phone.ready": "Klicanje je dovoljeno. Dotaknite se zelenega gumba.",
+  "phone.unavailable": "Povezave ni mogoče preveriti. Preverite internet in izberite Osveži.",
+  "phone.incomingOnly": "Odhodni klici trenutno niso dovoljeni. Dovoljenja ureja skrbnik na pacientovi napravi.",
+  "phone.starting": "Vzpostavljam klic …",
+  "phone.notifications": "Obvestila za klice",
+  "phone.notificationsEnabled": "Sistemska obvestila so dovoljena. Za zvonjenje v ozadju je potrebna tudi internetna povezava; dovoljenje samo ne potrjuje dosegljivosti pacienta.",
+  "phone.notificationsDisabled": "Sistemska obvestila so izključena. Vključite jih, da lahko telefon opozori na dohodne klice.",
+  "phone.backHome": "Na začetni zaslon",
+  "phone.onePairingHelp": "Ta zaslon uporablja trenutno povezavo iz osebnega povabila. V tej testni različici še ni izbire med več povezanimi pacienti. Fotografija in ime izhajata iz pacientove naprave; tu ju ne spreminjate."
 }

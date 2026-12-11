@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Telefonski začetek 902 — ena obstoječa povezava
+
+Telefon dobi preprost začetni zaslon z osebno fotografijo pravilnega razmerja, imenom, velikim zelenim klicem, zgodovino, obvestili, jezikom in zobnikom. Diagnostika, zasebnost, prepis, prikaz simbolov, dovoljenja ozadja ter posodobitve ostanejo dostopni v nastavitvah. Povratek iz teh nastavitev ne zapre aplikacije. Izbrani jezik uporabniškega vmesnika se ohrani neodvisno od jezika kontakta; stanje strežnika ga ne prepiše.
+
+Spremembe so v `CallPhoneActivity`, majhnih UI osvežitvah `CallLobby`/`CallMissed`, čisti odločitvi `PhoneStartPolicy`, centralnih SL/UK virih in dveh grafičnih virih. Ni novega registra pacientov ali avtomatske pretvorbe povezav. Večnapravni model in LANG-CALL-005 ostajata odprta.
+
+Preverjeno lokalno: Kotlin, celotni JVM sklop, 47 kontrol slovarjev, skladnost skupnih prevodov, Python sintaksa. 17 preizkusov poznih odgovorov zajame izhod, spremembo strani, že prevzet isti klic, drug aktivni klic in zamenjavo povezave. Dejanski UI preizkus na ozkem emulatorju je pripravljen; izvedba in vizualni pregled še čakata. Fizično klicanje novega zaslona ni preverjeno. Paket ni zaključen.
+
 ## Dopolnitev 900 — dovoljena evidenca aktivnih intervalov
 
 - Novi `patient/PatientUsage.kt` in `UsageStore.kt` uporabljata isti UUID ter šifrirano tabelo observation. Intervali vsebujejo samo tehnične ure, stanje, revizijo dovoljenja in identifikator aktivnosti/seje; ne vsebujejo izjav, zvoka ali odgovorov. Stroga shema, zgornje meje, izločitev negotovih ur in preverba ponovljenega ID preprečijo pripisovanje izmišljenega časa. Izvirni interval ostane nespremenjen.

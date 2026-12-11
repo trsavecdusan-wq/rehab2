@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="phoneLanguage" type="id" />
+    <item name="phoneSettings" type="id" />
+    <item name="phonePatientPhoto" type="id" />
+    <item name="phonePatientName" type="id" />
+    <item name="phoneConnectionStatus" type="id" />
+    <item name="phoneStartCall" type="id" />
+    <item name="phoneNotifications" type="id" />
+    <item name="phoneExit" type="id" />
+    <item name="phoneBackHome" type="id" />
+</resources>
