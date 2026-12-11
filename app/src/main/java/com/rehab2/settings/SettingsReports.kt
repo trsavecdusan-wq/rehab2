@@ -34,11 +34,11 @@ object SettingsReports {
             SettingsCatalog.Kind.DATE->if(value.toString().isBlank())L10n.text("ui.unknown",language) else L10n.calendarDate(value.toString(),language)
             SettingsCatalog.Kind.INTEGER->L10n.number(value.toString().toInt(),language)+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)
             SettingsCatalog.Kind.ENUM->if(s.id=="drawing.drawingColor")L10n.text("drawing.color.$value",language) else when(value.toString()){in L10n.supported()->L10n.languageName(value.toString(),language);"synth","recording","familiar"->L10n.text("value.$value",language);else->value.toString()+if(s.unit.isBlank())"" else " "+L10n.text("unit."+s.unit,language)}
-            SettingsCatalog.Kind.SET->{val a=org.json.JSONArray(value.toString());(0 until a.length()).joinToString(", "){choice(s,a.getString(it),language)}}
+            SettingsCatalog.Kind.SET,SettingsCatalog.Kind.ORDER->{val a=org.json.JSONArray(value.toString());(0 until a.length()).joinToString(", "){choice(s,a.getString(it),language)}}
             else->value.toString().ifBlank{L10n.text("value.defaultVoice",language)}
         }
     }
-    fun choice(s:SettingsCatalog.Spec,value:String,language:String)=L10n.text((if(s.id=="drawing.drawingMotifs")"drawing.motif." else "content.")+value,language)
+    fun choice(s:SettingsCatalog.Spec,value:String,language:String)=L10n.text((if(s.id=="modules.moduleOrder")"screen.modules.label." else if(s.id=="drawing.drawingMotifs")"drawing.motif." else "content.")+value,language)
     private fun displayInLanguages(s:SettingsCatalog.Spec,value:Any,language:String,secondary:String?)=
         display(s,value,language)+(secondary?.let{" / "+display(s,value,it)}?:"")
     private fun pdf(c:Context,number:Long,revision:Long,language:String,secondary:String?,title:String,rows:List<Row>,notes:String,first:String,second:String):ByteArray {

@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Spodnji meni v centralnem katalogu — kandidat 1.2.928 / 11116
+
+- **IMPLEMENTED; PARTIAL SETTINGS-CORE-001**: šest izbir vidnosti, višina in celotni vrstni red spodnjih modulov uporabljajo isti katalog, pomoč, skupinsko potrditev, zgodovino, PDF/CSV in obnovo. Katalog ima **41 polj**, še vedno ni celoten. Igre in risanje ohranita svoji ločeni vključitvi. Glavnih 25 ikon se ne ureja.
+- `ModuleConfiguration` prenese samo osem znanih starih nastavitev v isto šifrirano bazo. Ohrani dosedanje dopolnjevanje vrstnega reda in omejitev višine; neznana polja se ne uvažajo. Izvirne preference ostanejo nedotaknjene, po prenosu jih prikaz ne uporablja več. Migracija in njen zapis sta atomarna. Nastavitve veljajo za tega pacienta na tej napravi in niso v predlogah za druge paciente. Stari zaščiteni vhod odpre isti katalog; Android 21–25 ohrani dosedanji urejevalnik brez nove klinične shrambe.
+- **VERIFIED lokalno**: Kotlin/Java kompilacija (1 min 44 s), celotni JVM z 95 kontrolami CSV, 52 kontrolami lokalizacije, Java instrumentacija in Python sintaksa. Novi preizkusi zajamejo migracijo, neveljavne/permutirane vrstne rede, stare sheme, ločitev pacientov, rollback in dejanski spodnji meni po ponovnem zagonu. Androidova izvedba novih preizkusov še čaka.
+- **VERIFIED 926**: podpisana/debug gradnja [48846556563](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48846556563) in celotni vodič [48846605886](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48846605886) uspeta. Splošni izvoz [48846600625](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48846600625) še poteka; njegovih novih PDF še nismo vizualno potrdili.
+- **IN_PROGRESS**: preostali celoviti F/G, vse nastavitve, overjene vloge, samodejna poročila sprememb in večnapravnost. Fizični napravi še nista nadgrajeni. Ni produkcijske objave, uvedbe backend ali sprememb main/podpisa/OTA/rollback.
+
 ## Nadaljevanje po ponastavitvi kvote — kandidat 1.2.926 / 11114
 
 - **VERIFIED ohranitev dela**: ob nadaljevanju je bila veja `codex/development-package-f-g` čista; vseh predhodnih sprememb ni bilo treba ponovno ustvarjati. Zadnji commit 924 `8e04a3c4` je že na GitHubu. Uporabnik poroča o ponastavljeni kvoti; neodvisnega dostopa do stanja kvote ni in to ne ustavlja razvoja.

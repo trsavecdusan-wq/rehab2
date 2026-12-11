@@ -94,6 +94,20 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
                 val field=CalendarDateField(this,control){lang()}.apply{pastOnly=true;setOriginal(raw)};read={field.value}}
             SettingsCatalog.Kind.ENUM->{val control=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,s.choices.map{SettingsReports.display(s,it,lang())});setSelection(s.choices.indexOf(raw).coerceAtLeast(0))};body.addView(control);read={s.choices[control.selectedItemPosition]}}
             SettingsCatalog.Kind.SET->{val values=JSONArray(raw);val selected=(0 until values.length()).map{values.getString(it)}.toMutableSet();s.choices.forEach{choice->body.addView(CheckBox(this).apply{text=SettingsReports.choice(s,choice,lang());isChecked=choice in selected;setOnCheckedChangeListener{_,checked->if(checked)selected.add(choice) else selected.remove(choice)}})};read={JSONArray(s.choices.filter{it in selected}).toString()}}
+            SettingsCatalog.Kind.ORDER->{val values=JSONArray(raw);val selected=(0 until values.length()).map{values.getString(it)}.toMutableList()
+                val rows=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};body.addView(rows)
+                fun render(){rows.removeAllViews();selected.forEachIndexed{i,id->
+                    val label=SettingsReports.choice(s,id,lang())
+                    rows.addView(LinearLayout(this).apply{
+                        gravity=android.view.Gravity.CENTER_VERTICAL
+                        addView(TextView(this@SettingsCenterActivity).apply{text=label;textSize=18f},LinearLayout.LayoutParams(0,-2,1f))
+                        for(delta in listOf(-1,1))addView(Button(this@SettingsCenterActivity).apply{
+                            text=if(delta<0)"↑" else "↓";contentDescription=label+" — "+t(if(delta<0)"orderUp" else "orderDown")
+                            isEnabled=i+delta in selected.indices
+                            setOnClickListener{java.util.Collections.swap(selected,i,i+delta);render()}
+                        },LinearLayout.LayoutParams((64*resources.displayMetrics.density).toInt(),(64*resources.displayMetrics.density).toInt()))
+                    })
+                }};render();read={JSONArray(selected).toString()}}
             else->{val control=EditText(this).apply{setText(raw);isSingleLine=true;if(s.kind==SettingsCatalog.Kind.INTEGER)inputType=android.text.InputType.TYPE_CLASS_NUMBER};body.addView(control);read={control.text.toString()}}
         }
         val dialog=AlertDialog.Builder(this).setTitle(s.title.get(lang())).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()

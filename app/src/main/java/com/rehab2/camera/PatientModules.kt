@@ -11,10 +11,7 @@ import com.rehab2.aac.AacPatientImages
 
 /** Registry exposes implemented modules only. New games require explicit central-settings opt-in. */
 object PatientModules {
-    private val ids=listOf("video","gallery","mirror","apps","music","learning","games","drawing")
-    private fun registeredEnabled(a:Context,owner:String)=if(android.os.Build.VERSION.SDK_INT<26) emptySet<String>() else runCatching{
-        com.rehab2.data.RehabDatabase(a).use{db->val rows=db.list(owner,"state");listOf("games","drawing").filter{kind->rows.firstOrNull{it.id=="${kind}_settings"}?.value?.optBoolean("${kind}Enabled")==true}.toSet()}
-    }.getOrDefault(emptySet())
+    private val ids=com.rehab2.settings.ModuleConfiguration.ids
     private fun t(a:Context,key:String)=com.rehab2.settings.L10n.uiText(a,"screen.modules.$key")
     private fun label(a:Context,id:String)=t(a,"label.$id")
     private fun prefs(a:Context,owner:String)=a.getSharedPreferences("modules_$owner",Context.MODE_PRIVATE)
@@ -24,15 +21,17 @@ object PatientModules {
         val video=a.findViewById<View>(R.id.btnVideoCalls)
         val host=video.parent as? LinearLayout?:return
         val owner=AacPatientImages.store(a).currentPatientId();val p=prefs(a,owner)
+        val configuration=if(android.os.Build.VERSION.SDK_INT>=26)runCatching{com.rehab2.settings.ModuleConfiguration.load(a,owner)}.getOrElse{
+            Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"ui.error"),Toast.LENGTH_LONG).show();return
+        } else null
         val views=mapOf("video" to video,"gallery" to a.findViewById(R.id.btnPatientGallery),"mirror" to a.findViewById(R.id.btnMirror),"apps" to a.findViewById<View>(R.id.btnAllowedApps),
             "music" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.MusicActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "learning" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.LearningActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "games" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.GamesActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "drawing" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.DrawingActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}})
-        val height=p.getInt("height",58).coerceIn(58,96)
+        val height=configuration?.height?:p.getInt("height",58).coerceIn(58,96)
         host.layoutParams=host.layoutParams.apply{this.height=(height*a.resources.displayMetrics.density).toInt()}
-        val registered=registeredEnabled(a,owner)
-        val visible=order(a,owner).filter{(if(it in listOf("games","drawing"))it in registered else p.getBoolean(it,it!="music"))&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
+        val visible=(configuration?.order?:order(a,owner)).filter{(configuration?.visible?.contains(it)?: (it !in listOf("games","drawing")&&p.getBoolean(it,it!="music")))&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
         val capacity=(a.resources.displayMetrics.widthPixels/a.resources.displayMetrics.density/96).toInt().coerceIn(2,6)
         val direct=if(visible.size>capacity)visible.take(capacity-1) else visible
         host.removeAllViews()
@@ -50,6 +49,8 @@ object PatientModules {
         }},LinearLayout.LayoutParams(0,-1,1f))
     }
     fun show(a:Activity) {
+        if(android.os.Build.VERSION.SDK_INT>=26){com.rehab2.SettingsCenterActivity.openCategoryAfterPin(a,AacPatientImages.store(a).currentPatientId(),"modules");return}
+        // Android 21–25 retain the existing editor: encrypted clinical storage is API 26+.
         val owner=AacPatientImages.store(a).currentPatientId();val p=prefs(a,owner)
         val values=order(a,owner).toMutableList()
         val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}

@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 928 — isti katalog za spodnji meni
+
+`ModuleConfiguration`, `PatientModules`, `SettingsStore`, `SettingsCatalog`, `SettingsCenterActivity` in `SettingsReports` povežejo šest obstoječih izbir vidnosti, višino in vrstni red z obstoječo šifrirano shrambo in auditom. Nov tip ORDER zahteva točno permutacijo vseh znanih modulov, brez podvojitev/izpustov. Stare CSV sheme ne sprejmejo novega polja pod staro oznako. Izvoz imen in pomoč uporabljata centralne SL/UK vire. Vrstni red glavnih ikon ni del teh nastavitev.
+
+Enkratna migracija ohrani stare preference in dosedanjo normalizacijo prikaza. Neveljaven tip zavrne celoten prenos; ponovitev po popravku ni blokirana z delnim markerjem. Zapis ne pripisuje spremembe izmišljenemu uporabniku. Prikaz uporablja samo novo avtoritativno stanje. Nastavitve so lokalne za pacienta na napravi in izključene iz predlog. Android 21–25 uporablja dosedanji način, ker zaščiteni klinični zasloni zahtevajo API 26.
+
+Kompilacija, JVM (95 CSV kontrol), 52 kontrol lokalizacije, instrumentacija in Python sintaksa uspejo. Novi nativni test preverja migracijo/izolacijo/rollback, UI pa podpisano nadgradnjo starih vrednosti, obstoječi PIN-vhod, skupno shranitev dveh sprememb, dejanski vrstni red/vidnost/višino po ponovnem zagonu in nespremenjeno glavno mrežo. Njuna izvedba še čaka. Katalog ima 41 polj; celotne centralizacije še ne trdimo.
+
+926: gradnja 48846556563 in vodič 48846605886 uspešno zaključena. Splošni dokumenti 48846600625 še v preverjanju. Fizične naprave, produkcija in glavna veja niso spremenjene.
+
 ## Kandidat 926 — dokončan pregled dokumentov in popravek preloma
 
 Ohranjen je celotni 924 in njegova čista razvojna veja. Naknadno izvedeni CI 924 potrdi igre in ogledalo; vodič uspe v vseh native/UI korakih, ustavi pa se pri branju ligature `ﬁ` v PDF. Normalizacija NFKC v testu odpravi dokazano razliko izvlečka; ne spreminja dokumenta. Vseh šest strani povzetka vodiča in oba popravljena dialoga ogledala sta vizualno pregledana.

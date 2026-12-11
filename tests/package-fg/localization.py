@@ -25,6 +25,11 @@ def kotlin_arguments(value):
     parts.append(value[start:].strip());return parts
 
 class LocalizationTest(unittest.TestCase):
+    def test_module_settings_labels(self):
+        for pack in self.packs.values():
+            for key in ['ui.category.modules','ui.orderUp','ui.orderDown']:self.assertIn(key,pack)
+            for field in ['moduleVideo','moduleGallery','moduleMirror','moduleApps','moduleMusic','moduleLearning','moduleHeight','moduleOrder']:
+                for part in ['title','help']:self.assertIn(f'setting.modules.{field}.{part}',pack)
     @classmethod
     def setUpClass(cls):
         cls.languages=load('manifest.json')['languages'];cls.packs={lang:load(lang+'.json') for lang in cls.languages}
@@ -179,7 +184,9 @@ class LocalizationTest(unittest.TestCase):
         base=ROOT/'app/src/main/java/com/rehab2'
         source=(base/'camera/PatientModules.kt').read_text(encoding='utf-8')
         for key in re.findall(r'\bt\(a,"([\w.]+)"\)',source):self.assertIn('screen.modules.'+key,self.packs['sl'])
-        for key in re.findall(r'"(\w+)"',re.search(r'val ids=listOf\((.*?)\)',source).group(1)):self.assertIn('screen.modules.label.'+key,self.packs['sl'])
+        registry=(base/'settings/ModuleConfiguration.kt').read_text(encoding='utf-8')
+        for key in re.findall(r'"(\w+)"',re.search(r'val ids=listOf\((.*?)\)',registry).group(1)):
+            for pack in self.packs.values():self.assertIn('screen.modules.label.'+key,pack)
         source=(base/'aac/DevelopmentDrafts.kt').read_text(encoding='utf-8')
         for key in re.findall(r'\bt\(c,"(\w+)"',source):self.assertIn('screen.draft.'+key,self.packs['sl'])
         for key in ['pending','approved','rejected','unknown']:self.assertIn('screen.draft.state.'+key,self.packs['sl'])

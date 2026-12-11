@@ -9,13 +9,13 @@ import org.json.JSONObject
 /** Shared metadata; each setting identifies its authoritative encrypted record. */
 object SettingsCatalog {
     const val SCHEMA=1
-    const val VERSION="fg-catalog-7"
-    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5","fg-catalog-6",VERSION)
-    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4","fg-catalog-5","fg-catalog-6"->setOf("learning","usage","games","drawing");VERSION->setOf("learning","usage","games","drawing","mirror");else->emptySet()}
+    const val VERSION="fg-catalog-8"
+    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5","fg-catalog-6","fg-catalog-7",VERSION)
+    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4","fg-catalog-5","fg-catalog-6"->setOf("learning","usage","games","drawing");"fg-catalog-7"->setOf("learning","usage","games","drawing","mirror");VERSION->setOf("learning","usage","games","drawing","mirror","modules");else->emptySet()}
     fun supports(version:String,spec:Spec)=spec.namespace in namespaces(version)&&
-        (version in setOf("fg-catalog-5","fg-catalog-6",VERSION)||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))&&
-        (version in setOf("fg-catalog-6",VERSION)||spec.id !in setOf("games.puzzleLevel","games.puzzlePhotosEnabled"))
-    enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE }
+        (version in setOf("fg-catalog-5","fg-catalog-6","fg-catalog-7",VERSION)||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))&&
+        (version in setOf("fg-catalog-6","fg-catalog-7",VERSION)||spec.id !in setOf("games.puzzleLevel","games.puzzlePhotosEnabled"))
+    enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE, ORDER }
     data class Text(val key:String) {fun get(language:String)=L10n.text(key,language)}
     data class Spec(val key:String,val category:String,val title:Text,val help:Text,val kind:Kind,
         val defaultValue:Any,val minimum:Int=0,val maximum:Int=0,val choices:List<String> = emptyList(),val unit:String="",
@@ -33,6 +33,7 @@ object SettingsCatalog {
             Kind.TEXT->raw.takeIf{it.length<=maximum&&!it.any{ch->ch<' '}}?:error("INVALID_TEXT:$id")
             Kind.DATE->raw.takeIf{it.isEmpty()||com.rehab2.patient.PatientDates.parse(it)!=null}?:error("INVALID_DATE:$id")
             Kind.SET->{val a=JSONArray(raw);require(a.length()<=choices.size);val v=(0 until a.length()).map{a.getString(it)};require(v.distinct().size==v.size&&v.all{it in choices});JSONArray(v)}
+            Kind.ORDER->{val a=JSONArray(raw);require(a.length()==choices.size);val v=(0 until a.length()).map{a.getString(it)};require(v.distinct().size==v.size&&v.toSet()==choices.toSet());JSONArray(v)}
         }
         fun text(value:Any)=if(value is JSONArray)value.toString() else value.toString()
     }
@@ -44,6 +45,8 @@ object SettingsCatalog {
         Spec(key,"drawing",Text("setting.drawing.$key.title"),Text("setting.drawing.$key.help"),kind,value,min,max,choices,unit,namespace="drawing",storage="drawing_settings")
     private fun mirror(key:String,kind:Kind,value:Any,choices:List<String> = emptyList(),unit:String="")=
         Spec(key,"mirror",Text("setting.mirror.$key.title"),Text("setting.mirror.$key.help"),kind,value,choices=choices,unit=unit,namespace="mirror",storage="mirror_settings",scope="device",templateAllowed=false)
+    private fun module(key:String,kind:Kind,value:Any,min:Int=0,max:Int=0,choices:List<String> = emptyList(),unit:String="")=
+        Spec(key,"modules",Text("setting.modules.$key.title"),Text("setting.modules.$key.help"),kind,value,min,max,choices,unit,namespace="modules",storage="module_settings",scope="device",templateAllowed=false)
     val all get()=listOf(
         s("enabled","learning",Kind.BOOLEAN,true),
         s("instructionLanguage","languages",Kind.ENUM,"sl",choices=L10n.supported()),
@@ -79,7 +82,12 @@ object SettingsCatalog {
         mirror("mirrorPhoto",Kind.BOOLEAN,true),
         mirror("mirrorSound",Kind.BOOLEAN,false),
         mirror("mirrorRearSeconds",Kind.ENUM,"30",choices=listOf("0","10","15","30","60","120","300"),unit="s"),
-        mirror("mirrorIdleSeconds",Kind.ENUM,"0",choices=listOf("0","10","15","30","60","120","300"),unit="s")
+        mirror("mirrorIdleSeconds",Kind.ENUM,"0",choices=listOf("0","10","15","30","60","120","300"),unit="s"),
+        module("moduleVideo",Kind.BOOLEAN,true),module("moduleGallery",Kind.BOOLEAN,true),
+        module("moduleMirror",Kind.BOOLEAN,true),module("moduleApps",Kind.BOOLEAN,true),
+        module("moduleMusic",Kind.BOOLEAN,false),module("moduleLearning",Kind.BOOLEAN,true),
+        module("moduleHeight",Kind.INTEGER,58,58,96,unit="dp"),
+        module("moduleOrder",Kind.ORDER,JSONArray(ModuleConfiguration.ids),choices=ModuleConfiguration.ids)
     )
     val byId get()=all.associateBy{it.id}
     fun defaults(c:Context,owner:String):JSONObject {

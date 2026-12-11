@@ -1,5 +1,11 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Spodnji meni — testni kandidat 928
+
+V zaščitenih nastavitvah KOMUNIKATOR → OGLEDALO IN SPODNJI GUMBI → SPODNJI GUMBI odprete isti centralni katalog. Vidnost, višino in vrstni red uredite tam; puščici prestavita izbrani modul. Najprej potrdite posamezno vrednost, nato s SHRANI potrdite prikazano skupino sprememb. Spremembe se pokažejo ob vrnitvi v komunikator. Igre in risanje vključite v njunih kategorijah. Glavna mreža ostane nespremenjena.
+
+Stari vrstni red in vidnost se ohranita. Zgodovina omogoča obnovo, PDF/CSV pa pregled. Nastavitve veljajo za trenutnega pacienta na tej napravi. Katalog od te različice vključuje 41 možnosti; preostale ostajajo v obstoječih menijih. Android 21–25 ohrani stari urejevalnik spodnjih gumbov.
+
 ## Vodeni pregled in deljenje PDF — testni kandidat 924
 
 V zaščitenem katalogu izberite lokalni uporabniški profil in VODENI PREGLED. Vodič pokaže razlago, trenutno in privzeto vrednost. Spremembo uredite, nato pritisnite NAPREJ in potrdite prikazano razliko. PRESKOČI ni potrditev nastavitve. PREMOR shrani mesto; po ponovnem zagonu nadaljujete pri isti možnosti. Po spremembi kataloga ali nastavitev iz drugega menija vodič zahteva osvežen pregled.

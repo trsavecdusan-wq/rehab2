@@ -356,8 +356,35 @@ public class DumpInstrumentation extends Instrumentation {
         ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
         Object db=loader.loadClass("com.rehab2.data.RehabDatabase").getConstructor(android.content.Context.class).newInstance(getContext());
         Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
-        try{testMirrorSettings(loader,db,store);}finally{invoke(store,"close");}
-        return "PASS: four legacy mirror preferences preserved, canonical camera reader, no duplicate migration, mixed-source protection, patient isolation, atomic save/rollback, invalid migration leaves source intact and can retry";
+        try{testMirrorSettings(loader,db,store);testModuleSettings(loader,db,store);}finally{invoke(store,"close");}
+        return "PASS: mirror and bottom-menu legacy preferences preserved, canonical readers, no duplicate migrations, patient isolation, atomic save/rollback, invalid migration leaves source intact and can retry";
+    }
+    private void testModuleSettings(ClassLoader loader,Object db,Object store)throws Exception {
+        String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"sl");
+        android.content.SharedPreferences prefs=getContext().getSharedPreferences("modules_"+owner,0);
+        check(prefs.edit().putString("order","mirror,video,obsolete,mirror").putInt("height",80).putBoolean("gallery",false).putBoolean("music",true).putString("unknown","PRIVATE_MODULE_SECRET").commit(),"Module fixture write");
+        Object config=loader.loadClass("com.rehab2.settings.ModuleConfiguration").getField("INSTANCE").get(null);
+        Object snapshot=invoke(store,"read",owner);org.json.JSONObject v=(org.json.JSONObject)invoke(snapshot,"getValues");
+        check(v.getJSONArray("moduleOrder").length()==8&&v.getJSONArray("moduleOrder").getString(0).equals("mirror")&&v.getJSONArray("moduleOrder").getString(1).equals("video"),"Existing module order lost");
+        check(v.getInt("moduleHeight")==80&&!v.getBoolean("moduleGallery")&&v.getBoolean("moduleMusic")&&!v.toString().contains("PRIVATE_MODULE_SECRET"),"Visibility/height/secret migration");
+        check(invoke(snapshot,"getRevision").equals(1L)&&((java.util.List<?>)invoke(store,"history",owner)).isEmpty(),"Migration falsely claimed user edit");
+        check(prefs.edit().putBoolean("gallery",true).commit(),"Stale source write");
+        Object actual=invoke(config,"load",getContext(),owner);check(!((java.util.Set<?>)invoke(actual,"getVisible")).contains("gallery"),"Stale preferences shadow catalog");
+        check(((java.util.Set<?>)invoke(invoke(config,"load",getContext(),other),"getVisible")).contains("gallery"),"Another patient's menu changed");
+        java.util.Map<String,String> edit=new java.util.LinkedHashMap<>();edit.put("modules.moduleGallery","true");edit.put("modules.moduleHeight","96");
+        String tx=java.util.UUID.randomUUID().toString();invoke(store,"save",owner,1L,edit,"manual","local_pin","",tx);
+        actual=invoke(config,"load",getContext(),owner);check(((java.util.Set<?>)invoke(actual,"getVisible")).contains("gallery")&&invoke(actual,"getHeight").equals(96),"Renderer misses confirmed settings");
+        invoke(store,"rollback",owner,tx,2L);actual=invoke(config,"load",getContext(),owner);
+        check(!((java.util.Set<?>)invoke(actual,"getVisible")).contains("gallery")&&invoke(actual,"getHeight").equals(80),"Menu rollback failed");
+        edit.clear();edit.put("modules.moduleOrder","[\"video\",\"video\"]");boolean rejected=false;
+        try{invoke(store,"save",owner,3L,edit,"manual","local_pin","",java.util.UUID.randomUUID().toString());}catch(Exception e){rejected=true;}
+        check(rejected&&invoke(invoke(store,"read",owner),"getRevision").equals(3L),"Invalid order partly saved");
+        check(prefs.getString("order","").equals("mirror,video,obsolete,mirror")&&prefs.getString("unknown","").equals("PRIVATE_MODULE_SECRET"),"Migration modified source");
+        int count=0;for(Object row:(java.util.List<?>)invoke(db,"list",owner,"observation"))if(invoke(row,"getId").equals("module_settings_migration"))count++;check(count==1,"Duplicate module migration");
+        String invalid=syntheticProfile(loader,"sl");android.content.SharedPreferences bad=getContext().getSharedPreferences("modules_"+invalid,0);check(bad.edit().putString("height","oops").commit(),"Bad fixture");rejected=false;
+        try{invoke(store,"read",invalid);}catch(Exception e){rejected=true;}
+        check(rejected&&((java.util.List<?>)invoke(db,"list",invalid,"state")).isEmpty()&&((java.util.List<?>)invoke(db,"list",invalid,"observation")).isEmpty(),"Invalid module migration left partial state");
+        check(bad.edit().putInt("height",80).commit(),"Repair fixture");check(invoke(invoke(store,"read",invalid),"getRevision").equals(1L),"Migration cannot retry");
     }
     private void testMirrorSettings(ClassLoader loader,Object db,Object store)throws Exception {
         String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"sl");
