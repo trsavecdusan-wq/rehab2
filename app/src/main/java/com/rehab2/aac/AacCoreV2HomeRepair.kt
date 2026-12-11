@@ -7,6 +7,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.rehab2.settings.L10n
 
 object AacCoreV2HomeRepair {
     private const val DOM_PROFILE_ID = "dom"
@@ -49,7 +50,7 @@ object AacCoreV2HomeRepair {
             val noChangeReason: String
         ) : Result()
 
-        data class Failure(val reason: String) : Result()
+        data class Failure(val reason: L10n.Message, val reportPath: String = "") : Result()
     }
 
     fun execute(context: Context): Result = repair(context)
@@ -68,7 +69,7 @@ object AacCoreV2HomeRepair {
                 domFile = domFile,
                 stage = stage,
                 errorClass = error.javaClass.name,
-                errorMessage = error.message.orEmpty(),
+                errorMessage = "",
                 reason = "AacCoreV2HomeRepair exception"
             )
             backupDir.absolutePath
@@ -77,7 +78,7 @@ object AacCoreV2HomeRepair {
         }
     }
 
-    fun writeFailureReport(context: Context, reason: String, stage: String): String {
+    fun writeFailureReport(context: Context, reason: L10n.Message, stage: String): String {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return ""
         val backupDir = createBackupDir(externalFilesDir) ?: return ""
         val itemsFile = AacStoragePaths.getAacItemsFile(context)
@@ -92,7 +93,7 @@ object AacCoreV2HomeRepair {
                 stage = stage,
                 errorClass = "",
                 errorMessage = "",
-                reason = reason
+                reason = L10n.messageToJson(reason).toString()
             )
             backupDir.absolutePath
         } catch (_: Exception) {
@@ -102,34 +103,34 @@ object AacCoreV2HomeRepair {
 
     fun repair(context: Context): Result {
         val externalFilesDir = context.getExternalFilesDir(null)
-            ?: return Result.Failure("External files dir ni na voljo.")
+            ?: return Result.Failure(L10n.message("screen.repair.noStorage"))
         val itemsFile = AacStoragePaths.getAacItemsFile(context)
-            ?: return Result.Failure("Poti do aac_items.json ni mogoce odpreti.")
+            ?: return Result.Failure(L10n.message("screen.repair.noItemsPath"))
         if (!itemsFile.isFile) {
-            return Result.Failure("aac_items.json ne obstaja. Repair ne resetira lokalnega AAC samodejno.")
+            return Result.Failure(L10n.message("screen.repair.itemsMissing"))
         }
 
         val parsedItems = parseItemsFile(itemsFile)
-            ?: return Result.Failure("aac_items.json je pokvarjen ali nima polja items.")
+            ?: return Result.Failure(L10n.message("screen.repair.itemsInvalid"))
         val restoredFixedItems = AacContentBootstrap.restoreMissingFixedTopRowItems(parsedItems.itemsArray)
         val activeProfileBefore = activeProfileId(context)
         val itemsById = itemObjects(parsedItems.itemsArray).associateBy { it.optString("id").trim() }
         val missingIds = lockedIds.filterNot { it in itemsById }
         if (missingIds.isNotEmpty()) {
-            return Result.Failure("Manjkajo zaklenjeni AAC itemi: ${missingIds.joinToString(", ")}")
+            return Result.Failure(L10n.message("screen.repair.missingItems", "ids" to missingIds.joinToString(", ")))
         }
         val beforePage1Positions = page1PositionLines(parsedItems.itemsArray)
 
         val profilesDir = AacStoragePaths.getProfilesDataDir(context)
-            ?: return Result.Failure("Mape profilov ni mogoce odpreti.")
+            ?: return Result.Failure(L10n.message("screen.repair.noProfiles"))
         val domFile = File(profilesDir, DOM_PROFILE_FILE)
         val parsedDom = parseDomFile(domFile)
         if (domFile.exists() && parsedDom == null) {
-            return Result.Failure("dom.json je pokvarjen. Repair ustavljen brez pisanja.")
+            return Result.Failure(L10n.message("screen.repair.homeInvalid"))
         }
 
         val backupDir = createBackupDir(externalFilesDir)
-            ?: return Result.Failure("Backup mape ni bilo mogoce ustvariti.")
+            ?: return Result.Failure(L10n.message("screen.repair.noBackup"))
         backupBeforeWrite(itemsFile, domFile, backupDir)
 
         val fixedRowUpdatedCount = restoredFixedItems + AacFixedTopRow.repairMetadata(parsedItems.itemsArray)
@@ -184,7 +185,7 @@ object AacCoreV2HomeRepair {
         var noChangeReason = ""
         try {
             if (!profilesDir.exists() && !profilesDir.mkdirs()) {
-                return Result.Failure("Mape profilov ni bilo mogoce ustvariti.")
+                return Result.Failure(L10n.message("screen.repair.profilesCreateFailed"))
             }
             itemsFile.writeText(parsedItems.toJsonText(), Charsets.UTF_8)
             domFile.writeText(outputDom.toString(2), Charsets.UTF_8)
@@ -237,13 +238,12 @@ object AacCoreV2HomeRepair {
                     domFile = domFile,
                     stage = "repair_write",
                     errorClass = error.javaClass.name,
-                    errorMessage = error.message.orEmpty(),
+                    errorMessage = "",
                     reason = "Repair write failed"
                 )
             }
             return Result.Failure(
-                "Repair ni mogel shraniti sprememb: ${error.message ?: error.javaClass.simpleName}. " +
-                    "Backup je shranjen tukaj: ${backupDir.absolutePath}"
+                L10n.message("screen.repair.writeFailed", "type" to error.javaClass.simpleName), backupDir.absolutePath
             )
         }
 
@@ -381,12 +381,12 @@ object AacCoreV2HomeRepair {
             return ""
         }
         if (!jsonWriteVerified) {
-            return "No counters changed, but JSON write verification failed after repair."
+            return "screen.repair.unchangedWriteFailed"
         }
         if (beforeDomRootItemIds == afterDomRootItemIds && beforePage1Positions == afterPage1Positions) {
-            return "No counters changed because DOM itemIds, active profile and page_1 positions already matched the repair target before writing."
+            return "screen.repair.alreadyMatched"
         }
-        return "No counters changed, but before/after snapshots differ. Check repair_report.json for path or parser mismatch."
+        return "screen.repair.snapshotMismatch"
     }
 
     private fun domProfile(root: JSONObject): JSONObject? {
@@ -464,7 +464,7 @@ object AacCoreV2HomeRepair {
     ) {
         val report = JSONObject()
             .put("repairId", "aac_core_v2_home_repair")
-            .put("versionName", "1.2.656")
+            .put("versionName", com.rehab2.BuildConfig.VERSION_NAME)
             .put("executed", true)
             .put("itemsFilePath", itemsFile.absolutePath)
             .put("domFilePath", domFile.absolutePath)
@@ -512,7 +512,7 @@ object AacCoreV2HomeRepair {
     ) {
         val report = JSONObject()
             .put("repairId", "aac_core_v2_home_repair")
-            .put("versionName", "1.2.656")
+            .put("versionName", com.rehab2.BuildConfig.VERSION_NAME)
             .put("executed", false)
             .put("stage", stage)
             .put("reason", reason)

@@ -37,7 +37,7 @@ class LocalizationTest(unittest.TestCase):
         for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt',
                      'PatientPersonalizationActivity.kt','PersonalIconImportActivity.kt','LanaGridImportActivity.kt','SpeechRepairActivity.kt','DevelopmentReviewActivity.kt',
                      'LearningActivity.kt','LearningSettingsActivity.kt','camera/PatientModules.kt','camera/MirrorPanel.kt','camera/MirrorSettings.kt','camera/PatientGallery.kt','rehabilitation/LearningCatalog.kt',
-                     'LiveCaptureActivity.kt','LiveTestActivity.kt','aac/QuestionChoicePanel.kt','AacEditorActivity.kt','aac/AacEditorAudit.kt']:
+                     'LiveCaptureActivity.kt','LiveTestActivity.kt','aac/QuestionChoicePanel.kt','AacEditorActivity.kt','aac/AacEditorAudit.kt','calls/CallUpdates.kt','patient/LanaIconOffer.kt']:
             source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"',name)
     def test_android_format_arguments(self):
@@ -182,4 +182,13 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotIn('Vnesi slovenski tekst.',source)
         body=source[source.index('private fun saveTherapistAacItem('):source.index('private fun isInvalidIconPath(')]
         self.assertNotRegex(body,r'\.set(?:Title|Message|PositiveButton|NegativeButton|NeutralButton)\("[^"\n]*[A-Za-zČŠŽčšž]')
+    def test_repair_report_does_not_use_rendered_text_as_state(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/AacPackSettingsActivity.kt').read_text(encoding='utf-8')
+        body=source[source.index('private fun repairPatientAacBootstrap('):source.index('private fun saveAacGridSize(')]
+        self.assertNotIn('"Report path:" in result.reason',body)
+        self.assertNotRegex(body,r'\.set(?:Title|Message|PositiveButton|NegativeButton|NeutralButton)\("[^"\n]*[A-Za-zČŠŽčšž]')
+        for field in re.findall(r'line\("(\w+)"',body):
+            for pack in self.packs.values():self.assertIn('screen.repair.'+field,pack)
+        for state in ['no_aac_items','bootstrap_created','pages_already_exist','unknown']:
+            for pack in self.packs.values():self.assertIn('screen.repair.bootstrap.'+state,pack)
 if __name__=='__main__':unittest.main()

@@ -373,8 +373,35 @@ public class DumpInstrumentation extends Instrumentation {
                 String rendered=(String)report.invoke(activity,record.toString());
                 check(!rendered.startsWith("{")&&rendered.contains((String)invoke(l10n,"number",1234,language)),"Import history exposed JSON or wrong number locale");
                 check(!rendered.contains(language.equals("uk")?"Uvoženo":"Імпортовано"),"Import history mixed languages");
+                testRepairReportRendering(loader,l10n,activity,language);
             }
         } finally {synthetic.delete();invoke(l10n,"setUi",getContext(),oldUi);}
+    }
+    private void testRepairReportRendering(ClassLoader loader,Object l10n,Object activity,String language)throws Exception {
+        // Render synthetic outcomes only. Never invoke the layout repair operation.
+        Class<?> resultType=loader.loadClass("com.rehab2.aac.AacCoreV2HomeRepair$Result");
+        java.lang.reflect.Method render=activity.getClass().getDeclaredMethod("buildCoreV2HomeRepairResultMessage",resultType);render.setAccessible(true);
+        org.json.JSONObject issue=new org.json.JSONObject().put("messageVersion",1).put("key","screen.repair.missingItems")
+            .put("arguments",new org.json.JSONObject().put("ids","synthetic_KEEP")).put("failed",true);
+        Object reason=invoke(l10n,"messageFromJson",issue);
+        Class<?> failureType=loader.loadClass("com.rehab2.aac.AacCoreV2HomeRepair$Result$Failure");
+        Object failure=failureType.getConstructor(reason.getClass(),String.class).newInstance(reason,"/synthetic/KEEP");
+        String text=(String)render.invoke(activity,failure);
+        check(text.contains(language.equals("uk")?"Відсутні захищені":"Manjkajo zaščitene")&&text.contains("synthetic_KEEP")&&text.contains("/synthetic/KEEP"),"Repair failure mixed language or lost technical reference");
+        check(!text.contains("Report path:")&&!text.contains("executed:"),"Repair failure left English headings");
+        java.lang.reflect.Constructor<?> ctor=loader.loadClass("com.rehab2.aac.AacCoreV2HomeRepair$Result$Success").getConstructors()[0];
+        Class<?>[] types=ctor.getParameterTypes();Object[] args=new Object[types.length];
+        for(int i=0;i<types.length;i++) {
+            if(types[i]==int.class)args[i]=0;
+            else if(types[i]==boolean.class)args[i]=true;
+            else if(types[i]==File.class)args[i]=new File("/synthetic/KEEP");
+            else if(types[i]==String.class)args[i]=i==types.length-1?"screen.repair.alreadyMatched":"synthetic_KEEP";
+            else if(java.util.List.class.isAssignableFrom(types[i]))args[i]=java.util.Collections.singletonList("synthetic_KEEP");
+            else throw new AssertionError("Unrecognized repair fixture field");
+        }
+        text=(String)render.invoke(activity,ctor.newInstance(args));
+        check(text.contains(language.equals("uk")?"БЕЗ ЗМІН":"BREZ SPREMEMB")&&text.contains(language.equals("uk")?"Виконано: Так":"Izvedeno: Da"),"Repair success has wrong locale");
+        check(!text.contains("fixed row changed:")&&!text.contains("Reason:"),"Repair success mixed languages");
     }
     private void testMailReportLanguages(ClassLoader loader,Object l10n)throws Exception {
         Object reports=loader.loadClass("com.rehab2.settings.MailReports").getField("INSTANCE").get(null);

@@ -1460,33 +1460,25 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun repairPatientAacBootstrap() {
         val result = AacContentBootstrap.ensurePatientStartupContent(this, AacLocalJsonLoader.loadItems(this, emptyList()))
-        txtStatus.text = buildString {
-            append("Popravilo pacientove strani končano.\n")
-            append("Stanje: ${result.reason}\n")
-            append("Začetna stran: ${result.defaultPageId.ifBlank { "ni nastavljena" }}\n")
-            append("Dodanih postavitev: ${result.addedPlacements}\n")
-            append("DOM povezanih ikon: ${result.domProfileLinkedItemCount}")
-        }
+        val reason = result.reason.takeIf { it in setOf("no_aac_items", "bootstrap_created", "pages_already_exist") } ?: "unknown"
+        txtStatus.text = t("screen.repair.pageDone", "placements" to result.addedPlacements, "icons" to result.domProfileLinkedItemCount,
+            "state" to t("screen.repair.bootstrap.$reason"), "page" to result.defaultPageId.ifBlank { t("screen.repair.noPage") })
         refreshLocalAacOverview()
     }
 
     private fun confirmCoreV2HomeRepair() {
         AlertDialog.Builder(this)
-            .setTitle("ZAKLENI DOMOV STRAN")
-            .setMessage(
-                "To bo uredilo DOM AAC na eno stran: 5 fiksnih ikon in 20 glavnih ikon.\n\n" +
-                    "Obstoječe slike, osebe, podikone in govor se ne bodo izbrisali.\n" +
-                    "Pred spremembo bo narejen backup."
-            )
-            .setPositiveButton("ZAKLENI") { _, _ -> runCoreV2HomeRepair() }
-            .setNegativeButton("PREKLIČI", null)
+            .setTitle(t("screen.repair.lockHome"))
+            .setMessage(t("screen.repair.confirm"))
+            .setPositiveButton(t("screen.repair.lock")) { _, _ -> runCoreV2HomeRepair() }
+            .setNegativeButton(t("screen.repair.cancel"), null)
             .show()
     }
 
     private fun runCoreV2HomeRepair() {
         btnCoreV2HomeRepair.isEnabled = false
         btnCoreV2HomeRepair.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
-        txtStatus.text = "Zaklepam DOM stran AAC Core V2 ..."
+        txtStatus.text = t("screen.repair.working")
         Thread {
             val result = try {
                 AacCoreV2HomeRepair.execute(this)
@@ -1497,19 +1489,13 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     stage = "activity_execute"
                 )
                 AacCoreV2HomeRepair.Result.Failure(
-                    buildString {
-                        append("Class: ${error.javaClass.name}\n")
-                        append("Message: ${error.message.orEmpty().ifBlank { "(empty)" }}")
-                        if (reportPath.isNotBlank()) {
-                            append("\nReport path: $reportPath")
-                        }
-                    }
+                    com.rehab2.settings.L10n.message("screen.repair.failed", "type" to error.javaClass.name), reportPath
                 )
             }
             val displayedResult = when (result) {
                 is AacCoreV2HomeRepair.Result.Success -> result
                 is AacCoreV2HomeRepair.Result.Failure -> {
-                    if ("Report path:" in result.reason) {
+                    if (result.reportPath.isNotBlank()) {
                         result
                     } else {
                         val reportPath = AacCoreV2HomeRepair.writeFailureReport(
@@ -1520,7 +1506,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         if (reportPath.isBlank()) {
                             result
                         } else {
-                            AacCoreV2HomeRepair.Result.Failure("${result.reason}\nReport path: $reportPath")
+                            result.copy(reportPath = reportPath)
                         }
                     }
                 }
@@ -1541,16 +1527,16 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun coreV2HomeRepairResultTitle(result: AacCoreV2HomeRepair.Result): String {
         return when (result) {
-            is AacCoreV2HomeRepair.Result.Failure -> "ERROR"
+            is AacCoreV2HomeRepair.Result.Failure -> t("screen.repair.error")
             is AacCoreV2HomeRepair.Result.Success -> {
                 val changed = result.fixedRowUpdatedCount +
                     result.placementsUpdatedCount +
                     result.domRootChangedCount +
                     result.activeProfileChangedCount
                 when {
-                    changed == 0 -> "NO CHANGES"
-                    result.jsonWriteVerified -> "SUCCESS"
-                    else -> "ERROR"
+                    changed == 0 -> t("screen.repair.noChanges")
+                    result.jsonWriteVerified -> t("screen.repair.success")
+                    else -> t("screen.repair.error")
                 }
             }
         }
@@ -1564,33 +1550,36 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     result.domRootChangedCount +
                     result.activeProfileChangedCount
                 buildString {
-                    append("executed: DA\n")
-                    append("fixed row changed: ${result.fixedRowUpdatedCount}\n")
-                    append("placements changed: ${result.placementsUpdatedCount}\n")
-                    append("dom root changed: ${result.domRootChangedCount}\n")
-                    append("active profile changed: ${result.activeProfileChangedCount}\n")
-                    append("JSON write verified: ${if (result.jsonWriteVerified) "DA" else "NE"}\n\n")
-                    append("before root count: ${result.beforeDomRootCount}\n")
-                    append("after root count: ${result.afterDomRootCount}\n")
-                    append("active profile before: ${result.activeProfileBefore}\n")
-                    append("active profile after: ${result.activeProfileAfter}\n\n")
-                    append("Backup:\n${result.backupDir.absolutePath}\n\n")
-                    append("aac_items.json:\n${result.itemsFilePath}\n\n")
-                    append("dom.json:\n${result.domFilePath}\n\n")
-                    append("DOM before:\n${result.beforeDomRootItemIds.joinToString(", ")}\n\n")
-                    append("DOM after:\n${result.afterDomRootItemIds.joinToString(", ")}\n\n")
-                    append("first 25 after repair:\n")
+                    fun line(field: String, value: Any) { append(t("screen.repair.line", "label" to t("screen.repair.$field"), "value" to value)) }
+                    line("executed", true)
+                    line("fixedChanged", result.fixedRowUpdatedCount)
+                    line("placementsChanged", result.placementsUpdatedCount)
+                    line("homeChanged", result.domRootChangedCount)
+                    line("profileChanged", result.activeProfileChangedCount)
+                    line("writeVerified", result.jsonWriteVerified)
+                    line("beforeCount", result.beforeDomRootCount)
+                    line("afterCount", result.afterDomRootCount)
+                    line("beforeProfile", result.activeProfileBefore)
+                    line("afterProfile", result.activeProfileAfter)
+                    line("backup", result.backupDir.absolutePath)
+                    line("itemsFile", result.itemsFilePath)
+                    line("homeFile", result.domFilePath)
+                    line("beforeHome", result.beforeDomRootItemIds.joinToString(", "))
+                    line("afterHome", result.afterDomRootItemIds.joinToString(", "))
+                    append(t("screen.repair.firstPositions"))
                     append(result.afterPage1Positions.take(25).joinToString("\n"))
                     if (changed == 0) {
-                        append("\n\nNO CHANGES\n")
-                        append("Reason: ${result.noChangeReason.ifBlank { "No repair counters changed." }}\n")
-                        append("\npage_1 before:\n${result.beforePage1Positions.take(25).joinToString("\n")}\n")
-                        append("\npage_1 after:\n${result.afterPage1Positions.take(25).joinToString("\n")}")
+                        append("\n\n" + t("screen.repair.noChanges") + "\n")
+                        line("reason", t(result.noChangeReason.ifBlank { "screen.repair.noChanges" }))
+                        line("beforePositions", result.beforePage1Positions.take(25).joinToString("\n"))
+                        line("afterPositions", result.afterPage1Positions.take(25).joinToString("\n"))
                     }
                 }
             }
             is AacCoreV2HomeRepair.Result.Failure -> {
-                "executed: NE\n\n${result.reason}"
+                t("screen.repair.line", "label" to t("screen.repair.executed"), "value" to false) +
+                    result.reason.render(this) + if(result.reportPath.isNotBlank()) "\n" +
+                    t("screen.repair.line", "label" to t("screen.repair.backup"), "value" to result.reportPath) else ""
             }
         }
     }
@@ -1599,7 +1588,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("OK", null)
+            .setPositiveButton(t("screen.repair.ok"), null)
             .show()
     }
 

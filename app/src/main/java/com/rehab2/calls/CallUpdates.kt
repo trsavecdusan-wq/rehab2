@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import com.rehab2.BackupSettingsActivity
 import com.rehab2.update.GitHubUpdateClient
+import com.rehab2.settings.L10n
 
 /** Uses the existing stable OTA channel. Never downloads during a call or installs silently. */
 object CallUpdates {
@@ -29,10 +30,10 @@ object CallUpdates {
                     if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
                 }
                 if (release?.versionCode != null && release.versionCode > installed && !release.apkUrl.isNullOrBlank()) {
-                    AlertDialog.Builder(a).setTitle("NovaRehab — posodobitev / Оновлення")
-                        .setMessage("${release.tagName}\nNa voljo je nova različica. Odpri prenos in potrdi namestitev. / Доступна нова версія. Відкрийте завантаження та підтвердьте встановлення.")
-                        .setPositiveButton("POSODOBI / ОНОВИТИ") { _, _ -> open(a) }
-                        .setNegativeButton("POZNEJE / ПІЗНІШЕ", null).show()
+                    AlertDialog.Builder(a).setTitle(L10n.uiText(a,"screen.callUpdate.title"))
+                        .setMessage(L10n.uiText(a,"screen.callUpdate.message","version" to release.tagName))
+                        .setPositiveButton(L10n.uiText(a,"screen.callUpdate.install")) { _, _ -> open(a) }
+                        .setNegativeButton(L10n.uiText(a,"screen.callUpdate.later"), null).show()
                 } else if (manual) open(a)
             }
         }.start()
