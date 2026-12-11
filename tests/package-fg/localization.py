@@ -310,4 +310,14 @@ class LocalizationTest(unittest.TestCase):
             for field in ['label','speech']+(['question'] if has_question else []):
                 for pack in self.packs.values():self.assertIn(f'content.fallback.{id}.{field}',pack)
         self.assertEqual(structure,baseline,'Fallback navigation or behavior changed during localization')
+    def test_draft_review_uses_manifest_languages_and_original_content(self):
+        for field in ['label','speech','reason','motif','meaning','placement','missing']:
+            for pack in self.packs.values():self.assertIn('draft.field.'+field,pack)
+        ui=(ROOT/'app/src/main/java/com/rehab2/DevelopmentReviewActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('DraftContent.languages(row)',ui)
+        self.assertIn('DraftContent.set(row,identity.first,identity.second',ui)
+        self.assertNotIn('"labelSl" to',ui)
+        storage=(ROOT/'app/src/main/java/com/rehab2/aac/DevelopmentDrafts.kt').read_text(encoding='utf-8')
+        self.assertIn('DraftContent.copyIncoming(row,p)',storage)
+        self.assertIn('DraftContent.approvedLanguages(row)',storage)
 if __name__=='__main__':unittest.main()

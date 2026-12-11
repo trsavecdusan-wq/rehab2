@@ -5168,5 +5168,13 @@
   "monitor.event.note_confirmed": "Оригінальна підтверджена примітка",
   "monitor.event.review_unknown": "Перевірка: значення невідоме",
   "monitor.event.review_confirmed": "Перевірка: підтверджено",
-  "monitor.event.review_proposal": "Пропозиція після перевірки"
+  "monitor.event.review_proposal": "Пропозиція після перевірки",
+  "draft.field.label": "Підпис піктограми",
+  "draft.field.speech": "Вимовлюване речення",
+  "draft.field.reason": "Причина пропозиції",
+  "draft.field.motif": "Мотив зображення",
+  "draft.field.meaning": "Що виражає піктограма",
+  "draft.field.placement": "Запропоноване розміщення",
+  "draft.field.missing": "Відсутнє поняття — оригінальний запис",
+  "screen.draft.missingLanguageField": "Не заповнено поле «{field}» для мови {language}."
 }

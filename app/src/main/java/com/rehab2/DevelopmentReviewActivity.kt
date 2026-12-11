@@ -50,7 +50,7 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         for(row in rows.reversed()) {
             val state=row.optString("state").takeIf{it in setOf("pending","approved","rejected")}?:"unknown"
             val language=com.rehab2.settings.L10n.ui(this)
-            val labels=mapOf("sl" to row.optString("labelSl"),"uk" to row.optString("labelUk"))
+            val labels=DraftContent.values(row,"label")
             val original=labels[language].orEmpty().ifBlank{row.optString("question")}.take(100)
             button("${t("screen.draft.state.$state")} • $original") { edit(row) }
         }
@@ -64,14 +64,23 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun edit(original:JSONObject) {
         val row=JSONObject(original.toString());val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8) }
-        if(row.optString("meaningSl").isNotBlank() || row.optString("placementSl").isNotBlank())form.addView(TextView(this).apply {
-            text=t("screen.review.b55c2158e9a4", "p0" to (row.optString("meaningSl")).toString(), "p1" to (row.optString("placementSl")).toString())
-        })
-        val fields=linkedMapOf("missing" to t("screen.review.d52c171e82fe"), "reason" to t("screen.review.1100ba3b3c70"), "nearest" to t("screen.review.13b00d1a8e5b"), "parent" to t("screen.review.7a66eb43404b"), "motif" to t("screen.review.8ba4180acfcf"), "labelSl" to t("screen.review.7b43eb86510a"), "speechSl" to t("screen.review.b3d34a043d7e"), "labelUk" to t("screen.review.15c6781601e3"), "speechUk" to t("screen.review.8288282a41e5"))
+        val fields=linkedMapOf("missing" to t("draft.field.missing"), "nearest" to t("screen.review.13b00d1a8e5b"), "parent" to t("screen.review.7a66eb43404b"))
         val edits=fields.mapValues { (key,label)->EditText(this).apply { hint=label;setText(row.optString(key));form.addView(this) } }
+        val contentEdits=linkedMapOf<Pair<String,String>,EditText>()
+        for(language in DraftContent.languages(row)) {
+            form.addView(TextView(this).apply { text=com.rehab2.settings.L10n.languageName(language,com.rehab2.settings.L10n.ui(this@DevelopmentReviewActivity));textSize=20f;setPadding(0,20,0,6) })
+            for(field in DraftContent.fields) {
+                val input=EditText(this).apply { hint=t("draft.field.$field");setText(DraftContent.value(row,language,field));form.addView(this) }
+                contentEdits[language to field]=input
+            }
+        }
         form.addView(TextView(this).apply { text=t("screen.review.bd1d52ce2fd4", "p0" to (row.optString("question")).toString(), "p1" to (row.optString("session")).toString(), "p2" to (row.optLong("elapsedMs")).toString()) })
         DevelopmentDrafts.image(this,owner,row.getString("id"))?.let { file->form.addView(ImageView(this).apply { setImageURI(android.net.Uri.fromFile(file));adjustViewBounds=true;maxHeight=240 }) }
-        fun save(approve:Boolean=false){edits.forEach { (key,input)->row.put(key,input.text.toString().trim()) };DevelopmentDrafts.save(this,owner,row,approve)}
+        fun save(approve:Boolean=false){
+            edits.forEach { (key,input)->row.put(key,input.text.toString().trim()) }
+            contentEdits.forEach { (identity,input)->DraftContent.set(row,identity.first,identity.second,input.text.toString().trim()) }
+            DevelopmentDrafts.save(this,owner,row,approve)
+        }
         form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(userError(it)) } } })
         form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(userError(it)) } } })
         val dialog=AlertDialog.Builder(this).setTitle(t("screen.review.a6dc3ee548f9")).setView(ScrollView(this).apply { addView(form) })

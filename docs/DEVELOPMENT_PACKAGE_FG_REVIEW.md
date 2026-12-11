@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Večjezični osnutki ikon – pregled in odobritev
+
+Strežnik je že vrnil večjezične razloge, motive, pomen in umestitev, stari Androidov pregled pa je kopiral samo fiksna SL/UK polja. Skupni adapter `DraftContent` ohrani jezikovne zemljevide in stara polja bere samo za združljivost. Pregled izdela polja iz manifesta in dejansko shranjenih jezikov. Izvirno vprašanje ostane ločeno; izbris besedila posameznega jezika ne oživi starega prevoda. Odobritev zabeleži zahtevane jezike, zato nova jezikovna zbirka ne odstrani že odobrenih ikon. Ni samodejne odobritve ali premikanja osebnih ikon.
+
+**VERIFIED lokalno:** 43 JVM preverjanj dejanskega adapterja (vseh šest polj v SL/UK/DE, stari zapisi, nespremenjeni izvirniki/slike/razširitve, prazna polja, neveljaven uvoz brez delnega prepisa, dodatni jeziki in odobritev), skupno 33 testov slovarja, Kotlin in Java kompilacija. Nova Androidova instrumentacija še čaka. **VERIFIED:** podpisana prejšnja gradnja `48732061036` (`b84de894`). Ni nove fizične namestitve ali strežniške uvedbe.
+
 Status: **IN_PROGRESS**, ne produkcijska predaja. Osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, veja `codex/development-package-f-g`, kontrolna veja `codex/checkpoint-package-e-20261211`.
 
 ## Skupna izbira jezika dokumenta

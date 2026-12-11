@@ -555,6 +555,19 @@ public class DumpInstrumentation extends Instrumentation {
         Object backend=loader.loadClass("com.rehab2.aac.LiveBackend").getField("INSTANCE").get(null);
         Object safeFailure=invoke(backend,"failure",new java.io.IOException("SYNTHETIC_SECRET_MUST_NOT_BE_SHOWN"));
         check(!((String)invoke(safeFailure,"render","uk")).contains("SYNTHETIC_SECRET"),"Exception details leaked to localized error");
+        Object draftContent=loader.loadClass("com.rehab2.aac.DraftContent").getField("INSTANCE").get(null);
+        org.json.JSONObject draft=new org.json.JSONObject().put("id","draft_synthetic").put("baseLanguage","uk").put("question","Із запису: ČŠŽ {label}").put("image","unchanged.img");
+        org.json.JSONObject multilingual=new org.json.JSONObject().put("content",new org.json.JSONObject()
+            .put("sl",new org.json.JSONObject().put("label","Čaj").put("speech","Želim čaj."))
+            .put("uk",new org.json.JSONObject().put("label","Чай").put("speech","Я хочу чаю.").put("meaning","Прохання").put("placement","Бажання"))
+            .put("de",new org.json.JSONObject().put("label","Tee").put("speech","Ich möchte Tee.")));
+        invoke(draftContent,"copyIncoming",draft,multilingual);
+        invoke(draftContent,"set",draft,"uk","label","Новий підпис");
+        check(draft.getJSONObject("content").getJSONObject("de").getString("speech").equals("Ich möchte Tee."),"Draft review lost extra language");
+        check(draft.getJSONObject("content").getJSONObject("uk").getString("meaning").equals("Прохання")&&draft.getString("question").equals("Із запису: ČŠŽ {label}")&&draft.getString("image").equals("unchanged.img"),"Draft review lost original evidence, meaning or media");
+        invoke(draftContent,"markApprovedLanguages",draft,java.util.Arrays.asList("sl","uk"));
+        Object approvedDraft=invoke(draftContent,"toItem",draft);
+        check(invoke(approvedDraft,"getSpeechText").equals("Я хочу чаю.")&&((java.util.Map<?,?>)invoke(approvedDraft,"getLabelByLanguage")).get("uk").equals("Новий підпис"),"Approved draft has wrong original language");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

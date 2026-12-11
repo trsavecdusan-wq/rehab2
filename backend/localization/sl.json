@@ -5168,5 +5168,13 @@
   "monitor.event.note_confirmed": "Izvirna potrjena opomba",
   "monitor.event.review_unknown": "Pregled: pomen neznan",
   "monitor.event.review_confirmed": "Pregled: potrjeno",
-  "monitor.event.review_proposal": "Predlog po pregledu"
+  "monitor.event.review_proposal": "Predlog po pregledu",
+  "draft.field.label": "Napis ikone",
+  "draft.field.speech": "Izgovorjeni stavek",
+  "draft.field.reason": "Razlog predloga",
+  "draft.field.motif": "Motiv slike",
+  "draft.field.meaning": "Kaj ikona izraža",
+  "draft.field.placement": "Predlagana umestitev",
+  "draft.field.missing": "Manjkajoči pojem — izvirni zapis",
+  "screen.draft.missingLanguageField": "Manjka polje »{field}« za jezik {language}."
 }

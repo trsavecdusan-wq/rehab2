@@ -1,6 +1,8 @@
 package com.rehab2.aac
 
 import android.content.Context
+import com.rehab2.settings.L10n
+import java.util.Locale
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.AtomicFile
@@ -12,7 +14,7 @@ import java.util.UUID
 
 /** Review journal is private to one UUID. Approval never edits the bundled or legacy catalogue. */
 object DevelopmentDrafts {
-    private fun t(c:Context,key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(c,"screen.draft.$key",*args)
+    private fun fail(key:String,vararg args:Pair<String,Any>):Nothing=throw L10n.Failure(L10n.message("screen.draft.$key",*args))
     private fun directory(c:Context,owner:String)=File(c.noBackupFilesDir,"live-patients/$owner/drafts").also { check(it.isDirectory||it.mkdirs()) }
     private fun owner(c:Context)=AacPatientImages.store(c).currentPatientId()
     @Synchronized fun rows(c:Context,patient:String=owner(c)):List<JSONObject> {
@@ -22,7 +24,7 @@ object DevelopmentDrafts {
         val array=JSONArray(text);return (0 until array.length()).map { array.getJSONObject(it) }
     }
     private fun write(c:Context,patient:String,rows:List<JSONObject>) {
-        check(owner(c)==patient) { t(c,"profileChanged") }
+        check(owner(c)==patient) { fail("profileChanged") }
         val atomic=AtomicFile(File(directory(c,patient),"journal.json"));val out=atomic.startWrite()
         try { out.write(JSONArray(rows).toString().toByteArray());atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out);throw e }
     }
@@ -37,17 +39,20 @@ object DevelopmentDrafts {
             .put("signature",key).put("state","pending").put("question",question.take(2000))
             .put("missing",missing.take(200)).put("reason",reason.take(1000)).put("nearest",nearest.take(200))
             .put("session",session).put("elapsedMs",time).put("createdAt",System.currentTimeMillis())
-            .put("parent","").put("motif","").put("labelSl","").put("labelUk","").put("speechSl","").put("speechUk","")
+            .put("baseLanguage",L10n.ui(c)).put("parent","").put("motif","").put("labelSl","").put("labelUk","").put("speechSl","").put("speechUk","")
         write(c,patient,all+row)
     }
     @Synchronized fun proposeCall(c:Context,patient:String,p:JSONObject,session:String) {
         if(owner(c)!=patient)return
-        val question=p.optString("question");val label=p.optString("labelSl")
+        val question=p.optString("question");val incomingLabels=DraftContent.values(p,"label")
+        val base=DraftContent.base(p);val label=incomingLabels[base]?:incomingLabels.values.firstOrNull().orEmpty()
+        if(label.isBlank())return
         val all=rows(c,patient)
-        if(all.any { it.optString("labelSl").equals(label,true) || it.optString("missing").equals(label,true) })return
+        if(all.any { old->DraftContent.values(old,"label").values.any { previous->incomingLabels.values.any{it.equals(previous,true)} } || old.optString("missing").equals(label,true) })return
         propose(c,patient,question,label,p.optString("reason"),"",session,0)
         val row=rows(c,patient).firstOrNull { it.optString("question")==question && it.optString("missing")==label && it.optString("state")=="pending" }?:return
-        for(key in listOf("labelSl","labelUk","speechSl","speechUk","motif","placementSl","meaningSl"))row.put(key,p.optString(key).take(1000))
+        row.put("baseLanguage",base)
+        DraftContent.copyIncoming(row,p)
         save(c,patient,row,false)
         val encoded=p.optString("imageJpeg")
         if(encoded.isNotBlank() && encoded.length<=280000)runCatching {
@@ -63,14 +68,19 @@ object DevelopmentDrafts {
         val old=all.first { it.getString("id")==row.getString("id") }
         if(!approve && old.optString("state")=="approved") { backup(c,patient);row.put("hadApproval",true);if(row.optString("state")=="approved")row.put("state","pending") }
         if(approve) {
-            for(key in listOf("missing","reason","motif","labelSl","labelUk","speechSl","speechUk"))check(row.optString(key).isNotBlank()) { t(c,"missingField","field" to key) }
+            for(key in listOf("missing","reason","motif"))check(row.optString(key).isNotBlank()) { fail("missingField","field" to L10n.message("draft.field.$key")) }
+            val required=L10n.supported()
+            for(language in required)for(field in listOf("label","speech"))check(DraftContent.value(row,language,field).isNotBlank()) {
+                fail("missingLanguageField","language" to L10n.languageName(language,L10n.ui(c)),"field" to L10n.message("draft.field.$field"))
+            }
             val catalog=LiveSuggestions.catalog(c).filter { it.id!=row.getString("id") }
-            val labels=setOf(row.getString("labelSl").trim().lowercase(),row.getString("labelUk").trim().lowercase())
-            val duplicate=catalog.firstOrNull { it.labelSl.trim().lowercase() in labels || it.labelUk?.trim()?.lowercase() in labels }
-            check(duplicate==null) { t(c,"duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,com.rehab2.settings.L10n.ui(c))}.orEmpty()) }
-            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { t(c,"invalidParent") }
-            check(image(c,patient,row.getString("id"))!=null) { t(c,"chooseImage") }
+            val labels=DraftContent.values(row,"label").values.map{it.trim().lowercase(Locale.ROOT)}.toSet()
+            val duplicate=catalog.firstOrNull { item->(item.labelByLanguage.values+item.labelSl+item.labelUk.orEmpty()).any{it.trim().lowercase(Locale.ROOT) in labels} }
+            check(duplicate==null) { fail("duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(c))}.orEmpty()) }
+            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
+            check(image(c,patient,row.getString("id"))!=null) { fail("chooseImage") }
             if(!row.optBoolean("hadApproval"))backup(c,patient)
+            DraftContent.markApprovedLanguages(row,required)
             row.put("state","approved").put("approvedAt",System.currentTimeMillis())
             row.remove("hadApproval")
         }
@@ -90,11 +100,11 @@ object DevelopmentDrafts {
         try {
             c.contentResolver.openInputStream(uri)!!.use { input -> pending.outputStream().use { out ->
                 val buffer=ByteArray(8192);var count=0
-                while(true){val n=input.read(buffer);if(n<0)break;count+=n;check(count<=8*1024*1024){t(c,"imageTooLarge")};out.write(buffer,0,n)}
+                while(true){val n=input.read(buffer);if(n<0)break;count+=n;check(count<=8*1024*1024){fail("imageTooLarge")};out.write(buffer,0,n)}
                 out.fd.sync()
             } }
             val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true };BitmapFactory.decodeFile(pending.path,bounds)
-            check(bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192){t(c,"imageUnreadable")}
+            check(bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192){fail("imageUnreadable")}
             android.system.Os.rename(pending.path,target.path)
             val row=rows(c,patient).first { it.getString("id")==id };row.put("image",target.name);save(c,patient,row)
         } finally { pending.delete() }
@@ -107,15 +117,8 @@ object DevelopmentDrafts {
     }
     fun image(c:Context,id:String)=image(c,owner(c),id)
     @Synchronized fun merge(c:Context,catalog:List<AacItem>):List<AacItem> {
-        val approved=runCatching { rows(c).filter { row->row.optString("state")=="approved" && row.optString("id").matches(Regex("draft_[a-f0-9]{32}")) && listOf("labelSl","labelUk","speechSl","speechUk").all { row.optString(it).isNotBlank() } } }.getOrDefault(emptyList())
-        val additions=approved.map { r-> val parent=r.optString("parent").takeIf { it.isNotBlank() }
-            AacItem(id=r.getString("id"),labelSl=r.getString("labelSl"),labelUk=r.getString("labelUk"),imagePath="",actionType="speak",targetPageId="",
-                speakTextSl=r.getString("speechSl"),speechText=r.getString("speechSl"),speakTextUk=r.getString("speechUk"),
-                labelByLanguage=mapOf("sl" to r.getString("labelSl"),"uk" to r.getString("labelUk")),
-                speechTextByLanguage=mapOf("sl" to r.getString("speechSl"),"uk" to r.getString("speechUk")),
-                parentId=parent,visibleUnderIds=listOfNotNull(parent),isRootItem=parent==null,isHiddenUntilParent=parent!=null,
-                conceptId=r.getString("id"),userEdited=true,addsToSentence=false,speaksImmediately=true)
-        }
+        val approved=runCatching { rows(c).filter { row->row.optString("state")=="approved" && row.optString("id").matches(Regex("draft_[a-f0-9]{32}")) && DraftContent.complete(row,DraftContent.approvedLanguages(row)) } }.getOrDefault(emptyList())
+        val additions=approved.map(DraftContent::toItem)
         return catalog.map { item->val children=additions.filter { it.parentId==item.id }.map { it.id }
             if(children.isEmpty())item else item.copy(children=(item.children+children).distinct(),opensSubicons=true)
         }+additions
