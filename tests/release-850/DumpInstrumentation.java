@@ -301,6 +301,47 @@ public class DumpInstrumentation extends Instrumentation {
         }
         check(parse.invoke(weather,"{\"current\":{}}","uk")==null,"Missing temperature invented");
     }
+    /** Read-only helper checks on an unattached instance using this inspector's own UID.
+     * Does not start a screen, bypass a PIN, or read the installed patient's files. */
+    private void testPackDiagnosticRendering(ClassLoader loader,Object l10n)throws Exception {
+        final Object[] holder=new Object[1];final Exception[] failure=new Exception[1];
+        runOnMainSync(new Runnable(){public void run(){try {
+            holder[0]=loader.loadClass("com.rehab2.AacPackSettingsActivity").getConstructor().newInstance();
+            java.lang.reflect.Method attach=android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext",android.content.Context.class);
+            attach.setAccessible(true);attach.invoke(holder[0],getContext());
+        }catch(Exception e){failure[0]=e;}}});
+        if(failure[0]!=null)throw failure[0];Object activity=holder[0];
+        java.lang.reflect.Method inspect=activity.getClass().getDeclaredMethod("readLocalProfileSummary",File.class);inspect.setAccessible(true);
+        java.lang.reflect.Method report=activity.getClass().getDeclaredMethod("renderImportReport",String.class);report.setAccessible(true);
+        File synthetic=new File(getContext().getCacheDir(),"synthetic-localized-profile.json");
+        String oldUi=(String)invoke(l10n,"ui",getContext());
+        try {
+            String originalName="ČŠŽ — Оригінал: Її Ґґ";
+            String[] records={"","   ","{broken","{}",new org.json.JSONObject().put("id","synthetic-owner").put("name",originalName).toString(),new String(new char[65537]).replace('\0','x')};
+            boolean[] invalid={true,true,true,false,false,false};
+            for(String language:new String[]{"sl","uk"}) {
+                invoke(l10n,"setUi",getContext(),language);
+                for(int index=0;index<records.length;index++) {
+                    try(FileOutputStream file=new FileOutputStream(synthetic)){file.write(records[index].getBytes("UTF-8"));}
+                    byte[] before=digest(synthetic);Object result=inspect.invoke(activity,synthetic);
+                    java.lang.reflect.Method bad=result.getClass().getDeclaredMethod("isEmptyOrInvalid");bad.setAccessible(true);
+                    check((Boolean)bad.invoke(result)==invalid[index],"Profile validity depends on warning language");
+                    check(java.util.Arrays.equals(before,digest(synthetic)),"Diagnostic rewrote original profile");
+                    java.lang.reflect.Method warnings=result.getClass().getDeclaredMethod("getWarnings");warnings.setAccessible(true);
+                    if(index==0)check(warnings.invoke(result).toString().contains(language.equals("uk")?"порожній":"prazen"),"Profile warning has wrong language");
+                    if(index==4){java.lang.reflect.Method name=result.getClass().getDeclaredMethod("getDisplayName");name.setAccessible(true);check(name.invoke(result).equals(originalName),"Original profile name translated");}
+                }
+                String legacy="Izvirno poročilo / оригінал {state}";
+                check(((String)report.invoke(activity,legacy)).contains(legacy),"Legacy report rewritten");
+                org.json.JSONObject record=new org.json.JSONObject().put("reportVersion",1).put("at",1796947200000L).put("state","success")
+                    .put("imported",1234).put("skipped",2).put("importedCounts",new org.json.JSONArray("[1,2,3,4,5,6]"))
+                    .put("skippedCounts",new org.json.JSONArray("[0,0,0,0,0,0]"));
+                String rendered=(String)report.invoke(activity,record.toString());
+                check(!rendered.startsWith("{")&&rendered.contains((String)invoke(l10n,"number",1234,language)),"Import history exposed JSON or wrong number locale");
+                check(!rendered.contains(language.equals("uk")?"Uvoženo":"Імпортовано"),"Import history mixed languages");
+            }
+        } finally {synthetic.delete();invoke(l10n,"setUi",getContext(),oldUi);}
+    }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -315,6 +356,7 @@ public class DumpInstrumentation extends Instrumentation {
         testLocalizedEditor(loader,l10n);
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);
+        testPackDiagnosticRendering(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");

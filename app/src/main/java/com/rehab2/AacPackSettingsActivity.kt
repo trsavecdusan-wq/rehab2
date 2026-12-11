@@ -1195,16 +1195,16 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val extraWarnings = mutableListOf<String>()
             if (linkedItemCount == 0) {
                 extraWarnings += if (summary.profileId == "real_world" || summary.profileId == "video_call") {
-                    "pripravljeno, ni se nastavljeno"
+                    t("screen.pack.c5323ef6a9ab")
                 } else {
-                    "profil nima povezanih AAC elementov"
+                    t("screen.pack.32d8c4e76f99")
                 }
             }
             if (summary.profileId in duplicateProfileIds) {
-                extraWarnings += "ID profila je podvojen"
+                extraWarnings += t("screen.pack.b8ff248c689c")
             }
             if (linkedItemCount > SUSPICIOUS_ITEMS_PER_PROFILE) {
-                extraWarnings += "profil ima sumljivo veliko AAC elementov"
+                extraWarnings += t("screen.pack.f23e2d7ad008")
             }
             summary.copy(
                 linkedItemCount = linkedItemCount,
@@ -1225,20 +1225,20 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun buildAacHealthSummary(overview: LocalAacOverview): String {
         return buildString {
-            append("AAC ZDRAVJE\n")
-            append("Lokalni profili: ${overview.profiles.size}\n")
-            append("Lokalne ikone: ${overview.iconCount}\n")
-            append("Sumljivi profili: ${overview.suspiciousProfileCount}\n")
-            append("Prazni/neveljavni profili: ${overview.emptyOrInvalidProfileCount}\n")
-            append("AAC elementi: ${if (overview.hasAacItems) "prisotni" else "niso prisotni"}\n")
-            append("AAC elementi brez lokalnega profila: ${overview.orphanItemCount}\n")
-            append("Profili brez elementov: ${overview.zeroItemProfileCount}\n")
-            append("Manjkajoce ikone v elementih: ${overview.relationAnalysis.missingIconReferenceCount}\n")
-            append("Podvojeni AAC item ID-ji: ${overview.relationAnalysis.duplicateItemIdCount}\n")
-            append("Podvojeni profil ID-ji: ${overview.duplicateProfileIdCount}\n")
-            append("Neveljavni AAC elementi: ${overview.relationAnalysis.invalidItemCount}\n")
-            append("Neveljavne ikonske reference: ${overview.relationAnalysis.invalidIconReferenceCount}\n")
-            append("Zadnji uvoz: ${overview.lastImportSummary}")
+            append(t("screen.pack.059714342b44"))
+            append(t("screen.pack.e4bd86432a0c", "p0" to (overview.profiles.size)))
+            append(t("screen.pack.c04ee2f06567", "p0" to (overview.iconCount)))
+            append(t("screen.pack.1a8cd01fdac0", "p0" to (overview.suspiciousProfileCount)))
+            append(t("screen.pack.313a53526e39", "p0" to (overview.emptyOrInvalidProfileCount)))
+            append(t("screen.pack.295edbf8abcd", "p0" to (if (overview.hasAacItems) t("screen.pack.594b06cffc84") else t("screen.pack.69907b2f67d5"))))
+            append(t("screen.pack.54d789654b7f", "p0" to (overview.orphanItemCount)))
+            append(t("screen.pack.269fb72cb7b3", "p0" to (overview.zeroItemProfileCount)))
+            append(t("screen.pack.a7b87ab4f9c3", "p0" to (overview.relationAnalysis.missingIconReferenceCount)))
+            append(t("screen.pack.3194e162047f", "p0" to (overview.relationAnalysis.duplicateItemIdCount)))
+            append(t("screen.pack.1898ee3ec08d", "p0" to (overview.duplicateProfileIdCount)))
+            append(t("screen.pack.2f8b4cbc9dd5", "p0" to (overview.relationAnalysis.invalidItemCount)))
+            append(t("screen.pack.81f7416f52ac", "p0" to (overview.relationAnalysis.invalidIconReferenceCount)))
+            append(t("screen.pack.69e890cff6a7", "p0" to (overview.lastImportSummary)))
         }
     }
 
@@ -1254,38 +1254,38 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val domDebug = AacContentBootstrap.inspectDomProfileDebug(this)
         val domCountDebug = buildDomProfileCountDebug(domLinkedCount)
         val health = when {
-            overview.relationAnalysis.availableItems.isEmpty() -> "NI AAC ELEMENTOV"
-            pages.isEmpty() -> "MANJKA STRAN"
-            defaultPageId.isBlank() -> "MANJKA DEFAULT STRAN"
-            visibleItemCount == 0 -> "PRAZNA STRAN"
-            domLinkedCount == 0 -> "DOM PROFIL PRAZEN"
-            else -> "OK"
+            overview.relationAnalysis.availableItems.isEmpty() -> t("screen.pack.991b21c5506c")
+            pages.isEmpty() -> t("screen.pack.20818b748159")
+            defaultPageId.isBlank() -> t("screen.pack.73ad2c9ae7a5")
+            visibleItemCount == 0 -> t("screen.pack.90e7daec650d")
+            domLinkedCount == 0 -> t("screen.pack.46cdc48e96d3")
+            else -> t("screen.pack.565339bc4d33")
         }
         return buildString {
-            append("ZAGON KOMUNIKATORJA\n")
-            append("Stanje: $health\n")
-            append("AAC ikon: ${overview.relationAnalysis.availableItems.size}\n")
-            append("Pacientovih strani: ${pages.size}\n")
-            append("Začetna stran: ${defaultPageId.ifBlank { "ni nastavljena" }}\n")
-            append("Vidnih ikon na začetni strani: $visibleItemCount\n")
-            append("Fiksna vrstica: $fixedRowCount/5\n")
-            append("DOM profil povezanih ikon: $domLinkedCount\n")
-            append("Lokalne PNG ikone: ${overview.iconCount}\n\n")
-            append("DOM PROFILE DEBUG\n")
-            append("Profile file:\n${domDebug.profileFilePath.ifBlank { "ni poti" }}\n")
-            append("Exists: ${if (domDebug.profileFileExists) "YES" else "NO"}\n")
-            append("Profile type: ${domDebug.profileType}\n")
-            append("DOM profile found: ${if (domDebug.domProfileFound) "YES" else "NO"}\n")
-            append("DOM profile id: ${domDebug.domProfileId.ifBlank { "ni zaznan" }}\n")
-            append("ItemIds before: ${domDebug.itemIdsBefore}\n")
-            append("ItemIds after: ${domDebug.itemIdsAfter}\n\n")
-            append("DOM PROFILE COUNT DEBUG\n")
-            append("Count source:\n${domCountDebug.countSource}\n")
-            append("File:\n${domCountDebug.filePath.ifBlank { "ni poti" }}\n")
-            append("Profile id: ${domCountDebug.profileId.ifBlank { "ni zaznan" }}\n")
-            append("Loaded itemIds:\n${domCountDebug.loadedItemIds.ifEmpty { "ni povezav" }}\n")
-            append("Loaded itemIds count: ${domCountDebug.loadedItemIdsCount}\n")
-            append("Displayed count: ${domCountDebug.displayedCount}\n\n")
+            append(t("screen.pack.c014cc67dbb8"))
+            append(t("screen.pack.e747bb34fd9c", "p0" to (health)))
+            append(t("screen.pack.58836b1eb44e", "p0" to (overview.relationAnalysis.availableItems.size)))
+            append(t("screen.pack.218bca49863a", "p0" to (pages.size)))
+            append(t("screen.pack.c39cbea8ca8f", "p0" to (defaultPageId.ifBlank { t("screen.pack.96bc992e7096") })))
+            append(t("screen.pack.78ded341c23b", "p0" to (visibleItemCount)))
+            append(t("screen.pack.b428430a5736", "p0" to (fixedRowCount)))
+            append(t("screen.pack.f848c3ddb6b3", "p0" to (domLinkedCount)))
+            append(t("screen.pack.536eb5bef3ae", "p0" to (overview.iconCount)))
+            append(t("screen.pack.7343e0e5b99a"))
+            append(t("screen.pack.56bc3937793c", "p0" to (domDebug.profileFilePath.ifBlank { t("screen.pack.f370f6dfe3d1") })))
+            append(t("screen.pack.688092503bc4", "p0" to (if (domDebug.profileFileExists) t("screen.pack.f91711645937") else t("screen.pack.23794d91c53a"))))
+            append(t("screen.pack.10019257ac77", "p0" to (domDebug.profileType)))
+            append(t("screen.pack.09cb0745933b", "p0" to (if (domDebug.domProfileFound) t("screen.pack.f91711645937") else t("screen.pack.23794d91c53a"))))
+            append(t("screen.pack.391ea641a11c", "p0" to (domDebug.domProfileId.ifBlank { t("screen.pack.58562b112675") })))
+            append(t("screen.pack.7b1662d048f2", "p0" to (domDebug.itemIdsBefore)))
+            append(t("screen.pack.a9972eaafc49", "p0" to (domDebug.itemIdsAfter)))
+            append(t("screen.pack.410ea89bd745"))
+            append(t("screen.pack.496519f2265b", "p0" to (domCountDebug.countSource)))
+            append(t("screen.pack.f69467257507", "p0" to (domCountDebug.filePath.ifBlank { t("screen.pack.f370f6dfe3d1") })))
+            append(t("screen.pack.751b647ae1e6", "p0" to (domCountDebug.profileId.ifBlank { t("screen.pack.58562b112675") })))
+            append(t("screen.pack.ff44e7bd0a03", "p0" to (domCountDebug.loadedItemIds.ifEmpty { t("screen.pack.68e8b636b8fe") })))
+            append(t("screen.pack.038ca893c3d1", "p0" to (domCountDebug.loadedItemIdsCount)))
+            append(t("screen.pack.fc45c41e3bfc", "p0" to (domCountDebug.displayedCount)))
             append(buildStarterPackDebug(defaultPageId, pages.size))
         }
     }
@@ -1323,22 +1323,22 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .filterNot { itemId -> itemId in starterIdsOnDefaultPage }
 
         return buildString {
-            append("STARTER PACK DEBUG\n")
-            append("aac_items.json path:\n${itemsFile?.absolutePath.orEmpty().ifBlank { "ni poti" }}\n")
-            append("aac_items.json exists: ${if (itemsFile?.isFile == true) "YES" else "NO"}\n")
-            append("Total AAC items: ${itemsArray?.length() ?: 0}\n")
-            append("Starter definition count: ${starterIds.size}\n")
-            append("Starter items merged locally: ${localStarterIds.size}\n")
-            append("Starter items missing locally: ${missingStarterIds.size}\n")
-            append("Starter items placed on any page: ${starterIdsOnAnyPage.size}\n")
-            append("Starter items placed on default page: ${starterIdsOnDefaultPage.size}\n")
-            append("Current/default page id: ${defaultPageId.ifBlank { "ni nastavljena" }}\n")
-            append("Patient page count: $patientPageCount\n")
-            append("Patient page storage:\nSharedPreferences $PATIENT_PAGE_PREFS_NAME / $KEY_PATIENT_PAGES\n")
-            append("Patient pages prefs present: ${if (patientPagesPrefsPresent) "YES" else "NO"}\n")
-            append("Selected profile id: ${selectedProfileId.ifBlank { "ni izbran" }}\n")
-            append("Free default page slots 6..25: $freeDefaultSlots\n")
-            append("High-priority starter ids not yet visible:\n${priorityNotVisible.joinToString(", ").ifBlank { "vsi vidni ali niso lokalno prisotni" }}")
+            append(t("screen.pack.af7c777d51de"))
+            append(t("screen.pack.971608ed52b0", "p0" to (itemsFile?.absolutePath.orEmpty().ifBlank { t("screen.pack.f370f6dfe3d1") })))
+            append(t("screen.pack.fe9f267ded42", "p0" to (if (itemsFile?.isFile == true) t("screen.pack.f91711645937") else t("screen.pack.23794d91c53a"))))
+            append(t("screen.pack.593f9a32dd8b", "p0" to (itemsArray?.length() ?: 0)))
+            append(t("screen.pack.377436dc70a4", "p0" to (starterIds.size)))
+            append(t("screen.pack.709121080dde", "p0" to (localStarterIds.size)))
+            append(t("screen.pack.a7a5f5ca00f1", "p0" to (missingStarterIds.size)))
+            append(t("screen.pack.8cfce2280ebe", "p0" to (starterIdsOnAnyPage.size)))
+            append(t("screen.pack.d9fdd94dbf95", "p0" to (starterIdsOnDefaultPage.size)))
+            append(t("screen.pack.c7397cbefd37", "p0" to (defaultPageId.ifBlank { t("screen.pack.96bc992e7096") })))
+            append(t("screen.pack.60ce943141e6", "p0" to (patientPageCount)))
+            append(t("screen.pack.b07b7cba6541", "p0" to (PATIENT_PAGE_PREFS_NAME), "p1" to (KEY_PATIENT_PAGES)))
+            append(t("screen.pack.1d5e672bca93", "p0" to (if (patientPagesPrefsPresent) t("screen.pack.f91711645937") else t("screen.pack.23794d91c53a"))))
+            append(t("screen.pack.363f6492431b", "p0" to (selectedProfileId.ifBlank { t("screen.pack.75cd9997426a") })))
+            append(t("screen.pack.dd4a43a2f24a", "p0" to (freeDefaultSlots)))
+            append(t("screen.pack.148601322285", "p0" to (priorityNotVisible.joinToString(", ").ifBlank { t("screen.pack.d311ce7e2807") })))
         }
     }
 
@@ -1598,7 +1598,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun saveAacGridSize(gridSize: Int) {
         if (gridSize !in 3..6) {
-            txtStatus.text = "Velikost mreže mora biti 3x3, 4x4, 5x5 ali 6x6."
+            txtStatus.text = t("screen.pack.a9473a5464d1")
             return
         }
         getSharedPreferences(AAC_GRID_PREFS_NAME, Context.MODE_PRIVATE)
@@ -1608,18 +1608,18 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         refreshAacGridSizeStatus()
         refreshShowSubiconsOnMainPagesStatus()
         txtStatus.text = if (gridSize == 6) {
-            "Shranjeno: 6x6 je napredna nastavitev za velik 14\" zaslon."
+            t("screen.pack.2314103b03e2")
         } else {
-            "Shranjeno: mreža komunikatorja ${gridSize}x$gridSize."
+            t("screen.pack.ae06acf24efc", "p0" to (gridSize), "p1" to (gridSize))
         }
     }
 
     private fun refreshAacGridSizeStatus() {
         val gridSize = selectedAacGridSize()
         txtAacGridSizeStatus.text = buildString {
-            appendLine("Trenutna mreža: ${gridSize}x$gridSize")
-            appendLine("Privzeto: 4x4. 6x6 je napredno, samo za velik 14\" zaslon.")
-            append("Fiksna vrstica: 3x3 F1-F3, 4x4 F1-F4, 5x5 F1-F5, 6x6 F1-F5; 6. polje je normalna ikona.")
+            appendLine(t("screen.pack.4d94de418b5c", "p0" to (gridSize), "p1" to (gridSize)))
+            appendLine(t("screen.pack.026a4e8036a5"))
+            append(t("screen.pack.69688abdeae8"))
         }
         val selectedColor = 0xFF2E8B57.toInt()
         val normalColor = 0xFF34414D.toInt()
@@ -1649,22 +1649,22 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .apply()
         refreshShowSubiconsOnMainPagesStatus()
         txtStatus.text = if (newValue) {
-            "Shranjeno: podikone se lahko prikažejo na glavnih straneh, če ostane prostor."
+            t("screen.pack.ec0c37420635")
         } else {
-            "Shranjeno: podikone so skrite z glavnih strani in se odprejo prek starševske ikone."
+            t("screen.pack.e08c185790ec")
         }
     }
 
     private fun refreshShowSubiconsOnMainPagesStatus() {
         val enabled = showSubiconsOnMainPages()
         txtShowSubiconsOnMainPagesStatus.text = buildString {
-            appendLine("Prikaži podikone na glavnih straneh: ${if (enabled) "VKLOPLJENO" else "IZKLOPLJENO"}")
-            append("Privzeto je izklopljeno. Če je izklopljeno, se JUHA/KRUH/SADJE pokažejo šele po pritisku na HRANA.")
+            appendLine(t("screen.pack.705698f7b391", "p0" to (if (enabled) "VKLOPLJENO" else "IZKLOPLJENO")))
+            append(t("screen.pack.8e56f24313bb"))
         }
         btnToggleShowSubiconsOnMainPages.text = if (enabled) {
-            "IZKLOPI PODIKONE NA GLAVNIH STRANEH"
+            t("screen.pack.f9342ae3fdc0")
         } else {
-            "VKLOPI PODIKONE NA GLAVNIH STRANEH"
+            t("screen.pack.f027cffff759")
         }
         btnToggleShowSubiconsOnMainPages.backgroundTintList = ColorStateList.valueOf(
             if (enabled) 0xFF2E8B57.toInt() else 0xFF34414D.toInt()
@@ -1679,7 +1679,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderCommunicatorDashboard(overview: LocalAacOverview) {
         communicatorDashboardActions.removeAllViews()
         val pages = loadPatientPages()
-        val defaultPageId = defaultPatientPageId().ifBlank { "varna privzeta" }
+        val defaultPageId = defaultPatientPageId().ifBlank { t("screen.pack.b1ec4e61280c") }
         val itemsFile = AacStoragePaths.getAacItemsFile(this)
         val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
         val itemsArray = currentItemsArray(itemsText)
@@ -1689,62 +1689,62 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val warnings = buildCommunicatorWarnings(overview, translationStatus)
 
         communicatorDashboardActions.addView(TextView(this).apply {
-            text = "KOMUNIKATOR — NADZORNA PLOŠČA"
+            text = t("screen.pack.3e7574f0e730")
             textSize = 22f
             setTextColor(0xFFF4F7FA.toInt())
             setPadding(0, 0, 0, 10.dp())
         })
         addDashboardCard(
-            title = "STRANI",
+            title = t("screen.pack.c7712e224318"),
             accentColor = 0xFF2F5F9E.toInt(),
-            lines = listOf("Število strani: ${pages.size}", "Začetna stran: $defaultPageId"),
-            actionText = "UREDI STRANI",
+            lines = listOf(t("screen.pack.bf0ce2d9aff9", "p0" to (pages.size)), t("screen.pack.e48bfe93f284", "p0" to (defaultPageId))),
+            actionText = t("screen.pack.c69ff06c029c"),
             targetId = R.id.sectionAacPlacement
         )
         addDashboardCard(
-            title = "IKONE",
+            title = t("screen.pack.b101839ae641"),
             accentColor = 0xFF3E7C4A.toInt(),
-            lines = listOf("AAC ikone: ${overview.relationAnalysis.availableItems.size}"),
-            actionText = "UREDI IKONE",
+            lines = listOf(t("screen.pack.43e04416ed9b", "p0" to (overview.relationAnalysis.availableItems.size))),
+            actionText = t("screen.pack.403721adf092"),
             targetId = R.id.sectionAacLibrary
         )
         addDashboardCard(
-            title = "PREVODI",
+            title = t("screen.pack.d350dd52b0ae"),
             accentColor = if (translationStatus.missingCount > 0) 0xFF8F6B2D.toInt() else 0xFF3E7C4A.toInt(),
             lines = listOf(
-                "Prevedeno: ${translationStatus.translatedCount}",
-                "Manjka: ${translationStatus.missingCount}",
-                "V pripravi: ${translationStatus.pendingCount}"
+                t("screen.pack.1cb20378554f", "p0" to (translationStatus.translatedCount)),
+                t("screen.pack.4c841d19ec3c", "p0" to (translationStatus.missingCount)),
+                t("screen.pack.6f7e4ff7dd2d", "p0" to (translationStatus.pendingCount))
             ),
-            actionText = "JEZIKI",
+            actionText = t("screen.pack.a60152e757b5"),
             targetId = R.id.sectionAacLanguages
         )
         addDashboardCard(
-            title = "PODIKONE",
+            title = t("screen.pack.49131c65b80a"),
             accentColor = 0xFF5B6672.toInt(),
             lines = listOf(
-                "Starši: ${subiconStatus.parentCount}",
-                "Podikone: ${subiconStatus.childCount}",
-                "Brez povezave: ${subiconStatus.orphanCount}"
+                t("screen.pack.ae4c68249a61", "p0" to (subiconStatus.parentCount)),
+                t("screen.pack.6ce015d770b6", "p0" to (subiconStatus.childCount)),
+                t("screen.pack.e2102e752d1d", "p0" to (subiconStatus.orphanCount))
             ),
-            actionText = "UREDI PODIKONE",
+            actionText = t("screen.pack.becea7a6a804"),
             targetId = R.id.sectionAacSubicons
         )
         addDashboardCard(
-            title = "FIKSNA VRSTICA",
+            title = t("screen.pack.56261b81750a"),
             accentColor = if (overview.relationAnalysis.fixedTopRowItems.size < 5) 0xFF8F6B2D.toInt() else 0xFF3E7C4A.toInt(),
             lines = listOf(
-                "Nastavljeno: ${overview.relationAnalysis.fixedTopRowItems.size}/5",
-                "Manjka: ${5 - overview.relationAnalysis.fixedTopRowItems.size}"
+                t("screen.pack.919a4bde1ad2", "p0" to (overview.relationAnalysis.fixedTopRowItems.size)),
+                t("screen.pack.4c841d19ec3c", "p0" to (5 - overview.relationAnalysis.fixedTopRowItems.size))
             ),
-            actionText = "FIKSNA VRSTICA",
+            actionText = t("screen.pack.56261b81750a"),
             targetId = R.id.sectionAacFixedRow
         )
         addDashboardCard(
-            title = "OPOZORILA",
+            title = t("screen.pack.6539cfc31d59"),
             accentColor = if (warnings.isEmpty()) 0xFF3E7C4A.toInt() else 0xFF8F3A3A.toInt(),
-            lines = warnings.ifEmpty { listOf("Ni kritičnih opozoril.") },
-            actionText = "PREGLED",
+            lines = warnings.ifEmpty { listOf(t("screen.pack.55f5efcfb6c8")) },
+            actionText = t("screen.pack.840f68d3c385"),
             targetId = R.id.sectionAacPlacement
         )
     }
@@ -1854,16 +1854,16 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     ): List<String> {
         val warnings = mutableListOf<String>()
         if (translationStatus.missingCount > 0) {
-            warnings += "Manjkajo prevodi: ${translationStatus.missingCount}"
+            warnings += t("screen.pack.04fcd36dc198", "p0" to (translationStatus.missingCount))
         }
         if (overview.orphanItemCount > 0) {
-            warnings += "Elementi brez profila: ${overview.orphanItemCount}"
+            warnings += t("screen.pack.bbeb9ceb2fe3", "p0" to (overview.orphanItemCount))
         }
         if (overview.relationAnalysis.invalidIconReferenceCount > 0) {
-            warnings += "Neveljavne poti slik: ${overview.relationAnalysis.invalidIconReferenceCount}"
+            warnings += t("screen.pack.b7746ed230ba", "p0" to (overview.relationAnalysis.invalidIconReferenceCount))
         }
         if (overview.relationAnalysis.availableItems.any { it.pageCount == 0 }) {
-            warnings += "Elementi brez strani: ${overview.relationAnalysis.availableItems.count { it.pageCount == 0 }}"
+            warnings += t("screen.pack.e7268dc135ee", "p0" to (overview.relationAnalysis.availableItems.count { it.pageCount == 0 }))
         }
         return warnings
     }
@@ -2439,6 +2439,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val toPlace = mutableListOf<String>()
         val skippedLines = mutableListOf<String>()
         var nextPosition = startPosition
+        var spaceExhausted = false
         orderedSelectedIds.forEach { itemId ->
             val item = itemById[itemId]
             if (item == null) {
@@ -2454,6 +2455,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 nextPosition += 1
             }
             if (nextPosition > 25) {
+                spaceExhausted = true
                 skippedLines += "$itemId: ni dovolj prostih polj"
                 return@forEach
             }
@@ -2467,7 +2469,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             startPosition = startPosition,
             toPlace = toPlace,
             skippedLines = skippedLines,
-            hasEnoughSpace = toPlace.isNotEmpty() && skippedLines.none { it.contains("ni dovolj prostih polj") }
+            hasEnoughSpace = toPlace.isNotEmpty() && !spaceExhausted
         )
     }
 
@@ -5311,14 +5313,14 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val fileSizeBytes = profileFile.length()
         val warnings = mutableListOf<String>()
         if (fileSizeBytes <= 0L) {
-            warnings += "profil JSON je prazen"
+            warnings += t("screen.pack.3575b3250636")
         }
         val profileText = readTextSafely(profileFile, MAX_PROFILE_PREVIEW_BYTES)
         if (profileText == null) {
             if (fileSizeBytes > MAX_PROFILE_PREVIEW_BYTES.toLong()) {
-                warnings += "profil JSON je vecji od varnega predogleda"
+                warnings += t("screen.pack.00b7c7ffa64b")
             } else if (fileSizeBytes > 0L) {
-                warnings += "profil JSON ni berljiv"
+                warnings += t("screen.pack.de8454c3cdad")
             }
             return LocalProfileSummary(
                 fileName = profileFile.name,
@@ -5326,14 +5328,14 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 profileId = profileFile.nameWithoutExtension,
                 fileSizeBytes = fileSizeBytes,
                 warnings = warnings,
-                isEmptyOrInvalid = warnings.any { it.contains("prazen") || it.contains("ni veljaven") },
+                isEmptyOrInvalid = fileSizeBytes <= 0L,
                 linkedItemCount = 0,
                 missingIconCount = 0
             )
         }
 
         if (profileText.isBlank()) {
-            warnings += "profil JSON nima vsebine"
+            warnings += t("screen.pack.869e6220db7d")
         }
 
         return try {
@@ -5341,13 +5343,13 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val profileName = json.optString("name").trim()
             val profileId = json.optString("id").trim()
             if (profileName.isBlank()) {
-                warnings += "manjka ime profila"
+                warnings += t("screen.pack.8777a7f58be4")
             }
             if (profileId.isBlank()) {
-                warnings += "manjka ID profila"
+                warnings += t("screen.pack.f0a197e8644a")
             }
             if (json.length() == 0) {
-                warnings += "profil JSON nima polj"
+                warnings += t("screen.pack.8332da702d17")
             }
             LocalProfileSummary(
                 fileName = profileFile.name,
@@ -5355,12 +5357,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 profileId = profileId.ifBlank { profileFile.nameWithoutExtension },
                 fileSizeBytes = fileSizeBytes,
                 warnings = warnings,
-                isEmptyOrInvalid = warnings.any { it.contains("prazen") || it.contains("nima vsebine") || it.contains("ni veljaven") },
+                isEmptyOrInvalid = fileSizeBytes <= 0L || profileText.isBlank(),
                 linkedItemCount = 0,
                 missingIconCount = 0
             )
         } catch (error: Exception) {
-            warnings += "profil JSON ni veljaven"
+            warnings += t("screen.pack.170dedd95796")
             LocalProfileSummary(
                 fileName = profileFile.name,
                 displayName = fallbackName,

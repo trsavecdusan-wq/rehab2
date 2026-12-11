@@ -33,6 +33,10 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+**Najnovejši sklop – 3200 ključev:** centralni prevodi nadzorne plošče AAC, statusa mreže/podikone, stanja lokalnih profilov ter naslovov tehnične diagnostike. Tehnični ID-ji/poti ostanejo nespremenjeni. Opozorila ne določajo več veljavnosti profila z iskanjem slovenskih besed; preverjanje uporablja velikost/vsebino/izid JSON. Predogled postavljanja ima ločeno stanje izčrpanega prostora, brez iskanja besed v opozorilih. Ni spremembe zaporedja postavljanja ali zapisovanja pacientovih podatkov.
+
+**VERIFIED lokalno:** 21 testov slovarja in kompilaciji Kotlin/Java. Nova instrumentacija samo v UID testnega orodja preverja prazne/neveljavne/veljavne/prevelike datoteke v obeh jezikih, nespremenjen hash izvora, Unicode ime, novo strukturirano zgodovino uvoza in nedotaknjen stari izvirnik. Rezultat še čaka. Dodan je hitrejši osredotočen scenarij `localization`; ne nadomesti polne F/G matrike pred namestitvijo.
+
 **Najnovejši sklop – 3076 ključev:** datum, čas, številke, odstotek baterije, razdalja in enote na glavni mreži uporabljajo jezik prikaza pacienta in lokalna pravila CLDR. Govorni koledar (pozdrav/dan/mesec/vrstilni datum) in vremenski stavki so v centralnem slovarju. Nepodprt jezik ne dobi tihe slovenske izgovorjave; uporabnik dobi pojasnilo. Ohranjen je takojšnji govor datuma brez čakanja na vreme. POMOČ/NE/NE RAZUMEM, rezervni napisi DA/NE in vprašanje o temperaturi vode uporabljajo centralni zapis; razpored in osebni teksti se ne prepisujejo. Ni sprememb audio gain ali zaporedja klicnega zvoka.
 
 **VERIFIED lokalno:** Kotlin kompilacija, 20 testov jezikovnih katalogov in 23 determinističnih testov dejanskih teles povratnih klicev govora. Testna ovojnica je potrebovala obstoječi varni logger in novi jezikovni helper; ne dokazuje fizičnega zvoka. Nova Java instrumentacija je prevedena: koledar ob različnih UI/govornih jezikih, vsi meseci/dnevi, izklop, nepodprt jezik in oba formata sintetičnega vremena. Izvedba novega APK ter poslušanje še sledita. Podpisana ZIP gradnja `fb3bddf9` / `48710324585` uspe; emulator `48710324075` še teče.

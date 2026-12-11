@@ -11,9 +11,9 @@ on:
         required: false
         default: ''
       scenario:
-        description: full = all UI checks; handoff = upgrade, image codecs and invitation regression only
+        description: full = call UI; package_fg = full package; localization = focused language and export checks
         type: choice
-        options: [full, handoff, package_cd, package_e, package_fg]
+        options: [full, handoff, package_cd, package_e, package_fg, localization]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
@@ -84,7 +84,7 @@ jobs:
           disable-animations: true
           script: python3 tests/video-calls/ui.py
       - name: Validate exported document languages and Unicode fonts
-        if: inputs.scenario == 'package_fg'
+        if: inputs.scenario == 'package_fg' || inputs.scenario == 'localization'
         run: |
           python3 -m pip install pypdf==6.1.1
           python3 tests/package-fg/pdf_language.py build/ui850/evidence

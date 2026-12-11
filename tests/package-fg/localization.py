@@ -162,4 +162,8 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/f'app/src/main/java/com/rehab2/aac/{name}.kt').read_text(encoding='utf-8')
             self.assertNotRegex(source,r'normalizedLanguage == "uk"|languageCode == "uk"')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"')
+    def test_profile_and_placement_state_is_not_translated_text(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/AacPackSettingsActivity.kt').read_text(encoding='utf-8')
+        self.assertNotRegex(source,r'isEmptyOrInvalid = warnings\.any')
+        self.assertNotRegex(source,r'hasEnoughSpace = .*skippedLines\.(?:none|any)')
 if __name__=='__main__':unittest.main()

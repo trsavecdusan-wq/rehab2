@@ -181,6 +181,11 @@ try:
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical mirror image quality','100 physical cycles','incoming call during mirror','physical removable SD and full patient backup']},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='localization':
+  exec(Path('tests/package-fg/localization_ui.py').read_text())
+  localization_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused localization, signed upgrade and image codecs; clinical, learning, mirror and call UI not rerun'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='handoff':
   invitation_handoff()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused handoff regression; other UI scenarios not rerun'},indent=2))
