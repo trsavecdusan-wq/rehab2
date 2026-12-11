@@ -118,24 +118,34 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         text(diff(preview.changes));if(preview.valid)button(t("confirm")){confirmSave(preview.changes,if(preview.template)"template" else "csv")}
     }
     private fun report(since:Long?=null,until:Long=System.currentTimeMillis()){
-        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)};val languages=L10n.supported()
-        body.addView(TextView(this).apply{text=t("reportLanguage")});val language=Spinner(this).apply{adapter=ArrayAdapter(this@SettingsCenterActivity,android.R.layout.simple_spinner_dropdown_item,languages.map{L10n.text("ui.languageName",it)});setSelection(languages.indexOf(L10n.professional(this@SettingsCenterActivity)))};body.addView(language)
-        val bilingual=CheckBox(this).apply{text=t("bilingual")};body.addView(bilingual);val notes=EditText(this).apply{hint=t("reportNotes");filters=arrayOf(android.text.InputFilter.LengthFilter(2500))};body.addView(notes)
-        AlertDialog.Builder(this).setTitle(t("report")).setView(body).setPositiveButton(t("confirm")){_,_->val code=languages[language.selectedItemPosition];val both=bilingual.isChecked;val original=notes.text.toString()
-            work({val current=store.read(owner);if(since==null)SettingsReports.current(this,store.db,current,code,both,original) else SettingsReports.changes(this,store.db,current,store.history(owner).map{it.value}.filter{it.optLong("at") in since..until},code,both,original)}){ReportPreviewActivity.open(this,it)}
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}
+        val languages=ReportLanguagePicker(this);body.addView(languages)
+        val notes=EditText(this).apply{hint=t("reportNotes");filters=arrayOf(android.text.InputFilter.LengthFilter(2500))};body.addView(notes)
+        AlertDialog.Builder(this).setTitle(t("report")).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm")){_,_->val code=languages.primary;val other=languages.secondary;val original=notes.text.toString()
+            work({val current=store.read(owner);if(since==null)SettingsReports.currentInLanguages(this,store.db,current,code,other,original) else SettingsReports.changesInLanguages(this,store.db,current,store.history(owner).map{it.value}.filter{it.optLong("at") in since..until},code,other,original)}){ReportPreviewActivity.open(this,it)}
         }.setNegativeButton(t("cancel"),null).show()
     }
-    private fun range(){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};val from=EditText(this).apply{hint=t("from")};val to=EditText(this).apply{hint=t("to")};body.addView(from);body.addView(to)
+    private fun range(){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}
+        val first=java.util.Calendar.getInstance().apply{add(java.util.Calendar.DAY_OF_MONTH,-7)}
+        val last=java.util.Calendar.getInstance()
+        fun dateButton(key:String,value:java.util.Calendar){val button=Button(this).apply{isAllCaps=false;minHeight=64}
+            fun label(){button.text=t(key)+": "+L10n.dateSkeleton(value.timeInMillis,"yMMMd",lang())};label()
+            button.setOnClickListener{
+                val config=android.content.res.Configuration(resources.configuration).apply{setLocale(L10n.locale(lang()))}
+                val localized=android.view.ContextThemeWrapper(createConfigurationContext(config),android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                android.app.DatePickerDialog(localized,{_,y,m,d->value.set(y,m,d);label()},value.get(java.util.Calendar.YEAR),value.get(java.util.Calendar.MONTH),value.get(java.util.Calendar.DAY_OF_MONTH)).show()
+            };body.addView(button)
+        }
+        dateButton("from",first);dateButton("to",last)
         val dialog=AlertDialog.Builder(this).setTitle(t("comparison")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
         dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{
-            val format=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).apply{isLenient=false}
-            fun parse(value:String):Long{require(value.matches(Regex("\\d{4}-\\d{2}-\\d{2}")));return format.parse(value)!!.time}
-            val first=parse(from.text.toString());val last=java.util.Calendar.getInstance().apply{timeInMillis=parse(to.text.toString());add(java.util.Calendar.DAY_OF_MONTH,1)}.timeInMillis-1;require(first<=last);first to last
+            val start=ReportDates.dayStart(first.timeInMillis,first.timeZone);val end=ReportDates.dayEnd(last.timeInMillis,last.timeZone);require(start<=end);start to end
         }.onSuccess{dialog.dismiss();report(it.first,it.second)}.onFailure{message(t("invalidDate"))}}};dialog.show()
     }
     private fun history(){page("history");button(t("menu")){home()};work({store.history(owner)}){rows->if(rows.isEmpty())text(t("none"));rows.reversed().forEach{record->val event=record.value
         button(L10n.date(event.getLong("at"),lang())+"\n"+t("localPin")){val changes=event.getJSONArray("changes");val lines=(0 until changes.length()).map{changes.getJSONObject(it)}.joinToString("\n"){d->val s=SettingsCatalog.byId.getValue(d.getString("id"));s.title.get(lang())+": "+SettingsReports.display(s,d.get("before"),lang())+" → "+SettingsReports.display(s,d.get("after"),lang())}
-            AlertDialog.Builder(this).setTitle(t("history")).setMessage(lines+"\n"+event.optString("reason")).setPositiveButton(t("rollback")){_,_->work({store.rollback(owner,event.getString("transaction"),snapshot.revision);store.read(owner)}){snapshot=it;draft.clear();history()}}.setNegativeButton(t("close"),null).show()}
+            val reason=event.optString("reason");val detail=if(reason.isBlank())"" else "\n"+t(if(event.optString("source")=="rollback")"restoredTransaction" else "original")+": "+reason
+            AlertDialog.Builder(this).setTitle(t("history")).setMessage(lines+detail).setPositiveButton(t("rollback")){_,_->work({store.rollback(owner,event.getString("transaction"),snapshot.revision);store.read(owner)}){snapshot=it;draft.clear();history()}}.setNegativeButton(t("close"),null).show()}
     }}}
     private var guideIndex=0;private val reviewed=linkedSetOf<String>();private val skipped=linkedSetOf<String>()
     private fun startGuide(){work({Pair(store.guide(owner),store.read(owner))}){(saved,current)->snapshot=current

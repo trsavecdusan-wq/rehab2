@@ -16,6 +16,16 @@ def localization_ui(active):
  uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  t=save('fg-catalog-uk');assert node(t,uk['ui.center']) is not None
  text=ET.tostring(t,encoding='unicode');assert 'NASTAVITVE, POMOČ IN POROČILA' not in text
+ # Actual manual document controls: defaults to current professional, chosen separately
+ # from UI/patient; the second language is visible and selectable only when requested.
+ tap(t,'▤ '+uk['ui.export']);tap(save('fg-export-uk'),uk['ui.pdfCurrent'])
+ t=save('fg-document-language');assert node(t,'Українська') is not None
+ tap(t,'Українська');tap(save('fg-document-primary-picker'),'Slovenščina')
+ tap(save('fg-document-primary-sl'),uk['ui.bilingual'])
+ t=save('fg-document-two-languages');assert node(t,uk['ui.reportSecondaryLanguage']) is not None
+ assert node(t,'Slovenščina') is not None and node(t,'Українська') is not None
+ tap(t,uk['ui.cancel']);tap(save('fg-export-return'),uk['ui.menu'])
+ t=save('fg-document-ui-unchanged');assert node(t,uk['ui.center']) is not None
  # Reopen the native hub so its Android resources use the selected UI locale.
  shell('input keyevent KEYCODE_BACK');restart();t=save('fg-uk-main')
  n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None

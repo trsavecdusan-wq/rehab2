@@ -2,6 +2,12 @@
 
 Status: **IN_PROGRESS**, ne produkcijska predaja. Osnova E `4954ab9a56587abe8356eebd6fb412ae3a1953be`, veja `codex/development-package-f-g`, kontrolna veja `codex/checkpoint-package-e-20261211`.
 
+## Skupna izbira jezika dokumenta
+
+`ReportLanguagePicker` se uporablja pri PDF-ju nastavitev in terapevtskem PDF-ju. Privzeti jezik je jezik trenutnega strokovnega uporabnika; drugi se lahko posebej izbere iz ostalih podprtih jezikov. Izbira ne piše v profil. Isti API zavrne podvojen ali nepodprt drugi jezik. Stara podpisna metoda izvoza ostaja združljiva, prikaz pa uporablja eksplicitni jezikovni par. Datumsko obdobje izbira koledar; strojni čas ostane epoch, lokalni dan pa upošteva poletni/zimski čas. Originalne opombe se ne prevajajo.
+
+Opozorila predvajalnika, radijske kopije in osebnih slik zdaj uporabljajo skupni slovar. Posebne napake slik so tipizirana sporočila, poljubno besedilo zunanje izjeme pa se ne vstavi v uporabniški prikaz. Ta sprememba ne posega v zvočno usmerjanje, ojačenje, generiranje posnetkov ali format kopije. Lokalno 25 testov slovarja in kompilaciji; nova instrumentacija in grafični izbirnik še čakata.
+
 ## Povabila in dokazana počasnost zagona
 
 Skupni katalog ima 3578 ključev. Javne strani uporabljajo eksplicitni podprti jezik ali uteženi jezik brskalnika; vsi naslovi in odstavki so enojezični. Zasebni žeton ostaja v fragmentu in se prenese tudi ob menjavi jezika. CSP za skript je izračunan za posamezni jezik. API avtorizacija se ne spreminja. Stari strežnik ohrani stari URL; parameter jezika aplikacija doda šele ob `localizedPages=1` v odgovoru ustvarjenega povabila. Objavljena različica povezave za APK ni spremenjena. Backend ni uveden.

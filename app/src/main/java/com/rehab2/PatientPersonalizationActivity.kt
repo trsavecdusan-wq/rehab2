@@ -13,6 +13,7 @@ import java.io.File
 /** Caregiver flow. Existing UUID, IDs, fixed row and system assets remain unchanged. */
 class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
+    private fun failure(error:Throwable)=if(error is com.rehab2.settings.L10n.Failure)error.localized.render(this) else t("ui.error")
     private lateinit var service: PatientIconPersonalizer
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -36,7 +37,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                 runOnUiThread {
                     if (!closed) {
                         busy = false
-                        result.fold({ status.text = t("screen.personal.68d875155cd7"); showReference() }, { status.text = t("screen.personal.f3775538c71a", "p0" to (it.message).toString()) })
+                        result.fold({ status.text = t("screen.personal.68d875155cd7"); showReference() }, { status.text = t("screen.personal.f3775538c71a", "p0" to failure(it)) })
                     }
                 }
             }.start()
@@ -113,7 +114,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                         .setPositiveButton(t("screen.personal.0d96b70d84d3")) { _, _ -> switchPatient(null, name.text.toString().trim()) }
                         .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
                 }.setNegativeButton(t("screen.personal.e9f0f9850b98"), null).show()
-        }.onFailure { status.text = t("screen.personal.c763b8f576e5", "p0" to (it.message).toString()) }
+        }.onFailure { status.text = t("screen.personal.c763b8f576e5", "p0" to failure(it)) }
     }
     private fun switchPatient(id: String?, name: String?) {
         LiveTestSession.stop()
@@ -133,7 +134,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                         startActivity(android.content.Intent(this, MainActivity::class.java)
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
                         finish()
-                    }, { audio = AacAudioPlayer(this); status.text = t("screen.personal.ab340634aeaa", "p0" to (it.message).toString()) })
+                    }, { audio = AacAudioPlayer(this); status.text = t("screen.personal.ab340634aeaa", "p0" to failure(it)) })
                 }
             }
         }.start()
@@ -174,7 +175,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                         if (!closed) {
                             busy = false
                             result.fold({ status.text = t("screen.personal.cb2679766568"); showReference() },
-                                { status.text = t("screen.personal.4c90ed5633ac", "p0" to (it.message).toString()) })
+                                { status.text = t("screen.personal.4c90ed5633ac", "p0" to failure(it)) })
                         }
                     }
                 }.start()
@@ -225,7 +226,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                     candidate = file; candidateItem = item; candidatePatient = patient
                     preview.setImageURI(android.net.Uri.fromFile(file))
                     review()
-                }, { queue.clear(); status.text = t("screen.personal.b05fb69ed37d", "p0" to (it.message ?: t("screen.personal.ebc365a3ca08")).toString()) })
+                }, { queue.clear(); status.text = t("screen.personal.b05fb69ed37d", "p0" to failure(it)) })
             }
         }.start()
     }
@@ -244,7 +245,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
             .setMessage(t("screen.personal.df606ee9fbbd"))
             .setPositiveButton(t("screen.personal.e43d010065cb")) { _, _ ->
                 runCatching { service.approve(requireNotNull(candidatePatient), requireNotNull(candidateItem), file) }
-                    .fold({ clearCandidate(); next() }, { queue.clear(); clearCandidate(); status.text = t("screen.personal.2cd2bfdd01ec", "p0" to (it.message).toString()) })
+                    .fold({ clearCandidate(); next() }, { queue.clear(); clearCandidate(); status.text = t("screen.personal.2cd2bfdd01ec", "p0" to failure(it)) })
             }.setNeutralButton(t("screen.personal.d4358850b90a")) { _, _ ->
                 candidateItem?.let { queue.addFirst(it) }; clearCandidate(); next()
             }.setNegativeButton(t("screen.personal.f743d006ca20")) { _, _ -> clearCandidate(); next() }

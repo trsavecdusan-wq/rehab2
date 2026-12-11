@@ -448,6 +448,14 @@ public class DumpInstrumentation extends Instrumentation {
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
+        Object reportDates=loader.loadClass("com.rehab2.settings.ReportDates").getField("INSTANCE").get(null);
+        java.util.TimeZone ljubljana=java.util.TimeZone.getTimeZone("Europe/Ljubljana");
+        for(int[] day:new int[][]{{2026,2,29,23},{2026,9,25,25},{2026,11,11,24}}){
+            java.util.Calendar date=java.util.Calendar.getInstance(ljubljana);date.clear();date.set(day[0],day[1],day[2],12,0);
+            long start=(Long)invoke(reportDates,"dayStart",date.getTimeInMillis(),ljubljana),end=(Long)invoke(reportDates,"dayEnd",date.getTimeInMillis(),ljubljana);
+            check(end-start+1==day[3]*3600000L,"Local report day lost or included an extra DST hour");
+            date.setTimeInMillis(end);check(date.get(java.util.Calendar.DAY_OF_MONTH)==day[2]&&date.get(java.util.Calendar.HOUR_OF_DAY)==23,"Report range includes following local day");
+        }
         Object invitation=loader.loadClass("com.rehab2.calls.CallInvitationLink").getField("INSTANCE").get(null);
         String code=new String(new char[64]).replace('\0','a')+"."+new String(new char[48]).replace('\0','b');
         org.json.JSONObject issued=new org.json.JSONObject().put("invite",code);
@@ -596,7 +604,11 @@ public class DumpInstrumentation extends Instrumentation {
             android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
             check(renderer.getPageCount()>0,"PDF empty");android.graphics.pdf.PdfRenderer.Page page=renderer.openPage(0);check(page.getWidth()==595&&page.getHeight()==842,"Not A4");page.close();renderer.close();
         }
-        byte[] both=(byte[])invoke(reports,"current",getContext(),db,current,"uk",true,"Izvirnik / Оригінал: ČŠŽ Її Ґґ");try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-settings-bilingual.pdf"))){stream.write(both);}
+        byte[] both=(byte[])invoke(reports,"currentInLanguages",getContext(),db,current,"uk","sl","Izvirnik / Оригінал: ČŠŽ Її Ґґ");try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-settings-bilingual.pdf"))){stream.write(both);}
+        for(String invalidLanguage:new String[]{"uk","de"}) {
+            boolean invalidDocument=false;try{invoke(reports,"currentInLanguages",getContext(),db,current,"uk",invalidLanguage,"");}catch(java.lang.reflect.InvocationTargetException expected){invalidDocument=true;}
+            check(invalidDocument,"Duplicate or unsupported secondary language silently rendered");
+        }
         invoke(store,"rollback",a,transaction,invoke(current,"getRevision"));check(((org.json.JSONObject)invoke(invoke(store,"read",a),"getValues")).getInt("level")==2,"Rollback failed");
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");

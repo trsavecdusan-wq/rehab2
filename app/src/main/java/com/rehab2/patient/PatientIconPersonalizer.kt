@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 
 /** Private overlay on the 810 store, not a parallel patient catalog. */
 class PatientIconPersonalizer(private val context: Context) {
+    private fun fail(key:String,vararg arguments:Pair<String,Any>):Nothing = throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message(key,*arguments))
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS)
         .callTimeout(210, TimeUnit.SECONDS).build()
@@ -38,18 +39,18 @@ class PatientIconPersonalizer(private val context: Context) {
                     val buffer = ByteArray(8192); var total = 0
                     while (true) {
                         val count = input.read(buffer); if (count < 0) break
-                        total += count; require(total <= 25 * 1024 * 1024) { "Fotografija je prevelika." }
+                        total += count; require(total <= 25 * 1024 * 1024) { fail("personal.error.photoTooLarge") }
                         output.write(buffer, 0, count)
                     }
                 }
-            } ?: error("Fotografije ni mogoče odpreti.")
+            } ?: fail("personal.error.photoOpen")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(source.path, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Neveljavna fotografija." }
             var sample = 1
             while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
             val bitmap = BitmapFactory.decodeFile(source.path, BitmapFactory.Options().apply { inSampleSize = sample })
-                ?: error("Fotografije ni mogoče prebrati.")
+                ?: fail("personal.error.photoRead")
             var oriented = bitmap
             try {
                 val orientation = runCatching { android.media.ExifInterface(source.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
@@ -64,7 +65,7 @@ class PatientIconPersonalizer(private val context: Context) {
                 pending.outputStream().use { check(oriented.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally { if (oriented !== bitmap) oriented.recycle(); bitmap.recycle() }
             checkPatient(patient)
-            check(pending.renameTo(reference(patient))) { "Fotografije ni mogoče shraniti." }
+            check(pending.renameTo(reference(patient))) { fail("personal.error.photoSave") }
         } finally { source.delete(); pending.delete() }
     }
 
@@ -79,7 +80,7 @@ class PatientIconPersonalizer(private val context: Context) {
         val path = home?.takeIf { it.startsWith("system/home824_") }
             ?: AacAuditedIcons.variant(item, AacPatientVoiceSettings.male(context)) ?: home ?: item.imagePath
         return AacStoragePaths.resolveIconFile(context, path, item.iconSource)
-            ?.takeIf { it.isFile } ?: error("Sistemska ikona ni dosegljiva.")
+            ?.takeIf { it.isFile } ?: fail("personal.error.systemMissing")
     }
     fun systemPreview(itemId: String): File = systemImage(itemId)
     fun configuration(): JSONObject {
@@ -98,13 +99,13 @@ class PatientIconPersonalizer(private val context: Context) {
         } finally { pending.delete() }
     }
     fun generate(patient: String, itemId: String, cancelled: () -> Boolean = { false }): File {
-        check(!cancelled()) { "Izdelava preklicana." }
+        check(!cancelled()) { fail("personal.error.cancelled") }
         checkPatient(patient)
         val item = eligible().single { it.id == itemId }
-        val reference = reference(patient); require(reference.isFile) { "Najprej izberi fotografijo." }
+        val reference = reference(patient); require(reference.isFile) { fail("personal.error.photoRequired") }
         val config = configuration()
         val endpoint = config.optString("endpoint"); val token = config.optString("token")
-        require(endpoint.isNotBlank() && token.isNotBlank()) { "Storitev za izdelavo ikon še ni nastavljena." }
+        require(endpoint.isNotBlank() && token.isNotBlank()) { fail("personal.error.serviceMissing") }
         val uri = java.net.URI(endpoint)
         require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
         require(token.length <= 8192 && token.none { it == '\r' || it == '\n' })
@@ -122,8 +123,8 @@ class PatientIconPersonalizer(private val context: Context) {
         try {
             if (cancelled()) active.cancel()
             active.execute().use { response ->
-                check(!cancelled()) { "Izdelava preklicana." }
-                require(response.isSuccessful) { "Izdelava ni uspela (HTTP ${response.code})." }
+                check(!cancelled()) { fail("personal.error.cancelled") }
+                require(response.isSuccessful) { fail("personal.error.providerError", "code" to response.code) }
                 require(response.header("X-Request-Id") == requestId && response.header("X-Item-Id") == item.id)
                 require(response.header("Content-Type")?.substringBefore(';') == "image/png")
                 val candidate = File.createTempFile("candidate-", ".png", directory(patient))
@@ -136,11 +137,11 @@ class PatientIconPersonalizer(private val context: Context) {
                                 total += n; require(total <= 8 * 1024 * 1024); output.write(bytes, 0, n)
                             }
                         }
-                    } ?: error("Prazen odgovor.")
+                    } ?: fail("personal.error.emptyResponse")
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(candidate.path, bounds)
                     require(bounds.outMimeType == "image/png" && bounds.outWidth in 256..2048 && bounds.outHeight in 256..2048)
-                    val bitmap = BitmapFactory.decodeFile(candidate.path) ?: error("Neveljavna slika.")
+                    val bitmap = BitmapFactory.decodeFile(candidate.path) ?: fail("personal.error.invalidImage")
                     try {
                         require(bitmap.hasAlpha()); require(bitmap.width == bitmap.height)
                         var transparent = false; var nonempty = false
@@ -152,7 +153,7 @@ class PatientIconPersonalizer(private val context: Context) {
                         require(transparent && nonempty)
                     } finally { bitmap.recycle() }
                     checkPatient(patient)
-                    check(!cancelled()) { "Izdelava preklicana." }
+                    check(!cancelled()) { fail("personal.error.cancelled") }
                     return candidate
                 } catch (error: Exception) { candidate.delete(); throw error }
             }

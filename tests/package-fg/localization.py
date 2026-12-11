@@ -26,7 +26,7 @@ class LocalizationTest(unittest.TestCase):
             for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
-            for key in re.findall(r'"((?:ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|web)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
+            for key in re.findall(r'"((?:ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
                 if key.endswith('.') or key in ['content.json']:continue
                 self.assertIn(key,self.packs['sl'],f'{path.name}: {key}')
     def test_diagnostics_dynamic_keys(self):
@@ -191,4 +191,15 @@ class LocalizationTest(unittest.TestCase):
             for pack in self.packs.values():self.assertIn('screen.repair.'+field,pack)
         for state in ['no_aac_items','bootstrap_created','pages_already_exist','unknown']:
             for pack in self.packs.values():self.assertIn('screen.repair.bootstrap.'+state,pack)
+    def test_shared_document_picker_and_operational_notices(self):
+        base=ROOT/'app/src/main/java/com/rehab2'
+        for path in ['TherapyActivity.kt','SettingsCenterActivity.kt']:
+            source=(base/path).read_text(encoding='utf-8')
+            self.assertIn('ReportLanguagePicker(this)',source)
+            self.assertNotIn('languages.firstOrNull{it!=code}',source)
+        for path in ['aac/AacAudioPlayer.kt','aac/OpenAiAacSpeechApiClient.kt','radio/RadioSettingsBackup.kt']:
+            source=(base/path).read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'Toast\.makeText\([^,]+,\s*"[A-Za-zČŠŽčšž]')
+        for key in ['ui.reportSecondaryLanguage','ui.bilingual']:
+            for pack in self.packs.values():self.assertNotIn('SL + UK',pack[key])
 if __name__=='__main__':unittest.main()

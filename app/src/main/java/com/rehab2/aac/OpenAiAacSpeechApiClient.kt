@@ -83,7 +83,7 @@ class OpenAiAacSpeechApiClient(context: Context) : AacSpeechApiClient {
 
     private fun showFailureToast() {
         mainHandler.post {
-            Toast.makeText(appContext, "OpenAI speech napaka", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appContext, com.rehab2.settings.L10n.uiText(appContext, "audio.providerError"), Toast.LENGTH_SHORT).show()
         }
     }
 

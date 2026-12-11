@@ -1,10 +1,6 @@
 package com.rehab2.settings
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
 import com.rehab2.data.RehabDatabase
 import org.json.JSONObject
 
@@ -12,19 +8,24 @@ import org.json.JSONObject
 object SettingsReports {
     data class Row(val name:String,val before:String,val after:String,val detail:String="")
     private fun secondary(language:String,bilingual:Boolean)=if(bilingual)L10n.supported().firstOrNull{it!=language} else null
-    private fun label(key:String,language:String,bilingual:Boolean)=ReportDocument.label(key,language,secondary(language,bilingual))
-    fun current(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,bilingual:Boolean,notes:String):ByteArray {
+    fun current(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,bilingual:Boolean,notes:String):ByteArray =
+        currentInLanguages(c,db,snapshot,language,secondary(language,bilingual),notes)
+    fun currentInLanguages(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,language:String,secondary:String?,notes:String):ByteArray {
+        ReportDocument.validateLanguages(language,secondary)
         val defaults=SettingsCatalog.defaults(c,snapshot.owner)
-        val rows=SettingsCatalog.all.filter{it.exportable&&!it.sensitive}.map{s->Row(label(s.title.key,language,bilingual),
-            display(s,snapshot.values.get(s.key),language,bilingual),display(s,defaults.get(s.key),language,bilingual),label(s.help.key,language,bilingual))}
-        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,bilingual,"ui.reportCurrentTitle",rows,notes,"ui.current","ui.default")
+        val rows=SettingsCatalog.all.filter{it.exportable&&!it.sensitive}.map{s->Row(ReportDocument.label(s.title.key,language,secondary),
+            displayInLanguages(s,snapshot.values.get(s.key),language,secondary),displayInLanguages(s,defaults.get(s.key),language,secondary),ReportDocument.label(s.help.key,language,secondary))}
+        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,secondary,"ui.reportCurrentTitle",rows,notes,"ui.current","ui.default")
     }
-    fun changes(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,bilingual:Boolean,notes:String):ByteArray {
+    fun changes(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,bilingual:Boolean,notes:String):ByteArray =
+        changesInLanguages(c,db,snapshot,events,language,secondary(language,bilingual),notes)
+    fun changesInLanguages(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,secondary:String?,notes:String):ByteArray {
+        ReportDocument.validateLanguages(language,secondary)
         val merged=linkedMapOf<String,Pair<Any,Any>>()
         events.sortedBy{it.optLong("at")}.forEach{e->val a=e.getJSONArray("changes");for(i in 0 until a.length()){val d=a.getJSONObject(i);val id=d.getString("id");merged[id]=(merged[id]?.first?:d.get("before")) to d.get("after")}}
-        val rows=merged.filter{it.value.first.toString()!=it.value.second.toString()}.mapNotNull{(id,values)->SettingsCatalog.byId[id]?.takeIf{it.exportable&&!it.sensitive}?.let{s->Row(label(s.title.key,language,bilingual),display(s,values.first,language,bilingual),display(s,values.second,language,bilingual))}}
+        val rows=merged.filter{it.value.first.toString()!=it.value.second.toString()}.mapNotNull{(id,values)->SettingsCatalog.byId[id]?.takeIf{it.exportable&&!it.sensitive}?.let{s->Row(ReportDocument.label(s.title.key,language,secondary),displayInLanguages(s,values.first,language,secondary),displayInLanguages(s,values.second,language,secondary))}}
         val period=events.map{it.optLong("at")}.let{if(it.isEmpty())"" else L10n.date(it.min(),language)+" - "+L10n.date(it.max(),language)}
-        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,bilingual,"ui.reportChangesTitle",rows,period+if(notes.isBlank())"" else "\n"+notes,"ui.before","ui.after")
+        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,secondary,"ui.reportChangesTitle",rows,period+if(notes.isBlank())"" else "\n"+notes,"ui.before","ui.after")
     }
     fun display(s:SettingsCatalog.Spec,value:Any,language:String,bilingual:Boolean=false):String {
         secondary(language,bilingual)?.let{return display(s,value,language)+" / "+display(s,value,it)}
@@ -36,9 +37,10 @@ object SettingsReports {
             else->value.toString().ifBlank{L10n.text("value.defaultVoice",language)}
         }
     }
-    private fun pdf(c:Context,number:Long,revision:Long,language:String,bilingual:Boolean,title:String,rows:List<Row>,notes:String,first:String,second:String):ByteArray {
-        L10n.requireLanguage(language);require(notes.length<=3000&&rows.size<=500)
-        val secondary=if(bilingual)L10n.supported().firstOrNull{it!=language} else null
+    private fun displayInLanguages(s:SettingsCatalog.Spec,value:Any,language:String,secondary:String?)=
+        display(s,value,language)+(secondary?.let{" / "+display(s,value,it)}?:"")
+    private fun pdf(c:Context,number:Long,revision:Long,language:String,secondary:String?,title:String,rows:List<Row>,notes:String,first:String,second:String):ByteArray {
+        ReportDocument.validateLanguages(language,secondary);require(notes.length<=3000&&rows.size<=500)
         fun text(k:String)=ReportDocument.label(k,language,secondary)
         val blocks=mutableListOf(ReportDocument.Paragraph("REHAB",22f,true),ReportDocument.Paragraph(text(title),18f,true))
         val version=runCatching{c.packageManager.getPackageInfo("com.rehab2",0).versionName}.getOrNull().orEmpty()

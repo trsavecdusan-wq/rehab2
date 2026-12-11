@@ -1951,7 +1951,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun saveTextChange(saved: Boolean, dialog: AlertDialog) {
         if (saved) {
-            Toast.makeText(this, "Shranjeno.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, com.rehab2.settings.L10n.uiText(this, "editor.saved"), Toast.LENGTH_SHORT).show()
             dialog.dismiss()
             loadEditorPages()
         } else {

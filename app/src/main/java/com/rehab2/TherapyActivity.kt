@@ -56,7 +56,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         if(!consume()){finish();return}
-        if(android.os.Build.VERSION.SDK_INT<26){setContentView(TextView(this).apply{text="Za šifrirano terapevtsko evidenco potrebujete Android 8 ali novejši."});return}
+        if(android.os.Build.VERSION.SDK_INT<26){setContentView(TextView(this).apply{text=com.rehab2.settings.L10n.uiText(this@TherapyActivity, "clinical.androidMinimum")});return}
         db=RehabDatabase(this);selected=AacPatientImages.store(this).currentPatientId();renderPatient()
     }
     private fun title(value:String){root.addView(TextView(this).apply{text=tr(value);textSize=22f;setPadding(8,12,8,12)})}
@@ -170,16 +170,14 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
             }.setNegativeButton(tr(t("screen.therapy.6da5f92abbec")),null).show()
     }
     private fun report(period:RehabDatabase.Record,sessions:List<RehabDatabase.Record>) {
-        val number=db.number(selected);val languages=com.rehab2.settings.L10n.supported()
+        val number=db.number(selected)
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
-        body.addView(TextView(this).apply{text=t("ui.reportLanguage");textSize=18f})
-        val language=Spinner(this).apply{adapter=ArrayAdapter(this@TherapyActivity,android.R.layout.simple_spinner_dropdown_item,languages.map{com.rehab2.settings.L10n.text("ui.languageName",it)});setSelection(languages.indexOf(com.rehab2.settings.L10n.professional(this@TherapyActivity)))};body.addView(language)
-        val bilingual=CheckBox(this).apply{text=t("ui.bilingual")};body.addView(bilingual)
+        val languages=com.rehab2.settings.ReportLanguagePicker(this);body.addView(languages)
         val original=CheckBox(this).apply{text=t("clinical.includeNotes")};body.addView(original)
-        AlertDialog.Builder(this).setTitle(t("ui.report")).setView(body)
-            .setPositiveButton(t("clinical.pdf")){_,_->val code=languages[language.selectedItemPosition];val other=if(bilingual.isChecked)languages.firstOrNull{it!=code} else null;val notes=original.isChecked
+        AlertDialog.Builder(this).setTitle(t("ui.report")).setView(ScrollView(this).apply{addView(body)})
+            .setPositiveButton(t("clinical.pdf")){_,_->val code=languages.primary;val other=languages.secondary;val notes=original.isChecked
                 work({com.rehab2.settings.ClinicalReports.pdf(number,period.value,sessions,code,other,notes)}){ReportPreviewActivity.open(this,it)}}
-            .setNeutralButton(t("clinical.csv")){_,_->val code=languages[language.selectedItemPosition];work({com.rehab2.settings.ClinicalReports.csv(number,sessions,code)}){pendingExport=it;export.launch("REHAB-$number-report.csv")}}
+            .setNeutralButton(t("clinical.csv")){_,_->val code=languages.primary;work({com.rehab2.settings.ClinicalReports.csv(number,sessions,code)}){pendingExport=it;export.launch("REHAB-$number-report.csv")}}
             .setNegativeButton(t("ui.back"),null).show()
     }
     override fun onDestroy(){closed=true;pendingPassword?.fill('\u0000');pendingExport=null;worker.execute{if(::db.isInitialized)db.close()};worker.shutdown();super.onDestroy()}

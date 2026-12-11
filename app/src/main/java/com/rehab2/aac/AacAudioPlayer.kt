@@ -177,14 +177,14 @@ class AacAudioPlayer(
                 val directAudioFile = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
                 if (playAudioFileIfAvailable(directAudioFile)) {
                     traceAudio("selected path=direct audio file=${directAudioFile?.absolutePath}")
-                    Toast.makeText(context, "AUDIO DIRECT: ${item.id}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.direct", "id" to item.id), Toast.LENGTH_SHORT).show()
                     return@playGeneratedSpeechOrFallback
                 }
 
                 val cachedAudioFile = speechCache.getExistingCacheFile(item.id, speechLanguageCode)
                 if (playAudioFileIfAvailable(cachedAudioFile)) {
                     traceAudio("selected path=cached audio file=${cachedAudioFile?.absolutePath}")
-                    Toast.makeText(context, "AUDIO CACHE: ${item.id}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.cache", "id" to item.id), Toast.LENGTH_SHORT).show()
                     return@playGeneratedSpeechOrFallback
                 }
             } else {
@@ -378,7 +378,7 @@ class AacAudioPlayer(
             AacSpeechApiConfig.ensureExampleConfigFile(context)
             logTechnical(TAG, AacSpeechApiConfig.readDiagnostics(context))
             traceAudio("Speech API config missing")
-            Toast.makeText(context, "Speech API config manjka", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.configMissing"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -386,7 +386,7 @@ class AacAudioPlayer(
         logTechnical(TAG, AacSpeechApiConfig.readDiagnostics(context))
         if (config.enabled && config.apiKey.isBlank()) {
             traceAudio("Speech API enabled but API key missing")
-            Toast.makeText(context, "Speech API key manjka", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.keyMissing"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -395,7 +395,7 @@ class AacAudioPlayer(
         if (isTtsReady && !configureTtsLanguage(languageCode)) {
             val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
             traceAudio("Android TTS fallback unavailable language=$normalizedLanguage")
-            Toast.makeText(context, "TTS jezik ni na voljo: $normalizedLanguage", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.languageMissing", "language" to normalizedLanguage), Toast.LENGTH_SHORT).show()
             notifySpeechError()
             return
         }
@@ -539,19 +539,19 @@ class AacAudioPlayer(
             pendingTextToSpeak = text
             pendingLanguageCode = AacLanguageResolver.normalize(languageCode)
             traceAudio("TTS not ready; queued text")
-            Toast.makeText(context, "TTS PRIPRAVLJAM: ${text}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.preparing", "text" to text), Toast.LENGTH_SHORT).show()
             return
         }
 
         if (isTtsFailed) {
             traceAudio("TTS unavailable before speak")
-            Toast.makeText(context, "GOVOR NI NA VOLJO", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.unavailable"), Toast.LENGTH_SHORT).show()
             notifySpeechError()
             return
         }
 
         traceAudio("TTS speak request text='${text.take(80)}' language=${AacLanguageResolver.normalize(languageCode)} voice=${textToSpeech?.voice?.name ?: "unknown"}")
-        Toast.makeText(context, "TTS: ${text}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.local", "text" to text), Toast.LENGTH_SHORT).show()
         val utteranceId = "aac_${speechRequestSerial}"
         val file = runCatching { File.createTempFile("aac-tts-", ".wav", context.cacheDir) }.getOrNull()
         if (file == null) { notifySpeechError(); return }
@@ -578,15 +578,15 @@ class AacAudioPlayer(
             }
             TextToSpeech.ERROR -> {
                 Log.e(TAG, "TTS speak ERROR: $text")
-                traceAudio("TTS speak ERROR")
+                traceAudio(com.rehab2.settings.L10n.uiText(context, "audio.error"))
                 notifySpeechError()
-                Toast.makeText(context, "TTS speak ERROR", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.error"), Toast.LENGTH_SHORT).show()
             }
             else -> {
             Log.e(TAG, "TTS speak unavailable")
                 traceAudio("TTS speak unavailable result=$result")
                 notifySpeechError()
-                Toast.makeText(context, "TTS speak ERROR", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.error"), Toast.LENGTH_SHORT).show()
             }
         }
     }

@@ -22,7 +22,7 @@ class RadioSettingsBackup(private val context: Context) {
             val backupFile = getBackupFile() ?: return
             backupFile.parentFile?.mkdirs()
             backupFile.writeText(content, Charsets.UTF_8)
-            Toast.makeText(context, "RADIO BACKUP SAVED", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context,"radio.backupSaved"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -35,14 +35,14 @@ class RadioSettingsBackup(private val context: Context) {
 
         val backupFile = getBackupFile()
         if (backupFile == null || !backupFile.exists() || !backupFile.isFile || backupFile.length() <= 0L) {
-            showRestoreNoticeOnce("RADIO BACKUP MISSING")
+            showRestoreNoticeOnce("radio.backupMissing")
             return
         }
 
         val content = try {
             backupFile.readText(Charsets.UTF_8)
         } catch (_: Exception) {
-            showRestoreNoticeOnce("RADIO BACKUP INVALID")
+            showRestoreNoticeOnce("radio.backupInvalid")
             return
         }
 
@@ -54,16 +54,16 @@ class RadioSettingsBackup(private val context: Context) {
         }
 
         if (!isValid) {
-            showRestoreNoticeOnce("RADIO BACKUP INVALID")
+            showRestoreNoticeOnce("radio.backupInvalid")
             return
         }
 
         runCatching {
             internalFile.parentFile?.mkdirs()
             internalFile.writeText(content, Charsets.UTF_8)
-            showRestoreNoticeOnce("RADIO BACKUP RESTORED")
+            showRestoreNoticeOnce("radio.backupRestored")
         }.onFailure {
-            showRestoreNoticeOnce("RADIO BACKUP INVALID")
+            showRestoreNoticeOnce("radio.backupInvalid")
         }
     }
 
@@ -72,7 +72,7 @@ class RadioSettingsBackup(private val context: Context) {
             return
         }
         lastRestoreNotice = message
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.rehab2.settings.L10n.uiText(context,message), Toast.LENGTH_SHORT).show()
     }
 
     private fun getBackupFile(): File? {

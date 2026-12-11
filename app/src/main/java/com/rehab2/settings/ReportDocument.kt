@@ -9,10 +9,14 @@ import android.text.TextPaint
 
 /** Shared A4 renderer: Android font fallback, Unicode layout, bounded pages, no translation of source text. */
 object ReportDocument {
+    fun validateLanguages(language:String,secondary:String?) {
+        L10n.requireLanguage(language)
+        secondary?.let{L10n.requireLanguage(it);require(it!=language){"DUPLICATE_DOCUMENT_LANGUAGE"}}
+    }
     data class Paragraph(val text:String,val size:Float=11f,val bold:Boolean=false)
     private data class Part(val layout:StaticLayout,val top:Int,val bottom:Int,val y:Float)
     @Suppress("DEPRECATION") fun pdf(paragraphs:List<Paragraph>,language:String,secondary:String?=null):ByteArray {
-        L10n.requireLanguage(language);secondary?.let{L10n.requireLanguage(it)}
+        validateLanguages(language,secondary)
         require(paragraphs.size<=2000&&paragraphs.sumOf{it.text.length}<=250000)
         val pages=mutableListOf<MutableList<Part>>(mutableListOf());var y=40f
         for(p in paragraphs){require(p.size in 8f..30f)
