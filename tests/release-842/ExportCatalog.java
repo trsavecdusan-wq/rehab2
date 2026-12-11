@@ -6,6 +6,7 @@ import java.util.*;
 public class ExportCatalog {
     static String cell(String s) { return s == null ? "" : s.replace('\t',' ').replace('\n',' '); }
     public static void main(String[] args) throws Exception {
+        LoadLanguagePacks.initialize(Path.of(args[1]));
         List<String> rows = new ArrayList<>();
         rows.add("id\tlanguage\tlabel\tspeech\tquestion\ttext_review\tlistened\tcorrected\tnote");
         for (AacItem i : AacStarterContentV1.INSTANCE.items()) {

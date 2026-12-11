@@ -55,6 +55,7 @@ object L10n {
     /** User-facing failures expose a stable code, never arbitrary exception contents. */
     class Failure(val localized:Message):IllegalStateException(localized.key)
     private var packs:Map<String,Map<String,String>> = emptyMap()
+    private val placeholders=Regex("\\{([a-zA-Z][a-zA-Z0-9_]*)\\}")
     @Synchronized fun init(context:Context) {
         if(packs.isNotEmpty())return
         val c=if(context.packageName=="com.rehab2")context else context.createPackageContext("com.rehab2",0)
@@ -71,7 +72,7 @@ object L10n {
     fun text(key:String,language:String,vararg arguments:Pair<String,String>):String {
         requireLanguage(language);val text=packs.getValue(language)[key]?:error("MISSING_TRANSLATION:$key")
         val values=arguments.toMap();check(values.size==arguments.size){"DUPLICATE_TRANSLATION_ARGUMENT"}
-        return Regex("\\{([a-zA-Z][a-zA-Z0-9_]*)\\}").replace(text){match->values[match.groupValues[1]]?:error("MISSING_TRANSLATION_ARGUMENT:${match.groupValues[1]}")}
+        return placeholders.replace(text){match->values[match.groupValues[1]]?:error("MISSING_TRANSLATION_ARGUMENT:${match.groupValues[1]}")}
     }
     fun ui(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
         ?.takeIf{it in packs}?:if(com.rehab2.calls.CallNetwork.peer(c))c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getString("language",null)?.takeIf{it in packs}?:"sl"

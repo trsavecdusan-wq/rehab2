@@ -208,6 +208,16 @@ public class DumpInstrumentation extends Instrumentation {
         check(invoke(resolver,"resolveSpeakText",parsed,"uk").equals("Мій оригінал."),"Generic speech lost its base language");
         check(invoke(resolver,"resolveSpeakText",parsed,"sl").equals(""),"Ukrainian original spoken as Slovenian");
         check(invoke(editor,"storedSpeech",parsed,"sl").equals(""),"Editor treats UK original as stored SL");
+        Object home=loader.loadClass("com.rehab2.aac.AacHomeLayout").getField("INSTANCE").get(null);
+        for(String protection:new String[]{"userEdited","locked","translationManualOverride"}) {
+            org.json.JSONObject personal=new org.json.JSONObject().put("id","need").put(protection,true)
+                .put("labelSl","MOJ NAPIS").put("labelUk","МІЙ НАПИС").put("speakTextSl","Moja izjava.").put("speakTextUk","Моя фраза.")
+                .put("labelByLanguage",new org.json.JSONObject().put("sl","MOJ NAPIS").put("uk","МІЙ НАПИС").put("de","MEIN TEXT"))
+                .put("imagePath","custom/KEEP.png").put("audioSl","KEEP.mp3");
+            Object decorated=invoke(home,"decorate",parseItem.invoke(jsonLoader,personal,0));
+            check(invoke(resolver,"resolveLabel",decorated,"sl").equals("MOJ NAPIS")&&invoke(resolver,"resolveLabel",decorated,"uk").equals("МІЙ НАПИС"),"Factory home replaced protected labels: "+protection);
+            check(((java.util.Map<?,?>)invoke(decorated,"getLabelByLanguage")).get("de").equals("MEIN TEXT")&&invoke(decorated,"getImagePath").equals("custom/KEEP.png")&&invoke(decorated,"getAudioSl").equals("KEEP.mp3"),"Factory home changed personal media/extra language");
+        }
         org.json.JSONObject icon=new org.json.JSONObject().put("id","synthetic_word").put("labelSl","Žlica").put("speakTextSl","Želim žlico.")
             .put("speechText","Želim žlico.").put("labelUk","Ложка").put("speakTextUk","Я хочу ложку.")
             .put("labelByLanguage",new org.json.JSONObject().put("sl","Žlica").put("uk","Ложка").put("de","Löffel"))
@@ -472,6 +482,14 @@ public class DumpInstrumentation extends Instrumentation {
         testPackDiagnosticRendering(loader,l10n);
         testMailReportLanguages(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
+        java.util.List<?> factoryItems=(java.util.List<?>)invoke(starter,"items");
+        check(factoryItems.size()==490,"Localization added or removed factory icons");
+        for(Object item:factoryItems)for(Object language:(java.util.List<?>)invoke(l10n,"supported")) {
+            String id=(String)invoke(item,"getId");
+            java.util.Map<?,?> labels=(java.util.Map<?,?>)invoke(item,"getLabelByLanguage"),speech=(java.util.Map<?,?>)invoke(item,"getSpeechTextByLanguage");
+            check(labels.get(language)!=null&&!labels.get(language).toString().trim().isEmpty(),"Missing factory label: "+id+"/"+language);
+            check(speech.get(language)!=null&&!speech.get(language).toString().trim().equals("."),"Invalid factory speech: "+id+"/"+language);
+        }
         testGuidedLanguages(loader,l10n,starter);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");

@@ -94,6 +94,8 @@ if reviewed:
         assert row['id'] in items, ('Unknown reviewed AAC ID', row['id'])
         file = ROOT / 'app/src/main/assets/NovaRehab/icons' / row['imagePath']
         assert hashlib.sha256(file.read_bytes()).hexdigest() == row['sha256'], file
-    assert '"stroke_info", "PO MOŽGANSKI KAPI"' in s, 'Use post-stroke history wording'
-    assert 'I have had a stroke.' in s and 'Я перенесла інсульт.' in s
+    sl=json.loads((ROOT/'app/src/main/assets/localization/sl.json').read_text(encoding='utf-8-sig'))
+    uk=json.loads((ROOT/'app/src/main/assets/localization/uk.json').read_text(encoding='utf-8-sig'))
+    assert sl['content.starter.stroke_info.label']=='PO MOŽGANSKI KAPI', 'Use post-stroke history wording'
+    assert 'I have had a stroke.' in s and uk['content.starter.stroke_info.speech']=='Я перенесла інсульт.'
     print(f"{len(reviewed)} reviewed mappings, asset hashes and post-stroke wording verified")

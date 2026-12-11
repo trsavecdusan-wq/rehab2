@@ -2,6 +2,9 @@
 
 ## Aktivni paket F + G – EXTRA HIGH
 
+- **VERIFIED – dokumenti/emulator**: `3157a9ea`, podpisana gradnja `48722826750` in emulator `48722826511` uspešna. Dejansko preverjena izbira prvega/drugega jezika PDF, nespremenjeni UK meniji, lokalni koledar in obdobji 23/25 ur. Vseh 7 strani treh PDF-jev vizualno pregledanih: brez odrezanega besedila, cirilica in označeni izvirniki berljivi. Fizične naprave še niso nadgrajene.
+- **VERIFIED lokalno / IN_PROGRESS – tovarniški katalog**: 4778 ključev. 490 ikon bere napis/govor/vprašanje iz skupnega slovarja. Odpravljenih 6 praznih UK napisov in posledično nepopolnih stavkov ter 12 manjkajočih vprašanj; izgovorjava ni poslušana. Primerjava 980 vrstic dejansko prevedenega kataloga: le teh 24 ciljnih popravkov besedil, vse drugo nespremenjeno. 479 poti slik in fiksna vrstica preverjenih v JVM; 487 definicij/661 povezav/21 poti in 283 kontrolnih vsot slik preverjenih. 27 lokalizacijskih testov in Kotlin gradnja uspejo. Nov test APK še sledi. Osebni zaščiteni napisi se pri prikazu domače mreže ne prepisujejo s tovarniškimi.
+
 - **VERIFIED – emulator po odpravi zastoja**: `d4173de5`, podpisana gradnja `48721530210` in lokalizacijski emulator `48721530098` uspešna. Preklop UK → SL in ponovni zagon prestaneta nespremenjeni časovni prag; preverjeni tudi urejanje večjezičnih ikon, ohranitev drugih jezikov/medijev, poročila prejemnikov in PDF. To ni meritev fizične odzivnosti. Razlog počasnosti in dokazni skladi so opisani spodaj.
 - **VERIFIED lokalno / IN_PROGRESS – rezervna vprašanja**: 3639 ključev SL/UK; vodena vprašanja in spremljevalna vprašanja uporabljajo isti slovar glede na pacientov jezik. Ohranjeni ID-ji/poti; UK ne potrebuje spletnega prevoda rezervnega vprašanja. Tovarniški napisi avtomata se prevajajo, osebna imena in kode se ne prepisujejo. 26 lokalizacijskih testov ter Kotlin kompilacija uspejo; nova instrumentacija vprašanj in osebnih imen še čaka. Dejanska izgovorjava ni poslušana.
 

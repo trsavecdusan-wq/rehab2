@@ -211,4 +211,36 @@ class LocalizationTest(unittest.TestCase):
             source=(base/path).read_text(encoding='utf-8')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"')
             self.assertNotIn('questionSl = "',source)
+    def test_factory_content_and_structure_preserved(self):
+        import hashlib
+        baseline=json.loads((ROOT/'tests/package-fg/starter-baseline.json').read_text(encoding='utf-8'))
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacStarterContentV1.kt').read_text(encoding='utf-8')
+        def arguments(value):
+            parts=[];start=0;depth=0;quoted=False;escape=False
+            for i,c in enumerate(value):
+                if quoted:
+                    if escape:escape=False
+                    elif c=='\\':escape=True
+                    elif c=='"':quoted=False
+                elif c=='"':quoted=True
+                elif c in '([{':depth+=1
+                elif c in ')]}':depth-=1
+                elif c==',' and depth==0:parts.append(value[start:i].strip());start=i+1
+            parts.append(value[start:].strip());return parts
+        structure={}
+        for line in source.splitlines():
+            m=re.fullmatch(r'\s*starter\((.*)\),?',line)
+            if not m:continue
+            args=arguments(m[1]);id=json.loads(args[0])
+            args=[a for a in args if not re.match(r'(hasQuestion|questionByLanguage|labelByLanguage|speechTextByLanguage)\s*=',a)]
+            structure[id]=hashlib.sha256(', '.join(args).encode()).hexdigest()
+        self.assertEqual(structure,baseline['structural'],'Factory IDs, children, positions, paths or non-text behavior changed')
+        for identity,expected in baseline['text'].items():
+            id,lang=identity.split('.');p=self.packs[lang]
+            values=[p.get(f'content.starter.{id}.{field}','') for field in ('label','speech','question')]
+            self.assertTrue(values[0].strip() and values[1].strip(),identity)
+            if lang=='uk' and id in baseline['ukRepairs']:
+                self.assertRegex(values[0],r'[А-ЯІЇЄҐ]',identity)
+            else:self.assertEqual(hashlib.sha256('\u001f'.join(values).encode()).hexdigest(),expected,identity)
+        self.assertNotIn('defaultUkSpeechText(',source)
 if __name__=='__main__':unittest.main()

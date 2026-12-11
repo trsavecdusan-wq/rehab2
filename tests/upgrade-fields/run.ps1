@@ -9,9 +9,9 @@ $out=Join-Path ([IO.Path]::GetTempPath()) ('NovaRehab-field-tests-'+[guid]::NewG
 New-Item -ItemType Directory $out | Out-Null
 $javaClasses=Join-Path $repo 'app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes'
 $cp="$classes;$javaClasses;$JsonJar;$stdlib"
-& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'UpgradeFieldPolicyTest.java') (Join-Path $PSScriptRoot 'ReviewedRuntimeTest.java')
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'UpgradeFieldPolicyTest.java') (Join-Path $PSScriptRoot 'ReviewedRuntimeTest.java') (Join-Path $repo 'tests/package-fg/LoadLanguagePacks.java')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed'}
 & java -cp "$out;$cp" UpgradeFieldPolicyTest
 if($LASTEXITCODE -ne 0){throw 'Preservation tests failed'}
-& java -cp "$out;$cp" ReviewedRuntimeTest (Join-Path $repo 'NovaRehab/data/aac_full_icon_review_manifest.json')
+& java -cp "$out;$cp" ReviewedRuntimeTest (Join-Path $repo 'NovaRehab/data/aac_full_icon_review_manifest.json') (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Runtime mappings failed'}

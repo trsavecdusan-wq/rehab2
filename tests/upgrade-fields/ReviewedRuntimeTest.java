@@ -6,6 +6,7 @@ import java.nio.file.*;
 import java.util.*;
 public final class ReviewedRuntimeTest {
  public static void main(String[] args) throws Exception {
+  LoadLanguagePacks.initialize(Path.of(args[1]));
   List<AacItem> items=AacStarterContentV1.INSTANCE.items();
   if(items.size()!=490) throw new AssertionError("Item count");
   Map<String,AacItem> byId=new HashMap<>();
