@@ -169,6 +169,25 @@ def games_ui(active):
    tap(seek(pack['games.stop']),pack['games.stop'])
   tap(seek(pack['games.exit']),pack['games.exit']);assert node(save('garden-return-main-'+language),'com.rehab2:id/mainAacGridContainer') is not None
  checks.append('SL/UK garden: explicit bed/action, incorrect action preserves bed, restart keeps planted state and selection, help makes no progress, explicit watering/gathering, completion of one bed vs voluntary stop of unfinished two-bed garden')
+ for language,pack in [('uk',uk),('sl',sl)]:
+  if language=='sl':
+   tap(save('coffee-language-switch'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('coffee-language-si'),'SI')
+  tap(open_games(pack),pack['games.coffee.title']);tap(save('coffee-choice-'+language),pack['games.start']);t=save('coffee-place-'+language)
+  assert node(t,pack['games.coffee.question.0']) is not None and node(t,pack['games.next']).get('enabled')=='false'
+  tap(seek(pack['games.coffee.option.0.0']),pack['games.coffee.option.0.0']);t=save('coffee-selected-'+language)
+  assert node(t,pack['games.coffee.question.0']) is not None
+  tap(seek(pack['games.next']),pack['games.next']);tap(seek(pack['games.coffee.option.1.1']),pack['games.coffee.option.1.1'])
+  tap(seek(pack['games.exit']),pack['games.exit']);restart();tap(open_games(pack),pack['games.resumeSaved']);tap(save('coffee-paused-'+language),pack['games.resume'])
+  t=save('coffee-restored-'+language);assert node(t,pack['games.coffee.question.1']) is not None and node(t,pack['games.next']).get('enabled')=='true'
+  tap(seek(pack['games.next']),pack['games.next']);tap(seek(pack['games.coffee.option.2.0']),pack['games.coffee.option.2.0']);tap(seek(pack['games.next']),pack['games.next'])
+  t=save('coffee-review-'+language);assert node(t,pack['games.coffee.confirm']) is not None and node(t,pack['games.complete']) is None
+  tap(seek(pack['games.coffee.back']),pack['games.coffee.back']);tap(seek(pack['games.coffee.option.2.1']),pack['games.coffee.option.2.1']);tap(seek(pack['games.next']),pack['games.next'])
+  t=save('coffee-revised-'+language);assert node(t,pack['games.coffee.option.2.1']) is not None and node(t,pack['games.coffee.option.2.0']) is None
+  tap(seek(pack['games.help']),pack['games.help']);t=save('coffee-help-'+language);assert node(t,pack['games.coffee.confirm']).get('enabled')=='false'
+  tap(seek(pack['games.next']),pack['games.next']);tap(seek(pack['games.coffee.confirm']),pack['games.coffee.confirm'])
+  t=save('coffee-completed-'+language);assert node(t,pack['games.complete']) is not None and node(t,pack['games.coffee.resultMeaning']) is not None
+  tap(seek(pack['games.exit']),pack['games.exit']);assert node(save('coffee-return-main-'+language),'com.rehab2:id/mainAacGridContainer') is not None
+ checks.append('SL/UK cafe plan: own illustrated choices, explicit Next, process restart retains unconfirmed choice, review does not auto-confirm, revising drink retains place/company, help cannot confirm, explicit completion and main return')
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
  checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

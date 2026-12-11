@@ -32,6 +32,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var target:TargetGame?=null
     private var sorting:SortingGame?=null
     private var garden:GardenGame?=null
+    private var coffee:CoffeeGame?=null
     private var puzzle:PhotoPuzzle?=null
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
@@ -104,7 +105,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
-    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
+    private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
@@ -120,6 +121,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("puzzle.title")){choosePhotos(0)}
             button(t("sorting.title")){choose("sorting")}
             button(t("garden.title")){choose("garden")}
+            button(t("coffee.title")){choose("coffee")}
             button(t("notNow")){finish()}
         }
     }
@@ -142,7 +144,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }
     }
     private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
-        val levels=if(kind=="memory")(2..6).toList() else (1..6).toList()
+        val levels=when(kind){"memory"->(2..6).toList();"coffee"->(1..3).toList();else->(1..6).toList()}
         val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
         val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
@@ -182,6 +184,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         target=if(kind in TargetGame.kinds)TargetGame(kind,level,java.security.SecureRandom().nextLong())else null
         sorting=if(kind=="sorting")SortingGame(level,java.security.SecureRandom().nextLong())else null
         garden=if(kind=="garden")GardenGame(level)else null
+        coffee=if(kind=="coffee")CoffeeGame(level)else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
         record=JSONObject().put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
@@ -198,6 +201,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         target=if(kind in TargetGame.kinds)TargetGame.restore(value.getJSONObject("game"))else null
         sorting=if(kind=="sorting")SortingGame.restore(value.getJSONObject("game"))else null
         garden=if(kind=="garden")GardenGame.restore(value.getJSONObject("game"))else null
+        coffee=if(kind=="coffee")CoffeeGame.restore(value.getJSONObject("game"))else null
         puzzle=if(kind=="puzzle")PhotoPuzzle.restore(value.getJSONObject("game"))else null;puzzlePhoto=null
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
@@ -295,6 +299,22 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 if(helpShowing&&selected>=0&&g.stage(selected)==action)setBackgroundColor(0xfff7dc82.toInt())}
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
+        coffee?.let{g->
+            message.text=t(if(helpShowing)"coffee.help" else if(g.step==3)"coffee.reviewHelp" else "coffee.question.${g.step}")
+            if(g.step<3){
+                for(option in 0 until g.options)button(t("coffee.option.${g.step}.$option")){
+                    if(active()&&!helpShowing&&g.choose(option)){persist("ACTIVE");render()}
+                }.apply{minHeight=dp(96);setCompoundDrawables(CoffeePicture(g.step,option,dp(64)),null,null,null);compoundDrawablePadding=dp(12)
+                    isEnabled=!helpShowing
+                    if(g.choice(g.step)==option)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe3edf4.toInt());setStroke(dp(3),0xff315b76.toInt())}}
+                button(t("next")){if(active()&&!helpShowing&&g.next()){persist("ACTIVE");render()}}.isEnabled=g.choice(g.step)>=0&&!helpShowing
+            }else{
+                coffeePlan(g)
+                button(t("coffee.confirm")){if(active()&&!helpShowing&&g.confirm())complete()}.isEnabled=!helpShowing
+            }
+            if(g.step>0)button(t("coffee.back")){if(active()&&!helpShowing&&g.back()){persist("ACTIVE");render()}}.isEnabled=!helpShowing
+            if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
+        }
         puzzle?.let{g->
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
@@ -316,7 +336,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
+        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null||coffee!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
         button(t("pause")){pause()}
         button(t("stop")){stop();loadHome()}
         beginUsage()
@@ -339,10 +359,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }
         button(t("stop")){stop();loadHome()}
     }
-    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true)complete() else render()}}
+    private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true||coffee?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
         record.put("sequence",record.optLong("sequence")+1)
-        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:puzzle!!.snapshot())
+        val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:coffee?.snapshot()?:puzzle!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
@@ -355,11 +375,16 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         sorting?.let{g->root.addView(TextView(this).apply{text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
         garden?.let{g->root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))
             root.addView(TextView(this).apply{text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
+        coffee?.let{g->message.text=t("coffee.resultMeaning");coffeePlan(g)}
         puzzle?.let{g->root.addView(TextView(this).apply{text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
             puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
         }
         button(t("home")){loadHome()}
     }
+    private fun coffeePlan(game:CoffeeGame){for(category in 0..2)root.addView(TextView(this).apply{
+        text=t("coffee.option.$category.${game.choice(category)}");textSize=24f;minHeight=dp(84);gravity=android.view.Gravity.CENTER_VERTICAL
+        compoundDrawablePadding=dp(16);setCompoundDrawables(CoffeePicture(category,game.choice(category),dp(68)),null,null,null)
+    })}
     private fun stop(){account();session?.let{if(it.state() in listOf(ActivitySession.State.ACTIVE,ActivitySession.State.PAUSED)){it.stop();persist("STOPPED")}}}
     private fun exit(){if(::repo.isInitialized)pause();finish()}
     override fun onBackPressed(){exit()}

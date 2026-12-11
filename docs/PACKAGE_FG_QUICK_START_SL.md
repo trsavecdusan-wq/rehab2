@@ -119,3 +119,7 @@ V IGRE izberite BARVE IN OBLIKE, stopnjo in ZAČNI. Kartico uvrstite v košarico
 ## Moj vrt — testna 938
 
 V IGRE izberite MOJ VRT, velikost (ena do šest gredic) in ZAČNI. Izberite gredico, nato POSEJ, ZALIJ in ZBERI CVET. Naslednji korak je viden; napačna izbira gredice ne spremeni. Vrstni red gredic izbirate sami. POMOČ poudari naslednje dejanje, NAPREJ zapre pomoč brez izvedbe dejanja. PREMOR ali KOMUNIKATOR ohranita vrt; KONČAJ IGRO ga prostovoljno zaključi. Rastline ne propadajo in ničesar ni treba čakati. Poročilo loči izvedene korake nege, druge izbire, pomoč in premore. Vidna navodila ostanejo prisotna, zato to ni test samostojnega načrtovanja.
+
+### Gremo na kavo
+
+V IGRE izberite Gremo na kavo in eno od treh stopenj: dve, tri ali štiri možnosti na zaslonu. Izberite kraj, Naprej, družbo, Naprej in pijačo. Izbiro lahko spremenite z gumbom Nazaj k prejšnji izbiri. Na končnem pregledu pritisnite Potrdim svoj načrt. To je slikovni načrt, ki ničesar ne naroči ali pošlje. Pomoč ne izbira namesto pacienta. Premor in vrnitev v komunikator omogočata kasnejše nadaljevanje; Končaj igro pomeni prostovoljni konec. Poročila štejejo izbire in spremembe, ne pravilnosti ali spomina. Nastavitev števila možnosti je v skupnem katalogu in jo je mogoče povrniti.

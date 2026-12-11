@@ -1,5 +1,21 @@
 # F + G – razvojni pregled
 
+## Gremo na kavo — kandidat 1.2.940 / 11128
+
+- **IMPLEMENTED / PARTIAL F-003, F-006**: slikovni načrt kraja, družbe in pijače. Izbira ne napreduje sama; Naprej, vrnitev, sprememba in končna potrditev so pacientove. Pomoč ne izbira ali potrjuje. Ni naročila, povabila, samodejnega govora, pravilnih/napačnih odgovorov ali diagnoze. Tri ročne stopnje pomenijo dve/tri/štiri možnosti; osebne preference niso podlaga za samodejno zvišanje težavnosti.
+- Isti ActivitySession, šifrirani LearningRepository, UsageStore in obstoječi profil. Izvirne ilustracije se izrišejo v aplikaciji. Katalog fg-catalog-11 ima 44 polj (še ni celoten), ohrani stare sheme in zavrne nova polja pod staro oznako. Izvoz igralnih rezultatov v6 loči število izbir in sprememb; vsebina osebnega načrta se ne izvaža.
+- **VERIFIED lokalno**: Kotlin/Java kompilacija 3 min 54 s; celoten JVM z 2586 kontrolami 99 celotnih načrtov, 93 kontrolami poročil in 107 kontrolami CSV nastavitev; 52 kontrol slovarjev, 10 ciljnih backend testov ter kompilacija instrumentacije in Python sintaksa. Prva ponovitev je odkrila napačno posodobljeno pričakovano število pri starem testu sestavljanke; popravljen je samo test, izračun igre ostaja isti. Nov Androidov scenarij preverja SL/UK izbire, izrecno napredovanje, procesno nadaljevanje, spremembo pijače, pomoč in končno potrditev; izvedba in vizualni pregled novega UI/PDF še čakata.
+- **VERIFIED 936**: podpisana gradnja, celotni igralni scenarij in vodič uspejo; vseh 30 strani poročil (16 igralnih/regresijskih in 14 vodiča/zgodovine/obdobij) je vizualno pregledanih. SL/UK zaslona razvrščanja sta pregledana: različna obrisa, čitljive oznake, veliki gumbi in stalni dostop do komunikatorja. Dokazila build/fg-games-936, build/fg-review-936 in build/fg-visual-936.
+- **VERIFIED 938 CI**: gradnja [48864232696](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48864232696), igre/vrt [48864271750](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48864271750) in vodič [48864277183](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48864277183) uspejo. Novi PDF/UI 938 še čakajo vizualni pregled. Fizični napravi ostajata na 932; pri novih dejavnostih ni pacientovega praktičnega preizkusa.
+- **IN_PROGRESS**: preostali celoviti F/G, celoten katalog, varna samodejna pošta, overjene vloge, večnapravnost, Moji spomini in odprti H. Kandidata 940 ne objavljamo v skupni OTA. Main, podpisovanje, OTA/rollback in pacientovi podatki niso spremenjeni.
+
+## Ločeno naročilo — OTA preizkus 1.2.938
+
+- Obstoječi GitHubUpdateClient sprejema samo običajne oznake vX.Y.Z z veljavnim sodim VERSION_CODE in prezre osnutke/prerelease. Ločenega testnega kanala ni. Zadnja običajna izdaja pred tem naročilom je 1.2.852.
+- Uporabnik je bil seznanjen, da bi skupni OTA ponudil kandidata tudi drugim napravam, in je izrecno naročil: »Objavi 1.2.938 v skupnem OTA«. To velja za ta kandidat; ni splošna odobritev objavljanja prihodnjih nedokončanih kandidatov.
+- Preneseni APK iz 48864232696 je com.rehab2, 1.2.938 / 11126, podpis je preverjen in enak dosedanjemu. SHA-256 APK: 2f86bdf0b53009c93ddfdb59e910e51f22ce18cb9116b4cfaa23691976278155. Certifikat: b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b.
+- **VERIFIED / objavljeno 11. 12. 2026 ob 21.22 (UTC+1)**: [v1.2.938](https://github.com/trsavecdusan-wq/rehab2/releases/tag/v1.2.938) je običajna skupna OTA izdaja. Pred objavo so preverjeni digest in velikost naloženega APK ter točen izvorni commit. Dejanski GitHubUpdateClient brez prijave iz javnega API izbere v1.2.938 / 11126 in pravilni rehab-release.apk. Lokalno dokazilo: build/ota938-public-check.txt. Nobena fizična naprava ni bila nadgrajena v tem naročilu. Namestitev druge tablice opravi uporabnik; njen praktični test še ni opravljen. Razvoj F + G se nadaljuje.
+
 ## Moj vrt — kandidat 1.2.938 / 11126
 
 - **IMPLEMENTED / PARTIAL F-003, F-006**: izbira ene do šestih gredic, nato izrecni koraki posej/zalij/zberi cvet. Gredice se lahko urejajo v poljubnem vrstnem redu; pomoč samo poudari naslednji korak. Ni propadanja, čakanja, samodejnega napredovanja, govora ali kazni. Večja stopnja pomeni več gredic, ne medicinske sposobnosti. Predlog druge velikosti zahteva tri primerljive končane dejavnosti brez pomoči in pacientovo izbiro.

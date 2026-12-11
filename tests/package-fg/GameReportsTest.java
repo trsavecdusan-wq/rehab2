@@ -51,7 +51,7 @@ public final class GameReportsTest {
    check(GameReports.INSTANCE.rows(targetSource,targetView).size()==1,"Target activity omitted");
    for(String language:Arrays.asList("sl","uk")){
     var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(targetSource,targetView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
-    check(data.get(0).get(1).equals("5"),"New column contract not versioned");
+    check(data.get(0).get(1).equals("6"),"New column contract not versioned");
     check(row.get(fields.indexOf("target_hits")).equals("1")&&row.get(fields.indexOf("non_target_choices")).equals("1"),"Target metrics lost");
     check(row.get(fields.indexOf("matched_pairs")).isEmpty()&&row.get(fields.indexOf("mismatched_pairs")).isEmpty()&&row.get(fields.indexOf("placed_shapes")).isEmpty(),"Mixed task metrics");
     var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(targetSource,targetView).get(0),language,TimeZone.getTimeZone("UTC"));
@@ -63,7 +63,7 @@ public final class GameReportsTest {
   var sorted=PatientOverview.INSTANCE.source(owner,snapshot(sortingRow),"");var sortedView=view(sorted,"2020-02-25","");
   for(String language:Arrays.asList("sl","uk")){
    var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(sorted,sortedView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
-   check(data.get(0).get(1).equals("5"),"Sorting CSV not versioned");
+   check(data.get(0).get(1).equals("6"),"Sorting CSV not versioned");
    check(row.get(fields.indexOf("sorted_cards")).equals("1")&&row.get(fields.indexOf("other_basket_choices")).equals("1"),"Sorting metrics lost");
    for(String field:Arrays.asList("matched_pairs","target_hits","placed_photo_tiles","placed_shapes"))check(row.get(fields.indexOf(field)).isEmpty(),"Different activity metric invented");
    var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(sorted,sortedView).get(0),language,TimeZone.getTimeZone("UTC"));
@@ -74,11 +74,23 @@ public final class GameReportsTest {
   var grown=PatientOverview.INSTANCE.source(owner,snapshot(gardenRow),"");var grownView=view(grown,"2020-02-25","");
   for(String language:Arrays.asList("sl","uk")){
    var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(grown,grownView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
-   check(data.get(0).get(1).equals("5"),"Garden CSV not versioned");
+   check(data.get(0).get(1).equals("6"),"Garden CSV not versioned");
    check(row.get(fields.indexOf("garden_care_steps")).equals("1")&&row.get(fields.indexOf("garden_other_actions")).equals("1"),"Garden metrics lost");
    for(String field:Arrays.asList("matched_pairs","target_hits","sorted_cards","placed_photo_tiles","placed_shapes"))check(row.get(fields.indexOf(field)).isEmpty(),"Invented independent task result");
    var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(grown,grownView).get(0),language,TimeZone.getTimeZone("UTC"));
    check(labels.stream().anyMatch(x->x.getFirst().equals("gameReport.gardenSteps"))&&labels.stream().anyMatch(x->x.getFirst().equals("gameReport.gardenOther")),"Garden detail missing");
+  }
+  CoffeeGame coffee=new CoffeeGame(2);coffee.choose(0);coffee.choose(1);coffee.next();
+  JSONObject coffeeRow=new JSONObject(rec.toString()).put("exercise","coffee").put("game",coffee.snapshot());
+  var planned=PatientOverview.INSTANCE.source(owner,snapshot(coffeeRow),"");var plannedView=view(planned,"2020-02-25","");
+  for(String language:Arrays.asList("sl","uk")){
+   var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(planned,plannedView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
+   check(data.get(0).get(1).equals("6")&&row.get(fields.indexOf("plan_selections")).equals("2")&&row.get(fields.indexOf("plan_revisions")).equals("1"),"Planning metrics lost");
+   for(String field:Arrays.asList("matched_pairs","mismatched_pairs","target_hits","sorted_cards","placed_photo_tiles","placed_shapes","garden_care_steps","garden_other_actions"))check(row.get(fields.indexOf(field)).isEmpty(),"Personal choice scored as correct/incorrect");
+   var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(planned,plannedView).get(0),language,TimeZone.getTimeZone("UTC"));
+   check(labels.stream().anyMatch(x->x.getFirst().equals("gameReport.planSelections"))&&labels.stream().anyMatch(x->x.getFirst().equals("gameReport.planRevisions")),"Planning detail missing");
+   check(labels.stream().noneMatch(x->x.getFirst().equals("gameReport.targetHits")||x.getFirst().equals("gameReport.pairs")),"Accuracy label invented");
+   check(fields.stream().noneMatch(x->x.equals("choices")||x.equals("place")||x.equals("drink")),"Private chosen plan exported");
   }
   System.out.println("Game reports: "+checks+" historical, privacy, localization and measured-use separation checks passed");
  }

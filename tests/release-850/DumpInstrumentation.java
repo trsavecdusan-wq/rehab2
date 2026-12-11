@@ -301,6 +301,18 @@ public class DumpInstrumentation extends Instrumentation {
         org.json.JSONObject gardenStop=new org.json.JSONObject(gardenValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
         check((Boolean)invoke(repo,"writeGameResult",a,gardenId,gardenStop)&&!(Boolean)invoke(repo,"writeGameResult",a,gardenId,gardenValue),"Garden terminal writer");
         check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Garden polluted owner/learning results");
+        String coffeeId=java.util.UUID.randomUUID().toString();
+        Object coffee=loader.loadClass("com.rehab2.rehabilitation.CoffeeGame").getConstructor(int.class).newInstance(2);
+        invoke(coffee,"choose",0);invoke(coffee,"choose",1);invoke(coffee,"next");
+        org.json.JSONObject coffeeValue=new org.json.JSONObject(event.toString()).put("session",coffeeId).put("exercise","coffee").put("game",invoke(coffee,"snapshot"));
+        check((Boolean)invoke(repo,"writeGameResult",a,coffeeId,coffeeValue),"Coffee plan save");
+        invoke(repo,"close");repo=loader.loadClass("com.rehab2.rehabilitation.LearningRepository").getConstructor(android.content.Context.class).newInstance(getContext());
+        rows=(java.util.List<?>)invoke(repo,"gameResults",a);check(rows.size()==4,"Coffee plan offline count");
+        boolean foundCoffee=false;for(Object row:rows){org.json.JSONObject v=(org.json.JSONObject)invoke(row,"getValue");if(v.optString("exercise").equals("coffee")){foundCoffee=true;org.json.JSONObject state=v.getJSONObject("game");check(state.getInt("step")==1&&state.getJSONArray("choices").getInt(0)==1&&state.getInt("selections")==2&&state.getInt("revisions")==1&&!state.getBoolean("complete"),"Coffee plan changed after restart");}}
+        check(foundCoffee,"Coffee plan missing");
+        org.json.JSONObject coffeeStop=new org.json.JSONObject(coffeeValue.toString()).put("sequence",2).put("generation",4).put("outcome","STOPPED");
+        check((Boolean)invoke(repo,"writeGameResult",a,coffeeId,coffeeStop)&&!(Boolean)invoke(repo,"writeGameResult",a,coffeeId,coffeeValue),"Coffee terminal writer");
+        check(((java.util.List<?>)invoke(repo,"gameResults",b)).isEmpty()&&((java.util.List<?>)invoke(repo,"results",a)).isEmpty(),"Coffee plan polluted other owner/learning results");
         testPuzzlePhotos(loader,repo,a,b);
         testGameReports(loader,invoke(repo,"getDb"));
         invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
@@ -517,6 +529,9 @@ public class DumpInstrumentation extends Instrumentation {
         Object garden=loader.loadClass("com.rehab2.rehabilitation.GardenGame").getConstructor(int.class).newInstance(2);
         invoke(garden,"select",1);invoke(garden,"care",1);invoke(garden,"care",0);String gardenId=java.util.UUID.randomUUID().toString();
         invoke(db,"put",owner,"result",gardenId,0L,new org.json.JSONObject(value.toString()).put("session",gardenId).put("exercise","garden").put("game",invoke(garden,"snapshot")));
+        Object coffee=loader.loadClass("com.rehab2.rehabilitation.CoffeeGame").getConstructor(int.class).newInstance(2);
+        invoke(coffee,"choose",0);invoke(coffee,"choose",1);invoke(coffee,"next");String coffeeId=java.util.UUID.randomUUID().toString();
+        invoke(db,"put",owner,"result",coffeeId,0L,new org.json.JSONObject(value.toString()).put("session",coffeeId).put("exercise","coffee").put("game",invoke(coffee,"snapshot")));
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");
