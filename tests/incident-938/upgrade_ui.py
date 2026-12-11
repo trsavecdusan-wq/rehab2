@@ -1,0 +1,57 @@
+"""Called by existing signed-upgrade harness, guarded to disposable CI emulator only."""
+def incident938_upgrade(active,owner,pref,marker):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ assert baseline_version=='1.2.938',baseline_version
+ sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ contacts=[dict(iconId='person_dusan',name='CI Contact A',group='family',phone='+386 (31) 123-456',email='',language='sl',outgoing=True,incoming=False,showSymbols=True),
+           dict(iconId='friend',name='CI Contact B',group='friends',phone='00380 50 123 4567',email='',language='uk',outgoing=False,incoming=False,showSymbols=True)]
+ def seed(value):
+  adb('shell','am','force-stop',pkg)
+  push_text(pref,'<map><boolean name="enabled" value="true"/><string name="contacts">'+html.escape(value)+'</string></map>')
+ def raw_contacts():return ET.fromstring(shell('cat '+pref)).find("string[@name='contacts']").text
+ seed(json.dumps(contacts))
+ # Network is already blocked by the harness. A missing no_backup credential
+ # reproduces the observed startup failure, independent of any remote service.
+ assert 'No such file' in adb('shell','ls',data+'/no_backup/live-backend.json',check=False) or not shell('test -f '+data+'/no_backup/live-backend.json && echo EXISTS').strip()
+ for attempt in range(2):
+  restart()
+  crash=adb('logcat','-b','crash','-d')
+  assert 'screen.monitor.caa114206cf8' in crash and 'CallPushWork$Companion.history' in crash,crash
+  assert not shell('pidof '+pkg).strip(),'Baseline unexpectedly remains running'
+ checks.append('Actual signed public 938 reproduces missing-backend crash on two consecutive startup attempts with two valid synthetic contacts')
+ (out/'baseline-crash.txt').write_text(crash)
+ before_contacts=raw_contacts()
+ before_marker=shell('cat '+marker)
+ adb('install','-r','build/ui850/candidate/rehab-release.apk')
+ for attempt in range(5):
+  restart();assert node(save('repaired-start-'+str(attempt)),'com.rehab2:id/txtStatusSpeed') is not None
+  assert raw_contacts()==before_contacts
+  assert shell(f'cat {root}/active.properties')==active
+  assert shell('cat '+marker)==before_marker
+ checks.append('Signed in-place 938 -> 944 upgrade and five force-stop/restart cycles preserve UUID, both phone contacts, permissions and private marker; communicator opens without credentials')
+ call_settings()
+ assert node(save('backend-not-configured'),sl['call.backendUnavailable']) is not None
+ tap(seek(sl['call.background']),sl['call.background'])
+ assert 'CallSettingsActivity' in shell('dumpsys activity activities')
+ assert raw_contacts()==before_contacts
+ checks.append('PIN-gated call settings show localized backend problem; notification setup does not crash or alter contacts')
+ # Corruption only in the disposable emulator, never in the patient's profile.
+ for i,value in enumerate(['{broken',json.dumps([contacts[0],contacts[0],contacts[1]])]):
+  seed(value);restart();assert node(save('corrupt-contacts-home-'+str(i)),'com.rehab2:id/txtStatusSpeed') is not None
+  call_settings();assert node(seek(sl['call.contactsPreserved']),sl['call.contactsPreserved']) is not None
+  assert raw_contacts()==value,'Damaged original was replaced'
+ checks.append('Malformed JSON and duplicate identities leave communicator/settings accessible and preserve the exact damaged original')
+ seed(before_contacts);restart()
+ assert raw_contacts()==before_contacts
+ # A real emulator reboot, distinct from an app process restart.
+ adb('reboot');adb('wait-for-device')
+ deadline=time.monotonic()+80
+ while shell('getprop sys.boot_completed').strip()!='1':
+  assert time.monotonic()<deadline,'Emulator reboot timeout'
+  time.sleep(2)
+ adb('root');adb('wait-for-device')
+ shell('input keyevent KEYCODE_WAKEUP');shell('wm dismiss-keyguard')
+ restart();assert node(save('repaired-after-reboot'),'com.rehab2:id/txtStatusSpeed') is not None
+ assert raw_contacts()==before_contacts and shell(f'cat {root}/active.properties')==active
+ checks.append('Reboot preserves contacts/UUID and communicator startup without backend')
+ (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical speech listening','recovery screen','all contact matrix cases','private real-patient database backup']},indent=2))

@@ -131,6 +131,10 @@ try:
  pref=data+'/shared_prefs/aac_calls_v1_'+owner+'.xml'
  push_text(pref,'<map><string name="contacts">'+html.escape(json.dumps(contacts))+'</string></map>')
  marker=root+'/'+owner+'/ci-upgrade-marker.txt';push_text(marker,'synthetic personal file - preserve across update')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='incident938':
+  exec(Path('tests/incident-938/upgrade_ui.py').read_text())
+  incident938_upgrade(active,owner,pref,marker)
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
   push_text(data+'/shared_prefs/mirror_'+owner+'.xml','<map><boolean name="photo" value="false"/><boolean name="sound" value="false"/><int name="rear_seconds" value="10"/><int name="idle_seconds" value="0"/></map>')
   push_text(data+'/shared_prefs/modules_'+owner+'.xml','<map><string name="order">mirror,video,gallery,apps,music,learning,games,drawing</string><int name="height" value="80"/><boolean name="gallery" value="false"/><boolean name="music" value="false"/></map>')
