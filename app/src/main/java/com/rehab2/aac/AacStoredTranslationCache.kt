@@ -2,13 +2,14 @@ package com.rehab2.aac
 
 import android.content.Context
 import android.util.Log
+import android.util.AtomicFile
+import java.io.File
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -33,9 +34,8 @@ object AacStoredTranslationCache {
         languageCode: String
     ): Translation? {
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
-        if (normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            return null
-        }
+        val source = AacTranslationSource.from(item) ?: return null
+        if (normalizedLanguage == source.language) return null
 
         val hasStoredLabel = AacLocalizedTextResolver.hasStoredLabelForLanguage(item, normalizedLanguage)
         val hasStoredSpeechText = AacLocalizedTextResolver.hasStoredSpeakTextForLanguage(item, normalizedLanguage)
@@ -43,46 +43,35 @@ object AacStoredTranslationCache {
         val storedLabel = AacLocalizedTextResolver.resolveLabel(item, normalizedLanguage)
         val storedSpeechText = AacLocalizedTextResolver.resolveSpeakText(item, normalizedLanguage)
         val storedQuestion = AacLocalizedTextResolver.resolveQuestion(item, normalizedLanguage)
-        val sourceQuestion = sourceQuestionFor(item)
+        val sourceQuestion = source.question
         val refreshNeeded = needsTranslationRefresh(item, normalizedLanguage)
         if (hasStoredLabel && hasStoredSpeechText && (sourceQuestion.isBlank() || hasStoredQuestion) && !refreshNeeded) {
             return Translation(storedLabel, storedSpeechText, storedQuestion, item.translationCacheMeta[normalizedLanguage])
         }
 
+        if (item.locked || item.translationManualOverride) return null
+        val snapshot = captureSnapshot(context,item,normalizedLanguage) ?: return null
         val generated = generateTranslation(context, item, normalizedLanguage) ?: return null
-        return if (saveTranslation(context, item, normalizedLanguage, generated)) {
-            Translation(
-                label = if (hasStoredLabel && !refreshNeeded) storedLabel else generated.label,
-                speechText = if (hasStoredSpeechText && !refreshNeeded) storedSpeechText else generated.speechText,
-                questionText = if (hasStoredQuestion && !refreshNeeded) storedQuestion else generated.questionText,
-                cacheEntry = generated.cacheEntry
-            )
-        } else {
-            null
-        }
+        val replaceExisting = AacTranslationSource.mayReplace(item,normalizedLanguage)
+        val resolved = generated.copy(
+            label = if (hasStoredLabel && !replaceExisting) storedLabel else generated.label,
+            speechText = if (hasStoredSpeechText && !replaceExisting) storedSpeechText else generated.speechText,
+            questionText = if (hasStoredQuestion && !replaceExisting) storedQuestion else generated.questionText)
+        return resolved.takeIf { saveTranslation(context,item,normalizedLanguage,it,snapshot) }
     }
 
     fun needsTranslationRefresh(item: AacItem, languageCode: String): Boolean {
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
-        if (normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            return false
-        }
+        val source = AacTranslationSource.from(item) ?: return false
+        if (normalizedLanguage == source.language || item.locked || item.translationManualOverride) return false
 
         val hasStoredLabel = AacLocalizedTextResolver.hasStoredLabelForLanguage(item, normalizedLanguage)
         val hasStoredSpeechText = AacLocalizedTextResolver.hasStoredSpeakTextForLanguage(item, normalizedLanguage)
         val hasStoredQuestion = AacLocalizedTextResolver.hasStoredQuestionForLanguage(item, normalizedLanguage)
-        if (!hasStoredLabel || !hasStoredSpeechText || (sourceQuestionFor(item).isNotBlank() && !hasStoredQuestion)) {
+        if (!hasStoredLabel || !hasStoredSpeechText || (source.question.isNotBlank() && !hasStoredQuestion)) {
             return true
         }
-        if (item.translationManualOverride) {
-            return false
-        }
-
-        val meta = item.translationCacheMeta[normalizedLanguage]
-        if (meta == null) {
-            return item.translationGenerated || item.translationSource == "ai"
-        }
-        return meta.sourceTextHash != sourceTextHash(item)
+        return AacTranslationSource.mayReplace(item,normalizedLanguage)
     }
 
     fun ensureTranslationsForLanguage(
@@ -91,17 +80,11 @@ object AacStoredTranslationCache {
         items: List<AacItem>
     ): PretranslationResult {
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
-        if (normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
-            val result = PretranslationResult(normalizedLanguage, 0, 0, 0)
-            savePretranslationResult(context, result)
-            return result
-        }
-
         var missingCount = 0
         var translatedCount = 0
         var failedCount = 0
         items.asSequence()
-            .filter { item -> item.id.isNotBlank() && item.labelSl.isNotBlank() }
+            .filter { item -> item.id.isNotBlank() && AacTranslationSource.from(item) != null }
             .distinctBy { item -> item.id }
             .forEach { item ->
                 if (!needsTranslationRefresh(item, normalizedLanguage)) {
@@ -143,17 +126,14 @@ object AacStoredTranslationCache {
             return null
         }
 
-        val sourceLabel = item.labelSl.trim().ifBlank { item.id }
-        val sourceSpeech = item.speakTextSl?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: item.speechText?.trim()?.takeIf { it.isNotBlank() }
-            ?: sourceLabel
-        val sourceQuestion = sourceQuestionFor(item)
-        val sourceText = sourceTextFor(item)
-        val sourceLanguage = AacLanguageResolver.normalize(item.baseLanguage).ifBlank {
-            AacLanguageResolver.DEFAULT_LANGUAGE_CODE
-        }
-        val sourceTextHash = sourceTextHash(item)
+        val source = AacTranslationSource.from(item) ?: return null
+        if (source.language == languageCode) return null
+        val sourceLabel = source.label
+        val sourceSpeech = source.speech
+        val sourceQuestion = source.question
+        val sourceText = source.text
+        val sourceLanguage = source.language
+        val sourceTextHash = source.fingerprint
         val model = translationModel(config.normalizedModel())
 
         return try {
@@ -171,7 +151,7 @@ object AacStoredTranslationCache {
                         put("role", "user")
                         put(
                             "content",
-                            "Target language: ${languageName(languageCode)} ($languageCode)\nLabel: $sourceLabel\nSpeech text: $sourceSpeech\nQuestion: $sourceQuestion"
+                            "Source language: $sourceLanguage\nTarget language: ${languageName(languageCode)} ($languageCode)\nLabel: $sourceLabel\nSpeech text: $sourceSpeech\nQuestion: $sourceQuestion"
                         )
                     })
                 })
@@ -215,17 +195,41 @@ object AacStoredTranslationCache {
         }
     }
 
-    private fun saveTranslation(
+    private data class Snapshot(val owner:String,val file:File,val content:String)
+    @Synchronized private fun captureSnapshot(context:Context,sourceItem:AacItem,language:String):Snapshot? = runCatching {
+        val store=AacPatientImages.store(context);val owner=store.currentPatientId()
+        // This legacy cache writes the legacy catalog only; never another patient's catalog.
+        if(!store.ownsLegacyImages(owner))return null
+        val file=AacStoragePaths.getAacItemsFile(context)?:return null
+        if(file.exists()&&(!file.isFile||file.length()>MAX_ITEMS_BYTES))return null
+        val before=if(file.isFile)file.readText(Charsets.UTF_8) else ""
+        val current=AacLocalJsonLoader.loadItems(context,emptyList()).firstOrNull{it.id==sourceItem.id}
+        if(current!=null) {
+            if(current.locked||current.translationManualOverride||AacTranslationSource.from(current)!=AacTranslationSource.from(sourceItem))return null
+            if(AacLocalizedTextResolver.resolveLabel(current,language)!=AacLocalizedTextResolver.resolveLabel(sourceItem,language) ||
+                AacLocalizedTextResolver.resolveSpeakText(current,language)!=AacLocalizedTextResolver.resolveSpeakText(sourceItem,language) ||
+                AacLocalizedTextResolver.resolveQuestion(current,language)!=AacLocalizedTextResolver.resolveQuestion(sourceItem,language))return null
+        } else if(sourceItem.userEdited)return null
+        if((if(file.isFile)file.readText(Charsets.UTF_8) else "")!=before)return null
+        Snapshot(owner,file,before)
+    }.getOrNull()
+
+    @Synchronized private fun saveTranslation(
         context: Context,
         sourceItem: AacItem,
         languageCode: String,
-        translation: Translation
+        translation: Translation,
+        snapshot: Snapshot
     ): Boolean {
+        val store=AacPatientImages.store(context)
+        if(store.currentPatientId()!=snapshot.owner||!store.ownsLegacyImages(snapshot.owner))return false
         val itemsFile = AacStoragePaths.getAacItemsFile(context) ?: return false
+        if(itemsFile.canonicalPath!=snapshot.file.canonicalPath)return false
         if (itemsFile.exists() && (!itemsFile.isFile || itemsFile.length() > MAX_ITEMS_BYTES)) return false
         return try {
             itemsFile.parentFile?.mkdirs()
             val itemsText = if (itemsFile.isFile) itemsFile.readText(Charsets.UTF_8) else ""
+            if(itemsText!=snapshot.content)return false // Do not overwrite an edit made while the provider was working.
             val trimmed = itemsText.trimStart()
             val rootObject = when {
                 trimmed.isBlank() -> JSONObject()
@@ -238,11 +242,8 @@ object AacStoredTranslationCache {
             val labelByLanguage = item.optJSONObject("labelByLanguage") ?: JSONObject()
             val speechTextByLanguage = item.optJSONObject("speechTextByLanguage") ?: JSONObject()
             val questionByLanguage = item.optJSONObject("questionByLanguage") ?: JSONObject()
-            val existingMeta = parseCacheEntry(item.optJSONObject("translationCacheMeta")?.optJSONObject(languageCode))
-            val stale = existingMeta?.sourceTextHash != sourceTextHash(sourceItem)
-            val generatedLegacyTranslation = sourceItem.translationGenerated || sourceItem.translationSource == "ai"
-            val mayOverwrite = !sourceItem.translationManualOverride &&
-                ((existingMeta != null && stale) || (existingMeta == null && generatedLegacyTranslation))
+            if(item.optBoolean("locked")||item.optBoolean("translationManualOverride"))return false
+            val mayOverwrite = !item.optBoolean("userEdited") && AacTranslationSource.mayReplace(sourceItem,languageCode)
             if (labelByLanguage.optString(languageCode).trim().isBlank() || mayOverwrite) {
                 labelByLanguage.put(languageCode, translation.label)
             }
@@ -265,7 +266,10 @@ object AacStoredTranslationCache {
             item.put("translationGenerated", true)
             item.put("translationSource", "ai")
             val output = rootObject?.toString(2) ?: itemsArray.toString(2)
-            itemsFile.writeText(output, Charsets.UTF_8)
+            if(store.currentPatientId()!=snapshot.owner || (if(itemsFile.isFile)itemsFile.readText(Charsets.UTF_8) else "")!=snapshot.content)return false
+            val atomic=AtomicFile(itemsFile);val out=atomic.startWrite()
+            try { out.write(output.toByteArray(Charsets.UTF_8));atomic.finishWrite(out) }
+            catch(error:Exception){atomic.failWrite(out);throw error}
             true
         } catch (error: Exception) {
             Log.w(TAG, "AAC translation save failed: ${error.javaClass.simpleName}")
@@ -311,6 +315,8 @@ object AacStoredTranslationCache {
             put("translationGenerated", translationGenerated)
             translationSource?.let { put("translationSource", it) }
             put("translationManualOverride", translationManualOverride)
+            put("locked", locked)
+            put("userEdited", userEdited)
             categoryId?.let { put("categoryId", it) }
             if (scenarioIds.isNotEmpty()) {
                 put("scenarioIds", JSONArray().apply {
@@ -390,44 +396,6 @@ object AacStoredTranslationCache {
         }
     }
 
-    private fun parseCacheEntry(json: JSONObject?): AacTranslationCacheEntry? {
-        if (json == null) return null
-        val sourceTextHash = json.optString("sourceTextHash").trim()
-        if (sourceTextHash.isBlank()) return null
-        return AacTranslationCacheEntry(
-            sourceLanguage = AacLanguageResolver.normalize(json.optString("sourceLanguage")),
-            sourceText = json.optString("sourceText"),
-            sourceTextHash = sourceTextHash,
-            targetLanguage = AacLanguageResolver.normalize(json.optString("targetLanguage")),
-            translatedAt = json.optString("translatedAt"),
-            provider = json.optString("provider").trim().takeIf { it.isNotBlank() },
-            model = json.optString("model").trim().takeIf { it.isNotBlank() }
-        )
-    }
-
-    private fun sourceTextFor(item: AacItem): String {
-        val label = item.labelSl.trim().ifBlank { item.id.trim() }
-        val speech = item.speakTextSl?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: item.speechText?.trim()?.takeIf { it.isNotBlank() }
-            ?: label
-        val question = sourceQuestionFor(item)
-        return "label=$label\nspeech=$speech\nquestion=$question"
-    }
-
-    private fun sourceQuestionFor(item: AacItem): String {
-        return item.questionByLanguage[AacLanguageResolver.DEFAULT_LANGUAGE_CODE]?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: item.questionSl?.trim()?.takeIf { it.isNotBlank() }
-            ?: ""
-    }
-
-    private fun sourceTextHash(item: AacItem): String {
-        val normalized = sourceTextFor(item).trim().replace(Regex("\\s+"), " ")
-        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { byte -> "%02x".format(byte) }
-    }
-
     private fun translationModel(configuredModel: String): String {
         return if (configuredModel.contains("tts", ignoreCase = true)) {
             DEFAULT_TRANSLATION_MODEL
@@ -445,16 +413,7 @@ object AacStoredTranslationCache {
         return "$base/$cleanPath"
     }
 
-    private fun languageName(languageCode: String): String {
-        return when (languageCode.lowercase(Locale.ROOT)) {
-            "uk", "ua" -> "Ukrainian"
-            "en" -> "English"
-            "de" -> "German"
-            "hr" -> "Croatian"
-            "sr" -> "Serbian"
-            else -> languageCode
-        }
-    }
+    private fun languageName(languageCode: String): String = Locale.forLanguageTag(languageCode).getDisplayName(Locale.ENGLISH).ifBlank { languageCode }
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

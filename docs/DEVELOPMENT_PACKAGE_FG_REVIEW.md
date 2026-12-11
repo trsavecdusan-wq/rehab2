@@ -1,5 +1,7 @@
 # F + G – razvojni pregled
 
+- **VERIFIED lokalno / Android čaka – izvirni jezik prevajanja**: priprava prevoda uporablja dejanski osnovni jezik ikone, ne vedno SL; prevod iz UK v SL je dovoljen. 39 JVM kontrol preveri izvirnike, jezik cilja, novo razmejeno zgoščeno vrednost in združljivost veljavnega starega SL predpomnilnika. Ročni/zaklenjeni prevodi in prevodi brez dokazljivega izvora se ne prepisujejo samodejno. Ob vmesni spremembi datoteke ali menjavi profila je pozni odgovor zavrnjen, zapis uporablja AtomicFile. Ta stari predpomnilnik ostaja omejen na prvotni skupni katalog; za drug profil vanj ne piše. Celovita večprofilna migracija iz D ostaja odprta. Skupno 34 testov lokalizacije, Kotlin in Java kompilacija uspejo; nova Androidova instrumentacija shranjevanja še ni izvedena. Ponudnika v teh testih ne kličemo in kakovost novih prevodov ni preverjena.
+
 ## Večjezični osnutki ikon – pregled in odobritev
 
 Strežnik je že vrnil večjezične razloge, motive, pomen in umestitev, stari Androidov pregled pa je kopiral samo fiksna SL/UK polja. Skupni adapter `DraftContent` ohrani jezikovne zemljevide in stara polja bere samo za združljivost. Pregled izdela polja iz manifesta in dejansko shranjenih jezikov. Izvirno vprašanje ostane ločeno; izbris besedila posameznega jezika ne oživi starega prevoda. Odobritev zabeleži zahtevane jezike, zato nova jezikovna zbirka ne odstrani že odobrenih ikon. Ni samodejne odobritve ali premikanja osebnih ikon.

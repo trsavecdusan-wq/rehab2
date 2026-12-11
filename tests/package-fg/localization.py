@@ -320,4 +320,12 @@ class LocalizationTest(unittest.TestCase):
         storage=(ROOT/'app/src/main/java/com/rehab2/aac/DevelopmentDrafts.kt').read_text(encoding='utf-8')
         self.assertIn('DraftContent.copyIncoming(row,p)',storage)
         self.assertIn('DraftContent.approvedLanguages(row)',storage)
+    def test_translation_source_is_not_fixed_to_slovenian(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacStoredTranslationCache.kt').read_text(encoding='utf-8')
+        self.assertIn('AacTranslationSource.from(item)',source)
+        self.assertNotIn('val sourceLabel = item.labelSl',source)
+        self.assertNotIn('normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE',source)
+        self.assertIn('itemsText!=snapshot.content',source)
+        self.assertIn('store.currentPatientId()!=snapshot.owner',source)
+        self.assertIn('atomic.finishWrite(out)',source)
 if __name__=='__main__':unittest.main()

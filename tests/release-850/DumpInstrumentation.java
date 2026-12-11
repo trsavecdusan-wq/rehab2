@@ -568,6 +568,42 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(draftContent,"markApprovedLanguages",draft,java.util.Arrays.asList("sl","uk"));
         Object approvedDraft=invoke(draftContent,"toItem",draft);
         check(invoke(approvedDraft,"getSpeechText").equals("Я хочу чаю.")&&((java.util.Map<?,?>)invoke(approvedDraft,"getLabelByLanguage")).get("uk").equals("Новий підпис"),"Approved draft has wrong original language");
+        // Provider results are synthetic; use the installed cache writer in the inspector's UID only.
+        Object cache=loader.loadClass("com.rehab2.aac.AacStoredTranslationCache").getField("INSTANCE").get(null);
+        Object imageStore=invoke(loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null),"store",getContext());
+        String cacheOwner=(String)invoke(imageStore,"currentPatientId");
+        Object paths=loader.loadClass("com.rehab2.aac.AacStoragePaths").getField("INSTANCE").get(null);
+        File cacheFile=(File)invoke(paths,"getAacItemsFile",getContext());cacheFile.getParentFile().mkdirs();
+        byte[] cacheBefore=cacheFile.isFile()?readAll(cacheFile):null;
+        Class<?> cacheType=cache.getClass(),itemType=loader.loadClass("com.rehab2.aac.AacItem"),snapshotType=loader.loadClass("com.rehab2.aac.AacStoredTranslationCache$Snapshot"),translationType=loader.loadClass("com.rehab2.aac.AacStoredTranslationCache$Translation"),entryType=loader.loadClass("com.rehab2.aac.AacTranslationCacheEntry");
+        java.lang.reflect.Method snapshotMethod=cacheType.getDeclaredMethod("captureSnapshot",android.content.Context.class,itemType,String.class);snapshotMethod.setAccessible(true);
+        java.lang.reflect.Method saveTranslation=cacheType.getDeclaredMethod("saveTranslation",android.content.Context.class,itemType,String.class,translationType,snapshotType);saveTranslation.setAccessible(true);
+        try {
+            org.json.JSONObject sourceRow=new org.json.JSONObject().put("id","synthetic_translation").put("baseLanguage","uk").put("labelUk","Чай").put("speakTextUk","Я хочу чаю.").put("imagePath","custom/KEEP.png").put("audioSl","KEEP.mp3").put("privateExtension",42)
+                .put("labelByLanguage",new org.json.JSONObject().put("uk","Чай").put("de","Tee")).put("speechTextByLanguage",new org.json.JSONObject().put("uk","Я хочу чаю.").put("de","Ich möchte Tee."));
+            String cacheJson=new org.json.JSONObject().put("items",new org.json.JSONArray().put(sourceRow)).toString();
+            try(FileOutputStream out=new FileOutputStream(cacheFile)){out.write(cacheJson.getBytes("UTF-8"));}
+            Object jsonLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
+            Object sourceItem=((java.util.List<?>)invoke(jsonLoader,"loadItems",getContext(),java.util.Collections.emptyList())).get(0);
+            Object requestSnapshot=snapshotMethod.invoke(cache,getContext(),sourceItem,"sl");check(requestSnapshot!=null,"No legacy owner translation snapshot");
+            Object translated=translationType.getConstructor(String.class,String.class,String.class,entryType).newInstance("Čaj","Želim čaj.",null,null);
+            try(FileOutputStream out=new FileOutputStream(cacheFile)){out.write((cacheJson+" ").getBytes("UTF-8"));}
+            byte[] edited=digest(cacheFile);
+            check(!(Boolean)saveTranslation.invoke(cache,getContext(),sourceItem,"sl",translated,requestSnapshot),"Provider response overwrote intervening edit");
+            check(java.util.Arrays.equals(edited,digest(cacheFile)),"Rejected translation changed file");
+            requestSnapshot=snapshotMethod.invoke(cache,getContext(),sourceItem,"sl");
+            String otherOwner=(String)invoke(imageStore,"createPatient");invoke(imageStore,"selectPatient",otherOwner);
+            check(!(Boolean)saveTranslation.invoke(cache,getContext(),sourceItem,"sl",translated,requestSnapshot),"Translation crossed patient switch");
+            check(snapshotMethod.invoke(cache,getContext(),sourceItem,"sl")==null,"Another patient can write legacy catalog");
+            invoke(imageStore,"selectPatient",cacheOwner);
+            check((Boolean)saveTranslation.invoke(cache,getContext(),sourceItem,"sl",translated,requestSnapshot),"Unchanged translation did not save");
+            org.json.JSONObject savedTranslation=new org.json.JSONObject(new String(readAll(cacheFile),"UTF-8")).getJSONArray("items").getJSONObject(0);
+            check(savedTranslation.getJSONObject("speechTextByLanguage").getString("sl").equals("Želim čaj.")&&savedTranslation.getJSONObject("speechTextByLanguage").getString("uk").equals("Я хочу чаю.")&&savedTranslation.getJSONObject("speechTextByLanguage").getString("de").equals("Ich möchte Tee."),"Translation replaced originals or other language");
+            check(savedTranslation.getString("imagePath").equals("custom/KEEP.png")&&savedTranslation.getString("audioSl").equals("KEEP.mp3")&&savedTranslation.getInt("privateExtension")==42,"Translation damaged media or extension");
+        } finally {
+            invoke(imageStore,"selectPatient",cacheOwner);
+            if(cacheBefore!=null){try(FileOutputStream out=new FileOutputStream(cacheFile)){out.write(cacheBefore);}}else check(cacheFile.delete(),"Translation test cleanup failed");
+        }
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);

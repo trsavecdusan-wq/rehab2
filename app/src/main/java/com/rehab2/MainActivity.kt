@@ -2583,7 +2583,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun requestMainAacQuestionTranslation(item: AacItem, languageCode: String): Boolean {
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
-        if (normalizedLanguage.isBlank() || normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
+        if (normalizedLanguage.isBlank()) {
             return false
         }
         if (!AacStoredTranslationCache.needsTranslationRefresh(item, normalizedLanguage)) {
@@ -3101,9 +3101,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun needsMainAacTranslation(item: AacItem, languageCode: String): Boolean {
         val normalizedLanguage = languageCode.trim().lowercase(Locale.ROOT)
-        if (normalizedLanguage.isBlank() || normalizedLanguage == "sl") {
-            return false
-        }
+        if (normalizedLanguage.isBlank()) return false
         return AacStoredTranslationCache.needsTranslationRefresh(item, normalizedLanguage)
     }
 
@@ -3177,9 +3175,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun startMainAacPretranslation(languageCode: String) {
         val normalizedLanguage = languageCode.trim().lowercase(Locale.ROOT)
-        if (normalizedLanguage.isBlank() || normalizedLanguage == "sl") {
-            return
-        }
+        if (normalizedLanguage.isBlank()) return
         synchronized(pendingMainAacPretranslationLanguages) {
             if (!pendingMainAacPretranslationLanguages.add(normalizedLanguage)) {
                 return

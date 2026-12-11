@@ -10,7 +10,7 @@ $json=(Resolve-Path -LiteralPath $JsonJar).Path
 $cp="$classes;$javaClasses;$json;$stdlib"
 $out=Join-Path $repo 'build/package-fg-jvm'
 New-Item -ItemType Directory -Force $out | Out-Null
-& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'ProfileSpeechLanguageTest.java') (Join-Path $PSScriptRoot 'UpdateDiagnosticsTest.java') (Join-Path $PSScriptRoot 'UserErrorLanguageTest.java') (Join-Path $PSScriptRoot 'MonitoringLanguageTest.java') (Join-Path $PSScriptRoot 'DraftContentTest.java') (Join-Path $PSScriptRoot 'stubs/android/util/Log.java')
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'ProfileSpeechLanguageTest.java') (Join-Path $PSScriptRoot 'UpdateDiagnosticsTest.java') (Join-Path $PSScriptRoot 'UserErrorLanguageTest.java') (Join-Path $PSScriptRoot 'MonitoringLanguageTest.java') (Join-Path $PSScriptRoot 'DraftContentTest.java') (Join-Path $PSScriptRoot 'TranslationSourceTest.java') (Join-Path $PSScriptRoot 'stubs/android/util/Log.java')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed'}
 & java -cp "$out;$cp" ProfileSpeechLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Profile language tests failed'}
@@ -25,3 +25,6 @@ if($LASTEXITCODE -ne 0){throw 'Monitoring language tests failed'}
 
 & java -cp "$out;$cp" DraftContentTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Draft content tests failed'}
+
+& java -cp "$out;$cp" TranslationSourceTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Translation source tests failed'}
