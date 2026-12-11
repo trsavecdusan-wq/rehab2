@@ -26,7 +26,8 @@ def recovery946(active,contacts_path,contacts_before):
  # Wrong PIN cannot reset the gate or launch the communicator.
  pin('0000');assert node(save('recovery-946-wrong-pin'),'com.rehab2:id/txtStatusSpeed') is None
  assert ET.fromstring(shell('cat '+recovery)).find("int[@name='failures']").get('value')=='3'
- shell('input keyevent KEYCODE_BACK')
+ # Back first hides the keyboard; explicitly cancel the still-open PIN dialog.
+ tap(save('recovery-946-cancel-wrong-pin'),'android:id/button2')
  tap(seek(sl['recovery.isolate']),sl['recovery.isolate']);pin('0416')
  tap(save('recovery-946-isolate-confirm'),'android:id/button1')
  time.sleep(5);assert node(save('recovery-946-isolated-home'),'com.rehab2:id/txtStatusSpeed') is not None
