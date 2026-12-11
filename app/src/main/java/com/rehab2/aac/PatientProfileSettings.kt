@@ -7,6 +7,7 @@ data class PatientProfileSettings(
     val firstName: String = "",
     val lastName: String = "",
     val gender: String = GENDER_FEMALE,
+    // Legacy original retained for migration only. It is never used as the current age.
     val age: String = "",
     val birthDate: String = "",
     val homeTown: String = "",
@@ -57,11 +58,12 @@ data class PatientProfileSettings(
             return try {
                 val normalized = settings.normalized()
                 com.rehab2.patient.ProfileDocument.update(context) { json ->
+                    require(normalized.birthDate==json.optString("birthDate") || normalized.birthDate.isEmpty() ||
+                        com.rehab2.patient.PatientDates.validBirthDate(normalized.birthDate)) { "INVALID_BIRTH_DATE" }
                     json
                     .put("firstName", normalized.firstName)
                     .put("lastName", normalized.lastName)
                     .put("gender", normalized.gender)
-                    .put("age", normalized.age)
                     .put("birthDate", normalized.birthDate)
                     .put("homeTown", normalized.homeTown)
                     .put("country", normalized.country)
@@ -104,13 +106,15 @@ data class PatientProfileSettings(
     }
 
     /** Personal free text is an original, never silently translated or replaced. */
-    fun speechForItem(itemId: String, language: String = "sl"): String {
+    @JvmOverloads fun speechForItem(itemId: String, language: String = "sl", reference:String=com.rehab2.patient.PatientDates.today()): String {
         if (language !in com.rehab2.settings.L10n.supported()) return ""
         val fullName = listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" ")
         val value = when (itemId) {
             "about_me" -> shortDescription.ifBlank { fullName }
             "my_name" -> fullName
-            "my_age" -> age
+            "my_age" -> com.rehab2.patient.PatientDates.age(birthDate,reference)?.let {
+                com.rehab2.settings.L10n.quantity("patient.years",it.toLong(),language)
+            }.orEmpty()
             "my_birth_date" -> birthDate
             "my_home" -> homeTown
             "my_country" -> country
@@ -121,6 +125,7 @@ data class PatientProfileSettings(
         }.trim()
         if (value.isBlank()) return com.rehab2.settings.L10n.text("content.profile.empty", language)
         if (itemId == "about_me") return value.ensureSentenceEnding()
+        if (itemId == "my_age") return com.rehab2.settings.L10n.text("content.profile.calculatedAge.${normalizeGender(gender)}",language,"value" to value)
         val field = if (itemId in setOf("my_age", "my_birth_date")) "$itemId.${normalizeGender(gender)}" else itemId
         return com.rehab2.settings.L10n.text("content.profile.$field", language, "value" to value)
     }
@@ -134,7 +139,7 @@ data class PatientProfileSettings(
             lastName = lastName.trim(),
             gender = normalizeGender(gender),
             age = age.trim(),
-            birthDate = birthDate.trim(),
+            birthDate = birthDate,
             homeTown = homeTown.trim(),
             country = country.trim(),
             mainLanguage = mainLanguage.trim(),

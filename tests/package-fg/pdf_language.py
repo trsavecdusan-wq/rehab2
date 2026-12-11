@@ -35,3 +35,17 @@ for language in ['sl','uk','bilingual']:
                 if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
     assert embedded,(language,'font not embedded')
     print(f'VERIFIED {language}: {len(reader.pages)} A4 pages, document language, original Unicode and embedded fonts')
+
+for language in ['sl','uk']:
+    for included in [True,False]:
+        file=directory/f"fg-patient-{'age' if included else 'no-age'}-{language}.pdf"
+        reader=PdfReader(file)
+        text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+        assert packs[language]['patient.referenceDate'] in text,(language,'missing historical reference')
+        assert '2019' in text and '1990' not in text,(language,'reference wrong or birth date disclosed')
+        assert (packs[language]['patient.ageAtReference'] in text)==included
+        if included:assert ('28 let' if language=='sl' else '28 років') in text,(language,'age is not historical')
+        other='uk' if language=='sl' else 'sl'
+        assert packs[other]['patient.referenceDate'] not in text,(language,'mixed document language')
+        assert '\ufffd' not in text
+        print(f'VERIFIED {file.name}: explicit historical reference, optional calculated age, no birth date')

@@ -91,6 +91,7 @@ object AacEditorStorage {
 
     fun applyProfileSpeech(item: JSONObject, previous: PatientProfileSettings, current: PatientProfileSettings) {
         val id = item.optString("id")
+        if(id=="my_age")return // Computed at selection time; do not persist a daily age phrase.
         if (id !in PATIENT_PROFILE_ITEM_IDS || item.optBoolean("locked") || item.optBoolean("translationManualOverride")) return
         val stored = draftSpeechTexts(item)
         val generated = JSONObject(item.optJSONObject("profileSpeechGeneratedByLanguage")?.toString() ?: "{}")

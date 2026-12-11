@@ -459,6 +459,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
         testCalendarDates(loader,l10n);
+        testHistoricalAgeReport(loader);
         testReportUiLanguage(loader,l10n);
         Object reportDates=loader.loadClass("com.rehab2.settings.ReportDates").getField("INSTANCE").get(null);
         java.util.TimeZone ljubljana=java.util.TimeZone.getTimeZone("Europe/Ljubljana");
@@ -802,6 +803,24 @@ public class DumpInstrumentation extends Instrumentation {
         finally {invoke(l10n,"setUi",getContext(),oldUi);}
         if(problem[0]!=null)throw new Exception("Professional report UI language",problem[0]);
     }
+    private void testHistoricalAgeReport(ClassLoader loader)throws Exception {
+        Object reports=loader.loadClass("com.rehab2.settings.ClinicalReports").getField("INSTANCE").get(null);
+        org.json.JSONObject period=new org.json.JSONObject().put("start",1575806400000L).put("end",1575979200000L).put("plannedDays",2);
+        // Noon 10-Dec-2019 UTC, synthetic birth 11-Dec-1990 => age 28, never today's age.
+        java.util.TimeZone original=java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+            for(String language:new String[]{"sl","uk"}) {
+                byte[] pdf=(byte[])invoke(reports,"pdf",999999L,period,java.util.Collections.emptyList(),language,null,false,"1990-12-11");
+                File output=new File(getContext().getExternalFilesDir(null),"fg-patient-age-"+language+".pdf");
+                try(FileOutputStream stream=new FileOutputStream(output)){stream.write(pdf);}
+                android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+                check(renderer.getPageCount()>0,"Historical patient PDF empty");renderer.close();
+                byte[] privatePdf=(byte[])invoke(reports,"pdf",999999L,period,java.util.Collections.emptyList(),language,null,false);
+                try(FileOutputStream stream=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-patient-no-age-"+language+".pdf"))){stream.write(privatePdf);}
+            }
+        }finally{java.util.TimeZone.setDefault(original);}
+    }
     private void testCalendarDates(final ClassLoader loader,final Object l10n)throws Exception {
         final Throwable[] problem=new Throwable[1];
         runOnMainSync(new Runnable(){public void run(){try {
@@ -880,7 +899,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object before=constructor.newInstance("ČŠŽ","Ґґ","FEMALE","42","11. 12. 1990","Ljubljana","Slovenija","sl","Опікун","Терапевт","Оригінал: ČŠŽ {value}.");
         Object after=constructor.newInstance("Novo","Ім’я","MALE","43","12. 12. 1990","Kyiv","Ukrajina","uk","Опікун","Терапевт","Оригінал: ČŠŽ {value}.");
         check(invoke(before,"speechForItem","my_name","uk").equals("Мене звати ČŠŽ Ґґ."),"Profile speech has wrong language or changed name");
-        check(invoke(before,"speechForItem","my_age","sl").equals("Stara sem 42 let.")&&invoke(after,"speechForItem","my_age","sl").equals("Star sem 43 let."),"Profile gender lost");
+        check(invoke(before,"speechForItem","my_age","sl","2026-12-11").equals("Moja starost: 36 let.")&&invoke(after,"speechForItem","my_age","sl","2026-12-11").equals("Moja starost: 35 let."),"Age must be calculated at explicit reference");
         check(invoke(before,"speechForItem","my_birth_date","uk").equals("Я народилася 11. 12. 1990.")&&invoke(after,"speechForItem","my_birth_date","uk").equals("Я народився 12. 12. 1990."),"UK grammatical gender lost");
         check(invoke(before,"speechForItem","about_me","sl").equals("Оригінал: ČŠŽ {value}."),"Personal original was translated or interpolated");
         check(invoke(before,"speechForItem","my_name","de").equals(""),"Unsupported profile language fell back to SL");

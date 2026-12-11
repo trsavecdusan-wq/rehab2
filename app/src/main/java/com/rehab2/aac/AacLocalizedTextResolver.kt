@@ -24,6 +24,8 @@ object AacLocalizedTextResolver {
     }
 
     fun resolveSpeakTextResult(item: AacItem, languageCode: String): ResolvedSpeechText {
+        val selectedCode=AacLanguageResolver.normalize(languageCode)
+        AacPatientVoiceSettings.calculatedSpeech(item,selectedCode)?.let{return ResolvedSpeechText(it,selectedCode,false)}
         val result = resolveStoredSpeakTextResult(item, languageCode)
         val corrected = AacTextCorrections842.resolve(item, result.languageCode, "speech", result.text).orEmpty()
         return result.copy(text = AacPatientVoiceSettings.itemText(item, corrected, result.languageCode),

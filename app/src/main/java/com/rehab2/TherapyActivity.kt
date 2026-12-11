@@ -32,6 +32,17 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
     private var busy=false
     private var closed=false
     private var archived=false
+    private val ageHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private var ageView:TextView?=null
+    private var ageBirth=""
+    private val refreshAge=object:Runnable {
+        override fun run() {
+            val language=com.rehab2.settings.L10n.professional(this@TherapyActivity)
+            val age=com.rehab2.patient.PatientDates.age(ageBirth)
+            ageView?.text=t("patient.ageCalculated")+": "+(age?.let{com.rehab2.settings.L10n.quantity("patient.years",it.toLong(),language)}?:t("ui.unknown"))
+            ageHandler.postDelayed(this,60000)
+        }
+    }
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pendingExport:ByteArray?=null
     private var pendingPassword:CharArray?=null
@@ -61,7 +72,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun title(value:String){root.addView(TextView(this).apply{text=tr(value);textSize=22f;setPadding(8,12,8,12)})}
     private fun button(value:String,action:()->Unit){root.addView(Button(this).apply{text=tr(value);minHeight=64;setOnClickListener{if(!busy)action()}})}
-    private fun page(label:String){root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)};setContentView(ScrollView(this).apply{addView(root)});title(label);button(t("ui.back")){finish()};status=TextView(this).apply{textSize=18f};root.addView(status)}
+    private fun page(label:String){ageView=null;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)};setContentView(ScrollView(this).apply{addView(root)});title(label);button(t("ui.back")){finish()};status=TextView(this).apply{textSize=18f};root.addView(status)}
     private fun <T> work(run:()->T,done:(T)->Unit) {
         if(busy||closed)return;busy=true;status.text=tr(t("screen.therapy.3cd3d804d60a"))
         worker.execute {val result=runCatching(run);runOnUiThread {
@@ -76,6 +87,12 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         work({Triple(name(owner),db.number(owner),state(owner)?.value?.optBoolean("archived")==true)}) {data->
             title("${data.first} • ${t("screen.therapy.e196f26d5de3")} ${data.second}")
             status.text=tr(info)
+            ageBirth=com.rehab2.patient.ProfileDocument.read(this,owner).optString("birthDate")
+            ageView=TextView(this).apply {
+                textSize=20f;setPadding(8,20,8,20)
+                setOnClickListener {AlertDialog.Builder(this@TherapyActivity).setTitle(t("patient.ageCalculated")).setMessage(t("patient.ageHelp")).setPositiveButton(t("ui.back"),null).show()}
+            }.also{root.addView(it)}
+            ageHandler.removeCallbacks(refreshAge);refreshAge.run()
             button(t("screen.therapy.b64dacc6e634")){patients()}
             button(t("screen.therapy.227a170571cc")){editPatient(null)}
             button(t("screen.therapy.e006e6d0bc85")){editPatient(owner)}
@@ -119,8 +136,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
             fun field(h:String,k:String)=EditText(this).apply{hint=tr(h);setText(p.optString(k));body.addView(this)}
             val first=field(t("screen.therapy.749dfe8f0d28"),"firstName");val last=field(t("screen.therapy.4a8f0b3d5a77"),"lastName");val dob=field(t("screen.therapy.86df32c32f1c"),"birthDate")
             val dateField=com.rehab2.settings.CalendarDateField(this,dob) {com.rehab2.settings.L10n.professional(this)}.apply {setOriginal(p.optString("birthDate"))}
+            dateField.pastOnly=true
+            val calculated=TextView(this).apply{textSize=18f;body.addView(this)}
+            dateField.changed={calculated.text=t("patient.ageCalculated")+": "+(com.rehab2.patient.PatientDates.age(dateField.value)?.let{
+                com.rehab2.settings.L10n.quantity("patient.years",it.toLong(),com.rehab2.settings.L10n.professional(this))}?:t("ui.unknown"))}
+            dateField.changed()
             AlertDialog.Builder(this).setTitle(tr(t("screen.therapy.50a459bc1dd0"))).setView(body).setPositiveButton(tr(t("screen.therapy.a3d10ceb9091"))){_,_->
                 val birth=dateField.value
+                if(birth!=p.optString("birthDate")&&birth.isNotEmpty()&&!com.rehab2.patient.PatientDates.validBirthDate(birth)) {
+                    status.text=t("patient.invalidBirthDate");return@setPositiveButton
+                }
                 work({
                     fun change(j:JSONObject){j.put("firstName",first.text.toString().trim().take(100)).put("lastName",last.text.toString().trim().take(100)).put("birthDate",birth)}
                     if(owner==null){val j=JSONObject();change(j);selected=AacPatientImages.profiles(this).createPatient(j.toString().toByteArray(Charsets.UTF_8))}
@@ -175,11 +200,16 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         val language=com.rehab2.settings.L10n.professional(this)
         val languages=com.rehab2.settings.ReportLanguagePicker(this,language);body.addView(languages)
         val original=CheckBox(this).apply{text=t("clinical.includeNotes")};body.addView(original)
+        val age=CheckBox(this).apply{text=t("patient.includeAge")};body.addView(age)
         AlertDialog.Builder(this).setTitle(t("ui.report")).setView(ScrollView(this).apply{addView(body)})
             .setPositiveButton(t("clinical.pdf")){_,_->val code=languages.primary;val other=languages.secondary;val notes=original.isChecked
-                work({com.rehab2.settings.ClinicalReports.pdf(number,period.value,sessions,code,other,notes)}){ReportPreviewActivity.open(this,it,language)}}
+                val owner=selected;val includeAge=age.isChecked
+                work({val birth=if(includeAge)com.rehab2.patient.ProfileDocument.read(this,owner).optString("birthDate") else null
+                    com.rehab2.settings.ClinicalReports.pdf(number,period.value,sessions,code,other,notes,birth)}){ReportPreviewActivity.open(this,it,language)}}
             .setNeutralButton(t("clinical.csv")){_,_->val code=languages.primary;work({com.rehab2.settings.ClinicalReports.csv(number,sessions,code)}){pendingExport=it;export.launch("REHAB-$number-report.csv")}}
             .setNegativeButton(t("ui.back"),null).show()
     }
-    override fun onDestroy(){closed=true;pendingPassword?.fill('\u0000');pendingExport=null;worker.execute{if(::db.isInitialized)db.close()};worker.shutdown();super.onDestroy()}
+    override fun onResume(){super.onResume();ageHandler.removeCallbacks(refreshAge);refreshAge.run()}
+    override fun onPause(){ageHandler.removeCallbacks(refreshAge);super.onPause()}
+    override fun onDestroy(){ageHandler.removeCallbacks(refreshAge);closed=true;pendingPassword?.fill('\u0000');pendingExport=null;worker.execute{if(::db.isInitialized)db.close()};worker.shutdown();super.onDestroy()}
 }

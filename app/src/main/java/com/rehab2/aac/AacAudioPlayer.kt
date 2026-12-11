@@ -144,6 +144,9 @@ class AacAudioPlayer(
         val fallbackText = if (item.userEdited || item.locked || item.translationManualOverride) resolvedSpeech.text else
             AacPatientVoiceSettings.text(context, resolvedSpeech.text, resolvedSpeech.languageCode)
         val speechLanguageCode = resolvedSpeech.languageCode
+        // An ID-only recording cannot prove which birthday/age it describes. Preserve the file,
+        // but calculated age uses an exact-text cache or TTS, never an old age recording.
+        val allowLegacyItemRecording=!AacPatientVoiceSettings.usesCalculatedAge(item)
         traceAudio("playOrSpeak resolvedText='${fallbackText.take(80)}'")
         if (fallbackText.isBlank()) {
             traceAudio("playOrSpeak missing speech text itemId=${item.id} language=$normalizedLanguage")
@@ -157,7 +160,7 @@ class AacAudioPlayer(
         val exact = speechCache.getGeneratedSpeechFile(fallbackText, speechLanguageCode,
             AacPatientVoiceSettings.voice(context, false), speed)
         if (playAudioFileIfAvailable(exact)) return
-        if (!AacPatientVoiceSettings.male(context) && speechLanguageCode == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
+        if (allowLegacyItemRecording && !AacPatientVoiceSettings.male(context) && speechLanguageCode == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
             val saved = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
                 ?.takeIf { it.isFile } ?: speechCache.getExistingCacheFile(item.id, speechLanguageCode)
             if (playAudioFileIfAvailable(saved)) {
@@ -173,7 +176,7 @@ class AacAudioPlayer(
             generatedLog = "AUDIO GENERATED: ${item.id}",
             timeoutMs = STATUS_SPEECH_GENERATION_TIMEOUT_MS
         ) {
-            if (!AacPatientVoiceSettings.male(context) && AacLanguageResolver.normalize(speechLanguageCode) == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
+            if (allowLegacyItemRecording && !AacPatientVoiceSettings.male(context) && AacLanguageResolver.normalize(speechLanguageCode) == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
                 val directAudioFile = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
                 if (playAudioFileIfAvailable(directAudioFile)) {
                     traceAudio("selected path=direct audio file=${directAudioFile?.absolutePath}")

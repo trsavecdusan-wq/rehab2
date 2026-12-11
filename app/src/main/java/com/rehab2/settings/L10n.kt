@@ -107,17 +107,11 @@ object L10n {
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
     /** A calendar date has no instant or time zone. Unknown legacy originals remain verbatim. */
     fun calendarDateParts(original:String):IntArray? {
-        if(!original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return null
-        val parts=original.split('-').map(String::toInt)
-        if(parts[0] !in 1..9999)return null
-        return runCatching { calendarDateCalendar(parts[0],parts[1],parts[2]).timeInMillis;parts.toIntArray() }.getOrNull()
+        return com.rehab2.patient.PatientDates.parse(original)?.let{intArrayOf(it.year,it.month,it.day)}
     }
-    private fun calendarDateCalendar(year:Int,month:Int,day:Int)=java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"),Locale.ROOT).apply {
-        gregorianChange=java.util.Date(Long.MIN_VALUE);isLenient=false;clear();set(year,month-1,day)
-    }
+    private fun calendarDateCalendar(year:Int,month:Int,day:Int)=com.rehab2.patient.PatientDates.calendar(year,month,day)
     fun calendarDateValue(year:Int,month:Int,day:Int):String {
-        require(year in 1..9999);calendarDateCalendar(year,month,day).timeInMillis
-        return "%04d-%02d-%02d".format(Locale.ROOT,year,month,day)
+        return com.rehab2.patient.PatientDates.canonical(year,month,day)
     }
     fun calendarDate(original:String,language:String):String {
         requireLanguage(language)
@@ -149,6 +143,18 @@ object L10n {
         return parser.parse(original,position)?.takeIf{position.index==original.length}?.let{date(it.time,language)}?:original
     }
     fun number(value:Number,language:String)=java.text.NumberFormat.getInstance(locale(language)).format(value)
+    /** Integer cardinal rules selected by the language pack, shared by UI, speech and documents. */
+    fun quantity(key:String,value:Long,language:String):String {
+        require(value>=0)
+        val last=value%10;val lastTwo=value%100
+        val category=when(text("language.integerPluralRule",language)) {
+            "oneOther" -> if(value==1L)"one" else "other"
+            "oneTwoFewOther" -> when(lastTwo){1L->"one";2L->"two";3L,4L->"few";else->"other"}
+            "oneFewMany" -> if(last==1L&&lastTwo!=11L)"one" else if(last in 2L..4L&&lastTwo !in 12L..14L)"few" else "many"
+            else -> error("UNSUPPORTED_PLURAL_RULE")
+        }
+        return text("$key.$category",language,"value" to number(value,language))
+    }
     fun measure(value:Number,unit:String,language:String):String {
         requireLanguage(language)
         val formatted=java.text.NumberFormat.getInstance(locale(language)).apply{maximumFractionDigits=1}.format(value)

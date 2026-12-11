@@ -484,6 +484,10 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var editPatientAge: EditText
     private lateinit var editPatientBirthDate: EditText
     private lateinit var patientBirthDate: com.rehab2.settings.CalendarDateField
+    private val ageRefreshHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private val ageRefresh=object:Runnable {
+        override fun run(){refreshCalculatedAge();ageRefreshHandler.postDelayed(this,60000L)}
+    }
     private lateinit var editPatientHomeTown: EditText
     private lateinit var editPatientCountry: EditText
     private lateinit var editPatientMainLanguage: EditText
@@ -619,6 +623,15 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editPatientAge = findViewById(R.id.editPatientAge)
         editPatientBirthDate = findViewById(R.id.editPatientBirthDate)
         patientBirthDate = com.rehab2.settings.CalendarDateField(this,editPatientBirthDate) { com.rehab2.settings.L10n.ui(this) }
+        patientBirthDate.pastOnly=true
+        patientBirthDate.changed={refreshCalculatedAge()}
+        editPatientAge.inputType=android.text.InputType.TYPE_NULL
+        editPatientAge.isFocusable=false
+        editPatientAge.hint=t("patient.ageCalculated")
+        editPatientAge.setOnClickListener {
+            AlertDialog.Builder(this).setTitle(t("patient.ageCalculated")).setMessage(t("patient.ageHelp"))
+                .setPositiveButton(t("ui.back"),null).show()
+        }
         editPatientHomeTown = findViewById(R.id.editPatientHomeTown)
         editPatientCountry = findViewById(R.id.editPatientCountry)
         editPatientMainLanguage = findViewById(R.id.editPatientMainLanguage)
@@ -1387,9 +1400,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         refreshPatientProfileSection()
         applyKeepScreenOnWhileCharging()
         startGpsDiagnosticsRefresh()
+        ageRefreshHandler.removeCallbacks(ageRefresh)
+        ageRefresh.run()
     }
 
     override fun onPause() {
+        ageRefreshHandler.removeCallbacks(ageRefresh)
         stopGpsDiagnosticsRefresh()
         unregisterBatteryReceiver()
         super.onPause()
@@ -2025,7 +2041,6 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editPatientLastName.setText(profile.lastName)
         selectedPatientGender = profile.gender
         editPatientGender.setText(patientGenderLabel(selectedPatientGender))
-        editPatientAge.setText(profile.age)
         patientBirthDate.setOriginal(profile.birthDate)
         editPatientHomeTown.setText(profile.homeTown)
         editPatientCountry.setText(profile.country)
@@ -2033,6 +2048,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editPatientCaregiverContact.setText(profile.caregiverContact)
         editPatientTherapistContact.setText(profile.therapistContact)
         editPatientShortDescription.setText(profile.shortDescription)
+    }
+
+    private fun refreshCalculatedAge() {
+        if(!::patientBirthDate.isInitialized)return
+        val language=com.rehab2.settings.L10n.ui(this)
+        val age=com.rehab2.patient.PatientDates.age(patientBirthDate.value)
+        editPatientAge.setText(age?.let{com.rehab2.settings.L10n.quantity("patient.years",it.toLong(),language)}?:t("ui.unknown"))
     }
 
     private fun buildPatientSummaryText(profile: PatientProfileSettings): String {
@@ -2081,11 +2103,15 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun savePatientProfileSettings() {
         val previous = PatientProfileSettings.load(this)
+        if(patientBirthDate.value!=previous.birthDate && patientBirthDate.value.isNotEmpty() &&
+            !com.rehab2.patient.PatientDates.validBirthDate(patientBirthDate.value)) {
+            Toast.makeText(this,t("patient.invalidBirthDate"),Toast.LENGTH_LONG).show();return
+        }
         val profile = PatientProfileSettings(
             firstName = editPatientFirstName.text?.toString().orEmpty(),
             lastName = editPatientLastName.text?.toString().orEmpty(),
             gender = selectedPatientGender,
-            age = editPatientAge.text?.toString().orEmpty(),
+            age = previous.age,
             birthDate = patientBirthDate.value,
             homeTown = editPatientHomeTown.text?.toString().orEmpty(),
             country = editPatientCountry.text?.toString().orEmpty(),

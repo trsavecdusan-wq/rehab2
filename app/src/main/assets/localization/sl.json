@@ -6130,5 +6130,19 @@
   "content.keyword.defaults": "voda|čaj|kava|wc|boli|domov",
   "screen.settings.keywordOriginals": "Izvirne ključne besede ({language}): {words}",
   "ui.chooseDate": "Izberite datum",
-  "ui.clearDate": "POČISTI DATUM"
+  "ui.clearDate": "POČISTI DATUM",
+  "language.integerPluralRule": "oneTwoFewOther",
+  "patient.ageCalculated": "Starost (izračunana) ?",
+  "patient.ageHelp": "Starost se izračuna iz datuma rojstva v dopolnjenih letih na današnji dan. Pri rojstvu 29. februarja se v neprestopnem letu poveča 1. marca. Če datum manjka, je neveljaven ali v prihodnosti, je starost neznana. Starosti ni mogoče ročno spreminjati; popravite datum rojstva. Izračun ne spreminja podatkov ali pošilja e-pošte.",
+  "patient.invalidBirthDate": "Izberite veljaven datum rojstva, ki ni v prihodnosti.",
+  "patient.years.one": "{value} leto",
+  "patient.years.two": "{value} leti",
+  "patient.years.few": "{value} leta",
+  "patient.years.many": "{value} let",
+  "patient.years.other": "{value} let",
+  "content.profile.calculatedAge.FEMALE": "Moja starost: {value}.",
+  "content.profile.calculatedAge.MALE": "Moja starost: {value}.",
+  "patient.referenceDate": "Referenčni datum izračuna",
+  "patient.ageAtReference": "Starost na referenčni datum",
+  "patient.includeAge": "Vključi izračunano starost ob zaključku obdobja (brez datuma rojstva)"
 }

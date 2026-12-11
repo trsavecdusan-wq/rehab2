@@ -10,7 +10,7 @@ $json=(Resolve-Path -LiteralPath $JsonJar).Path
 $cp="$classes;$javaClasses;$json;$stdlib"
 $out=Join-Path $repo 'build/package-fg-jvm'
 New-Item -ItemType Directory -Force $out | Out-Null
-& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'ProfileSpeechLanguageTest.java') (Join-Path $PSScriptRoot 'UpdateDiagnosticsTest.java') (Join-Path $PSScriptRoot 'UserErrorLanguageTest.java') (Join-Path $PSScriptRoot 'MonitoringLanguageTest.java') (Join-Path $PSScriptRoot 'DraftContentTest.java') (Join-Path $PSScriptRoot 'TranslationSourceTest.java') (Join-Path $PSScriptRoot 'CompositionLanguageTest.java') (Join-Path $PSScriptRoot 'SentenceBaselineTest.java') (Join-Path $PSScriptRoot 'SentenceLanguageTest.java') (Join-Path $PSScriptRoot 'AncillaryLanguageTest.java') (Join-Path $PSScriptRoot 'LegacyPageLanguageTest.java') (Join-Path $PSScriptRoot 'ContextLanguageTest.java') (Join-Path $PSScriptRoot 'SampleCatalogLanguageTest.java') (Join-Path $PSScriptRoot 'SuggestionLanguageTest.java') (Join-Path $PSScriptRoot 'stubs/android/util/Log.java')
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'ProfileSpeechLanguageTest.java') (Join-Path $PSScriptRoot 'PatientDatesTest.java') (Join-Path $PSScriptRoot 'SettingsCsvLanguageTest.java') (Join-Path $PSScriptRoot 'UpdateDiagnosticsTest.java') (Join-Path $PSScriptRoot 'UserErrorLanguageTest.java') (Join-Path $PSScriptRoot 'MonitoringLanguageTest.java') (Join-Path $PSScriptRoot 'DraftContentTest.java') (Join-Path $PSScriptRoot 'TranslationSourceTest.java') (Join-Path $PSScriptRoot 'CompositionLanguageTest.java') (Join-Path $PSScriptRoot 'SentenceBaselineTest.java') (Join-Path $PSScriptRoot 'SentenceLanguageTest.java') (Join-Path $PSScriptRoot 'AncillaryLanguageTest.java') (Join-Path $PSScriptRoot 'LegacyPageLanguageTest.java') (Join-Path $PSScriptRoot 'ContextLanguageTest.java') (Join-Path $PSScriptRoot 'SampleCatalogLanguageTest.java') (Join-Path $PSScriptRoot 'SuggestionLanguageTest.java') (Join-Path $PSScriptRoot 'stubs/android/util/Log.java')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed'}
 & java -cp "$out;$cp" ProfileSpeechLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Profile language tests failed'}
@@ -52,3 +52,9 @@ if($LASTEXITCODE -ne 0){throw 'Sample catalog language tests failed'}
 
 & java -cp "$out;$cp" SuggestionLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Suggestion language tests failed'}
+
+& java -cp "$out;$cp" PatientDatesTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Patient date tests failed'}
+
+& java -cp "$out;$cp" SettingsCsvLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'CSV language tests failed'}

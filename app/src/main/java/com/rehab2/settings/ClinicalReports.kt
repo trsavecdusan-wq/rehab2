@@ -5,13 +5,21 @@ import org.json.JSONObject
 
 /** Language is supplied by the recipient/document owner, never implicitly by the patient. */
 object ClinicalReports {
-    fun pdf(number:Long,period:JSONObject,sessions:List<RehabDatabase.Record>,language:String,secondary:String?,includeNotes:Boolean):ByteArray {
+    @JvmOverloads fun pdf(number:Long,period:JSONObject,sessions:List<RehabDatabase.Record>,language:String,secondary:String?,includeNotes:Boolean,birthDate:String?=null):ByteArray {
         fun t(key:String)=ReportDocument.label("clinical.$key",language,secondary)
         fun date(at:Long)=L10n.date(at,language)+(secondary?.let{" / "+L10n.date(at,it)}?:"")
         fun amount(value:Long,unit:String)=L10n.number(value,language)+" "+L10n.text("unit.$unit",language)+(secondary?.let{" / "+L10n.number(value,it)+" "+L10n.text("unit.$unit",it)}?:"")
         val rows=mutableListOf(ReportDocument.Paragraph("REHAB — "+t("title"),20f,true),ReportDocument.Paragraph(t("recordNumber")+": "+number.toString().padStart(6,'0')),
             ReportDocument.Paragraph(t("start")+": "+date(period.getLong("start"))),ReportDocument.Paragraph(t("planned")+": "+amount(period.optLong("plannedDays"),"days")),
             ReportDocument.Paragraph(t("visits")+": "+L10n.number(sessions.size,language)),ReportDocument.Paragraph(t("limits")))
+        val reference=com.rehab2.patient.PatientDates.today(period.optLong("end").takeIf{it>0}?:System.currentTimeMillis())
+        rows.add(ReportDocument.Paragraph(ReportDocument.label("patient.referenceDate",language,secondary)+": "+L10n.calendarDate(reference,language)+
+            (secondary?.let{" / "+L10n.calendarDate(reference,it)}?:"")))
+        if(birthDate!=null) {
+            val age=com.rehab2.patient.PatientDates.age(birthDate,reference)
+            fun value(code:String)=age?.let{L10n.quantity("patient.years",it.toLong(),code)}?:L10n.text("ui.unknown",code)
+            rows.add(ReportDocument.Paragraph(ReportDocument.label("patient.ageAtReference",language,secondary)+": "+value(language)+(secondary?.let{" / "+value(it)}?:"")))
+        }
         sessions.forEach{s->val value=s.value;rows.add(ReportDocument.Paragraph(date(value.getLong("start")),13f,true));rows.add(ReportDocument.Paragraph(t("duration")+": "+if(!value.has("actualMs")||value.isNull("actualMs"))t("unconfirmed") else amount(value.getLong("actualMs")/1000,"s")))
             val state=value.optString("state");rows.add(ReportDocument.Paragraph(t("status")+": "+t(if(state=="complete")"complete" else "active")))
             if(includeNotes&&value.optString("notes").isNotBlank()){rows.add(ReportDocument.Paragraph(ReportDocument.label("ui.original",language,secondary),11f,true));rows.add(ReportDocument.Paragraph(value.getString("notes")))}

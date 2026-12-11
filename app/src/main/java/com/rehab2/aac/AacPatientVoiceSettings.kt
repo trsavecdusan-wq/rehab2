@@ -7,6 +7,13 @@ import com.rehab2.patient.PatientSpeechGrammar
 object AacPatientVoiceSettings {
     @Volatile private var app: Context? = null
     fun bind(context: Context) { app = context.applicationContext }
+    fun usesCalculatedAge(item:AacItem)=item.id=="my_age" && item.meaningId=="patient.my_age" && !item.userEdited && !item.locked && !item.translationManualOverride
+    /** Resolve at selection time, without rewriting icons or cached audio at midnight. */
+    fun calculatedSpeech(item:AacItem,language:String):String? {
+        if(!usesCalculatedAge(item))return null
+        val context=app?:return null
+        return PatientProfileSettings.load(context).speechForItem("my_age",language)
+    }
     fun stamp(context: Context): String = runCatching {
         val id = AacPatientImages.store(context).currentPatientId()
         val file = java.io.File(context.noBackupFilesDir, "aac-patients/$id/images.properties")

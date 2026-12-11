@@ -11,8 +11,9 @@ public final class ProfileSpeechLanguageTest {
         PatientProfileSettings before=new PatientProfileSettings("ČŠŽ","Ґґ","FEMALE","42","11. 12. 1990","Ljubljana","Slovenija","sl","Опікун","Терапевт","Оригінал: {value}.");
         PatientProfileSettings after=new PatientProfileSettings("Novo","Ім’я","MALE","43","12. 12. 1990","Kyiv","Ukrajina","uk","Опікун","Терапевт","Оригінал: {value}.");
         check(before.speechForItem("my_name","uk").equals("Мене звати ČŠŽ Ґґ."),"UK phrase or original name");
-        check(before.speechForItem("my_age","sl").equals("Stara sem 42 let."),"Female grammar");
-        check(after.speechForItem("my_age","sl").equals("Star sem 43 let."),"Male grammar");
+        check(before.speechForItem("my_age","sl","2026-12-11").equals("Moja starost: 36 let."),"Age did not use birth date at reference");
+        check(after.speechForItem("my_age","sl","2026-12-11").equals("Moja starost: 35 let."),"Age before birthday");
+        check(before.getAge().equals("42")&&after.getAge().equals("43"),"Legacy original changed");
         check(after.speechForItem("my_birth_date","uk").equals("Я народився 12. 12. 1990."),"UK male grammar");
         check(before.speechForItem("about_me","uk").equals("Оригінал: {value}."),"Original not translated/interpolated");
         check(before.speechForItem("my_name","de").isEmpty(),"Unsupported language not silently SL");

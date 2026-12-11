@@ -6130,5 +6130,19 @@
   "content.keyword.defaults": "вода|чай|кава|туалет|болить|додому",
   "screen.settings.keywordOriginals": "Початкові ключові слова ({language}): {words}",
   "ui.chooseDate": "Виберіть дату",
-  "ui.clearDate": "ОЧИСТИТИ ДАТУ"
+  "ui.clearDate": "ОЧИСТИТИ ДАТУ",
+  "language.integerPluralRule": "oneFewMany",
+  "patient.ageCalculated": "Вік (обчислено) ?",
+  "patient.ageHelp": "Вік обчислюється за датою народження у повних роках станом на сьогодні. Для народжених 29 лютого в невисокосному році вік збільшується 1 березня. Якщо дата відсутня, недійсна або в майбутньому, вік невідомий. Вік не можна змінювати вручну; виправте дату народження. Обчислення не змінює даних і не надсилає електронних листів.",
+  "patient.invalidBirthDate": "Виберіть дійсну дату народження, яка не є майбутньою.",
+  "patient.years.one": "{value} рік",
+  "patient.years.two": "{value} роки",
+  "patient.years.few": "{value} роки",
+  "patient.years.many": "{value} років",
+  "patient.years.other": "{value} років",
+  "content.profile.calculatedAge.FEMALE": "Мій вік: {value}.",
+  "content.profile.calculatedAge.MALE": "Мій вік: {value}.",
+  "patient.referenceDate": "Розрахункова дата",
+  "patient.ageAtReference": "Вік на розрахункову дату",
+  "patient.includeAge": "Додати обчислений вік на кінець періоду (без дати народження)"
 }

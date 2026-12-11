@@ -6,6 +6,9 @@ def localization_ui(active):
  assert 'localizationTest=PASS:' in probe,probe
  for language in ['sl','uk','bilingual']:
   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-settings-{language}.pdf',str(out/f'fg-settings-{language}.pdf'))
+ for language in ['sl','uk']:
+  for name in ['age','no-age']:
+   adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-patient-{name}-{language}.pdf',str(out/f'fg-patient-{name}-{language}.pdf'))
  checks.append('Installed catalog: encrypted atomic settings/audit, idempotency, rollback, profile isolation, cross-language CSV, SL/UK/bilingual A4 PDF, original Unicode notes; synthetic inspector UID only')
  restart();t=save('fg-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -107,9 +110,12 @@ def localization_ui(active):
   pin('0416');hub=save('fg-main-flag-hub-'+language)
   assert node(hub,pack['android.layout_activity_settings_txtsettingstitle_text']) is not None
   tap(hub,'com.rehab2:id/btnSettingsHubPatient')
+  age=node(seek('com.rehab2:id/editPatientAge'),'com.rehab2:id/editPatientAge')
+  assert age.get('focusable')=='false','Computed age is still editable'
   tap(seek('com.rehab2:id/editPatientBirthDate'),'com.rehab2:id/editPatientBirthDate')
   calendar=save('fg-birth-calendar-'+language)
-  assert node(calendar,pack['ui.chooseDate']) is not None and node(calendar,pack['ui.clearDate']) is not None
+  assert node(calendar,pack['ui.chooseDate']) is not None and node(calendar,pack['ui.clearDate']) is not None, 'Localized calendar did not open; inspect logcat for crash'
+  assert shell('pidof '+pkg).strip()==pid_before,'Opening calendar crashed/restarted the app'
   tap(calendar,'android:id/button2')
   shell('input keyevent KEYCODE_BACK')
   shell('input keyevent KEYCODE_BACK')
