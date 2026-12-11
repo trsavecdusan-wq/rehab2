@@ -130,3 +130,7 @@ Osebna predstavitev uporablja centralne SL/UK stavčne predloge in izbrani slovn
 AI-prepis uporablja centralni seznam jezikov z izbranim jezikom na prvem mestu. Navodilo za osnutke ne predpostavlja imena Lana ali ženskega spola; ohrani izrecni slovnični spol iz izvirnika, sicer zahteva nevtralno obliko. Noben prepis ni prepisan s prevodom. **VERIFIED**: 168 backend testov s simuliranimi ponudniki, brez plačljivih API in brez uvedbe produkcije. To ne potrjuje dejanske kakovosti prepoznave/AI.
 
 **VERIFIED**: celoten F/G emulator `48724357305` na `9e479dab` uspe. Novi tovarniški katalog (`5b3e6202`, emulator `48725847699`) še teče; profilna dopolnitev še ni bila vključena v ta APK. Fizične naprave ostajajo nespremenjene na 882.
+
+## Rezervni katalog glavnega zaslona
+
+70 rezervnih definicij bere isti manifest in centralne besedilne ključe kot redni katalog. Vsi obstoječi slovenski napisi/stavki/vprašanja in dodatni angleški prevodi so ohranjeni; manjkajoči ukrajinski so dopolnjeni. Strukturni regresijski posnetek preveri ID-je, poti, pozicije in obnašanje vseh 70 definicij, ne le števila. 4959 ključev, 29 testov slovarja ter kompilaciji Kotlin in Java uspejo. Novi dejanski test APK še ni izveden. Tovarniški katalog je medtem prestal emulator `48725847699` (`5b3e6202`).

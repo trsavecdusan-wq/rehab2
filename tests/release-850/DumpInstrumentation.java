@@ -478,6 +478,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(!((String)invoke(invitation,"create",issued,"de")).contains("?"),"Unsupported invitation language advertised");
         testLocalizedEditor(loader,l10n);
         testProfileSpeechLanguages(loader);
+        testMainFallbackLanguages(loader);
         testZipMessages(loader,l10n);
         testOrientationLanguages(loader,l10n);
         testPackDiagnosticRendering(loader,l10n);
@@ -642,6 +643,28 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testMainFallbackLanguages(final ClassLoader loader)throws Exception {
+        final Throwable[] problem=new Throwable[1];
+        runOnMainSync(new Runnable(){public void run(){try {
+            Object activity=loader.loadClass("com.rehab2.MainActivity").getDeclaredConstructor().newInstance();
+            java.lang.reflect.Method method=activity.getClass().getDeclaredMethod("buildMainAacItems");method.setAccessible(true);
+            java.util.List<?> items=(java.util.List<?>)method.invoke(activity);
+            Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
+            Object resolver=loader.loadClass("com.rehab2.aac.AacLocalizedTextResolver").getField("INSTANCE").get(null);
+            boolean stop=false;
+            for(Object item:items) {
+                String id=(String)invoke(item,"getId");
+                for(Object language:(java.util.List<?>)invoke(l10n,"supported")) {
+                    check(!((String)invoke(resolver,"resolveLabel",item,language)).trim().isEmpty(),"Fallback label missing: "+id);
+                    check(!((String)invoke(resolver,"resolveSpeakText",item,language)).trim().isEmpty(),"Fallback speech missing: "+id);
+                }
+                if(id.equals("stop")){stop=true;check(invoke(resolver,"resolveLabel",item,"uk").equals("ЗУПИНИ"),"Fallback stop not Ukrainian");}
+                if(id.equals("people"))check(((java.util.Map<?,?>)invoke(item,"getQuestionByLanguage")).get("uk").equals("Про кого ти хочеш говорити?"),"Fallback people question not localized");
+            }
+            check(stop,"Fallback-only stop icon removed");
+        }catch(Throwable failure){problem[0]=failure;}}});
+        if(problem[0]!=null)throw new Exception("Main fallback language test",problem[0]);
     }
     private void testProfileSpeechLanguages(ClassLoader loader)throws Exception {
         Class<?> profileType=loader.loadClass("com.rehab2.aac.PatientProfileSettings");

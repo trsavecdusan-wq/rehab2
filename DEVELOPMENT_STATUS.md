@@ -2,6 +2,8 @@
 
 ## Aktivni paket F + G – EXTRA HIGH
 
+- **VERIFIED lokalno / IN_PROGRESS – rezervni katalog**: 4959 ključev SL/UK; vseh 70 rezervnih ikon glavnega zaslona uporablja skupni slovar. Slovenska besedila, ID-ji, povezave in položaji so nespremenjeni; dopolnjeni manjkajoči ukrajinski napisi/stavki/vprašanja. 29 testov slovarja, Kotlin in Java kompilacija uspejo; instrumentacija novega rezervnega kataloga še čaka. Tovarniški katalog iz `5b3e6202` je prestal emulator `48725847699`.
+
 - **VERIFIED – celoten emulator F/G**: `9e479dab` / `48724357305` uspešen. Vključuje vodena SL/UK vprašanja, osebna/tovarniška imena avtomata, prejšnje sklope, nadgradnjo in nastavitve. Ne potrjuje novih sprememb tovarniškega kataloga in profila, katerih izvedba sledi.
 - **VERIFIED lokalno / IN_PROGRESS – osebni stavki in AI jeziki**: 4791 ključev SL/UK. Shranitev profila posodobi le generirane/še prazne predstavitvene stavke v vseh podprtih jezikih. Ročno urejeni prevodi, dodatni jeziki, osebni izvirniki, slike in posnetki ostanejo. 17 JVM preverjanj izvirnikov, slovničnega spola, varnega posodabljanja in ponovne shranitve; 28 testov slovarja, Kotlin/Java kompilacija. 168 backend testov uspe: jeziki prepisovanja berejo skupni manifest, izvirnikov ne prevajajo; AI navodilo ne predpostavlja več imena Lana ali ženskega spola. Ponudniki simulirani, backend ni uveden. Nova instrumentacija profila še čaka.
 

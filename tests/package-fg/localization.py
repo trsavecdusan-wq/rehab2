@@ -11,6 +11,19 @@ def load(name):
             result[k]=v
         return result
     return json.loads((ASSETS/name).read_text(encoding='utf-8'),object_pairs_hook=unique)
+def kotlin_arguments(value):
+    parts=[];start=0;depth=0;quoted=False;escape=False
+    for i,c in enumerate(value):
+        if quoted:
+            if escape:escape=False
+            elif c=='\\':escape=True
+            elif c=='"':quoted=False
+        elif c=='"':quoted=True
+        elif c in '([{':depth+=1
+        elif c in ')]}':depth-=1
+        elif c==',' and depth==0:parts.append(value[start:i].strip());start=i+1
+    parts.append(value[start:].strip());return parts
+
 class LocalizationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -215,23 +228,11 @@ class LocalizationTest(unittest.TestCase):
         import hashlib
         baseline=json.loads((ROOT/'tests/package-fg/starter-baseline.json').read_text(encoding='utf-8'))
         source=(ROOT/'app/src/main/java/com/rehab2/aac/AacStarterContentV1.kt').read_text(encoding='utf-8')
-        def arguments(value):
-            parts=[];start=0;depth=0;quoted=False;escape=False
-            for i,c in enumerate(value):
-                if quoted:
-                    if escape:escape=False
-                    elif c=='\\':escape=True
-                    elif c=='"':quoted=False
-                elif c=='"':quoted=True
-                elif c in '([{':depth+=1
-                elif c in ')]}':depth-=1
-                elif c==',' and depth==0:parts.append(value[start:i].strip());start=i+1
-            parts.append(value[start:].strip());return parts
         structure={}
         for line in source.splitlines():
             m=re.fullmatch(r'\s*starter\((.*)\),?',line)
             if not m:continue
-            args=arguments(m[1]);id=json.loads(args[0])
+            args=kotlin_arguments(m[1]);id=json.loads(args[0])
             args=[a for a in args if not re.match(r'(hasQuestion|questionByLanguage|labelByLanguage|speechTextByLanguage)\s*=',a)]
             structure[id]=hashlib.sha256(', '.join(args).encode()).hexdigest()
         self.assertEqual(structure,baseline['structural'],'Factory IDs, children, positions, paths or non-text behavior changed')
@@ -251,4 +252,18 @@ class LocalizationTest(unittest.TestCase):
             source=(ROOT/'app/src/main/java/com/rehab2'/path).read_text(encoding='utf-8')
             self.assertIn('AacEditorStorage.syncProfileSpeech(this, previous, profile)',source)
             self.assertNotIn('profile.speechByItemId().map',source)
+    def test_fallback_graph_unchanged_and_fully_localized(self):
+        import hashlib
+        source=(ROOT/'app/src/main/java/com/rehab2/MainActivity.kt').read_text(encoding='utf-8')
+        baseline=json.loads((ROOT/'tests/package-fg/fallback-baseline.json').read_text(encoding='utf-8'))
+        structure={}
+        for line in source.splitlines():
+            m=re.fullmatch(r'\s*mainAacItem\((.*)\),?',line)
+            if not m:continue
+            args=kotlin_arguments(m[1]);id=json.loads(args[0]);has_question=any(a=='hasQuestion = true' for a in args)
+            args=[a for a in args if not re.match(r'(hasQuestion|questionByLanguage)\s*=',a)]
+            structure[id]=hashlib.sha256(', '.join(args).encode()).hexdigest()
+            for field in ['label','speech']+(['question'] if has_question else []):
+                for pack in self.packs.values():self.assertIn(f'content.fallback.{id}.{field}',pack)
+        self.assertEqual(structure,baseline,'Fallback navigation or behavior changed during localization')
 if __name__=='__main__':unittest.main()
