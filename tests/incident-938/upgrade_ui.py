@@ -30,6 +30,11 @@ def incident938_upgrade(active,owner,pref,marker):
  before_contacts=raw_contacts()
  before_marker=shell('cat '+marker)
  adb('install','-r','build/ui850/candidate/rehab-release.apk')
+ adb('install','-r','build/incident-938-probe/probe.apk')
+ probe=adb('shell','am','instrument','-w','com.rehab2.incidentprobe/com.rehab2.incidentprobe.IncidentInstrumentation')
+ (out/'isolated-startup-contact-probe.txt').write_text(probe)
+ assert 'result=PASS ' in probe,probe
+ checks.append(probe.strip())
  for attempt in range(5):
   restart();assert node(save('repaired-start-'+str(attempt)),'com.rehab2:id/txtStatusSpeed') is not None
   assert raw_contacts()==before_contacts

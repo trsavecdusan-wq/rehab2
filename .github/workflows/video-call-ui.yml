@@ -34,6 +34,9 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: bash tests/release-850/build-inspector.sh
+      - name: Build isolated startup and contact regression probe
+        if: inputs.scenario == 'incident938'
+        run: bash tests/incident-938/build-probe.sh
       - name: Download baseline and exact signed candidate
         env:
           GH_TOKEN: ${{ github.token }}
