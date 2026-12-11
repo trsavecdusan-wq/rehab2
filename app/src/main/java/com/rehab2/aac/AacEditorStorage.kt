@@ -17,7 +17,8 @@ object AacEditorStorage {
         val labelSl: String,
         val speechTextSl: String,
         val iconSource: IconSource,
-        val imagePath: String
+        val imagePath: String,
+        val language: String = "sl"
     )
 
     data class CopyIcon(
@@ -26,7 +27,8 @@ object AacEditorStorage {
         val labelSl: String,
         val speechTextSl: String,
         val iconSource: IconSource,
-        val imagePath: String
+        val imagePath: String,
+        val language: String = "sl"
     )
 
     data class CoreRepairItem(
@@ -47,7 +49,7 @@ object AacEditorStorage {
         return pages.map { pageId ->
             EditorPage(
                 pageId = pageId,
-                title = pageTitle(pageId),
+                title = pageTitle(context, pageId),
                 items = items
                     .filter { item -> item.placements.any { it.pageId == pageId } }
                     .sortedBy { item -> item.placements.firstOrNull { it.pageId == pageId }?.position5x5 ?: Int.MAX_VALUE }
@@ -72,22 +74,56 @@ object AacEditorStorage {
     }
 
     fun updateLabelSl(context: Context, itemId: String, labelSl: String): Boolean {
-        if (labelSl.isBlank()) return false
-        return updateItem(context, itemId) { item ->
-            item.put("labelSl", labelSl.trim())
-        }
+        return updateLabel(context, itemId, "sl", labelSl)
     }
 
     fun updateSpeechTextSl(context: Context, itemId: String, speechTextSl: String): Boolean {
-        if (speechTextSl.isBlank()) return false
-        return updateItem(context, itemId) { item ->
-            val normalized = speechTextSl.trim()
-            item.put("speakTextSl", normalized)
-            item.put("speechText", normalized)
-            val speechTextByLanguage = JSONObject(item.optJSONObject("speechTextByLanguage")?.toString() ?: "{}")
-            speechTextByLanguage.put("sl", normalized)
-            item.put("speechTextByLanguage", speechTextByLanguage)
+        return updateSpeechText(context, itemId, "sl", speechTextSl)
+    }
+
+    /** Edits only the requested language; IDs, media, other translations and recordings survive. */
+    fun updateLabel(context: Context, itemId: String, language: String, value: String): Boolean {
+        com.rehab2.settings.L10n.init(context)
+        if (value.isBlank() || language !in com.rehab2.settings.L10n.supported()) return false
+        return updateItem(context, itemId) { setLanguageText(it, language, value.trim(), null) }
+    }
+
+    fun updateSpeechText(context: Context, itemId: String, language: String, value: String): Boolean {
+        com.rehab2.settings.L10n.init(context)
+        if (value.isBlank() || language !in com.rehab2.settings.L10n.supported()) return false
+        return updateItem(context, itemId) { setLanguageText(it, language, null, value.trim()) }
+    }
+
+    fun storedLabel(item: AacItem, language: String): String = item.labelByLanguage[language]
+        ?: when (language) { "sl" -> item.labelSl; "uk" -> item.labelUk.orEmpty(); "en" -> item.labelEn.orEmpty(); else -> "" }
+
+    fun storedSpeech(item: AacItem, language: String): String = item.speechTextByLanguage[language]
+        ?: when (language) { "sl" -> item.speakTextSl.orEmpty().ifBlank { item.speechText.orEmpty() }; "uk" -> item.speakTextUk.orEmpty(); "en" -> item.speechTextEn.orEmpty(); else -> "" }
+
+    internal fun setLanguageText(item: JSONObject, language: String, label: String?, speech: String?) {
+        if (label != null) {
+            val map = JSONObject(item.optJSONObject("labelByLanguage")?.toString() ?: "{}")
+            item.put("labelByLanguage", map.put(language, label))
+            when (language) { "sl" -> item.put("labelSl", label); "uk" -> item.put("labelUk", label); "en" -> item.put("labelEn", label) }
         }
+        if (speech != null) {
+            val map = JSONObject(item.optJSONObject("speechTextByLanguage")?.toString() ?: "{}")
+            item.put("speechTextByLanguage", map.put(language, speech))
+            when (language) {
+                "sl" -> { item.put("speakTextSl", speech); item.put("speechText", speech) }
+                "uk" -> item.put("speakTextUk", speech)
+                "en" -> item.put("speechTextEn", speech)
+            }
+        }
+        val languages = stringList(item.optJSONArray("activeLanguages"))
+        item.put("activeLanguages", jsonArrayOf((languages + language).distinct()))
+    }
+
+    /** Stable workflow values, with read-only compatibility for earlier Slovenian preferences. */
+    fun workflowStatusCode(value: String?): String = when (value) {
+        "PASS", "DELA" -> "PASS"
+        "FAIL", "NE DELA" -> "FAIL"
+        else -> "NOT_TESTED"
     }
 
     fun updateImage(context: Context, itemId: String, iconSource: IconSource, imagePath: String): Boolean {
@@ -112,11 +148,12 @@ object AacEditorStorage {
     }
 
     fun addNewChildIcon(context: Context, newIcon: NewIcon): Boolean {
+        com.rehab2.settings.L10n.init(context)
         val itemId = newIcon.id.trim()
         val parentId = newIcon.parentId.trim()
         val labelSl = newIcon.labelSl.trim()
         val speechTextSl = newIcon.speechTextSl.trim()
-        if (itemId.isBlank() || parentId.isBlank() || labelSl.isBlank() || speechTextSl.isBlank()) return false
+        if (itemId.isBlank() || parentId.isBlank() || labelSl.isBlank() || speechTextSl.isBlank() || newIcon.language !in com.rehab2.settings.L10n.supported()) return false
 
         val itemsFile = AacStoragePaths.getAacItemsFile(context) ?: return false
         return try {
@@ -130,10 +167,7 @@ object AacEditorStorage {
 
             val newItem = JSONObject()
                 .put("id", itemId)
-                .put("labelSl", labelSl)
-                .put("speakTextSl", speechTextSl)
-                .put("speechText", speechTextSl)
-                .put("speechTextByLanguage", JSONObject().put("sl", speechTextSl))
+                .put("baseLanguage", newIcon.language)
                 .put("actionType", "speak")
                 .put("iconSource", newIcon.iconSource.name)
                 .put("imagePath", newIcon.imagePath.trim())
@@ -149,8 +183,9 @@ object AacEditorStorage {
                 .put("meaningType", "CUSTOM")
                 .put("meaningGroup", "custom")
                 .put("semanticTags", jsonArrayOf(listOf(labelSl.lowercase(), itemId)))
-                .put("searchKeywordsByLanguage", JSONObject().put("sl", jsonArrayOf(listOf(labelSl.lowercase(), itemId))))
+                .put("searchKeywordsByLanguage", JSONObject().put(newIcon.language, jsonArrayOf(listOf(labelSl.lowercase(java.util.Locale.ROOT), itemId))))
                 .put("userEdited", true)
+            setLanguageText(newItem, newIcon.language, labelSl, speechTextSl)
 
             parent.put("children", jsonArrayOf(parentChildren + itemId))
             parent.put("userEdited", true)
@@ -165,11 +200,12 @@ object AacEditorStorage {
     }
 
     fun copyIconAsSibling(context: Context, copyIcon: CopyIcon): Boolean {
+        com.rehab2.settings.L10n.init(context)
         val sourceId = copyIcon.sourceId.trim()
         val itemId = copyIcon.newId.trim()
         val labelSl = copyIcon.labelSl.trim()
         val speechTextSl = copyIcon.speechTextSl.trim()
-        if (sourceId.isBlank() || itemId.isBlank() || labelSl.isBlank() || speechTextSl.isBlank()) return false
+        if (sourceId.isBlank() || itemId.isBlank() || labelSl.isBlank() || speechTextSl.isBlank() || copyIcon.language !in com.rehab2.settings.L10n.supported()) return false
 
         val itemsFile = AacStoragePaths.getAacItemsFile(context) ?: return false
         return try {
@@ -184,10 +220,13 @@ object AacEditorStorage {
 
             val newItem = JSONObject(source.toString())
             newItem.put("id", itemId)
-            newItem.put("labelSl", labelSl)
-            newItem.put("speakTextSl", speechTextSl)
-            newItem.put("speechText", speechTextSl)
-            newItem.put("speechTextByLanguage", JSONObject().put("sl", speechTextSl))
+            // This is a new utterance, not a translation of the source. Never inherit stale translations.
+            listOf("labelSl", "labelUk", "labelEn", "labelByLanguage", "speakTextSl", "speakTextUk",
+                "speechText", "speechTextEn", "speechTextByLanguage", "activeLanguages",
+                "speechTextSl", "speakTextEn", "audioSl", "text", "label", "questionSl", "questionUk",
+                "questionByLanguage", "translationCacheMeta", "speechCacheByLanguage", "speechFilesByLanguage").forEach(newItem::remove)
+            newItem.put("baseLanguage", copyIcon.language)
+            setLanguageText(newItem, copyIcon.language, labelSl, speechTextSl)
             newItem.put("iconSource", copyIcon.iconSource.name)
             newItem.put("imagePath", copyIcon.imagePath.trim())
             newItem.put("children", JSONArray())
@@ -509,9 +548,9 @@ object AacEditorStorage {
         }
     }
 
-    private fun pageTitle(pageId: String): String {
+    private fun pageTitle(context: Context, pageId: String): String {
         val number = pageId.removePrefix("page_").toIntOrNull()
-        return if (number != null) "STRAN $number" else pageId.uppercase()
+        return if (number != null) com.rehab2.settings.L10n.message("editor.page", "number" to number).render(context) else pageId
     }
 
     private fun pageSortKey(pageId: String): Int {

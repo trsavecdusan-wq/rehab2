@@ -23,7 +23,7 @@ object AacImageGallery {
     fun sources(context: Context): List<Source> {
         return listOf(
             Source(
-                title = "SYSTEM",
+                title = com.rehab2.settings.L10n.uiText(context, "editor.source.SYSTEM"),
                 iconSource = IconSource.SYSTEM,
                 roots = listOfNotNull(AacStoragePaths.getIconsSystemDir(context)),
                 pathPrefix = "system"
@@ -41,13 +41,13 @@ object AacImageGallery {
                 pathPrefix = "arasaac"
             ),
             Source(
-                title = "PACIENT",
+                title = com.rehab2.settings.L10n.uiText(context, "editor.source.PATIENT"),
                 iconSource = IconSource.PATIENT,
                 roots = listOfNotNull(AacStoragePaths.getIconsPatientDir(context)),
                 pathPrefix = ""
             ),
             Source(
-                title = "CUSTOM",
+                title = com.rehab2.settings.L10n.uiText(context, "editor.source.CUSTOM"),
                 iconSource = IconSource.CUSTOM,
                 roots = listOfNotNull(AacStoragePaths.getIconsCustomDir(context)),
                 pathPrefix = "custom"

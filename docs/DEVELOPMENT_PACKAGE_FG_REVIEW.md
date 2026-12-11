@@ -33,6 +33,12 @@ Naslednji sklop vsebuje 1387 ključev SL in UK. Iz istega vira so deterministič
 
 ## Odprti obseg
 
+Dopolnitev urejevalnika: centralni SL/UK dialogi, napake, pregled povezav/slik in pomoč. Ločen izbor jezika vsebine ne spremeni jezika uporabniškega vmesnika ali pacientovega profila. Napis/govor se shranita v obstoječa jezikovna zemljevida in združljiva stara polja samo za izbrani jezik. Slovenski stari API posodobi tudi slovenski zemljevid, da ne ostane zastarel prevod. Pri novi kopiji so odstranjeni podedovani prevodi in povezava do posnetka, ker pripadajo drugi izjavi; izvirna ikona in njene datoteke ostanejo nedotaknjene. Rezultati ročnega preverjanja uporabljajo NOT_TESTED/PASS/FAIL, s podprtim branjem starih slovenskih vrednosti.
+
+**VERIFIED lokalno**: 18 testov slovarja, Kotlin kompilacija, UTF-8 prevod instrumentacije. Nova instrumentacija še čaka podpisani APK: sintetični katalog z dvema obstoječima jezikoma in tretjim ohranjenim prevodom, UK urejanje brez spremembe SL, zavrnitev neznanega jezika/praznega govora brez pisanja, novi UK podikona/kopija, ohranitev datotek/razporeda in starih statusov. Test uporablja samo UID preizkusnega orodja; ni potrditev fizične nadgradnje.
+
+Podpisana gradnja `48705425766` za `fddb51e0` uspe; emulator `48705763250` še teče. Fizični napravi nista nadgrajeni na F/G.
+
 Dopolnitev 2619 ključev: živi preizkus, dovoljenja spremljanja, zasebni izseki, lokalna poročila in asinhrona stanja uporabljajo centralni slovar. Sporočilo hrani ključ, nespremenljive vrednosti in neodvisno stanje napake; prikaz ob menjavi jezika znova prevede tudi notranje vrednosti. Kode HTTP ostanejo točne, poljubna besedila izjem pa niso prikazana. Poročila seje privzeto uporabljajo jezik strokovnega uporabnika; izvirni zapisi ostanejo posebej označeni. Omejitev dolžine samodejne pošte je prevedena za vsakega prejemnika.
 
 Pregled je odkril dve odvisnosti logike od slovenskega besedila: stanje zajema se je preverjalo z začetkom »Napaka«, nepotrjeno opažanje pa z začetkom »OPAŽANJE«. Prvo zdaj uporablja tipizirano stanje, drugo stabilno kodo vira s podprtim branjem starih oznak. Potrditev dogodka ima številčno referenco, zato ni odvisna od prevoda »ms«. Neznan vir ni samodejno potrjen. Stari zapisi, izvirni prepisi in fotografije niso prepisani.

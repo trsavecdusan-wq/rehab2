@@ -43,12 +43,17 @@ import java.text.Normalizer
 import java.util.Locale
 
 class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(this)
     private lateinit var pageButtons: LinearLayout
     private lateinit var pageTitle: TextView
     private lateinit var recycler: RecyclerView
     private var pages: List<AacEditorStorage.EditorPage> = emptyList()
     private var selectedPageIndex = 0
-    private val adapter = AacEditorAdapter(::showEditIconDialog)
+    private var editLanguage = "sl"
+    private val adapter = AacEditorAdapter({ editLanguage }, ::showEditIconDialog)
+    private fun iconLabel(item: AacItem) = AacLocalizedTextResolver.resolveLabel(item, editLanguage)
+    private fun storedLabel(item: AacItem) = AacEditorStorage.storedLabel(item, editLanguage)
+    private fun storedSpeech(item: AacItem) = AacEditorStorage.storedSpeech(item, editLanguage)
     private lateinit var galleryImagePicker: ActivityResultLauncher<Intent>
     private lateinit var personalImagePicker: ActivityResultLauncher<Intent>
     private var pendingPersonalItemId: String? = null
@@ -60,19 +65,23 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private var pendingCameraItemId: String? = null
     private var pendingCameraFile: File? = null
     private var pendingCameraRefresh: (() -> Unit)? = null
-    private val imageWorkflowTestItems = listOf(
-        "gallery" to "Galerija",
-        "camera" to "Kamera",
-        "custom" to "Moje slike",
-        "patient" to "Osebe/Pacient",
-        "rename" to "Preimenovanje",
-        "used_by" to "Kje se uporablja",
-        "remove" to "Odstrani sliko",
-        "communicator_visible" to "Slika vidna v komunikatorju"
+    private val imageWorkflowTestItems get() = listOf(
+        "gallery" to t("screen.editor.6e320ec0db4e"),
+        "camera" to t("screen.editor.32edeecd77ac"),
+        "custom" to t("screen.editor.19843fb8e744"),
+        "patient" to t("screen.editor.42473d90eeff"),
+        "rename" to t("screen.editor.ec8d47067eaa"),
+        "used_by" to t("screen.editor.cd7510923c61"),
+        "remove" to t("screen.editor.82ff33e718d9"),
+        "communicator_visible" to t("screen.editor.9d5ef83ff989")
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        editLanguage = savedInstanceState?.getString("editorLanguage")
+            ?.takeIf { it in com.rehab2.settings.L10n.supported() }
+            ?: com.rehab2.aac.AacLanguageResolver.displayLanguage(this).takeIf { it in com.rehab2.settings.L10n.supported() }
+            ?: com.rehab2.settings.L10n.ui(this)
         personalImagePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val itemId = pendingPersonalItemId
             val patientId = pendingPersonalPatientId
@@ -83,7 +92,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             val uri = result.data?.data
             if (result.resultCode == Activity.RESULT_OK && itemId != null && patientId != null && uri != null) {
                 val saved = com.rehab2.aac.AacPatientImages.importPhoto(this, patientId, itemId, uri)
-                Toast.makeText(this, if (saved) "Osebna slika je shranjena." else "Osebne slike ni bilo mogoče shraniti.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, if (saved) t("screen.editor.b3cad8ac54b5") else t("screen.editor.f46c2d87dcd6"), Toast.LENGTH_LONG).show()
                 if (saved) { refresh?.invoke(); loadEditorPages() }
             }
         }
@@ -108,11 +117,16 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         loadEditorPages()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("editorLanguage", editLanguage)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun loadEditorPages() {
         AacContentBootstrap.ensurePatientStartupContent(this, AacStarterContentV1.items())
         pages = AacEditorStorage.loadPages(this)
         if (pages.isEmpty()) {
-            pageTitle.text = "NI AAC STRANI"
+            pageTitle.text = t("screen.editor.56b59d076c30")
             adapter.submitItems(emptyList())
             return
         }
@@ -123,6 +137,17 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun renderPageButtons() {
         pageButtons.removeAllViews()
+        pageButtons.addView(Button(this).apply {
+            text = t("editor.contentLanguage", "language" to com.rehab2.settings.L10n.languageName(editLanguage, com.rehab2.settings.L10n.ui(this@AacEditorActivity)))
+            setOnClickListener {
+                val languages = com.rehab2.settings.L10n.supported()
+                AlertDialog.Builder(this@AacEditorActivity)
+                    .setTitle(t("editor.selectLanguage"))
+                    .setSingleChoiceItems(languages.map { com.rehab2.settings.L10n.languageName(it, com.rehab2.settings.L10n.ui(this@AacEditorActivity)) }.toTypedArray(), languages.indexOf(editLanguage)) { dialog, index ->
+                        editLanguage = languages[index]; dialog.dismiss(); renderPageButtons(); showPage(selectedPageIndex)
+                    }.setNegativeButton(t("editor.cancel"), null).show()
+            }
+        })
         pages.forEachIndexed { index, page ->
             val button = Button(this).apply {
                 text = page.title
@@ -156,9 +181,9 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showCommunicatorAuditDialog() {
-        val problems = AacEditorAudit.run(this)
+        val problems = AacEditorAudit.run(this, editLanguage)
         val message = buildString {
-            append(AacEditorAudit.format(problems))
+            append(AacEditorAudit.format(this@AacEditorActivity, problems))
             appendLine()
             appendLine()
             append(buildImageCleanupAuditText())
@@ -167,15 +192,15 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             append(buildImageWorkflowTestText())
         }
         AlertDialog.Builder(this)
-            .setTitle("PREVERI KOMUNIKATOR (${problems.size})")
+            .setTitle(t("screen.editor.a804a17cf796", "p0" to (problems.size)))
             .setMessage(message.take(12000))
-            .setNeutralButton("PONASTAVI TEST") { _, _ ->
+            .setNeutralButton(t("screen.editor.04ff836faae2")) { _, _ ->
                 resetImageWorkflowTestResults()
-                Toast.makeText(this, "Test je ponastavljen.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.editor.37fb1991edd6"), Toast.LENGTH_SHORT).show()
                 showCommunicatorAuditDialog()
             }
-            .setNegativeButton("OZNAČI TEST") { _, _ -> showImageWorkflowTestPicker() }
-            .setPositiveButton("ZAPRI", null)
+            .setNegativeButton(t("screen.editor.10a7436c2ce3")) { _, _ -> showImageWorkflowTestPicker() }
+            .setPositiveButton(t("screen.editor.e9f0f9850b98"), null)
             .show()
     }
 
@@ -209,49 +234,27 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         return buildString {
-            appendLine("PREGLED SLIK")
-            appendLine("Neuporabljene slike niso izbrisane. To je samo pregled.")
+            appendLine(t("screen.editor.394d99713a77"))
+            appendLine(t("screen.editor.97ef4fa8cfef"))
             appendLine()
             rows.forEach { row ->
                 appendLine(row.title)
-                appendLine("Skupaj: ${row.total}")
-                appendLine("Uporabljene: ${row.used}")
-                appendLine("Neuporabljene: ${row.unused}")
+                appendLine(t("screen.editor.8b61b4435a7f", "p0" to (row.total)))
+                appendLine(t("screen.editor.48309e53fa19", "p0" to (row.used)))
+                appendLine(t("screen.editor.300f59842a6c", "p0" to (row.unused)))
                 if (row.firstUnused.isNotEmpty()) {
-                    appendLine("Prvih neuporabljenih:")
+                    appendLine(t("screen.editor.e458974a1399"))
                     row.firstUnused.forEach { fileName -> appendLine("- $fileName") }
                 }
                 appendLine()
             }
             if (rows.none { it.unused > 0 }) {
-                append("Ni neuporabljenih slik.")
+                append(t("screen.editor.b6b5a7cadd1a"))
             }
         }.trim()
     }
 
-    private fun buildImageWorkflowTestText(): String {
-        return """
-            TEST SLIK V EDITORJU
-
-            1. Izberi sliko iz galerije.
-            2. Fotografiraj novo sliko.
-            3. Izberi sliko iz MOJE SLIKE.
-            4. Izberi sliko iz OSEBE / PACIENT.
-            5. Preimenuj sliko.
-            6. Preveri “KJE SE UPORABLJA”.
-            7. Odstrani povezavo slike iz ikone.
-            8. Odpri komunikator in preveri, ali se slika vidi.
-
-            Rezultati:
-            ${imageWorkflowTestResultsText()}
-
-            Pričakovane mape:
-            - NovaRehab/icons/custom/
-            - NovaRehab/icons/patient/
-            - NovaRehab/icons/soca/
-            - NovaRehab/icons/arasaac/
-        """.trimIndent()
-    }
+    private fun buildImageWorkflowTestText(): String = t("editor.workflowHelp", "results" to imageWorkflowTestResultsText())
 
     private fun imageWorkflowTestResultsText(): String {
         return imageWorkflowTestItems.mapIndexed { index, item ->
@@ -264,45 +267,43 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             "${item.second}: ${imageWorkflowTestStatus(item.first)}"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("OZNAČI TEST")
+            .setTitle(t("screen.editor.10a7436c2ce3"))
             .setItems(labels) { _, which ->
                 imageWorkflowTestItems.getOrNull(which)?.let { item ->
                     showImageWorkflowStatusPicker(item.first, item.second)
                 }
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private fun showImageWorkflowStatusPicker(itemKey: String, itemLabel: String) {
-        val statuses = arrayOf("NI PREVERJENO", "DELA", "NE DELA")
+        val codes = listOf("NOT_TESTED", "PASS", "FAIL")
+        val statuses = codes.map { t("editor.workflow." + it) }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(itemLabel)
             .setItems(statuses) { _, which ->
-                val selectedStatus = statuses.getOrElse(which) { "NI PREVERJENO" }
+                val selectedStatus = codes.getOrElse(which) { "NOT_TESTED" }
                 imageWorkflowPrefs()
                     .edit()
                     .putString(imageWorkflowTestPreferenceKey(itemKey), selectedStatus)
                     .apply()
-                Toast.makeText(this, "Status je shranjen.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.editor.2ea137f2c007"), Toast.LENGTH_SHORT).show()
                 showCommunicatorAuditDialog()
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private fun imageWorkflowTestStatus(itemKey: String): String {
         val saved = imageWorkflowPrefs().getString(imageWorkflowTestPreferenceKey(itemKey), null)
-        return when (saved) {
-            "DELA", "NE DELA" -> saved
-            else -> "NI PREVERJENO"
-        }
+        return t("editor.workflow." + AacEditorStorage.workflowStatusCode(saved))
     }
 
     private fun resetImageWorkflowTestResults() {
         val editor = imageWorkflowPrefs().edit()
         imageWorkflowTestItems.forEach { item ->
-            editor.putString(imageWorkflowTestPreferenceKey(item.first), "NI PREVERJENO")
+            editor.putString(imageWorkflowTestPreferenceKey(item.first), "NOT_TESTED")
         }
         editor.apply()
     }
@@ -333,12 +334,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun imageCleanupSourceTitle(iconSource: IconSource): String {
         return when (iconSource) {
-            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> "MOJE SLIKE"
-            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> "OSEBE / PACIENT"
-            IconSource.PLACE_PHOTO -> "KRAJI"
+            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> t("screen.editor.53dfea1b4566")
+            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> t("screen.editor.cf14c7353475")
+            IconSource.PLACE_PHOTO -> t("screen.editor.7b3e5296e258")
             IconSource.SOCA -> "SOČA"
             IconSource.ARASAAC -> "ARASAAC"
-            IconSource.SYSTEM -> "SISTEMSKE IKONE"
+            IconSource.SYSTEM -> t("screen.editor.5675a95de706")
         }
     }
 
@@ -384,11 +385,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             val isHidden = currentItem.id in hiddenIds
             bindPreview(preview, currentItem)
             itemId.text = "itemId: ${currentItem.id}"
-            label.text = "labelSl: ${currentItem.labelSl}"
-            speech.text = "speechTextSl: ${currentItem.resolvedSpeechText}"
+            label.text = t("editor.labelValue", "language" to editLanguage, "value" to storedLabel(currentItem))
+            speech.text = t("editor.speechValue", "language" to editLanguage, "value" to storedSpeech(currentItem))
             imagePath.text = imageStatusText(currentItem)
-            hiddenStatus.text = if (isHidden) "SKRITO: editor marker, runtime skrivanje pride kasneje." else ""
-            toggleHidden.text = if (isHidden) "POKA\u017dI IKONO" else "SKRIJ IKONO"
+            hiddenStatus.text = if (isHidden) t("screen.editor.1fb8a89c52ce") else ""
+            toggleHidden.text = if (isHidden) t("screen.editor.4b6f0db4e70e") else t("screen.editor.10e3eca25ca4")
             renderChildSection(
                 parent = currentItem,
                 allItems = allItems,
@@ -399,9 +400,9 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         dialog = AlertDialog.Builder(this)
-            .setTitle("UREDI IKONO")
+            .setTitle(t("screen.editor.1e6648cc1c04"))
             .setView(dialogView)
-            .setNegativeButton("ZAPRI", null)
+            .setNegativeButton(t("screen.editor.e9f0f9850b98"), null)
             .create()
 
         changeImage.setOnClickListener {
@@ -445,11 +446,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }
         editLabel.setOnClickListener {
             showTextEditDialog(
-                title = "UREDI TEKST",
-                currentValue = currentItem.labelSl,
+                title = t("screen.editor.70ab74435a5a"),
+                currentValue = storedLabel(currentItem),
                 onSave = { value ->
                     saveTextChange(
-                        saved = AacEditorStorage.updateLabelSl(this, currentItem.id, value),
+                        saved = AacEditorStorage.updateLabel(this, currentItem.id, editLanguage, value),
                         dialog = dialog
                     )
                 }
@@ -457,11 +458,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }
         editSpeech.setOnClickListener {
             showTextEditDialog(
-                title = "UREDI GOVOR",
-                currentValue = currentItem.resolvedSpeechText,
+                title = t("screen.editor.dd66c64926e2"),
+                currentValue = storedSpeech(currentItem),
                 onSave = { value ->
                     saveTextChange(
-                        saved = AacEditorStorage.updateSpeechTextSl(this, currentItem.id, value),
+                        saved = AacEditorStorage.updateSpeechText(this, currentItem.id, editLanguage, value),
                         dialog = dialog
                     )
                 }
@@ -483,7 +484,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val itemsById = allItems.associateBy { it.id }
         if (parent.children.isEmpty()) {
             childList.addView(TextView(this).apply {
-                text = "Ni podikon."
+                text = t("screen.editor.6153c0e5dc6b")
                 setTextColor(0xFFDCE6EF.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setPadding(8, 8, 8, 8)
@@ -499,7 +500,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 setBackgroundColor(0xFF1E2329.toInt())
             }
             row.addView(TextView(this).apply {
-                text = "${index + 1}. ${child?.labelSl ?: childId} ($childId)"
+                text = "${index + 1}. ${child?.let(::iconLabel) ?: childId} ($childId)"
                 setTextColor(0xFFF4F7FA.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -509,7 +510,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 gravity = Gravity.CENTER
                 setPadding(0, 8, 0, 0)
             }
-            buttons.addView(buildChildActionButton("GOR") {
+            buttons.addView(buildChildActionButton(t("screen.editor.960897180a6b")) {
                 if (index > 0) {
                     updateChildren(parent, parent.children.toMutableList().also {
                         val moved = it.removeAt(index)
@@ -517,7 +518,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     }, refresh)
                 }
             })
-            buttons.addView(buildChildActionButton("DOL") {
+            buttons.addView(buildChildActionButton(t("screen.editor.3d879b15dddc")) {
                 if (index < parent.children.lastIndex) {
                     updateChildren(parent, parent.children.toMutableList().also {
                         val moved = it.removeAt(index)
@@ -525,8 +526,8 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     }, refresh)
                 }
             })
-            buttons.addView(buildChildActionButton("ODSTRANI") {
-                confirmRemoveChild(parent, childId, child?.labelSl ?: childId, editDialog, refresh)
+            buttons.addView(buildChildActionButton(t("screen.editor.5f06c8ebd79a")) {
+                confirmRemoveChild(parent, childId, child?.let(::iconLabel) ?: childId, editDialog, refresh)
             })
             row.addView(buttons)
             childList.addView(
@@ -564,30 +565,30 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         refresh: () -> Unit
     ) {
         AlertDialog.Builder(this)
-            .setTitle("ODSTRANI PODIKONO")
-            .setMessage("Odstranim povezavo, ikona ne bo izbrisana.\n\n$childLabel")
-            .setPositiveButton("ODSTRANI") { _, _ ->
+            .setTitle(t("screen.editor.06460566ec60"))
+            .setMessage(t("screen.editor.c75600c30058", "p0" to (childLabel)))
+            .setPositiveButton(t("screen.editor.5f06c8ebd79a")) { _, _ ->
                 updateChildren(parent, parent.children.filterNot { it == childId }, refresh)
             }
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private fun updateChildren(parent: AacItem, nextChildren: List<String>, refresh: () -> Unit) {
         val saved = AacEditorStorage.updateChildren(this, parent.id, nextChildren)
         if (saved) {
-            Toast.makeText(this, "Podikone shranjene.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.73a708c93a41"), Toast.LENGTH_SHORT).show()
             loadEditorPages()
             refresh()
         } else {
-            Toast.makeText(this, "Shranjevanje podikon ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.1421fc510c2f"), Toast.LENGTH_LONG).show()
         }
     }
 
     private fun showAddChildDialog(parent: AacItem, refresh: () -> Unit) {
         val allItems = AacEditorStorage.loadItems(this)
         lateinit var pickerDialog: AlertDialog
-        val adapter = AacItemPickerAdapter(emptyList()) { child ->
+        val adapter = AacItemPickerAdapter(emptyList(), { editLanguage }) { child ->
             addChildIfAllowed(parent, child, refresh)
             pickerDialog.dismiss()
         }
@@ -597,7 +598,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(14, 14, 14, 8)
         }
         val title = TextView(this).apply {
-            text = "DODAJ PODIKONO ZA: ${parent.labelSl}"
+            text = t("screen.editor.547abfa4bf37", "p0" to (iconLabel(parent)))
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -605,7 +606,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(4, 0, 4, 12)
         }
         val search = EditText(this).apply {
-            hint = "Išči po labelSl ali itemId"
+            hint = t("screen.editor.3bc78c7b2c29")
             inputType = InputType.TYPE_CLASS_TEXT
             setSingleLine(true)
             setTextColor(0xFFF4F7FA.toInt())
@@ -629,11 +630,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                         !wouldCreateSimpleCycle(parent, candidate) &&
                         (
                             normalized.isBlank() ||
-                                candidate.labelSl.lowercase().contains(normalized) ||
+                                iconLabel(candidate).lowercase().contains(normalized) ||
                                 candidate.id.lowercase().contains(normalized)
                             )
                 }
-                .sortedWith(compareBy({ it.labelSl.lowercase() }, { it.id }))
+                .sortedWith(compareBy({ iconLabel(it).lowercase() }, { it.id }))
             adapter.submitItems(filtered)
         }
 
@@ -667,7 +668,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         pickerDialog = AlertDialog.Builder(this)
             .setView(container)
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .create()
         pickerDialog.show()
     }
@@ -675,13 +676,13 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private fun addChildIfAllowed(parent: AacItem, child: AacItem, refresh: () -> Unit) {
         when {
             child.id == parent.id -> {
-                Toast.makeText(this, "Ikona ne more biti sama sebi podikona.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.916ce96006a2"), Toast.LENGTH_LONG).show()
             }
             child.id in parent.children -> {
-                Toast.makeText(this, "Ta podikona je \u017ee dodana.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.f4f4a991d2d0"), Toast.LENGTH_LONG).show()
             }
             wouldCreateSimpleCycle(parent, child) -> {
-                Toast.makeText(this, "Ta povezava bi ustvarila cikel.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.5b8415d2e81c"), Toast.LENGTH_LONG).show()
             }
             else -> {
                 updateChildren(parent, parent.children + child.id, refresh)
@@ -697,7 +698,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val allItems = AacEditorStorage.loadItems(this)
         val parent = allItems.firstOrNull { item.id in it.children }
         if (parent == null) {
-            Toast.makeText(this, "Root/page ikone ne kopiram, ker bi to spremenilo postavitev strani.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.356894e186ee"), Toast.LENGTH_LONG).show()
             return
         }
 
@@ -715,21 +716,21 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setBackgroundColor(0xFF121417.toInt())
             setPadding(18, 18, 18, 8)
         }
-        val labelInput = buildNewIconInput("Napis pod ikono / labelSl").apply { setText(item.labelSl) }
-        val speechInput = buildNewIconInput("Govor / speechTextSl").apply { setText(item.resolvedSpeechText) }
+        val labelInput = buildNewIconInput(t("screen.editor.b0d7c2637a4f")).apply { setText(storedLabel(item)) }
+        val speechInput = buildNewIconInput(t("screen.editor.c12c581702fc")).apply { setText(storedSpeech(item)) }
         val itemIdInput = buildNewIconInput("itemId").apply { setText(suggestCopyItemId(item.id, existingIds)) }
         val imageInfo = TextView(this).apply {
             text = if (selectedImagePath.isBlank()) {
-                "Slika: ni izbrana\nIkona bo prikazana samo kot tekst."
+                t("screen.editor.a11e14a6f5e1")
             } else {
-                "Slika: $selectedImagePath\nVir: ${selectedIconSource.name}"
+                t("screen.editor.1a4941dd1d4d", "p0" to (selectedImagePath), "p1" to (selectedIconSource.name))
             }
             setTextColor(0xFFDCE6EF.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(0, 8, 0, 8)
         }
         val chooseImage = Button(this).apply {
-            text = "IZBERI SLIKO"
+            text = t("screen.editor.2363405bc95d")
             isAllCaps = false
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
@@ -740,7 +741,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     selectedImagePath = entry.imagePath
                     selectedImageFile = entry.file
                     selectedIconSource = entry.source.iconSource
-                    imageInfo.text = "Slika: $selectedImagePath\nVir: ${selectedIconSource.name}"
+                    imageInfo.text = t("screen.editor.1a4941dd1d4d", "p0" to (selectedImagePath), "p1" to (selectedIconSource.name))
                 }
             }
         }
@@ -753,10 +754,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(this)
-            .setTitle("KOPIRAJ IKONO")
+            .setTitle(t("screen.editor.d2d3de1970c3"))
             .setView(container)
-            .setPositiveButton("SHRANI", null)
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setPositiveButton(t("screen.editor.4c8cd7d9b5c7"), null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -794,29 +795,29 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val normalizedId = normalizeItemId(itemId)
         when {
             normalizedLabel.isBlank() -> {
-                Toast.makeText(this, "Napis pod ikono ne sme biti prazen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.ec0d692f54f1"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedSpeech.isBlank() -> {
-                Toast.makeText(this, "Govor ne sme biti prazen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.809ccd4eab51"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedId.isBlank() || normalizedId in existingIds || normalizedId == source.id -> {
-                Toast.makeText(this, "itemId mora biti unikaten.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.7a2d3ba74b55"), Toast.LENGTH_LONG).show()
                 return
             }
             imagePath.isBlank() -> {
                 AlertDialog.Builder(this)
-                    .setTitle("BREZ SLIKE")
-                    .setMessage("Ikona bo prikazana samo kot tekst.")
-                    .setPositiveButton("SHRANI") { _, _ ->
+                    .setTitle(t("screen.editor.ddaaf7d2ef18"))
+                    .setMessage(t("screen.editor.912069d3ce55"))
+                    .setPositiveButton(t("screen.editor.4c8cd7d9b5c7")) { _, _ ->
                         persistCopiedIcon(source, normalizedId, normalizedLabel, normalizedSpeech, iconSource, imagePath, dialog, refresh)
                     }
-                    .setNegativeButton("PREKLI\u010cI", null)
+                    .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
                     .show()
             }
             imageFile == null || !imageFile.isFile || BitmapFactory.decodeFile(imageFile.absolutePath) == null -> {
-                Toast.makeText(this, "Izbrana slika ni ve\u010d berljiva.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.79cdb628518b"), Toast.LENGTH_LONG).show()
             }
             else -> {
                 persistCopiedIcon(source, normalizedId, normalizedLabel, normalizedSpeech, iconSource, imagePath, dialog, refresh)
@@ -842,16 +843,17 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 labelSl = labelSl,
                 speechTextSl = speechTextSl,
                 iconSource = iconSource,
-                imagePath = imagePath
+                imagePath = imagePath,
+                language = editLanguage
             )
         )
         if (saved) {
-            Toast.makeText(this, "Ikona je kopirana.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.b68a4824758d"), Toast.LENGTH_SHORT).show()
             dialog.dismiss()
             loadEditorPages()
             refresh()
         } else {
-            Toast.makeText(this, "Kopiranje ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.64bf7997241d"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -861,13 +863,13 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         if (saved) {
             Toast.makeText(
                 this,
-                if (hidden) "Ikona je ozna\u010dena kot prikazana." else "Ikona je ozna\u010dena kot skrita v editorju.",
+                if (hidden) t("screen.editor.aa6e0b77eecc") else t("screen.editor.f64bcedc037e"),
                 Toast.LENGTH_SHORT
             ).show()
             loadEditorPages()
             refresh()
         } else {
-            Toast.makeText(this, "Te ikone ni dovoljeno skriti ali pokazati.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.0b17988ca3e2"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -884,17 +886,17 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setBackgroundColor(0xFF121417.toInt())
             setPadding(18, 18, 18, 8)
         }
-        val labelInput = buildNewIconInput("Napis pod ikono / labelSl")
-        val speechInput = buildNewIconInput("Govor / speechTextSl")
-        val itemIdInput = buildNewIconInput("itemId predlog")
+        val labelInput = buildNewIconInput(t("screen.editor.b0d7c2637a4f"))
+        val speechInput = buildNewIconInput(t("screen.editor.c12c581702fc"))
+        val itemIdInput = buildNewIconInput(t("screen.editor.44c0b0f38380"))
         val imageInfo = TextView(this).apply {
-            text = "Slika: ni izbrana\nIkona bo prikazana samo kot tekst."
+            text = t("screen.editor.a11e14a6f5e1")
             setTextColor(0xFFDCE6EF.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(0, 8, 0, 8)
         }
         val chooseImage = Button(this).apply {
-            text = "IZBERI SLIKO"
+            text = t("screen.editor.2363405bc95d")
             isAllCaps = false
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
@@ -921,7 +923,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 selectedImagePath = entry.imagePath
                 selectedImageFile = entry.file
                 selectedIconSource = entry.source.iconSource
-                imageInfo.text = "Slika: $selectedImagePath\nVir: ${selectedIconSource.name}"
+                imageInfo.text = t("screen.editor.1a4941dd1d4d", "p0" to (selectedImagePath), "p1" to (selectedIconSource.name))
             }
         }
 
@@ -939,10 +941,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(this)
-            .setTitle("NOVA IKONA ZA: ${parent.labelSl}")
+            .setTitle(t("screen.editor.85b0666a938d", "p0" to (iconLabel(parent))))
             .setView(container)
-            .setPositiveButton("SHRANI", null)
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setPositiveButton(t("screen.editor.4c8cd7d9b5c7"), null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1003,37 +1005,37 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val normalizedId = normalizeItemId(itemId)
         when {
             normalizedLabel.isBlank() -> {
-                Toast.makeText(this, "Napis pod ikono ne sme biti prazen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.ec0d692f54f1"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedSpeech.isBlank() -> {
-                Toast.makeText(this, "Govor ne sme biti prazen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.809ccd4eab51"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedId.isBlank() -> {
-                Toast.makeText(this, "itemId ne sme biti prazen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.b6ff9813f111"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedId in existingIds -> {
-                Toast.makeText(this, "itemId \u017ee obstaja.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.debbfa5827c0"), Toast.LENGTH_LONG).show()
                 return
             }
             normalizedId == parent.id || normalizedId in parent.children -> {
-                Toast.makeText(this, "Ta povezava ni dovoljena.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.2423ecf9f7d7"), Toast.LENGTH_LONG).show()
                 return
             }
             imagePath.isBlank() -> {
                 AlertDialog.Builder(this)
-                    .setTitle("BREZ SLIKE")
-                    .setMessage("Ikona bo prikazana samo kot tekst.")
-                    .setPositiveButton("SHRANI") { _, _ ->
+                    .setTitle(t("screen.editor.ddaaf7d2ef18"))
+                    .setMessage(t("screen.editor.912069d3ce55"))
+                    .setPositiveButton(t("screen.editor.4c8cd7d9b5c7")) { _, _ ->
                         persistNewChildIcon(parent, normalizedId, normalizedLabel, normalizedSpeech, iconSource, imagePath, dialog, refresh)
                     }
-                    .setNegativeButton("PREKLI\u010cI", null)
+                    .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
                     .show()
             }
             imageFile == null || !imageFile.isFile || BitmapFactory.decodeFile(imageFile.absolutePath) == null -> {
-                Toast.makeText(this, "Izbrana slika ni ve\u010d berljiva.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, t("screen.editor.79cdb628518b"), Toast.LENGTH_LONG).show()
             }
             else -> {
                 persistNewChildIcon(parent, normalizedId, normalizedLabel, normalizedSpeech, iconSource, imagePath, dialog, refresh)
@@ -1059,16 +1061,17 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 labelSl = labelSl,
                 speechTextSl = speechTextSl,
                 iconSource = iconSource,
-                imagePath = imagePath
+                imagePath = imagePath,
+                language = editLanguage
             )
         )
         if (saved) {
-            Toast.makeText(this, "Nova podikona je shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.98668804ab0d"), Toast.LENGTH_SHORT).show()
             dialog.dismiss()
             loadEditorPages()
             refresh()
         } else {
-            Toast.makeText(this, "Shranjevanje nove ikone ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.3cd7cf12dcd6"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1109,11 +1112,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val sources = AacImageGallery.sources(this)
         val labels = sources.map { source -> source.title }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("IZBERI VIR SLIKE")
+            .setTitle(t("screen.editor.34141663583c"))
             .setItems(labels) { _, which ->
                 showImageGalleryDialogForNewIcon(sources[which], onSelected)
             }
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1124,12 +1127,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val entries = AacImageGallery.scan(source)
         if (entries.isEmpty()) {
             AlertDialog.Builder(this)
-                .setTitle("IZBERI SLIKO")
-                .setMessage("V tej mapi \u0161e ni slik.")
-                .setPositiveButton("NAZAJ") { _, _ ->
+                .setTitle(t("screen.editor.2363405bc95d"))
+                .setMessage(t("screen.editor.a05a13cb211b"))
+                .setPositiveButton(t("screen.editor.0d434e303c42")) { _, _ ->
                     showImageSourceDialogForNewIcon(onSelected)
                 }
-                .setNegativeButton("PREKLI\u010cI", null)
+                .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
                 .show()
             return
         }
@@ -1140,7 +1143,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(12, 12, 12, 12)
         }
         val title = TextView(this).apply {
-            text = "IZBERI SLIKO"
+            text = t("screen.editor.2363405bc95d")
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -1169,8 +1172,8 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         galleryDialog = AlertDialog.Builder(this)
             .setView(container)
-            .setNegativeButton("PREKLI\u010cI", null)
-            .setPositiveButton("NAZAJ") { _, _ ->
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
+            .setPositiveButton(t("screen.editor.0d434e303c42")) { _, _ ->
                 showImageSourceDialogForNewIcon(onSelected)
             }
             .create()
@@ -1183,7 +1186,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     ) {
         val decoded = BitmapFactory.decodeFile(entry.file.absolutePath)
         if (!entry.file.isFile || decoded == null) {
-            Toast.makeText(this, "Slika ni berljiva.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.71084fc0b940"), Toast.LENGTH_LONG).show()
             return
         }
 
@@ -1203,7 +1206,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             text = buildString {
                 appendLine(entry.file.name)
                 appendLine(entry.imagePath)
-                append("Vir: ${entry.source.iconSource.name}")
+                append(t("screen.editor.5eae84df2677", "p0" to (entry.source.iconSource.name)))
             }
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -1219,10 +1222,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         container.addView(details)
 
         AlertDialog.Builder(this)
-            .setTitle("PREDOGLED SLIKE")
+            .setTitle(t("screen.editor.7ff07de54df6"))
             .setView(container)
-            .setPositiveButton("UPORABI") { _, _ -> onUse() }
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setPositiveButton(t("screen.editor.e43d010065cb")) { _, _ -> onUse() }
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1230,31 +1233,31 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val sources = AacImageGallery.sources(this)
         val labels = sources.map { source -> source.title }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("IZBERI VIR SLIKE")
+            .setTitle(t("screen.editor.34141663583c"))
             .setItems(labels) { _, which ->
                 showImageGalleryDialog(item, editDialog, sources[which])
             }
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private fun showSimpleImageSourceBrowser(item: AacItem, iconSource: IconSource, refresh: () -> Unit) {
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == item.id } ?: item
         if (currentItem.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
 
         val source = AacImageGallery.sources(this).firstOrNull { it.iconSource == iconSource }
         if (source == null) {
-            Toast.makeText(this, "V tej mapi ni slik.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8293884f87c"), Toast.LENGTH_SHORT).show()
             return
         }
 
         var entries = simpleImageEntries(source)
 
         if (entries.isEmpty()) {
-            Toast.makeText(this, "V tej mapi ni slik.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8293884f87c"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1263,7 +1266,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(24, 16, 24, 8)
         }
         val searchInput = EditText(this).apply {
-            hint = "IŠČI SLIKO"
+            hint = t("screen.editor.70bf72a5eaf4")
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setSingleLine(true)
@@ -1296,7 +1299,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             adapter.clear()
             adapter.addAll(filteredEntries.map { entry -> entry.file.name })
             adapter.notifyDataSetChanged()
-            emptyStatus.text = if (filteredEntries.isEmpty()) "Ni najdenih slik." else ""
+            emptyStatus.text = if (filteredEntries.isEmpty()) t("screen.editor.3b9dfd728b44") else ""
         }
 
         fun refreshEntries() {
@@ -1330,7 +1333,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this)
             .setTitle(simpleImageSourceTitle(iconSource))
             .setView(container)
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1346,7 +1349,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         refreshEditor: () -> Unit,
         refreshBrowser: () -> Unit
     ) {
-        val actions = arrayOf("UPORABI SLIKO", "PREIMENUJ SLIKO", "KJE SE UPORABLJA")
+        val actions = arrayOf(t("screen.editor.58509a72fe1a"), t("screen.editor.46eb794714ce"), t("screen.editor.c928ee705bf6"))
         AlertDialog.Builder(this)
             .setTitle(entry.file.name)
             .setItems(actions) { _, which ->
@@ -1356,28 +1359,28 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     2 -> showImageUsedByDialog(entry)
                 }
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private fun showImageUsedByDialog(entry: AacImageGallery.Entry) {
         val usedByItems = imageUsedByItems(entry)
         val message = if (usedByItems.isEmpty()) {
-            "Ta slika ni vezana na nobeno ikono."
+            t("screen.editor.5038e07adf32")
         } else {
             buildString {
-                appendLine("To sliko uporabljajo:")
+                appendLine(t("screen.editor.c0fae094dbc0"))
                 appendLine()
                 usedByItems.forEach { item ->
-                    val label = item.labelSl.trim().ifBlank { item.id }
+                    val label = iconLabel(item).trim().ifBlank { item.id }
                     appendLine(label)
                 }
             }.trim()
         }
         AlertDialog.Builder(this)
-            .setTitle("KJE SE UPORABLJA")
+            .setTitle(t("screen.editor.c928ee705bf6"))
             .setMessage(message)
-            .setPositiveButton("ZAPRI", null)
+            .setPositiveButton(t("screen.editor.e9f0f9850b98"), null)
             .show()
     }
 
@@ -1388,12 +1391,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         refreshBrowser: () -> Unit
     ) {
         if (!canRenameImageSource(entry.source.iconSource)) {
-            Toast.makeText(this, "Tega vira ni mogoče preimenovati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.94d7463fc710"), Toast.LENGTH_SHORT).show()
             return
         }
         val parentDir = entry.file.parentFile
         if (parentDir == null || !parentDir.isDirectory || !entry.file.canWrite()) {
-            Toast.makeText(this, "Tega vira ni mogoče preimenovati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.94d7463fc710"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1403,9 +1406,9 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }
         val help = TextView(this).apply {
             text = buildString {
-                append("Vpišite jasno ime slike, na primer: zana, voda, kava, vozicek.")
+                append(t("screen.editor.94af13882cef"))
                 if (isImageUsedByAacItem(entry)) {
-                    append("\n\nTa slika je morda že uporabljena. Po preimenovanju jo bo treba ponovno izbrati.")
+                    append(t("screen.editor.a320ff52f261"))
                 }
             }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -1421,12 +1424,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         container.addView(input)
 
         AlertDialog.Builder(this)
-            .setTitle("PREIMENUJ SLIKO")
+            .setTitle(t("screen.editor.46eb794714ce"))
             .setView(container)
-            .setPositiveButton("SHRANI") { _, _ ->
+            .setPositiveButton(t("screen.editor.4c8cd7d9b5c7")) { _, _ ->
                 renameImageFile(item, entry, input.text?.toString().orEmpty(), refreshEditor, refreshBrowser)
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1439,22 +1442,22 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     ) {
         val parentDir = entry.file.parentFile
         if (parentDir == null || !parentDir.isDirectory) {
-            Toast.makeText(this, "Tega vira ni mogoče preimenovati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.94d7463fc710"), Toast.LENGTH_SHORT).show()
             return
         }
         val safeBaseName = safeLibraryImageBaseName(requestedName)
         if (safeBaseName.isBlank()) {
-            Toast.makeText(this, "Vpišite jasno ime slike.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.3ffe0e1faa22"), Toast.LENGTH_SHORT).show()
             return
         }
         val extension = entry.file.extension.lowercase(Locale.ROOT).ifBlank { "jpg" }
         val targetFile = File(parentDir, "$safeBaseName.$extension")
         if (targetFile.exists() && !targetFile.equals(entry.file)) {
-            Toast.makeText(this, "Datoteka s tem imenom že obstaja.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.9a267590e485"), Toast.LENGTH_SHORT).show()
             return
         }
         if (targetFile.equals(entry.file)) {
-            Toast.makeText(this, "Slika je preimenovana.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.3eb13a3e862c"), Toast.LENGTH_SHORT).show()
             refreshBrowser()
             return
         }
@@ -1469,20 +1472,20 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     imagePath = nextImagePath
                 )
                 if (updated) {
-                    Toast.makeText(this, "Slika je preimenovana in posodobljena na ikoni.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.editor.8fa2e4b6ab4d"), Toast.LENGTH_SHORT).show()
                     refreshEditor()
                     refreshBrowser()
                     loadEditorPages()
                 } else {
                     targetFile.renameTo(entry.file)
-                    Toast.makeText(this, "Slike ni bilo mogoče preimenovati.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, t("screen.editor.a244f8c08f72"), Toast.LENGTH_SHORT).show()
                 }
             } else {
-                Toast.makeText(this, "Slika je preimenovana.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, t("screen.editor.3eb13a3e862c"), Toast.LENGTH_SHORT).show()
                 refreshBrowser()
             }
         } else {
-            Toast.makeText(this, "Slike ni bilo mogoče preimenovati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.a244f8c08f72"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1523,11 +1526,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private fun applySimpleSelectedImage(item: AacItem, entry: AacImageGallery.Entry, refresh: () -> Unit) {
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == item.id } ?: item
         if (currentItem.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
         if (!entry.file.isFile) {
-            Toast.makeText(this, "V tej mapi ni slik.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8293884f87c"), Toast.LENGTH_SHORT).show()
             return
         }
         confirmImageReplacementIfNeeded(currentItem) {
@@ -1543,29 +1546,29 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             imagePath = entry.imagePath
         )
         if (saved) {
-            Toast.makeText(this, "Slika je shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.439cf0612363"), Toast.LENGTH_SHORT).show()
             refresh()
             loadEditorPages()
         } else {
-            Toast.makeText(this, "Shranjevanje slike ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.3ab0624bafb1"), Toast.LENGTH_LONG).show()
         }
     }
 
     private fun simpleImageSourceTitle(iconSource: IconSource): String {
         return when (iconSource) {
-            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> "IZBERI IZ MOJIH SLIK"
-            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> "IZBERI IZ OSEB"
-            IconSource.PLACE_PHOTO -> "IZBERI IZ KRAJEV"
-            IconSource.SOCA -> "IZBERI IZ SOČA"
-            IconSource.ARASAAC -> "IZBERI IZ ARASAAC"
-            IconSource.SYSTEM -> "SISTEMSKE IKONE"
+            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> t("screen.editor.12bd68686eb3")
+            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> t("screen.editor.c1753f98468d")
+            IconSource.PLACE_PHOTO -> t("screen.editor.6cc50acb66cd")
+            IconSource.SOCA -> t("screen.editor.f11ca7fb4463")
+            IconSource.ARASAAC -> t("screen.editor.9a3e2129a0ae")
+            IconSource.SYSTEM -> t("screen.editor.5675a95de706")
         }
     }
 
     private fun openGalleryImagePicker(item: AacItem, refresh: () -> Unit) {
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == item.id } ?: item
         if (currentItem.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
         confirmImageReplacementIfNeeded(currentItem) {
@@ -1586,7 +1589,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         } catch (_: Exception) {
             pendingGalleryItemId = null
             pendingGalleryRefresh = null
-            Toast.makeText(this, "Slike ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.252774ce1a52"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1601,13 +1604,13 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == itemId }
         if (currentItem?.locked == true) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
 
         val savedImagePath = copyGalleryImageToCustomIcons(uri, itemId)
         if (savedImagePath.isNullOrBlank()) {
-            Toast.makeText(this, "Slike ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.252774ce1a52"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1618,18 +1621,18 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             imagePath = savedImagePath
         )
         if (saved) {
-            Toast.makeText(this, "Slika je shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.439cf0612363"), Toast.LENGTH_SHORT).show()
             refresh?.invoke()
             loadEditorPages()
         } else {
-            Toast.makeText(this, "Slike ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.252774ce1a52"), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun openCameraCapture(item: AacItem, refresh: () -> Unit) {
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == item.id } ?: item
         if (currentItem.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
         confirmImageReplacementIfNeeded(currentItem) {
@@ -1640,7 +1643,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private fun openCameraCaptureNow(item: AacItem, refresh: () -> Unit) {
         val targetFile = createCameraImageFile(item.id)
         if (targetFile == null) {
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1648,7 +1651,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             FileProvider.getUriForFile(this, "$packageName.fileprovider", targetFile)
         } catch (_: Exception) {
             targetFile.delete()
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1659,7 +1662,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             cameraCaptureLauncher.launch(outputUri)
         } catch (_: Exception) {
             clearPendingCameraCapture(deleteFile = true)
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1669,10 +1672,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("ZAMENJAVA SLIKE")
-            .setMessage("Zamenjali boste sliko samo za to ikono. Druge ikone, ki uporabljajo staro sliko, se ne bodo spremenile.")
-            .setPositiveButton("ZAMENJAJ") { _, _ -> onConfirmed() }
-            .setNegativeButton("PREKLIČI", null)
+            .setTitle(t("screen.editor.32e5f8b85fa9"))
+            .setMessage(t("screen.editor.f56225f4a86b"))
+            .setPositiveButton(t("screen.editor.3614a7d2eab3")) { _, _ -> onConfirmed() }
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1686,14 +1689,14 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         if (!success || itemId.isNullOrBlank() || targetFile == null || !targetFile.exists() || targetFile.length() <= 0L) {
             targetFile?.delete()
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
             return
         }
 
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == itemId }
         if (currentItem?.locked == true) {
             targetFile.delete()
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1704,28 +1707,28 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             imagePath = targetFile.name
         )
         if (saved) {
-            Toast.makeText(this, "Fotografija je shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.98c379b053e0"), Toast.LENGTH_SHORT).show()
             refresh?.invoke()
             loadEditorPages()
         } else {
             targetFile.delete()
-            Toast.makeText(this, "Fotografije ni bilo mogoče shraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun removeImageFromItem(item: AacItem, refresh: () -> Unit) {
         val currentItem = AacEditorStorage.loadItems(this).firstOrNull { it.id == item.id } ?: item
         if (currentItem.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
         val saved = AacEditorStorage.clearImage(this, currentItem.id)
         if (saved) {
-            Toast.makeText(this, "Slika je odstranjena iz ikone.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.28aae5e8ac20"), Toast.LENGTH_SHORT).show()
             refresh()
             loadEditorPages()
         } else {
-            Toast.makeText(this, "Slike ni bilo mogoče odstraniti.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.d1961c3ac305"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1804,12 +1807,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val entries = AacImageGallery.scan(source)
         if (entries.isEmpty()) {
             AlertDialog.Builder(this)
-                .setTitle("IZBERI SLIKO ZA: ${item.labelSl}")
-                .setMessage("V tej mapi \u0161e ni slik.")
-                .setPositiveButton("NAZAJ") { _, _ ->
+                .setTitle(t("screen.editor.390c624d18bb", "p0" to (iconLabel(item))))
+                .setMessage(t("screen.editor.a05a13cb211b"))
+                .setPositiveButton(t("screen.editor.0d434e303c42")) { _, _ ->
                     showImageSourceDialog(item, editDialog)
                 }
-                .setNegativeButton("PREKLI\u010cI", null)
+                .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
                 .show()
             return
         }
@@ -1820,7 +1823,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             setPadding(12, 12, 12, 12)
         }
         val title = TextView(this).apply {
-            text = "IZBERI SLIKO ZA: ${item.labelSl}"
+            text = t("screen.editor.390c624d18bb", "p0" to (iconLabel(item)))
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -1845,8 +1848,8 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         AlertDialog.Builder(this)
             .setView(container)
-            .setNegativeButton("PREKLI\u010cI", null)
-            .setPositiveButton("NAZAJ") { _, _ ->
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
+            .setPositiveButton(t("screen.editor.0d434e303c42")) { _, _ ->
                 showImageSourceDialog(item, editDialog)
             }
             .show()
@@ -1859,7 +1862,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     ) {
         val decoded = BitmapFactory.decodeFile(entry.file.absolutePath)
         if (!entry.file.isFile || decoded == null) {
-            Toast.makeText(this, "Slika ni berljiva.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.71084fc0b940"), Toast.LENGTH_LONG).show()
             return
         }
 
@@ -1879,7 +1882,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             text = buildString {
                 appendLine(entry.file.name)
                 appendLine(entry.imagePath)
-                append("Vir: ${entry.source.iconSource.name}")
+                append(t("screen.editor.5eae84df2677", "p0" to (entry.source.iconSource.name)))
             }
             setTextColor(0xFFF4F7FA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -1895,12 +1898,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         container.addView(details)
 
         AlertDialog.Builder(this)
-            .setTitle("PREDOGLED SLIKE")
+            .setTitle(t("screen.editor.7ff07de54df6"))
             .setView(container)
-            .setPositiveButton("UPORABI") { _, _ ->
+            .setPositiveButton(t("screen.editor.e43d010065cb")) { _, _ ->
                 applySelectedImage(item, editDialog, entry)
             }
-            .setNegativeButton("PREKLI\u010cI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1910,7 +1913,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         entry: AacImageGallery.Entry
     ) {
         if (!entry.file.isFile || BitmapFactory.decodeFile(entry.file.absolutePath) == null) {
-            Toast.makeText(this, "Slika ni ve\u010d na voljo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.6dbcde69818b"), Toast.LENGTH_LONG).show()
             return
         }
         val saved = AacEditorStorage.updateImage(
@@ -1920,11 +1923,11 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             imagePath = entry.imagePath
         )
         if (saved) {
-            Toast.makeText(this, "Slika shranjena.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.6fc61bd1f407"), Toast.LENGTH_SHORT).show()
             editDialog.dismiss()
             loadEditorPages()
         } else {
-            Toast.makeText(this, "Shranjevanje slike ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.3ab0624bafb1"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1939,10 +1942,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setView(input)
-            .setPositiveButton("SHRANI") { _, _ ->
+            .setPositiveButton(t("screen.editor.4c8cd7d9b5c7")) { _, _ ->
                 onSave(input.text.toString())
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
@@ -1952,7 +1955,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             dialog.dismiss()
             loadEditorPages()
         } else {
-            Toast.makeText(this, "Shranjevanje ni uspelo.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.dba3e076c614"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1967,25 +1970,25 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun imageStatusText(item: AacItem): String {
         if (com.rehab2.aac.AacPatientImages.personalFile(this, item.id) != null) {
-            return "Trenutna slika: osebna fotografija pacienta. Obstoječa slika je ohranjena kot rezerva."
+            return t("screen.editor.73ff014b399e")
         }
         val sourceLabel = imageSourceDisplayName(item.iconSource)
         val imagePath = item.imagePath.trim()
         if (imagePath.isEmpty()) {
-            return "Trenutna slika: ni izbrana"
+            return t("screen.editor.17022cb79616")
         }
         val imageFile = resolveImageFile(item)
-        val fileStatus = if (imageFile != null) "datoteka najdena" else "datoteka manjka"
-        return "Trenutni vir: $sourceLabel\n$imagePath\n$fileStatus"
+        val fileStatus = if (imageFile != null) t("screen.editor.fd9c3633360f") else t("screen.editor.aeea290d4927")
+        return t("screen.editor.c6a3c7975031", "p0" to (sourceLabel), "p1" to (imagePath), "p2" to (fileStatus))
     }
 
     private fun imageSourceDisplayName(iconSource: IconSource): String {
         return when (iconSource) {
-            IconSource.SYSTEM -> "SISTEMSKE IKONE (SYSTEM)"
-            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> "MOJE SLIKE (CUSTOM_PHOTO)"
-            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> "OSEBE / PACIENT (PATIENT_PHOTO)"
-            IconSource.PLACE_PHOTO -> "KRAJI (PLACE_PHOTO)"
-            IconSource.SOCA -> "SOČA (SOCA)"
+            IconSource.SYSTEM -> t("screen.editor.cf07b40a902e")
+            IconSource.CUSTOM, IconSource.CUSTOM_PHOTO -> t("screen.editor.abd8064c7fc6")
+            IconSource.PATIENT, IconSource.PATIENT_PHOTO -> t("screen.editor.0d28af191f27")
+            IconSource.PLACE_PHOTO -> t("screen.editor.78a3ca33342f")
+            IconSource.SOCA -> t("screen.editor.1f24229018c9")
             IconSource.ARASAAC -> "ARASAAC"
         }
     }
@@ -1997,19 +2000,19 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showPersonalImageActions(item: AacItem, refresh: () -> Unit) {
         if (item.locked) {
-            Toast.makeText(this, "Zaklenjene ikone ni mogoče spreminjati.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("screen.editor.c8f43d2546f6"), Toast.LENGTH_SHORT).show()
             return
         }
         val patientId = try {
             com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
         } catch (_: Exception) {
-            Toast.makeText(this, "Identitete pacienta ni mogoče prebrati.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("screen.editor.6e641b5b16f0"), Toast.LENGTH_LONG).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("OSEBNA SLIKA PACIENTA")
-            .setMessage("Fotografija bo shranjena samo za tega pacienta. Izvirnik in obstoječa slika ikone ostaneta ohranjena.")
-            .setPositiveButton("IZBERI FOTOGRAFIJO") { _, _ ->
+            .setTitle(t("screen.editor.b36b973f7985"))
+            .setMessage(t("screen.editor.2c6c8c89c263"))
+            .setPositiveButton(t("screen.editor.fdb2cfe08607")) { _, _ ->
                 pendingPersonalItemId = item.id
                 pendingPersonalPatientId = patientId
                 pendingPersonalRefresh = refresh
@@ -2023,19 +2026,20 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                     pendingPersonalItemId = null
                     pendingPersonalPatientId = null
                     pendingPersonalRefresh = null
-                    Toast.makeText(this, "Izbirnika fotografij ni mogoče odpreti.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, t("screen.editor.352c353fb47b"), Toast.LENGTH_LONG).show()
                 }
             }
-            .setNeutralButton("ODSTRANI OSEBNO POVEZAVO") { _, _ ->
+            .setNeutralButton(t("screen.editor.b82abf0bfdec")) { _, _ ->
                 val saved = com.rehab2.aac.AacPatientImages.clear(this, patientId, item.id)
                 if (saved) { refresh(); loadEditorPages() }
-                else Toast.makeText(this, "Povezave ni mogoče odstraniti.", Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, t("screen.editor.0fba3bcff579"), Toast.LENGTH_LONG).show()
             }
-            .setNegativeButton("PREKLIČI", null)
+            .setNegativeButton(t("screen.editor.245fb6f29e34"), null)
             .show()
     }
 
     private class AacEditorAdapter(
+        private val language: () -> String,
         private val onItemClick: (AacItem) -> Unit
     ) : RecyclerView.Adapter<AacEditorAdapter.ViewHolder>() {
         private var items: List<AacItem> = emptyList()
@@ -2049,7 +2053,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_aac_tile, parent, false)
-            return ViewHolder(view, onItemClick)
+            return ViewHolder(view, language, onItemClick)
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -2060,15 +2064,17 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
         class ViewHolder(
             itemView: View,
+            private val language: () -> String,
             private val onItemClick: (AacItem) -> Unit
         ) : RecyclerView.ViewHolder(itemView) {
+            private fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(itemView.context)
             private val image: ImageView = itemView.findViewById(R.id.imgAacTile)
             private val label: TextView = itemView.findViewById(R.id.txtAacTileLabel)
 
             fun bind(item: AacItem, hidden: Boolean) {
                 itemView.setBackgroundColor(0xFF263746.toInt())
-                val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, "sl")
-                label.text = if (hidden) "$resolvedLabel\nSKRITO" else resolvedLabel
+                val resolvedLabel = AacLocalizedTextResolver.resolveLabel(item, language())
+                label.text = if (hidden) t("screen.editor.e5dc3ce4ad85", "p0" to (resolvedLabel)) else resolvedLabel
                 label.gravity = Gravity.CENTER
                 label.visibility = View.VISIBLE
                 image.setImageDrawable(null)
@@ -2139,6 +2145,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             private val label: TextView,
             private val onEntryClick: (AacImageGallery.Entry) -> Unit
         ) : RecyclerView.ViewHolder(itemView) {
+            private fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(itemView.context)
             fun bind(entry: AacImageGallery.Entry) {
                 label.text = entry.file.name
                 val bitmap = BitmapFactory.decodeFile(entry.file.absolutePath)
@@ -2156,6 +2163,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private class AacItemPickerAdapter(
         private var items: List<AacItem>,
+        private val language: () -> String,
         private val onItemClick: (AacItem) -> Unit
     ) : RecyclerView.Adapter<AacItemPickerAdapter.ViewHolder>() {
         fun submitItems(nextItems: List<AacItem>) {
@@ -2194,7 +2202,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 )
             )
             container.addView(label, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            return ViewHolder(container, image, label, onItemClick)
+            return ViewHolder(container, image, label, language, onItemClick)
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -2207,10 +2215,12 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
             itemView: View,
             private val image: ImageView,
             private val label: TextView,
+            private val language: () -> String,
             private val onItemClick: (AacItem) -> Unit
         ) : RecyclerView.ViewHolder(itemView) {
+            private fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(itemView.context)
             fun bind(item: AacItem) {
-                label.text = "${item.labelSl}\n${item.id}"
+                label.text = "${AacLocalizedTextResolver.resolveLabel(item, language())}\n${item.id}"
                 val imageFile = com.rehab2.aac.AacPatientImages.resolve(itemView.context, item)
                     ?.takeIf { it.exists() && it.isFile }
                 val bitmap = imageFile?.let { BitmapFactory.decodeFile(it.absolutePath) }

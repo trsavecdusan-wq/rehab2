@@ -183,6 +183,57 @@ public class DumpInstrumentation extends Instrumentation {
         }
         throw new NoSuchMethodException(name);
     }
+    private void testLocalizedEditor(ClassLoader loader,Object l10n)throws Exception {
+        // The entire synthetic catalog is inside the inspector UID, never com.rehab2's data.
+        File catalog=new File(getContext().getExternalFilesDir(null),"NovaRehab/data/aac_items.json");
+        catalog.getParentFile().mkdirs();byte[] before=catalog.exists()?readAll(catalog):null;
+        Object editor=loader.loadClass("com.rehab2.aac.AacEditorStorage").getField("INSTANCE").get(null);
+        org.json.JSONObject icon=new org.json.JSONObject().put("id","synthetic_word").put("labelSl","Žlica").put("speakTextSl","Želim žlico.")
+            .put("speechText","Želim žlico.").put("labelUk","Ложка").put("speakTextUk","Я хочу ложку.")
+            .put("labelByLanguage",new org.json.JSONObject().put("sl","Žlica").put("uk","Ложка").put("de","Löffel"))
+            .put("speechTextByLanguage",new org.json.JSONObject().put("sl","Želim žlico.").put("uk","Я хочу ложку.").put("de","Ich möchte einen Löffel."))
+            .put("imagePath","custom/KEEP.png").put("audioSl","KEEP.mp3").put("iconSource","CUSTOM")
+            .put("privateExtension",new org.json.JSONObject().put("unchanged",true));
+        org.json.JSONObject parent=new org.json.JSONObject().put("id","synthetic_parent").put("labelSl","Hrana").put("labelUk","Їжа")
+            .put("children",new org.json.JSONArray().put("synthetic_word")).put("placements",new org.json.JSONArray().put(new org.json.JSONObject().put("pageId","page_2").put("position5x5",7)));
+        org.json.JSONObject root=new org.json.JSONObject().put("format","SYNTHETIC_KEEP").put("items",new org.json.JSONArray().put(parent).put(icon));
+        try {
+            try(FileOutputStream out=new FileOutputStream(catalog)){out.write(root.toString().getBytes("UTF-8"));}
+            check((Boolean)invoke(editor,"updateLabel",getContext(),"synthetic_word","uk","Їжа Ґанна"),"UK label edit failed");
+            check((Boolean)invoke(editor,"updateSpeechText",getContext(),"synthetic_word","uk","Я хочу їсти. {source}"),"UK speech edit failed");
+            org.json.JSONObject saved=new org.json.JSONObject(new String(readAll(catalog),"UTF-8"));org.json.JSONObject word=saved.getJSONArray("items").getJSONObject(1);
+            check(word.getString("labelSl").equals("Žlica")&&word.getString("speakTextSl").equals("Želim žlico.")&&word.getString("speechText").equals("Želim žlico."),"UK edit rewrote SL original");
+            check(word.getJSONObject("labelByLanguage").getString("de").equals("Löffel")&&word.getJSONObject("speechTextByLanguage").getString("uk").equals("Я хочу їсти. {source}"),"Other language lost or text interpolated");
+            check(word.getString("imagePath").equals("custom/KEEP.png")&&word.getString("audioSl").equals("KEEP.mp3")&&word.getJSONObject("privateExtension").getBoolean("unchanged"),"Edit lost image, recording or extension");
+            check(saved.getString("format").equals("SYNTHETIC_KEEP")&&saved.getJSONArray("items").getJSONObject(0).toString().equals(parent.toString()),"Editor changed placement or root format");
+            byte[] unchanged=digest(catalog);
+            check(!(Boolean)invoke(editor,"updateLabel",getContext(),"synthetic_word","zz","invalid")&&!(Boolean)invoke(editor,"updateSpeechText",getContext(),"synthetic_word","uk"," "),"Invalid language or empty speech accepted");
+            check(java.util.Arrays.equals(unchanged,digest(catalog)),"Rejected edit changed data");
+            check((Boolean)invoke(editor,"updateLabelSl",getContext(),"synthetic_word","Nova žlica"),"Legacy edit failed");
+            word=new org.json.JSONObject(new String(readAll(catalog),"UTF-8")).getJSONArray("items").getJSONObject(1);
+            check(word.getJSONObject("labelByLanguage").getString("sl").equals("Nova žlica")&&word.getString("labelUk").equals("Їжа Ґанна"),"Legacy edit left stale map or lost UK");
+            Class<?> sourceType=loader.loadClass("com.rehab2.aac.IconSource");Object source=java.lang.Enum.valueOf((Class)sourceType,"CUSTOM");
+            Class<?> newType=loader.loadClass("com.rehab2.aac.AacEditorStorage$NewIcon"),copyType=loader.loadClass("com.rehab2.aac.AacEditorStorage$CopyIcon");
+            Class<?>[] args={String.class,String.class,String.class,String.class,sourceType,String.class,String.class};
+            Object fresh=newType.getConstructor(args).newInstance("synthetic_uk","synthetic_parent","Вода","Хочу води.",source,"custom/KEEP.png","uk");
+            check((Boolean)invoke(editor,"addNewChildIcon",getContext(),fresh),"UK child creation failed");
+            Object copy=copyType.getConstructor(args).newInstance("synthetic_word","synthetic_copy","Чай","Хочу чаю.",source,"custom/KEEP.png","uk");
+            check((Boolean)invoke(editor,"copyIconAsSibling",getContext(),copy),"UK copy creation failed");
+            saved=new org.json.JSONObject(new String(readAll(catalog),"UTF-8"));org.json.JSONArray all=saved.getJSONArray("items");
+            for(int i=2;i<4;i++){org.json.JSONObject added=all.getJSONObject(i);check(added.getString("baseLanguage").equals("uk")&&added.optString("labelSl").isEmpty()&&added.getJSONObject("speechTextByLanguage").has("uk")&&!added.getJSONObject("speechTextByLanguage").has("sl"),"UK creation inherited false SL translation");}
+            check(!all.getJSONObject(3).has("audioSl")&&all.getJSONObject(1).getString("audioSl").equals("KEEP.mp3"),"Copy reused source speech or deleted original recording");
+            check(all.getJSONObject(0).getJSONArray("children").length()==3&&all.getJSONObject(0).getJSONArray("placements").getJSONObject(0).getInt("position5x5")==7,"Creation moved icons or lost links");
+            check(invoke(editor,"workflowStatusCode","DELA").equals("PASS")&&invoke(editor,"workflowStatusCode","NE DELA").equals("FAIL")&&invoke(editor,"workflowStatusCode","unknown").equals("NOT_TESTED"),"Legacy workflow meaning changed");
+        } finally {
+            if(before!=null){try(FileOutputStream out=new FileOutputStream(catalog)){out.write(before);}}
+            else check(catalog.delete(),"Synthetic catalog cleanup failed");
+        }
+    }
+    private static byte[] readAll(File file)throws Exception {
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        try(java.io.FileInputStream in=new java.io.FileInputStream(file)){byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);}
+        return out.toByteArray();
+    }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -194,6 +245,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
+        testLocalizedEditor(loader,l10n);
         Class<?> messageType=loader.loadClass("com.rehab2.settings.L10n$Message"),pairType=loader.loadClass("kotlin.Pair");
         Object nested=messageType.getConstructor(String.class,java.util.List.class,boolean.class).newInstance("value.yes",java.util.Collections.emptyList(),false);
         java.util.List<Object> messageArguments=new java.util.ArrayList<>();

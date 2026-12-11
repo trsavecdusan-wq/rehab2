@@ -26,7 +26,7 @@ class LocalizationTest(unittest.TestCase):
             for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
-            for key in re.findall(r'"((?:ui|screen|setting|content|value|csv|unit|mail|clinical|guide|diagnostics|call|web)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
+            for key in re.findall(r'"((?:ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|web)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
                 if key.endswith('.') or key in ['content.json']:continue
                 self.assertIn(key,self.packs['sl'],f'{path.name}: {key}')
     def test_diagnostics_dynamic_keys(self):
@@ -37,7 +37,7 @@ class LocalizationTest(unittest.TestCase):
         for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt',
                      'PatientPersonalizationActivity.kt','PersonalIconImportActivity.kt','LanaGridImportActivity.kt','SpeechRepairActivity.kt','DevelopmentReviewActivity.kt',
                      'LearningActivity.kt','LearningSettingsActivity.kt','camera/PatientModules.kt','camera/MirrorPanel.kt','camera/MirrorSettings.kt','camera/PatientGallery.kt','rehabilitation/LearningCatalog.kt',
-                     'LiveCaptureActivity.kt','LiveTestActivity.kt','aac/QuestionChoicePanel.kt']:
+                     'LiveCaptureActivity.kt','LiveTestActivity.kt','aac/QuestionChoicePanel.kt','AacEditorActivity.kt','aac/AacEditorAudit.kt']:
             source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"',name)
     def test_android_format_arguments(self):
@@ -137,4 +137,12 @@ class LocalizationTest(unittest.TestCase):
         for lang in ['sl','uk']:
             headers=[v for k,v in self.packs[lang].items() if k.startswith('csv.')]
             self.assertEqual(len(headers),len(set(headers)))
+    def test_editor_workflow_and_language_picker(self):
+        for code in ['NOT_TESTED','PASS','FAIL']:
+            for pack in self.packs.values():self.assertIn('editor.workflow.'+code,pack)
+        source=(ROOT/'app/src/main/java/com/rehab2/AacEditorActivity.kt').read_text(encoding='utf-8')
+        # All editor dialog prompts use the shared catalog, including less frequently used errors.
+        self.assertNotRegex(source,r'\.set(?:Title|Message|PositiveButton|NegativeButton|NeutralButton)\("[^"\n]*[A-Za-zČŠŽčšž]')
+        self.assertNotIn('resolveLabel(item, "sl")',source)
+        self.assertIn('L10n.supported()',source)
 if __name__=='__main__':unittest.main()

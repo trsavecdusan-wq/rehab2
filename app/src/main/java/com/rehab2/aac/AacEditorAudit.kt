@@ -12,7 +12,8 @@ object AacEditorAudit {
         val suggestion: String
     )
 
-    fun run(context: Context): List<Problem> {
+    fun run(context: Context, language: String = com.rehab2.settings.L10n.ui(context)): List<Problem> {
+        fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(context)
         val rawItems = AacEditorStorage.rawItemsForAudit(context)
         val items = itemObjects(rawItems)
         val itemIds = items.map { it.optString("id").trim() }
@@ -26,55 +27,60 @@ object AacEditorAudit {
         return buildList {
             items.forEach { item ->
                 val itemId = item.optString("id").trim()
-                val label = item.optString("labelSl").trim()
-                val speech = item.optString("speakTextSl").ifBlank { item.optString("speechText") }.trim()
+                val label = item.optJSONObject("labelByLanguage")?.optString(language).orEmpty().ifBlank {
+                    when (language) { "sl" -> item.optString("labelSl"); "uk" -> item.optString("labelUk"); "en" -> item.optString("labelEn"); else -> "" }
+                }.trim()
+                val speech = item.optJSONObject("speechTextByLanguage")?.optString(language).orEmpty().ifBlank {
+                    when (language) { "sl" -> item.optString("speakTextSl").ifBlank { item.optString("speechText") }; "uk" -> item.optString("speakTextUk"); "en" -> item.optString("speechTextEn"); else -> "" }
+                }.trim()
                 val imagePath = item.optString("imagePath").trim()
                 val iconSource = parseIconSource(item.optString("iconSource"))
                 val children = stringList(item.optJSONArray("children"))
 
                 if (itemId.isBlank()) {
-                    add(Problem("", label, "Manjka itemId.", "Vnesi stabilen itemId."))
+                    add(Problem("", label, t("screen.editor.c92557fb7aff"), t("screen.editor.1aad98de7633")))
                 }
                 if (itemId in duplicateIds) {
-                    add(Problem(itemId, label, "Podvojen itemId.", "Preimenuj ali odstrani podvojeni lokalni item."))
+                    add(Problem(itemId, label, t("screen.editor.29577a7a4d29"), t("screen.editor.6818b46556a1")))
                 }
                 if (label.isBlank()) {
-                    add(Problem(itemId, label, "Manjka labelSl.", "Dodaj napis pod ikono."))
+                    add(Problem(itemId, label, t("screen.editor.6fb45a26a354"), t("screen.editor.a27435dead1f")))
                 }
                 if (speech.isBlank()) {
-                    add(Problem(itemId, label, "Manjka govor.", "Dodaj speechTextSl."))
+                    add(Problem(itemId, label, t("screen.editor.3d55c6f5c0ce"), t("screen.editor.3f1bc3067775")))
                 }
                 if (imagePath.isBlank()) {
-                    add(Problem(itemId, label, "Ikona je brez slike.", "Dodaj sliko ali pusti namenoma text-only."))
+                    add(Problem(itemId, label, t("screen.editor.3c12522d4f31"), t("screen.editor.1168f7e54efd")))
                 } else {
                     val imageFile = AacStoragePaths.resolveIconFile(context, imagePath, iconSource)
                     if (imageFile?.isFile != true) {
-                        add(Problem(itemId, label, "imagePath kaže na manjkajočo datoteko.", "Izberi obstoječo sliko."))
+                        add(Problem(itemId, label, t("screen.editor.540c19712c85"), t("screen.editor.cbf34cb1d92b")))
                     }
                 }
                 children.forEach { childId ->
                     if (childId !in existingIds) {
-                        add(Problem(itemId, label, "Child kaže na neobstoječ item: $childId.", "Odstrani povezavo ali ustvari manjkajoči item."))
+                        add(Problem(itemId, label, t("screen.editor.923e7d589ccc", "p0" to (childId)), t("screen.editor.90fa8c37bfc6")))
                     }
                 }
                 if (item.optBoolean("hidden", false)) {
-                    add(Problem(itemId, label, "Item je označen kot SKRITO.", "Po potrebi ga pokaži v editorju."))
+                    add(Problem(itemId, label, t("screen.editor.e216862de528"), t("screen.editor.8587eac90770")))
                 }
                 if (itemId.isNotBlank() && itemId !in reachableIds && item.optInt("fixedTopRowPosition", 0) !in 1..5) {
-                    add(Problem(itemId, label, "Item ni dosegljiv iz page_1.", "Dodaj ga pod ustrezen parent ali ga pusti kot legacy."))
+                    add(Problem(itemId, label, t("screen.editor.60e7d6678f14"), t("screen.editor.f61fec51d388")))
                 }
             }
         }
     }
 
-    fun format(problems: List<Problem>): String {
-        if (problems.isEmpty()) return "Ni najdenih težav."
+    fun format(context: Context, problems: List<Problem>): String {
+        fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(context)
+        if (problems.isEmpty()) return t("screen.editor.04244eab3921")
         return problems.joinToString("\n\n") { problem ->
             buildString {
-                appendLine(problem.itemId.ifBlank { "(brez itemId)" })
-                appendLine(problem.labelSl.ifBlank { "(brez labelSl)" })
+                appendLine(problem.itemId.ifBlank { t("screen.editor.fc72f8a3d7dc") })
+                appendLine(problem.labelSl.ifBlank { t("screen.editor.a927521729f2") })
                 appendLine(problem.problem)
-                append("Predlog: ${problem.suggestion}")
+                append(t("screen.editor.7b5bbfb7fb23", "p0" to (problem.suggestion)))
             }
         }
     }
