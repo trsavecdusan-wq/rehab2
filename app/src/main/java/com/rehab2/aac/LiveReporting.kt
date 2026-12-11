@@ -22,7 +22,7 @@ object LiveReporting {
     private val flushing = java.util.concurrent.atomic.AtomicBoolean(false)
     private val queuedEvents = java.util.concurrent.atomic.AtomicInteger(0)
     private val omittedEvents = java.util.concurrent.atomic.AtomicInteger(0)
-    @Volatile var status = "Poročanje je izključeno."
+    @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.b5dc461b53ed")
         private set
     fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
     fun prefs(c: Context) = c.getSharedPreferences("live_reporting_848_${owner(c)}", Context.MODE_PRIVATE)
@@ -38,12 +38,12 @@ object LiveReporting {
     private fun read(file: File) = JSONObject(AtomicFile(file).openRead().bufferedReader().use { it.readText() })
     fun initialize(c: Context) {
         if (initialized) return
-        val patient = runCatching { owner(c) }.getOrElse { status="Profil za poročanje ni dosegljiv.";return }
+        val patient = runCatching { owner(c) }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.cf912f029c20");return }
         initialized = true; context = c.applicationContext
         val startup = prefs(c).getBoolean("startup", false)
         main.postDelayed({ if (startup && owner(c) == patient && prefs(c).getBoolean("startup", false)) enqueue(c, "startup", bootId) }, 10000)
         main.post(object : Runnable { override fun run() {
-            if(flushing.compareAndSet(false,true))worker.execute { try { runCatching { flushAndSend(c.applicationContext) }.onFailure { status = "Napaka zasebne čakalne vrste." } }finally{flushing.set(false)} }
+            if(flushing.compareAndSet(false,true))worker.execute { try { runCatching { flushAndSend(c.applicationContext) }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.425532bfd936").copy(failed=true) } }finally{flushing.set(false)} }
             EventClips.tick(c.applicationContext)
             com.rehab2.calls.CallReportQueue.retry(c.applicationContext)
             main.postDelayed(this, 30000)
@@ -56,16 +56,16 @@ object LiveReporting {
             if (owner(c) != patient) return@runCatching
             put(c, patient, id, kind, texts)
             flushAndSend(c)
-        }.onFailure { status = "Napaka priprave poročila." } }
+        }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.b81c800c4ad1").copy(failed=true) } }
     }
     fun callReview(c: Context, patient: String, id: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
         worker.execute {
             val stored=runCatching {
                 check(owner(c)==patient)
                 put(c, patient, id, "call", texts, attachments)
-            }.getOrElse { status="Napaka priprave poročila klica.";false }
+            }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.442f4dc1f3c8").copy(failed=true);false }
             onStored(stored)
-            if(stored)runCatching { flushAndSend(c) }.onFailure { status="Poročilo čaka v zasebni vrsti." }
+            if(stored)runCatching { flushAndSend(c) }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.7d06479a1af0") }
         }
     }
     /** Stable call ID plus a durable receipt prevents re-queuing after outbox cleanup/restart. */
@@ -80,22 +80,22 @@ object LiveReporting {
                 check(receipts.edit().putString("queued_ids",JSONArray((sent+id).takeLast(200)).toString()).commit())
                 flushAndSend(c)
             }
-        }.onFailure { status="Poročilo zgrešenega klica še ni pripravljeno." } }
+        }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.ec95c81ae4b9") } }
     }
     private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray()): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (to.isEmpty()) { status = "Prejemniki niso nastavljeni v obstoječih nastavitvah e-pošte."; return false }
+        if (to.isEmpty()) { status = com.rehab2.settings.L10n.message("screen.monitor.09e147cb0ca0"); return false }
         val folder = dir(c, patient)
         val file = File(folder, "mail-$id.json"); if (file.exists()) return true
-        if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = "Čakalna vrsta je polna (50); preglejte ali izbrišite zapise."; return false }
+        if (folder.listFiles().orEmpty().count { it.name.startsWith("mail-") } >= 50) { status = com.rehab2.settings.L10n.message("screen.monitor.a7f659fb8963"); return false }
         L10n.init(c)
         val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
         save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
             .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
-        status = "Čaka na pošiljanje."
+        status = com.rehab2.settings.L10n.message("screen.monitor.df92313af302")
         return true
     }
     fun record(patient: String, session: String, event: LiveTestSession.Event) {
@@ -111,9 +111,9 @@ object LiveReporting {
             val rows = json.getJSONArray("events")
             json.put("omitted",json.optInt("omitted")+omittedEvents.getAndSet(0))
             if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
-            rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)))
+            rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)).put("referenceMs",event.referenceMs))
             save(file, json)
-        }.onFailure { status = "Napaka shranjevanja novih dogodkov." } }finally{queuedEvents.decrementAndGet()} }
+        }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.15b3487572d4").copy(failed=true) } }finally{queuedEvents.decrementAndGet()} }
     }
     private fun flushAndSend(c: Context) {
         // Expire private text even for profiles that have not been opened again.
@@ -131,8 +131,9 @@ object LiveReporting {
             if (System.currentTimeMillis() - json.getLong("since") >= interval) {
                 val rows = json.getJSONArray("events")
                 val complete = (0 until rows.length()).joinToString("\n") { i -> val row = rows.getJSONObject(i); "${row.optString("session")} ${row.optLong("ms")} ms [${row.optString("kind")}] ${row.optString("detail")}" }
-                val body = complete.take(22000) + if(complete.length>22000 || json.optInt("omitted")>0) "\n[OMEJITEV POROČILA: del dogodkov izpuščen; to ni popoln prepis seje.]" else ""
-                if (put(c, patient, json.getString("id"), "events", L10n.supported().associateWith{header(c,patient,it)+L10n.text("mail.eventsOriginal",it)+"\n"+body})) events.delete()
+                val body = complete.take(22000)
+                val truncated=complete.length>22000 || json.optInt("omitted")>0
+                if (put(c, patient, json.getString("id"), "events", L10n.supported().associateWith{header(c,patient,it)+L10n.text("mail.eventsOriginal",it)+"\n"+body+(if(truncated) L10n.text("screen.monitor.d31045455946",it) else "")})) events.delete()
             }
         }
         var networkAttempts=0
@@ -146,7 +147,7 @@ object LiveReporting {
                 row.put("state", "cancelled"); save(file, row); return@forEach
             }
             // Provider's idempotency window is 24h. Never auto-resend an uncertain old request.
-            if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = "Rok ponavljanja je potekel; dostava ni potrjena."; return@forEach }
+            if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = com.rehab2.settings.L10n.message("screen.monitor.20ae72b0eb52"); return@forEach }
             if (row.optLong("nextAt") > System.currentTimeMillis()) return@forEach
             if(networkAttempts>=1)return@forEach
             val deliveries=row.optJSONArray("deliveries")
@@ -155,27 +156,27 @@ object LiveReporting {
             networkAttempts++ // Bound one worker pass, including during a slow network outage.
             try {
                 val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
-                check(capability.optBoolean("mail")) { "storitev ni nastavljena" }
+                if(!capability.optBoolean("mail"))throw LiveBackend.HttpFailure(503)
                 check(owner(c)==patient && when(row.getString("kind")) {
                     "startup" -> preferences.getBoolean("startup",false)
                     "events" -> preferences.getBoolean("events",false)
                     else -> true
                 }) { "Dovoljenje je preklicano ali pacient spremenjen." }
                 val request=if(delivery==null)row else JSONObject(row.toString()).apply{
-                    check(capability.optInt("localizedMail")>=1){"Localized mail service unavailable"}
+                    if(capability.optInt("localizedMail")<1)throw LiveBackend.HttpFailure(503)
                     remove("deliveries");put("id",delivery.getString("id"));put("to",delivery.getJSONArray("to"));put("language",delivery.getString("language"));put("text",delivery.getString("text"))
                 }
                 val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false)
                 check(result.optString("state") == "accepted")
                 if(delivery!=null)com.rehab2.settings.RecipientDelivery.accepted(row,delivery,result.optString("providerId"))
                 else row.put("state", "accepted").put("receipt", result.optString("providerId"))
-                status = "Sprejeto pri ponudniku; dostava v predal ni potrjena."
+                status = com.rehab2.settings.L10n.message("screen.monitor.e30d1053a7d5")
             } catch (e: Exception) {
                 if(delivery!=null)com.rehab2.settings.RecipientDelivery.failed(row,delivery,System.currentTimeMillis(),e is LiveBackend.HttpFailure && e.code==409)
                 else {val attempt = row.optInt("attempts") + 1
                     row.put("state", "error").put("attempts", attempt).put("nextAt", System.currentTimeMillis() + minOf(3600000L, 30000L * (1L shl minOf(attempt, 6))))}
-                status = if (e is LiveBackend.HttpFailure && e.code in setOf(403, 404, 503) || e.message?.contains("nastavljena") == true)
-                    "Storitev ni nastavljena ali dostop ni dovoljen; poročilo čaka." else "Napaka pošiljanja; poročilo čaka na ponovitev."
+                status = if (e is LiveBackend.HttpFailure && e.code in setOf(403, 404, 503) || e is com.rehab2.settings.L10n.Failure)
+                    com.rehab2.settings.L10n.message("screen.monitor.12a2da930219").copy(failed=true) else com.rehab2.settings.L10n.message("screen.monitor.807d54a4e31a").copy(failed=true)
             }
             save(file, row)
         }
@@ -186,7 +187,7 @@ object LiveReporting {
             dir(c, patient).listFiles().orEmpty().filter { it.extension == "json" }.forEach { file ->
                 if (file.name == "pending-events.json") file.delete()
                 else { val row = read(file); if (row.optString("state") != "accepted") { row.put("state", "cancelled"); save(file, row) } }
-            }; status = "Neposlana poročila preklicana."
+            }; status = com.rehab2.settings.L10n.message("screen.monitor.3f23dd3ef51e")
         } }
     }
 }

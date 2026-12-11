@@ -6,6 +6,21 @@ import java.util.Locale
 
 /** One local pack format for UI, help, reports, CSV labels and recipient languages. */
 object L10n {
+    /** A runtime message keeps its key and immutable values, so changing UI language does not
+     * leave old asynchronous status text in the previous language. It is not a log payload. */
+    data class Message(val key:String, val arguments:List<Pair<String,Any>> = emptyList(), val failed:Boolean = false) {
+        fun render(c:Context):String=render(ui(c))
+        fun render(language:String):String=text(key,language,*arguments.map { (name,value) -> name to when(value) {
+            is Message -> value.render(language)
+            is Number -> number(value,language)
+            is Boolean -> text(if(value) "value.yes" else "value.no",language)
+            is String -> value
+            else -> error("UNSUPPORTED_TRANSLATION_ARGUMENT")
+        } }.toTypedArray())
+    }
+    fun message(key:String,vararg arguments:Pair<String,Any>)=Message(key,arguments.toList())
+    /** User-facing failures expose a stable code, never arbitrary exception contents. */
+    class Failure(val localized:Message):IllegalStateException(localized.key)
     private var packs:Map<String,Map<String,String>> = emptyMap()
     @Synchronized fun init(context:Context) {
         if(packs.isNotEmpty())return

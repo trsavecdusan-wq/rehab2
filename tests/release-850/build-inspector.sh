@@ -6,7 +6,7 @@ bt="$sdk/build-tools/34.0.0"
 jar="$sdk/platforms/android-34/android.jar"
 out=build/ui850/inspector
 mkdir -p "$out/classes" "$out/dex"
-javac -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-850/DumpInstrumentation.java
+javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-850/DumpInstrumentation.java
 "$bt/d8" --lib "$jar" --output "$out/dex" "$out/classes/com/novarehab/ui850/DumpInstrumentation.class"
 "$bt/aapt" package -f -M tests/release-850/AndroidManifest.xml -I "$jar" -F "$out/unsigned.apk"
 cp "$out/dex/classes.dex" "$out/classes.dex"

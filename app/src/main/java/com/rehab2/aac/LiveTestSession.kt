@@ -9,7 +9,7 @@ import com.rehab2.R
 
 /** Bounded session timeline. Capture consent and lifecycle are owned by LiveCapture. */
 object LiveTestSession {
-    data class Event(val elapsedMs: Long, val kind: String, val detail: String, val tap: Int)
+    data class Event @JvmOverloads constructor(val elapsedMs: Long, val kind: String, val detail: String, val tap: Int, val referenceMs:Long? = null)
     private val events = ArrayList<Event>()
     private var started = 0L
     private var tap = 0
@@ -33,11 +33,11 @@ object LiveTestSession {
     @Synchronized fun stop() { record("session_stop"); active = false; LiveCapture.manualStop() }
     @Synchronized fun clear() { active = false; LiveCapture.stop(); events.clear(); tap = 0; patient = ""; expires = 0L }
     @Synchronized fun elapsedMs():Long = if(started==0L)0L else SystemClock.elapsedRealtime()-started
-    @Synchronized fun annotate(kind:String,detail:String) {
+    @Synchronized fun annotate(kind:String,detail:String,referenceMs:Long? = null) {
         app?.let { validate(it) }
         if(patient.isEmpty() || SystemClock.elapsedRealtime()>=expires)return
         if(events.size>=2000)events.removeAt(0)
-        append(Event(elapsedMs(),kind,detail.take(2000),tap))
+        append(Event(elapsedMs(),kind,detail.take(2000),tap,referenceMs?.takeIf { it in 0..elapsedMs() }))
     }
     @Synchronized fun observation(kind:String,detail:String,startMs:Long) {
         app?.let { validate(it) }
@@ -90,35 +90,38 @@ object LiveTestSession {
                 val host = content.getChildAt(0) as? android.widget.LinearLayout
                 if (host != null) host.addView(this, 2.coerceAtMost(host.childCount), android.widget.LinearLayout.LayoutParams(-1, -2))
             }
-        val state = LiveCapture.indicator()
-        badge.text = "SPREMLJANJE VKLOPLJENO"
+        val state = LiveCapture.indicator(activity)
+        badge.text = com.rehab2.settings.L10n.uiText(activity,"screen.monitor.d1ad7a9f79e5")
         badge.visibility = if (active) View.VISIBLE else View.GONE
         badge.setOnClickListener { stop(); attach(activity) }
         badge.isClickable = true
-        badge.contentDescription = "Spremljanje je vključeno. Dotaknite se za takojšnjo ustavitev. $state"
+        badge.contentDescription = com.rehab2.settings.L10n.uiText(activity,"screen.monitor.a95638681e97","p0" to state)
     }
-    fun report(): String {
+    fun report(c:Context,language:String=com.rehab2.settings.L10n.professional(c)): String {
+        com.rehab2.settings.L10n.init(c)
+        fun t(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.text(key,language,*args)
         val rows = snapshot()
-        if (rows.isEmpty()) return "Ni zabeleženega preizkusa."
+        if (rows.isEmpty()) return t("screen.monitor.e5da369031f2")
         return buildString {
-            appendLine("Dogodki seje; meritve povratnih klicev, ne akustične meritve. AI ni potrjen odgovor.")
-            appendLine("Seja: $sessionId; pacient UUID: $patient")
-            appendLine("Opazovanje ni potrditev bolečine, čustev, strinjanja ali razumevanja.")
+            appendLine(t("screen.monitor.5003d4a8c09c"))
+            appendLine(t("screen.monitor.41d610d7e6f2", "p0" to (sessionId).toString(), "p1" to (patient).toString()))
+            appendLine(t("screen.monitor.b05225023b56"))
             rows.filter { it.kind=="question_ended" }.takeLast(30).forEach { question ->
                 val selection=rows.firstOrNull { it.kind=="tap" && it.elapsedMs>=question.elapsedMs && it.elapsedMs-question.elapsedMs<=120000 }
                 val visible=rows.filter { it.kind=="ai_visible" && kotlin.math.abs(it.elapsedMs-question.elapsedMs)<=20000 }
-                appendLine("Vprašanje končano ${question.elapsedMs} ms; naslednji dotik ${selection?.detail?:"ni zabeležen v 120 s"}; čas do dotika ${selection?.let { "${it.elapsedMs-question.elapsedMs} ms" }?:"—"}; bližnja opažanja ${visible.joinToString { "${it.elapsedMs} ms: ${it.detail}" }.ifBlank { "ni" }}. Časovna bližina ni dokaz odgovora; razumevanje ni potrjeno.")
+                appendLine(t("screen.monitor.d63ea1490782", "p0" to (question.elapsedMs).toString(), "p1" to (selection?.detail?:t("screen.monitor.debe489a21db")).toString(), "p2" to (selection?.let { com.rehab2.settings.L10n.measure(it.elapsedMs-question.elapsedMs,"ms",language) }?:"—").toString(), "p3" to (visible.joinToString { "${it.elapsedMs} ms: ${it.detail}" }.ifBlank { t("screen.monitor.none") }).toString()))
             }
             rows.filter { it.kind == "tap" }.takeLast(50).forEach { t ->
                 val group = rows.filter { it.tap == t.tap }
-                fun delta(kind: String) = group.firstOrNull { it.kind == kind && (kind != "input_ready" || it.elapsedMs >= (group.firstOrNull { e -> e.kind == "playback_end" }?.elapsedMs ?: Long.MAX_VALUE)) }?.let { "${it.elapsedMs - t.elapsedMs} ms" } ?: "—"
-                appendLine("${t.detail}: prikaz ${delta("page_shown")}; začetek ${delta("sound_start")}; konec ${delta("playback_end")}; odziv ${delta("input_ready")}")
+                fun delta(kind: String) = group.firstOrNull { it.kind == kind && (kind != "input_ready" || it.elapsedMs >= (group.firstOrNull { e -> e.kind == "playback_end" }?.elapsedMs ?: Long.MAX_VALUE)) }?.let { com.rehab2.settings.L10n.measure(it.elapsedMs-t.elapsedMs,"ms",language) } ?: "—"
+                appendLine(t("screen.monitor.e3ebfc0e7920", "p0" to (t.detail).toString(), "p1" to (delta("page_shown")).toString(), "p2" to (delta("sound_start")).toString(), "p3" to (delta("playback_end")).toString(), "p4" to (delta("input_ready")).toString()))
             }
             val corrections = rows.count { it.kind == "correction" || it.detail in setOf("correct_message", "not_this", "dont_understand") }
-            if (corrections > 0) appendLine("PREDLOG ZA PREGLED: $corrections popravkov/nerazumevanj. S pacientko preverite pomen izbrane ikone; možne dopolnitve sodijo na drugo stran ali podikone.")
-            appendLine("Časovnica (zadnjih 200 dogodkov):")
-            rows.takeLast(200).forEach { appendLine("${it.elapsedMs} ms [${it.kind}]: ${it.detail}") }
-            appendLine("Predlogi ne spreminjajo komunikatorja. Spremembo potrdi skrbnik v urejevalniku.")
+            if (corrections > 0) appendLine(t("screen.monitor.d674ef33aa00", "p0" to (corrections).toString()))
+            appendLine(t("screen.monitor.5ac066829c5c"))
+            appendLine(t("screen.monitor.originalEvidence"))
+            rows.takeLast(200).forEach { appendLine("${com.rehab2.settings.L10n.measure(it.elapsedMs,"ms",language)} [${it.kind}]: ${it.detail}") }
+            appendLine(t("screen.monitor.765181408ef6"))
         }
     }
 }

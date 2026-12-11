@@ -9,10 +9,19 @@ def adb(*args,check=True):
 def shell(s):return adb('shell',s)
 def hierarchy():
  remote='/sdcard/Android/data/com.novarehab.ui850/files/tree.xml'
- adb('shell','rm','-f',remote)
- result=adb('shell','am','instrument','-w','com.novarehab.ui850/.DumpInstrumentation')
- raw=adb('shell','cat',remote)
- return ET.fromstring(raw),raw
+ for attempt in range(3):
+  adb('shell','rm','-f',remote)
+  result=adb('shell','am','instrument','-w','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'hierarchy-inspector-last.txt').write_text(result)
+  raw=adb('shell','cat',remote,check=False)
+  if raw.strip():return ET.fromstring(raw),raw
+  # A restarting window may briefly have no accessibility root. Preserve the actual
+  # instrumentation result and retry only this read, never repeat a user action.
+  (out/f'hierarchy-inspector-missing-{attempt}.txt').write_text(result)
+  time.sleep(1)
+ (out/'hierarchy-failure-logcat.txt').write_text(adb('logcat','-d','-t','1500'))
+ (out/'hierarchy-failure-activities.txt').write_text(shell('dumpsys activity activities'))
+ raise AssertionError('Inspector produced no hierarchy after three reads: '+result)
 def save(name):
  print('UI checkpoint:',name,flush=True)
  for _ in range(3):

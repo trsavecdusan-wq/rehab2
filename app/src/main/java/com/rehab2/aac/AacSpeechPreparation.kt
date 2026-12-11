@@ -7,9 +7,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 object AacSpeechPreparation {
     private val running = AtomicBoolean(false)
     @Volatile private var cancelled = false
-    @Volatile var status = "Govor še ni pripravljen."
+    @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.b19633ac3326")
         private set
-    fun cancel() { cancelled = true; status = "Ustavljanje po trenutni zahtevi …" }
+    fun cancel() { cancelled = true; status = com.rehab2.settings.L10n.message("screen.monitor.a8d37f3278cc") }
     fun start(context: Context, language: String): Boolean {
         if (!running.compareAndSet(false, true)) return false
         cancelled = false
@@ -40,12 +40,12 @@ object AacSpeechPreparation {
                 for ((index, phrase) in phrases.withIndex()) {
                     if (cancelled || AacPatientImages.store(app).currentPatientId() != patientId) break
                     val text = AacPatientVoiceSettings.text(app, phrase.first, language)
-                    status = "Priprava ${index + 1}/${phrases.size}; pripravljeno $ready"
+                    status = com.rehab2.settings.L10n.message("screen.monitor.0883f306875c", "p0" to (index + 1), "p1" to (phrases.size), "p2" to (ready))
                     coordinator.getOrGenerateSpeechFile(text, language, phrase.second, speed)
                     if (cache.getGeneratedSpeechFile(text, language, phrase.second, speed) != null) ready++
                 }
-                status = "${if (cancelled) "Prekinjeno" else "Končano"}: $ready/${phrases.size} novih ali že shranjenih posnetkov."
-            } catch (_: Exception) { status = "Priprava ni uspela. Preverite nastavitve govora in povezavo." }
+                status = com.rehab2.settings.L10n.message("screen.monitor.bf2d1bd7f75c", "p0" to (if (cancelled) com.rehab2.settings.L10n.message("screen.monitor.5ad24386601b") else com.rehab2.settings.L10n.message("screen.monitor.cd8307698936")), "p1" to (ready), "p2" to (phrases.size))
+            } catch (_: Exception) { status = com.rehab2.settings.L10n.message("screen.monitor.b8f6c9511390") }
             finally { running.set(false) }
         }.start()
         return true

@@ -18,6 +18,13 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Device-scoped credential, never the provider's API key; excluded from backup. */
 object LiveBackend {
+    fun failure(error:Throwable):com.rehab2.settings.L10n.Message = when(error) {
+        is com.rehab2.settings.L10n.Failure -> error.localized.copy(failed=true)
+        is HttpFailure -> com.rehab2.settings.L10n.message("screen.monitor.httpFailure","code" to error.code.toString()).copy(failed=true)
+        else -> com.rehab2.settings.L10n.message("screen.monitor.networkFailure").copy(failed=true)
+    }
+    private fun requireSetting(valid:Boolean,key:String) {if(!valid)throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message(key))}
+
     class HttpFailure(val code:Int): java.io.IOException("Backend HTTP $code")
     private const val ALIAS = "novarehab_live_device"
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
@@ -28,7 +35,7 @@ object LiveBackend {
     private val reviewClient = client.newBuilder().readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).build()
     private fun file(c: Context) = java.io.File(c.noBackupFilesDir, "live-backend.json")
     private fun key(): SecretKey {
-        check(Build.VERSION.SDK_INT >= 23) { "Zajem zahteva Android 6 ali novejši." }
+        requireSetting(Build.VERSION.SDK_INT >= 23, "screen.monitor.167c7e904f5b")
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         return (store.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -41,12 +48,12 @@ object LiveBackend {
     fun url(c: Context): String = runCatching { configuration(c).getString("url") }.getOrDefault("")
     fun save(c: Context, url: String, token: String) {
         val uri = java.net.URI(url.trim().trimEnd('/'))
-        require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/")) { "Vnesite korenski HTTPS-naslov strežnika." }
-        require(token.length in 32..256 && !token.startsWith("sk-")) { "Vnesite omejeni ključ naprave, ne ključa ponudnika API." }
+        requireSetting(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/"), "screen.monitor.c631197c6b19")
+        requireSetting(token.length in 32..256 && !token.startsWith("sk-"), "screen.monitor.64ffe67c2461")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         val target = file(c)
-        check(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true) { "Zasebne mape povezave ni mogoče ustvariti." }
+        requireSetting(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true, "screen.monitor.434b42f90735")
         val atomic = android.util.AtomicFile(target)
         val output = atomic.startWrite()
         try {
@@ -57,14 +64,14 @@ object LiveBackend {
     }
     fun deviceToken(c: Context): String {
         val json = try { configuration(c) } catch (_: java.io.FileNotFoundException) {
-            throw IllegalStateException("Storitev ni nastavljena. Shranite HTTPS-naslov in ključ naprave.")
+            throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.monitor.caa114206cf8"))
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
     fun cancel() { current?.cancel() }
     fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String = deviceToken(c), track: Boolean = true, onCall: ((Call) -> Unit)? = null): JSONObject {
-        val base = url(c); check(base.startsWith("https://")) { "Backend ni nastavljen." }
+        val base = url(c); requireSetting(base.startsWith("https://"), "screen.monitor.23838cb7318d")
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $token")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
         val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client

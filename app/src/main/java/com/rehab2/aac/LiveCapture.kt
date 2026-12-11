@@ -61,7 +61,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     private var reader: ImageReader? = null
     private var cameraThread: HandlerThread? = null
     @Volatile private var cameraSerial = 0
-    @Volatile var status = "Backend in zajem še nista preverjena."
+    @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.63d1432344ed")
         private set
     private val audioGate=CaptureAudioGate { SystemClock.elapsedRealtime() }
     @Volatile var audioVerified = false
@@ -103,9 +103,9 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
 
     fun check(c: Context, done: (String) -> Unit) {
         io.execute {
-            val result = runCatching { val r=LiveBackend.request(c,"/v1/health",JSONObject().put("camera",LiveCaptureSettings.load(c).camera)); check(r.optBoolean("ready") && r.optInt("protocol")==1); "Backend povezan; mikrofon in kamera še nista preverjena z zajemom." }
-                .getOrElse { it.message ?: "Povezava ni uspela." }
-            main.post { status=result; done(result) }
+            val result = runCatching { val r=LiveBackend.request(c,"/v1/health",JSONObject().put("camera",LiveCaptureSettings.load(c).camera)); check(r.optBoolean("ready") && r.optInt("protocol")==1); com.rehab2.settings.L10n.message("screen.monitor.8146b9783454") }
+                .getOrElse { LiveBackend.failure(it) }
+            main.post { status=result; done(result.render(c)) }
         }
     }
     fun start(activity: Activity, microphone: Boolean, useCamera: Boolean, done: (Boolean) -> Unit) {
@@ -118,8 +118,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         mic = microphone; camera = useCamera; audioVerified = false; cameraVerified = false
         val settings=LiveCaptureSettings.load(activity);sendAi=settings.sendAi;keepRaw=settings.keepRaw
         val epoch = ++generation
-        if ((!mic && !camera) || !sendAi) { sessionReady=true;status = "Lokalna seja; brez pošiljanja AI. Čakam zajem.";resumeCapture();done(true);return }
-        status = "Preverjam povezavo; zajem še ni vključen."
+        if ((!mic && !camera) || !sendAi) { sessionReady=true;status = com.rehab2.settings.L10n.message("screen.monitor.11b53f4b30ce");resumeCapture();done(true);return }
+        status = com.rehab2.settings.L10n.message("screen.monitor.3d410154af64")
         io.execute {
             var createdId = ""; var createdToken = ""
             val result = runCatching {
@@ -137,8 +137,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                     remoteId=createdId;remoteToken=createdToken
                     sessionReady=true
                     LiveTestSession.record("external_consent", "OpenAI prek nastavljenega backenda; mikrofon=$mic, kamera=$camera; brez trajne hrambe posnetkov")
-                    status="Povezava preverjena; čakam prvi zajem."; resumeCapture(); done(true)
-                } else { status="Povezava ni uspela. Zajem je izključen; lokalni dogodki ostanejo na voljo."; done(false) }
+                    status=com.rehab2.settings.L10n.message("screen.monitor.109c31bee059"); resumeCapture(); done(true)
+                } else { status=com.rehab2.settings.L10n.message("screen.monitor.b5e7b5de4a0c").copy(failed=true); done(false) }
             }
         }
     }
@@ -148,12 +148,12 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         sessionReady=false
         val id=remoteId;val token=remoteToken;remoteId="";remoteToken=""
         app?.let { if(id.isNotEmpty())deleteRemote(it,id,token) }
-        mic=false;camera=false;status="Zajem ustavljen."
+        mic=false;camera=false;status=com.rehab2.settings.L10n.message("screen.monitor.f7271914c3a9")
     }
     private fun deleteRemote(c: Context,id: String,token: String) {
         // Separate worker allows deletion to abort an in-flight provider request immediately.
         Thread { runCatching { LiveBackend.request(c,"/v1/sessions/$id",null,token,false) }.onFailure {
-            main.post { if(remoteId.isEmpty() && !sessionReady)status="Zajem ustavljen. Strežnik ni dosegljiv za izbris; seja samodejno poteče v največ 30 minutah. Surovih posnetkov ne hrani." }
+            main.post { if(remoteId.isEmpty() && !sessionReady)status=com.rehab2.settings.L10n.message("screen.monitor.939e8ed03b3f") }
         } }.start()
     }
     private fun allowed(a: Activity) = a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
@@ -165,21 +165,21 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         val a=visible.get() ?: return
         LiveTestSession.validate(a)
         if (!unlocked(a) || !policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
-        if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();status="Seja je po 30 minutah potekla. Za nadaljevanje jo ročno zaženite.";return}
+        if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return}
         stopCapture(); val epoch=captureGeneration
         if(mic) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(epoch)
-            else { mic=false; status="Mikrofon nima dovoljenja; kamera in komunikator ostaneta na voljo." }
+            else { mic=false; status=com.rehab2.settings.L10n.message("screen.monitor.cec80fc114ff") }
         }
         if(camera) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera(a,epoch)
-            else { camera=false; status="Kamera nima dovoljenja; mikrofon in komunikator ostaneta na voljo." }
+            else { camera=false; status=com.rehab2.settings.L10n.message("screen.monitor.f14f31d079ae") }
         }
         main.post(object:Runnable{override fun run(){
             if(!valid(epoch))return
             app?.let { LiveTestSession.validate(it) }
             if(!unlocked(a)){stopCapture();LiveQuestionChoices.clear("screen_locked");return}
-            if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop();status="Seja je po 30 minutah potekla. Za nadaljevanje jo ročno zaženite.";return }
+            if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return }
             main.postDelayed(this,1000)
         }})
     }
@@ -223,7 +223,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                         .put("appSpeechOverlap",false).put("startMs",segment.startMs).put("endMs",segment.endMs)
                         .put("questionEndMs",segment.speechEndMs),speech)
                 }
-            } catch(_:Exception) { if(valid(epoch)) { audioVerified=false;status="Napaka mikrofona; komunikator ostaja uporaben."; LiveTestSession.record("capture_error","microphone") } }
+            } catch(_:Exception) { if(valid(epoch)) { audioVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.635f0bc35711").copy(failed=true); LiveTestSession.record("capture_error","microphone") } }
             finally { resources.release { runCatching { rec?.stop() };runCatching { rec?.release() };if(recording===rec)recording=null } }
         }
     }
@@ -288,17 +288,17 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                                 for(i in 0..2)handler.postDelayed({if(cameraValid())resources.open(epoch){runCatching { session.capture(request,null,handler) }}},i*500L)
                                 handler.postDelayed(this,20000)
                             }})
-                            }.onFailure{session.close();device.close();cameraVerified=false;status="Napaka priprave kamere."} })session.close()
+                            }.onFailure{session.close();device.close();cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.dd9a04106845").copy(failed=true)} })session.close()
                         }
-                        override fun onConfigureFailed(session:CameraCaptureSession){session.close();device.close();if(cameraValid()){cameraVerified=false;status="Napaka: kamera ni pripravljena."}}
+                        override fun onConfigureFailed(session:CameraCaptureSession){session.close();device.close();if(cameraValid()){cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.9c137f43e1d3").copy(failed=true)}}
                     },main)
-                    }.onFailure{device.close();cameraVerified=false;status="Napaka odpiranja kamere."} })device.close()
+                    }.onFailure{device.close();cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.2c33a2e5dc22").copy(failed=true)} })device.close()
                 }
-                override fun onDisconnected(device:CameraDevice){device.close();if(cameraValid()){cameraVerified=false;status="Napaka: kamera odklopljena."}}
-                override fun onError(device:CameraDevice,error:Int){device.close();if(cameraValid()){cameraVerified=false;status="Napaka kamere; komunikator ostaja uporaben."}}
+                override fun onDisconnected(device:CameraDevice){device.close();if(cameraValid()){cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.8122401bb5dd").copy(failed=true)}}
+                override fun onError(device:CameraDevice,error:Int){device.close();if(cameraValid()){cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.c211740b38ef").copy(failed=true)}}
             },main)
             }
-        }catch(_:Exception){cameraOpening=false;releaseCameraLease();cameraVerified=false;status="Napaka: kamera ni dosegljiva; komunikator ostaja uporaben.";LiveTestSession.record("capture_error","camera")}
+        }catch(_:Exception){cameraOpening=false;releaseCameraLease();cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.527bf82d087d").copy(failed=true);LiveTestSession.record("capture_error","camera")}
     }
     fun eventVideo(owner:String,sessionId:String,done:(EventVideo.Result?)->Unit) {
         main.post {
@@ -324,7 +324,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             if(kind=="audio")LivePatientNotes.saveRaw(c,sessionPatient,"wav",Base64.decode(body.getString("wav"),Base64.NO_WRAP))
             else for(i in 0 until body.getJSONArray("frames").length()) LivePatientNotes.saveRaw(c,sessionPatient,"jpg",Base64.decode(body.getJSONArray("frames").getString(i),Base64.NO_WRAP))
         } }
-        if(!sendAi){status="Lokalni zajem preverjen • MIK $audioVerified • KAMERA $cameraVerified • brez pošiljanja AI";return}
+        if(!sendAi){status=com.rehab2.settings.L10n.message("screen.monitor.3e3ad9c0fc2b", "p0" to (audioVerified), "p1" to (cameraVerified));return}
         if(!busy.compareAndSet(false,true)){LiveTestSession.record("capture_skipped","Storitev zasedena; brez čakalne vrste.");return}
         val id=remoteId;val token=remoteToken;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
         io.execute {
@@ -349,17 +349,21 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                         LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body)
                     else LiveTestSession.record("question_stale","capture/speech changed before display")
                 }
-                status="Povezano • mikrofon ${if(mic) if(audioVerified) "zajem preverjen" else "čakam segment" else "izključen"} • kamera ${if(camera) if(cameraVerified) "zajem preverjen" else "čakam slike" else "izključena"} • pošiljanje OpenAI"
-            }catch(error:Exception){if(valid(epoch)){main.post { if(valid(epoch))LiveQuestionChoices.clear("network_unavailable") };status="Napaka povezave; segment zavržen. Komunikator deluje; naslednji zajem poskusi znova.";LiveTestSession.record("network_error",kind)
+                status=com.rehab2.settings.L10n.message("screen.monitor.39e0fe099a90", "p0" to (if(mic) if(audioVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.81a35fe2a783") else com.rehab2.settings.L10n.message("screen.monitor.1afac640b4cc")), "p1" to (if(camera) if(cameraVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.2a86234bcf3a") else com.rehab2.settings.L10n.message("screen.monitor.572e0228f5a1")))
+            }catch(error:Exception){if(valid(epoch)){main.post { if(valid(epoch))LiveQuestionChoices.clear("network_unavailable") };status=com.rehab2.settings.L10n.message("screen.monitor.2ac1bc3ed409").copy(failed=true);LiveTestSession.record("network_error",kind)
                 if(error is LiveBackend.HttpFailure && error.code in setOf(401,403,410,429))main.post {
-                    if(valid(epoch)){LiveTestSession.stop();status="Seja je potekla ali dosegla omejitev. Samodejni predlogi niso na voljo; ročno ponovno povežite."}
+                    if(valid(epoch)){LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.d963f560ac83").copy(failed=true)}
                 }
             }}
             finally {busy.set(false)}
         }
     }
     fun stateForReport() = org.json.JSONObject().put("microphone",recording!=null).put("camera",cameraSession!=null||EventVideo.active).put("video",EventVideo.active).put("ai",sessionReady&&remoteId.isNotBlank()&&sendAi)
-    fun indicator() = "MIK ${if(recording != null) "●" else "—"} · KAM ${if(cameraSession != null || EventVideo.active) "●" else "—"}${if(EventVideo.active) " · VIDEO ●" else ""} · AI ${if(sessionReady && remoteId.isNotBlank() && sendAi) "●" else "—"}${if(status.startsWith("Napaka")) " !" else ""}"
+    fun indicator(c:Context) = com.rehab2.settings.L10n.uiText(c,"screen.monitor.indicator",
+        "mic" to if(recording!=null) "●" else "—", "camera" to if(cameraSession!=null||EventVideo.active) "●" else "—",
+        "video" to if(EventVideo.active) "●" else "—", "ai" to if(sessionReady&&remoteId.isNotBlank()&&sendAi) "●" else "—",
+        "error" to if(status.failed) " !" else "")
+
     override fun onActivityResumed(a:Activity){
         visible=WeakReference(a)
         LiveTestSession.validate(a)
@@ -370,7 +374,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             val decision=policy.autoStart(s.microphone,s.camera,ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED,
                 ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) ?: return
             val (m,cam)=decision
-            if(m||cam)start(a,m,cam){} else if(s.microphone||s.camera)status="Spremljanje ni vključeno: dovoljenje je zavrnjeno. Komunikator je na voljo."
+            if(m||cam)start(a,m,cam){} else if(s.microphone||s.camera)status=com.rehab2.settings.L10n.message("screen.monitor.b08f9549cc41").copy(failed=true)
         }
     }
     override fun onActivityPaused(a:Activity){if(visible.get()===a){visible.clear();stopCapture();LiveBackend.cancel();LiveQuestionChoices.clear("foreground_left")}}

@@ -171,7 +171,16 @@ public class DumpInstrumentation extends Instrumentation {
         return "PASS: installed learning repository; two synthetic SL/UK profiles, left/right configuration, separate progress, adaptation, idempotent/terminal/stale writes, pause, offline reopen, immutable private-gallery work copy, owner rejection and encrypted content. No real patient records accessed.";
     }
     private static Object invoke(Object target,String name,Object... arguments)throws Exception {
-        for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length)return method.invoke(target,arguments);
+        for(java.lang.reflect.Method method:target.getClass().getMethods())if(method.getName().equals(name)&&method.getParameterTypes().length==arguments.length){
+            boolean compatible=true;Class<?>[] types=method.getParameterTypes();
+            for(int i=0;i<types.length;i++){
+                Class<?> type=types[i];Object value=arguments[i];
+                if(value==null){compatible&=!type.isPrimitive();continue;}
+                compatible&=type.isInstance(value)||(type==boolean.class&&value instanceof Boolean)||(type==int.class&&value instanceof Integer)||
+                    (type==long.class&&value instanceof Long)||(type==double.class&&value instanceof Double)||(type==float.class&&value instanceof Float);
+            }
+            if(compatible)return method.invoke(target,arguments);
+        }
         throw new NoSuchMethodException(name);
     }
     private String testLocalization()throws Exception {
@@ -185,6 +194,36 @@ public class DumpInstrumentation extends Instrumentation {
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
+        Class<?> messageType=loader.loadClass("com.rehab2.settings.L10n$Message"),pairType=loader.loadClass("kotlin.Pair");
+        Object nested=messageType.getConstructor(String.class,java.util.List.class,boolean.class).newInstance("value.yes",java.util.Collections.emptyList(),false);
+        java.util.List<Object> messageArguments=new java.util.ArrayList<>();
+        messageArguments.add(pairType.getConstructor(Object.class,Object.class).newInstance("p0",nested));
+        messageArguments.add(pairType.getConstructor(Object.class,Object.class).newInstance("p1",false));
+        Object statusMessage=messageType.getConstructor(String.class,java.util.List.class,boolean.class).newInstance("screen.monitor.3e3ad9c0fc2b",messageArguments,true);
+        String ukrainianStatus=(String)invoke(statusMessage,"render","uk"),slovenianStatus=(String)invoke(statusMessage,"render","sl");
+        check(ukrainianStatus.contains("Так")&&ukrainianStatus.contains("Ні")&&!ukrainianStatus.contains("preverjen"),"Nested async status mixed languages");
+        check(slovenianStatus.contains("Da")&&slovenianStatus.contains("Ne")&&!slovenianStatus.contains("перевірено"),"Status retained previous language");
+        check((Boolean)invoke(statusMessage,"getFailed"),"Translated status changed failure state");
+        Object notes=loader.loadClass("com.rehab2.aac.LivePatientNotes").getField("INSTANCE").get(null);
+        check(!(Boolean)invoke(notes,"confirmedSource","observed_unknown")&&!(Boolean)invoke(notes,"confirmedSource","OPAŽANJE: nepotrjeno / NE VEM"),"Unconfirmed observation became confirmed");
+        check((Boolean)invoke(notes,"confirmedSource","PACIENT: izrecno potrjeno")&&(Boolean)invoke(notes,"confirmedSource","patient_confirmed"),"Legacy source lost its stable meaning");
+        Class<?> eventType=loader.loadClass("com.rehab2.aac.LiveTestSession$Event");
+        Object confirmation=eventType.getConstructor(long.class,String.class,String.class,int.class,Long.class).newInstance(6000L,"review_confirmed","Підтверджено: оригінальний запис",1,5000L);
+        Object suggestions=loader.loadClass("com.rehab2.aac.LiveSuggestions").getField("INSTANCE").get(null);
+        check((Boolean)invoke(suggestions,"confirms",confirmation,5000L)&&!(Boolean)invoke(suggestions,"confirms",confirmation,500L),"Confirmation depends on translated text or partial timestamp");
+        Object backend=loader.loadClass("com.rehab2.aac.LiveBackend").getField("INSTANCE").get(null);
+        Object safeFailure=invoke(backend,"failure",new java.io.IOException("SYNTHETIC_SECRET_MUST_NOT_BE_SHOWN"));
+        check(!((String)invoke(safeFailure,"render","uk")).contains("SYNTHETIC_SECRET"),"Exception details leaked to localized error");
+        Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
+        java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
+        java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);
+        String originalObservation="ČŠŽ — ОРИГІНАЛ: Її Єє Ґґ; {p0}";
+        try {
+            events.clear();events.add(eventType.getConstructor(long.class,String.class,String.class,int.class,Long.class).newInstance(1000L,"note_observed",originalObservation,0,null));
+            String slReport=(String)invoke(timeline,"report",getContext(),"sl"),ukReport=(String)invoke(timeline,"report",getContext(),"uk");
+            check(slReport.contains("Dogodki seje")&&ukReport.contains("Події сеансу")&&!ukReport.contains("Dogodki seje"),"Session report has wrong language");
+            check(slReport.contains(originalObservation)&&ukReport.contains(originalObservation),"Original observation translated or interpolated");
+        } finally {events.clear();}
         for(String language:new String[]{"sl","uk"}) {
             check(Math.abs((Double)invoke(l10n,"parseNumber","0,88",language)-0.88)<0.00001,"Localized speech speed misread");
             check(Math.abs((Double)invoke(l10n,"parseNumber","1.10",language)-1.10)<0.00001,"Canonical speed rejected");

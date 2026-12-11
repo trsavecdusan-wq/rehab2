@@ -8,6 +8,13 @@ import java.util.UUID
 
 /** Editable caregiver evidence belongs only to the current private patient profile. */
 object LivePatientNotes {
+    val sourceCodes=listOf("caregiver_history","patient_confirmed","caregiver_confirmed","observed_unknown")
+    private val legacySources=listOf("SKRBNIK: navade pred poškodbo","PACIENT: izrecno potrjeno","SKRBNIK: potrjena sposobnost ali preferenca","OPAŽANJE: nepotrjeno / NE VEM","NEZNAN / NE VEM","PACIENT — ročno potrjen","SKRBNIK — ročno potrjen")
+    private val legacyCodes=sourceCodes+listOf("observed_unknown","patient_confirmed","caregiver_confirmed")
+    fun sourceCode(value:String)=legacySources.indexOf(value).takeIf { it>=0 }?.let { legacyCodes[it] } ?: value
+    fun sourceLabel(c:Context,value:String):String {val code=sourceCode(value);return if(code in sourceCodes)com.rehab2.settings.L10n.uiText(c,"screen.monitor.source.$code") else value}
+    fun confirmedSource(value:String)=sourceCode(value) in setOf("caregiver_history","patient_confirmed","caregiver_confirmed")
+
     private fun dir(c: Context): File {
         val id = AacPatientImages.store(c).currentPatientId()
         require(id.matches(Regex("[A-Za-z0-9_-]+")))
@@ -15,9 +22,9 @@ object LivePatientNotes {
     }
     fun load(c: Context): JSONArray = runCatching { JSONArray(File(dir(c), "profile.json").readText()) }.getOrElse { JSONArray() }
     fun add(c: Context, text: String, source: String, evidence: String = "") {
-        require(text.isNotBlank())
-        val rows = load(c); require(rows.length() < 100) { "Največ 100 zapisov; popravite ali odstranite stare." }
-        rows.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", text.take(2000)).put("source", source)
+        if(text.isBlank())throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.monitor.emptyNote"))
+        val rows = load(c); if(rows.length()>=100)throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.monitor.c95915046ac6"))
+        rows.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", text.take(2000)).put("source", sourceCode(source)).put("originalLanguage",com.rehab2.settings.L10n.ui(c))
             .put("evidence", evidence.take(2000)).put("updatedAt", System.currentTimeMillis()))
         File(dir(c), "profile.json").writeText(rows.toString(2))
     }

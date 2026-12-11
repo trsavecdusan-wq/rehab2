@@ -12,11 +12,20 @@ import java.util.zip.ZipOutputStream
 
 /** Private event bundles. Optional real MP4 capture needs a separate opt-in. */
 object EventClips {
+    fun formatLabel(c:Context,row:JSONObject):String = when(val original=row.optString("format")) {
+        "WAV + časovno označene JPEG slike; NI VIDEO" -> com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipFormat.images")
+        "MP4 video + ločen WAV zvok na skupni časovnici; brez sklepanja o razumevanju" -> com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipFormat.video")
+        else -> original // Unknown original metadata is not rewritten or guessed.
+    }
+    fun stateLabel(c:Context,row:JSONObject):String {
+        val state=row.optString("state").takeIf { it in setOf("local","waiting","delete_pending","deleted","stored_private") } ?: "unknown"
+        return com.rehab2.settings.L10n.uiText(c,"screen.monitor.clipState.$state")
+    }
     private val worker=Executors.newSingleThreadExecutor()
     private val ticking=java.util.concurrent.atomic.AtomicBoolean(false)
     private val captureQueued=java.util.concurrent.atomic.AtomicInteger(0)
     private var latestCamera:Triple<String,String,JSONObject>?=null
-    @Volatile var status="Testni izseki niso vključeni."
+    @Volatile var status=com.rehab2.settings.L10n.message("screen.monitor.5aa3c7bc1dcf")
         private set
     fun prefs(c:Context,owner:String=AacPatientImages.store(c).currentPatientId())=c.getSharedPreferences("event_clips_848_$owner",Context.MODE_PRIVATE)
     private fun dir(c:Context,owner:String)=File(c.noBackupFilesDir,"live-patients/$owner/event-clips").also { check(it.isDirectory||it.mkdirs()) }
@@ -29,7 +38,7 @@ object EventClips {
     fun testVideo(c:Context) {
         val owner=AacPatientImages.store(c).currentPatientId()
         if(!LiveTestSession.active||!prefs(c,owner).getBoolean("capture",false)||!prefs(c,owner).getBoolean("video",false)){
-            status="Najprej posebej dovolite izseke/video in zaženite lokalno spremljanje s kamero in mikrofonom.";return
+            status=com.rehab2.settings.L10n.message("screen.monitor.8f3f22d2a369");return
         }
         val emptyWav=java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .put("RIFF".toByteArray()).putInt(36).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
@@ -40,11 +49,11 @@ object EventClips {
     }
     fun capture(c:Context,owner:String,session:String,question:String,audio:JSONObject) {
         if(!prefs(c,owner).getBoolean("capture",false))return
-        if(captureQueued.incrementAndGet()>2){captureQueued.decrementAndGet();status="Zapis izseka zaseden; nov izsek izpuščen.";return}
+        if(captureQueued.incrementAndGet()>2){captureQueued.decrementAndGet();status=com.rehab2.settings.L10n.message("screen.monitor.018671e6dcb2");return}
         val camera=synchronized(this){latestCamera?.takeIf { it.first==owner&&it.second==session&&kotlin.math.abs(it.third.optLong("endMs")-audio.optLong("startMs"))<=20000 }?.third}
         worker.execute { try { runCatching {
             if(AacPatientImages.store(c).currentPatientId()!=owner||!prefs(c,owner).getBoolean("capture",false))return@runCatching
-            if(rows(c,owner).size>=20){status="Dosežena omejitev 20 izsekov. Najprej pregled/izbris.";return@runCatching}
+            if(rows(c,owner).size>=20){status=com.rehab2.settings.L10n.message("screen.monitor.444ca8b0d1ed");return@runCatching}
             val id=UUID.randomUUID().toString();val folder=dir(c,owner);val file=File(folder,"$id.zip");val pending=File(folder,"$id.pending")
             val manifest=JSONObject().put("format","WAV + časovno označene JPEG slike; NI VIDEO").put("session",session)
                 .put("question",question.take(2000)).put("speaker","unknown").put("understanding","ni potrjeno")
@@ -59,13 +68,13 @@ object EventClips {
                 }
                 check(pending.length()<=2_000_000){"Izsek presega omejitev 2 MB."};check(pending.renameTo(file))
                 write(File(folder,"$id.json"),JSONObject().put("id",id).put("patient",owner).put("createdAt",System.currentTimeMillis()).put("state","local").put("question",question.take(500)).put("format",manifest.getString("format")))
-                status="Izsek shranjen zasebno za 7 dni; ni poslan."
+                status=com.rehab2.settings.L10n.message("screen.monitor.839dc166b6d6")
                 if(prefs(c,owner).getBoolean("video",false))LiveCapture.eventVideo(owner,session){result->
-                    if(result==null){status="Zvok/slike shranjeni; video ni na voljo ali je bil preklican."}
+                    if(result==null){status=com.rehab2.settings.L10n.message("screen.monitor.6315db1589b7")}
                     else worker.execute { try { attachVideo(c,owner,id,session,result) }finally{result.video.delete()} }
                 }
             }finally{pending.delete()}
-        }.onFailure { status="Napaka lokalnega izseka; komunikator ostaja uporaben." } }finally{captureQueued.decrementAndGet()} }
+        }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.8e6c97289db7").copy(failed=true) } }finally{captureQueued.decrementAndGet()} }
     }
     private fun attachVideo(c:Context,owner:String,id:String,session:String,result:EventVideo.Result) {
         runCatching {
@@ -94,20 +103,20 @@ object EventClips {
                     }
                     check(pending.length()<=2_000_000);android.system.Os.rename(pending.path,target.path)
                     row.put("format",manifest.getString("format"));write(File(folder,"$id.json"),row)
-                    status="Dejanski video in časovnica shranjena zasebno; zvok ${if(result.wav!=null)"v ločenem WAV" else "ni na voljo"}."
+                    status=com.rehab2.settings.L10n.message("screen.monitor.a8384c48c99a", "p0" to (if(result.wav!=null)com.rehab2.settings.L10n.message("screen.monitor.e91acc197367") else com.rehab2.settings.L10n.message("screen.monitor.86c6e55c892f")))
                 }
             }finally{pending.delete()}
-        }.onFailure { status="Dodajanje videa ni potrjeno; preverite lokalni izsek pred deljenjem." }
+        }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.0ef467a9f86d") }
     }
     fun share(c:Context,id:String){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{
         check(prefs(c,owner).getBoolean("share",false)){"Deljenje ni dovoljeno."}
         val file=File(dir(c,owner),"$id.json");val row=rows(c,owner).first{it.getString("id")==id}
         check(row.optString("state") !in setOf("delete_pending","deleted"));row.put("state","waiting");write(file,row);maintain(c,owner)
-    }.onFailure{status=it.message?:"Napaka izseka"}}}
+    }.onFailure{status=com.rehab2.settings.L10n.message("screen.monitor.c1f79114e081").copy(failed=true)}}}
     fun delete(c:Context,id:String?=null){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{
         rows(c,owner).filter{id==null||it.getString("id")==id}.forEach { row->revoke(c,owner,row) };maintain(c,owner)
-    }.onFailure{status="Izbris čaka na povezavo."}}}
-    fun cancel(c:Context){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{rows(c,owner).filter{it.optString("state")=="waiting"}.forEach{it.put("state","local");write(File(dir(c,owner),"${it.getString("id")}.json"),it)};status="Neposlani izseki preklicani."}}}
+    }.onFailure{status=com.rehab2.settings.L10n.message("screen.monitor.3abc8f375af7")}}}
+    fun cancel(c:Context){val owner=AacPatientImages.store(c).currentPatientId();worker.execute{runCatching{rows(c,owner).filter{it.optString("state")=="waiting"}.forEach{it.put("state","local");write(File(dir(c,owner),"${it.getString("id")}.json"),it)};status=com.rehab2.settings.L10n.message("screen.monitor.391e112f706a")}}}
     fun tick(c:Context){if(!ticking.compareAndSet(false,true))return;worker.execute { try { runCatching {
         EventVideo.prune(c)
         File(c.noBackupFilesDir,"live-patients").listFiles().orEmpty().filter { it.isDirectory&&it.name.matches(Regex("[A-Za-z0-9_-]+"))&&File(it,"event-clips").isDirectory }.forEach { maintain(c,it.name) }
@@ -122,7 +131,7 @@ object EventClips {
             val id=row.getString("id");val file=File(dir(c,owner),"$id.json")
             if(System.currentTimeMillis()-row.getLong("createdAt")>=7*86400000L&&row.optString("state")!="delete_pending"){revoke(c,owner,row);if(!file.exists())continue}
             if(row.optString("state")=="delete_pending"){
-                runCatching { LiveBackend.request(c,"/v1/delivery/clip-delete",JSONObject().put("id",id).put("patient",owner),track=false);file.delete();status="Lokalni in oddaljeni izsek izbrisana." }.onFailure { status="Lokalno izbrisano; preklic oddaljene kopije čaka na povezavo." };continue
+                runCatching { LiveBackend.request(c,"/v1/delivery/clip-delete",JSONObject().put("id",id).put("patient",owner),track=false);file.delete();status=com.rehab2.settings.L10n.message("screen.monitor.ca7c92672dde") }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.f593db68984d") };continue
             }
             if(row.optString("state")!="waiting"||row.optLong("retryAt")>System.currentTimeMillis())continue
             if(AacPatientImages.store(c).currentPatientId()!=owner)continue
@@ -135,9 +144,9 @@ object EventClips {
                 check(AacPatientImages.store(c).currentPatientId()==owner&&prefs(c,owner).getBoolean("share",false))
                 row.put("attempted",true);write(file,row)
                 LiveBackend.request(c,"/v1/delivery/clip",JSONObject().put("id",id).put("patient",owner).put("createdAt",row.getLong("createdAt")).put("sharingConsent",true).put("zip",Base64.encodeToString(bytes,Base64.NO_WRAP)),track=false)
-                row.put("state","stored_private");write(file,row);status="Sprejeto v zasebno shrambo; povezava velja 15 minut."
+                row.put("state","stored_private");write(file,row);status=com.rehab2.settings.L10n.message("screen.monitor.6c20ef5ab9eb")
                 if(!prefs(c,owner).getBoolean("share",false))revoke(c,owner,row)
-            }catch(_:Exception){row.put("retryAt",System.currentTimeMillis()+300000);write(file,row);status="Izsek čaka; storitev ni nastavljena ali povezava ni uspela."}
+            }catch(_:Exception){row.put("retryAt",System.currentTimeMillis()+300000);write(file,row);status=com.rehab2.settings.L10n.message("screen.monitor.cdcaec6a3be9")}
         }
     }
     fun link(c:Context,id:String,done:(String?)->Unit){val owner=AacPatientImages.store(c).currentPatientId();worker.execute {

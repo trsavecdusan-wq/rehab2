@@ -2566,7 +2566,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editKeywordListenerInfo.setText(
             buildString {
                 appendLine(t("screen.settings.runtime.546ca5ea1c5d"))
-                appendLine(t("screen.settings.runtime.1a8114002543", "p0" to (com.rehab2.aac.LiveCapture.status).toString()))
+                appendLine(t("screen.settings.runtime.1a8114002543", "p0" to com.rehab2.aac.LiveCapture.status.render(this@SettingsActivity)))
                 appendLine(t("screen.settings.runtime.8c1b9a8f4574", "p0" to (if (settings.enabled) t("screen.settings.runtime.5bc438f19575") else t("screen.settings.runtime.81752e310eec")).toString()))
                 appendLine(t("screen.settings.runtime.69ad4467a6aa", "p0" to (settings.mode).toString()))
                 appendLine(t("screen.settings.runtime.33076ed7d94e"))

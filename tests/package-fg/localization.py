@@ -36,7 +36,8 @@ class LocalizationTest(unittest.TestCase):
     def test_localized_screens_have_no_inline_mixed_language(self):
         for name in ['CallPhoneActivity.kt','CallIncomingActivity.kt','CallDiagnosticsActivity.kt','CallSettingsActivity.kt','CallContactsActivity.kt','SettingsGuide.kt',
                      'PatientPersonalizationActivity.kt','PersonalIconImportActivity.kt','LanaGridImportActivity.kt','SpeechRepairActivity.kt','DevelopmentReviewActivity.kt',
-                     'LearningActivity.kt','LearningSettingsActivity.kt','camera/PatientModules.kt','camera/MirrorPanel.kt','camera/MirrorSettings.kt','camera/PatientGallery.kt','rehabilitation/LearningCatalog.kt']:
+                     'LearningActivity.kt','LearningSettingsActivity.kt','camera/PatientModules.kt','camera/MirrorPanel.kt','camera/MirrorSettings.kt','camera/PatientGallery.kt','rehabilitation/LearningCatalog.kt',
+                     'LiveCaptureActivity.kt','LiveTestActivity.kt','aac/QuestionChoicePanel.kt']:
             source=(ROOT/'app/src/main/java/com/rehab2'/name).read_text(encoding='utf-8')
             self.assertNotRegex(source,r'"[^"\n]*[А-Яа-яІіЇїЄєҐґ][^"\n]*"',name)
     def test_android_format_arguments(self):
@@ -123,6 +124,14 @@ class LocalizationTest(unittest.TestCase):
         self.assertIn('č',json.dumps(self.packs['sl'],ensure_ascii=False));self.assertIn('ї',json.dumps(self.packs['uk'],ensure_ascii=False))
         for d in self.packs.values():
             for key,value in d.items():self.assertNotIn('\ufffd',value,key);self.assertNotIn('\x00',value,key)
+    def test_monitoring_sources_and_language_independent_status(self):
+        for code in ['caregiver_history','patient_confirmed','caregiver_confirmed','observed_unknown']:
+            for d in self.packs.values():self.assertIn('screen.monitor.source.'+code,d)
+        base=ROOT/'app/src/main/java/com/rehab2'
+        for path in ['aac/QuestionChoicePanel.kt','aac/LiveCapture.kt','aac/LiveReporting.kt']:
+            source=(base/path).read_text(encoding='utf-8')
+            self.assertNotRegex(source,r'status\.startsWith\(',path)
+            self.assertNotIn('message?.contains("nastavljena")',source,path)
     def test_distinct_language_headers(self):
         self.assertNotEqual(self.packs['sl']['csv.new_value'],self.packs['uk']['csv.new_value'])
         for lang in ['sl','uk']:

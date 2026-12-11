@@ -92,14 +92,14 @@ object SettingsGuideTopics {
     ))
     val live = Topic("guide.live.title", listOf(
         Step("guide.live.1.title", "guide.live.1.help"),
-        Step("guide.live.2.title", "guide.live.2.help", "MIKROFON, KAMERA IN INDIVIDUALNI PROFIL"),
-        Step("guide.live.3.title", "guide.live.3.help", "OSEBNE SLIKE IN FOTOGRAFIJE"),
+        Step("guide.live.2.title", "guide.live.2.help", "screen.monitor.11a33e84797a"),
+        Step("guide.live.3.title", "guide.live.3.help", "screen.monitor.614ce7d4cf90"),
         Step("guide.live.4.title", "guide.live.4.help", "call.back")
     ))
     val capture = Topic("guide.capture.title", listOf(
         Step("guide.capture.1.title", "guide.capture.1.help"),
-        Step("guide.capture.2.title", "guide.capture.2.help", "POŠLJI TESTNO E-POŠTO"),
-        Step("guide.capture.3.title", "guide.capture.3.help", "TRAJNI OSNUTKI"),
+        Step("guide.capture.2.title", "guide.capture.2.help", "screen.monitor.a39d03c30dfd"),
+        Step("guide.capture.3.title", "guide.capture.3.help", "screen.monitor.360c5c026f9c"),
         Step("guide.capture.4.title", "guide.capture.4.help"),
         Step("guide.capture.5.title", "guide.capture.5.help", "btnLiveTestStop")
     ))

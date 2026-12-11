@@ -15,6 +15,7 @@ import org.json.JSONObject
 
 /** Entered through PIN-protected caregiver settings. Consent precedes each new capture permission. */
 class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
+    private fun t(key:String,vararg arguments:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,key,*arguments)
     private lateinit var root:LinearLayout
     private lateinit var status:TextView
     private lateinit var mic:Switch
@@ -33,17 +34,17 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         if(pendingPatient==AacPatientImages.store(this).currentPatientId()){
             val s=LiveCaptureSettings.load(this)
             LiveCaptureSettings.save(this,if(pendingPermission==Manifest.permission.RECORD_AUDIO)s.copy(microphone=granted) else s.copy(camera=granted))
-            sync();if(!granted)toast("Dovoljenje je zavrnjeno. Komunikator normalno deluje.")
+            sync();if(!granted)toast(t("screen.monitor.0829259f3e6a"))
         }
     }
     private var exportText=""
     private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
-        if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(exportText.toByteArray(Charsets.UTF_8))}}.onFailure{toast("Izvoz ni uspel.")}
+        if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(exportText.toByteArray(Charsets.UTF_8))}}.onFailure{toast(t("screen.monitor.f2413c607a50"))}
         exportText=""
     }
     private val refresh=object:Runnable{override fun run(){
         LiveTestSession.validate(this@LiveCaptureActivity)
-        status.text=LiveCapture.status+"\n"+(if(LiveTestSession.active)"SPREMLJANJE VKLJUČENO • ${LiveTestSession.elapsedMs()/1000} s" else "SPREMLJANJE USTAVLJENO")+"\n"+LiveReporting.status+"\n"+EventClips.status
+        status.text=LiveCapture.status.render(this@LiveCaptureActivity)+"\n"+(if(LiveTestSession.active)t("screen.monitor.50d9a6acf2b1", "p0" to (LiveTestSession.elapsedMs()/1000).toString()) else t("screen.monitor.97249346fa99"))+"\n"+LiveReporting.status.render(this@LiveCaptureActivity)+"\n"+EventClips.status.render(this@LiveCaptureActivity)
         handler.postDelayed(this,1000)
     }}
     override fun onCreate(savedInstanceState:Bundle?){
@@ -51,100 +52,100 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         pendingPermission=savedInstanceState?.getString("permission").orEmpty();pendingPatient=savedInstanceState?.getString("patient").orEmpty()
         exportText=savedInstanceState?.getString("exportText").orEmpty()
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
-        text("SPREMLJANJE POSAMEZNEGA PACIENTA • ${BuildConfig.VERSION_NAME}")
-        button("USTAVI SPREMLJANJE / ЗУПИНИТИ"){LiveTestSession.stop()}
+        text(t("screen.monitor.23e91863b48f", "p0" to (BuildConfig.VERSION_NAME).toString()))
+        button(t("screen.monitor.df6a3f63a65c")){LiveTestSession.stop()}
         status=text("")
-        text("Zajem poteka samo, ko je v ospredju komunikator ali zaslon preizkusa. V ozadju se mikrofon in kamera sprostita. Vračanje iz nastavitev ne prekliče ročne ustavitve. Nov zagon aplikacije upošteva spodnji izbiri trenutnega pacienta.")
-        mic=toggle("MIKROFON OB ZAGONU"){enabled->captureChoice(true,enabled)}
-        cam=toggle("KAMERA OB ZAGONU"){enabled->captureChoice(false,enabled)}
-        ai=toggle("POŠILJANJE ZVOKA IN SLIK STORITVI AI"){enabled->
-            choice(enabled,"Pošiljanje OpenAI prek vašega HTTPS-backenda. Zvok in slike lahko vsebujejo občutljive osebne podatke. Backend surovih posnetkov ne shranjuje; obdelava pri ponudniku ima njegova pravila hrambe. Privolitev velja tudi ob samodejnem zagonu."){
+        text(t("screen.monitor.ce0cec5da54a"))
+        mic=toggle(t("screen.monitor.3a65ba814cf1")){enabled->captureChoice(true,enabled)}
+        cam=toggle(t("screen.monitor.c5ed52569370")){enabled->captureChoice(false,enabled)}
+        ai=toggle(t("screen.monitor.3a95a3de6197")){enabled->
+            choice(enabled,t("screen.monitor.22785848fc1b")){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(sendAi=enabled));LiveCapture.settingsChanged(this);sync()
             }
         }
-        raw=toggle("SHRANI SUROVE POSNETKE LOKALNO • NAJVEČ 24 UR"){enabled->
-            choice(enabled,"Izrecno dovolite zasebno lokalno hrambo zvoka in slik do 24 ur, največ 20 MB na pacienta. Privzeto ni vključena. Izvoz poročila ne vključuje teh posnetkov. Pretekle posnetke lahko izbrišete spodaj."){
+        raw=toggle(t("screen.monitor.1bdb8225ec29")){enabled->
+            choice(enabled,t("screen.monitor.b0e9792a40a4")){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(keepRaw=enabled));LiveCapture.settingsChanged(this);sync()
             }
         }
         sync()
-        text("Brez pošiljanja AI se beležijo le časi zajema in dogodki; brez samodejnega prepisa ali razlage slike. Pri pošiljanju je potreben preverjen backend. Ob napaki ni čakalne vrste posnetkov.")
-        text("Vprašanja SL/UK se beležijo za skrbniški pregled. Samodejni odgovori v komunikatorju so izključeni. Razumevanje ni potrjeno. Seja v ospredju traja največ 30 minut in zahteva ročni ponovni zagon; kamera ni potrebna.")
-        button("ZAČNI / PONOVNO POVEŽI SPREMLJANJE"){consentStart()}
-        button("ODPRI KOMUNIKATOR"){startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish()}
-        text("POVEZAVA BACKENDA")
-        val address=edit("HTTPS-naslov strežnika",LiveBackend.url(this))
-        val token=edit("Omejeni ključ naprave (ne OpenAI API-ključ)","").apply{inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD}
-        button("SHRANI POVEZAVO"){
+        text(t("screen.monitor.0199c67b29fe"))
+        text(t("screen.monitor.f3241e1c0130"))
+        button(t("screen.monitor.53e2ef8c83d8")){consentStart()}
+        button(t("screen.monitor.1baf330253cc")){startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish()}
+        text(t("screen.monitor.618bd5abd186"))
+        val address=edit(t("screen.monitor.c539cab3c398"),LiveBackend.url(this))
+        val token=edit(t("screen.monitor.b8429d37d3c8"),"").apply{inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD}
+        button(t("screen.monitor.6bc78159c188")){
             LiveTestSession.stop()
-            runCatching{LiveBackend.save(this,address.text.toString(),token.text.toString())}.onSuccess{token.text.clear();toast("Povezava shranjena. Preverite povezavo.")}.onFailure{toast(it.message?:"Napaka")}
+            runCatching{LiveBackend.save(this,address.text.toString(),token.text.toString())}.onSuccess{token.text.clear();toast(t("screen.monitor.319a05300795"))}.onFailure{toast(if(it is com.rehab2.settings.L10n.Failure)it.localized.render(this) else t("screen.monitor.66d89744c064"))}
         }
-        button("PREVERI POVEZAVO"){LiveCapture.check(this){toast(it)}}
-        text("POROČANJE PO E-POŠTI — ločena dovoljenja tega pacienta. Uporabijo se že shranjeni prejemniki. Brez surovih posnetkov; sprejem pri ponudniku ni dokaz dostave.")
+        button(t("screen.monitor.527e3161e8ec")){LiveCapture.check(this){toast(it)}}
+        text(t("screen.monitor.6e3e8404a85d"))
         val reportPrefs=LiveReporting.prefs(this)
-        toggle("ENKRAT OB NASLEDNJEM ZAGONU APLIKACIJE") { enabled ->
+        toggle(t("screen.monitor.306153c41032")) { enabled ->
             reportPrefs.edit().putBoolean("startup",enabled).apply()
         }.isChecked=reportPrefs.getBoolean("startup",false)
-        reportEvents=toggle("POŠILJAJ NOVE DOGODKE V SKUPINAH") { enabled ->
-            choice(enabled,"Poročila vsebujejo nepotrjene prepise vprašanj, dotike in dovoljena opažanja. Pošljejo se že nastavljenim prejemnikom, brez surovega zvoka ali slik.") { reportPrefs.edit().putBoolean("events",enabled).apply();sync() }
+        reportEvents=toggle(t("screen.monitor.b979d10d92f7")) { enabled ->
+            choice(enabled,t("screen.monitor.0e96c7a5bf4c")) { reportPrefs.edit().putBoolean("events",enabled).apply();sync() }
         }.also { binding=true;it.isChecked=reportPrefs.getBoolean("events",false);binding=false }
-        val interval=edit("Združevanje poročil v minutah (1–60)",reportPrefs.getInt("minutes",5).toString()).apply { inputType=InputType.TYPE_CLASS_NUMBER }
-        button("SHRANI INTERVAL POROČIL") { val value=interval.text.toString().toIntOrNull();if(value in 1..60){reportPrefs.edit().putInt("minutes",value!!).apply();toast("Interval shranjen.")}else toast("Vnesite 1–60 minut.") }
-        button("POŠLJI TESTNO E-POŠTO") {
-            AlertDialog.Builder(this).setTitle("Testno poročilo").setMessage("Pošljem tehnično stanje že nastavljenim prejemnikom? Brez prepisa ali posnetkov.")
-                .setNegativeButton("PREKLIČI",null).setPositiveButton("POŠLJI") { _,_->LiveReporting.enqueue(this) }.show()
+        val interval=edit(t("screen.monitor.5a8a45a9d67b"),reportPrefs.getInt("minutes",5).toString()).apply { inputType=InputType.TYPE_CLASS_NUMBER }
+        button(t("screen.monitor.e4d2a2d9e241")) { val value=interval.text.toString().toIntOrNull();if(value in 1..60){reportPrefs.edit().putInt("minutes",value!!).apply();toast(t("screen.monitor.b92ef980dcd0"))}else toast(t("screen.monitor.0afc23bd0821")) }
+        button(t("screen.monitor.a39d03c30dfd")) {
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.4134dd0ca230")).setMessage(t("screen.monitor.f801ad700c01"))
+                .setNegativeButton(t("screen.monitor.245fb6f29e34"),null).setPositiveButton(t("screen.monitor.fcf8705974ad")) { _,_->LiveReporting.enqueue(this) }.show()
         }
-        button("PREKLIČI NEPOSLANA POROČILA") { LiveReporting.cancelPending(this) }
-        text("KRATKI IZSEKI OB PREPOZNANEM VPRAŠANJU • 7 DNI\nOsnova: WAV vprašanja in bližnje JPEG slike. Posebej omogočen video: največ 8 sekund MP4, 640 × 480, cilj 15 slik/s in ločen WAV na isti časovnici. Začne se po prepoznavi, zato zgodnji odziv lahko manjka. Največ 20 izsekov po 2 MB (40 MB/profil). Samo odklenjen komunikator v ospredju, brez neprekinjenega arhiva. Pošiljanje je posebej ročno. Surova hramba 24 ur je ločena.")
-        clips=toggle("SHRANI KRATKE IZSEKE OB DOGODKU") { enabled->choice(enabled,"Sodelujoči vedo za zajem. Ločeno dovoljujete zasebno lokalno hrambo kratkih izsekov 7 dni; brez samodejnega pošiljanja.") { EventClips.prefs(this).edit().putBoolean("capture",enabled).apply();if(!enabled){EventClips.forget();EventVideo.cancel()};sync() } }
-        videoClips=toggle("DOVOLI DEJANSKI VIDEO OB DOGODKU") { enabled->choice(enabled,"Ločeno dovoljujete do 8 sekund dejanskega videa po relevantnem vprašanju. Potrebna sta dovoljena kamera in zajem izsekov; zvok je ločena datoteka. Med videom kratko miruje slikovno AI-opazovanje. Vsi sodelujoči morajo vedeti za snemanje. Deljenje ostane posebej dovoljeno.") { EventClips.prefs(this).edit().putBoolean("video",enabled).apply();if(!enabled)EventVideo.cancel();sync() } }
-        clipSharing=toggle("DOVOLI ROČNO DELJENJE IZSEKOV") { enabled->choice(enabled,"Zasebna trajna shramba mora biti konfigurirana. Pošljete samo posebej izbrani izsek. Povezava velja 15 minut; kdor jo prejme, lahko v tem času prenese občutljiv posnetek. Ni priponke v običajnem poročilu.") { EventClips.prefs(this).edit().putBoolean("share",enabled).apply();if(!enabled)EventClips.cancel(this);sync() } }
+        button(t("screen.monitor.6890f9cf8ef1")) { LiveReporting.cancelPending(this) }
+        text(t("screen.monitor.b12da6bcc13e"))
+        clips=toggle(t("screen.monitor.098a67bdfab5")) { enabled->choice(enabled,t("screen.monitor.0aa3d25cc879")) { EventClips.prefs(this).edit().putBoolean("capture",enabled).apply();if(!enabled){EventClips.forget();EventVideo.cancel()};sync() } }
+        videoClips=toggle(t("screen.monitor.83e9af0c1c67")) { enabled->choice(enabled,t("screen.monitor.07ece59949a9")) { EventClips.prefs(this).edit().putBoolean("video",enabled).apply();if(!enabled)EventVideo.cancel();sync() } }
+        clipSharing=toggle(t("screen.monitor.60eabfbfdaf7")) { enabled->choice(enabled,t("screen.monitor.f9ceb0f08b01")) { EventClips.prefs(this).edit().putBoolean("share",enabled).apply();if(!enabled)EventClips.cancel(this);sync() } }
         sync()
-        button("PREGLED / DELJENJE / IZBRIS IZSEKOV") { clipList() }
-        button("LOKALNI PREIZKUS VIDEA • 8 SEKUND") {
-            AlertDialog.Builder(this).setMessage("Preizkus kamere in zvoka: do 8 sekund, največ en začetek na minuto. Potrebna so vključena ločena dovoljenja. Posnetek ostane zaseben, brez pošiljanja. Preverite, da vsi prisotni vedo za snemanje.")
-                .setPositiveButton("ZAČNI PREIZKUS"){_,_->EventClips.testVideo(this)}.setNegativeButton("PREKLIČI",null).show()
+        button(t("screen.monitor.978c65af15c9")) { clipList() }
+        button(t("screen.monitor.c950bb82ca7a")) {
+            AlertDialog.Builder(this).setMessage(t("screen.monitor.3ef3464ea792"))
+                .setPositiveButton(t("screen.monitor.53f180049718")){_,_->EventClips.testVideo(this)}.setNegativeButton(t("screen.monitor.245fb6f29e34"),null).show()
         }
-        button("PREKLIČI NEPOSLANE IZSEKE") { EventClips.cancel(this) }
-        button("IZBRIŠI VSE TESTNE IZSEKE TEGA PROFILA") { EventClips.delete(this) }
-        text("POTRJENI PODATKI PACIENTA — ostanejo samo v tem profilu. Zapišite potrjene sposobnosti, jezik, način izbire, gibalne omejitve, preference in navade pred poškodbo. Ne sklepajte iz same mimike.")
-        val note=edit("Podatek ali opažanje","")
-        button("DODAJ PODATEK Z VIROM"){
-            val sources=arrayOf("SKRBNIK: navade pred poškodbo","PACIENT: izrecno potrjeno","SKRBNIK: potrjena sposobnost ali preferenca","OPAŽANJE: nepotrjeno / NE VEM")
-            AlertDialog.Builder(this).setTitle("Vir podatka").setItems(sources){_,i->
-                runCatching{LivePatientNotes.add(this,note.text.toString(),sources[i])}.onSuccess{note.text.clear();toast("Shranjeno samo v tem profilu.")}.onFailure{toast(it.message?:"Napaka")}
+        button(t("screen.monitor.425886791f4b")) { EventClips.cancel(this) }
+        button(t("screen.monitor.5a14c5f51e26")) { EventClips.delete(this) }
+        text(t("screen.monitor.362ac8e0ccbd"))
+        val note=edit(t("screen.monitor.4e952ef556f0"),"")
+        button(t("screen.monitor.7338d8aa6d89")){
+            val sources=arrayOf(t("screen.monitor.78c3680d91b7"),t("screen.monitor.8a003172f58c"),t("screen.monitor.a401a02b227a"),t("screen.monitor.c85076b9ef3e"))
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.40b98e4314a6")).setItems(sources){_,i->
+                runCatching{LivePatientNotes.add(this,note.text.toString(),LivePatientNotes.sourceCodes[i])}.onSuccess{note.text.clear();toast(t("screen.monitor.e277fcd71dc8"))}.onFailure{toast(if(it is com.rehab2.settings.L10n.Failure)it.localized.render(this) else t("screen.monitor.66d89744c064"))}
             }.show()
         }
-        button("PREGLEJ / POPRAVI / IZBRIŠI PODATKE PROFILA"){profile()}
-        text("OPAŽANJA AI IN POTRJENI ODGOVORI SO LOČENI. Govorec je privzeto NEZNAN. Nepotrjen prepis, prikimavanje ali pogled ne pomenijo DA. Pri nejasnem glasu uporabite DA / NE / NE VEM ali skrbnikovo potrditev.")
-        button("PREGLEJ OPAŽANJE IN POTRDI POMEN / GOVORCA"){review()}
-        button("PREDLOGI ZA IKONE • NAJVEČ 3"){suggestions()}
-        button("TRAJNI OSNUTKI • SLIKA • POTRDITEV DODATKA"){startActivity(Intent(this,DevelopmentReviewActivity::class.java))}
-        button("PREGLED / CILJNA PONOVNA IZDELAVA GOVORA"){startActivity(Intent(this,SpeechRepairActivity::class.java))}
-        button("POROČILO TRENUTNE SEJE"){show("Poročilo",LiveTestSession.report())}
-        button("SHRANI POROČILO ZASEBNO • IZBERI HRAMBO"){
-            AlertDialog.Builder(this).setTitle("Hramba poročila brez surovega zvoka/slik").setItems(arrayOf("Samo v pomnilniku","7 dni","30 dni")){_,i->
-                if(i>0)LivePatientNotes.saveReport(this,if(i==1)7 else 30,LiveTestSession.report());toast("Izbira upoštevana.")
+        button(t("screen.monitor.aa1d133daa0c")){profile()}
+        text(t("screen.monitor.bf4410fcc518"))
+        button(t("screen.monitor.40a68709b017")){review()}
+        button(t("screen.monitor.1402aef3f002")){suggestions()}
+        button(t("screen.monitor.360c5c026f9c")){startActivity(Intent(this,DevelopmentReviewActivity::class.java))}
+        button(t("screen.monitor.f252000383b7")){startActivity(Intent(this,SpeechRepairActivity::class.java))}
+        button(t("screen.monitor.863314ccbf52")){show(t("screen.monitor.4fbfa315f737"),LiveTestSession.report(this@LiveCaptureActivity))}
+        button(t("screen.monitor.0ef9c71f21ef")){
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.19c7dcdadf60")).setItems(arrayOf(t("screen.monitor.adbc4d3ceed5"),t("screen.monitor.6eb0433150d7"),t("screen.monitor.090796f598ec"))){_,i->
+                if(i>0)LivePatientNotes.saveReport(this,if(i==1)7 else 30,LiveTestSession.report(this@LiveCaptureActivity));toast(t("screen.monitor.3c68f6cd8e6f"))
             }.show()
         }
-        button("PRETEKLA POROČILA TEGA PACIENTA"){
+        button(t("screen.monitor.fb797a205e9b")){
             val files=LivePatientNotes.reports(this)
-            AlertDialog.Builder(this).setTitle("Zasebna poročila").setItems(files.map{it.name}.toTypedArray()){_,i->show("Poročilo",JSONObject(files[i].readText()).optString("report"))}.show()
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.e69cb7ed02e1")).setItems(files.map{it.name}.toTypedArray()){_,i->show(t("screen.monitor.4fbfa315f737"),JSONObject(files[i].readText()).optString("report"))}.show()
         }
-        button("IZVOZI POROČILO (BREZ POSNETKOV)"){
-            exportText=LiveTestSession.report();export.launch("NovaRehab-preizkus.txt")
+        button(t("screen.monitor.6b350ebdc6bf")){
+            exportText=LiveTestSession.report(this@LiveCaptureActivity);export.launch("NovaRehab-preizkus.txt")
         }
-        button("PREKLIČI SODELOVANJE IN IZBRIŠI SEJE"){
+        button(t("screen.monitor.6d82c7c0c2f5")){
             LiveCaptureSettings.save(this,LiveCaptureSettings.Settings());LiveTestSession.stop();LiveTestSession.clear()
             LiveReporting.prefs(this).edit().putBoolean("events",false).putBoolean("startup",false).apply();LiveReporting.cancelPending(this)
             EventClips.prefs(this).edit().putBoolean("capture",false).putBoolean("share",false).putBoolean("video",false).apply();EventVideo.cancel();EventClips.delete(this)
-            LivePatientNotes.deleteReports(this);LivePatientNotes.deleteRaw(this);sync();toast("Zajem preklican; lokalne seje izbrisane. Morebitni oddaljeni izbris čaka na povezavo; preverite stanje.")
+            LivePatientNotes.deleteReports(this);LivePatientNotes.deleteRaw(this);sync();toast(t("screen.monitor.d73c54a7527b"))
         }
-        button("IZBRIŠI SUROVE POSNETKE TEGA PACIENTA"){LivePatientNotes.deleteRaw(this);toast("Lokalni posnetki izbrisani.")}
-        button("NAZAJ"){finish()}
+        button(t("screen.monitor.23b4ed1e90ec")){LivePatientNotes.deleteRaw(this);toast(t("screen.monitor.e49c9d412537"))}
+        button(t("screen.monitor.0d434e303c42")){finish()}
         val outer=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         outer.addView(Button(this).apply{
-            id=R.id.btnLiveTestStop;text="USTAVI SPREMLJANJE / ЗУПИНИТИ";textSize=18f
+            id=R.id.btnLiveTestStop;text=t("screen.monitor.df6a3f63a65c");textSize=18f
             minHeight=(72*resources.displayMetrics.density).toInt();setOnClickListener{LiveTestSession.stop()}
         })
         outer.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f))
@@ -154,17 +155,17 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
-        AlertDialog.Builder(this).setTitle("Zasebni izseki • preverite obliko posameznega zapisa").setItems(rows.map { "${it.optString("state")} • ${it.optString("format")} • ${it.optString("question")}" }.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${it.optString("question")}" }.toTypedArray()){_,i->
             val row=rows[i];val id=row.getString("id")
-            AlertDialog.Builder(this).setMessage("${row.optString("format")}\n${row.optString("question")}\nGovorec neznan; razumevanje ni potrjeno.")
-                .setPositiveButton("POŠLJI TA IZSEK"){_,_->EventClips.share(this,id)}
-                .setNegativeButton("IZBRIŠI / PREKLIČI"){_,_->EventClips.delete(this,id)}
-                .setNeutralButton("PRIDOBI POVEZAVO"){_,_->EventClips.link(this,id){url->if(url==null)toast("Storitev ni nastavljena ali izsek ni dostopen.")else show("Zasebna povezava • 15 minut",url)}}.show()
+            AlertDialog.Builder(this).setMessage(t("screen.monitor.185120ea856e", "p0" to EventClips.formatLabel(this,row), "p1" to row.optString("question")))
+                .setPositiveButton(t("screen.monitor.4601aab6d5b0")){_,_->EventClips.share(this,id)}
+                .setNegativeButton(t("screen.monitor.6c7066c601c7")){_,_->EventClips.delete(this,id)}
+                .setNeutralButton(t("screen.monitor.981b7f039813")){_,_->EventClips.link(this,id){url->if(url==null)toast(t("screen.monitor.79bdaa69308c"))else show(t("screen.monitor.a063f475f832"),url)}}.show()
         }.show()
     }
     private fun captureChoice(microphone:Boolean,enabled:Boolean){
         if(!enabled){val s=LiveCaptureSettings.load(this);LiveCaptureSettings.save(this,if(microphone)s.copy(microphone=false)else s.copy(camera=false));LiveCapture.settingsChanged(this);return}
-        choice(true,"${if(microphone)"Mikrofon zajema govor do premora (največ 12 sekund); daljši nedokončani odseki se zavržejo. Energijski prag ne loči televizorja od sogovornika." else "Sprednja kamera zajema tri majhne slike vsakih 20 sekund; hitri gibi so lahko spregledani."}\nNastavitev velja za ta profil tudi ob prihodnjih zagonih. Pošiljanje AI in shranjevanje sta ločeni izbiri. Kadarkoli USTAVI.\nЗгодні? Можна зупинити будь-коли."){
+        choice(true,t("screen.monitor.80c7e66c8986", "p0" to (if(microphone)t("screen.monitor.e11bdd8108bc") else t("screen.monitor.dd68e5bbf322")).toString())){
             val permission=if(microphone)Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
             if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED){
                 val s=LiveCaptureSettings.load(this);LiveCaptureSettings.save(this,if(microphone)s.copy(microphone=true)else s.copy(camera=true));sync()
@@ -174,58 +175,58 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private fun choice(enabled:Boolean,message:String,action:()->Unit){
         if(!enabled){action();return}
         sync()
-        AlertDialog.Builder(this).setTitle("Sodelovanje / Участь").setMessage(message)
-            .setNegativeButton("NE / НІ"){_,_->sync()}.setNeutralButton("NE VEM / НЕ ЗНАЮ"){_,_->sync()}
-            .setPositiveButton("DA / ТАК"){_,_->action()}.setOnCancelListener{sync()}.show()
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.01e1a57cb222")).setMessage(message)
+            .setNegativeButton(t("screen.monitor.b417d12e8818")){_,_->sync()}.setNeutralButton(t("screen.monitor.096b7b445732")){_,_->sync()}
+            .setPositiveButton(t("screen.monitor.c174f6f68027")){_,_->action()}.setOnCancelListener{sync()}.show()
     }
     private fun consentStart(){
-        AlertDialog.Builder(this).setTitle("Začnemo? / Почнемо?").setMessage("Uporabljene bodo zgornje izbire. USTAVI prekine spremljanje.\nЗастосовуються вибрані налаштування. ЗУПИНИТИ припиняє спостереження.")
-            .setNegativeButton("NE / НІ",null).setNeutralButton("NE VEM / НЕ ЗНАЮ",null).setPositiveButton("DA / ТАК"){_,_->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.3e7a57b63fd2")).setMessage(t("screen.monitor.d3de9e9032f2"))
+            .setNegativeButton(t("screen.monitor.b417d12e8818"),null).setNeutralButton(t("screen.monitor.096b7b445732"),null).setPositiveButton(t("screen.monitor.c174f6f68027")){_,_->
                 val s=LiveCaptureSettings.load(this)
                 val m=s.microphone && ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
                 val c=s.camera && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
-                LiveCapture.start(this,m,c){toast(if(it)"Seja vključena; stanje zajema je prikazano zgoraj." else "Backend ni dosegljiv. Zajem AI izključen.")}
+                LiveCapture.start(this,m,c){toast(if(it)t("screen.monitor.52ac85837f1d") else t("screen.monitor.efa1bfd4bfcd"))}
             }.show()
     }
     private fun profile(){
         val rows=LivePatientNotes.load(this)
-        AlertDialog.Builder(this).setTitle("Podatki in viri").setItems((0 until rows.length()).map{rows.getJSONObject(it).let{j->"${j.optString("source")}: ${j.optString("text")}"}}.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.ddfc346900cd")).setItems((0 until rows.length()).map{rows.getJSONObject(it).let{j->"${LivePatientNotes.sourceLabel(this,j.optString("source"))}: ${j.optString("text")}"}}.toTypedArray()){_,i->
             val input=EditText(this).apply{setText(rows.getJSONObject(i).optString("text"))}
-            AlertDialog.Builder(this).setTitle("Popravek skrbnika").setView(input).setPositiveButton("SHRANI"){_,_->LivePatientNotes.replace(this,i,input.text.toString())}
-                .setNeutralButton("IZBRIŠI"){_,_->LivePatientNotes.replace(this,i,null)}.setNegativeButton("NAZAJ",null).show()
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.1b60704e974f")).setView(input).setPositiveButton(t("screen.monitor.4c8cd7d9b5c7")){_,_->LivePatientNotes.replace(this,i,input.text.toString())}
+                .setNeutralButton(t("screen.monitor.64ee8abd0ccd")){_,_->LivePatientNotes.replace(this,i,null)}.setNegativeButton(t("screen.monitor.0d434e303c42"),null).show()
         }.show()
     }
     private fun review(){
         val rows=LiveTestSession.snapshot().filter{it.kind.startsWith("ai_") || it.kind=="note_observed"}.takeLast(50)
-        AlertDialog.Builder(this).setTitle("Izberi konkretni dogodek").setItems(rows.map{"${it.elapsedMs} ms ${it.detail}"}.toTypedArray()){_,i->
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.5ab66487cd15")).setItems(rows.map{"${it.elapsedMs} ms ${it.detail}"}.toTypedArray()){_,i->
             val event=rows[i];val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-            val meaning=EditText(this).apply{hint="Popravljen prepis ali potrjeni pomen (lahko NE VEM)";form.addView(this)}
-            val source=Spinner(this).apply{adapter=ArrayAdapter(this@LiveCaptureActivity,android.R.layout.simple_spinner_dropdown_item,listOf("NEZNAN / NE VEM","PACIENT — ročno potrjen","SKRBNIK — ročno potrjen"));form.addView(this)}
-            AlertDialog.Builder(this).setTitle("DA / NE / NE VEM — potrdite s pacientom").setMessage(event.detail).setView(form)
-                .setPositiveButton("ZAPIŠI POTRDITEV"){_,_->
-                    val detail="Dogodek ${event.elapsedMs} ms; vir ${source.selectedItem}; ${meaning.text}"
-                    LiveTestSession.annotate(if(source.selectedItemPosition==0)"review_unknown" else "review_confirmed",detail)
-                }.setNeutralButton("SHRANI INDIVIDUALNI ZNAK"){_,_->
-                    if(source.selectedItemPosition==0 || meaning.text.isBlank())toast("Najprej izrecno potrdite pomen in vir.")
-                    else LivePatientNotes.add(this,meaning.text.toString(),source.selectedItem.toString(),"Seja ${LiveTestSession.sessionId}, ${event.elapsedMs} ms ${event.detail}")
-                }.setNegativeButton("NAZAJ",null).show()
+            val meaning=EditText(this).apply{hint=t("screen.monitor.c824a0f75d7e");form.addView(this)}
+            val source=Spinner(this).apply{adapter=ArrayAdapter(this@LiveCaptureActivity,android.R.layout.simple_spinner_dropdown_item,listOf(t("screen.monitor.ed17cf4268b6"),t("screen.monitor.b0fe5cab7ae6"),t("screen.monitor.f250121e78c4")));form.addView(this)}
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.48a523c36bf2")).setMessage(event.detail).setView(form)
+                .setPositiveButton(t("screen.monitor.8bc60eccdf06")){_,_->
+                    val detail=t("screen.monitor.4439a4bf917c", "p0" to (event.elapsedMs).toString(), "p1" to (source.selectedItem).toString(), "p2" to (meaning.text).toString())
+                    LiveTestSession.annotate(if(source.selectedItemPosition==0)"review_unknown" else "review_confirmed",detail,event.elapsedMs)
+                }.setNeutralButton(t("screen.monitor.0d84ddf10da4")){_,_->
+                    if(source.selectedItemPosition==0 || meaning.text.isBlank())toast(t("screen.monitor.f633fd385b9c"))
+                    else LivePatientNotes.add(this,meaning.text.toString(),listOf("observed_unknown","patient_confirmed","caregiver_confirmed")[source.selectedItemPosition],t("screen.monitor.d6d8ad2d3719", "p0" to (LiveTestSession.sessionId).toString(), "p1" to (event.elapsedMs).toString(), "p2" to (event.detail).toString()))
+                }.setNegativeButton(t("screen.monitor.0d434e303c42"),null).show()
         }.show()
     }
     private fun suggestions(){
         val rows=LiveSuggestions.review(this)
-        if(rows.isEmpty()){show("Predlogi","Ni dovolj povezanih dogodkov za predlog. Za pregled zabeležite pogovor, iskanje, izbiro in potrditev.");return}
-        AlertDialog.Builder(this).setTitle("Največ tri prednostne izboljšave").setItems(rows.map{it.text}.toTypedArray()){_,i->
+        if(rows.isEmpty()){show(t("screen.monitor.fc3a685e0c7f"),t("screen.monitor.bb05546b8756"));return}
+        AlertDialog.Builder(this).setTitle(t("screen.monitor.7873e9aadaf6")).setItems(rows.map{it.text}.toTypedArray()){_,i->
             val p=rows[i]
-            AlertDialog.Builder(this).setTitle("Predlog — negotov, potrebuje pregled").setMessage("${p.text}\n${p.existingPath}\n${p.evidence}\nPrva stran ostane 25 ikon. Uredite drugo stran ali podikono.")
-                .setPositiveButton("POTRDI PREGLED V UREJEVALNIKU"){_,_->LiveTestSession.annotate("review_proposal",p.text+" "+p.evidence);LiveTestSession.stop();startActivity(Intent(this,AacEditorActivity::class.java))}
-                .setNegativeButton("NE / NE VEM",null).show()
+            AlertDialog.Builder(this).setTitle(t("screen.monitor.bbadc6c32d2f")).setMessage(t("screen.monitor.266607347412", "p0" to (p.text).toString(), "p1" to (p.existingPath).toString(), "p2" to (p.evidence).toString()))
+                .setPositiveButton(t("screen.monitor.1a772742bd1e")){_,_->LiveTestSession.annotate("review_proposal",p.text+" "+p.evidence);LiveTestSession.stop();startActivity(Intent(this,AacEditorActivity::class.java))}
+                .setNegativeButton(t("screen.monitor.8fdd579b7b46"),null).show()
         }.show()
     }
     private fun toggle(label:String,changed:(Boolean)->Unit)=Switch(this).apply{text=label;textSize=18f;minHeight=72;root.addView(this);setOnCheckedChangeListener{_,checked->if(!binding)changed(checked)}}
     private fun text(value:String)=TextView(this).apply{text=value;textSize=18f;setPadding(0,16,0,12);root.addView(this)}
     private fun edit(hintText:String,value:String)=EditText(this).apply{hint=hintText;setText(value);root.addView(this)}
     private fun button(label:String,action:()->Unit)=Button(this).apply{text=label;textSize=18f;minHeight=80;root.addView(this);setOnClickListener{action()}}
-    private fun show(title:String,body:String){AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("ZAPRI",null).show()}
+    private fun show(title:String,body:String){AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton(t("screen.monitor.e9f0f9850b98"),null).show()}
     private fun toast(value:String){Toast.makeText(this,value,Toast.LENGTH_LONG).show()}
     override fun onResume(){super.onResume();handler.post(refresh)}
     override fun onPause(){handler.removeCallbacks(refresh);super.onPause()}

@@ -16,6 +16,7 @@ import java.util.concurrent.Future
 /** Fixed sibling of the existing grid. Never overlays/reorders patient tiles; no text-only answers. */
 class QuestionChoicePanel(private val activity:Activity, grid:View,
     private val select:(AacItem,String)->Unit) {
+    private fun t(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(activity,key,*args)
     private val handler=Handler(Looper.getMainLooper())
     private val loader=AacIconLoader()
     private val requests=ArrayList<Future<*>>()
@@ -62,10 +63,10 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
         // Reserve the same area even if the configured service is currently unavailable.
         panel.visibility=if(settings.microphone && settings.sendAi || LiveCapture.questionsEnabled())View.VISIBLE else View.GONE
         status.text=when {
-            !LiveTestSession.active -> "PREDLOGI USTAVLJENI\nВАРІАНТИ ЗУПИНЕНО"
-            LiveCapture.status.startsWith("Napaka") || LiveCapture.status.startsWith("Povezava ni") -> "PREDLOGI NISO NA VOLJO\nВАРІАНТИ НЕДОСТУПНІ"
-            !LiveCapture.audioVerified -> "ČAKAM VPRAŠANJE / POVEZAVO\nОЧІКУВАННЯ"
-            else -> "ODGOVOR IZBEREŠ TI\nОБЕРИ ВІДПОВІДЬ"
+            !LiveTestSession.active -> t("screen.monitor.87e5d835f78e")
+            LiveCapture.status.failed -> t("screen.monitor.b7f394d1c925")
+            !LiveCapture.audioVerified -> t("screen.monitor.aa0c42f9a172")
+            else -> t("screen.monitor.c608c83a2917")
         }
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
@@ -90,7 +91,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
                 if(AacPatientImages.store(activity).currentPatientId()!=batch.patient)return@load
                 if(bitmap==null){LiveTestSession.record("question_missing_image",id);return@load}
                 images[index].setImageBitmap(bitmap)
-                val label=if(id=="not_this")if(lang=="uk")"НІЧОГО З ЦЬОГО" else "NIČ OD TEGA" else AacLocalizedTextResolver.resolveLabel(item,lang)
+                val label=if(id=="not_this")com.rehab2.settings.L10n.text("content.monitor.notThis",lang.takeIf { it in com.rehab2.settings.L10n.supported() } ?: com.rehab2.settings.L10n.ui(activity)) else AacLocalizedTextResolver.resolveLabel(item,lang)
                 labels[index].text=label
                 labels[index].visibility=if(AacIconPresentation.hidden(activity))View.GONE else View.VISIBLE
                 cards[index].contentDescription=label
