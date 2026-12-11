@@ -1,5 +1,14 @@
 # F + G – razvojni pregled
 
+## Trenutni pregled (novejši zapis prevlada nad zgodovinskimi spodaj)
+
+Razvoj F/G je **IN_PROGRESS**, kandidat **1.2.884 / 11072**, centralna paketa SL/UK imata **6132 ključev**. Celotni dosedanji emulator `48751391510` je uspešen; novejši jezikovni dopolnitvi sta v ločenem preverjanju. Fizični napravi ostajata na E/882 in produkcijski backend ni uveden. Zgodovinski FAILED_TEST zapisi spodaj opisujejo posamezne takratne izvedbe, ne stanja zadnje gradnje.
+
+Še odprto: samostojen klicni jezik in ustrezni posnetki za vsako stran (LANG-CALL-005), širši funkcionalni obseg F/G, fizično poslušanje in praktični testi nove izdaje ter preverjena strežniška uvedba. To še ni READY_FOR_NEXT_PACKAGE ali potrditev produkcijske lokalizacije.
+
+- **VERIFIED lokalno / Android čaka – koledarski datumi**: skupni CalendarDateField je v osnovnih podatkih pacienta in terapevtskem obrazcu. Izbor uporablja lokalni koledar; shrani se samo stabilen YYYY-MM-DD. Prikaz ne spremeni shranjene vrednosti, ne ugiba starih osebnih zapisov in ne premakne datuma zaradi časovnega pasu. Izrecno čiščenje ostane mogoče. 56 novih JVM kontrol (prestopna leta, neveljavni datumi, štirje pasovi, sistemska SL/UK-neodvisnost), vseh 44 kontrol slovarja, Kotlin in Java instrumentacija uspejo. Novi Androidovi preizkusi prikaza/shranjene vrednosti ter dejanskega koledarja so pripravljeni, ne še izvedeni. Govornih posnetkov ali izvirnih strokovnih opažanj ne spreminja.
+- **VERIFIED – celotni emulator F/G**: `48751391510` (`d91b1631`) uspe; podpisana/debug gradnja glavne zastave `48754196886` (`8411fad4`) uspe. Novi preklop zastave `48754268289` še teče. Fizičnih namestitev in uvedbe strežnika ni.
+
 - **FAILED_TEST / zunanja odvisnost**: podpisani job osnutkov `48733603930` (`005cd962`) je ustavil Maven HTTP 429 pri prenosu obstoječih odvisnosti, pred kompilacijo. Ponovljen je samo neuspešni job istega commita. Uspeh naslednjega commita tega starega zagona ne nadomesti.
 
 - **VERIFIED lokalno / Android čaka – sestavljene povedi**: 5227 skupnih ključev, 35 testov lokalizacije in 41 JVM kontrol osnovnih povedi/straniščnih prošenj v SL/UK. Ti sestavljalniki uporabljajo centralni slovar in stabilne pomene; neznane ukrajinske kombinacije ne izgovorijo tehničnih ID-jev. Stari slovenski sestavljalnik oseb ne prepiše ukrajinskega izvirnika. Kotlin in Java kompilacija uspešni. **VERIFIED:** polni F/G emulator `48732243339` (`b84de894`) je uspel; podpisana/debug gradnja `48734988604` (`1aab6acc`) je uspela. Nova sestava govora še ni poslušana na fizičnih napravah; preostali veliki slovenski sestavljalnik stavkov in širši F/G ostajata odprta.

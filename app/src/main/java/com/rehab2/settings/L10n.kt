@@ -105,6 +105,28 @@ object L10n {
     fun locale(language:String)=Locale.forLanguageTag(language)
     fun languageName(language:String,displayLanguage:String)=locale(language).getDisplayName(locale(displayLanguage))
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
+    /** A calendar date has no instant or time zone. Unknown legacy originals remain verbatim. */
+    fun calendarDateParts(original:String):IntArray? {
+        if(!original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return null
+        val parts=original.split('-').map(String::toInt)
+        if(parts[0] !in 1..9999)return null
+        return runCatching { calendarDateCalendar(parts[0],parts[1],parts[2]).timeInMillis;parts.toIntArray() }.getOrNull()
+    }
+    private fun calendarDateCalendar(year:Int,month:Int,day:Int)=java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"),Locale.ROOT).apply {
+        gregorianChange=java.util.Date(Long.MIN_VALUE);isLenient=false;clear();set(year,month-1,day)
+    }
+    fun calendarDateValue(year:Int,month:Int,day:Int):String {
+        require(year in 1..9999);calendarDateCalendar(year,month,day).timeInMillis
+        return "%04d-%02d-%02d".format(Locale.ROOT,year,month,day)
+    }
+    fun calendarDate(original:String,language:String):String {
+        requireLanguage(language)
+        val parts=calendarDateParts(original)?:return original
+        val calendar=calendarDateCalendar(parts[0],parts[1],parts[2])
+        return java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM,locale(language)).apply {
+            this.calendar=calendar
+        }.format(calendar.time)
+    }
     /** A CLDR skeleton describes required fields without imposing one language's ordering. */
     fun dateSkeleton(at:Long,skeleton:String,language:String,zone:java.util.TimeZone=java.util.TimeZone.getDefault()):String {
         val locale=locale(language)

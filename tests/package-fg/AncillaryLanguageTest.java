@@ -59,6 +59,30 @@ public final class AncillaryLanguageTest {
         check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("sl").equals(Arrays.asList("voda","čaj","kava","wc","boli","domov")),"SL keyword defaults changed");
         check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("uk").equals(Arrays.asList("вода","чай","кава","туалет","болить","додому")),"UK defaults silently use SL");
         check(AacKeywordListenerSettings.INSTANCE.defaultKeywords("de").isEmpty(),"Unsupported keyword language silently became SL");
+        com.rehab2.settings.L10n dates=com.rehab2.settings.L10n.INSTANCE;
+        for(String invalid:new String[]{"2025-02-29","1900-02-29","2024-13-01","2024-01-00","0000-01-01","2024-1-01","2024-01-01 extra"," 2024-01-01","Лютий 2024","11. 12. 1990"}) {
+            check(dates.calendarDateParts(invalid)==null,"Guessed or accepted invalid canonical date");
+            check(dates.calendarDate(invalid,"uk").equals(invalid),"Legacy date original rewritten");
+        }
+        for(int[] date:new int[][]{{2024,2,29},{2000,2,29},{2026,3,29},{2026,10,25},{1,1,1},{9999,12,31}}) {
+            String iso=dates.calendarDateValue(date[0],date[1],date[2]);
+            check(Arrays.equals(date,dates.calendarDateParts(iso)),"Canonical calendar date roundtrip");
+        }
+        for(int[] date:new int[][]{{0,1,1},{2025,2,29},{1900,2,29},{2024,13,1},{2024,1,0}}) {
+            boolean rejected=false;try{dates.calendarDateValue(date[0],date[1],date[2]);}catch(IllegalArgumentException expected){rejected=true;}
+            check(rejected,"Picker value normalized an invalid date");
+        }
+        TimeZone oldZone=TimeZone.getDefault();Locale oldLocale=Locale.getDefault();
+        try {
+            String slDate=dates.calendarDate("1990-12-11","sl"),ukDate=dates.calendarDate("1990-12-11","uk");
+            check(!slDate.equals(ukDate)&&ukDate.matches(".*[А-Яа-яІіЇїЄєҐґ].*"),"Date did not use selected locale");
+            for(String zone:new String[]{"Europe/Ljubljana","Europe/Kyiv","Pacific/Kiritimati","Pacific/Honolulu"})for(Locale system:new Locale[]{Locale.US,Locale.forLanguageTag("ar-EG")}) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone));Locale.setDefault(system);
+                check(dates.calendarDate("1990-12-11","sl").equals(slDate),"Calendar date shifted with device timezone/locale");
+                check(dates.calendarDate("1990-12-11","uk").equals(ukDate),"UK calendar date shifted with device timezone/locale");
+                check(dates.calendarDateValue(1990,12,11).equals("1990-12-11"),"Machine date became localized");
+            }
+        } finally {TimeZone.setDefault(oldZone);Locale.setDefault(oldLocale);}
         System.out.println("PASS: "+checks+" fallback speech, suggestion languages and immutable event metadata checks");
     }
 }

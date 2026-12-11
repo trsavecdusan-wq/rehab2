@@ -103,6 +103,12 @@ def localization_ui(active):
   assert node(prompt,pack['android.admin_pin_title']) is not None,'Existing main screen kept old dialog language'
   pin('0416');hub=save('fg-main-flag-hub-'+language)
   assert node(hub,pack['android.layout_activity_settings_txtsettingstitle_text']) is not None
+  tap(hub,'com.rehab2:id/btnSettingsHubPatient')
+  tap(seek('com.rehab2:id/editPatientBirthDate'),'com.rehab2:id/editPatientBirthDate')
+  calendar=save('fg-birth-calendar-'+language)
+  assert node(calendar,pack['ui.chooseDate']) is not None and node(calendar,pack['ui.clearDate']) is not None
+  tap(calendar,'android:id/button2')
+  shell('input keyevent KEYCODE_BACK')
   shell('input keyevent KEYCODE_BACK')
  restart();reopened=save('fg-main-flag-restart')
  assert node(reopened,'com.rehab2:id/btnVideoCalls').get('text')==sl['screen.modules.label.video']

@@ -483,6 +483,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var editPatientGender: EditText
     private lateinit var editPatientAge: EditText
     private lateinit var editPatientBirthDate: EditText
+    private lateinit var patientBirthDate: com.rehab2.settings.CalendarDateField
     private lateinit var editPatientHomeTown: EditText
     private lateinit var editPatientCountry: EditText
     private lateinit var editPatientMainLanguage: EditText
@@ -617,6 +618,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         editPatientGender = findViewById(R.id.editPatientGender)
         editPatientAge = findViewById(R.id.editPatientAge)
         editPatientBirthDate = findViewById(R.id.editPatientBirthDate)
+        patientBirthDate = com.rehab2.settings.CalendarDateField(this,editPatientBirthDate) { com.rehab2.settings.L10n.ui(this) }
         editPatientHomeTown = findViewById(R.id.editPatientHomeTown)
         editPatientCountry = findViewById(R.id.editPatientCountry)
         editPatientMainLanguage = findViewById(R.id.editPatientMainLanguage)
@@ -2024,7 +2026,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         selectedPatientGender = profile.gender
         editPatientGender.setText(patientGenderLabel(selectedPatientGender))
         editPatientAge.setText(profile.age)
-        editPatientBirthDate.setText(profile.birthDate)
+        patientBirthDate.setOriginal(profile.birthDate)
         editPatientHomeTown.setText(profile.homeTown)
         editPatientCountry.setText(profile.country)
         editPatientMainLanguage.setText(profile.mainLanguage)
@@ -2084,7 +2086,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             lastName = editPatientLastName.text?.toString().orEmpty(),
             gender = selectedPatientGender,
             age = editPatientAge.text?.toString().orEmpty(),
-            birthDate = editPatientBirthDate.text?.toString().orEmpty(),
+            birthDate = patientBirthDate.value,
             homeTown = editPatientHomeTown.text?.toString().orEmpty(),
             country = editPatientCountry.text?.toString().orEmpty(),
             mainLanguage = editPatientMainLanguage.text?.toString().orEmpty(),

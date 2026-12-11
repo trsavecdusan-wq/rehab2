@@ -178,7 +178,7 @@
   "screen.therapy.50a459bc1dd0": "PACIENT",
   "screen.therapy.749dfe8f0d28": "Ime",
   "screen.therapy.4a8f0b3d5a77": "Priimek",
-  "screen.therapy.86df32c32f1c": "Datum rojstva (neobvezno, YYYY-MM-DD)",
+  "screen.therapy.86df32c32f1c": "Datum rojstva (neobvezno)",
   "screen.therapy.a3d10ceb9091": "SHRANI",
   "screen.therapy.6da5f92abbec": "NAZAJ",
   "screen.therapy.a7753802b39b": "NADALJUJ",
@@ -6128,5 +6128,7 @@
   "screen.ai.contentLabel": "{language}: {text}",
   "screen.ai.details": "Izvirni vir: {source}\nIzvirni kontekst: {context}\nOcena zaupanja: {p4}\nNadrejena ikona: {p5}\nPodvojitev: {p6} {p7}\nStanje: {p8}",
   "content.keyword.defaults": "voda|čaj|kava|wc|boli|domov",
-  "screen.settings.keywordOriginals": "Izvirne ključne besede ({language}): {words}"
+  "screen.settings.keywordOriginals": "Izvirne ključne besede ({language}): {words}",
+  "ui.chooseDate": "Izberite datum",
+  "ui.clearDate": "POČISTI DATUM"
 }

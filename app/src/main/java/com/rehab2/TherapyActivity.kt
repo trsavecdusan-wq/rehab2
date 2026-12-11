@@ -118,9 +118,9 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
             val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             fun field(h:String,k:String)=EditText(this).apply{hint=tr(h);setText(p.optString(k));body.addView(this)}
             val first=field(t("screen.therapy.749dfe8f0d28"),"firstName");val last=field(t("screen.therapy.4a8f0b3d5a77"),"lastName");val dob=field(t("screen.therapy.86df32c32f1c"),"birthDate")
+            val dateField=com.rehab2.settings.CalendarDateField(this,dob) {com.rehab2.settings.L10n.professional(this)}.apply {setOriginal(p.optString("birthDate"))}
             AlertDialog.Builder(this).setTitle(tr(t("screen.therapy.50a459bc1dd0"))).setView(body).setPositiveButton(tr(t("screen.therapy.a3d10ceb9091"))){_,_->
-                val birth=dob.text.toString().trim()
-                if(birth.isNotEmpty()&&!runCatching{java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).apply{isLenient=false}.parse(birth)!!.let{birth.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))}}.getOrDefault(false)){status.text=tr(t("screen.therapy.48a58773a35c"));return@setPositiveButton}
+                val birth=dateField.value
                 work({
                     fun change(j:JSONObject){j.put("firstName",first.text.toString().trim().take(100)).put("lastName",last.text.toString().trim().take(100)).put("birthDate",birth)}
                     if(owner==null){val j=JSONObject();change(j);selected=AacPatientImages.profiles(this).createPatient(j.toString().toByteArray(Charsets.UTF_8))}

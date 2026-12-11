@@ -458,6 +458,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object reports=loader.loadClass("com.rehab2.settings.SettingsReports").getField("INSTANCE").get(null);
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
+        testCalendarDates(loader,l10n);
         Object reportDates=loader.loadClass("com.rehab2.settings.ReportDates").getField("INSTANCE").get(null);
         java.util.TimeZone ljubljana=java.util.TimeZone.getTimeZone("Europe/Ljubljana");
         for(int[] day:new int[][]{{2026,2,29,23},{2026,9,25,25},{2026,11,11,24}}){
@@ -773,6 +774,28 @@ public class DumpInstrumentation extends Instrumentation {
         check(((java.util.List<?>)invoke(store,"history",a)).size()==2,"Rollback overwrote history");
         invoke(store,"close");
         return "PASS: actual Android encrypted settings transactions, two synthetic owners, no partial invalid commit, duplicate replay, rollback, SL/UK CSV import independent of UI language, Unicode A4 PDF rendering. Original notes retained. No real patient records accessed.";
+    }
+    private void testCalendarDates(final ClassLoader loader,final Object l10n)throws Exception {
+        final Throwable[] problem=new Throwable[1];
+        runOnMainSync(new Runnable(){public void run(){try {
+            final Class<?> function=loader.loadClass("kotlin.jvm.functions.Function0");
+            for(final String language:new String[]{"sl","uk"}) {
+                Object preference=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{function},new java.lang.reflect.InvocationHandler(){
+                    public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] args){return language;}
+                });
+                android.widget.EditText edit=new android.widget.EditText(getContext());
+                Object field=loader.loadClass("com.rehab2.settings.CalendarDateField").getConstructor(android.content.Context.class,android.widget.EditText.class,function).newInstance(getContext(),edit,preference);
+                invoke(field,"setOriginal","1990-12-11");
+                check(invoke(field,"getValue").equals("1990-12-11"),"Rendered calendar date changed storage value");
+                check(edit.getText().toString().equals(invoke(l10n,"calendarDate","1990-12-11",language)),"Date field used device UI instead of selected language");
+                check(!edit.getText().toString().equals("1990-12-11")&&!edit.isFocusable()&&edit.isClickable(),"Date field still requires technical input");
+                String original="  Izvirnik — Оригінал: 11. 12. 1990  ";
+                invoke(field,"setOriginal",original);
+                check(invoke(field,"getValue").equals(original)&&edit.getText().toString().equals(original),"Legacy date original lost");
+                invoke(field,"setOriginal","");check(invoke(field,"getValue").equals("")&&edit.getText().length()==0,"Cleared optional date not empty");
+            }
+        }catch(Throwable failure){problem[0]=failure;}}});
+        if(problem[0]!=null)throw new Exception("Localized calendar field",problem[0]);
     }
     private void testSuggestionLanguages(final ClassLoader loader)throws Exception {
         final Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
