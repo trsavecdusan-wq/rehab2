@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Prelom naslova in zapisa — kandidat 1.2.932 / 11120
+
+- **VERIFIED pregled 926**: pregledanih vseh 45 strani splošnih PDF. Unicode, izvirniki in meje strani so pravilni. **FAILED_TEST vizualni**: v dvojezičnem terapevtskem poročilu naslov zgodovine obiskov ostane na prejšnji strani. Skupni izris zdaj upošteva celotno naslednjo kratko skupino; predolge skupine se še vedno delijo. Dodani dejanski PDF regresiji zahtevata isti list za naslov, datum in obisk ter naslov in sintetično skupino. Nova Androidova izvedba še čaka.
+- **VERIFIED lokalno**: Kotlin/Java kompilacija (1 min 20 s), 52 kontrol slovarja, kompilacija instrumentacije, Python sintaksa in diff check. Osvežena pomoč evidence pravilno našteva že merjene dejavnosti; merjenja in shranjenih podatkov ne spreminja.
+- **VERIFIED CI**: gradnja 930 [48851595913](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48851595913), spodnji meni 928 [48849485548](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849485548) in vodič 928 [48849490887](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849490887) uspejo. Novi zgodovinski scenarij 930 in celotni F/G 928 še potekata.
+- **IN_PROGRESS**: vse preostale zahteve F/G ostajajo veljavne. Fizični napravi še nista nadgrajeni, zato teh rezultatov ne predstavljamo kot fizične teste. Ni produkcijske objave, uvedbe backend ali sprememb main/podpisa/OTA/rollback.
+
 ## Zgodovina in izbrana povrnitev — kandidat 1.2.930 / 11118
 
 - **IMPLEMENTED; AUDIT-002 / REPORT-SETTINGS-002 delno**: zgodovina ima koledarski in kategorijski filter, strani po 30 skupin, podroben pregled ter PDF ene potrjene skupine. PDF uporablja dejanske prejšnje/nove vrednosti in takratni reviziji tudi po kasnejši povrnitvi; čas je označen kot ura naprave. Izvajalec ni lažno overjen. Izvirni razlog/opomba je privzeto izključen in ga uporabnik lahko izrecno vključi. SL/UK/dvojezično uporablja isti izris, izvoz in deljenje.

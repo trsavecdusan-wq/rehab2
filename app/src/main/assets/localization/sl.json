@@ -6298,7 +6298,7 @@
   "overview.rehabEnded": "Zaključek rehabilitacije",
   "ui.category.usage": "Evidenca uporabe",
   "setting.usage.tracking.title": "Spremljanje aktivne uporabe",
-  "setting.usage.tracking.help": "Privzeto izključeno. Ob vključitvi se lokalno in šifrirano shranjujejo časovni intervali prostovoljno začetih učnih nalog v ospredju. Odmor, meni, klic in čas v ozadju se ne štejejo. Učni zaslon to vidno označi. Izključitev prepreči nove zapise; stare evidence ostanejo. Vklop velja ob naslednjem odprtju učenja. Odgovori in govor niso del te evidence. Druge aktivnosti še niso merjene.",
+  "setting.usage.tracking.help": "Privzeto izključeno. Ob vključitvi se lokalno in šifrirano shranjujejo časovni intervali prostovoljno začetega učenja, iger, risanja in predvajanja lokalne glasbe v ospredju. Odmor, meni, klic in čas v ozadju se ne štejejo. Zaslon dejavnosti merjenje vidno označi. Izključitev prepreči nove zapise; stare evidence ostanejo. Vklop velja ob naslednjem odprtju dejavnosti. Odgovori, govor, risbe in glasbene datoteke niso del te evidence. Uporaba osnovnega komunikatorja in druge aktivnosti še niso merjene.",
   "setting.usage.startedOn.title": "Znani datum začetka uporabe",
   "setting.usage.startedOn.help": "Vnesite le dejansko znani koledarski datum začetka uporabe REHAB pri tem pacientu. Če ni znan, pustite prazno. Datum namestitve ali prvega novega časovnega zapisa ni samodejni nadomestek. Popravek se shrani v zgodovino; že zabeleženih intervalov ne prepiše.",
   "usage.visibleNotice": "Evidenca časa aktivnosti je vključena. Meri se samo aktivna uporaba modula v ospredju.",

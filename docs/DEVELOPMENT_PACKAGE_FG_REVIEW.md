@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Kandidat 932 — naslov s prvo kratko skupino
+
+Vizualni pregled vseh 45 strani splošnih PDF 926 je odkril osamljen naslov zgodovine obiskov v dvojezičnem izvozu. `ReportDocument` zdaj uskladi višino naslova s celotno naslednjo kratko skupino. Če je skupina prevelika, ostane delitev po vrsticah. `pdf_language.py` zahteva naslov ob prvem obisku; sintetični Androidov preizkus preloma dodatno postavi naslov pred skupino, ki se ne prilega preostalemu delu strani. Cirilica, izvirniki in meje drugih pregledanih strani so pravilni.
+
+Pomoč evidence uporabe sedaj našteva učenje, igre, risanje in lokalno glasbo ter jasno izključi še nemerjene aktivnosti. Sprememba ne vključuje evidence in ne spreminja podatkov. Kompilacija (1 min 20 s), 52 kontrol prevodov, instrumentacija in Python sintaksa uspejo. Nova Androidova izvedba in pregled popravljenega preloma še čakata. 928 vodič/spodnji meni in podpisana gradnja 930 uspejo; celotni F/G še ni zaključen.
+
 ## Kandidat 930 — filtrirana zgodovina, posamezna povrnitev in zgodovinski PDF
 
 `SettingsHistory` je projekcija obstoječega audita brez nove zbirke. `SettingsStore.rollbackSelected` preverja izbrana polja, trenutno revizijo in predhodno potrjene vrednosti ter zapiše obnovo/audit v isti transakciji. Neizbrano polje z novejšo spremembo ne blokira dovoljenega posameznega popravka; izbrano konfliktno polje zavrne celo skupino. Ponovitev istega ID z istim zahtevkom je idempotentna, sprememba njegovega pomena je zavrnjena. Stara zgodovina se ne spreminja.

@@ -23,19 +23,29 @@ object ReportDocument {
             StaticLayout(p.text,paint,523,Layout.Alignment.ALIGN_NORMAL,1.25f,0f,false)
         }
         val pages=mutableListOf<MutableList<Part>>(mutableListOf());var y=40f
+        fun groupHeight(start:Int):Float {
+            var end=start;var height=0f
+            while(end<paragraphs.size&&paragraphs[end].group==paragraphs[start].group){height+=layouts[end].height+9f;end++}
+            return height-9f
+        }
         for((index,p) in paragraphs.withIndex()){
             val layout=layouts[index]
             // A bounded activity/detail group stays together. Oversized groups still
             // split normally, so arbitrary source notes can never loop or disappear.
             var keepHeight=0f
             if(p.group.isNotEmpty()&&(index==0||paragraphs[index-1].group!=p.group)){
-                var end=index
-                while(end<paragraphs.size&&paragraphs[end].group==p.group){keepHeight+=layouts[end].height+9f;end++}
-                keepHeight-=9f
+                keepHeight=groupHeight(index)
             }
             if(p.bold&&index+1<layouts.size){
                 val next=layouts[index+1]
-                val headingHeight=layout.height+9f+next.getLineBottom(minOf(1,next.lineCount-1))
+                var headingHeight=layout.height+9f+next.getLineBottom(minOf(1,next.lineCount-1))
+                // A section heading must follow the same keep-together decision
+                // as the bounded record immediately after it. Otherwise its first
+                // lines fit here, but the entire record moves to the next page.
+                if(p.group.isEmpty()&&paragraphs[index+1].group.isNotEmpty()){
+                    val withRecord=layout.height+9f+groupHeight(index+1)
+                    if(withRecord<=740f)headingHeight=withRecord
+                }
                 if(keepHeight==0f||keepHeight>740f)keepHeight=headingHeight
             }
             if(keepHeight in 1f..740f&&y+keepHeight>780f&&pages.last().isNotEmpty()){pages.add(mutableListOf());y=40f}

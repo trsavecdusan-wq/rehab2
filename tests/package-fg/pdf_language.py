@@ -113,6 +113,8 @@ for language in ['sl','uk','bilingual','private']:
     if language!='private':
         visit_page=next(compact(p.extract_text()) for p in reader.pages if compact('VISIT_ORIGINAL') in compact(p.extract_text()))
         assert '12:00' in visit_page and '12:01' in visit_page,(language,'visit note separated from its visit')
+        for code in expected:
+            assert compact(packs[code]['therapy.visitHistory']) in visit_page,(language,'visit history heading separated from first visit')
     assert '2020' in text and '2027' in text and 'UTC' in text and '\ufffd' not in text
     assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
     print(f'VERIFIED therapy {language}: {len(reader.pages)} A4 pages, historical visits, future plan, original opt-in and Unicode')

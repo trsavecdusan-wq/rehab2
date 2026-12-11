@@ -448,8 +448,9 @@ public class DumpInstrumentation extends Instrumentation {
         Object document=loader.loadClass("com.rehab2.settings.ReportDocument").getField("INSTANCE").get(null);
         java.lang.reflect.Constructor<?> paragraph=loader.loadClass("com.rehab2.settings.ReportDocument$Paragraph").getConstructor(String.class,float.class,boolean.class,String.class);
         java.util.List<Object> rows=new java.util.ArrayList<>();StringBuilder filler=new StringBuilder();
-        for(int i=0;i<45;i++)filler.append(String.format(java.util.Locale.ROOT,"FILLER%02d\n",i));
+        for(int i=0;i<30;i++)filler.append(String.format(java.util.Locale.ROOT,"FILLER%02d\n",i));
         rows.add(paragraph.newInstance(filler.toString(),11f,false,""));
+        rows.add(paragraph.newInstance("SECTION_START",15f,true,""));
         rows.add(paragraph.newInstance("GROUP_START",13f,true,"bounded"));
         for(int i=0;i<12;i++)rows.add(paragraph.newInstance(String.format(java.util.Locale.ROOT,"FIELD%02d",i),11f,false,"bounded"));
         StringBuilder longText=new StringBuilder();for(int i=0;i<80;i++)longText.append(String.format(java.util.Locale.ROOT,"LONG%02d\n",i));
