@@ -615,6 +615,12 @@ public class DumpInstrumentation extends Instrumentation {
         check(invoke(completeComposition,"buildSentence",composedItems,"uk").equals("У мене болить голова."),"Complete composition uses wrong language/verb");
         check(invoke(completeComposition,"buildSentence",composedItems,"sl").equals("Boli me glava."),"Complete SL composition changed");
         check(invoke(completeComposition,"buildFactorySentence",composedItems,"uk").equals(""),"Factory sentence overwrote caregiver-edited content");
+        Object compositionNegative=invoke(draftContent,"toItem",new org.json.JSONObject().put("id","dont_want").put("baseLanguage","uk").put("content",new org.json.JSONObject().put("uk",new org.json.JSONObject().put("label","НЕ ХОЧУ"))));
+        Object compositionWater=invoke(draftContent,"toItem",new org.json.JSONObject().put("id","water").put("labelSl","water"));
+        check(invoke(completeComposition,"buildSentence",java.util.Arrays.asList(compositionNegative,compositionWater),"uk").equals("Я не хочу води."),"Stable negative meaning became affirmative without SL caption");
+        check(invoke(completeComposition,"buildSentence",java.util.Arrays.asList(compositionNegative,compositionWater),"sl").equals("Nočem vode."),"SL rejection became an affirmative request");
+        Object compositionMeal=invoke(draftContent,"toItem",new org.json.JSONObject().put("id","hungry_apple").put("labelSl","hungry_apple"));
+        check(invoke(completeComposition,"buildSentence",java.util.Arrays.asList(compositionNegative,compositionMeal),"uk").equals("Я цього не хочу."),"Food shortcut overrode the rejection");
         Object drinkVocabulary=loader.loadClass("com.rehab2.aac.AacDrinkVocabulary").getField("INSTANCE").get(null);
         check(invoke(drinkVocabulary,"tile","ЧАЙ","uk").equals("Я хочу випити чаю."),"UK reserve drink phrase missing");
         check(invoke(drinkVocabulary,"tile","ČAJ","sl").equals("Želim piti čaj."),"SL reserve drink phrase changed");

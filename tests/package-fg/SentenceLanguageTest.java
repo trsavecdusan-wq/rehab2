@@ -10,7 +10,7 @@ public final class SentenceLanguageTest {
     private static List<AacItem> icons(String ids) throws Exception {
         List<AacItem> result=new ArrayList<>();
         for(String id:ids.split(",")) {
-            AacItem item=DraftContent.INSTANCE.toItem(new JSONObject().put("id",id).put("labelSl",id.equals("thank_you")?"Hvala":id.equals("dont_want")?"Nočem":id));
+            AacItem item=DraftContent.INSTANCE.toItem(new JSONObject().put("id",id).put("labelSl",id));
             set(item,"userEdited",false);result.add(item);
         }
         return result;
@@ -42,6 +42,22 @@ public final class SentenceLanguageTest {
             {"hungry_pleskavica","Будь ласка, я хочу плескавицю."}
         };
         for(String[] row:cases){String actual=build(row[0],"uk");check(actual.equals(row[1]),row[0]+": "+actual);}
+        check(build("dont_want,water","sl").equals("Nočem vode."),"Stable negative ID became an affirmative request");
+        check(build("dont_understand","uk").equals("Я не розумію."),"Compound understanding ID requires an SL caption");
+        check(build("no_understand","sl").equals("Ne razumem."),"Legacy understanding ID lost its meaning");
+        // Neither another intent, nor the terminal food shortcut, may override a rejection.
+        for(String target:Arrays.asList("hungry_apple","wc","blanket","care","unknown")) {
+            check(build("dont_want,"+target,"sl").equals("Tega ne želim."),"Unsupported negative target was guessed: "+target);
+            check(build("dont_want,"+target,"uk").equals("Я цього не хочу."),"Unsupported negative target changed intent: "+target);
+        }
+        List<AacItem> originals=new ArrayList<>();
+        for(String id:Arrays.asList("dont_want","water")) {
+            AacItem item=DraftContent.INSTANCE.toItem(new JSONObject().put("id",id).put("baseLanguage","uk")
+                .put("content",new JSONObject().put("uk",new JSONObject().put("label",id.equals("water")?"ВОДА":"НЕ ХОЧУ"))));
+            set(item,"userEdited",false);originals.add(item);
+        }
+        check(AacSentenceBuilder.INSTANCE.buildFactorySentence(originals,"uk").equals("Я не хочу води."),"UK-only original depends on SL text");
+        check(AacSentenceBuilder.INSTANCE.buildFactorySentence(originals,"sl").equals("Nočem vode."),"Independent SL composition lost stable ID meaning");
         check(build("pain,head","de").isEmpty(),"Unsupported language must not silently speak SL");
         check(build("pain,head","uk-UA").equals(build("pain,head","uk")),"Regional locale lost language");
         for(String field:Arrays.asList("userEdited","locked","translationManualOverride")) {

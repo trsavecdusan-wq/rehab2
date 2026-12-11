@@ -1,0 +1,3082 @@
+{
+  "dont_want,activity_group": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,afraid": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,afternoon": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,angry": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_elbow": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_fingers": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_forearm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_palm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_shoulder": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_upper": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,arm_wrist": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,back": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,back_lower": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,back_middle": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,back_upper": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,bad": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,bathroom": {
+    "before": {
+      "uk": "Я хочу піти до ванної кімнати.",
+      "sl": "Rada bi v kopalnico."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,bed": {
+    "before": {
+      "uk": "Будь ласка, допоможіть мені лягти в ліжко.",
+      "sl": "Prosim, pomagajte mi v posteljo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,belly": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,belly_left": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,belly_lower": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,belly_right": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,belly_upper": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,blanket": {
+    "before": {
+      "uk": "Мені потрібна ковдра.",
+      "sl": "Potrebujem odejo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,body_position": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,bread": {
+    "before": {
+      "uk": "Я хочу хліб.",
+      "sl": "Rada bi kruh."
+    },
+    "after": {
+      "uk": "Я не хочу хліба.",
+      "sl": "Nočem kruha."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_drink": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_eat": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_move": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_speak": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_stand": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cannot_understand": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,care": {
+    "before": {
+      "uk": "Мені потрібна допомога з доглядом.",
+      "sl": "Potrebujem pomoč pri negi."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,care_group": {
+    "before": {
+      "uk": "Мені потрібна допомога з доглядом.",
+      "sl": "Potrebujem pomoč pri negi."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,change_position": {
+    "before": {
+      "uk": "Будь ласка, допоможіть мені змінити положення.",
+      "sl": "Prosim, pomagajte mi spremeniti položaj."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,chest": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,close_window": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,clothing": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,coffee": {
+    "before": {
+      "uk": "Я хочу каву.",
+      "sl": "Rada bi kavo."
+    },
+    "after": {
+      "uk": "Я не хочу кави.",
+      "sl": "Nočem kave."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,coffee_cappuccino": {
+    "before": {
+      "uk": "Я хочу капучино.",
+      "sl": "Rada bi cappuccino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,coffee_plain": {
+    "before": {
+      "uk": "Я хочу звичайну каву.",
+      "sl": "Rada bi navadno kavo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,coffee_white": {
+    "before": {
+      "uk": "Я хочу каву з молоком.",
+      "sl": "Rada bi belo kavo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cold": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,cold_feeling": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,come_to_me": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,crutch": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,dining_room": {
+    "before": {
+      "uk": "Я хочу піти до їдальні.",
+      "sl": "Rada bi v jedilnico."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,doctor": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,dont_know_problem": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,dressing": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,dressing_help": {
+    "before": {
+      "uk": "Мені потрібна допомога з переодяганням.",
+      "sl": "Potrebujem pomoč pri preoblačenju."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_coca_cola": {
+    "before": {
+      "uk": "Я хочу Кока-Колу.",
+      "sl": "Rada bi Coca Colo."
+    },
+    "after": {
+      "uk": "Я не хочу кока-коли.",
+      "sl": "Nočem Coca Cole."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_coffee": {
+    "before": {
+      "uk": "Я хочу каву.",
+      "sl": "Rada bi kavo."
+    },
+    "after": {
+      "uk": "Я не хочу кави.",
+      "sl": "Nočem kave."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_cold": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_fanta": {
+    "before": {
+      "uk": "Я хочу Фанту.",
+      "sl": "Rada bi Fanto."
+    },
+    "after": {
+      "uk": "Я не хочу фанти.",
+      "sl": "Nočem Fante."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_milk": {
+    "before": {
+      "uk": "Я хочу молоко.",
+      "sl": "Rada bi mleko."
+    },
+    "after": {
+      "uk": "Я не хочу молока.",
+      "sl": "Nočem mleka."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_more": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_no_additive": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_pepsi": {
+    "before": {
+      "uk": "Я хочу Пепсі.",
+      "sl": "Rada bi Pepsi."
+    },
+    "after": {
+      "uk": "Я не хочу пепсі.",
+      "sl": "Nočem Pepsija."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_small": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_tea": {
+    "before": {
+      "uk": "Я хочу чай.",
+      "sl": "Rada bi čaj."
+    },
+    "after": {
+      "uk": "Я не хочу чаю.",
+      "sl": "Nočem čaja."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_warm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,drink_water": {
+    "before": {
+      "uk": "Я хочу воду.",
+      "sl": "Rada bi vodo."
+    },
+    "after": {
+      "uk": "Я не хочу води.",
+      "sl": "Nočem vode."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,dusan": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,ear": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,ear_both": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,ear_left": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,ear_right": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,environment_group": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,evening": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,eye": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,eye_both": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,eye_left": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,eye_right": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,fix_me": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_apple": {
+    "before": {
+      "uk": "Я хочу яблуко.",
+      "sl": "Rada bi jabolko."
+    },
+    "after": {
+      "uk": "Я не хочу яблука.",
+      "sl": "Nočem jabolka."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_banana": {
+    "before": {
+      "uk": "Я хочу банан.",
+      "sl": "Rada bi banano."
+    },
+    "after": {
+      "uk": "Я не хочу банана.",
+      "sl": "Nočem banane."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_dinner": {
+    "before": {
+      "uk": "Я хочу вечерю.",
+      "sl": "Rada bi večerjo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_enough": {
+    "before": {
+      "uk": "Досить, дякую.",
+      "sl": "Dovolj je."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_later": {
+    "before": {
+      "uk": "Я поїм пізніше.",
+      "sl": "Kasneje bi jedla."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_little": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_lunch": {
+    "before": {
+      "uk": "Я хочу обід.",
+      "sl": "Rada bi kosilo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_more": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_soup": {
+    "before": {
+      "uk": "Я хочу супу.",
+      "sl": "Rada bi juho."
+    },
+    "after": {
+      "uk": "Я не хочу супу.",
+      "sl": "Nočem juhe."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,food_yogurt": {
+    "before": {
+      "uk": "Я хочу йогурту.",
+      "sl": "Rada bi jogurt."
+    },
+    "after": {
+      "uk": "Я не хочу йогурту.",
+      "sl": "Nočem jogurta."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,franc": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,fruit": {
+    "before": {
+      "uk": "Я хочу фрукти.",
+      "sl": "Rada bi sadje."
+    },
+    "after": {
+      "uk": "Я не хочу фруктів.",
+      "sl": "Nočem sadja."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,good": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,grandfather_sergej": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,happy": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,head": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,help": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,help_drinking": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,help_feeding": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,home": {
+    "before": {
+      "uk": "Я хочу піти додому.",
+      "sl": "Rada bi domov."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hot": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hot_feeling": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_apple": {
+    "before": {
+      "uk": "Будь ласка, я хочу яблуко.",
+      "sl": "Prosim, rada bi jabolko."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_banana": {
+    "before": {
+      "uk": "Будь ласка, я хочу банан.",
+      "sl": "Prosim, rada bi banano."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_beef": {
+    "before": {
+      "uk": "Будь ласка, я хочу яловичину.",
+      "sl": "Prosim, rada bi govedino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_beef_soup": {
+    "before": {
+      "uk": "Будь ласка, я хочу яловичий суп.",
+      "sl": "Prosim, rada bi govejo juho."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_blueberries": {
+    "before": {
+      "uk": "Будь ласка, я хочу чорницю.",
+      "sl": "Prosim, rada bi borovnice."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_burek": {
+    "before": {
+      "uk": "Будь ласка, я хочу бурек.",
+      "sl": "Prosim, rada bi burek."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_cake": {
+    "before": {
+      "uk": "Будь ласка, я хочу торт.",
+      "sl": "Prosim, rada bi torto."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_cevapcici": {
+    "before": {
+      "uk": "Будь ласка, я хочу чевапчичі.",
+      "sl": "Prosim, rada bi čevapčiče."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_chicken": {
+    "before": {
+      "uk": "Будь ласка, я хочу курятину.",
+      "sl": "Prosim, rada bi piščanca."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_chicken_soup": {
+    "before": {
+      "uk": "Будь ласка, я хочу курячий суп.",
+      "sl": "Prosim, rada bi kokošjo juho."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_chips": {
+    "before": {
+      "uk": "Будь ласка, я хочу чипси.",
+      "sl": "Prosim, rada bi čips."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_cookies": {
+    "before": {
+      "uk": "Будь ласка, я хочу печиво.",
+      "sl": "Prosim, rada bi piškote."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_crackers": {
+    "before": {
+      "uk": "Будь ласка, я хочу крекери.",
+      "sl": "Prosim, rada bi krekerje."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_doughnut": {
+    "before": {
+      "uk": "Будь ласка, я хочу пончик.",
+      "sl": "Prosim, rada bi krof."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_fish": {
+    "before": {
+      "uk": "Будь ласка, я хочу рибу.",
+      "sl": "Prosim, rada bi ribo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_fries": {
+    "before": {
+      "uk": "Будь ласка, я хочу картоплю фрі.",
+      "sl": "Prosim, rada bi pomfri."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_fruit_yogurt": {
+    "before": {
+      "uk": "Будь ласка, я хочу фруктовий йогурт.",
+      "sl": "Prosim, rada bi sadni jogurt."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_grapes": {
+    "before": {
+      "uk": "Будь ласка, я хочу виноград.",
+      "sl": "Prosim, rada bi grozdje."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_hamburger": {
+    "before": {
+      "uk": "Будь ласка, я хочу гамбургер.",
+      "sl": "Prosim, rada bi hamburger."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_hotdog": {
+    "before": {
+      "uk": "Будь ласка, я хочу хот-дог.",
+      "sl": "Prosim, rada bi hotdog."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_ice_cream": {
+    "before": {
+      "uk": "Будь ласка, я хочу морозиво.",
+      "sl": "Prosim, rada bi sladoled."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_kid_goat": {
+    "before": {
+      "uk": "Будь ласка, я хочу козлятину.",
+      "sl": "Prosim, rada bi kozlička."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_kiwi": {
+    "before": {
+      "uk": "Будь ласка, я хочу ківі.",
+      "sl": "Prosim, rada bi kivi."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_kremsnita": {
+    "before": {
+      "uk": "Будь ласка, я хочу тістечко з кремом.",
+      "sl": "Prosim, rada bi kremšnito."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_lamb": {
+    "before": {
+      "uk": "Будь ласка, я хочу ягнятину.",
+      "sl": "Prosim, rada bi jagnjetino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_mashed_potato": {
+    "before": {
+      "uk": "Будь ласка, я хочу картопляне пюре.",
+      "sl": "Prosim, rada bi pire krompir."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pancakes": {
+    "before": {
+      "uk": "Будь ласка, я хочу млинці.",
+      "sl": "Prosim, rada bi palačinke."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pasta": {
+    "before": {
+      "uk": "Будь ласка, я хочу макарони.",
+      "sl": "Prosim, rada bi testenine."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pear": {
+    "before": {
+      "uk": "Будь ласка, я хочу грушу.",
+      "sl": "Prosim, rada bi hruško."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pizza": {
+    "before": {
+      "uk": "Будь ласка, я хочу піцу.",
+      "sl": "Prosim, rada bi pico."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pleskavica": {
+    "before": {
+      "uk": "Будь ласка, я хочу плескавицю.",
+      "sl": "Prosim, rada bi pleskavico."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_pork": {
+    "before": {
+      "uk": "Будь ласка, я хочу свинину.",
+      "sl": "Prosim, rada bi svinjino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_rice": {
+    "before": {
+      "uk": "Будь ласка, я хочу рис.",
+      "sl": "Prosim, rada bi riž."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_roasted_potato": {
+    "before": {
+      "uk": "Будь ласка, я хочу смаженої картоплі.",
+      "sl": "Prosim, rada bi pražen krompir."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_strawberries": {
+    "before": {
+      "uk": "Будь ласка, я хочу полуницю.",
+      "sl": "Prosim, rada bi jagode."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_toast": {
+    "before": {
+      "uk": "Будь ласка, я хочу тост.",
+      "sl": "Prosim, rada bi toast."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_veal": {
+    "before": {
+      "uk": "Будь ласка, я хочу телятину.",
+      "sl": "Prosim, rada bi teletino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_vegetable_soup": {
+    "before": {
+      "uk": "Будь ласка, я хочу овочевий суп.",
+      "sl": "Prosim, rada bi zelenjavno juho."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_vegetables": {
+    "before": {
+      "uk": "Будь ласка, я хочу овочі.",
+      "sl": "Prosim, rada bi zelenjavo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,hungry_yogurt": {
+    "before": {
+      "uk": "Будь ласка, я хочу йогурт.",
+      "sl": "Prosim, rada bi jogurt."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,ice_cream": {
+    "before": {
+      "uk": "Я хочу морозиво.",
+      "sl": "Rada bi sladoled."
+    },
+    "after": {
+      "uk": "Я не хочу морозива.",
+      "sl": "Nočem sladoleda."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,inna": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,inside": {
+    "before": {
+      "uk": "Я хочу зайти всередину.",
+      "sl": "Rada bi notri."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,juice": {
+    "before": {
+      "uk": "Я хочу сік.",
+      "sl": "Rada bi sok."
+    },
+    "after": {
+      "uk": "Я не хочу соку.",
+      "sl": "Nočem soka."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,julija": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,later": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,left_arm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,left_leg": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,left_side": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_ankle": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_foot": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_hip": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_knee": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_shin": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_thigh": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,leg_toes": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,lie_down": {
+    "before": {
+      "uk": "Будь ласка, покладіть мене.",
+      "sl": "Prosim, položite me."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,look_at_me": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,miss_little": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,miss_very": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,morning": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,mouth": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,music": {
+    "before": {
+      "uk": "Я хочу послухати музику.",
+      "sl": "Rada bi poslušala glasbo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,neck": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,need_rest": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,night": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,nose": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,now": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,nurse": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,oksana": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,open_window": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,outside": {
+    "before": {
+      "uk": "Я хочу вийти надвір.",
+      "sl": "Rada bi ven."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_both": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_left": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_light": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_many_days": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_medium": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_now": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_right": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_since_evening": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_since_long": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_since_morning": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_since_today": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_since_yesterday": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_strong": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_today": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_very": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_very_strong": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_gripping": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_lifting": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_moving": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_sitting": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_standing": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pain_when_walking": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,peace": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_dusan": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_franc": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_inna": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_julija": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_oksana": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_sergej": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,person_zana": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,pillow": {
+    "before": {
+      "uk": "Мені потрібна подушка.",
+      "sl": "Potrebujem blazino."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,place_group": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,position": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,potato": {
+    "before": {
+      "uk": "Я хочу картоплі.",
+      "sl": "Rada bi krompir."
+    },
+    "after": {
+      "uk": "Я не хочу картоплі.",
+      "sl": "Nočem krompirja."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,repeat": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,repeat_last_sentence": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,repeat_question": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,repeat_slower": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,rest": {
+    "before": {
+      "uk": "Я хочу відпочити.",
+      "sl": "Rada bi počivala."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,restaurant": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,rice": {
+    "before": {
+      "uk": "Я хочу рису.",
+      "sl": "Rada bi riž."
+    },
+    "after": {
+      "uk": "Я не хочу рису.",
+      "sl": "Nočem riža."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,right_arm": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,right_leg": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,right_side": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,room": {
+    "before": {
+      "uk": "Я хочу піти до кімнати.",
+      "sl": "Rada bi v sobo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,sad": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,shop": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,sister_zana": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,sit_up": {
+    "before": {
+      "uk": "Будь ласка, підніміть мене.",
+      "sl": "Prosim, dvignite me."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,sleepy": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,slower": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,slower_little": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,slower_much": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,soup": {
+    "before": {
+      "uk": "Я хочу супу.",
+      "sl": "Rada bi juho."
+    },
+    "after": {
+      "uk": "Я не хочу супу.",
+      "sl": "Nočem juhe."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,sweet": {
+    "before": {
+      "uk": "Я хочу щось солодке.",
+      "sl": "Rada bi nekaj sladkega."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tea": {
+    "before": {
+      "uk": "Я хочу чай.",
+      "sl": "Rada bi čaj."
+    },
+    "after": {
+      "uk": "Я не хочу чаю.",
+      "sl": "Nočem čaja."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tea_large": {
+    "before": {
+      "uk": "Я хочу велику порцію чаю.",
+      "sl": "Rada bi velik čaj."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tea_regular": {
+    "before": {
+      "uk": "Я хочу чаю.",
+      "sl": "Rada bi čaj."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,terrace": {
+    "before": {
+      "uk": "Я хочу піти на терасу.",
+      "sl": "Rada bi na teraso."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,therapy": {
+    "before": {
+      "uk": "Я хочу піти на терапію.",
+      "sl": "Rada bi na terapijo."
+    },
+    "after": {
+      "uk": "Я не хочу терапії.",
+      "sl": "Nočem terapije."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,throat": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,time_group": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,today": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tomorrow": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tooth": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tooth_left": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tooth_lower": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tooth_right": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tooth_upper": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,transport": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_back": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_left": {
+    "before": {
+      "uk": "Будь ласка, поверніть мене ліворуч.",
+      "sl": "Prosim, obrnite me na levo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_me": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_off_light": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_off_tv": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_on_light": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_on_tv": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_right": {
+    "before": {
+      "uk": "Будь ласка, поверніть мене праворуч.",
+      "sl": "Prosim, obrnite me na desno."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,turn_side": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,tv": {
+    "before": {
+      "uk": "Я хочу подивитися телевізор.",
+      "sl": "Rada bi gledala televizijo."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,uncomfortable": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,visit": {
+    "before": {
+      "uk": "Я хочу відвідування.",
+      "sl": "Rada bi obisk."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,wait": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,walk": {
+    "before": {
+      "uk": "Я хочу піти на прогулянку із супроводом.",
+      "sl": "Rada bi šla na sprehod s spremstvom."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,washing_help": {
+    "before": {
+      "uk": "Будь ласка, допоможіть мені помитися.",
+      "sl": "Potrebujem pomoč pri umivanju."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,water": {
+    "before": {
+      "uk": "Я хочу воду.",
+      "sl": "Rada bi vodo."
+    },
+    "after": {
+      "uk": "Я не хочу води.",
+      "sl": "Nočem vode."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,wc": {
+    "before": {
+      "uk": "Мені потрібно в туалет.",
+      "sl": "Moram v toaleto."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,what_did_i_say": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,what_do": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,what_is_happening": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,what_is_this": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,what_next": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,wheelchair": {
+    "before": {
+      "uk": "Будь ласка, допоможіть мені сісти у візок.",
+      "sl": "Prosim, pomagajte mi v voziček."
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,when_come": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,when_eat": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,when_go": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,when_home": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,when_therapy": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,where_are_we": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,where_dusan": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,where_phone": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,where_wheelchair": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,where_zana": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "dont_want,yesterday": {
+    "before": {
+      "uk": "",
+      "sl": ""
+    },
+    "after": {
+      "uk": "Я цього не хочу.",
+      "sl": "Tega ne želim."
+    },
+    "reason": "compound_rejection_before_affirmative_shortcut"
+  },
+  "miss_someone,pain": {
+    "before": {
+      "uk": "Мені боляче.",
+      "sl": "Boli me."
+    },
+    "after": {
+      "uk": "",
+      "sl": ""
+    },
+    "reason": "unsupported_mixed_missing_and_pain_intents"
+  }
+}

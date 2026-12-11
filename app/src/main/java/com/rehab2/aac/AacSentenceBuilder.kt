@@ -21,6 +21,11 @@ object AacSentenceBuilder {
     fun build(items: List<AacItem>): String {
         if (items.isEmpty()) return ""
 
+        val keys = items.flatMap(::itemKeys).toSet()
+        // A terminal food/care shortcut must never turn a rejection into a request.
+        // For an unsupported target, retain only the known rejection instead of guessing it.
+        if (keys.any { it in DONT_WANT_KEYS }) return buildDontWantSentence(items)
+
         if (AacWcV1SentenceBuilder.canBuild(items)) {
             AacWcV1SentenceBuilder.buildSentence(items,language).takeIf { it.isNotBlank() }?.let { return it }
         }
@@ -29,7 +34,6 @@ object AacSentenceBuilder {
 
         simpleSentence(items)?.let { return it }
 
-        val keys = items.flatMap(::itemKeys).toSet()
         return when {
             items.anyIdIn(PERSON_ACTION_IDS) && items.hasPersonTarget() -> buildPeopleActionSentence(items)
             items.hasId("need") -> buildNeedSentence(items)
@@ -37,7 +41,6 @@ object AacSentenceBuilder {
             items.hasId("problem") -> buildProblemSentence(items)
             items.hasId("please") -> buildPleaseSentence(items)
             items.hasId("wc") -> buildWcSentence(items)
-            keys.any { it in DONT_WANT_KEYS } -> buildDontWantSentence(items)
             keys.any { it in WANT_KEYS } -> buildWantSentence(items)
             keys.any { it in MISS_KEYS } -> buildMissSentence(items)
             keys.any { it in PAIN_KEYS } -> buildPainSentence(items)
@@ -221,7 +224,7 @@ object AacSentenceBuilder {
 
     private fun buildDontWantSentence(items: List<AacItem>): String {
         val target = items.firstNotNullOfOrNull { item -> DONT_WANT_TARGETS[item.idKey()] }
-            ?: return ""
+            ?: return t("content.starter.dont_want.speech")
         return t("content.sentence.083a92547d34", "p0" to (target))
     }
 
@@ -331,7 +334,9 @@ object AacSentenceBuilder {
             item.speakTextSl,
             item.speechText
         )
-            .flatMap { value -> value.split(' ', '_', '-', '/') }
+            // A stable compound ID is a meaning, not just its individual words:
+            // splitting dont_want first used to turn a rejection into WANT when SL text was absent.
+            .flatMap { value -> listOf(value) + value.split(' ', '_', '-', '/') }
             .map(::normalize)
             .filter { it.isNotBlank() }
     }
@@ -356,7 +361,7 @@ object AacSentenceBuilder {
 
     private fun normalize(value: String): String {
         return value.trim()
-            .lowercase(Locale("sl", "SI"))
+            .lowercase(Locale.ROOT)
             .replace("č", "c").replace("š", "s").replace("ž", "z")
             .replace("ć", "c").replace("đ", "d")
             .replace("ÄŤ", "c")
