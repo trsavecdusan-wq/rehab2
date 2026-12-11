@@ -33,6 +33,16 @@ class LocalizationTest(unittest.TestCase):
         for lang,d in self.packs.items():
             self.assertEqual(set(d),set(self.packs['sl']),lang)
             self.assertTrue(all(isinstance(v,str) and v.strip() for v in d.values()))
+    def test_patient_dates_and_event_catalog(self):
+        for p in self.packs.values():
+            for field in ['type','date','time','zone','description','notes','provider','archived']:
+                self.assertIn('patient.eventField.'+field,p)
+            for type in ['stroke','injury','operation','treatment_start','rehab_admission','treatment_end','other']:
+                self.assertIn('patient.eventType.'+type,p)
+            for plural in ['one','two','few','many','other']: self.assertIn('patient.years.'+plural,p)
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/PatientProfileSettings.kt').read_text(encoding='utf-8')
+        self.assertNotIn('.put("age",',source)
+        self.assertIn('PatientDates.age(birthDate,reference)',source)
     def test_placeholder_parity(self):
         placeholders=lambda text:sorted(re.findall(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}',text))
         for lang,d in self.packs.items():

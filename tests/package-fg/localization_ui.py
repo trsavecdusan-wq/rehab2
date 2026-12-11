@@ -9,6 +9,8 @@ def localization_ui(active):
  for language in ['sl','uk']:
   for name in ['age','no-age']:
    adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-patient-{name}-{language}.pdf',str(out/f'fg-patient-{name}-{language}.pdf'))
+ for language in ['sl','uk','bilingual','private']:
+  adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-events-{language}.pdf',str(out/f'fg-events-{language}.pdf'))
  checks.append('Installed catalog: encrypted atomic settings/audit, idempotency, rollback, profile isolation, cross-language CSV, SL/UK/bilingual A4 PDF, original Unicode notes; synthetic inspector UID only')
  restart();t=save('fg-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -122,6 +124,39 @@ def localization_ui(active):
  restart();reopened=save('fg-main-flag-restart')
  assert node(reopened,'com.rehab2:id/btnVideoCalls').get('text')==sl['screen.modules.label.video']
  checks.append('Main flag after explicit UI preference: immediate SL/UK modules, PIN, newly opened native settings, persistent display/speech language; process/grid identities and unrelated profile/professional/recipient preferences preserved')
+ # New clinical source editor through the existing PIN. These are synthetic emulator
+ # records, never created in a real patient's database by this suite.
+ n=node(reopened,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient')
+ tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+ tap(seek(sl['patient.timeline']),sl['patient.timeline'])
+ for index in range(2):
+  tap(seek(sl['patient.addEvent']),sl['patient.addEvent'])
+  # Saving without a source date is rejected in place, retaining the editor.
+  tap(save('fg-event-empty-'+str(index)),'android:id/button1')
+  assert node(save('fg-event-validation-'+str(index)),sl['patient.invalidEvent']) is not None
+  tap(seek(sl['patient.eventField.date']),sl['patient.eventField.date'])
+  tap(save('fg-event-calendar-'+str(index)),'android:id/button1')
+  tap(seek(sl['patient.eventField.description']),sl['patient.eventField.description']);enter('FG_SYNTHETIC_EVENT_'+str(index));hide_keyboard()
+  tap(save('fg-event-original-'+str(index)),'android:id/button1')
+  t=save('fg-event-saved-'+str(index))
+  # Date-only event must render without an invented clock value.
+  card=next(n.get('text') for n in t.iter('node') if 'FG_SYNTHETIC_EVENT_'+str(index) in n.get('text',''))
+  assert '00:00' not in card
+ t=save('fg-event-two-same-type');assert all('FG_SYNTHETIC_EVENT_'+str(i) in ET.tostring(t,encoding='unicode') for i in range(2))
+ card=next(n.get('text') for n in t.iter('node') if 'FG_SYNTHETIC_EVENT_0' in n.get('text',''));tap(t,card)
+ tap(seek(sl['patient.archiveEvent']),sl['patient.archiveEvent']);tap(save('fg-event-archive'),'android:id/button1')
+ t=save('fg-event-archived-hidden');assert 'FG_SYNTHETIC_EVENT_0' not in ET.tostring(t,encoding='unicode')
+ tap(seek(sl['patient.showArchived']),sl['patient.showArchived'])
+ t=save('fg-event-archive-visible');assert 'FG_SYNTHETIC_EVENT_0' in ET.tostring(t,encoding='unicode') and sl['patient.eventCsv.archived'] in ET.tostring(t,encoding='unicode')
+ tap(seek(sl['ui.report']),sl['ui.report']);t=save('fg-event-report-dialog')
+ assert node(t,sl['patient.includeEventOriginals']).get('checked')=='false','Clinical originals opt-in became default'
+ tap(t,'android:id/button2')
+ tap(seek(sl['patient.eventHistory']),sl['patient.eventHistory']);t=save('fg-event-audit')
+ assert sl['patient.eventField.archived'] in ET.tostring(t,encoding='unicode') and sl['patient.localActor'] in ET.tostring(t,encoding='unicode')
+ checks.append('Protected health timeline: missing date rejected in place, two same-type sources retained, date-only clock absent, archive explicit/reversible in filter, original prose export opt-in, local actor audit; synthetic emulator only')
+ restart()
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
  adb('pull','/data/anr',str(startup_traces),check=False)

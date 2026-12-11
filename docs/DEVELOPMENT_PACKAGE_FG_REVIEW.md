@@ -1,5 +1,16 @@
 # F + G – razvojni pregled
 
+## Zdravstveni dogodki in izvozi — razvojna 1.2.888 / 11076
+
+- **IMPLEMENTED; VERIFIED lokalno; Android čaka**: zaščitena terapevtska časovnica podpira več dogodkov iste vrste, izvorni koledarski datum, izbirni civilni čas s časovnim pasom, opis, izvirne strokovne opombe in izvajalca. Filtri po vrsti/datumu in izrecni prikaz arhiviranih dogodkov ne spreminjajo vira. Lokalni PIN ni predstavljen kot overjena identiteta terapevta.
+- PatientEventStore uporablja obstoječi šifrirani observation v RehabDatabase in isti pacientov UUID. Zapis vira ter prejšnje/nove vrednosti v zgodovini sta ena transakcija; ponovljeni transaction ID je idempotenten, zastarela revizija in spremenjeno ponavljanje sta zavrnjena. Izvirniki so nespremenjeni; popravek datuma se zabeleži. Pripravljeni Androidovi testi prekinitve transakcije, dveh pacientov in obnovitve še čakajo izvedbo.
+- Ročni PDF/CSV imata referenčni datum, lokalizirane naslove SL/UK in neodvisne tehnične vrednosti. PDF omogoča dva jezika; opombe/opis/izvajalec so izrecna izbira in privzeto izpuščeni. Izbrani arhivirani dogodki so označeni. Ta izvoz ne pošilja samodejne pošte; izvornih podatkov in datumov rojstva ne dodaja običajnim sporočilom.
+- **VERIFIED lokalno**: Kotlin kompilacija; 45 testov slovarja; 51 novih kontrol zdravstvenih izvornih podatkov in 30 kontrol CSV, vsi prejšnji JVM testi; Java instrumentacija in Python sintaksa. Novi dejanski UI test zajema manjkajoč datum, dva enaka tipa, arhiviranje, zgodovino in privzeto izključen izvoz izvirnikov. Fizičnih zapisov nismo ustvarjali.
+- **VERIFIED**: podpisana/debug gradnja 886 [48761398240](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48761398240). Instrumentacija njenega emulatorja potrdi izračun starosti, izvirnike, shrambo in PDF. Sedem PDF-jev je prestalo jezikovno/besedilno preverjanje; štiri nove strani zgodovinske starosti so tudi vizualno pregledane (SL/UK, brez manjkajočih znakov ali prekrivanja).
+- **FAILED_TEST → popravljeno testno merjenje**: [48761504432](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48761504432) se je ustavil pred koledarjem: test je zahteval focusable=false, lastnosti pa orodje za zajem ni izpisovalo. Zajem zdaj izpiše dejanska focusable in editable; preverba ostaja. Prejšnji popravek BadToken mora še prestati dejansko odpiranje koledarja. Ne štejemo te izvedbe kot uspešen celotni UI test.
+- Nova vsebina dobi novo sodo testno številko **1.2.888 / 11076**, preverjeno prosto med oddaljenimi tagi. Podpisovanje, OTA/rollback, main in produkcija niso spremenjeni. Fizična namestitev še ni izvedena. Centralni slovar ima 6191 ključev.
+- **IN_PROGRESS**: širša časovnica, rehabilitacijska obdobja/prekinitve, dejanska uporaba, celotni katalog nastavitev, neodvisna klicna jezika in preostali F/G. Ta delovni korak ni zaključek paketa.
+
 ## Dopolnitev celovitega naročila z dne 11. 12. 2026
 
 - **IMPLEMENTED / VERIFIED lokalno**: PatientDates je skupni izračun koledarskih datumov, dopolnjenih let, zgodovinskih referenc, združevanja prekrivajočih se obdobij in dejansko opaženih časovnih intervalov. 272 determinističnih kontrol uspe. Aktivna obdobja/intervali so polodprti [začetek, konec); en dan na isti datum pomeni 0 pretečenih dni. To še ni uporabniški urejevalnik zdravstvenih dogodkov, prekinitev ali nova evidenca aktivnosti.
@@ -20,7 +31,7 @@
 
 ## Trenutni pregled (novejši zapis prevlada nad zgodovinskimi spodaj)
 
-Razvoj F/G je **IN_PROGRESS**, kandidat **1.2.886 / 11074**, centralna paketa SL/UK imata **6146 ključev**. Celotni dosedanji emulator `48751391510` je uspešen; novejši jezikovni dopolnitvi sta v ločenem preverjanju. Fizični napravi ostajata na E/882 in produkcijski backend ni uveden. Zgodovinski FAILED_TEST zapisi spodaj opisujejo posamezne takratne izvedbe, ne stanja zadnje gradnje.
+Razvoj F/G je **IN_PROGRESS**, kandidat **1.2.888 / 11076**, centralna paketa SL/UK imata **6191 ključev**. Celotni dosedanji emulator `48751391510` je uspešen; novejši jezikovni dopolnitvi sta v ločenem preverjanju. Fizični napravi ostajata na E/882 in produkcijski backend ni uveden. Zgodovinski FAILED_TEST zapisi spodaj opisujejo posamezne takratne izvedbe, ne stanja zadnje gradnje.
 
 Še odprto: samostojen klicni jezik in ustrezni posnetki za vsako stran (LANG-CALL-005), širši funkcionalni obseg F/G, fizično poslušanje in praktični testi nove izdaje ter preverjena strežniška uvedba. To še ni READY_FOR_NEXT_PACKAGE ali potrditev produkcijske lokalizacije.
 

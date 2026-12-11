@@ -49,3 +49,19 @@ for language in ['sl','uk']:
         assert packs[other]['patient.referenceDate'] not in text,(language,'mixed document language')
         assert '\ufffd' not in text
         print(f'VERIFIED {file.name}: explicit historical reference, optional calculated age, no birth date')
+
+for language in ['sl','uk','bilingual','private']:
+    reader=PdfReader(directory/f'fg-events-{language}.pdf')
+    text=' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split())
+    expected=['sl','uk'] if language=='bilingual' else ['uk' if language=='private' else language]
+    for code in expected:
+        for key in ['patient.timeline','patient.referenceDate','patient.eventType.operation','patient.eventCsv.archived']:
+            assert packs[code][key] in text,(language,key)
+    if len(expected)==1:
+        other='uk' if expected[0]=='sl' else 'sl'
+        assert packs[other]['patient.timeline'] not in text,(language,'mixed event document')
+    assert ('Original {value}' in text)==(language!='private'),(language,'private original exposure or loss')
+    assert ('ČŠŽ Її Ґґ' in text)==(language!='private'),(language,'Unicode original exposure or loss')
+    assert '2020' in text and '\ufffd' not in text
+    assert all(int(page.mediabox.width)==595 and int(page.mediabox.height)==842 for page in reader.pages)
+    print(f'VERIFIED events {language}: {len(reader.pages)} A4 pages, historical reference, archive flag and original opt-in')

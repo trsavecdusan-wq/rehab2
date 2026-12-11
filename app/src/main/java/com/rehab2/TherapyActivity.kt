@@ -108,6 +108,7 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
                 work({db.atomic {check(state(owner)?.value?.optBoolean("archived")!=true);check(db.list(owner,"period").none{it.value.optString("state")=="active"});db.put(owner,"period",UUID.randomUUID().toString(),0,JSONObject().put("state","active").put("start",System.currentTimeMillis()).put("plannedDays",days));Unit}}){periods()}
             }}
             button(t("screen.therapy.30dc56d1d847")){periods()}
+            button(t("patient.timeline")){timeline()}
             button(com.rehab2.settings.L10n.text("ui.center",com.rehab2.settings.L10n.ui(this))){SettingsCenterActivity.openAfterPin(this,owner)}
             button(t("screen.therapy.7f90df2f62fa")){LearningSettingsActivity.openAfterPin(this,owner)}
             button(t("screen.therapy.a1d45b49a51f")){password(false)}
@@ -160,6 +161,119 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.therapy.50a459bc1dd0")){renderPatient()}
         work({db.list(owner,"period")}){items->status.text=if(items.isEmpty())tr(t("screen.therapy.a48b131c617f")) else ""
             items.reversed().forEach{period->button("${date(period.value.optLong("start"))} • ${stateLabel(period.value.optString("state"))} • ${com.rehab2.settings.L10n.number(period.value.optInt("plannedDays"),com.rehab2.settings.L10n.professional(this))} ${t("screen.therapy.325dcebd5cbf")}"){period(period.id)}}
+        }
+    }
+    private fun timeline() {
+        page(t("patient.timeline"));val owner=selected
+        button(t("ui.back")){renderPatient()}
+        button(t("patient.addEvent")){editEvent(null)}
+        button(t("patient.eventHistory")){eventHistory()}
+        val filter=Spinner(this);val types=listOf("")+com.rehab2.patient.PatientEventStore.types
+        filter.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,types.map{if(it.isEmpty())t("patient.allEvents") else t("patient.eventType.$it")});root.addView(filter)
+        val includeArchived=CheckBox(this).apply{text=t("patient.showArchived")};root.addView(includeArchived)
+        val dates=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL};root.addView(dates)
+        fun range(key:String):com.rehab2.settings.CalendarDateField {
+            val edit=EditText(this).apply{hint=t(key)};dates.addView(edit,LinearLayout.LayoutParams(0,-2,1f))
+            return com.rehab2.settings.CalendarDateField(this,edit){com.rehab2.settings.L10n.professional(this)}
+        }
+        val from=range("patient.fromDate");val until=range("patient.untilDate")
+        val cards=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(cards)
+        work({com.rehab2.patient.PatientEventStore(this,db).list(owner)}){records->
+            var displayed:List<RehabDatabase.Record> = emptyList()
+            button(t("ui.report")){eventReport(owner,displayed,until.value.ifEmpty{com.rehab2.patient.PatientDates.today()})}
+            fun display() {
+                cards.removeAllViews()
+                displayed=emptyList()
+                if(from.value.isNotEmpty()&&until.value.isNotEmpty()&&com.rehab2.patient.PatientDates.daysBetween(from.value,until.value)==null){status.text=t("patient.invalidPeriod");return}
+                val type=types[filter.selectedItemPosition]
+                val matches=records.filter{(type.isEmpty()||it.value.optString("type")==type)&&
+                    (includeArchived.isChecked||!it.value.optBoolean("archived"))&&
+                    (from.value.isEmpty()||it.value.optString("date")>=from.value)&&(until.value.isEmpty()||it.value.optString("date")<=until.value)}
+                displayed=matches
+                status.text=if(matches.isEmpty())t("patient.noEvents") else t("patient.eventPrivacy")
+                matches.forEach {record->
+                    val value=record.value;val code=com.rehab2.settings.L10n.professional(this)
+                    val date=value.optString("date");val elapsed=com.rehab2.patient.PatientDates.daysBetween(date,com.rehab2.patient.PatientDates.today())
+                    cards.addView(Button(this).apply {
+                        isAllCaps=false;gravity=android.view.Gravity.START;minHeight=100;setPadding(24,18,24,18)
+                        setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(35,75,92))
+                        text=t("patient.eventType."+value.optString("type"))+(if(value.optBoolean("archived"))" • "+t("patient.eventCsv.archived") else "")+"\n"+com.rehab2.settings.L10n.calendarDate(date,code)+
+                            (value.optString("time").takeIf{it.isNotEmpty()}?.let{" • "+it+" ("+value.optString("zone")+")"}?:"")+"\n"+
+                            (elapsed?.let{com.rehab2.settings.L10n.text("patient.daysSince",code,"value" to com.rehab2.settings.L10n.number(it,code))}?:t("ui.unknown"))+"\n"+value.optString("description")
+                        setOnClickListener{if(!busy)editEvent(record)}
+                    })
+                }
+            }
+            filter.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p:AdapterView<*>?,v:android.view.View?,position:Int,id:Long){display()}
+                override fun onNothingSelected(p:AdapterView<*>?){}
+            }
+            includeArchived.setOnCheckedChangeListener{_,_->display()};from.changed={display()};until.changed={display()};display()
+        }
+    }
+    private fun eventReport(owner:String,records:List<RehabDatabase.Record>,reference:String) {
+        val language=com.rehab2.settings.L10n.professional(this)
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
+        val languages=com.rehab2.settings.ReportLanguagePicker(this,language);body.addView(languages)
+        val originals=CheckBox(this).apply{text=t("patient.includeEventOriginals");body.addView(this)}
+        AlertDialog.Builder(this).setTitle(t("patient.timeline")).setView(ScrollView(this).apply{addView(body)})
+            .setPositiveButton(t("clinical.pdf")){_,_->val code=languages.primary;val secondary=languages.secondary;val source=originals.isChecked
+                work({com.rehab2.settings.PatientEventReports.pdf(db.number(owner),records,code,secondary,reference,source)}){ReportPreviewActivity.open(this,it,language)}}
+            .setNeutralButton(t("clinical.csv")){_,_->val code=languages.primary;val source=originals.isChecked
+                work({com.rehab2.settings.PatientEventReports.csv(db.number(owner),records,code,reference,source)}){pendingExport=it;export.launch("REHAB-events.csv")}}
+            .setNegativeButton(t("ui.back"),null).show()
+    }
+    private fun editEvent(record:RehabDatabase.Record?) {
+        val owner=selected;val value=record?.value?:JSONObject();val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
+        val types=com.rehab2.patient.PatientEventStore.types;val type=Spinner(this).apply {
+            adapter=ArrayAdapter(this@TherapyActivity,android.R.layout.simple_spinner_dropdown_item,types.map{t("patient.eventType.$it")})
+            setSelection(types.indexOf(value.optString("type")).takeIf{it>=0}?:types.indexOf("other"));body.addView(this)
+        }
+        fun field(key:String,limit:Int):EditText=EditText(this).apply {
+            hint=t("patient.eventField.$key");setText(value.optString(key));filters=arrayOf(android.text.InputFilter.LengthFilter(limit));body.addView(this)
+        }
+        val dateEdit=field("date",20)
+        val date=com.rehab2.settings.CalendarDateField(this,dateEdit){com.rehab2.settings.L10n.professional(this)}.apply {pastOnly=true;setOriginal(value.optString("date"))}
+        val time=field("time",5);time.inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
+        val zone=field("zone",100).apply{if(text.isEmpty())setText(java.util.TimeZone.getDefault().id)}
+        val description=field("description",500);val notes=field("notes",4000);val provider=field("provider",200)
+        val archive=CheckBox(this).apply{text=t("patient.archiveEvent");isChecked=value.optBoolean("archived");body.addView(this)}
+        val error=TextView(this).apply{body.addView(this);textSize=16f}
+        val dialog=AlertDialog.Builder(this).setTitle(t(if(record==null)"patient.addEvent" else "patient.editEvent"))
+            .setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("screen.therapy.a3d10ceb9091"),null).setNegativeButton(t("ui.back"),null).create()
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(busy)return@setOnClickListener
+            val source=JSONObject().put("type",types[type.selectedItemPosition]).put("date",date.value).put("time",time.text.toString()).put("zone",zone.text.toString())
+                .put("description",description.text.toString()).put("notes",notes.text.toString()).put("provider",provider.text.toString()).put("archived",archive.isChecked)
+            if(runCatching{com.rehab2.patient.PatientEventStore.validated(source,com.rehab2.patient.PatientDates.today())}.isFailure){error.text=t("patient.invalidEvent");return@setOnClickListener}
+            val id=record?.id?.removePrefix("event_")?:UUID.randomUUID().toString();val transaction=UUID.randomUUID().toString()
+            busy=true;dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
+            worker.execute {
+                val result=runCatching{com.rehab2.patient.PatientEventStore(this,db).save(owner,id,record?.revision?:0,source,transaction,"local_pin")}
+                runOnUiThread {
+                    busy=false
+                    if(!closed)result.fold({dialog.dismiss();timeline()}){
+                        error.text=t("patient.eventSaveFailed");dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
+                    }
+                }
+            }
+        }};dialog.show()
+    }
+    private fun eventHistory() {
+        page(t("patient.eventHistory"));val owner=selected;button(t("ui.back")){timeline()}
+        work({com.rehab2.patient.PatientEventStore(this,db).history(owner)}){rows->
+            if(rows.isEmpty())status.text=t("patient.noEvents")
+            rows.forEach {row->
+                val value=row.value;val after=value.getJSONObject("after");val before=value.optJSONObject("before");val code=com.rehab2.settings.L10n.professional(this)
+                title(date(value.getLong("at"))+" • "+t("patient.eventType."+after.getString("type")))
+                listOf("type","date","time","zone","description","notes","provider","archived").filter{before?.optString(it).orEmpty()!=after.optString(it)}.forEach {key->
+                    val old=before?.optString(key).orEmpty();val next=after.optString(key)
+                    fun shown(s:String)=when {s.isEmpty()->"—";key=="date"->com.rehab2.settings.L10n.calendarDate(s,code)
+                        key=="type"->t("patient.eventType.$s");key=="archived"->t(if(s=="true")"value.yes" else "value.no");else->s}
+                    title(t("patient.eventField.$key")+": "+shown(old)+" → "+shown(next))
+                }
+                title(t("patient.localActor"))
+            }
         }
     }
     private fun boot()=if(android.os.Build.VERSION.SDK_INT>=24)android.provider.Settings.Global.getInt(contentResolver,"boot_count",-1) else -1

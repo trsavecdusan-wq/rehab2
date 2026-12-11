@@ -744,6 +744,7 @@ public class DumpInstrumentation extends Instrumentation {
         Class<?> safe=loader.loadClass("com.rehab2.settings.SafeCsv");
         String a=syntheticProfile(loader,"sl"),b=syntheticProfile(loader,"sl");
         Object initial=invoke(store,"read",a);long rev=(Long)invoke(initial,"getRevision");
+        testPatientEventTransactions(loader,db);
         java.util.Map<String,String> values=new java.util.LinkedHashMap<>();values.put("learning.level","3");values.put("learning.voice","ČŠŽ Її Єє Ґґ — ORIGINAL");
         String transaction=java.util.UUID.randomUUID().toString();invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
         invoke(store,"save",a,rev,values,"manual","local_pin","SYNTHETIC ORIGINAL NOTE",transaction);
@@ -802,6 +803,56 @@ public class DumpInstrumentation extends Instrumentation {
         }catch(Throwable failure){problem[0]=failure;}}});}
         finally {invoke(l10n,"setUi",getContext(),oldUi);}
         if(problem[0]!=null)throw new Exception("Professional report UI language",problem[0]);
+    }
+    private void testPatientEventTransactions(final ClassLoader loader,final Object db)throws Exception {
+        final Object events=loader.loadClass("com.rehab2.patient.PatientEventStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        final String owner=syntheticProfile(loader,"sl"),other=syntheticProfile(loader,"uk");
+        final String id=java.util.UUID.randomUUID().toString(),transaction=java.util.UUID.randomUUID().toString();
+        final org.json.JSONObject source=new org.json.JSONObject().put("type","operation").put("date","2020-02-29").put("time","").put("zone","")
+            .put("description","SYNTHETIC — ČŠŽ Її Ґґ").put("notes","Original {value}").put("provider","TEST").put("archived",false);
+        check(invoke(events,"save",owner,id,0L,source,transaction,"local_pin").equals(1L),"Clinical event save failed");
+        invoke(events,"save",owner,id,0L,source,transaction,"local_pin");
+        check(((java.util.List<?>)invoke(events,"history",owner)).size()==1,"Duplicate clinical audit");
+        check(((java.util.List<?>)invoke(events,"list",other)).isEmpty(),"Cross-patient clinical event leak");
+        for(String failure:new String[]{"stale","invalid","permission","replay"}) {
+            org.json.JSONObject body=new org.json.JSONObject(source.toString()).put("date",failure.equals("invalid")?"2027-99-99":"2020-03-01");
+            boolean rejected=false;try{invoke(events,"save",owner,id,failure.equals("stale")||failure.equals("replay")?0L:1L,body,
+                failure.equals("replay")?transaction:java.util.UUID.randomUUID().toString(),failure.equals("permission")?"remote_unknown":"local_pin");}
+            catch(java.lang.reflect.InvocationTargetException expected){rejected=true;}
+            check(rejected,"Invalid clinical write accepted: "+failure);
+        }
+        check(((java.util.List<?>)invoke(events,"history",owner)).size()==1,"Rejected save changed history");
+        final Class<?> function=loader.loadClass("kotlin.jvm.functions.Function0");
+        Object failing=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{function},new java.lang.reflect.InvocationHandler(){
+            public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] arguments)throws Throwable {
+                if(method.getName().equals("invoke")) {
+                    DumpInstrumentation.invoke(events,"save",owner,id,1L,new org.json.JSONObject(source.toString()).put("date","2020-03-02"),java.util.UUID.randomUUID().toString(),"local_pin");
+                    throw new IllegalStateException("SYNTHETIC_TRANSACTION_ABORT");
+                }return null;
+            }
+        });
+        boolean aborted=false;try{invoke(db,"atomic",failing);}catch(java.lang.reflect.InvocationTargetException expected){aborted=true;}
+        check(aborted&&((java.util.List<?>)invoke(events,"history",owner)).size()==1,"Outer rollback left an audit row");
+        Object row=((java.util.List<?>)invoke(events,"list",owner)).get(0);
+        check(invoke(row,"getRevision").equals(1L)&&((org.json.JSONObject)invoke(row,"getValue")).getString("date").equals("2020-02-29"),"Outer rollback left partial source change");
+        invoke(events,"save",owner,id,1L,new org.json.JSONObject(source.toString()).put("date","2020-03-01").put("archived",true),java.util.UUID.randomUUID().toString(),"local_pin");
+        Object audit=((java.util.List<?>)invoke(events,"history",owner)).get(0);
+        org.json.JSONObject auditValue=(org.json.JSONObject)invoke(audit,"getValue");
+        check(auditValue.getJSONObject("before").getString("date").equals("2020-02-29")&&auditValue.getJSONObject("after").getString("date").equals("2020-03-01"),"Date correction has no exact prior source");
+        invoke(events,"save",owner,java.util.UUID.randomUUID().toString(),0L,source,java.util.UUID.randomUUID().toString(),"local_pin");
+        check(((java.util.List<?>)invoke(events,"list",owner)).size()==2,"Multiple operations not retained");
+        org.json.JSONObject backup=(org.json.JSONObject)invoke(db,"snapshot",owner);
+        invoke(db,"restore",backup);invoke(db,"restore",backup);
+        check(((java.util.List<?>)invoke(events,"history",owner)).size()==3&&((java.util.List<?>)invoke(events,"list",owner)).size()==2,"Protected restore duplicated clinical records");
+        Object report=loader.loadClass("com.rehab2.settings.PatientEventReports").getField("INSTANCE").get(null);
+        for(String language:new String[]{"sl","uk","bilingual","private"}) {
+            byte[] pdf=(byte[])invoke(report,"pdf",999999L,invoke(events,"list",owner),language.equals("sl")?"sl":"uk",
+                language.equals("bilingual")?"sl":null,"2020-03-01",!language.equals("private"));
+            File output=new File(getContext().getExternalFilesDir(null),"fg-events-"+language+".pdf");
+            try(FileOutputStream stream=new FileOutputStream(output)){stream.write(pdf);}
+            android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+            check(renderer.getPageCount()>0,"Event PDF empty");renderer.close();
+        }
     }
     private void testHistoricalAgeReport(ClassLoader loader)throws Exception {
         Object reports=loader.loadClass("com.rehab2.settings.ClinicalReports").getField("INSTANCE").get(null);
@@ -985,6 +1036,7 @@ public class DumpInstrumentation extends Instrumentation {
         attr(x,"class",n.getClassName());attr(x,"package",n.getPackageName());
         attr(x,"clickable",Boolean.toString(n.isClickable()));attr(x,"checked",Boolean.toString(n.isChecked()));
         attr(x,"scrollable",Boolean.toString(n.isScrollable()));attr(x,"enabled",Boolean.toString(n.isEnabled()));
+        attr(x,"focusable",Boolean.toString(n.isFocusable()));attr(x,"editable",Boolean.toString(n.isEditable()));
         attr(x,"visible",Boolean.toString(n.isVisibleToUser()));
         Rect r=new Rect();n.getBoundsInScreen(r);attr(x,"bounds","["+r.left+","+r.top+"]["+r.right+","+r.bottom+"]");
         for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo child=n.getChild(i);if(child!=null){node(x,child,i);child.recycle();}}
