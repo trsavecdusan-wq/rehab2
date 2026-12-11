@@ -11,7 +11,7 @@ echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $json" |
 stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24" -name '*.jar' -print -quit)
 test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
-javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/ProfileSpeechLanguageTest.java tests/package-fg/UpdateDiagnosticsTest.java tests/package-fg/UserErrorLanguageTest.java tests/package-fg/MonitoringLanguageTest.java tests/package-fg/DraftContentTest.java tests/package-fg/TranslationSourceTest.java tests/package-fg/stubs/android/util/Log.java
-for test in ProfileSpeechLanguageTest UpdateDiagnosticsTest UserErrorLanguageTest MonitoringLanguageTest DraftContentTest TranslationSourceTest; do
+javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/ProfileSpeechLanguageTest.java tests/package-fg/UpdateDiagnosticsTest.java tests/package-fg/UserErrorLanguageTest.java tests/package-fg/MonitoringLanguageTest.java tests/package-fg/DraftContentTest.java tests/package-fg/TranslationSourceTest.java tests/package-fg/CompositionLanguageTest.java tests/package-fg/stubs/android/util/Log.java
+for test in ProfileSpeechLanguageTest UpdateDiagnosticsTest UserErrorLanguageTest MonitoringLanguageTest DraftContentTest TranslationSourceTest CompositionLanguageTest; do
   java -cp "build/package-fg-jvm:$cp" "$test" app/src/main/assets/localization
 done

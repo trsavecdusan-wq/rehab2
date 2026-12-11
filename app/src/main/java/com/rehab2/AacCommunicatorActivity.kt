@@ -432,6 +432,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun buildMissPersonTerminalSentence(item: AacItem): String? {
+        if (AacLanguageResolver.normalize(languageCode)!="sl" || item.userEdited || item.locked || item.translationManualOverride)return null
         if (!item.id.startsWith("person_")) {
             return null
         }
@@ -1657,6 +1658,10 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun getCurrentSentenceSpeakText(): String {
+        val composition=recentSentenceAacItems()
+        if(composition.none{it.userEdited||it.locked||it.translationManualOverride} && com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(composition)) {
+            com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(composition,languageCode).trim().takeIf{it.isNotBlank()}?.let{return it}
+        }
         if (AacLanguageResolver.normalize(languageCode) == AacLanguageResolver.DEFAULT_LANGUAGE_CODE) {
             val builtSentence = AacSentenceBuilder.buildSlovenianSentence(recentSentenceAacItems()).trim()
             if (builtSentence.isNotBlank()) {

@@ -2701,7 +2701,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (selectedModifierItems.isEmpty()) {
             return ""
         }
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") {
+        if (languageCode !in L10n.supported()) {
             val modifierLabels = selectedModifierItems.map { selectedItem ->
                 AacLocalizedTextResolver.resolveLabel(selectedItem, languageCode).lowercase(Locale.ROOT)
             }
@@ -2713,10 +2713,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         return AacNaturalSentenceBuilder.buildSentence(
             mainAacConversationParentTokens(currentMainAacConversationParentItem ?: mainAacItemsById["drink"] ?: selectedModifierItems.first()) +
                 currentMainAacConversationItems.flatMap(::mainAacItemSpeechTokens) +
-                selectedModifierItems.flatMap(::mainAacItemSpeechTokens)
+                selectedModifierItems.flatMap(::mainAacItemSpeechTokens), languageCode
         ).ifBlank {
             val modifiers = selectedModifierItems.joinToString(" ") { selectedItem ->
-                AacLocalizedTextResolver.resolveLabel(selectedItem, languageCode).lowercase(Locale("sl", "SI"))
+                AacLocalizedTextResolver.resolveLabel(selectedItem, languageCode).lowercase(Locale.forLanguageTag(languageCode))
             }
             L10n.text("content.aac.waterModifiers", languageCode, "modifiers" to modifiers)
         }
@@ -2916,11 +2916,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         resolvedSpeechText: String
     ): String {
         val parentItem = currentMainAacConversationParentItem ?: return resolvedSpeechText.ifBlank { resolvedLabel }
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl" || !isMainAacConversationGroup(parentItem)) {
+        if (languageCode !in L10n.supported() || item.userEdited || item.locked || item.translationManualOverride || !isMainAacConversationGroup(parentItem)) {
             return resolvedSpeechText.ifBlank { resolvedLabel }
         }
         val naturalSentence = AacNaturalSentenceBuilder
-            .buildSentence(mainAacConversationTokens(item))
+            .buildSentence(mainAacConversationTokens(item),languageCode)
             .trim()
         val fallback = resolvedSpeechText.ifBlank { resolvedLabel }.trim()
         val rawLabels = listOf(
@@ -2939,8 +2939,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mainAacSentenceBuilderSpeech(item: AacItem, languageCode: String): String {
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
         val builderItems = currentMainAacConversationItems + item
+        if(builderItems.any{it.userEdited||it.locked||it.translationManualOverride})return ""
+        if(com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(builderItems))return com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(builderItems,languageCode).trim()
+        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
         return AacSentenceBuilder.buildSlovenianSentence(builderItems).trim()
     }
 
@@ -2959,9 +2961,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mainAacVoiceAssistantSentenceBuilderSpeech(item: AacItem?, languageCode: String): String {
-        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
         val builderItems = currentMainAacConversationItems + listOfNotNull(item)
-        if (builderItems.isEmpty()) return ""
+        if (builderItems.isEmpty()||builderItems.any{it.userEdited||it.locked||it.translationManualOverride}) return ""
+        if(com.rehab2.aac.AacWcV1SentenceBuilder.canBuild(builderItems))return com.rehab2.aac.AacWcV1SentenceBuilder.buildSentence(builderItems,languageCode).trim()
+        if (languageCode.trim().lowercase(Locale.ROOT) != "sl") return ""
         return AacSentenceBuilder.buildSlovenianSentence(builderItems).trim()
             .takeUnless { sentence -> sentence == "Boli me." }
             .orEmpty()

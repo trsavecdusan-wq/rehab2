@@ -328,4 +328,16 @@ class LocalizationTest(unittest.TestCase):
         self.assertIn('itemsText!=snapshot.content',source)
         self.assertIn('store.currentPatientId()!=snapshot.owner',source)
         self.assertIn('atomic.finishWrite(out)',source)
+    def test_composition_sentences_use_central_packs(self):
+        import hashlib
+        fixture=json.loads((ROOT/'tests/package-fg/composition-baseline.json').read_text(encoding='utf-8'))
+        for original,translation in fixture.items():
+            key='content.composition.'+hashlib.sha256(original.encode()).hexdigest()[:12]
+            self.assertEqual(self.packs['sl'][key],original)
+            self.assertEqual(self.packs['uk'][key],translation)
+        for name in ['AacNaturalSentenceBuilder','AacWcV1SentenceBuilder']:
+            source=(ROOT/'app/src/main/java/com/rehab2/aac'/f'{name}.kt').read_text(encoding='utf-8')
+            for key in re.findall(r'"(content\.composition\.[a-f0-9]+)"',source):
+                for pack in self.packs.values():self.assertIn(key,pack)
+            self.assertNotRegex(source,r'-> "[^"\n]*[čšžČŠŽ]')
 if __name__=='__main__':unittest.main()

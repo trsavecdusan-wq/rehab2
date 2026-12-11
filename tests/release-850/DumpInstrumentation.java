@@ -604,6 +604,10 @@ public class DumpInstrumentation extends Instrumentation {
             invoke(imageStore,"selectPatient",cacheOwner);
             if(cacheBefore!=null){try(FileOutputStream out=new FileOutputStream(cacheFile)){out.write(cacheBefore);}}else check(cacheFile.delete(),"Translation test cleanup failed");
         }
+        Object naturalComposition=loader.loadClass("com.rehab2.aac.AacNaturalSentenceBuilder").getField("INSTANCE").get(null);
+        check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","cold_water","sparkling_water"),"uk").equals("Я хочу холодної газованої води."),"UK water composition still SL or labels only");
+        check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","cold_water","sparkling_water"),"sl").equals("Rada bi mrzlo gazirano vodo."),"SL water composition changed");
+        check(invoke(naturalComposition,"buildSentence",java.util.Arrays.asList("want","unknown"),"uk").equals(""),"Stable identifiers spoken as UK");
         Object timeline=loader.loadClass("com.rehab2.aac.LiveTestSession").getField("INSTANCE").get(null);
         java.lang.reflect.Field eventsField=timeline.getClass().getDeclaredField("events");eventsField.setAccessible(true);
         java.util.List<Object> events=(java.util.List<Object>)eventsField.get(timeline);
