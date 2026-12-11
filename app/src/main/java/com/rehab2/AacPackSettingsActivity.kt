@@ -54,6 +54,7 @@ import java.util.zip.ZipOutputStream
  * Brez prepisa obstojecih datotek, brez brisanja in brez samodejnega ponovnega zagona AAC.
  */
 class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
+    private fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(this)
 
     companion object {
         private const val EXPORT_BUTTON_COLOR = 0xFF3E7C4A.toInt()
@@ -234,7 +235,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) {
-            txtStatus.text = "Izbira ZIP datoteke preklicana."
+            txtStatus.text = t("screen.zip.da0e4ee002e2")
         } else {
             startImportPreflight(uri)
         }
@@ -243,7 +244,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) {
-            txtStatus.text = "Izbira ZIP datoteke z ikonami preklicana."
+            txtStatus.text = t("screen.zip.88d941646c8d")
         } else {
             startIconZipImport(uri)
         }
@@ -463,7 +464,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         btnBulkAssignSource.setOnClickListener {
             showBulkAacDryRun(
-                title = "Vir ikon",
+                title = t("screen.zip.5aebb099e4dc"),
                 changeLines = listOf("iconSource -> ${editBulkAacSource.text.toString().trim().uppercase(Locale.ROOT)}")
             ) {
                 bulkAssignIconSource()
@@ -480,7 +481,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         btnBulkDeactivate.setOnClickListener {
             showBulkAacDryRun(
                 title = "Deaktivacija",
-                changeLines = listOf("active -> false", "Postavitve in slike ostanejo shranjene.")
+                changeLines = listOf("active -> false", t("screen.zip.e9561233f0cd"))
             ) {
                 bulkUpdateSelectedItems { item -> item.put("active", false) }
             }
@@ -488,7 +489,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         btnBulkAssignLanguages.setOnClickListener {
             showBulkAacDryRun(
                 title = "Jeziki",
-                changeLines = listOf("activeLanguages -> ${editBulkAacLanguages.text.toString().trim()}", "Prevodi ostanejo shranjeni.")
+                changeLines = listOf("activeLanguages -> ${editBulkAacLanguages.text.toString().trim()}", t("screen.zip.be8cdb4605e8"))
             ) {
                 bulkAssignActiveLanguages()
             }
@@ -570,7 +571,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         AacStoragePaths.ensureAacContentDirs(this)
         AacContentBootstrap.ensurePatientStartupContent(this, AacLocalJsonLoader.loadItems(this, emptyList()))
         setShareEnabled(false)
-        txtStatus.text = "Pripravljeno za izvoz ali predpreverjanje ZIP paketa."
+        txtStatus.text = t("screen.zip.54b1f526aae3")
         updateLibraryFilterButtons()
         refreshAacLanguageManagerStatus()
         refreshLastImportDiagnostic()
@@ -594,10 +595,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun startExport() {
         btnExport.isEnabled = false
-        btnExport.text = "IZVAZAM..."
+        btnExport.text = t("screen.zip.df6e01481f63")
         btnExport.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
         setShareEnabled(false)
-        txtStatus.text = "Izvazam AAC paket ..."
+        txtStatus.text = t("screen.zip.f635b2b4d1ef")
 
         // Izvoz tece na ozadju; ZIP + slike lahko zmrznejo UI nit.
         Thread {
@@ -610,7 +611,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun handleExportResult(result: AacPackExporter.Result) {
         btnExport.isEnabled = true
-        btnExport.text = "IZVOZI AAC PAKET"
+        btnExport.text = t("screen.zip.1535fdc5391d")
         btnExport.backgroundTintList = ColorStateList.valueOf(EXPORT_BUTTON_COLOR)
 
         when (result) {
@@ -618,22 +619,22 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 lastExportedZipPath = result.zipFile.absolutePath
                 setShareEnabled(true)
                 txtStatus.text = buildString {
-                    append("Izvoz uspel.\n\n")
-                    append("Datotek v paketu: ${result.fileCount}\n")
-                    append("Velikost ZIP: ${formatSize(result.zipSizeBytes)}\n")
-                    append("Lokacija:\n${result.zipFile.absolutePath}")
+                    append(t("screen.zip.5fe370eeaeb3"))
+                    append(t("screen.zip.374323122b2f", "p0" to (result.fileCount)))
+                    append(t("screen.zip.f470e6a65295", "p0" to (formatSize(result.zipSizeBytes))))
+                    append(t("screen.zip.d1cbb2cedcd1", "p0" to (result.zipFile.absolutePath)))
                 }
             }
             is AacPackExporter.Result.NoLocalPackage -> {
                 lastExportedZipPath = null
                 setShareEnabled(false)
-                txtStatus.text = "Ni lokalnega AAC paketa za izvoz.\n" +
-                    "Uporablja se SYSTEM vsebina. To ni napaka."
+                txtStatus.text = t("screen.zip.3fe0f9d1e873") +
+                    t("screen.zip.9b58f5cafee3")
             }
             is AacPackExporter.Result.Failure -> {
                 lastExportedZipPath = null
                 setShareEnabled(false)
-                txtStatus.text = "Izvoz ni uspel.\n${result.reason}"
+                txtStatus.text = t("screen.zip.a4232a3da2cd", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
             }
         }
     }
@@ -641,12 +642,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun shareLastExportedZip() {
         val path = lastExportedZipPath
         if (path == null) {
-            txtStatus.text = "Najprej izvozi AAC paket."
+            txtStatus.text = t("screen.zip.ff2e82684032")
             return
         }
         val zipFile = File(path)
         if (!zipFile.exists() || zipFile.length() <= 0L) {
-            txtStatus.text = "ZIP datoteke ni mogoce najti. Ponovi izvoz."
+            txtStatus.text = t("screen.zip.abf8b8d183e7")
             setShareEnabled(false)
             return
         }
@@ -662,20 +663,20 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 putExtra(Intent.EXTRA_STREAM, zipUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(shareIntent, "Deli AAC paket"))
+            startActivity(Intent.createChooser(shareIntent, t("screen.zip.b1a926aee9fa")))
         } catch (error: ActivityNotFoundException) {
             Log.e("NovaRehabAacExport", "Share target not found", error)
-            txtStatus.text = "Ni aplikacije za deljenje datoteke."
+            txtStatus.text = t("screen.zip.70fcca6ebec9")
         } catch (error: Exception) {
             Log.e("NovaRehabAacExport", "Share failed", error)
-            txtStatus.text = "Deljenje ni uspelo."
+            txtStatus.text = t("screen.zip.b7532d7cc7f8")
         }
     }
 
     private fun startCreateTestZip() {
         btnCreateTestZip.isEnabled = false
         btnCreateTestZip.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
-        txtStatus.text = "Ustvarjam testni AAC ZIP ..."
+        txtStatus.text = t("screen.zip.33ab8f7fba6d")
 
         Thread {
             val result = createTestZip()
@@ -694,15 +695,15 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 lastExportedZipPath = result.zipFile.absolutePath
                 setShareEnabled(true)
                 txtStatus.text = buildString {
-                    append("Testni AAC ZIP ustvarjen.\n\n")
-                    append("Datotek v paketu: ${result.fileCount}\n")
-                    append("Velikost ZIP: ${formatSize(result.zipFile.length())}\n")
-                    append("Lokacija:\n${result.zipFile.absolutePath}\n\n")
-                    append("ZIP ni bil uvozen samodejno. Za prenos uporabi DELI ZIP.")
+                    append(t("screen.zip.b965b8e88653"))
+                    append(t("screen.zip.374323122b2f", "p0" to (result.fileCount)))
+                    append(t("screen.zip.f470e6a65295", "p0" to (formatSize(result.zipFile.length()))))
+                    append(t("screen.zip.6cbeea90979a", "p0" to (result.zipFile.absolutePath)))
+                    append(t("screen.zip.e3ac26a997f1"))
                 }
             }
             is TestZipResult.Failure -> {
-                txtStatus.text = "Testnega ZIP paketa ni bilo mogoce ustvariti.\n${result.reason}"
+                txtStatus.text = t("screen.zip.61254a27e85a", "p0" to (result.reason))
             }
         }
     }
@@ -711,12 +712,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         return try {
             val exportsDir = AacPackExporter.getExportsDir(this)
             if (!exportsDir.exists() && !exportsDir.mkdirs()) {
-                return TestZipResult.Failure("Mape za izvoz ni bilo mogoce ustvariti.")
+                return TestZipResult.Failure(com.rehab2.settings.L10n.message("screen.zip.52728851d451"))
             }
 
             val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date())
             val zipFile = File(exportsDir, "NovaRehab_AAC_TEST_$timestamp.zip")
-            val exportedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(Date())
+            val exportedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone=java.util.TimeZone.getTimeZone("UTC") }.format(Date())
 
             val entries = linkedMapOf(
                 "aac_export_manifest.json" to buildTestManifest(exportedAt),
@@ -733,55 +734,42 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
 
             if (!zipFile.exists() || zipFile.length() <= 0L) {
-                TestZipResult.Failure("ZIP datoteka ni bila ustvarjena.")
+                TestZipResult.Failure(com.rehab2.settings.L10n.message("screen.zip.a62f3986e410"))
             } else {
                 TestZipResult.Success(zipFile = zipFile, fileCount = entries.size)
             }
         } catch (error: Exception) {
-            TestZipResult.Failure(error.message ?: "Neznana napaka.")
+            TestZipResult.Failure(com.rehab2.settings.L10n.message("screen.zip.53bea37f705e"))
         }
     }
 
     private fun buildTestManifest(exportedAt: String): String {
         return org.json.JSONObject().apply {
-            put("packageName", "NovaRehab testni AAC paket")
+            put("packageName", t("screen.zip.d24d5dddce0f"))
             put("packageVersion", "1")
             put("exportTimestamp", exportedAt)
-            put("author", "NovaRehab test generator")
-            put("therapist", "Testni terapevt")
-            put("description", "Majhen testni paket za preverjanje AAC ZIP uvoza brez sprememb pacientovih podatkov.")
+            put("author", t("screen.zip.4b4217df2a84"))
+            put("therapist", t("screen.zip.8113ad50e316"))
+            put("description", t("screen.zip.085433d6a2e6"))
         }.toString(2)
     }
 
     private fun buildTestItemsJson(): String {
-        return """
-            {
-              "items": [
-                {
-                  "id": "test_hello",
-                  "label": "Pozdrav",
-                  "text": "Pozdrav",
-                  "profileId": "test_profile"
-                }
-              ]
-            }
-        """.trimIndent()
+        fun labels() = org.json.JSONObject().apply { com.rehab2.settings.L10n.supported().forEach { language -> put(language,com.rehab2.settings.L10n.text("screen.zip.testGreeting",language)) } }
+        return org.json.JSONObject().put("items", org.json.JSONArray().put(
+            org.json.JSONObject().put("id", "test_hello").put("labelSl",com.rehab2.settings.L10n.text("screen.zip.testGreeting","sl"))
+                .put("labelByLanguage",labels()).put("speechTextByLanguage",labels()).put("profileId","test_profile")
+                .put("baseLanguage",com.rehab2.settings.L10n.ui(this))
+        )).toString(2)
     }
 
-    private fun buildTestProfileJson(): String {
-        return """
-            {
-              "id": "test_profile",
-              "name": "Testni profil",
-              "description": "Profil za varen test AAC ZIP uvoza."
-            }
-        """.trimIndent()
-    }
+    private fun buildTestProfileJson(): String = org.json.JSONObject().put("id", "test_profile")
+        .put("name", t("screen.zip.testProfile")).put("description", t("screen.zip.testDescription")).toString(2)
 
     private fun startImportPreflight(uri: Uri) {
         btnImportPreflight.isEnabled = false
         btnImportPreflight.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
-        txtStatus.text = "Preverjam ZIP paket ..."
+        txtStatus.text = t("screen.zip.44d448c3079f")
 
         Thread {
             val result = AacPackImportPreflight.inspect(contentResolver, uri)
@@ -801,34 +789,34 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 showImportConfirmDialog(uri, result)
             }
             is AacPackImportPreflight.Result.Rejected ->
-                txtStatus.text = "ZIP zavrnjen.\n${result.reason}\n\nNoben podatek ni bil uvozen ali prepisan."
+                txtStatus.text = t("screen.zip.cd0567ee2896", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
             is AacPackImportPreflight.Result.Failure ->
-                txtStatus.text = "Preflight ni uspel.\n${result.reason}\n\nNoben podatek ni bil uvozen ali prepisan."
+                txtStatus.text = t("screen.zip.5b574a45db2c", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
         }
     }
 
     private fun buildPreflightSuccessText(result: AacPackImportPreflight.Result.Success): String {
         val conflictPreview = buildConflictPreview(result)
         return buildString {
-            append("Preflight uspel. ZIP je bil samo prebran.\n\n")
-            append("Za uvoz je potrebna potrditev.\n")
-            append("Obstojece datoteke bodo preskocene.\n\n")
-            append("Predogled paketa:\n")
-            append("AAC elementi: ${if (result.hasItems) 1 else 0}\n")
-            append("Profili: ${result.profileCount}\n")
+            append(t("screen.zip.cbfd238ed284"))
+            append(t("screen.zip.3b726550367f"))
+            append(t("screen.zip.98da02a4217f"))
+            append(t("screen.zip.933bdadb7719"))
+            append(t("screen.zip.295edbf8abcd", "p0" to (if (result.hasItems) 1 else 0)))
+            append(t("screen.zip.dcb35dd0bd67", "p0" to (result.profileCount)))
             append(formatProfilePreview(result.profileNames))
-            append("Ikone custom: ${result.customIconCount}\n")
-            append("Ikone SOCA: ${result.socaIconCount}\n")
-            append("Ikone ARASAAC: ${result.arasaacIconCount}\n")
-            append("Manifest: ${if (result.hasManifest) 1 else 0}\n\n")
+            append(t("screen.zip.0ac6791db154", "p0" to (result.customIconCount)))
+            append(t("screen.zip.4d3957754bfe", "p0" to (result.socaIconCount)))
+            append(t("screen.zip.a5b78c8b3231", "p0" to (result.arasaacIconCount)))
+            append(t("screen.zip.23c63eb5659e", "p0" to (if (result.hasManifest) 1 else 0)))
             append(formatManifestMetadata(result))
             append("\n")
             append(formatIntegrityWarnings(result.integrityWarnings))
             append("\n")
             append(formatConflictPreview(conflictPreview))
             append("\n")
-            append("Obstojece datoteke bodo preskocene.\n")
-            append("Nobena datoteka ne bo izbrisana ali prepisana.")
+            append(t("screen.zip.b6b8ebc7914c"))
+            append(t("screen.zip.2ef8db3810bf"))
         }
     }
 
@@ -838,19 +826,19 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     ) {
         val conflictPreview = buildConflictPreview(result)
         AlertDialog.Builder(this)
-            .setTitle("Uvozi AAC ZIP paket?")
+            .setTitle(t("screen.zip.1035b533e2eb"))
             .setMessage(
                 buildString {
-                    append("Uvoz bo dodal samo manjkajoce datoteke.\n")
-                    append("Obstojece datoteke bodo preskocene.\n")
-                    append("Nobena datoteka ne bo izbrisana ali prepisana.\n\n")
-                    append("AAC elementi: ${if (result.hasItems) 1 else 0}\n")
-                    append("Profili: ${result.profileCount}\n")
+                    append(t("screen.zip.67ff49ab9236"))
+                    append(t("screen.zip.b6b8ebc7914c"))
+                    append(t("screen.zip.491d79ef4cae"))
+                    append(t("screen.zip.295edbf8abcd", "p0" to (if (result.hasItems) 1 else 0)))
+                    append(t("screen.zip.dcb35dd0bd67", "p0" to (result.profileCount)))
                     append(formatProfilePreview(result.profileNames))
-                    append("Ikone custom: ${result.customIconCount}\n")
-                    append("Ikone SOCA: ${result.socaIconCount}\n")
-                    append("Ikone ARASAAC: ${result.arasaacIconCount}\n")
-                    append("Manifest: ${if (result.hasManifest) 1 else 0}\n\n")
+                    append(t("screen.zip.0ac6791db154", "p0" to (result.customIconCount)))
+                    append(t("screen.zip.4d3957754bfe", "p0" to (result.socaIconCount)))
+                    append(t("screen.zip.a5b78c8b3231", "p0" to (result.arasaacIconCount)))
+                    append(t("screen.zip.23c63eb5659e", "p0" to (if (result.hasManifest) 1 else 0)))
                     append(formatManifestMetadata(result))
                     append("\n")
                     append(formatIntegrityWarnings(result.integrityWarnings))
@@ -868,7 +856,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun startConfirmedImport(uri: Uri) {
         btnImportPreflight.isEnabled = false
         btnImportPreflight.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
-        txtStatus.text = "Uvazam AAC ZIP paket ..."
+        txtStatus.text = t("screen.zip.55e14eac939e")
 
         Thread {
             val result = AacPackImporter.importNoOverwrite(this, uri)
@@ -892,7 +880,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun startIconZipImport(uri: Uri) {
         btnImportIconZip.isEnabled = false
         btnImportIconZip.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
-        txtStatus.text = "Uvažam lokalne AAC ikone iz ZIP ..."
+        txtStatus.text = t("screen.zip.739b5154d13e")
 
         Thread {
             val result = AacIconZipImporter.importNoOverwrite(this, uri)
@@ -908,17 +896,17 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         txtStatus.text = when (result) {
             is AacIconZipImporter.Result.Success -> buildString {
-                append("Uvoz ikon ZIP končan.\n")
-                append("Uvoženo: ${result.importedCount}\n")
-                append("Preskočeno obstoječih: ${result.skippedExistingCount}\n")
-                append("Zavrnjenih nevarnih: ${result.rejectedUnsafeCount}\n")
-                append("Ignorirano nepodprtih: ${result.ignoredUnsupportedCount}\n")
-                append("SOCA: ${result.importedSocaCount}, Custom: ${result.importedCustomCount}, ARASAAC: ${result.importedArasaacCount}\n")
-                append("Podprta struktura: soca/*.png, custom/*.png, arasaac/*.png\n")
-                append("Obstoječe datoteke niso bile prepisane.")
+                append(t("screen.zip.6a4a00d59676"))
+                append(t("screen.zip.606cd7c26171", "p0" to (result.importedCount)))
+                append(t("screen.zip.39b689437421", "p0" to (result.skippedExistingCount)))
+                append(t("screen.zip.4d72da875c53", "p0" to (result.rejectedUnsafeCount)))
+                append(t("screen.zip.d262993e527c", "p0" to (result.ignoredUnsupportedCount)))
+                append(t("screen.zip.544a8bfafad9", "p0" to (result.importedSocaCount), "p1" to (result.importedCustomCount), "p2" to (result.importedArasaacCount)))
+                append(t("screen.zip.75e298422cf1"))
+                append(t("screen.zip.91398ccd7261"))
             }
             is AacIconZipImporter.Result.Failure ->
-                "Uvoz ikon ZIP ni uspel: ${result.reason}"
+                t("screen.zip.6df4bfba3d18", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
         }
         refreshLocalAacOverview()
     }
@@ -926,20 +914,20 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun buildImportStatusText(result: AacPackImporter.Result): String {
         return when (result) {
             is AacPackImporter.Result.Success -> buildString {
-                append("Uvoz zakljucen.\n\n")
-                append("Uvozenih datotek: ${result.importedCount}\n")
-                append("Preskocenih obstojecih datotek: ${result.skippedExistingCount}\n")
-                append("\nUvozeno po kategoriji:\n")
+                append(t("screen.zip.ea5f952048fa"))
+                append(t("screen.zip.f52670665ea0", "p0" to (result.importedCount)))
+                append(t("screen.zip.e3d044309aba", "p0" to (result.skippedExistingCount)))
+                append(t("screen.zip.3108be4dc639"))
                 append(formatCategoryCounts(result.importedByCategory))
-                append("\nPreskoceno po kategoriji:\n")
+                append(t("screen.zip.ea151dc2c09a"))
                 append(formatCategoryCounts(result.skippedExistingByCategory))
                 append("\n")
-                append("AAC komunikator se ni samodejno ponovno zagnal.")
+                append(t("screen.zip.a9d4f877a343"))
             }
             is AacPackImporter.Result.Rejected ->
-                "Uvoz zavrnjen.\n${result.reason}\n\nNoben obstojec podatek ni bil prepisan ali izbrisan."
+                t("screen.zip.8f433e1b494a", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
             is AacPackImporter.Result.Failure ->
-                "Uvoz ni uspel.\n${result.reason}\n\nNoben obstojec podatek ni bil prepisan ali izbrisan."
+                t("screen.zip.0f87b52d9a5c", "p0" to (result.reason.render(this@AacPackSettingsActivity)))
         }
     }
 
@@ -951,75 +939,74 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun formatSize(bytes: Long): String {
+        val language = com.rehab2.settings.L10n.ui(this)
         return when {
-            bytes >= 1024L * 1024L ->
-                String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
-            bytes >= 1024L ->
-                String.format(Locale.ROOT, "%.0f KB", bytes / 1024.0)
-            else -> "$bytes B"
+            bytes >= 1024L * 1024L -> com.rehab2.settings.L10n.measure(bytes / (1024.0 * 1024.0), "MiB", language)
+            bytes >= 1024L -> com.rehab2.settings.L10n.measure(bytes / 1024.0, "KiB", language)
+            else -> com.rehab2.settings.L10n.measure(bytes, "B", language)
         }
     }
 
     private fun formatCategoryCounts(counts: AacPackImporter.CategoryCounts): String {
         return buildString {
-            append("AAC elementi: ${counts.aacItems}\n")
-            append("Profili: ${counts.profiles}\n")
-            append("Ikone custom: ${counts.customIcons}\n")
-            append("Ikone SOCA: ${counts.socaIcons}\n")
-            append("Ikone ARASAAC: ${counts.arasaacIcons}\n")
-            append("Manifest: ${counts.manifest}\n")
+            append(t("screen.zip.295edbf8abcd", "p0" to (counts.aacItems)))
+            append(t("screen.zip.dcb35dd0bd67", "p0" to (counts.profiles)))
+            append(t("screen.zip.0ac6791db154", "p0" to (counts.customIcons)))
+            append(t("screen.zip.4d3957754bfe", "p0" to (counts.socaIcons)))
+            append(t("screen.zip.a5b78c8b3231", "p0" to (counts.arasaacIcons)))
+            append(t("screen.zip.4a2dd3bacf9e", "p0" to (counts.manifest)))
         }
     }
 
     private fun formatProfilePreview(profileNames: List<String>): String {
         if (profileNames.isEmpty()) {
-            return "Profili v ZIP: ni profilov\n"
+            return t("screen.zip.3c7c37f82ddf")
         }
         return buildString {
-            append("Profili v ZIP:\n")
+            append(t("screen.zip.badf2be9e45a"))
             profileNames.take(12).forEach { profileName ->
                 append("- $profileName\n")
             }
             val remainingCount = profileNames.size - 12
             if (remainingCount > 0) {
-                append("- se $remainingCount dodatnih profilov\n")
+                append(t("screen.zip.afce9bb2b5a0", "p0" to (remainingCount)))
             }
         }
     }
 
     private fun formatManifestMetadata(result: AacPackImportPreflight.Result.Success): String {
         if (!result.hasManifest) {
-            return "Metapodatki paketa:\nManifest ni prisoten.\n"
+            return t("screen.zip.417a7eaea715")
         }
 
         val metadata = result.manifestMetadata
-            ?: return "Metapodatki paketa:\nManifest je prisoten, metapodatki niso na voljo.\n"
+            ?: return t("screen.zip.2e8c049302e4")
 
         return buildString {
-            append("Metapodatki paketa:\n")
+            append(t("screen.zip.157a8c4670d8"))
             if (metadata.warning != null) {
-                append("Opozorilo: ${metadata.warning}\n")
+                append(t("screen.zip.09c4fc476380", "p0" to (metadata.warning.render(this@AacPackSettingsActivity))))
             }
-            append("Ime paketa: ${metadata.packageName ?: "ni podatka"}\n")
-            append("Verzija paketa: ${metadata.packageVersion ?: "ni podatka"}\n")
-            append("Cas izvoza: ${metadata.exportTimestamp ?: "ni podatka"}\n")
+            append(t("screen.zip.524e8197416a", "p0" to (metadata.packageName ?: t("screen.zip.48e3f5b5c135"))))
+            append(t("screen.zip.c85775c31938", "p0" to (metadata.packageVersion ?: t("screen.zip.48e3f5b5c135"))))
+            append(t("screen.zip.3873172086c2", "p0" to (metadata.exportTimestamp?.let { com.rehab2.settings.L10n.timestamp(it,com.rehab2.settings.L10n.ui(this@AacPackSettingsActivity)) } ?: t("screen.zip.48e3f5b5c135"))))
             if (metadata.therapistAuthor != null) {
-                append("Terapevt/avtor: ${metadata.therapistAuthor}\n")
+                append(t("screen.zip.f3b9d6b7d469", "p0" to (metadata.therapistAuthor)))
             }
             if (metadata.description != null) {
-                append("Opis: ${metadata.description}\n")
+                append(t("screen.zip.e9e9a4b187e1", "p0" to (metadata.description)))
             }
         }
     }
 
-    private fun formatIntegrityWarnings(warnings: List<String>): String {
+    private fun formatIntegrityWarnings(warnings: List<com.rehab2.settings.L10n.Message>): String {
         if (warnings.isEmpty()) {
-            return "Diagnostika ZIP:\nNi opozoril.\n"
+            return t("screen.zip.86d528c30281")
         }
         return buildString {
-            append("Diagnostika ZIP - opozorila:\n")
+            append(t("screen.zip.f701f2035a2a"))
             warnings.forEach { warning ->
-                append("- $warning\n")
+                append("- ${warning.render(this@AacPackSettingsActivity)}\n")
             }
         }
     }
@@ -1060,12 +1047,12 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun formatConflictPreview(preview: ConflictPreview): String {
         return buildString {
-            append("Novo za uvoz:\n")
+            append(t("screen.zip.d5b362c29fd5"))
             append(formatCategoryCounts(preview.newCounts))
-            append("\nZe obstaja - bo preskoceno:\n")
+            append(t("screen.zip.7eb5e95c1c53"))
             append(formatCategoryCounts(preview.existingCounts))
             if (preview.duplicateNames.isNotEmpty()) {
-                append("\nPrve podvojene datoteke:\n")
+                append(t("screen.zip.1e61393d7e18"))
                 preview.duplicateNames.forEach { name ->
                     append("- $name\n")
                 }
@@ -1089,25 +1076,28 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun buildImportReport(result: AacPackImporter.Result): String {
-        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
-        return when (result) {
-            is AacPackImporter.Result.Success -> buildString {
-                append("$timestamp - uspeh\n")
-                append("Uvozenih: ${result.importedCount}, preskocenih: ${result.skippedExistingCount}\n")
-                append("Uvozeno po kategoriji:\n")
-                append(formatCategoryCounts(result.importedByCategory).trimEnd())
-                append("\nPreskoceno po kategoriji:\n")
-                append(formatCategoryCounts(result.skippedExistingByCategory).trimEnd())
+        fun counts(c: AacPackImporter.CategoryCounts) = org.json.JSONArray(listOf(c.aacItems,c.profiles,c.customIcons,c.socaIcons,c.arasaacIcons,c.manifest))
+        return org.json.JSONObject().put("reportVersion",1).put("at",System.currentTimeMillis()).apply {
+            when(result) {
+                is AacPackImporter.Result.Success -> { put("state","success");put("imported",result.importedCount);put("skipped",result.skippedExistingCount);put("importedCounts",counts(result.importedByCategory));put("skippedCounts",counts(result.skippedExistingByCategory)) }
+                is AacPackImporter.Result.Rejected -> { put("state","rejected");put("reason",com.rehab2.settings.L10n.messageToJson(result.reason)) }
+                is AacPackImporter.Result.Failure -> { put("state","failure");put("reason",com.rehab2.settings.L10n.messageToJson(result.reason)) }
             }
-            is AacPackImporter.Result.Rejected -> buildString {
-                append("$timestamp - zavrnjeno\n")
-                append(result.reason)
+        }.toString()
+    }
+
+    private fun renderImportReport(raw: String): String {
+        if(!raw.startsWith("{")) return t("screen.zip.legacyReport", "original" to raw)
+        return runCatching {
+            val record=org.json.JSONObject(raw);require(record.getInt("reportVersion")==1)
+            val time=com.rehab2.settings.L10n.date(record.getLong("at"),com.rehab2.settings.L10n.ui(this))
+            fun counts(key:String):String { val a=record.getJSONArray(key);require(a.length()==6);return formatCategoryCounts(AacPackImporter.CategoryCounts(a.getInt(0),a.getInt(1),a.getInt(2),a.getInt(3),a.getInt(4),a.getInt(5))) }
+            when(record.getString("state")) {
+                "success" -> t("screen.zip.4d52ecdfb782","p0" to time) + t("screen.zip.1f170b5cf7ae","p0" to record.getInt("imported"),"p1" to record.getInt("skipped")) + t("screen.zip.1bdc863bdcd3") + counts("importedCounts") + t("screen.zip.ea151dc2c09a") + counts("skippedCounts")
+                "rejected", "failure" -> t(if(record.getString("state")=="rejected") "screen.zip.d494db04eda3" else "screen.zip.7d79d8b1a0d5","p0" to time) + com.rehab2.settings.L10n.messageFromJson(record.getJSONObject("reason")).render(this)
+                else -> error("UNKNOWN_REPORT_STATE")
             }
-            is AacPackImporter.Result.Failure -> buildString {
-                append("$timestamp - napaka\n")
-                append(result.reason)
-            }
-        }
+        }.getOrElse { t("screen.zip.invalidReport") }
     }
 
     private fun saveImportReport(report: String) {
@@ -1125,15 +1115,15 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun refreshLastImportDiagnostic() {
         val reports = loadImportReports()
         txtLastImportStatus.text = if (reports.isEmpty()) {
-            "Zadnji uvozi: ni podatka."
+            t("screen.zip.c8b9890757d7")
         } else {
             buildString {
-                append("Zadnji uvozi:\n")
+                append(t("screen.zip.c8ffd1e91d98"))
                 reports.forEachIndexed { index, report ->
                     if (index > 0) {
                         append("\n")
                     }
-                    append(report)
+                    append(renderImportReport(report))
                     append("\n")
                 }
             }.trimEnd()
@@ -5615,7 +5605,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun lastImportSummary(): String {
-        val report = loadImportReports().firstOrNull() ?: return "ni podatka"
+        val report = loadImportReports().firstOrNull()?.let(::renderImportReport) ?: return t("screen.zip.48e3f5b5c135")
         return report.lineSequence().firstOrNull()?.ifBlank { null } ?: "ni podatka"
     }
 
@@ -5963,6 +5953,6 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val fileCount: Int
         ) : TestZipResult()
 
-        data class Failure(val reason: String) : TestZipResult()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : TestZipResult()
     }
 }

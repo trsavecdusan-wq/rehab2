@@ -234,6 +234,30 @@ public class DumpInstrumentation extends Instrumentation {
         try(java.io.FileInputStream in=new java.io.FileInputStream(file)){byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);}
         return out.toByteArray();
     }
+    private void testZipMessages(ClassLoader loader,Object l10n)throws Exception {
+        Object preflight=loader.loadClass("com.rehab2.aac.AacPackImportPreflight").getField("INSTANCE").get(null);
+        java.lang.reflect.Method inspect=preflight.getClass().getDeclaredMethod("inspect",java.util.zip.ZipInputStream.class);inspect.setAccessible(true);
+        for(String path:new String[]{"data/aac_items.json","../outside.json","icons/custom/../../outside.png"}) {
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(bytes)) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(path));zip.write("{\"items\":[]}".getBytes("UTF-8"));zip.closeEntry();
+            }
+            Object result;try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))){result=inspect.invoke(preflight,zip);}
+            if(path.equals("data/aac_items.json")) {
+                check(result.getClass().getSimpleName().equals("Success"),"Valid ZIP rejected after localization");
+                java.util.List<?> warnings=(java.util.List<?>)invoke(result,"getIntegrityWarnings");check(!warnings.isEmpty(),"Missing profiles warning lost");
+                for(Object message:warnings) {
+                    Object stored=invoke(l10n,"messageToJson",message),restored=invoke(l10n,"messageFromJson",stored);
+                    check(invoke(restored,"render","sl").equals(invoke(message,"render","sl"))&&invoke(restored,"render","uk").equals(invoke(message,"render","uk")),"ZIP warning persisted display language instead of identity");
+                }
+            } else {
+                check(result.getClass().getSimpleName().equals("Rejected"),"Unsafe ZIP path accepted after localization");
+                Object reason=invoke(result,"getReason"),restored=invoke(l10n,"messageFromJson",invoke(l10n,"messageToJson",reason));
+                String sl=(String)invoke(restored,"render","sl"),uk=(String)invoke(restored,"render","uk");
+                check(sl.contains("Nevarna pot")&&uk.contains("Небезпечний шлях")&&sl.contains(path)&&uk.contains(path),"Technical path changed or error language mixed");
+            }
+        }
+    }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");
         String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
@@ -246,6 +270,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object delivery=loader.loadClass("com.rehab2.settings.RecipientDelivery").getField("INSTANCE").get(null);
         invoke(l10n,"init",getContext());
         testLocalizedEditor(loader,l10n);
+        testZipMessages(loader,l10n);
         Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
         Object water=null;for(Object item:(java.util.List<?>)invoke(starter,"items"))if(invoke(item,"getId").equals("water")){water=item;break;}
         check(water!=null,"Synthetic reference concept missing");
@@ -268,6 +293,28 @@ public class DumpInstrumentation extends Instrumentation {
         check(ukrainianStatus.contains("Так")&&ukrainianStatus.contains("Ні")&&!ukrainianStatus.contains("preverjen"),"Nested async status mixed languages");
         check(slovenianStatus.contains("Da")&&slovenianStatus.contains("Ne")&&!slovenianStatus.contains("перевірено"),"Status retained previous language");
         check((Boolean)invoke(statusMessage,"getFailed"),"Translated status changed failure state");
+        Object persistedStatus=invoke(l10n,"messageFromJson",invoke(l10n,"messageToJson",statusMessage));
+        check(invoke(persistedStatus,"render","uk").equals(ukrainianStatus)&&(Boolean)invoke(persistedStatus,"getFailed"),"Stored nested status lost language or failure identity");
+        org.json.JSONObject statusJson=(org.json.JSONObject)invoke(l10n,"messageToJson",statusMessage);
+        for(String invalidKey:new String[]{"missing.message.key","screen.monitor.3e3ad9c0fc2b.invalid"}) {
+            org.json.JSONObject invalid=new org.json.JSONObject(statusJson.toString()).put("key",invalidKey);
+            boolean rejected=false;try{invoke(l10n,"messageFromJson",invalid);}catch(Exception expected){rejected=true;}
+            check(rejected,"Unknown persisted message silently accepted");
+        }
+        String verbatim="ČŠŽ — Оригінал: Її Єє Ґґ; {p0}";
+        org.json.JSONObject withOriginal=new org.json.JSONObject(statusJson.toString());
+        withOriginal.getJSONObject("arguments").put("p0",verbatim);
+        check(((String)invoke(invoke(l10n,"messageFromJson",withOriginal),"render","uk")).contains(verbatim),"Persisted source text was translated or interpolated");
+        java.util.TimeZone oldZone=java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Ljubljana"));
+            for(String language:new String[]{"sl","uk"}) {
+                check(invoke(l10n,"timestamp","2026-12-11T00:00:00Z",language).equals(invoke(l10n,"date",1796947200000L,language)),"UTC manifest timestamp has wrong locale or zone");
+                check(invoke(l10n,"timestamp","2026-12-11T01:00:00",language).equals(invoke(l10n,"date",1796947200000L,language)),"Legacy wall-clock timestamp shifted");
+                check(invoke(l10n,"timestamp","2026-02-31T12:00:00Z",language).equals("2026-02-31T12:00:00Z"),"Invalid original timestamp silently rewritten");
+                check(invoke(l10n,"timestamp",verbatim,language).equals(verbatim),"Unknown original timestamp rewritten");
+            }
+        } finally {java.util.TimeZone.setDefault(oldZone);}
         Object notes=loader.loadClass("com.rehab2.aac.LivePatientNotes").getField("INSTANCE").get(null);
         check(!(Boolean)invoke(notes,"confirmedSource","observed_unknown")&&!(Boolean)invoke(notes,"confirmedSource","OPAŽANJE: nepotrjeno / NE VEM"),"Unconfirmed observation became confirmed");
         check((Boolean)invoke(notes,"confirmedSource","PACIENT: izrecno potrjeno")&&(Boolean)invoke(notes,"confirmedSource","patient_confirmed"),"Legacy source lost its stable meaning");

@@ -19,6 +19,39 @@ object L10n {
         } }.toTypedArray())
     }
     fun message(key:String,vararg arguments:Pair<String,Any>)=Message(key,arguments.toList())
+    /** Persist message identity, not a rendered language. Original string arguments stay verbatim. */
+    fun messageToJson(message:Message):JSONObject=writeMessage(message,0)
+    private fun writeMessage(message:Message,depth:Int):JSONObject {
+        require(depth<=8&&message.arguments.size<=64){"INVALID_MESSAGE_FORMAT"}
+        val args=JSONObject()
+        message.arguments.forEach { (name,value) ->
+            check(!args.has(name)){"DUPLICATE_TRANSLATION_ARGUMENT"}
+            args.put(name,when(value) {
+                is Message -> writeMessage(value,depth+1)
+                is String -> value.also { require(it.length<=131072) }
+                is Number -> value.also { require(it.toDouble().isFinite()) }
+                is Boolean -> value
+                else -> error("UNSUPPORTED_TRANSLATION_ARGUMENT")
+            })
+        }
+        return JSONObject().put("messageVersion",1).put("key",message.key).put("arguments",args).put("failed",message.failed)
+    }
+    fun messageFromJson(json:JSONObject):Message=readMessage(json,0)
+    private fun readMessage(json:JSONObject,depth:Int):Message {
+        require(depth<=8&&json.getInt("messageVersion")==1){"INVALID_MESSAGE_FORMAT"}
+        val key=json.getString("key");require(packs.values.all { key in it }&&packs.isNotEmpty()) {"MISSING_TRANSLATION:$key"}
+        val args=json.getJSONObject("arguments");require(args.length()<=64)
+        return Message(key,args.keys().asSequence().map { name ->
+            val value=args.get(name)
+            name to when(value) {
+                is JSONObject -> readMessage(value,depth+1)
+                is String -> value.also { require(it.length<=131072) }
+                is Number -> value.also { require(it.toDouble().isFinite()) }
+                is Boolean -> value
+                else -> error("UNSUPPORTED_TRANSLATION_ARGUMENT")
+            }
+        }.toList(),json.getBoolean("failed"))
+    }
     /** User-facing failures expose a stable code, never arbitrary exception contents. */
     class Failure(val localized:Message):IllegalStateException(localized.key)
     private var packs:Map<String,Map<String,String>> = emptyMap()
@@ -57,6 +90,17 @@ object L10n {
     fun locale(language:String)=Locale.forLanguageTag(language)
     fun languageName(language:String,displayLanguage:String)=locale(language).getDisplayName(locale(displayLanguage))
     fun date(at:Long,language:String)=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,locale(language)).format(java.util.Date(at))
+    /** Existing manifests may contain a local wall clock without a zone. Preserve its time fields;
+     * UTC manifests are converted to the device zone. Unrecognized original values are not guessed. */
+    fun timestamp(original:String,language:String):String {
+        val utc=original.endsWith("Z")
+        if(!original.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z?")))return original
+        val parser=java.text.SimpleDateFormat(if(utc) "yyyy-MM-dd'T'HH:mm:ss'Z'" else "yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).apply {
+            isLenient=false;if(utc)timeZone=java.util.TimeZone.getTimeZone("UTC")
+        }
+        val position=java.text.ParsePosition(0)
+        return parser.parse(original,position)?.takeIf{position.index==original.length}?.let{date(it.time,language)}?:original
+    }
     fun number(value:Number,language:String)=java.text.NumberFormat.getInstance(locale(language)).format(value)
     fun measure(value:Number,unit:String,language:String):String {
         requireLanguage(language)

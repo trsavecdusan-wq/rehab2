@@ -21,6 +21,14 @@ def hierarchy():
   time.sleep(1)
  (out/'hierarchy-failure-logcat.txt').write_text(adb('logcat','-d','-t','1500'))
  (out/'hierarchy-failure-activities.txt').write_text(shell('dumpsys activity activities'))
+ (out/'hierarchy-failure-windows.txt').write_text(shell('dumpsys window windows'))
+ (out/'hierarchy-failure.png').write_bytes(sp.run(['adb','exec-out','screencap','-p'],capture_output=True,check=True).stdout)
+ # Emulator only. Capture the blocked application's Java stacks, not just the
+ # inspector error, without restarting it or repeating any user operation.
+ if shell('getprop ro.kernel.qemu').strip()=='1':
+  pid=shell('pidof '+pkg).strip()
+  if pid.isdigit():shell('kill -3 '+pid);time.sleep(2)
+  (out/'hierarchy-failure-stacks.txt').write_text(adb('logcat','-d','-t','2500'))
  raise AssertionError('Inspector produced no hierarchy after three reads: '+result)
 def save(name):
  print('UI checkpoint:',name,flush=True)

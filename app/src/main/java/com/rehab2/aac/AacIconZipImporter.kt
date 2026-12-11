@@ -8,6 +8,7 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 object AacIconZipImporter {
+    private fun m(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args)
     private const val MAX_IMPORTED_FILE_COUNT = 2_000
     private const val MAX_SINGLE_ENTRY_BYTES = 25L * 1024L * 1024L
     private const val MAX_TOTAL_EXTRACTED_BYTES = 100L * 1024L * 1024L
@@ -24,36 +25,36 @@ object AacIconZipImporter {
             val importedArasaacCount: Int
         ) : Result()
 
-        data class Failure(val reason: String) : Result()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : Result()
     }
 
     fun importNoOverwrite(context: Context, uri: Uri): Result {
         return try {
             importZip(context, uri)
         } catch (error: IOException) {
-            Result.Failure("ZIP datoteke ni mogoce uvoziti: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.2f2c53d55be2"))
         } catch (error: SecurityException) {
-            Result.Failure("Ni dovoljenja za branje izbrane datoteke.")
+            Result.Failure(m("screen.zip.issue.4c77d1a4ac76"))
         } catch (error: Exception) {
-            Result.Failure("Uvoz ikon ni uspel: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.ba0c029dae3b"))
         }
     }
 
     private fun importZip(context: Context, uri: Uri): Result {
         val socaDir = AacStoragePaths.getIconsSocaDir(context)
-            ?: return Result.Failure("Mape SOCA ikon ni mogoce odpreti.")
+            ?: return Result.Failure(m("screen.zip.issue.487d5e03352e"))
         val customDir = AacStoragePaths.getIconsCustomDir(context)
-            ?: return Result.Failure("Mape custom ikon ni mogoce odpreti.")
+            ?: return Result.Failure(m("screen.zip.issue.b430c3fc7d24"))
         val arasaacDir = AacStoragePaths.getIconsArasaacDir(context)
-            ?: return Result.Failure("Mape ARASAAC ikon ni mogoce odpreti.")
+            ?: return Result.Failure(m("screen.zip.issue.3095d004161a"))
 
         val targetDirs = listOf(socaDir, customDir, arasaacDir)
         targetDirs.forEach { dir ->
             if (!dir.exists() && !dir.mkdirs()) {
-                return Result.Failure("Ciljne mape ni bilo mogoce ustvariti: ${dir.name}")
+                return Result.Failure(m("screen.zip.issue.5d41ddbf24ca", "p0" to (dir.name)))
             }
             if (!dir.isDirectory) {
-                return Result.Failure("Ciljna pot ni mapa: ${dir.name}")
+                return Result.Failure(m("screen.zip.issue.a3bd8c92cfd4", "p0" to (dir.name)))
             }
         }
 
@@ -106,7 +107,7 @@ object AacIconZipImporter {
                     }
 
                     if (importedCount >= MAX_IMPORTED_FILE_COUNT) {
-                        return Result.Failure("ZIP vsebuje prevec ikon za uvoz.")
+                        return Result.Failure(m("screen.zip.issue.60762ec2b49e"))
                     }
 
                     val tempFile = File.createTempFile("aac_icon_import_", ".tmp", target.dir)
@@ -135,7 +136,7 @@ object AacIconZipImporter {
                         skippedExistingCount += 1
                     } else if (!tempFile.renameTo(target.file)) {
                         tempFile.delete()
-                        return Result.Failure("Ikone ni bilo mogoce shraniti: $entryName")
+                        return Result.Failure(m("screen.zip.issue.3961dc931ef2", "p0" to (entryName)))
                     } else {
                         importedCount += 1
                         when (target.kind) {
@@ -148,7 +149,7 @@ object AacIconZipImporter {
                     zip.closeEntry()
                 }
             }
-        } ?: return Result.Failure("Datoteke ni mogoce odpreti.")
+        } ?: return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
 
         return Result.Success(
             importedCount = importedCount,
@@ -162,7 +163,7 @@ object AacIconZipImporter {
     }
 
     private fun rejectionReasonForEntry(name: String?): String? {
-        if (name.isNullOrEmpty()) return "prazno ime vnosa"
+        if (name.isNullOrEmpty()) return "EMPTY_ENTRY_NAME"
         if (name.startsWith("/") || name.startsWith("\\")) return name
         if (name.length >= 2 && name[1] == ':' && name[0].isLetter()) return name
         if (name.contains('\\')) return name
@@ -223,17 +224,17 @@ object AacIconZipImporter {
                     entryBytes += read.toLong()
                     newTotalBytes += read.toLong()
                     if (entryBytes > MAX_SINGLE_ENTRY_BYTES) {
-                        return CopyResult.Rejected("Ikona je prevelika za uvoz: $entryName")
+                        return CopyResult.Rejected(m("screen.zip.issue.23c52f2ec835", "p0" to (entryName)))
                     }
                     if (newTotalBytes > MAX_TOTAL_EXTRACTED_BYTES) {
-                        return CopyResult.Rejected("ZIP z ikonami je prevelik za uvoz.")
+                        return CopyResult.Rejected(m("screen.zip.issue.ffe70540707b"))
                     }
                     output.write(buffer, 0, read)
                 }
             }
             CopyResult.Success(newTotalBytes)
         } catch (error: IOException) {
-            CopyResult.Failure("Ikone ni bilo mogoce prebrati: ${error.message ?: "neznana napaka"}")
+            CopyResult.Failure(m("screen.zip.issue.79c09b329485"))
         }
     }
 
@@ -257,7 +258,7 @@ object AacIconZipImporter {
 
     private sealed class CopyResult {
         data class Success(val totalExtractedBytes: Long) : CopyResult()
-        data class Rejected(val reason: String) : CopyResult()
-        data class Failure(val reason: String) : CopyResult()
+        data class Rejected(val reason: com.rehab2.settings.L10n.Message) : CopyResult()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : CopyResult()
     }
 }

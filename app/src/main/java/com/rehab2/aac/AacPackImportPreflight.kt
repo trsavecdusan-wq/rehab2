@@ -9,6 +9,7 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 object AacPackImportPreflight {
+    private fun m(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args)
 
     private const val MAX_MANIFEST_PREVIEW_BYTES = 64 * 1024
     private const val MAX_PROFILE_EMPTY_CHECK_BYTES = 64 * 1024
@@ -27,11 +28,11 @@ object AacPackImportPreflight {
             val arasaacIconCount: Int,
             val hasManifest: Boolean,
             val manifestMetadata: ManifestMetadata?,
-            val integrityWarnings: List<String>
+            val integrityWarnings: List<com.rehab2.settings.L10n.Message>
         ) : Result()
 
-        data class Rejected(val reason: String) : Result()
-        data class Failure(val reason: String) : Result()
+        data class Rejected(val reason: com.rehab2.settings.L10n.Message) : Result()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : Result()
     }
 
     data class ManifestMetadata(
@@ -40,7 +41,7 @@ object AacPackImportPreflight {
         val exportTimestamp: String?,
         val therapistAuthor: String?,
         val description: String?,
-        val warning: String?
+        val warning: com.rehab2.settings.L10n.Message?
     )
 
     fun inspect(contentResolver: ContentResolver, uri: Uri): Result {
@@ -49,13 +50,13 @@ object AacPackImportPreflight {
                 ZipInputStream(inputStream).use { zip ->
                     inspect(zip)
                 }
-            } ?: Result.Failure("Datoteke ni mogoce odpreti.")
+            } ?: Result.Failure(m("screen.zip.issue.8dc4780914cf"))
         } catch (error: IOException) {
-            Result.Failure("ZIP datoteke ni mogoce prebrati: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.ec955227add1"))
         } catch (error: SecurityException) {
-            Result.Failure("Ni dovoljenja za branje izbrane datoteke.")
+            Result.Failure(m("screen.zip.issue.4c77d1a4ac76"))
         } catch (error: Exception) {
-            Result.Failure("Preverjanje ni uspelo: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.89c74e8d57f7"))
         }
     }
 
@@ -79,7 +80,7 @@ object AacPackImportPreflight {
             val name = entry.name
             val unsafeReason = rejectionReasonForEntry(name)
             if (unsafeReason != null) {
-                return Result.Rejected("Nevarna pot v ZIP: $unsafeReason")
+                return Result.Rejected(m("screen.zip.issue.aa0c3365c3d1", "p0" to (unsafeReason)))
             }
             if (!seenEntryNames.add(name) && duplicateEntryNames.size < 10) {
                 duplicateEntryNames += name
@@ -87,7 +88,7 @@ object AacPackImportPreflight {
 
             if (!entry.isDirectory) {
                 if (!isAllowedImportEntry(name)) {
-                    return Result.Rejected("Nedovoljena datoteka v ZIP: $name")
+                    return Result.Rejected(m("screen.zip.issue.1d1c5a45a28d", "p0" to (name)))
                 }
                 entryCount += 1
                 importEntryNames += name
@@ -145,45 +146,39 @@ object AacPackImportPreflight {
         arasaacIconCount: Int,
         duplicateEntryNames: List<String>,
         emptyProfileNames: List<String>
-    ): List<String> {
-        val warnings = mutableListOf<String>()
+    ): List<com.rehab2.settings.L10n.Message> {
+        val warnings = mutableListOf<com.rehab2.settings.L10n.Message>()
         val totalIconCount = customIconCount + socaIconCount + arasaacIconCount
 
         if (duplicateEntryNames.isNotEmpty()) {
-            warnings += buildString {
-                append("ZIP vsebuje podvojena imena vnosov: ")
-                append(duplicateEntryNames.joinToString(", "))
-            }
+            warnings += m("screen.zip.issue.f7322d369acf", "p0" to (duplicateEntryNames.joinToString(", ")))
         }
         if (emptyProfileNames.isNotEmpty()) {
-            warnings += buildString {
-                append("Prazne profilne JSON datoteke: ")
-                append(emptyProfileNames.take(10).joinToString(", "))
-            }
+            warnings += m("screen.zip.issue.5a27e7d55b47", "p0" to (emptyProfileNames.take(10).joinToString(", ")))
         }
         if (!hasItems) {
-            warnings += "AAC items JSON manjka."
+            warnings += m("screen.zip.issue.11a5c795788b")
         }
         if (profileCount == 0) {
-            warnings += "V ZIP ni profilnih JSON datotek."
+            warnings += m("screen.zip.issue.cdd6158892d5")
         }
         if (profileCount > 0 && totalIconCount == 0) {
-            warnings += "Profili so prisotni, ikon pa ni."
+            warnings += m("screen.zip.issue.e65612775d77")
         }
         if (totalIconCount > 0 && profileCount == 0) {
-            warnings += "Ikone so prisotne, profilov pa ni."
+            warnings += m("screen.zip.issue.047cefca02fa")
         }
         if (customIconCount > SUSPICIOUS_ICON_FOLDER_COUNT) {
-            warnings += "Nenavadno veliko custom ikon: $customIconCount."
+            warnings += m("screen.zip.issue.f601a8b67b83", "p0" to (customIconCount))
         }
         if (socaIconCount > SUSPICIOUS_ICON_FOLDER_COUNT) {
-            warnings += "Nenavadno veliko SOCA ikon: $socaIconCount."
+            warnings += m("screen.zip.issue.1b80aa0ff526", "p0" to (socaIconCount))
         }
         if (arasaacIconCount > SUSPICIOUS_ICON_FOLDER_COUNT) {
-            warnings += "Nenavadno veliko ARASAAC ikon: $arasaacIconCount."
+            warnings += m("screen.zip.issue.a6ee857426ed", "p0" to (arasaacIconCount))
         }
         if (totalIconCount > SUSPICIOUS_TOTAL_ICON_COUNT) {
-            warnings += "Nenavadno veliko ikon skupaj: $totalIconCount."
+            warnings += m("screen.zip.issue.d198d8777e6e", "p0" to (totalIconCount))
         }
 
         return warnings
@@ -225,7 +220,7 @@ object AacPackImportPreflight {
                         exportTimestamp = null,
                         therapistAuthor = null,
                         description = null,
-                        warning = "Manifest je prevelik za predogled metapodatkov."
+                        warning = m("screen.zip.issue.73bb96e3ef9b")
                     )
                 }
                 output.write(buffer, 0, read)
@@ -239,7 +234,7 @@ object AacPackImportPreflight {
                     exportTimestamp = null,
                     therapistAuthor = null,
                     description = null,
-                    warning = "Manifest je prazen."
+                    warning = m("screen.zip.issue.43a64305a63f")
                 )
             }
 
@@ -259,7 +254,7 @@ object AacPackImportPreflight {
                 exportTimestamp = null,
                 therapistAuthor = null,
                 description = null,
-                warning = "Manifest ni veljaven JSON za predogled metapodatkov."
+                warning = m("screen.zip.issue.03665bb10713")
             )
         }
     }
@@ -275,21 +270,21 @@ object AacPackImportPreflight {
         return null
     }
 
-    internal fun rejectionReasonForEntry(name: String?): String? {
+    internal fun rejectionReasonForEntry(name: String?): com.rehab2.settings.L10n.Message? {
         if (name.isNullOrEmpty()) {
-            return "prazno ime vnosa"
+            return m("screen.zip.issue.7a3e3c4f1fc1")
         }
         if (name.startsWith("/") || name.startsWith("\\")) {
-            return name
+            return m("screen.zip.issue.path", "value" to name)
         }
         if (name.length >= 2 && name[1] == ':' && name[0].isLetter()) {
-            return name
+            return m("screen.zip.issue.path", "value" to name)
         }
         if (name.contains('\\')) {
-            return name
+            return m("screen.zip.issue.path", "value" to name)
         }
         if (name.split('/').any { it == ".." }) {
-            return name
+            return m("screen.zip.issue.path", "value" to name)
         }
         return null
     }

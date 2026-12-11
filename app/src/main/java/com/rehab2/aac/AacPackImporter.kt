@@ -7,6 +7,7 @@ import java.io.IOException
 import java.util.zip.ZipInputStream
 
 object AacPackImporter {
+    private fun m(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args)
 
     private const val MAX_IMPORTED_FILE_COUNT = 2_000
     private const val MAX_SINGLE_ENTRY_BYTES = 25L * 1024L * 1024L
@@ -21,8 +22,8 @@ object AacPackImporter {
             val skippedExistingByCategory: CategoryCounts
         ) : Result()
 
-        data class Rejected(val reason: String) : Result()
-        data class Failure(val reason: String) : Result()
+        data class Rejected(val reason: com.rehab2.settings.L10n.Message) : Result()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : Result()
     }
 
     data class CategoryCounts(
@@ -55,17 +56,17 @@ object AacPackImporter {
                 is AacPackImportPreflight.Result.Failure -> Result.Failure(preflight.reason)
             }
         } catch (error: IOException) {
-            Result.Failure("ZIP datoteke ni mogoce uvoziti: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.2f2c53d55be2"))
         } catch (error: SecurityException) {
-            Result.Failure("Ni dovoljenja za branje izbrane datoteke.")
+            Result.Failure(m("screen.zip.issue.4c77d1a4ac76"))
         } catch (error: Exception) {
-            Result.Failure("Uvoz ni uspel: ${error.message ?: "neznana napaka"}")
+            Result.Failure(m("screen.zip.issue.761ea9f3da6e"))
         }
     }
 
     private fun importCheckedZip(context: Context, uri: Uri): Result {
         val externalFilesDir = context.getExternalFilesDir(null)
-            ?: return Result.Failure("Ciljne mape aplikacije ni mogoce odpreti.")
+            ?: return Result.Failure(m("screen.zip.issue.7b57bd64a5a4"))
 
         var importedCount = 0
         var skippedExistingCount = 0
@@ -80,31 +81,31 @@ object AacPackImporter {
                     val name = entry.name
                     val unsafeReason = AacPackImportPreflight.rejectionReasonForEntry(name)
                     if (unsafeReason != null) {
-                        return Result.Rejected("Nevarna pot v ZIP: $unsafeReason")
+                        return Result.Rejected(m("screen.zip.issue.aa0c3365c3d1", "p0" to (unsafeReason)))
                     }
 
                     val relativeDestination = AacPackImportPreflight.relativeDestinationPath(name)
                     if (!entry.isDirectory && relativeDestination != null) {
                         if (entry.size > MAX_SINGLE_ENTRY_BYTES) {
-                            return Result.Rejected("Datoteka je prevelika za uvoz: $name")
+                            return Result.Rejected(m("screen.zip.issue.ca8007ca285b", "p0" to (name)))
                         }
                         val destination = File(externalFilesDir, relativeDestination)
                         if (!isInsideDirectory(destination, externalFilesDir)) {
-                            return Result.Rejected("Nevarna ciljna pot: $name")
+                            return Result.Rejected(m("screen.zip.issue.bce0281d9209", "p0" to (name)))
                         }
                         if (destination.exists()) {
                             skippedExistingCount += 1
                             skippedExistingByCategory = incrementCategory(skippedExistingByCategory, name)
                         } else {
                             if (importedCount >= MAX_IMPORTED_FILE_COUNT) {
-                                return Result.Rejected("ZIP vsebuje prevec datotek za uvoz.")
+                                return Result.Rejected(m("screen.zip.issue.8189002adb18"))
                             }
                             val parent = destination.parentFile
                             if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                                return Result.Failure("Ciljne mape ni bilo mogoce ustvariti: ${parent.name}")
+                                return Result.Failure(m("screen.zip.issue.5d41ddbf24ca", "p0" to (parent.name)))
                             }
                             if (parent == null || !parent.isDirectory) {
-                                return Result.Failure("Ciljna mapa ni veljavna za: $name")
+                                return Result.Failure(m("screen.zip.issue.c0826b8cc4cd", "p0" to (name)))
                             }
                             val tempFile = File.createTempFile("aac_import_", ".tmp", parent)
                             val copyResult = copyEntryWithLimits(
@@ -130,7 +131,7 @@ object AacPackImporter {
                                 skippedExistingByCategory = incrementCategory(skippedExistingByCategory, name)
                             } else if (!tempFile.renameTo(destination)) {
                                 tempFile.delete()
-                                return Result.Failure("Datoteke ni bilo mogoce shraniti: $name")
+                                return Result.Failure(m("screen.zip.issue.b8b964b9a22d", "p0" to (name)))
                             } else {
                                 importedCount += 1
                                 importedByCategory = incrementCategory(importedByCategory, name)
@@ -141,7 +142,7 @@ object AacPackImporter {
                     zip.closeEntry()
                 }
             }
-        } ?: return Result.Failure("Datoteke ni mogoce odpreti.")
+        } ?: return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
 
         return Result.Success(
             importedCount = importedCount,
@@ -165,8 +166,8 @@ object AacPackImporter {
 
     private sealed class CopyResult {
         data class Success(val totalExtractedBytes: Long) : CopyResult()
-        data class Rejected(val reason: String) : CopyResult()
-        data class Failure(val reason: String) : CopyResult()
+        data class Rejected(val reason: com.rehab2.settings.L10n.Message) : CopyResult()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : CopyResult()
     }
 
     private fun copyEntryWithLimits(
@@ -187,17 +188,17 @@ object AacPackImporter {
                     entryBytes += read.toLong()
                     newTotalBytes += read.toLong()
                     if (entryBytes > MAX_SINGLE_ENTRY_BYTES) {
-                        return CopyResult.Rejected("Datoteka je prevelika za uvoz: $entryName")
+                        return CopyResult.Rejected(m("screen.zip.issue.ca8007ca285b", "p0" to (entryName)))
                     }
                     if (newTotalBytes > MAX_TOTAL_EXTRACTED_BYTES) {
-                        return CopyResult.Rejected("ZIP paket je prevelik za uvoz.")
+                        return CopyResult.Rejected(m("screen.zip.issue.091597683d87"))
                     }
                     output.write(buffer, 0, read)
                 }
             }
             CopyResult.Success(newTotalBytes)
         } catch (error: IOException) {
-            CopyResult.Failure("Datoteke ni bilo mogoce prebrati: ${error.message ?: "neznana napaka"}")
+            CopyResult.Failure(m("screen.zip.issue.4793d0e15adf"))
         }
     }
 

@@ -33,6 +33,7 @@ import java.util.zip.ZipOutputStream
  * Prazne/neobstojece mape se v ZIP ne dodajajo umetno.
  */
 object AacPackExporter {
+    private fun m(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args)
 
     /** Verzija formata izvoza. Faza 2B (uvoz) bo to brala za zdruzljivost. */
     private const val EXPORT_VERSION = 1
@@ -52,7 +53,7 @@ object AacPackExporter {
         object NoLocalPackage : Result()
 
         /** Izvoz ni uspel. */
-        data class Failure(val reason: String) : Result()
+        data class Failure(val reason: com.rehab2.settings.L10n.Message) : Result()
     }
 
     /**
@@ -62,7 +63,7 @@ object AacPackExporter {
         return try {
             buildExport(context)
         } catch (error: Exception) {
-            Result.Failure(error.message ?: "Neznana napaka pri izvozu.")
+            Result.Failure(m("screen.zip.issue.90c26eb51ad7"))
         }
     }
 
@@ -110,7 +111,7 @@ object AacPackExporter {
         // -- Pripravi ciljno mapo in ime ZIP -----------------------------
         val exportsDir = getExportsDir(context)
         if (!exportsDir.exists() && !exportsDir.mkdirs()) {
-            return Result.Failure("Mape za izvoz ni bilo mogoce ustvariti.")
+            return Result.Failure(m("screen.zip.issue.52728851d451"))
         }
 
         val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.ROOT).format(Date())
@@ -144,7 +145,7 @@ object AacPackExporter {
         }
 
         if (!zipFile.exists() || zipFile.length() <= 0L) {
-            return Result.Failure("ZIP datoteka ni bila ustvarjena.")
+            return Result.Failure(m("screen.zip.issue.a62f3986e410"))
         }
 
         return Result.Success(
@@ -190,7 +191,7 @@ object AacPackExporter {
         } catch (_: Exception) {
             "unknown"
         }
-        val createdAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(Date())
+        val createdAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone=java.util.TimeZone.getTimeZone("UTC") }.format(Date())
 
         // Rocno sestavljen JSON, da je izpis deterministicen in berljiv.
         return JSONObject().apply {
