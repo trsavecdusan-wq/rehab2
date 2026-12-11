@@ -73,6 +73,40 @@ def localization_ui(active):
  speed=node(seek('com.rehab2:id/editSpeechApiSpeed'),'com.rehab2:id/editSpeechApiSpeed')
  assert speed.get('text')==sl['screen.settings.speed.0'].replace('{value}','0,75')
  restart()
+ # An explicit caregiver UI preference used to defeat the patient's main flag.
+ # Exercise the actual flag after settings persisted SL, without restarting MainActivity.
+ profile_path='/sdcard/Android/data/com.rehab2/files/NovaRehab/data/patient_profile.json'
+ profile_before=json.loads(shell('cat '+profile_path))
+ def professional_preferences():
+  return [(n.get('name'),n.text,n.get('value')) for n in ET.fromstring(shell(f'cat {data}/shared_prefs/rehab_ui_locale.xml')) if n.get('name')!='language']
+ professionals_before=professional_preferences()
+ recipients_before=shell(f'cat {data}/shared_prefs/report_recipient_languages.xml')
+ before_flag=save('fg-main-flag-before');pid_before=shell('pidof '+pkg).strip()
+ grid_before=node(before_flag,'com.rehab2:id/mainAacGridContainer')
+ grid_ids=[n.get('resource-id') for n in grid_before.iter('node') if n.get('resource-id')]
+ for language,badge,pack in [('uk','UA',uk),('sl','SI',sl)]:
+  tap(save('fg-main-flag-entry-'+language),'com.rehab2:id/txtStatusLanguageFlag')
+  tap(save('fg-main-flag-picker-'+language),badge)
+  changed=save('fg-main-flag-immediate-'+language)
+  assert node(changed,'com.rehab2:id/btnVideoCalls').get('text')==pack['screen.modules.label.video']
+  assert shell('pidof '+pkg).strip()==pid_before,'Flag restarted the application process'
+  grid=node(changed,'com.rehab2:id/mainAacGridContainer')
+  assert [n.get('resource-id') for n in grid.iter('node') if n.get('resource-id')]==grid_ids,'Flag changed grid identities/order'
+  current=json.loads(shell('cat '+profile_path))
+  assert current['displayLanguage']==language and current['speechLanguage']==language
+  assert all(current.get(k)==v for k,v in profile_before.items() if k not in ['displayLanguage','speechLanguage']),'Flag changed unrelated patient settings'
+  assert professional_preferences()==professionals_before,'Flag changed professional/document language'
+  assert shell(f'cat {data}/shared_prefs/report_recipient_languages.xml')==recipients_before,'Flag changed recipient languages'
+  n=node(changed,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1)
+  prompt=save('fg-main-flag-pin-'+language)
+  assert node(prompt,pack['android.admin_pin_title']) is not None,'Existing main screen kept old dialog language'
+  pin('0416');hub=save('fg-main-flag-hub-'+language)
+  assert node(hub,pack['android.layout_activity_settings_txtsettingstitle_text']) is not None
+  shell('input keyevent KEYCODE_BACK')
+ restart();reopened=save('fg-main-flag-restart')
+ assert node(reopened,'com.rehab2:id/btnVideoCalls').get('text')==sl['screen.modules.label.video']
+ checks.append('Main flag after explicit UI preference: immediate SL/UK modules, PIN, newly opened native settings, persistent display/speech language; process/grid identities and unrelated profile/professional/recipient preferences preserved')
  assert shell(f'cat {data}/no_backup/aac-patients/active.properties')==active
  startup_traces=out/'localization-startup-stacks';startup_traces.mkdir(exist_ok=True)
  adb('pull','/data/anr',str(startup_traces),check=False)

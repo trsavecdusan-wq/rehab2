@@ -4307,6 +4307,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun refreshStatusModule() {
+        refreshMainUiLanguage()
         val displayLanguage = patientDisplayLanguage()
         findViewById<TextView>(R.id.btnAllowedApps).text=L10n.text("screen.main.apps", displayLanguage)
         com.rehab2.aac.OrientationWeatherCache.warm(this,getActiveSpeechLanguage())
@@ -4327,7 +4328,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             txtStatusLanguageFlag.background = null
             txtStatusLanguageFlag.text = flagForLanguage(activeLanguage)
         }
-        val batteryLabel = readBatteryPercentage()?.let { java.text.NumberFormat.getPercentInstance(L10n.locale(displayLanguage)).format(it / 100.0) } ?: getString(R.string.battery_unknown_short)
+        val batteryLabel = readBatteryPercentage()?.let { java.text.NumberFormat.getPercentInstance(L10n.locale(displayLanguage)).format(it / 100.0) } ?: uiText("android.battery_unknown_short")
         txtStatusBatteryNetwork.text = "$batteryLabel ${readNetworkLabel()}"
         val now = Date()
         txtStatusDay.text = L10n.dateSkeleton(now.time, "EEEE", displayLanguage).replaceFirstChar { it.titlecase(L10n.locale(displayLanguage)) }
@@ -4457,12 +4458,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun languageLabel(languageCode: String): String {
         return when (languageCode.lowercase(Locale.ROOT)) {
-            "sl" -> getString(R.string.language_label_sl)
-            "uk" -> getString(R.string.language_label_uk)
-            "en" -> getString(R.string.language_label_en)
-            "de" -> getString(R.string.language_label_de)
-            "hr" -> getString(R.string.language_label_hr)
-            "sr" -> getString(R.string.language_label_sr)
+            "sl" -> uiText("android.language_label_sl")
+            "uk" -> uiText("android.language_label_uk")
+            "en" -> uiText("android.language_label_en")
+            "de" -> uiText("android.language_label_de")
+            "hr" -> uiText("android.language_label_hr")
+            "sr" -> uiText("android.language_label_sr")
             else -> Locale.forLanguageTag(languageCode).getDisplayName(Locale.forLanguageTag(languageCode)).ifBlank { languageCode }
         }
     }
@@ -4478,18 +4479,31 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.language_picker_title)
+            .setTitle(uiText(if(callMedia==null) "ui.interfaceLanguage" else "android.language_picker_title"))
             .setView(content)
-            .setNegativeButton(R.string.dialog_cancel, null)
+            .setNegativeButton(uiText("android.dialog_cancel"), null)
             .create()
 
         configuredLanguages.forEach { languageCode ->
             container.addView(createLanguageOptionView(languageCode) {
                 if(callMedia!=null){callMedia?.selectLanguage(languageCode);dialog.dismiss();return@createLanguageOptionView}
+                if(languageCode !in L10n.supported()) {
+                    Toast.makeText(this,uiText("ui.unsupportedLanguage"),Toast.LENGTH_SHORT).show()
+                    return@createLanguageOptionView
+                }
                 val profile = com.rehab2.patient.PatientProfileStore.load(this)
-                if (!com.rehab2.patient.PatientProfileStore.save(this, profile.copy(speechLanguage=languageCode))) return@createLanguageOptionView
+                if (!com.rehab2.patient.PatientProfileStore.save(this, profile.copy(displayLanguage=languageCode,speechLanguage=languageCode))) {
+                    Toast.makeText(this,L10n.uiText(this,"ui.actionFailed","code" to "PROFILE_WRITE"),Toast.LENGTH_SHORT).show()
+                    return@createLanguageOptionView
+                }
+                L10n.setUi(this,languageCode)
                 prefs.edit().putString(PREF_ACTIVE_SPEECH_LANGUAGE, languageCode).apply()
-                com.rehab2.camera.PatientModules.apply(this)
+                // Invalidate queued utterances, not the radio, call/session or current AAC page.
+                aacAudioPlayer.interruptCurrentSpeechForNewInput()
+                cancelMainAacVoiceAssistantQuestion();cancelMainAacGuidedAutoComplete()
+                mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
+                statusOrientationRequestSerial += 1
+                currentStatusWeatherText=null;lastStatusWeatherFetchAtMs=0
                 refreshStatusModule()
                 refreshMainAacLanguageText()
                 startMainAacPretranslation(languageCode)
@@ -4498,6 +4512,24 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         dialog.show()
+    }
+
+    private var renderedHomeUiLanguage: String? = null
+    /** Rebind labels in-place. Recreating MainActivity would stop the radio and discard the AAC path. */
+    private fun refreshMainUiLanguage() {
+        val language=L10n.ui(this)
+        if(renderedHomeUiLanguage==language)return
+        renderedHomeUiLanguage=language
+        mapOf(
+            R.id.btnLiveTestStop to "android.layout_activity_main_btnliveteststop_text",
+            R.id.btnCloseCallPreview to "android.layout_activity_main_btnclosecallpreview_text",
+            R.id.txtCallPreviewTitle to "android.layout_activity_main_node_1842_text",
+            R.id.txtCallPreviewPatient to "android.layout_activity_main_node_2247_text",
+            R.id.txtCallPreviewContact to "android.layout_activity_main_node_2502_text"
+        ).forEach { (id,key) -> findViewById<TextView>(id).text=L10n.text(key,language) }
+        findViewById<View>(android.R.id.content).findViewWithTag<TextView>("monitoring_state_848")?.text=uiText("screen.monitor.d1ad7a9f79e5")
+        com.rehab2.camera.PatientModules.apply(this)
+        refreshRadioLabels()
     }
 
     private fun createLanguageOptionView(languageCode: String, onClick: () -> Unit): View {
@@ -4580,13 +4612,13 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             transformationMethod = PasswordTransformationMethod.getInstance()
-            hint = getString(R.string.admin_pin_hint)
+            hint = uiText("android.admin_pin_hint")
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.admin_pin_title)
+            .setTitle(uiText("android.admin_pin_title"))
             .setView(input)
-            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+            .setPositiveButton(uiText("android.dialog_ok")) { _, _ ->
                 val enteredPin = input.text?.toString().orEmpty()
                 val expectedPin = prefs.getString(PREF_ADMIN_PIN, DEFAULT_ADMIN_PIN).orEmpty().ifBlank { DEFAULT_ADMIN_PIN }
                 if (enteredPin == expectedPin) {
@@ -4596,10 +4628,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                         startActivity(Intent(this, SettingsActivity::class.java))
                     }
                 } else {
-                    Toast.makeText(this, getString(R.string.wrong_pin), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, uiText("android.wrong_pin"), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton(R.string.dialog_cancel, null)
+            .setNegativeButton(uiText("android.dialog_cancel"), null)
             .create()
         dialog.setOnShowListener {
             input.requestFocus()
@@ -4967,20 +4999,20 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (now < sleepAt) {
             PowerRecovery.cancelSleep(this)
             showPowerOverlay(
-                getString(R.string.power_overlay_connect_power),
-                getString(R.string.power_overlay_power_disconnected)
+                uiText("android.power_overlay_connect_power"),
+                uiText("android.power_overlay_power_disconnected")
             )
             setScreenDimmed(false)
             return
         }
 
         val secondaryText = if (getPowerMode() == POWER_MODE_BATTERY_SAVER) {
-            getString(R.string.power_overlay_battery_saver_active)
+            uiText("android.power_overlay_battery_saver_active")
         } else {
-            getString(R.string.power_overlay_sleep_mode_active)
+            uiText("android.power_overlay_sleep_mode_active")
         }
         showPowerOverlay(
-            getString(R.string.power_overlay_connect_power),
+            uiText("android.power_overlay_connect_power"),
             secondaryText
         )
         setScreenDimmed(true)
@@ -5030,14 +5062,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
 
-        radioTiles.forEachIndexed { index, textView ->
-            if (index == MP3_TILE_INDEX) {
-                textView.text = getString(R.string.mp3_tile_label)
-            } else {
-                val station = visibleRadioStations[index]
-                textView.text = station?.buttonLabel?.ifBlank { station.name } ?: getString(R.string.radio_empty_label)
-            }
-        }
+        refreshRadioLabels()
 
         if (activeStationKey != null) {
             val stillVisible = visibleRadioStations.any { station ->
@@ -5050,6 +5075,15 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         updateRadioTileColors()
+    }
+    private fun refreshRadioLabels() {
+        radioTiles.forEachIndexed { index, textView ->
+            if (index == MP3_TILE_INDEX) textView.text = uiText("android.mp3_tile_label")
+            else {
+                val station=visibleRadioStations[index]
+                textView.text=station?.buttonLabel?.ifBlank { station.name } ?: uiText("android.radio_empty_label")
+            }
+        }
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -5093,7 +5127,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val station = visibleRadioStations.getOrNull(index)
         if (station == null) {
             recordLastAudioEvent("RADIO missing station index=${index + 1}")
-            Toast.makeText(this, getString(R.string.radio_station_missing), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, uiText("android.radio_station_missing"), Toast.LENGTH_SHORT).show()
             return
         }
 

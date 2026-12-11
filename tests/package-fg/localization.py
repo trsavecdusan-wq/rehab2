@@ -39,7 +39,7 @@ class LocalizationTest(unittest.TestCase):
             for key,value in d.items():self.assertEqual(placeholders(value),placeholders(self.packs['sl'][key]),(lang,key))
     def test_required_literal_keys(self):
         for path in (ROOT/'app/src/main/java/com/rehab2').rglob('*.kt'):
-            for key in re.findall(r'"((?:ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
+            for key in re.findall(r'"((?:android|ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
                 if key.endswith('.') or key in ['content.json']:continue
                 self.assertIn(key,self.packs['sl'],f'{path.name}: {key}')
     def test_diagnostics_dynamic_keys(self):

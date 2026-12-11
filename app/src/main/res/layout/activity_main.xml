@@ -42,14 +42,14 @@
 
     <LinearLayout android:id="@+id/callPreviewHeader" android:layout_width="match_parent"
         android:layout_height="220dp" android:orientation="vertical" android:visibility="gone">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:id="@+id/txtCallPreviewTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/layout_activity_main_node_1842_text"
             android:textColor="#FFFFFF" android:textSize="14sp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:orientation="horizontal">
-            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            <TextView android:id="@+id/txtCallPreviewPatient" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
                 android:gravity="center" android:text="@string/layout_activity_main_node_2247_text" android:textColor="#FFFFFF" android:background="#263648" />
-            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            <TextView android:id="@+id/txtCallPreviewContact" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
                 android:gravity="center" android:text="@string/layout_activity_main_node_2502_text" android:textColor="#FFFFFF" android:background="#34485C" />
         </LinearLayout>
         <Button android:id="@+id/btnCloseCallPreview" android:layout_width="match_parent" android:layout_height="56dp"
