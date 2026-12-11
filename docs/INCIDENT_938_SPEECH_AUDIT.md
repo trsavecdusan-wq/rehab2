@@ -2,6 +2,8 @@
 
 Status IN_PROGRESS. No speech processing, voice selection or speed change is included in startup repair 944. Do not confuse an available signed startup repair with completion of the urgent speech/recovery package.
 
+Physical settings inspection after in-place upgrade to 944: the second tablet's existing speech screen shows voice `echo` and speed `0.75`. A provider credential is present (value not read/exported). The fields were only inspected, not saved or changed. Both real contacts retain their phone fields. This confirms that the user's selected generation parameters persist; it does not prove which voice/rate the AAC player actually used. Audible verification and the common patient-role preference repair are still pending.
+
 ## Trace through current code
 
 | Entry/path | Finding | Evidence/limit |

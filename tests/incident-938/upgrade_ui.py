@@ -30,6 +30,7 @@ def incident938_upgrade(active,owner,pref,marker):
  before_contacts=raw_contacts()
  before_marker=shell('cat '+marker)
  adb('install','-r','build/ui850/candidate/rehab-release.apk')
+ candidate_version=re.search(r'versionName=(\S+)',shell('dumpsys package '+pkg)).group(1)
  adb('install','-r','build/incident-938-probe/probe.apk')
  probe=adb('shell','am','instrument','-w','com.rehab2.incidentprobe/com.rehab2.incidentprobe.IncidentInstrumentation')
  (out/'isolated-startup-contact-probe.txt').write_text(probe)
@@ -40,7 +41,7 @@ def incident938_upgrade(active,owner,pref,marker):
   assert raw_contacts()==before_contacts
   assert shell(f'cat {root}/active.properties')==active
   assert shell('cat '+marker)==before_marker
- checks.append('Signed in-place 938 -> 944 upgrade and five force-stop/restart cycles preserve UUID, both phone contacts, permissions and private marker; communicator opens without credentials')
+ checks.append('Signed in-place 938 -> '+candidate_version+' upgrade and five force-stop/restart cycles preserve UUID, both phone contacts, permissions and private marker; communicator opens without credentials')
  call_settings()
  assert node(save('backend-not-configured'),sl['call.backendUnavailable']) is not None
  tap(seek(sl['call.background']),sl['call.background'])
@@ -66,4 +67,7 @@ def incident938_upgrade(active,owner,pref,marker):
  restart();assert node(save('repaired-after-reboot'),'com.rehab2:id/txtStatusSpeed') is not None
  assert raw_contacts()==before_contacts and shell(f'cat {root}/active.properties')==active
  checks.append('Reboot preserves contacts/UUID and communicator startup without backend')
+ if candidate_version=='1.2.946':
+  exec(Path('tests/incident-938/recovery_ui.py').read_text(),globals())
+  recovery946(active,pref,before_contacts)
  (out/'checks.json').write_text(json.dumps({'passed':checks,'notTested':['physical speech listening','recovery screen','all contact matrix cases','private real-patient database backup']},indent=2))

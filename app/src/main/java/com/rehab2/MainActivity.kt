@@ -894,9 +894,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
+    private var recoveryRouted=false
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        com.rehab2.calls.CallInstallHandoff.initialize(this)
+        super.onCreate(if(com.rehab2.recovery.StartupRecovery.needed(this))null else savedInstanceState)
+        recoveryRouted=com.rehab2.recovery.StartupRecovery.route(this)
+        if(recoveryRouted)return
+        if(!com.rehab2.recovery.StartupRecovery.isolated(this))com.rehab2.calls.CallInstallHandoff.initialize(this)
         prepareHomeWindow()
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -1185,6 +1188,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
+        if(recoveryRouted)return
+        com.rehab2.recovery.StartupRecovery.begin("communicator")
         mirrorHostResumed=true
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
         KioskPolicy.enter(this)
@@ -1237,14 +1242,18 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         mirrorPanel?.resume()
         attachVideoCall()
         if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
+        com.rehab2.recovery.StartupRecovery.healthy(this)
     }
 
     override fun onStop() {
+        if(recoveryRouted){super.onStop();return}
         if(callMedia!=null)closeVideoCall()
         super.onStop()
     }
 
     override fun onPause() {
+        com.rehab2.recovery.StartupRecovery.suspendWatch()
+        if(recoveryRouted){super.onPause();return}
         mirrorHostResumed=false
         mirrorPanel?.pause()
         callLobby?.close();callLobby=null
@@ -1272,6 +1281,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     override fun onDestroy() {
+        if(recoveryRouted){super.onDestroy();return}
         mirrorPanel?.destroy();mirrorPanel=null
         questionChoicePanel?.close()
         mainAacIconLoader.close()

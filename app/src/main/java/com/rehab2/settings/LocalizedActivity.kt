@@ -9,6 +9,8 @@ import androidx.appcompat.app.AppCompatActivity
  */
 open class LocalizedActivity : AppCompatActivity() {
     override fun attachBaseContext(base:Context) {
+        if(javaClass.name in setOf("com.rehab2.MainActivity","com.rehab2.CallPhoneActivity"))com.rehab2.recovery.StartupRecovery.begin("communicator")
+        if(com.rehab2.recovery.StartupRecovery.needed(base)) { super.attachBaseContext(base);return }
         val configuration=Configuration(base.resources.configuration)
         configuration.setLocale(L10n.locale(L10n.ui(base)))
         super.attachBaseContext(base.createConfigurationContext(configuration))

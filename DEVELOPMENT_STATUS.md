@@ -1,5 +1,11 @@
 # Razvojno stanje REHAB
 
+## Obnovitveni način — kandidat 1.2.946 / 11134
+
+- **IMPLEMENTED / IN_PROGRESS**: po treh dejanskih zaporednih sesutjih pri zagonu minimalni obnovitveni zaslon, varna diagnostika, obstoječi OTA in zaščiteni katalog nastavitev, ponovni poskus ter omejena izolacija dodatnih zagonskih modulov. [Obseg, omejitve in testi](docs/INCIDENT_938_RECOVERY.md). Podpis/OTA/rollback pravila, pacientovi podatki in zvočna obdelava se ne spreminjajo.
+- **VERIFIED lokalno**: kompilacija Kotlin/Java, celotni JVM, 34 novih kontrol števca zagonov, 52 testov lokalizacije, 11 strežniških jezikovnih testov ter kompilacija ločene instrumentacije. Pripravljeni so dejanski trije padci testnega procesa in emulatorski pregled obnovitvenega UI; podpisana gradnja in ti testi še čakajo.
+- Druga tablica ostaja na spodaj preverjeni 944; pozneje je ponovno izgubila ADB. Drugih naprav ne nadgrajujemo. **Govor ostaja IN_PROGRESS**: na fizični tablici sta potrjeni shranjeni izbiri echo / 0,75, vendar obstoječa AAC pot uporablja ločeno pacientovo izbiro in stare posnetke. Nobene trditve o popravljenem slišnem govoru še ni. F + G in objava ostajata ločena.
+
 ## P0 incident 938 — popravljalni kandidat 1.2.944 / 11132
 
 - **VERIFIED**: logcat druge tablice SM-X306B / Android 16 in izolirana ponovitev iz dejanske kode 938 dokazujeta sesutje ob branju odsotne ali neberljive konfiguracije LiveBackend v CallPushWork.history. Nastavitev kontaktov ni dokazana kot vzrok. Dnevniki so zajeti pred spreminjanjem aplikacije.

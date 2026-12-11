@@ -37,6 +37,7 @@ object LiveReporting {
     }
     private fun read(file: File) = JSONObject(AtomicFile(file).openRead().bufferedReader().use { it.readText() })
     fun initialize(c: Context) {
+        if(com.rehab2.recovery.StartupRecovery.isolated(c)||com.rehab2.recovery.StartupRecovery.needed(c))return
         if (initialized) return
         val patient = runCatching { owner(c) }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.cf912f029c20");return }
         initialized = true; context = c.applicationContext

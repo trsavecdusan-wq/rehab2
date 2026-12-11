@@ -15,6 +15,10 @@ $androidJar=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platforms/android-34/androi
 if($LASTEXITCODE -ne 0){throw 'Contact test compilation failed'}
 & java -cp "$out;$cp;$androidJar" ContactsTest
 if($LASTEXITCODE -ne 0){throw 'Contact tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $repo 'tests/incident-938/StartupFailureTest.java')
+if($LASTEXITCODE -ne 0){throw 'Startup policy test compilation failed'}
+& java -cp "$out;$cp" StartupFailureTest
+if($LASTEXITCODE -ne 0){throw 'Startup policy tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'GamesTest.java')
 if($LASTEXITCODE -ne 0){throw 'Games test compilation failed'}
 & java -cp "$out;$cp" GamesTest

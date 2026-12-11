@@ -57,6 +57,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         button("🌐 "+t("interfaceLanguage")+": "+L10n.text("ui.languageName",lang())){chooseLanguage(t("interfaceLanguage"),lang()){L10n.setUi(this,it);home()}}
         button("🌐 "+t("professionalLanguage")+": "+L10n.text("ui.languageName",L10n.professional(this))){chooseLanguage(t("professionalLanguage"),L10n.professional(this)){L10n.setProfessional(this,it);home()}}
         button(t("professionalProfiles")){professionals()}
+        button(L10n.uiText(this,"recovery.title")){startActivity(Intent(this,com.rehab2.RecoveryActivity::class.java))}
         button("✉ "+t("recipientLanguages")){recipients()}
         button("⚙ "+t("all")){catalog()}
         SettingsCatalog.all.map{it.category}.distinct().forEach{category->button("▦ "+SettingsCatalog.category(category,lang())){catalog(category)}}

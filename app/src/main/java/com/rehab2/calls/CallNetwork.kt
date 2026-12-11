@@ -22,11 +22,12 @@ object CallNetwork {
     data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,val language:String="sl")
     @Volatile var active:Active?=null
     fun peer(c:Context)=c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getBoolean("peer",false)
-    fun enabled(c:Context)=peer(c)||c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).getBoolean("enabled",false)
+    fun enabled(c:Context)=!com.rehab2.recovery.StartupRecovery.needed(c) && !com.rehab2.recovery.StartupRecovery.isolated(c) && (peer(c)||c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).getBoolean("enabled",false))
     fun enable(c:Context,value:Boolean){c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).edit().putBoolean("enabled",value).commit()}
     fun key(c:Context,contact:CallContactStore.Contact)=CallContactStore.patient(c)+"_"+CallContactStore.identity(contact.iconId)
     @Volatile private var lastPollState=""
     fun request(c:Context,action:String,body:JSONObject=JSONObject(),onCall:((okhttp3.Call)->Unit)?=null):JSONObject {
+        check(!com.rehab2.recovery.StartupRecovery.needed(c)&&!com.rehab2.recovery.StartupRecovery.isolated(c)){throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("recovery.isolated"))}
         val start=android.os.SystemClock.elapsedRealtime()
         try {
             val result=LiveBackend.request(c,"/v1/calls/$action",body,track=false,onCall=onCall)

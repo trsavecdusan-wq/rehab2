@@ -14,8 +14,9 @@ public class IncidentInstrumentation extends Instrumentation {
     private ClassLoader loader;
     private boolean baseline;
     private boolean staged;
+    private String recoveryAction="";
     private int checks;
-    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); start(); }
+    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); recoveryAction=args==null?"":args.getString("recovery",""); start(); }
     private void check(boolean value,String label) { checks++;if(!value)throw new AssertionError(label); }
     private Object unit(String name)throws Exception{return loader.loadClass("com.rehab2."+name).getField("INSTANCE").get(null);}
     private Object call(Object o,String name,Object...args)throws Exception {
@@ -39,6 +40,17 @@ public class IncidentInstrumentation extends Instrumentation {
             apk=executable.getPath();
         }
         loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        if(!recoveryAction.isEmpty()) {
+            final Object recovery=unit("recovery.StartupRecovery");
+            if(recoveryAction.equals("crash")) {
+                call(recovery,"install",c);call(recovery,"begin","communicator");
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable(){public void run(){throw new IllegalStateException("synthetic-secret-never-export");}});
+                Thread.sleep(8000);throw new AssertionError("Expected isolated probe crash did not occur");
+            }
+            result.putString("recovery",String.valueOf(call(recovery,"diagnostic",c)));
+            result.putString("needed",String.valueOf(call(recovery,"needed",c)));
+            finish(-1,result);return;
+        }
         File config=new File(c.getNoBackupFilesDir(),"live-backend.json");
         check(!config.exists(),"Use a fresh probe install or clear ONLY probe data");
         Object worker=loader.loadClass("com.rehab2.calls.CallPushWork").getField("Companion").get(null);
