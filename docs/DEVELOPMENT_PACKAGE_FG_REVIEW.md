@@ -1,5 +1,15 @@
 # F + G – razvojni pregled
 
+## Kandidat 918 — prostovoljna fotografska sestavljanka
+
+`PhotoPuzzle`, `PuzzlePhoto`, `GamesActivity` in `GameRecord` dodajo prostorsko postavljanje delov ob stalnem vzorcu. Isti `LearningRepository`, `ActivitySession`, šifrirani rezultati in `UsageStore`; brez drugega registra pacientov ali fotografij. Nastavitev `puzzlePhotosEnabled` je privzeto izključena, preverjena ob začetku/nadaljevanju in izključena iz predlog. Uporablja samo že potrjene učne kopije. Shranjena igra ne oživi odstranjene ali zamenjane fotografije. Izvirne datoteke ostanejo nedotaknjene.
+
+`SettingsCatalog` ima 29 polj in različico 6 z združljivim branjem prejšnjih katalogov. `GameReports` ohrani pomen starih CSV stolpcev; različica 3 doda merili postavljanja fotografskih delov. PDF jasno loči naloge, izvirnikov in identifikatorjev fotografij pa ne izvozi. SL/UK uporabljata enotni slovar. Pomoč ni uspeh in ni podlaga za samodejno zvišanje stopnje.
+
+`PhotoPuzzleTest` preveri 120 determinističnih iger in obnovo, neveljavne zapise, terminalnost, izolacijo, primerljive predloge ter zasebnost izvoza (1851 trditev). Celotni JVM, 79 CSV kontrol, 50 lokalizacijskih kontrol in Kotlin/Java uspejo. Instrumentacija preverja dovoljenje/lastništvo/odstranitev/hash/izvirnik, UI scenarij pa dejansko skrbniško izbiro sintetične fotografije, ločeno vključitev, tapkanje delov, obnovo, zaključek in UK pomoč. Njuna izvedba še čaka. Ne gre za preverjanje na pravem pacientu.
+
+916 podpisana gradnja 48819696495 je po ponovitvi uspešna; prvi zunanji HTTP 429 pri Maven ostane dokumentiran. F/G ni zaključen in produkcijske objave ni.
+
 ## Kandidat 916 — dve ločeni ciljni igri
 
 `TargetGame`, `GameRecord` in `GamesActivity` dodajo barvne mehurčke ter mirujočega metulja. Shranitev, generacije, prostovoljni premor in merjena uporaba uporabljajo obstoječe skupne modele. Brez nove baze, omrežja, govora ali dotika pacientovega osebnega razporeda. Merita izbire ciljev in drugih polj ter čas dejavnosti; ne prepoznavanja besed, poimenovanja ali okrevanja. Barvni vzorec je viden, metulj ne beži. Pomoč je zabeležena in prepreči uporabo tega kroga za predlog težje stopnje.

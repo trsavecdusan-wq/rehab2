@@ -9,11 +9,12 @@ import org.json.JSONObject
 /** Shared metadata; each setting identifies its authoritative encrypted record. */
 object SettingsCatalog {
     const val SCHEMA=1
-    const val VERSION="fg-catalog-5"
-    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4",VERSION)
-    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4",VERSION->setOf("learning","usage","games","drawing");else->emptySet()}
+    const val VERSION="fg-catalog-6"
+    val compatibleVersions=setOf("fg-learning-1","fg-catalog-2","fg-catalog-3","fg-catalog-4","fg-catalog-5",VERSION)
+    fun namespaces(version:String)=when(version){"fg-learning-1"->setOf("learning");"fg-catalog-2"->setOf("learning","usage");"fg-catalog-3"->setOf("learning","usage","games");"fg-catalog-4","fg-catalog-5",VERSION->setOf("learning","usage","games","drawing");else->emptySet()}
     fun supports(version:String,spec:Spec)=spec.namespace in namespaces(version)&&
-        (version==VERSION||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))
+        (version in setOf("fg-catalog-5",VERSION)||spec.id !in setOf("games.bubblesLevel","games.butterflyLevel"))&&
+        (version==VERSION||spec.id !in setOf("games.puzzleLevel","games.puzzlePhotosEnabled"))
     enum class Kind { BOOLEAN, INTEGER, ENUM, TEXT, SET, DATE }
     data class Text(val key:String) {fun get(language:String)=L10n.text(key,language)}
     data class Spec(val key:String,val category:String,val title:Text,val help:Text,val kind:Kind,
@@ -65,6 +66,8 @@ object SettingsCatalog {
         game("blocksLevel",Kind.INTEGER,1,1,6),
         game("bubblesLevel",Kind.INTEGER,1,1,6),
         game("butterflyLevel",Kind.INTEGER,1,1,6),
+        game("puzzleLevel",Kind.INTEGER,1,1,6),
+        game("puzzlePhotosEnabled",Kind.BOOLEAN,false).copy(templateAllowed=false),
         game("automaticFall",Kind.BOOLEAN,false),
         game("fallIntervalMs",Kind.INTEGER,3000,800,10000,"ms"),
         drawing("drawingEnabled",Kind.BOOLEAN,false),

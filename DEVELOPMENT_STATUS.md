@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Sestavljanka z dovoljenimi osebnimi fotografijami — kandidat 1.2.918 / 11106
+
+- **IMPLEMENTED; PARTIAL F-003**: prostovoljna sestavljanka z 2, 4, 6, 9, 12 ali 16 deli. Fotografijo izbere pacient med obstoječimi skrbniško potrjenimi učnimi kopijami; potrebna je ločena privzeto izključena nastavitev za igre. Izbor dela in nato mesta, vidna celotna fotografija, pomoč, premor in nadaljevanje po izgubi procesa; brez govora ali časovnega pritiska. Primerljiv predlog stopnje zahteva tri končane igre iste fotografije/odtisa, jezika in stopnje brez pomoči ter izrecno izbiro.
+- **IMPLEMENTED**: `PuzzlePhoto` ponovno preveri lastnika, dovoljenje, odstranjeno vsebino, velikost in odtis ob začetku/nadaljevanju. Bere samo omejeno obstoječo delovno kopijo, ne posega v izvirnik in ne pregleduje celotne galerije. Predogled ima ohranjeno razmerje, štiri fotografije na stran in omejeno dekodiranje. Katalog ima **29 polj**, še vedno ni celoten. Dovoljenje se ne prenaša s predlogo. CSV 3 doda merili postavitve delov; izvoz ne vsebuje fotografije, njenega ID ali odtisa. To ni test samostojnega spomina ali zdravstvena ocena.
+- **VERIFIED lokalno**: Kotlin/Java kompilacija (2 min 23 s), Java instrumentacija, Python sintaksa, 50 kontrol lokalizacije in celotni JVM sklop. Sestavljanka: 1851 trditev v 120 determinističnih igrah in preverjanju obnove/izolacije/predlogov/izvoza; CSV: 79 kontrol. Dejanski Androidov preizkus uvoza fotografije, dovoljenja, sestavljanja, ponovnega zagona in dokumentov je pripravljen, še ni izveden.
+- **VERIFIED gradnja 916**: [48819696495](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48819696495) uspe po ponovitvi. Prvi poskus se je ustavil pri zunanjem Maven HTTP 429; to ni bila napaka podpisa. [Emulator 48819695767](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48819695767) še teče.
+- **IN_PROGRESS**: celotni F/G, druge motivacijske igre, vse nastavitve, overjene vloge, več pacientov/naprav, preostali D in fizična preverjanja H. Produkcija, main, podpisovanje, OTA/rollback in fizični napravi niso spremenjeni. Kvota ni dostopna; razvoj se nadaljuje po uporabnikovi potrditvi.
+
 ## Barvni vzorec in vidni metulj — kandidat 1.2.916 / 11104
 
 - **IMPLEMENTED; PARTIAL F-003**: dve dodatni prostovoljni igri v istem modulu. Mehurčki zahtevajo ujemanje z vidnim barvnim vzorcem; metulj zahteva izbiro enega mirujočega vidnega cilja. Osem plošč, šest ročnih stopenj, pomoč, premor, procesno nadaljevanje in izrecni Naprej; brez časovnega pritiska, samodejnega govora ali premikanja glavnih ikon. Bela/rumena vzorca imata temen obris. Predlog stopnje zahteva tri primerljive končane igre iste vrste/jezika brez pomoči in pacientovo izbiro.

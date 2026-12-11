@@ -1,5 +1,13 @@
 # F/G – zdravstveni dogodki in poročila (testna veja)
 
+## Osebna sestavljanka — testni kandidat 918
+
+Skrbnik naj najprej v obstoječih učnih nastavitvah izbere dovoljeno fotografijo. Nato v centralnem katalogu → IGRE vključi UČNE FOTOGRAFIJE DOVOLJENE V IGRAH in shrani. To ne uvozi celotne galerije. Izvirnik ostane, igra uporabi že pripravljeno učne kopijo.
+
+Pacient v IGRE → SESTAVLJANKA izbere fotografijo, stopnjo in ZAČNI. Najprej izbere del pod ploščo, nato njegovo mesto na plošči. Celotna fotografija ostane za primerjavo. Na prvi stopnji sta dva dela; ni časovne omejitve. POMOČ pokaže sestavljeno sliko, NAPREJ jo skrije. KOMUNIKATOR in Android Nazaj naredita premor; ob naslednjem vstopu je potrebno NADALJUJ. KONČAJ IGRO je prostovoljna prekinitev.
+
+Če skrbnik umakne dovoljenje ali odstrani/zamenja fotografijo, je ni mogoče znova začeti oziroma nadaljevati. Že shranjeni rezultati ostanejo. PDF/CSV opisujeta postavitve, ne vsebine fotografije. Sestavljanje ob vzorcu ne dokazuje samostojnega spomina. Ta kandidat še čaka Androidov praktični preizkus.
+
 ## Risanje — testni kandidat 912
 
 V zaščitenem katalogu izberite RISANJE in vključite modul. Izberete lahko dovoljene motive, začetno debelino in barvo; spremembe potrdite s SHRANI. Modul se pokaže v spodnjem meniju ali VEČ, glavna mreža ostane enaka.

@@ -12,14 +12,15 @@ object GameRecord {
             "memory"->{val g=MemoryGame.restore(game);require(v.getInt("level")==g.pairs);Triple(g.attempts,g.matches,g.misses)}
             "blocks"->{val g=FallingBlocks.restore(game);require(v.getInt("level")==g.level);Triple(g.placed,0,0)}
             "bubbles","butterfly"->{val g=TargetGame.restore(game);require(g.kind==kind&&v.getInt("level")==g.level);Triple(g.attempts,g.hits,g.misses)}
+            "puzzle"->{val g=PhotoPuzzle.restore(game);require(v.getInt("level")==g.level);Triple(g.attempts,g.hits,g.misses)}
             else->throw IllegalArgumentException("UNKNOWN_GAME")
         }
         val helped=v.getInt("help");require(helped in 0..100000)
         val outcome=ExerciseResult.Outcome.valueOf(v.getString("outcome"))
-        if(outcome==ExerciseResult.Outcome.COMPLETED)require(when(kind){"memory"->MemoryGame.restore(game).complete;"blocks"->FallingBlocks.restore(game).finished;else->TargetGame.restore(game).complete})
+        if(outcome==ExerciseResult.Outcome.COMPLETED)require(when(kind){"memory"->MemoryGame.restore(game).complete;"blocks"->FallingBlocks.restore(game).finished;"puzzle"->PhotoPuzzle.restore(game).complete;else->TargetGame.restore(game).complete})
         return ExerciseResult(id,owner,id,kind,v.getString("language"),v.getInt("level"),v.getLong("at"),null,v.getLong("durationMs"),
             counts.first,counts.second,counts.third,0,0,emptyList(),v.getInt("pauses"),outcome==ExerciseResult.Outcome.STOPPED,outcome,
-            presentation=when(kind){"memory"->"pair_recognition";"blocks"->"shape_placement";"bubbles"->"colour_sample_matching";else->"static_target_selection"},helpType=if(helped>0)"image" else "none")
+            presentation=when(kind){"memory"->"pair_recognition";"blocks"->"shape_placement";"bubbles"->"colour_sample_matching";"puzzle"->"photo_tile_placement";else->"static_target_selection"},helpType=if(helped>0)"image" else "none")
     }
     /** Only three comparable finished games can suggest a change. Acceptance remains explicit. */
     fun memoryProposal(records:List<JSONObject>,owner:String,language:String,level:Int):Int {
@@ -36,6 +37,15 @@ object GameRecord {
             .sortedBy{it.optLong("at")}.takeLast(3)
         if(recent.size!=3||recent.any{it.optString("outcome")!="COMPLETED"||it.optInt("level")!=level||it.optInt("help")!=0})return level
         val games=runCatching{recent.map{validate(owner,it.getString("session"),it);TargetGame.restore(it.getJSONObject("game"))}}.getOrNull()?:return level
+        return when {games.all{it.misses==0}->(level+1).coerceAtMost(6);games.count{it.misses>it.hits}>=2->(level-1).coerceAtLeast(1);else->level}
+    }
+    fun puzzleProposal(records:List<JSONObject>,owner:String,language:String,level:Int,photo:String,fingerprint:String):Int {
+        require(level in 1..6)
+        val recent=records.filter{it.optString("patient")==owner&&it.optString("exercise")=="puzzle"&&it.optString("language")==language}
+            .sortedBy{it.optLong("at")}.takeLast(3)
+        if(recent.size!=3||recent.any{it.optString("outcome")!="COMPLETED"||it.optInt("level")!=level||it.optInt("help")!=0})return level
+        val games=runCatching{recent.map{validate(owner,it.getString("session"),it);PhotoPuzzle.restore(it.getJSONObject("game"))}}.getOrNull()?:return level
+        if(games.any{it.photo!=photo||it.fingerprint!=fingerprint})return level
         return when {games.all{it.misses==0}->(level+1).coerceAtMost(6);games.count{it.misses>it.hits}>=2->(level-1).coerceAtLeast(1);else->level}
     }
 }

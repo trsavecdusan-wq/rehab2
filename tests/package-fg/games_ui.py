@@ -71,6 +71,45 @@ def games_ui(active):
  click_node(next(n for n in t.iter('node') if n.get('text')=='🦋'));t=save('butterfly-solved-uk');assert node(t,uk['games.next']) is not None
  tap(t,uk['games.next']);assert any('Поле 2 з 8' in n.get('text','') for n in save('butterfly-next-uk').iter('node'))
  shell('input keyevent KEYCODE_BACK');assert node(save('games-android-back'),'com.rehab2:id/mainAacGridContainer') is not None
+ # Curate a synthetic source through existing PIN-protected settings, never through an app test bypass.
+ tap(save('puzzle-return-sl'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('puzzle-language-sl'),'SI')
+ tap(open_games(sl),sl['games.puzzle.title']);assert node(save('puzzle-default-permission-off'),sl['games.puzzle.permission']) is not None
+ tap(seek(sl['games.exit']),sl['games.exit'])
+ uid=shell(f'stat -c %u {data}').strip();assert uid.isdigit() and re.fullmatch(r'[0-9a-f-]{36}',owner)
+ directory=f'{data}/no_backup/patient-gallery/{owner}'
+ shell(f'mkdir -p {directory}');shell(f'cp /sdcard/Android/data/com.novarehab.ui850/files/fg-puzzle-source.jpg {directory}/ci-puzzle.jpg')
+ shell(f'chown -R {uid}:{uid} {data}/no_backup/patient-gallery');before_photo=shell(f'sha256sum {directory}/ci-puzzle.jpg').split()[0]
+ t=save('puzzle-curator-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsHubPatient'),'com.rehab2:id/btnSettingsHubPatient');tap(seek('com.rehab2:id/btnTherapyRecords'),'com.rehab2:id/btnTherapyRecords');pin('0416')
+ tap(seek(sl['screen.therapy.7f90df2f62fa']),sl['screen.therapy.7f90df2f62fa'])
+ tap(seek(sl['screen.learningsettings.68aaceefb1c9']),sl['screen.learningsettings.68aaceefb1c9'])
+ tap(seek(sl['screen.learningsettings.85cc3c495340']),sl['screen.learningsettings.85cc3c495340'])
+ t=save('puzzle-gallery-source');choice=next(n for n in t.iter('node') if n.get('resource-id')=='android:id/text1');click_node(choice)
+ for index in range(2):
+  t=save('puzzle-photo-caption');fields=[n for n in t.iter('node') if n.get('class')=='android.widget.EditText'];click_node(fields[index]);enter('CI_PHOTO');hide_keyboard()
+ tap(save('puzzle-photo-approve'),sl['screen.learningsettings.a0368ea902cc']);t=save('puzzle-photo-imported');assert node(t,'CI_PHOTO') is not None
+ restart();t=save('puzzle-permission-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+ tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+ tap(seek('▦ '+sl['ui.category.games']),'▦ '+sl['ui.category.games']);tap(seek(sl['setting.games.puzzlePhotosEnabled.title']),sl['setting.games.puzzlePhotosEnabled.title'])
+ t=save('puzzle-permission-off');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='false';click_node(control)
+ tap(save('puzzle-permission-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('puzzle-permission-save'),sl['ui.confirm'])
+ restart();tap(open_games(sl),sl['games.puzzle.title']);tap(seek(sl['games.puzzle.photo'].replace('{count}','1')),sl['games.puzzle.photo'].replace('{count}','1'))
+ tap(save('puzzle-start-choice'),sl['games.start']);t=save('puzzle-start-sl');assert node(t,sl['games.puzzle.choosePiece']) is not None
+ tap(seek(sl['games.puzzle.piece'].replace('{count}','1')),sl['games.puzzle.piece'].replace('{count}','1'))
+ tap(seek(sl['games.puzzle.slot'].replace('{count}','2')),sl['games.puzzle.slot'].replace('{count}','2'));assert node(save('puzzle-other-placement'),sl['games.puzzle.another']) is not None
+ tap(seek(sl['games.puzzle.slot'].replace('{count}','1')),sl['games.puzzle.slot'].replace('{count}','1'))
+ tap(seek(sl['games.exit']),sl['games.exit']);restart();tap(open_games(sl),sl['games.resumeSaved']);tap(save('puzzle-paused-restart'),sl['games.resume'])
+ t=save('puzzle-resumed-sl');assert node(t,sl['games.puzzle.piece'].replace('{count}','1')) is None
+ tap(seek(sl['games.puzzle.piece'].replace('{count}','2')),sl['games.puzzle.piece'].replace('{count}','2'));tap(seek(sl['games.puzzle.slot'].replace('{count}','2')),sl['games.puzzle.slot'].replace('{count}','2'))
+ assert node(save('puzzle-completed-sl'),sl['games.complete']) is not None
+ tap(seek(sl['games.exit']),sl['games.exit']);tap(save('puzzle-language-switch'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('puzzle-ua'),'UA')
+ tap(open_games(uk),uk['games.puzzle.title']);tap(seek(uk['games.puzzle.photo'].replace('{count}','1')),uk['games.puzzle.photo'].replace('{count}','1'));tap(save('puzzle-choice-uk'),uk['games.start'])
+ tap(seek(uk['games.help']),uk['games.help']);t=save('puzzle-help-uk');assert node(t,uk['games.next']) is not None
+ shell('input keyevent KEYCODE_BACK');assert node(save('puzzle-back-main'),'com.rehab2:id/mainAacGridContainer') is not None
+ assert shell(f'sha256sum {directory}/ci-puzzle.jpg').split()[0]==before_photo
+ checks.append('Photo puzzle: real protected curation and separate permission, preview before start, actual piece/slot taps, wrong placement, restart preserves placed tile, completion, Ukrainian help and Android Back; original photo hash unchanged')
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Actual signed games UI: protected opt-in only, unchanged main grid, SL memory card selection, persisted pause and process-death resume, Android Home/Back, voluntary stop without resume, Ukrainian manual blocks placement and pause; no speech or camera requested')
  checks.append('Colour sample matching and static butterfly: actual SL/UK targets, wrong choice feedback, explicit Next, solved-board restart, help without automatic advance, static visible target and Android Back')

@@ -9,7 +9,7 @@ for language in ['sl','uk','bilingual']:
  text=unicodedata.normalize('NFKC',' '.join(('\n'.join(page.extract_text() for page in reader.pages)).split()))
  codes=['sl','uk'] if language=='bilingual' else [language]
  for code in codes:
-  for key in ['gameReport.title','gameReport.started','gameReport.updated','gameReport.pauses','games.memory.title','games.bubbles.title','games.butterfly.title','gameReport.targetHits','gameReport.nonTargetChoices','usage.activity.game']:
+  for key in ['gameReport.title','gameReport.started','gameReport.updated','gameReport.pauses','games.memory.title','games.bubbles.title','games.butterfly.title','gameReport.targetHits','gameReport.nonTargetChoices','games.puzzle.title','gameReport.puzzlePlaced','gameReport.puzzleOther','usage.activity.game']:
    assert packs[code][key] in text,(language,key)
   assert packs[code]['gameReport.outcome.PAUSED'] in text,(language,'outcome')
   if language!='bilingual':assert packs[code]['usage.total']+': 2' in text,(language,'double counted usage')
@@ -25,12 +25,14 @@ for language in ['sl','uk','bilingual']:
     if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
  assert embedded,(language,'missing embedded font')
  data=list(csv.reader(io.StringIO((directory/f'fg-games-{language}.csv').read_text(encoding='utf-8-sig')),delimiter=';'))
- assert data[0][:2]==['#REHAB_GAME_RESULTS','2'] and len(data)==6
+ assert data[0][:2]==['#REHAB_GAME_RESULTS','3'] and len(data)==7
  rows={row['activity_id']:row for row in (dict(zip(data[1],values)) for values in data[3:])}
- assert set(rows)=={'memory','bubbles','butterfly'}
+ assert set(rows)=={'memory','bubbles','butterfly','puzzle'}
  for kind,row in rows.items():
   assert row['duration_ms']=='12000' and row['outcome_id']=='PAUSED' and row['language']=='uk' and row['placed_shapes']==''
   if kind=='memory':assert row['matched_pairs']=='0' and row['target_hits']=='' and row['non_target_choices']==''
+  elif kind=='puzzle':assert row['matched_pairs']=='' and row['target_hits']=='' and row['placed_photo_tiles']=='1' and row['other_tile_placements']=='1'
   else:assert row['matched_pairs']=='' and row['mismatched_pairs']=='' and row['target_hits']=='1' and row['non_target_choices']=='1'
+  if kind!='puzzle':assert row['placed_photo_tiles']=='' and row['other_tile_placements']==''
  assert 'PRIVATE_GAME_SOURCE' not in str(data)
  print(f'VERIFIED {language}: {len(reader.pages)} A4 game pages, independent document language, 12s activity vs 2s measured use, private-field exclusion and stable CSV')

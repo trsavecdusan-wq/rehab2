@@ -47,7 +47,7 @@ public final class GameReportsTest {
    check(GameReports.INSTANCE.rows(targetSource,targetView).size()==1,"Target activity omitted");
    for(String language:Arrays.asList("sl","uk")){
     var data=SafeCsv.read(new String(GameReports.INSTANCE.csv(targetSource,targetView,language),StandardCharsets.UTF_8));var fields=data.get(1);var row=data.get(3);
-    check(data.get(0).get(1).equals("2"),"New column contract not versioned");
+    check(data.get(0).get(1).equals("3"),"New column contract not versioned");
     check(row.get(fields.indexOf("target_hits")).equals("1")&&row.get(fields.indexOf("non_target_choices")).equals("1"),"Target metrics lost");
     check(row.get(fields.indexOf("matched_pairs")).isEmpty()&&row.get(fields.indexOf("mismatched_pairs")).isEmpty()&&row.get(fields.indexOf("placed_shapes")).isEmpty(),"Mixed task metrics");
     var labels=GameReports.INSTANCE.summary(GameReports.INSTANCE.rows(targetSource,targetView).get(0),language,TimeZone.getTimeZone("UTC"));

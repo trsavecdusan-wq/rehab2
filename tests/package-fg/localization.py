@@ -61,7 +61,7 @@ class LocalizationTest(unittest.TestCase):
                     if not key.endswith('.'):self.assertIn(key,pack)
     def test_games_catalog(self):
         for pack in self.packs.values():
-            for name in ['gamesEnabled','memoryPairs','blocksLevel','bubblesLevel','butterflyLevel','automaticFall','fallIntervalMs']:
+            for name in ['gamesEnabled','memoryPairs','blocksLevel','bubblesLevel','butterflyLevel','puzzleLevel','puzzlePhotosEnabled','automaticFall','fallIntervalMs']:
                 for part in ['title','help']:self.assertIn(f'setting.games.{name}.{part}',pack)
             source=(ROOT/'app/src/main/java/com/rehab2/GamesActivity.kt').read_text(encoding='utf-8')
             for key in re.findall(r'\bt\("([a-zA-Z0-9_.]+)"',source):self.assertTrue('games.'+key in pack,key)
@@ -69,6 +69,7 @@ class LocalizationTest(unittest.TestCase):
                 for part in ['title','help','result']:self.assertIn(f'games.{kind}.{part}',pack)
             for kind in ['bubbles','butterfly']:
                 for part in ['title','help','choose']:self.assertTrue(f'games.{kind}.{part}' in pack,(kind,part))
+            for part in ['title','help','permission','empty','missing','selectPhoto','choosePiece','chooseSlot']:self.assertTrue(f'games.puzzle.{part}' in pack,part)
             for symbol in range(6):self.assertIn(f'games.symbol.{symbol}',pack)
             self.assertIn('ui.category.games',pack)
             for name in ['TherapyActivity.kt','settings/GameReports.kt','settings/PatientOverviewReports.kt','patient/PatientOverview.kt']:

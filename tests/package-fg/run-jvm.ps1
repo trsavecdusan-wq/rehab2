@@ -34,6 +34,10 @@ if($LASTEXITCODE -ne 0){throw 'Profile language tests failed'}
 if($LASTEXITCODE -ne 0){throw 'Game report test compilation failed'}
 & java -cp "$out;$cp" GameReportsTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Game report tests failed'}
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'PhotoPuzzleTest.java')
+if($LASTEXITCODE -ne 0){throw 'Puzzle test compilation failed'}
+& java -cp "$out;$cp" PhotoPuzzleTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Puzzle tests failed'}
 & javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'DrawingTest.java')
 if($LASTEXITCODE -ne 0){throw 'Drawing test compilation failed'}
 & java -cp "$out;$cp" DrawingTest (Join-Path $repo 'app/src/main/assets/localization')

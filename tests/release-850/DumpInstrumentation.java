@@ -274,8 +274,36 @@ public class DumpInstrumentation extends Instrumentation {
         check((Boolean)invoke(repo,"writeGameResult",a,id,stopped),"Stop recorded");check(!(Boolean)invoke(repo,"writeGameResult",a,id,paused),"Stopped game reopened by stale callback");
         boolean rejected=false;try{invoke(repo,"writeGameResult",b,id,stopped);}catch(Exception e){rejected=true;}check(rejected,"Wrong game owner accepted");
         rejected=false;try{invoke(repo,"writeResult",a,id,new org.json.JSONObject(stopped.toString()).put("module","learning"));}catch(Exception e){rejected=true;}check(rejected,"Result module collision accepted");
+        testPuzzlePhotos(loader,repo,a,b);
         testGameReports(loader,invoke(repo,"getDb"));
         invoke(repo,"close");return "PASS: actual signed games repository, common encrypted database, atomic mixed-module settings and rollback, owner separation, learning isolation, offline resume, idempotent and stale/terminal rejection, explicit usage and multilingual reports; synthetic UID only";
+    }
+    private void testPuzzlePhotos(ClassLoader loader,Object repo,String a,String b)throws Exception {
+        File gallery=new File(getContext().getNoBackupFilesDir(),"patient-gallery/"+a);check(gallery.isDirectory()||gallery.mkdirs(),"Synthetic gallery");
+        File source=new File(gallery,"puzzle-source.jpg");android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(160,120,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);android.graphics.Paint paint=new android.graphics.Paint();
+        paint.setColor(0xff2671a5);canvas.drawRect(0,0,80,60,paint);paint.setColor(0xffdfb628);canvas.drawRect(80,0,160,60,paint);
+        paint.setColor(0xff37825c);canvas.drawRect(0,60,80,120,paint);paint.setColor(0xffa74750);canvas.drawRect(80,60,160,120,paint);
+        try(FileOutputStream file=new FileOutputStream(source)){check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,file),"Synthetic JPEG");}bitmap.recycle();byte[] before=digest(source);
+        try(java.io.FileInputStream in=new java.io.FileInputStream(source);FileOutputStream out=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-puzzle-source.jpg"))){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))>0)out.write(buffer,0,n);}
+        String id=(String)invoke(repo,"addPhoto",a,source,"CI PHOTO","CI PHOTO","water");
+        Object photos=loader.loadClass("com.rehab2.rehabilitation.PuzzlePhoto").getField("INSTANCE").get(null),db=invoke(repo,"getDb");
+        Object store=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
+        boolean rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Personal puzzle photo allowed without games permission");
+        java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("games.puzzlePhotosEnabled","true");
+        invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        Object loaded=invoke(photos,"read",getContext(),repo,a,id,null);String fingerprint=(String)invoke(loaded,"getFingerprint");
+        android.graphics.Bitmap decoded=(android.graphics.Bitmap)invoke(loaded,"getImage");check(decoded.getWidth()==160&&decoded.getHeight()==120,"Photo aspect or decode changed");decoded.recycle();
+        rejected=false;try{invoke(photos,"read",getContext(),repo,b,id,null);}catch(Exception e){rejected=true;}check(rejected,"Wrong patient permission accepted");
+        invoke(store,"save",b,invoke(invoke(store,"read",b),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        rejected=false;try{invoke(photos,"read",getContext(),repo,b,id,null);}catch(Exception e){rejected=true;}check(rejected,"Cross-patient photo accepted with own permission");
+        allow.put("games.puzzlePhotosEnabled","false");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Revoked photo permission ignored");
+        allow.put("games.puzzlePhotosEnabled","true");invoke(store,"save",a,invoke(invoke(store,"read",a),"getRevision"),allow,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        File work=(File)invoke(repo,"file",a,id+".jpg");try(FileOutputStream out=new FileOutputStream(work,true)){out.write(0);}
+        rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,fingerprint);}catch(Exception e){rejected=true;}check(rejected,"Changed work copy used in old puzzle");
+        invoke(repo,"removePhoto",a,id);rejected=false;try{invoke(photos,"read",getContext(),repo,a,id,null);}catch(Exception e){rejected=true;}check(rejected,"Removed photo still offered");
+        check(java.util.Arrays.equals(before,digest(source)),"Personal gallery original modified");
     }
     private void testGameReports(ClassLoader loader,Object db)throws Exception {
         String owner=syntheticProfile(loader,"uk"),id=java.util.UUID.randomUUID().toString();
@@ -291,6 +319,10 @@ public class DumpInstrumentation extends Instrumentation {
             org.json.JSONObject targetValue=new org.json.JSONObject(value.toString()).put("session",targetId).put("exercise",kind).put("game",invoke(target,"snapshot"));
             invoke(db,"put",owner,"result",targetId,0L,targetValue);
         }
+        String photoId=java.util.UUID.randomUUID().toString(),puzzleId=java.util.UUID.randomUUID().toString();
+        Object puzzle=loader.loadClass("com.rehab2.rehabilitation.PhotoPuzzle").getConstructor(int.class,String.class,String.class,long.class).newInstance(1,photoId,"1111111111111111111111111111111111111111111111111111111111111111",7L);
+        invoke(puzzle,"select",0);invoke(puzzle,"place",1);invoke(puzzle,"place",0);
+        invoke(db,"put",owner,"result",puzzleId,0L,new org.json.JSONObject(value.toString()).put("session",puzzleId).put("exercise","puzzle").put("level",1).put("game",invoke(puzzle,"snapshot")));
         Object settings=loader.loadClass("com.rehab2.settings.SettingsStore").getConstructor(android.content.Context.class,db.getClass()).newInstance(getContext(),db);
         Object usage=loader.loadClass("com.rehab2.patient.UsageStore").getConstructor(db.getClass()).newInstance(db);
         Object initial=invoke(settings,"read",owner);java.util.Map<String,String> allow=new java.util.LinkedHashMap<>();allow.put("usage.tracking","true");
@@ -312,6 +344,7 @@ public class DumpInstrumentation extends Instrumentation {
             byte[] pdf=(byte[])invoke(reports,"pdf",source,view,null,code,language.equals("bilingual")?"uk":null,false,false);
             byte[] csv=(byte[])invoke(games,"csv",source,view,code);
             check(!new String(csv,"UTF-8").contains("PRIVATE_GAME_SOURCE"),"Private game fields exported");
+            check(!new String(csv,"UTF-8").contains(photoId),"Private photo ID exported");
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".pdf"))){file.write(pdf);}
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-games-"+language+".csv"))){file.write(csv);}
         }
