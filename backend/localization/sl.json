@@ -6620,5 +6620,14 @@
   "ui.source.template": "Uporaba predloge",
   "ui.source.rollback": "Povrnitev vrednosti",
   "ui.source.guide": "Vodeni pregled",
-  "ui.source.legacy_editor": "Obstoječi zaščiteni urejevalnik"
+  "ui.source.legacy_editor": "Obstoječi zaščiteni urejevalnik",
+  "ui.recordedChanges": "Zabeleženih sprememb",
+  "ui.recordedGroups": "Potrjenih skupin sprememb",
+  "ui.historyReturned": "Končna vrednost je enaka začetni; v obdobju je bila spremenjena in povrnjena.",
+  "ui.historyDiscontinuity": "Med zapisi ni potrjene zveznosti. Prikazana sta prvi znani prejšnji in zadnji znani novi podatek; vmesne vrednosti niso rekonstruirane.",
+  "ui.historyPeriodScope": "Povzetek zajema potrjene spremembe v izbranem obdobju po uri naprave in jih razvrsti po reviziji. To ni popolna rekonstrukcija vseh nastavitev na oba datuma. Revizija v glavi je trenutna ob izdelavi poročila. Izvirni razlogi niso samodejno vključeni.",
+  "ui.historyRevisionGap": "Med izbranimi skupinami so vrzeli revizij. Vmesnih sprememb ne ugibamo.",
+  "ui.historyClockReversed": "Čas naprave se je med zapisi vrnil nazaj. Vrstni red temelji na revizijah, ne na prikazanih urah.",
+  "ui.historyOmitted": "Izpuščene nerazpoložljive ali neizvozne nastavitve",
+  "ui.historyNoExportableChanges": "V izbranem obdobju ni zabeleženih sprememb, dovoljenih za ta izvoz."
 }

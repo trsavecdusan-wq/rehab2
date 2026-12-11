@@ -37,5 +37,8 @@ def settings_history_ui(active):
  for key,expected in [('level','3'),('rounds','3')]:
   title=sl[f'setting.learning.{key}.title'];tap(seek(title),title);t=save('history-restored-'+key)
   edit=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText');assert edit.get('text')==expected,(key,edit.get('text'));tap(t,sl['ui.cancel'])
+ tap(seek(sl['ui.menu']),sl['ui.menu']);tap(seek('▤ '+sl['ui.export']),'▤ '+sl['ui.export'])
+ tap(seek(sl['ui.daily']),sl['ui.daily']);tap(save('history-daily-options'),sl['ui.confirm'])
+ assert node(seek(sl['ui.savePdf']),sl['ui.savePdf']) is not None;save('history-daily-preview');shell('input keyevent KEYCODE_BACK')
  restart();assert shell(f'cat {root}/active.properties')==active
  checks.append('History: existing PIN, two edits in one group, category and calendar filters, actual PDF preview with original note excluded, explicit one-field restore and process restart preserve unselected field/UUID')

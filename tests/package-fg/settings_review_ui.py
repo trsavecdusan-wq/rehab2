@@ -5,6 +5,7 @@ def settings_review_ui(active):
  (out/'settings-review-native.txt').write_text(probe);assert 'settingsReviewTest=PASS:' in probe,probe
  for lang in ['sl','uk','bilingual']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-review-{lang}.pdf',str(out/f'fg-review-{lang}.pdf'))
  for lang in ['sl','uk','bilingual','original']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-history-{lang}.pdf',str(out/f'fg-history-{lang}.pdf'))
+ for lang in ['sl','uk','bilingual','empty']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-period-{lang}.pdf',str(out/f'fg-period-{lang}.pdf'))
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  restart();grid=node(save('review-grid-before'),'com.rehab2:id/mainAacGridContainer');positions=[(n.get('resource-id'),n.get('text')) for n in grid.iter('node')]
  def open_guide(pack):

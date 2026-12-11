@@ -35,12 +35,28 @@ object SettingsReports {
     fun changes(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,bilingual:Boolean,notes:String):ByteArray =
         changesInLanguages(c,db,snapshot,events,language,secondary(language,bilingual),notes)
     fun changesInLanguages(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,secondary:String?,notes:String):ByteArray {
+        return changesDocument(c,db,snapshot,events,language,secondary,notes,null,null)
+    }
+    fun changesInPeriod(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,from:Long,until:Long,language:String,secondary:String?,notes:String):ByteArray {
+        val selected=SettingsHistory.filter(events,from,until,null)
+        return changesDocument(c,db,snapshot,selected,language,secondary,notes,from,until)
+    }
+    private fun changesDocument(c:Context,db:RehabDatabase,snapshot:SettingsStore.Snapshot,events:List<JSONObject>,language:String,secondary:String?,notes:String,from:Long?,until:Long?):ByteArray {
         ReportDocument.validateLanguages(language,secondary)
-        val merged=linkedMapOf<String,Pair<Any,Any>>()
-        events.sortedBy{it.optLong("at")}.forEach{e->val a=e.getJSONArray("changes");for(i in 0 until a.length()){val d=a.getJSONObject(i);val id=d.getString("id");merged[id]=(merged[id]?.first?:d.get("before")) to d.get("after")}}
-        val rows=merged.filter{it.value.first.toString()!=it.value.second.toString()}.mapNotNull{(id,values)->SettingsCatalog.byId[id]?.takeIf{it.exportable&&!it.sensitive}?.let{s->Row(ReportDocument.label(s.title.key,language,secondary),displayInLanguages(s,values.first,language,secondary),displayInLanguages(s,values.second,language,secondary))}}
-        val period=events.map{it.optLong("at")}.let{if(it.isEmpty())"" else L10n.date(it.min(),language)+" - "+L10n.date(it.max(),language)}
-        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,secondary,"ui.reportChangesTitle",rows,period+if(notes.isBlank())"" else "\n"+notes,"ui.before","ui.after")
+        fun text(key:String)=ReportDocument.label(key,language,secondary)
+        val summary=SettingsHistory.summarize(events)
+        val rows=summary.changes.map{change->val s=SettingsCatalog.byId.getValue(change.id)
+            val detail=text("ui.recordedChanges")+": "+L10n.number(change.count,language)+
+                if(!change.continuous)"\n"+text("ui.historyDiscontinuity") else if(change.before==change.after)"\n"+text("ui.historyReturned") else ""
+            Row(text(s.title.key),displayInLanguages(s,s.parse(change.before),language,secondary),displayInLanguages(s,s.parse(change.after),language,secondary),detail)}
+        val metadata=mutableListOf(text("ui.historyPeriodScope"),text("ui.recordedGroups")+": "+L10n.number(summary.transactions,language))
+        val first=from?:events.minOfOrNull{it.getLong("at")};val last=until?:events.maxOfOrNull{it.getLong("at")}
+        if(first!=null&&last!=null)metadata.add(text("ui.from")+": "+L10n.date(first,language)+" — "+text("ui.to")+": "+L10n.date(last,language)+" ("+java.util.TimeZone.getDefault().id+")")
+        if(summary.revisionGaps)metadata.add(text("ui.historyRevisionGap"))
+        if(summary.clockReversed)metadata.add(text("ui.historyClockReversed"))
+        if(summary.omitted>0)metadata.add(text("ui.historyOmitted")+": "+L10n.number(summary.omitted,language))
+        if(rows.isEmpty())metadata.add(text("ui.historyNoExportableChanges"))
+        return pdf(c,db.number(snapshot.owner),snapshot.revision,language,secondary,"ui.reportChangesTitle",rows,notes,"ui.before","ui.after",metadata)
     }
     fun display(s:SettingsCatalog.Spec,value:Any,language:String,bilingual:Boolean=false):String {
         secondary(language,bilingual)?.let{return display(s,value,language)+" / "+display(s,value,it)}

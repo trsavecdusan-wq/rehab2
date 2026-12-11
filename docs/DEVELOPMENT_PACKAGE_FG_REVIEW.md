@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Zanesljivejši obdobni povzetki — kandidat 1.2.934 / 11122
+
+- **IMPLEMENTED / REPORT-SETTINGS-002**: obstoječa dnevna, tedenska in primerjalna poročila urejajo dogodke po reviziji, ne po nezanesljivi uri naprave. Sprememba A → B → A ostane vidna s številom dveh posegov. Vrzeli revizij, nepovezane vrednosti in premik ure nazaj so izrecno označeni. Izbrano obdobje ostane zapisano tudi brez rezultatov. Neznana/neizvozna polja ne razkrijejo vsebine; izvirni razlogi niso samodejno vključeni. To ni izmišljena popolna rekonstrukcija vseh nastavitev na oba datuma.
+- **VERIFIED lokalno**: kompilacija Kotlin/Java (1 min 49 s), celotni JVM, razširjenih 61 kontrol zgodovine, 52 kontrol slovarja, instrumentacija in Python sintaksa. Novi Androidov scenarij izdela SL/UK/dvojezično obdobno poročilo in prazen izbor; dejanski UI preveri tudi dnevni predogled. Nova izvedba in vizualni pregled še čakata.
+- **VERIFIED 928 celotni emulator**: [48849496239](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48849496239) uspe. **VERIFIED 932 gradnja**: [48853174396](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48853174396). Popravljeni UI zgodovine [48854364505](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48854364505), novi splošni PDF in igre 932 še potekajo.
+- **VERIFIED fizično pred nadgradnjo**: obe napravi sta dosegljivi na 882; 1052 pregledanih zunanjih datotek tablice in 1013 telefona je nespremenjenih, nič ne manjka. To ni dokaz zasebne baze ali celotna prenosna kopija. Testnih rezultatov v pravi profil nismo zapisovali. Nadgradnja še čaka preverjeni kandidat.
+- **IN_PROGRESS**: preostali celoviti F/G, celoten katalog, samodejna varna pošta, overjene vloge, večnapravnost in preostale dejavnosti. Produkcija/main/podpis/OTA/rollback niso spremenjeni.
+
 ## Kandidat 932 — naslov s prvo kratko skupino
 
 Vizualni pregled vseh 45 strani splošnih PDF 926 je odkril osamljen naslov zgodovine obiskov v dvojezičnem izvozu. `ReportDocument` zdaj uskladi višino naslova s celotno naslednjo kratko skupino. Če je skupina prevelika, ostane delitev po vrsticah. `pdf_language.py` zahteva naslov ob prvem obisku; sintetični Androidov preizkus preloma dodatno postavi naslov pred skupino, ki se ne prilega preostalemu delu strani. Cirilica, izvirniki in meje drugih pregledanih strani so pravilni.

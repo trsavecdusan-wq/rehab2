@@ -141,7 +141,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         val languages=ReportLanguagePicker(this);body.addView(languages)
         val notes=EditText(this).apply{hint=t("reportNotes");filters=arrayOf(android.text.InputFilter.LengthFilter(2500))};body.addView(notes)
         AlertDialog.Builder(this).setTitle(t("report")).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("confirm")){_,_->val code=languages.primary;val other=languages.secondary;val original=notes.text.toString()
-            work({val current=store.read(owner);if(since==null)SettingsReports.currentInLanguages(this,store.db,current,code,other,original) else SettingsReports.changesInLanguages(this,store.db,current,store.history(owner).map{it.value}.filter{it.optLong("at") in since..until},code,other,original)}){ReportPreviewActivity.open(this,it)}
+            work({val current=store.read(owner);if(since==null)SettingsReports.currentInLanguages(this,store.db,current,code,other,original) else SettingsReports.changesInPeriod(this,store.db,current,store.history(owner).map{it.value},since,until,code,other,original)}){ReportPreviewActivity.open(this,it)}
         }.setNegativeButton(t("cancel"),null).show()
     }
     private fun range(){val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}

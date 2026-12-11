@@ -382,6 +382,13 @@ public class DumpInstrumentation extends Instrumentation {
             byte[] pdf=(byte[])invoke(reports,"transactionInLanguages",getContext(),db,owner,event,primary,secondary,language.equals("original"));
             try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-history-"+language+".pdf"))){file.write(pdf);}
         }
+        java.util.List<org.json.JSONObject> periodEvents=new java.util.ArrayList<>();
+        for(Object record:(java.util.List<?>)invoke(store,"history",owner))periodEvents.add((org.json.JSONObject)invoke(record,"getValue"));
+        for(String language:new String[]{"sl","uk","bilingual","empty"}){
+            String primary=language.equals("sl")?"sl":"uk",secondary=language.equals("bilingual")?"sl":null;
+            byte[] pdf=(byte[])invoke(reports,"changesInPeriod",getContext(),db,invoke(store,"read",owner),periodEvents,0L,language.equals("empty")?1L:System.currentTimeMillis()+1000L,primary,secondary,"");
+            try(FileOutputStream file=new FileOutputStream(new File(getContext().getExternalFilesDir(null),"fg-period-"+language+".pdf"))){file.write(pdf);}
+        }
         check(original.equals(((org.json.JSONObject)invoke(((java.util.List<?>)invoke(store,"history",owner)).get(0),"getValue")).toString()),"Historical source changed after restore/report");
     }
     private String testMirrorSettings()throws Exception {

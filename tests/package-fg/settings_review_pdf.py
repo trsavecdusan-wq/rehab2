@@ -36,3 +36,25 @@ for language in ['sl','uk','bilingual','original']:
  if len(expected)==1:assert packs['uk' if expected[0]=='sl' else 'sl']['ui.reportTransactionTitle'] not in text
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
  print(f'VERIFIED history {language}: exact historical event, no fabricated actor, original reason opt-in, Unicode and document language')
+
+for language in ['sl','uk','bilingual','empty']:
+ reader=PdfReader(directory/f'fg-period-{language}.pdf')
+ text=unicodedata.normalize('NFKC',' '.join(('\n'.join(p.extract_text() for p in reader.pages)).split()))
+ order=['uk','sl'] if language=='bilingual' else ['sl' if language=='sl' else 'uk']
+ label=lambda key:' / '.join(packs[lang][key] for lang in order)
+ for lang in order:
+  for key in ['ui.reportChangesTitle','ui.historyPeriodScope','ui.from','ui.to']:assert packs[lang][key] in text,(language,key)
+ assert label('ui.recordedGroups')+': '+('0' if language=='empty' else '2') in text
+ if language=='empty':
+  assert packs['uk']['ui.historyNoExportableChanges'] in text
+  assert packs['uk']['setting.learning.rounds.title'] not in text
+ else:
+  for lang in order:
+   assert packs[lang]['ui.historyReturned'] in text,(language,'Return-to-original history disappeared')
+   assert packs[lang]['setting.learning.rounds.title'] in text
+  assert label('ui.recordedChanges')+': 2' in text
+  for key in ['ui.before','ui.after']:assert label(key)+': '+' / '.join(['3']*len(order)) in text
+ assert 'PRIVATE_' not in text and '\ufffd' not in text
+ if len(order)==1:assert packs['uk' if order[0]=='sl' else 'sl']['ui.reportChangesTitle'] not in text
+ assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
+ print(f'VERIFIED period {language}: explicit window, retained restoration, counts, no original reasons, Unicode and document language')
