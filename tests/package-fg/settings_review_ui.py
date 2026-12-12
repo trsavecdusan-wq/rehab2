@@ -3,6 +3,8 @@ def settings_review_ui(active):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
  probe=adb('shell','am','instrument','-w','-e','settingsReviewTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'settings-review-native.txt').write_text(probe);assert 'settingsReviewTest=PASS:' in probe,probe
+ selected=adb('shell','am','instrument','-w','-e','selectedTemplateTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'selected-template-native.txt').write_text(selected);assert 'selectedTemplateTest=PASS installed APK:' in selected,selected
  for lang in ['sl','uk','bilingual']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-review-{lang}.pdf',str(out/f'fg-review-{lang}.pdf'))
  for lang in ['sl','uk','bilingual','original']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-history-{lang}.pdf',str(out/f'fg-history-{lang}.pdf'))
  for lang in ['sl','uk','bilingual','empty']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-period-{lang}.pdf',str(out/f'fg-period-{lang}.pdf'))

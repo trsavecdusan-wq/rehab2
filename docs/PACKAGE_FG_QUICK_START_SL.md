@@ -1,6 +1,12 @@
 # REHAB – kratka navodila za testno vejo F + G
 
-Navodila opisujejo kandidat 1.2.960. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+Navodila opisujejo kandidat 1.2.962. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+
+## Vprašanje o nastavitvah
+
+V zaščitenem katalogu izberite **Pomoč in vprašanja**. Napišite vprašanje ali ime nastavitve in pritisnite **POIŠČI NAVODILA**. Izberite predlagano temo in **ODPRI POVEZANI RAZDELEK**. Pomoč deluje lokalno; če odgovora nima, to pove. Odpiranje navodil ne spremeni nastavitev.
+
+**NAREKUJ VPRAŠANJE** po potrditvi obvestila odpre sistemsko storitev Android, ki lahko potrebuje internet. Med aktivnim klicem narekovanje ni na voljo. Vprašanje lahko vedno napišete. Praktični preizkus narekovanja še ni opravljen.
 
 ## Predloga za drugega pacienta
 

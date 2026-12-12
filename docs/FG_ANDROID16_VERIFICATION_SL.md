@@ -1,5 +1,15 @@
 # Fizična preverjanja F + G — Android 16
 
+## Izbrane predloge na nameščeni 960
+
+Na SM-X306B / Android 16 je podpisana 1.2.960 / 11148 iz `caeea981`, APK SHA-256 `90c5239c67bced1974e8f3084874368199c9f51b44cf807056efebfe983b0717`. Preverba nadgradnje ohrani isti certifikat, 1051 enakih zunanjih datotek in 81 enakih vozlišč mreže (ID, napis, opis, položaj). Samsungov sistemski poziv za posodobitev je zakrival aplikacijo; REHAB je bil vrnjen v ospredje brez potrditve sistemske posodobitve. Telefon in prva tablica sta nespremenjena.
+
+**VERIFIED selectedTemplateTest** naloži razrede dejansko nameščenega APK v testni UID brez internetnega dovoljenja. Ustvari samo sintetične profile in izvozi `learning.level` ter `games.memoryPairs` v SL in UK. CSV se res zapiše in ponovno prebere. Predogled ne piše; brez izrecnega načina predloge je prenos na drug profil zavrnjen. Po izrecnem uvozu ostane neizbrano število ponovitev nespremenjeno. Isti ID ponovitve ne podvoji audita; po zaprtju in ponovnem odprtju šifrirane baze sta vrednosti in revizija ohranjeni. Izvirni CSV ostane enak. Poskus izvoza osebnega glasu, dovoljenja za fotografije/evidenco uporabe in nastavitev ogledala/modulov je zavrnjen.
+
+Dokazila: `build/fg-physical-960/selectedTemplateTest.txt` in dva sintetična CSV. To ni prenos resničnega pacienta ali ročno shranjevanje prek zunanjega ponudnika dokumentov; slednji dialog je posebej preizkušen in preklican na emulatorju. Native regresija je dodana prihodnjim scenarijem `settings_review`.
+
+Spodaj so prejšnje kontrolne točke in njihovi ločeni dokazi.
+
 12. 12. 2026. SM-X306B, nameščena podpisana testna 1.2.952 / 11140. Produkcijska OTA ni spremenjena. Testna instrumentacija `com.novarehab.ui850` ima lastno shrambo in podpis ter nima internetnega dovoljenja. Naloži razrede nameščenega APK in jih preveri s sintetičnimi profili; pravih pacientov ne spreminja.
 
 | Preverjanje | Rezultat | Obseg |

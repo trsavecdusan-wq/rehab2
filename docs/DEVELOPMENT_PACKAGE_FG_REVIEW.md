@@ -1,5 +1,10 @@
 # F + G – razvojni pregled
 
+## Fizično preverjena 960
+
+960 je na drugi tablici z istim podpisom; vseh 1051 pregledanih zunanjih datotek in 81 elementov mreže je nespremenjenih. Dejanski razredi nameščenega APK v izoliranem testnem UID prestanejo SL/UK izvoz izbranih polj na disk, predogled brez pisanja, prenos med sintetičnima profiloma nasprotnega jezika, idempotentnost in ponovno odprtje šifrirane baze. [Poročilo Android 16](FG_ANDROID16_VERIFICATION_SL.md). UI 960 in pregled slik uspeta. Podpisana 962 je zgrajena, njen novi UI še teče; še ni nameščena. Skupni OTA ostaja 938.
+
+
 ## Pomoč in vprašanja — kandidat 962
 
 [Lokalna pomoč](SETTINGS_HELP_SL.md) poveže dvanajst SL/UK tem in iskanje dejanskega kataloga z obstoječimi zasloni. Neznana vprašanja ostanejo označena, brez izmišljenih odgovorov ali avtomatskih sprememb. Vnos se ne shrani ali pošlje. Narekovanje po obvestilu uporabi sistemsko storitev samo zunaj aktivnega klica; prava prepoznava in prihod novega klica med narekovanjem še nista preverjena. Kompilacija in celotni JVM, vključno s 167 kontrolami pomoči, uspejo. Novi dejanski UI test še sledi; F + G ostaja PARTIAL.

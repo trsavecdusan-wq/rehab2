@@ -15,11 +15,12 @@ import java.io.FileOutputStream;
 public class DumpInstrumentation extends Instrumentation {
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
-    private boolean settingsReviewTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private boolean settingsReviewTest, selectedTemplateTest;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(selectedTemplateTest){result.putString("selectedTemplateTest",testSelectedTemplate());finish(-1,result);return;}
             if(settingsReviewTest){result.putString("settingsReviewTest",testSettingsReview());finish(-1,result);return;}
             if(mirrorSettingsTest){result.putString("mirrorSettingsTest",testMirrorSettings());finish(-1,result);return;}
             if(musicTest){result.putString("musicTest",testMusic());finish(-1,result);return;}
@@ -964,6 +965,56 @@ public class DumpInstrumentation extends Instrumentation {
             String same=(String)invoke(reports,"callBody","uk",java.util.Arrays.asList(sameLanguage),new org.json.JSONArray(),false,false);
             check(same.contains("Не хочу кави.")&&!same.contains("Без кави?"),"Same-language original replaced or duplicated by translation");
         } finally {invoke(l10n,"setUi",getContext(),previous);}
+    }
+    private String testSelectedTemplate()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        String apk=getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir;
+        ClassLoader loader=new dalvik.system.PathClassLoader(apk,getClass().getClassLoader());
+        Class<?> dbType=loader.loadClass("com.rehab2.data.RehabDatabase");
+        Class<?> storeType=loader.loadClass("com.rehab2.settings.SettingsStore");
+        Object store=storeType.getConstructor(android.content.Context.class,dbType).newInstance(getContext(),dbType.getConstructor(android.content.Context.class).newInstance(getContext()));
+        Object csv=loader.loadClass("com.rehab2.settings.SettingsCsv").getField("INSTANCE").get(null);
+        String source=syntheticProfile(loader,"sl");
+        java.util.Map<String,String> values=new java.util.LinkedHashMap<>();
+        values.put("learning.level","4");values.put("games.memoryPairs","3");values.put("learning.rounds","9");
+        invoke(store,"save",source,invoke(invoke(store,"read",source),"getRevision"),values,"manual","local_pin","",java.util.UUID.randomUUID().toString());
+        try {
+            for(String language:new String[]{"sl","uk"}) {
+                String target=syntheticProfile(loader,language.equals("sl")?"uk":"sl");
+                Object from=invoke(store,"read",source),before=invoke(store,"read",target);
+                String prior=((org.json.JSONObject)invoke(before,"getValues")).toString();
+                long revision=(Long)invoke(before,"getRevision");
+                int history=((java.util.List<?>)invoke(store,"history",target)).size();
+                byte[] bytes=(byte[])invoke(csv,"exportSelectedTemplate",from,language,java.util.Arrays.asList("learning.level","games.memoryPairs"));
+                File file=new File(getContext().getExternalFilesDir(null),"fg-selected-template-"+language+".csv");
+                try(java.io.FileOutputStream output=new java.io.FileOutputStream(file)){output.write(bytes);}
+                bytes=java.nio.file.Files.readAllBytes(file.toPath());
+                String content=new String(bytes,"UTF-8");
+                check(!content.contains(source)&&!content.contains(target)&&!content.contains("learning.rounds"),"Selected export leaked identity or unselected field");
+                Object preview=invoke(csv,"preview",bytes,before,true);
+                java.util.Map<?,?> changes=(java.util.Map<?,?>)invoke(preview,"getChanges");
+                check((Boolean)invoke(preview,"getValid")&&changes.size()==2&&"4".equals(changes.get("learning.level"))&&"3".equals(changes.get("games.memoryPairs")),"Selected template lost fields or stable values");
+                check(!(Boolean)invoke(invoke(csv,"preview",bytes,before,false),"getValid"),"Template accepted without explicit mode");
+                check(((org.json.JSONObject)invoke(invoke(store,"read",target),"getValues")).toString().equals(prior),"Preview wrote settings");
+                String transaction=(String)invoke(preview,"getExportId");
+                invoke(store,"save",target,revision,changes,"template","local_pin","",transaction);
+                invoke(store,"save",target,revision,changes,"template","local_pin","",transaction);
+                Object after=invoke(store,"read",target);org.json.JSONObject actual=(org.json.JSONObject)invoke(after,"getValues");
+                check(actual.getInt("level")==4&&actual.getInt("memoryPairs")==3&&actual.getInt("rounds")==new org.json.JSONObject(prior).getInt("rounds"),"Import changed an unselected value");
+                check(((java.util.List<?>)invoke(store,"history",target)).size()==history+1,"Replayed import duplicated history");
+                for(String forbidden:new String[]{"learning.voice","games.puzzlePhotosEnabled","usage.tracking","mirror.mirrorPhoto","modules.moduleOrder"}) {
+                    boolean denied=false;try{invoke(csv,"exportSelectedTemplate",from,language,java.util.Arrays.asList(forbidden));}catch(java.lang.reflect.InvocationTargetException expected){denied=true;}
+                    check(denied,"Unsafe selected template accepted");
+                }
+                check(java.util.Arrays.equals(bytes,java.nio.file.Files.readAllBytes(file.toPath())),"Import modified original template");
+                long finalRevision=(Long)invoke(after,"getRevision");
+                invoke(store,"close");
+                store=storeType.getConstructor(android.content.Context.class,dbType).newInstance(getContext(),dbType.getConstructor(android.content.Context.class).newInstance(getContext()));
+                Object reopened=invoke(store,"read",target);
+                check(invoke(reopened,"getRevision").equals(finalRevision)&&((org.json.JSONObject)invoke(reopened,"getValues")).toString().equals(actual.toString()),"Reopen lost selected import");
+            }
+        } finally {invoke(store,"close");}
+        return "PASS installed APK: selected SL/UK CSV disk round-trip, opposite-language synthetic owner, explicit mode, preview no-write, subset-only atomic import, idempotent audit, forbidden fields, immutable source and encrypted reopen; inspector UID only";
     }
     private String testLocalization()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850")||getContext().getPackageName().equals("com.rehab2.cdprobe"),"Test sandbox required");

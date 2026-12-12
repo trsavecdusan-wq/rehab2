@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Nameščena 960 in preverjen prenos predlog — 12. 12. 2026
+
+- **VERIFIED 960 / 11148**: [UI 48920933755](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920933755) uspe; SL/UK izbira polj, prazni izbor, jezik in dejanski Androidov shranjevalni dialog so tudi vizualno pregledani. Samo SM-X306B je nadgrajena z istim certifikatom. Vseh 1051 zunanjih datotek in vseh 81 vozlišč glavne mreže ohrani kontrolne vsote oziroma ID, napise, opise in položaje. To ni polna kopija zasebne baze. Dokazi: `build/device-tests/20261212-040856`, `build/incident-938-second-tablet/*960*`.
+- **VERIFIED fizično**: iz nameščenega APK 960 deluje izvoz dveh izbranih polj v SL/UK, dejanski zapis in branje CSV v testnem UID, predogled brez pisanja, izrecen uvoz v drug sintetični profil nasprotnega jezika, ohranitev neizbranih vrednosti, zavrnitev zasebnih polj, en audit ob ponovitvi in ponovno odprtje šifrirane shrambe. Noben pacientov podatek se pri tem ne prenese. [Podrobnosti](docs/FG_ANDROID16_VERIFICATION_SL.md).
+- **VERIFIED podpisana 962 / IN_PROGRESS UI**: [gradnja 48923039296](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039296) uspe; [preizkus pomoči in nastavitev 48923039227](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039227) še teče. Do zaključka preverjanja 962 ni nameščena. Javna OTA ostaja 938; drugih naprav ne nadgrajujemo. F + G ostaja PARTIAL.
+
+
 ## Lokalna pomoč — kandidat 962 / 11150
 
 - **IMPLEMENTED / PARTIAL AI-HELP-001**: zaščitena pisna pomoč z dvanajstimi SL/UK temami, resničnimi cilji, dejanskim katalogom in jasnim neznanim odgovorom. Vprašanja se ne shranjujejo ali pošiljajo; spremembe ostanejo v obstoječem potrjenem urejevalniku. Narekovanje je izrecno in uporablja zunanjo storitev Android po obvestilu; med aktivnim klicem se ne začne. [Obseg in omejitve](docs/SETTINGS_HELP_SL.md).
