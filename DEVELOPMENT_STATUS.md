@@ -1,5 +1,7 @@
 # Razvojno stanje REHAB
 
+Za pregled celotnega odprtega obsega brez zgodovinskih kandidatov: [trenutni kontrolni seznam F + G](docs/FG_CURRENT_CHECKLIST.md). Stanja spodaj so zaporedne kontrolne točke, ne dokaz zaključka celotnega paketa.
+
 ## Nameščena 960 in preverjen prenos predlog — 12. 12. 2026
 
 - **VERIFIED 960 / 11148**: [UI 48920933755](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920933755) uspe; SL/UK izbira polj, prazni izbor, jezik in dejanski Androidov shranjevalni dialog so tudi vizualno pregledani. Samo SM-X306B je nadgrajena z istim certifikatom. Vseh 1051 zunanjih datotek in vseh 81 vozlišč glavne mreže ohrani kontrolne vsote oziroma ID, napise, opise in položaje. To ni polna kopija zasebne baze. Dokazi: `build/device-tests/20261212-040856`, `build/incident-938-second-tablet/*960*`.
