@@ -14,10 +14,16 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Uporabnik je navedel OKO in UHO; primerjava celotnega drevesa se nadaljuje brez potrebnega posega.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
 TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T21:42:00+01:00
+UPDATED_AT: 2026-12-12T22:04:00+01:00
 ```
 
-## P1 – dokazan napačen prikaz OKO/UHO, kandidat 966
+## P1 – kandidat 970 / 11158, fizični pregled še sledi
+
+- **VERIFIED 968 / 11156:** podpisana [gradnja 49023985269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49023985269) in [UI 49024573795](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49024573795) uspeta. Nadgradnja sintetičnega V4 profila iz 964 ohrani 495 zapisov z vsemi polji, povezavami in datotekami, UUID/kontakte ter vrstni red DOM. Dejanski Androidov resolver dekodira 490 začetnih slik, loči OKO/UHO, ohrani osebni izvirnik in pravilno zazna manjkajoč/neberljiv vir. Obe telesni ikoni imata vse tri izbire strani; osebni otrok ČAJ ostane dostopen. To so rezultati emulatorja, ne pacientove tablice.
+- **IMPLEMENTED 970:** v dejanski kopiji sta stara seznama TOALETA in PROSIM. Ikone obstajajo, toda neprazen shranjeni seznam preglasi novejše povezave; zaščiteni začetni nalagalnik upravičeno ne prepisuje kataloga. Prikaz zdaj dopolni samo prepoznani stari obliki z že potrjenimi povezavami. Ročno zaščiteni in neznani seznami ostanejo nedotaknjeni. Celotni JVM uspe, vključno s 54 kontrolami kataloga; Kotlin/Java kompilacija uspe (1 min 55 s). Podpisana gradnja in razširjeni UI za 970 še sledita.
+- **NOT_TESTED fizično:** druga tablica še vedno uporablja 964; podatki so kopirani pred namestitvijo. Na prvi tablici in telefonu ni sprememb. Radio oziroma medijska glasnost obeh tablic ostaja 0 po uporabnikovi zahtevi. Skupni OTA je nespremenjen. P1 ostaja IN_PROGRESS.
+
+## P1 – prejšnji kontrolni točki 966 in 968
 
 **Nadaljevanje 968 / 11156:** podpisana [gradnja 966](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49022460769) je uspešna. [UI 966](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49022502282) ohrani celoten sintetični katalog in datoteke ter potrdi Androidov resolver, nato pa se ustavi zaradi napačnega pričakovanja testa: dejanski napisi strani so LEVO/DESNO/OBE. Sliki OKO/UHO sta vizualno pravilni. Test je popravljen. Kandidat 968 dodatno ohrani ročno zaščitene navigacijske zapise v V4 in dodatne shranjene povezave v pijačah; obstoječi pregled kataloga razširi na vse strani in dekodiranje slik v ozadju. Nepreverjeni fizični rezultati ostajajo NOT_TESTED. Podrobnosti spodaj ostajajo zgodovina prve kontrolne točke, ne dokaz zaključka P1.
 

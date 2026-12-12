@@ -14,6 +14,8 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  for key in ['eye','ear']:
   by[key]['imagePath']='system/pain.png';by[key]['iconSource']='SYSTEM'
  for key in ['eye','ear']:assert key in by['pain']['children']
+ by['wc']['children']=['wc_wet','wc_dirty','wc_wet_and_dirty','nurse_help']
+ by['please']['children']=['help','wait','repeat','slower','come_to_me','look_at_me','turn_me','fix_me','pogovor','socialno']
  personal='p1_personal_photo'
  rows.append(dict(id=personal,labelSl='Osebna slika',labelUk='Особисте фото',speakTextSl='Moj osebni stavek.',speakTextUk='Моя фраза.',
    imagePath='custom/p1-photo.png',audioSl='audio/p1-voice.wav',iconSource='CUSTOM_PHOTO',userEdited=True,meaningId='personal.test',
@@ -58,6 +60,13 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  restart();tap(save('aac-home-drink'),'PIJAČA');tap(save('aac-drink'),'ČAJ')
  assert node(save('aac-personal-drink-route'),'OSEBNA SLIKA') is not None,'Stored personal drink route hidden by fixed choices'
  checks.append('A saved personal child remains accessible alongside the approved tea choices')
+ restart();tap(save('aac-home-toilet'),'TOALETA');toilet=save('aac-restored-toilet')
+ for label in ['LULAT','BLATO','MENJAVA','SESTRA','MOKRA','UMAZANA']:assert node(toilet,label) is not None,('Missing approved toilet choice',label)
+ checks.append('Known old toilet list regains all six approved visible choices without rewriting its source')
+ restart();tap(save('aac-home-help'),'RABIM');tap(save('aac-need-help'),'POMOČ')
+ tap(save('aac-help-shortcuts'),'VEČ MOŽNOSTI');please=save('aac-restored-please')
+ assert node(please,'MENJAVA') is not None,'The same diaper item is not reachable through PROSIM'
+ checks.append('The same diaper item is visible through TOALETA and through POMOČ → PROSIM')
  assert json.loads(shell('cat '+catalogue))==before,'Navigation rewrote the catalogue'
  restart();save('aac-final-home')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed synthetic upgrade and Android resolver, no patient records or live services'},indent=2))

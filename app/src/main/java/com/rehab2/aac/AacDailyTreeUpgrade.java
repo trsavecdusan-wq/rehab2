@@ -24,6 +24,20 @@ public final class AacDailyTreeUpgrade {
 
     public static boolean handles(String id) { return LEGACY.containsKey(id); }
 
+    /** Recognised old system content/order observed in reviewed-home profiles; bootstrap skips writes. */
+    public static List<String> missingApprovedLinks(String id, List<String> current,
+                                                    List<String> canonical, boolean edited) {
+        List<String> old;
+        if ("wc".equals(id)) old = Arrays.asList("wc_wet", "wc_dirty", "wc_wet_and_dirty", "nurse_help");
+        else if ("please".equals(id)) old = Arrays.asList("help", "wait", "repeat", "slower", "come_to_me",
+                "look_at_me", "turn_me", "fix_me", "pogovor", "socialno");
+        else return new ArrayList<>(current);
+        if (edited || !current.equals(old)) return new ArrayList<>(current);
+        List<String> result = new ArrayList<>(current);
+        for (String child : canonical) if (!result.contains(child)) result.add(child);
+        return result;
+    }
+
     public static List<String> children(String id, List<String> current,
                                         List<String> canonical, boolean edited) {
         if (edited || !handles(id)) return new ArrayList<>(current);
