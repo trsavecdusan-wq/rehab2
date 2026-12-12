@@ -108,7 +108,7 @@ public class IncidentInstrumentation extends Instrumentation {
     }
     private void speech(Context c,Bundle result)throws Exception {
         if(speechAction.equals("localTts")){localTts(c,result);return;}
-        if(speechAction.equals("playback")){playback(c,result);return;}
+        if(speechAction.equals("playback")||speechAction.equals("race")){playback(c,result);return;}
         Object preferences=unit("aac.AacPatientVoiceSettings");
         Object images=call(unit("aac.AacPatientImages"),"store",c);
         String owner=(String)call(images,"currentPatientId");
@@ -276,6 +276,11 @@ public class IncidentInstrumentation extends Instrumentation {
         if(failure[0]!=null)throw new AssertionError(failure[0]);
         JSONArray measurements=new JSONArray();
         try {
+            if(speechAction.equals("race")){
+                playbackRace(c,player[0],item,listener,result);
+                check(java.util.Arrays.equals(original,digest(source)),"Retained source modified by cancellation");
+                return;
+            }
             final Object settings=unit("aac.AacPatientVoiceSettings");
             String owner=(String)call(call(unit("aac.AacPatientImages"),"store",c),"currentPatientId");
             for(final double rate:new double[]{.75,1,1.25})for(int repetition=0;repetition<3;repetition++) {
@@ -312,5 +317,50 @@ public class IncidentInstrumentation extends Instrumentation {
             result.putString("speech","PASS native retained-speech playback, 3 rates x 3 repetitions; source unchanged; subjective listening NOT_VERIFIED");
             result.putString("measurements",measurements.toString());
         } finally {runOnMainSync(new Runnable(){public void run(){try{call(player[0],"release");}catch(Exception ignored){}}});}
+    }
+
+    private void mainCall(final Object object,final String method,final Object...args)throws Exception {
+        final Throwable[] error={null};
+        runOnMainSync(new Runnable(){public void run(){try{call(object,method,args);}catch(Throwable e){error[0]=e;}}});
+        if(error[0]!=null)throw new AssertionError(error[0]);
+    }
+    /** Deterministic delayed acknowledgements around the real native audio player. */
+    private void playbackRace(final Context c,final Object player,final Object item,Class<?> listener,Bundle result)throws Exception {
+        final java.util.concurrent.BlockingQueue<Object> gates=new java.util.concurrent.LinkedBlockingQueue<>();
+        final java.util.concurrent.atomic.AtomicInteger starts=new java.util.concurrent.atomic.AtomicInteger(),errors=new java.util.concurrent.atomic.AtomicInteger(),completed=new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+        final Class<?> audio=player.getClass();
+        final Field media=audio.getDeclaredField("mediaPlayer");media.setAccessible(true);
+        final Object settings=unit("aac.AacPatientVoiceSettings");
+        String owner=(String)call(call(unit("aac.AacPatientImages"),"store",c),"currentPatientId");
+        check(Boolean.TRUE.equals(call(settings,"saveSelection",c,owner,false,"echo",1.0)),"Race initial selection");
+        Object events=Proxy.newProxyInstance(loader,new Class[]{listener},new InvocationHandler(){public Object invoke(Object p,Method m,Object[] a)throws Throwable{
+            if(m.getName().equals("beforeAudioPlayback")){gates.add(a[0]);return null;}
+            if(m.getName().equals("handlesCommunicationAudio"))return false;
+            if(m.getName().equals("onSpeechStarted"))starts.incrementAndGet();
+            if(m.getName().equals("onSpeechError"))errors.incrementAndGet();
+            if(m.getName().equals("onSpeechCompleted")){completed.incrementAndGet();done.countDown();}
+            return null;
+        }});
+        mainCall(player,"setSpeechListener",events);
+        mainCall(player,"playOrSpeak",item,"sl");Object old=gates.poll(15,java.util.concurrent.TimeUnit.SECONDS);check(old!=null,"First gate missing");
+        check(starts.get()==0,"Started before gate acknowledgement");
+        mainCall(player,"playOrSpeak",item,"sl");Object current=gates.poll(15,java.util.concurrent.TimeUnit.SECONDS);check(current!=null,"Replacement gate missing");
+        mainCall(old,"invoke",true);check(starts.get()==0,"Superseded acknowledgement started stale speech");
+        mainCall(current,"invoke",true);mainCall(current,"invoke",true);check(starts.get()==1,"Duplicate acknowledgement replayed speech");
+        long stopStart=android.os.SystemClock.elapsedRealtime();mainCall(player,"stopCurrentSpeech");long stopMs=android.os.SystemClock.elapsedRealtime()-stopStart;
+        check(media.get(player)==null,"Stop retained a native player");
+        mainCall(current,"invoke",true);check(starts.get()==1,"Old acknowledgement revived stopped player");
+        mainCall(player,"playOrSpeak",item,"sl");Object denied=gates.poll(15,java.util.concurrent.TimeUnit.SECONDS);check(denied!=null,"Denied gate missing");
+        mainCall(denied,"invoke",false);check(errors.get()==1&&starts.get()==1&&media.get(player)==null,"Denied acknowledgement did not release safely");
+        mainCall(player,"playOrSpeak",item,"sl");Object valid=gates.poll(15,java.util.concurrent.TimeUnit.SECONDS);check(valid!=null,"Recovery gate missing");
+        mainCall(valid,"invoke",true);check(done.await(10,java.util.concurrent.TimeUnit.SECONDS),"Playback after denial did not complete");
+        check(starts.get()==2&&completed.get()==1&&errors.get()==1,"Cancelled/denied playback generated late events");
+        mainCall(player,"playOrSpeak",item,"sl");Object stalePreference=gates.poll(15,java.util.concurrent.TimeUnit.SECONDS);check(stalePreference!=null,"Preference gate missing");
+        check(Boolean.TRUE.equals(call(settings,"saveSelection",c,owner,false,"echo",1.25)),"Race preference update");
+        mainCall(stalePreference,"invoke",true);check(starts.get()==2&&media.get(player)==null,"Stale preference started speech");
+        result.putString("speechRace","PASS delayed/superseded/duplicate/denied/stop/preference-change acknowledgements; recovery completes once");
+        result.putLong("nativeStopCallbackMs",stopMs);
+        result.putString("scope","Isolated real native player; not a WebRTC microphone, acoustic echo, touch-latency or subjective listening test");
     }
 }

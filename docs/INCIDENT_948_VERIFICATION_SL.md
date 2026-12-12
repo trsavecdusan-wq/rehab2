@@ -46,7 +46,13 @@ Kopija resničnega posnetka »Hvala« (1074 ms) v ločenem testnem UID, brez klj
 
 Majhen vzorec potrjuje uporabo faktorja, ne celotne matrike zaznane kakovosti. Govorni posnetek in zasebni dokazi ostajajo v ignoriranem `build/`, ne v repozitoriju.
 
-## Spremljanje ADB
+## Dodatna fizična kontrola prekinjanja govora
+
+Izolirani test dejanskega `AacAudioPlayer` na SM-X306B / Android 16 z 948 je prestal deset ponovitev: zakasnela potrditev stare izbire ne začne govora; ponovljena potrditev predvaja samo enkrat; ustavitev sprosti MediaPlayer; zavrnitev omogoča naslednjo veljavno izbiro; sprememba govorne nastavitve razveljavi čakajoči odgovor. Kopija resničnega posnetka ostane nespremenjena. Pacientov profil se ne uporablja.
+
+Čas od odpreme ukaza na glavno nit do vrnitve ustavljenega predvajalnika je 67, 72, 72, 81, 67, 74, 74, 75, 77 in 70 ms (n = 10, mediana 73 ms, P95 nearest-rank 81 ms). To ni čas od dotika ali akustični konec zvoka; test tudi ne potrjuje mikrofona WebRTC ali odsotnosti odmeva. Dokazilo: `build/incident-938-second-tablet/speech-948-race-summary.json`. Enak regresijski scenarij za CI uporablja sintetično tišino, nikoli pacientovega posnetka; nova CI izvedba še sledi.
+
+## Spremljanje ADB (neprekinjeni tek)
 
 Monitor vsakih 30 sekund bere samo ciljno drugo tablico in njen USB-vmesnik. Beleži čas, ADB/PnP, napajanje, budnost in ob spremembi omejene identifikatorje sistemskih dogodkov. Ne spreminja varnostnih nastavitev ali drugih naprav. Dvourni in 24-urni sklep nastaneta šele po dejanskem času; ob zaključku tega preverjanja še nista dosežena. Prejšnje kratke različice monitorja so imele težave zapisovanja datotek; to niso bili dokazi izgube ADB. Končna različica uporablja atomarne posnetke in ločeno zazna vrzeli spremljanja.
 
