@@ -29,6 +29,21 @@
 
 ## Naslednje preverjanje
 
-Nadgradnja 964 je preverjena. Nadaljujemo pregled preostalih nastavitev prek njihovih obstoječih avtoritativnih shramb, brez vzporednih zapisov ali nenamerne prerazporeditve mreže. Napaka prepisa neveljavne datoteke `StatusOrientationSettings` je fizično dokazana na 962 in popravljena ter preverjena na 964; ta popravek še ne pomeni vključitve v centralni katalog. Preostale globalne nastavitve je treba ločiti od pacientovih, preden se vključi njihove zapisovalce in zgodovino. Overjene vloge in varna dostava poročil zahtevajo zaključeno avtentikacijsko zasnovo, ne samo vnos imena ali e-poštnega naslova. Preostali D/H ostajajo odprti; gradiva URI Soča ne označujemo kot uvoženega.
+Nadgradnja 964 je preverjena. Po novem celovitem naročilu najprej poteka **P0**, nato kritična obnova ikon **P1**; odprti F + G se ohrani kot **P8**. [Enotni načrt P0–P14](DEVELOPMENT_PLAN_P0_P14.md) določa vrstni red, zahtevnost in sprejemne kriterije; ne ustvarja druge implementacije modulov. [Trenutni P0 pregled](P0_DEVICE_AUDIT_20261212.md) loči resnične namestitve in profile od sintetičnih testov.
+
+Preostale nastavitve vključujemo prek obstoječih avtoritativnih shramb, brez vzporednih zapisov ali prerazporeditve mreže. Napaka prepisa neveljavne datoteke `StatusOrientationSettings` je fizično dokazana na 962 in popravljena ter preverjena na 964; ta popravek še ne pomeni vključitve v centralni katalog. Preostale globalne nastavitve je treba ločiti od pacientovih, preden se vključi njihove zapisovalce in zgodovino. Overjene vloge in varna dostava poročil zahtevajo zaključeno avtentikacijsko zasnovo, ne samo vnos imena ali e-poštnega naslova. Preostali D/H ostajajo odprti; gradiva URI Soča ne označujemo kot uvoženega in PDF-jev ne obdelujemo.
+
+## Dodani obvezni kriteriji – AAC Recovery in inteligentno prilagajanje
+
+| Obstoječi paket | Dodani sprejem | Trenutni dokaz |
+|---|---|---|
+| P1 – ikone | Celotno drevo in dejanski prikaz; `AacHomeLayout`, `AacIconPresentation`, `AacGridV4`, združevanje katalogov/filtri/migracije/preslikave; razlikovanje izbrisa in nedostopnosti; samodejno zaznavanje ter varna lokalna obnova iz preverjenega vira brez prepisovanja osebnih slik, pred Sočo. | NOT_TESTED za celoten novi kriterij. 1051 datotek / 81 vozlišč ne zadošča. |
+| P6 – govor | Najmanj 30 različnih primerjalnih primerov SL in 30 UK, uporabnik oceni naravnost/naglas/razumljivost; izmerjen tap–začetek zvoka, cilj lokalnega predpomnilnika P95 < 300 ms. | NOT_TESTED za zbirko in ciljno meritev. Predhodni posamezni poslušani vzorci ostanejo veljavni, niso 60 primerov. |
+| P8 – kopije | Celovit sintetični profil obnovljen na drugi fizični napravi: vse ikone/povezave/fotografije/nastavitve/kontakti/govor/rezultati ter dejanska uporaba po obnovi. | NOT_TESTED. Delni izvoz nastavitev ali obnova istega UID ni izpolnitev. |
+| P8 – slikovni predlogi | Nadgradnja obstoječih poti: največ tri, vprašanje/okoliščine/potrjene preference, znane osebne slike, NIČ/NAZAJ/celotni AAC, brez branja ali predizbire treh besed, govor samo ob namerni izbiri; cilj lokalnih vprašanj P95 < 1 s. | PARTIAL obstoječa osnova; novi celotni sprejem in meritev NOT_TESTED. |
+| P8 / P12 – prilagajanje | Izklop učenja in povrnitev; počasnost, neodzivnost ali napačen dotik sami niso dokaz slabšega razumevanja; ohranjenih 25 glavnih ikon. | Potrebni ciljni regresijski in fizični testi, brez nove avtomatske ocene pacientovih sposobnosti. |
+| P8 / P12 – aktivnosti | Vzrok in posledica, Izbiranje, Izzivi, Vizualni prizori; obstoječi katalog/ID/rezultati in vse dogovorjene igre ohranjeni; pomoč/zahtevnost individualni. | PLANNED; razvrstitev še ni implementirana s tem dokumentacijskim korakom. |
+
+Podrobne merilne definicije, preverjanje osebnih vsebin, izvirnikov in ponovitve so v enotnem načrtu. Vrednosti < 300 ms in < 1 s sta cilja, ne dosežena rezultata.
 
 Dokazi: [Android 16](FG_ANDROID16_VERIFICATION_SL.md), [govor in obnova](INCIDENT_948_VERIFICATION_SL.md), [ADB](ADB_SM_X306B_2H_SL.md), [popis nastavitev](SETTINGS_STORAGE_AUDIT_SL.md), [pomoč](SETTINGS_HELP_SL.md). Dolgi [razvojni pregled](DEVELOPMENT_PACKAGE_FG_REVIEW.md) ostaja zgodovina; poznejši preverjeni rezultat nadomesti prejšnje čakanje.
