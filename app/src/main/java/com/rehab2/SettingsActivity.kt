@@ -1014,7 +1014,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         setSettingsChildVisible(R.id.txtSettingsSectionHelper)
         setSettingsChildVisible(R.id.btnSettingsModeTherapist)
         setSettingsChildVisible(R.id.btnSettingsModeAdvanced)
-        findViewById<Button>(R.id.btnBackSettings).text = t("screen.settings.back")
+        findViewById<Button>(R.id.btnBackSettings).text = t("ui.back")
         findViewById<TextView>(R.id.txtSettingsSectionHelper).text = when (section) {
             SettingsSection.PATIENT -> t("screen.settings.patientHelp")
             SettingsSection.COMMUNICATOR -> t("screen.settings.communicatorHelp")
@@ -1102,6 +1102,15 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         for (id in listOf(R.id.btnBackSettings, R.id.btnExitSettingsToMain)) {
             findViewById<Button>(id).apply {
                 com.rehab2.settings.SettingsAppearance.button(this, if (id == R.id.btnExitSettingsToMain) "exit" else null, primary = id == R.id.btnExitSettingsToMain)
+                // Short navigation labels leave room for enlarged text on a phone.
+                // The full destination remains available to accessibility services.
+                text = t(if (id == R.id.btnBackSettings) "ui.back" else "ui.mainScreen")
+                contentDescription = if (id == R.id.btnBackSettings) t("screen.settings.back") else getString(R.string.layout_activity_settings_btnexitsettingstomain_text)
+                setCompoundDrawablesRelative(null, null, null, null)
+                compoundDrawablePadding = 0
+                setPadding(com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 10), com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 8), com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 10), com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 8))
+                gravity = android.view.Gravity.CENTER
+                setLineSpacing(0f, 1f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (id == R.id.btnBackSettings) marginEnd = com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 8)
                 }

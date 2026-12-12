@@ -1,10 +1,10 @@
 # REHAB – kratka navodila za testno vejo F + G
 
-Navodila opisujejo kandidat 1.2.956. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+Navodila opisujejo kandidat 1.2.958. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
 
 ## Glavni meni nastavitev
 
-Po vnosu obstoječega PIN-a izberite kartico s simbolom, imenom in kratko razlago. Različne barve pomagajo ločiti kategorije. **IZHOD V KOMUNIKATOR** ostane na vrhu tudi med pomikanjem. V odprtem razdelku je poleg njega **NAZAJ**, ki vrne na izbor kategorij. Za napredne možnosti še vedno velja obstoječi dodatni PIN.
+Po vnosu obstoječega PIN-a izberite kartico s simbolom, imenom in kratko razlago. Različne barve pomagajo ločiti kategorije. Gumb **GLAVNI ZASLON** vrne v komunikator in ostane na vrhu tudi med pomikanjem. V odprtem razdelku je poleg njega **NAZAJ**, ki vrne na izbor kategorij. Za napredne možnosti še vedno velja obstoječi dodatni PIN.
 
 ## Nastavitve po korakih
 

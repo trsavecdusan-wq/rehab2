@@ -1,5 +1,10 @@
 # Razvojno stanje REHAB
 
+## Vizualna napaka 956 zadržala namestitev — kandidat 958 / 11146
+
+- **FAILED_TEST vizualno 956**: čeprav je avtomatski UI tek uspel, pregled pri 360 dp in pisavi 1,3 odkrije preveč prelomljena dolga navigacijska napisa. Na UK zaslonu imata gumba 233 in 299 px višine; skrčita uporabno vsebino. 956 zato ni bila nameščena. Druga tablica ostaja na 954; sveža primerjava potrdi vseh 1051 enakih zunanjih datotek.
+- **IMPLEMENTED / IN_PROGRESS 958**: kratka centralno prevedena napisa Nazaj/Glavni zaslon, poln cilj za dostopnost, brez dekoracije, ki jemlje širino. Cilji in PIN-i ostanejo isti. UI regresija zahteva tudi omejeno višino navigacije in najmanj 600 px vsebine pri testnem 720 × 1280, pisava 1,3. Lokalizacija 52/52 ter Kotlin/Java kompilacija (2 min 26 s) uspejo; novi CI sledi. To ne spreminja pacientovih nastavitev.
+
 ## Trenutna kontrolna točka — 12. 12. 2026, 03.25 CET
 
 - **VERIFIED 954 fizično**: dodatno sta uspela učenje in večjezični izvoz v lastnem testnem UID na SM-X306B. Vseh 55 strani v 27 dodatnih PDF je tudi vizualno pregledanih; samodejni pregled zdaj zahteva samostojne vire vseh pisav v vsakem dokumentu. Izvirniki in različna pacientova lastništva ostanejo ločeni. Podrobnosti v [Android 16 poročilu](docs/FG_ANDROID16_VERIFICATION_SL.md).

@@ -1,5 +1,9 @@
 # F + G – razvojni pregled
 
+## Vizualna regresija navigacije — kandidat 958
+
+956 je prestala avtomatski preizkus dostopnosti poti, vendar je pregled posnetkov pri 360 dp/pisavi 1,3 odkril slabo lomljenje dolgih napisov navigacije. Na UK zaslonu sta gumba visoka 233/299 px. Namestitev je zadržana; prava tablica ostane 954. Novi test omeji višino posameznega gumba na 64–112 dp in zahteva najmanj 300 dp prostora za vsebino pri tej konfiguraciji. Kratka napisa uporabljata isti centralni slovar, poln cilj pa ostane v opisu za dostopnost. Ne uporablja zmanjšanja uporabnikove pisave ali odrezovanja besedila. Podpisana gradnja/UI kandidata 958 še sledita.
+
 ## Dopolnilni fizični testi in popis shramb — 12. 12. 2026
 
 Na podpisani 954 je fizično preverjeno nadaljevanje učenja in večjezični izvoz v lastni testni shrambi. Vseh 55 dodatnih strani v 27 PDF je tudi vizualno pregledanih. Preverjanje vseh virov pisav zdaj zajame vsak splošni izvoz, ne le nastavitev. Podrobnosti in omejitve: [Android 16](FG_ANDROID16_VERIFICATION_SL.md).

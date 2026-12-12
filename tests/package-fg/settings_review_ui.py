@@ -23,6 +23,16 @@ def settings_review_ui(active):
    x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds));assert y2-y1 >= (128 if compact else 64)
    # Scroll inside the section, leaving both navigation actions fixed and usable.
    scroll=node(t,'com.rehab2:id/settingsScrollView');sx1,sy1,sx2,sy2=map(int,re.findall(r'\d+',scroll.get('bounds')))
+   pack=sl if code=='sl' else uk
+   assert back.get('text')==pack['ui.back'] and exit_node.get('text')==pack['ui.mainScreen']
+   assert back.get('content-desc')==pack['screen.settings.back']
+   if compact:
+    # 956 was clickable but wrapped full destination names into many broken lines.
+    # Enlarged text must leave a usable area for the actual settings below.
+    for action in (back,exit_node):
+     ax1,ay1,ax2,ay2=map(int,re.findall(r'\d+',action.get('bounds')))
+     assert 128<=ay2-ay1<=224,('Navigation too tall at 360dp/font1.3',action.get('text'),action.get('bounds'))
+    assert sy2-sy1>=600,('Too little space for settings',scroll.get('bounds'))
    for _ in range(2):shell(f'input swipe {(sx1+sx2)//2} {sy2-30} {(sx1+sx2)//2} {sy1+30} 250')
    t=save(label+'-'+section.lower()+'-scrolled')
    assert node(t,back_id).get('bounds')==bounds and node(t,exit_id).get('bounds')==exit_bounds
