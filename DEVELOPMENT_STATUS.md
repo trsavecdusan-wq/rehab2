@@ -2,7 +2,13 @@
 
 Za pregled celotnega odprtega obsega brez zgodovinskih kandidatov: [trenutni kontrolni seznam F + G](docs/FG_CURRENT_CHECKLIST.md). Stanja spodaj so zaporedne kontrolne točke, ne dokaz zaključka celotnega paketa.
 
-## Nameščena 960 in preverjen prenos predlog — 12. 12. 2026
+## Nameščena 962 in preverjena lokalna pomoč — 12. 12. 2026
+
+- **VERIFIED 1.2.962 / 11150**: podpisana [gradnja 48923039296](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039296) in [UI 48923039227](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039227) uspeta iz `8d66ae51`. Pregledani so SL/UK pomoč, neznano vprašanje, resnični urejevalnik, povezani jezikovni razdelek, obvestilo o narekovanju in kompaktna navigacija. Dejanska prepoznava govora in prihod klica med zunanjim narekovanjem ostajata NOT_TESTED.
+- **VERIFIED SM-X306B**: namestitev z istim certifikatom; vseh 1051 zunanjih datotek je po SHA-256 enakih, 81 vozlišč glavne mreže ohrani ID, napise, opise in položaje. Aplikacija je v ospredju. To ni polna kopija zasebne baze. Dokazi: `build/device-tests/20261212-043206`, `build/incident-938-second-tablet/*962*`, `build/fg-review-962`.
+- Javna OTA ostaja 938; prva tablica in Huawei sta nespremenjena. F + G ostaja **PARTIAL**. Spremljevalnik ADB v5 nadaljuje; skoraj tri ure niso zaključeno 24-urno preverjanje.
+
+## Nameščena 960 in preverjen prenos predlog — prejšnja kontrolna točka
 
 - **VERIFIED 960 / 11148**: [UI 48920933755](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920933755) uspe; SL/UK izbira polj, prazni izbor, jezik in dejanski Androidov shranjevalni dialog so tudi vizualno pregledani. Samo SM-X306B je nadgrajena z istim certifikatom. Vseh 1051 zunanjih datotek in vseh 81 vozlišč glavne mreže ohrani kontrolne vsote oziroma ID, napise, opise in položaje. To ni polna kopija zasebne baze. Dokazi: `build/device-tests/20261212-040856`, `build/incident-938-second-tablet/*960*`.
 - **VERIFIED fizično**: iz nameščenega APK 960 deluje izvoz dveh izbranih polj v SL/UK, dejanski zapis in branje CSV v testnem UID, predogled brez pisanja, izrecen uvoz v drug sintetični profil nasprotnega jezika, ohranitev neizbranih vrednosti, zavrnitev zasebnih polj, en audit ob ponovitvi in ponovno odprtje šifrirane shrambe. Noben pacientov podatek se pri tem ne prenese. [Podrobnosti](docs/FG_ANDROID16_VERIFICATION_SL.md).

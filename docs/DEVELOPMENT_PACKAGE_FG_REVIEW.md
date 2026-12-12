@@ -1,5 +1,9 @@
 # F + G – razvojni pregled
 
+## Preverjena in nameščena 962
+
+Podpisana 1.2.962 / 11150 iz `8d66ae51` prestane [gradnjo](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039296), [dejanski Androidov UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039227) in vizualni pregled novih SL/UK poti pomoči ter kompaktne navigacije. Nameščena je samo na SM-X306B z istim certifikatom, vseh 1051 enakih zunanjih datotek in 81 enakih vozlišč mreže. Realno narekovanje in prihod klica med zunanjo prepoznavo še nista preverjena. Celotni F + G ostaja PARTIAL; skupni OTA 938 in drugi napravi so nespremenjeni. Spodnji zapisi so zgodovina kontrolnih točk.
+
 ## Fizično preverjena 960
 
 960 je na drugi tablici z istim podpisom; vseh 1051 pregledanih zunanjih datotek in 81 elementov mreže je nespremenjenih. Dejanski razredi nameščenega APK v izoliranem testnem UID prestanejo SL/UK izvoz izbranih polj na disk, predogled brez pisanja, prenos med sintetičnima profiloma nasprotnega jezika, idempotentnost in ponovno odprtje šifrirane baze. [Poročilo Android 16](FG_ANDROID16_VERIFICATION_SL.md). UI 960 in pregled slik uspeta. Podpisana 962 je zgrajena, njen novi UI še teče; še ni nameščena. Skupni OTA ostaja 938.
