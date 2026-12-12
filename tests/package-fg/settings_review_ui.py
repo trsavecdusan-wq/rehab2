@@ -52,6 +52,28 @@ def settings_review_ui(active):
    bounds=back.get('bounds');x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds))
    density=int(re.findall(r'\d+',shell('wm density'))[-1])/160
    assert y2-y1>=64*density-1,('Small back target',bounds,density)
+   tap(seek('? '+pack['ui.settingsHelp']),'? '+pack['ui.settingsHelp'])
+   t=save('help-home-'+code);assert node(t,pack['ui.settingsHelpInfo']) is not None
+   tap(t,pack['ui.settingsHelpQuestion']);enter('learning.enabled');hide_keyboard()
+   tap(seek(pack['ui.settingsHelpFind']),pack['ui.settingsHelpFind'])
+   title=pack['setting.learning.enabled.title'];tap(seek(title),title)
+   t=save('help-real-setting-'+code);assert pack['ui.default'] in ET.tostring(t,encoding='unicode')
+   tap(t,pack['ui.cancel']);tap(seek(pack['ui.menu']),pack['ui.menu'])
+   tap(seek('? '+pack['ui.settingsHelp']),'? '+pack['ui.settingsHelp'])
+   tap(seek(pack['ui.settingsHelpSpeak']),pack['ui.settingsHelpSpeak'])
+   t=save('help-speech-notice-'+code);assert pack['ui.settingsHelpSpeechNotice'] in ET.tostring(t,encoding='unicode')
+   tap(t,pack['ui.cancel']) # Do not contact a speech provider or record audio in CI.
+   tap(seek(pack['ui.settingsHelpQuestion']),pack['ui.settingsHelpQuestion']);enter('unknown_xxzz7788');hide_keyboard()
+   tap(seek(pack['ui.settingsHelpFind']),pack['ui.settingsHelpFind'])
+   assert node(seek(pack['ui.settingsHelpUnknown']),pack['ui.settingsHelpUnknown']) is not None
+   save('help-unknown-'+code);tap(seek(pack['ui.menu']),pack['ui.menu'])
+   tap(seek('? '+pack['ui.settingsHelp']),'? '+pack['ui.settingsHelp'])
+   title=pack['help.settings.languages.title'];tap(seek(title),title)
+   t=save('help-language-topic-'+code);assert node(t,pack['help.settings.languages.body']) is not None
+   tap(seek(pack['ui.settingsHelpOpen']),pack['ui.settingsHelpOpen'])
+   assert node(seek(pack['setting.learning.instructionLanguage.title']),pack['setting.learning.instructionLanguage.title']) is not None
+   tap(seek(pack['ui.menu']),pack['ui.menu'])
+   checks.append('Offline help '+code+': real catalog editor, cancelled speech notice, honest unknown query, actual language destination; no writes or microphone use')
    label='▦ '+pack['ui.category.learning'];t=seek(label);assert node(t,pack['ui.back']).get('bounds')==bounds
    save('appearance-categories-'+code);tap(t,label)
    t=save('appearance-catalog-'+code);tap(t,pack['ui.search']);enter('no_such_setting_938');hide_keyboard()

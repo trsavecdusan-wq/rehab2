@@ -40,6 +40,18 @@ class LocalizationTest(unittest.TestCase):
                 for part in ['title','help']:
                     self.assertTrue(pack['setting.mirror.'+field+'.'+part].strip())
 
+    def test_offline_settings_help_catalog(self):
+        source=(ROOT/'app/src/main/java/com/rehab2/settings/SettingsHelp.kt').read_text(encoding='utf-8')
+        topics=re.findall(r'Topic\("([a-z]+)",Destination\.',source)
+        self.assertEqual(len(topics),len(set(topics)))
+        self.assertGreaterEqual(len(topics),12)
+        ui=(ROOT/'app/src/main/java/com/rehab2/SettingsCenterActivity.kt').read_text(encoding='utf-8')
+        keys=set(re.findall(r't\("(settingsHelp[a-zA-Z]*)"\)',ui))
+        for language,pack in self.packs.items():
+            for topic in topics:
+                for part in ['title','body','keywords']:self.assertTrue(pack[f'help.settings.{topic}.{part}'].strip(),(language,topic,part))
+            for key in keys:self.assertTrue(pack['ui.'+key].strip(),(language,key))
+
     def test_supported_contract(self):
         self.assertIn('sl',self.languages);self.assertIn('uk',self.languages);self.assertEqual(len(set(self.languages)),len(self.languages))
         for lang,d in self.packs.items():

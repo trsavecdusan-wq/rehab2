@@ -31,6 +31,12 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     private fun lang()=L10n.ui(this)
     private fun t(k:String)=L10n.text("ui.$k",lang())
     private fun message(value:String){if(!closed)Toast.makeText(this,value,Toast.LENGTH_LONG).show()}
+    private val voiceQuestion=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+        if(!closed&&com.rehab2.calls.CallNetwork.active==null&&result.resultCode==RESULT_OK){
+            result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                ?.takeIf{it.isNotBlank()}?.let{help(it.take(500))}
+        }
+    }
     private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
         val bytes=pendingBytes;pendingBytes=null
         if(uri!=null&&bytes!=null)work({contentResolver.openOutputStream(uri,"wt")!!.use{it.write(bytes)}}){message(t("fileSaved"))}
@@ -63,6 +69,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     private fun chooseLanguage(title:String,current:String,done:(String)->Unit){val codes=L10n.supported();AlertDialog.Builder(this).setTitle(title)
         .setSingleChoiceItems(codes.map{L10n.text("ui.languageName",it)}.toTypedArray(),codes.indexOf(current)){dialog,i->dialog.dismiss();done(codes[i])}.setNegativeButton(t("cancel"),null).show()}
     private fun home(){page("center");text(t("scope"));text(t("applyNextSession"))
+        button("? "+t("settingsHelp")){help()}
         button("🌐 "+t("interfaceLanguage")+": "+L10n.text("ui.languageName",lang())){chooseLanguage(t("interfaceLanguage"),lang()){L10n.setUi(this,it);home()}}
         button("🌐 "+t("professionalLanguage")+": "+L10n.text("ui.languageName",L10n.professional(this))){chooseLanguage(t("professionalLanguage"),L10n.professional(this)){L10n.setProfessional(this,it);home()}}
         button(t("professionalProfiles")){professionals()}
@@ -73,6 +80,45 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         button("▤ "+t("export")){exports()};button("↶ "+t("history")){history()};button("◉ "+t("guide")){startGuide()}
         if(draft.isNotEmpty())button(t("save")){confirmSave()}
         button(t("reload")){if(draft.isEmpty())reload() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->reload()}.setNegativeButton(t("cancel"),null).show()}
+    }
+    private fun help(query:String=""){
+        page("settingsHelp");text("REHAB "+BuildConfig.VERSION_NAME,21f);text(t("settingsHelpInfo"));button(t("menu")){home()}
+        val question=EditText(this).apply{hint=t("settingsHelpQuestion");contentDescription=hint;minHeight=dp(64);maxLines=4
+            filters=arrayOf(android.text.InputFilter.LengthFilter(500));setText(query);setTextColor(SettingsAppearance.ink);setHintTextColor(SettingsAppearance.muted)}
+        root.addView(question)
+        button(t("settingsHelpFind"),primary=true){
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.hideSoftInputFromWindow(question.windowToken,0)
+            help(question.text.toString())
+        }
+        button(t("settingsHelpSpeak")){
+            if(com.rehab2.calls.CallNetwork.active!=null){message(t("settingsHelpSpeechBusy"));return@button}
+            AlertDialog.Builder(this).setMessage(t("settingsHelpSpeechNotice")).setPositiveButton(t("confirm")){_,_->
+                if(com.rehab2.calls.CallNetwork.active!=null){message(t("settingsHelpSpeechBusy"));return@setPositiveButton}
+                val intent=Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,lang())
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,t("settingsHelpQuestion"))
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1)
+                try{voiceQuestion.launch(intent)}catch(_:android.content.ActivityNotFoundException){message(t("settingsHelpSpeechUnavailable"))}
+                catch(_:SecurityException){message(t("settingsHelpSpeechUnavailable"))}
+            }.setNegativeButton(t("cancel"),null).show()
+        }
+        val matches=SettingsHelp.search(query,lang());val fields=if(query.isBlank())emptyList()else SettingsHelp.settings(query,lang())
+        if(matches.isEmpty()&&fields.isEmpty())text(t("settingsHelpUnknown"))
+        matches.forEach{topic->button(topic.text("title",lang()),topic.category){helpTopic(topic,query)}}
+        fields.forEach{spec->button(spec.title.get(lang()),spec.category){edit(spec){help(query)}}}
+    }
+    private fun helpTopic(topic:SettingsHelp.Topic,query:String){
+        page("settingsHelp");text(topic.text("title",lang()),22f);text(topic.text("body",lang()))
+        button(t("settingsHelpReturn")){help(query)}
+        button(t("settingsHelpOpen"),primary=true){when(topic.destination){
+            SettingsHelp.Destination.CATALOG->catalog(topic.category)
+            SettingsHelp.Destination.EXPORTS->exports()
+            SettingsHelp.Destination.HISTORY->history()
+            SettingsHelp.Destination.RECIPIENTS->recipients()
+            SettingsHelp.Destination.GUIDE->startGuide()
+            SettingsHelp.Destination.RECOVERY->startActivity(Intent(this,RecoveryActivity::class.java))
+        }}
     }
     private fun recipients(){page("recipientLanguages");text(t("recipientHelp"));button(t("menu")){home()}
         val addresses=com.rehab2.aac.AacEmailRecipients.load(this).map{it.trim()}.filter{it.isNotBlank()}.distinct()

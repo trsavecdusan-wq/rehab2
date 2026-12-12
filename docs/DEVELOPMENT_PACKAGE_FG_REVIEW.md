@@ -1,5 +1,12 @@
 # F + G – razvojni pregled
 
+## Pomoč in vprašanja — kandidat 962
+
+[Lokalna pomoč](SETTINGS_HELP_SL.md) poveže dvanajst SL/UK tem in iskanje dejanskega kataloga z obstoječimi zasloni. Neznana vprašanja ostanejo označena, brez izmišljenih odgovorov ali avtomatskih sprememb. Vnos se ne shrani ali pošlje. Narekovanje po obvestilu uporabi sistemsko storitev samo zunaj aktivnega klica; prava prepoznava in prihod novega klica med narekovanjem še nista preverjena. Kompilacija in celotni JVM, vključno s 167 kontrolami pomoči, uspejo. Novi dejanski UI test še sledi; F + G ostaja PARTIAL.
+
+Popravljena navigacija 958 je uspešna tudi na emulatorju in pri vizualnem pregledu SL/UK pri 360 dp / pisavi 1,3. Podpisana 960 iz `caeea981` ima isti certifikat in SHA-256 `90c5239c67bced1974e8f3084874368199c9f51b44cf807056efebfe983b0717`; njen UI še teče. Do preverjene namestitve ostaja SM-X306B na 954. Skupni OTA in drugi napravi ostajajo nespremenjeni.
+
+
 ## Izbor polj predloge — kandidat 960
 
 Izvoz predloge dobi izrecen izbor dovoljenih neosebnih nastavitev. Ni predizbire; prazna izbira onemogoči nadaljevanje. Izvozni API ponovno zavrne prazno, podvojeno, neznano ali prepovedano polje in izpiše le izbrana shranjena polja v stalnem vrstnem redu kataloga. Obstoječi polni izvoz/uvoz in format CSV ostaneta združljiva. Izbira ne shranjuje nastavitev in ne prenaša osnutka. Testi preverijo oba jezika, uvoz v drugega sintetičnega pacienta samo z izrecnim načinom predloge, odsotnost osebnih vrednosti ter pravi sistemski dialog shranjevanja s preklicem. Izvedba novih preverjanj še poteka.

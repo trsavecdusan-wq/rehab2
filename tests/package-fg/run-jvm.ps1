@@ -119,6 +119,10 @@ if($LASTEXITCODE -ne 0){throw 'CSV language tests failed'}
 if($LASTEXITCODE -ne 0){throw 'Settings search compilation failed'}
 & java -cp "$out;$cp" SettingsSearchTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'Settings search tests failed'}
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'SettingsHelpTest.java')
+if($LASTEXITCODE -ne 0){throw 'Settings help compilation failed'}
+& java -cp "$out;$cp" SettingsHelpTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Settings help tests failed'}
 & javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'SettingsReviewTest.java')
 if($LASTEXITCODE -ne 0){throw 'Review test compilation failed'}
 & java -cp "$out;$cp" SettingsReviewTest (Join-Path $repo 'app/src/main/assets/localization')

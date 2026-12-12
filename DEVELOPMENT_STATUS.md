@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Lokalna pomoč — kandidat 962 / 11150
+
+- **IMPLEMENTED / PARTIAL AI-HELP-001**: zaščitena pisna pomoč z dvanajstimi SL/UK temami, resničnimi cilji, dejanskim katalogom in jasnim neznanim odgovorom. Vprašanja se ne shranjujejo ali pošiljajo; spremembe ostanejo v obstoječem potrjenem urejevalniku. Narekovanje je izrecno in uporablja zunanjo storitev Android po obvestilu; med aktivnim klicem se ne začne. [Obseg in omejitve](docs/SETTINGS_HELP_SL.md).
+- **VERIFIED lokalno**: kompilacija 1 min 51 s, zadnja zaščita 1 min 31 s, celotni JVM vključno s 167 kontrolami pomoči. Prvi test je odkril manjkajoč ukrajinski iskalni izraz, ki je popravljen. Novi Androidov UI preizkus in vizualni pregled še sledita.
+- **VERIFIED 958**: [UI 48920088005](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920088005) in vizualni pregled kompaktnega SL/UK potrdita čitljiva stalna gumba. **VERIFIED podpisana 960**: [gradnja 48920933772](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920933772), isti certifikat; SHA-256 APK `90c5239c67bced1974e8f3084874368199c9f51b44cf807056efebfe983b0717`. [UI 960](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920933755) še teče; druga tablica ostaja 954 do preverjene namestitve. OTA ostaja 938; drugi napravi sta nespremenjeni.
+
+
 ## Izbrane predloge in dvourni ADB — kandidat 960 / 11148
 
 - **IMPLEMENTED / IN_PROGRESS**: izvoz predloge omogoča izrecen izbor posameznih dovoljenih polj. Prazen izbor ne omogoči nadaljevanja. Izvoz vsebuje samo izbrana shranjena polja, ne osnutka; dovoljenja, osebni glas/vir, identiteta in napravi lastne nastavitve so zavrnjeni tudi na programski meji. Oblika CSV in obstoječi varni predogled uvoza ostaneta združljiva. Kotlin/Java kompilacija (2 min 23 s), 52 kontrol slovarjev in celotni JVM uspejo, vključno s 139 kontrolami CSV. Novi UI preizkus še sledi.
