@@ -87,16 +87,17 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             val dialog=AlertDialog.Builder(this).setTitle(t("addProfessional")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
             dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{L10n.createProfessional(this,name.text.toString(),if(role.selectedItemPosition==0)"therapist" else "caregiver",L10n.professional(this))}.onSuccess{dialog.dismiss();home()}.onFailure{message(t("error"))}}};dialog.show()}
     }
-    private fun catalog(category:String?=null){page("all");button(t("menu")){home()};button(t("save"),primary=true){confirmSave()}
+    private fun catalog(category:String?=null,initialQuery:String=""){page("all");button(t("menu")){home()};button(t("save"),primary=true){confirmSave()}
         category?.let{text(SettingsCatalog.category(it,lang()),22f)}
         val search=EditText(this).apply{hint=t("search");contentDescription=t("search");isSingleLine=true;minHeight=dp(56);setTextColor(SettingsAppearance.ink);setHintTextColor(SettingsAppearance.muted)};root.addView(search)
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
-        fun render(query:String){list.removeAllViews();val matches=SettingsCatalog.all.filter{(category==null||it.category==category)&&("${it.title.get(lang())} ${it.help.get(lang())} ${it.id}").contains(query,true)}
+        fun render(query:String){list.removeAllViews();val matches=SettingsCatalog.search(query,lang(),category)
             matches.forEach{s->
                 val raw=draft[s.id]?:s.text(snapshot.values.get(s.key));val pending=raw!=s.text(snapshot.values.get(s.key))
-                list.addView(Button(this).apply{contentDescription=s.title.get(lang());text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(raw),lang())+(if(pending)"\n"+t("pendingChange") else "");SettingsAppearance.button(this,s.category,pending);setOnClickListener{if(!busy)edit(s){catalog(category)}}})}
+                list.addView(Button(this).apply{contentDescription=s.title.get(lang());text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(raw),lang())+(if(pending)"\n"+t("pendingChange") else "");SettingsAppearance.button(this,s.category,pending);setOnClickListener{if(!busy)edit(s){catalog(category,search.text.toString())}}})}
             if(matches.isEmpty())list.addView(TextView(this).apply{text=t("noSearchResults");textSize=18f;setPadding(0,dp(12),0,dp(12));SettingsAppearance.text(this)})}
-        search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun afterTextChanged(e:android.text.Editable?){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render(s.toString())}});render("")
+        search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun afterTextChanged(e:android.text.Editable?){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render(s.toString())}})
+        if(initialQuery.isEmpty())render("") else search.setText(initialQuery)
     }
     private fun edit(s:SettingsCatalog.Spec,done:()->Unit){
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,8)}

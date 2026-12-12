@@ -99,6 +99,17 @@ object SettingsCatalog {
         module("moduleOrder",Kind.ORDER,JSONArray(ModuleConfiguration.ids),choices=ModuleConfiguration.ids)
     )
     val byId get()=all.associateBy{it.id}
+    /** Search only translated catalog metadata; never index saved patient values or secrets. */
+    fun search(query:String,language:String,category:String?=null):List<Spec> {
+        val terms=query.lowercase(java.util.Locale.ROOT).split(Regex("[\\s\\p{Z}]+")).filter{it.isNotEmpty()}
+        return all.filter { spec ->
+            (category==null||spec.category==category) && run {
+                val description=listOf(spec.id,spec.title.get(language),spec.help.get(language),SettingsCatalog.category(spec.category,language))
+                    .joinToString("\n").lowercase(java.util.Locale.ROOT)
+                terms.all{it in description}
+            }
+        }
+    }
     fun defaults(c:Context,owner:String):JSONObject {
         L10n.init(c)
         val p=ProfileDocument.read(c,owner);val lang=p.optString("learningLanguage").ifBlank{p.optString("primaryLanguage","sl")}.takeIf{it in L10n.supported()}?:"sl"

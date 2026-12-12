@@ -115,6 +115,10 @@ if($LASTEXITCODE -ne 0){throw 'Patient date tests failed'}
 
 & java -cp "$out;$cp" SettingsCsvLanguageTest (Join-Path $repo 'app/src/main/assets/localization')
 if($LASTEXITCODE -ne 0){throw 'CSV language tests failed'}
+& javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'SettingsSearchTest.java')
+if($LASTEXITCODE -ne 0){throw 'Settings search compilation failed'}
+& java -cp "$out;$cp" SettingsSearchTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'Settings search tests failed'}
 & javac -encoding UTF-8 -cp "$out;$cp" -d $out (Join-Path $PSScriptRoot 'SettingsReviewTest.java')
 if($LASTEXITCODE -ne 0){throw 'Review test compilation failed'}
 & java -cp "$out;$cp" SettingsReviewTest (Join-Path $repo 'app/src/main/assets/localization')

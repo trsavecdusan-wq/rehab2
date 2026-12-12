@@ -30,7 +30,11 @@ def settings_review_ui(active):
    title=pack['setting.learning.enabled.title'];card=node(t,title);assert card is not None
    assert sum(n.get('class')=='android.widget.Button' and n.get('content-desc')==title for n in t.iter('node'))==1
    tap(t,title);t=save('appearance-help-'+code);assert pack['ui.default'] in ET.tostring(t,encoding='unicode')
-   tap(t,pack['ui.cancel']);tap(seek(pack['ui.menu']),pack['ui.menu'])
+   tap(t,pack['ui.cancel']);t=save('appearance-search-return-'+code)
+   # Returning from the editor must preserve the filter, not expose the whole category.
+   search=node(t,pack['ui.search']);assert search is not None and search.get('text')=='learning.enabled'
+   assert sum(n.get('class')=='android.widget.Button' and n.get('content-desc')==title for n in t.iter('node'))==1
+   tap(seek(pack['ui.menu']),pack['ui.menu'])
    t=seek('◉ '+pack['ui.guide']);assert node(t,pack['ui.back']).get('bounds')==bounds
    save('appearance-footer-navigation-'+code)
   tap(seek('◉ '+pack['ui.guide']),'◉ '+pack['ui.guide'])

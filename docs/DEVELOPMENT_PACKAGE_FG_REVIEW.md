@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Iskanje nastavitev — testna 1.2.954 / 11142
+
+Iskanje uporablja enotni `SettingsCatalog`: lokalizirani naslov, pomoč in kategorijo ter stabilni tehnični ID. Posamezne besede se lahko pojavijo v različnih delih opisa, vse pa morajo ustrezati isti nastavitvi. Unicode presledki in velikost črk ne spremenijo rezultata; vrstni red kataloga ostane stabilen. Vrednosti pacientov, osebni podatki in ključi se ne indeksirajo. Po vrnitvi iz urejevalnika ostane iskalni izraz ohranjen. Podatkovna shramba in skupinske potrditve so nespremenjene.
+
+Lokalna kompilacija Kotlin/Java in celotni JVM uspejo. Novi `SettingsSearchTest` ima 430 preverjanj dejanskega SL/UK kataloga, vključno s turško sistemsko lokalizacijo, kombinacijo kategorije/ID, neujemajočo dodatno besedo in praznim iskanjem. Androidov test preveri ohranitev izraza po preklicu urejevalnika v obeh jezikih. Podpisana gradnja in izvedba novega UI preverjanja še čakata; fizično je nameščena 952, ne 954. OTA ostaja 938.
+
+Na 952 je [kompaktni UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) uspešen pri 360 dp / pisavi 1,3 v SL/UK. Vizualno so pregledani začetni zaslon SL, kategorije UK in urejevalnik UK. [Incidentni tek](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911552895) odpove po uspešni obnovitvi, pri nedostopnem testnem zvoku v ločenem UID; ponovitev [48913393134](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913393134) uporablja sintetični vzorec ustvarjen znotraj testnega procesa. To ni sprememba produkcijske zvočne poti ali potrditev akustične kakovosti.
+
 ## Fizična namestitev in preverjanje 952
 
 Podpisana 1.2.952 / 11140 iz `12a49165`, gradnja [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164), je nameščena samo na SM-X306B / Android 16. APK SHA-256 `5154fa689ba121ec57ab3ba2e7be0bb79093cc89f7d0762b935d3e4d09e98ab4`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Nadgradnja 948 → 952 ohrani 1051 zunanjih datotek ter napise, opise in položaje 81 vozlišč glavne mreže. Zasebna baza ni v celoti kopirana. Telefon in prva tablica nista nadgrajena; OTA ostaja 938.
