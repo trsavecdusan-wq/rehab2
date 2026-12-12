@@ -15,11 +15,12 @@ import java.io.FileOutputStream;
 public class DumpInstrumentation extends Instrumentation {
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
-    private boolean settingsReviewTest, selectedTemplateTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(orientationStorageTest){result.putString("orientationStorageTest",testOrientationStorage());finish(-1,result);return;}
             if(selectedTemplateTest){result.putString("selectedTemplateTest",testSelectedTemplate());finish(-1,result);return;}
             if(settingsReviewTest){result.putString("settingsReviewTest",testSettingsReview());finish(-1,result);return;}
             if(mirrorSettingsTest){result.putString("mirrorSettingsTest",testMirrorSettings());finish(-1,result);return;}
@@ -806,6 +807,59 @@ public class DumpInstrumentation extends Instrumentation {
                 check(sl.contains("Nevarna pot")&&uk.contains("Небезпечний шлях")&&sl.contains(path)&&uk.contains(path),"Technical path changed or error language mixed");
             }
         }
+    }
+    /** Real installed storage code; all fixtures live beneath this test APK's own UID. */
+    private String testOrientationStorage()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        final File sandbox=new File(getContext().getExternalFilesDir(null),"orientation-storage-"+java.util.UUID.randomUUID());
+        check(sandbox.mkdirs(),"Could not create isolated fixture");
+        android.content.Context isolated=new android.content.ContextWrapper(getContext()) {
+            @Override public File getExternalFilesDir(String type){return sandbox;}
+        };
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Class<?> settingsClass=loader.loadClass("com.rehab2.aac.StatusOrientationSettings");
+        Object api=settingsClass.getField("Companion").get(null);
+        File file=(File)invoke(api,"settingsFile",isolated);check(file.getCanonicalPath().startsWith(sandbox.getCanonicalPath()+File.separator),"Fixture escaped sandbox");
+        check(file.getParentFile().mkdirs(),"Fixture directory missing");
+        byte[] corrupt="{\"enabled\":false,\"unfinished\":".getBytes("UTF-8");
+        try(FileOutputStream output=new FileOutputStream(file)){output.write(corrupt);}
+        invoke(api,"load",isolated);
+        check(java.util.Arrays.equals(corrupt,readAll(file)),"Reading corrupt orientation settings overwrote original bytes");
+        check(file.delete(),"Cannot remove own corrupt fixture");
+        invoke(api,"load",isolated);check(!file.exists(),"Reading missing orientation settings wrote defaults");
+        String legacy="{\"enabled\":false,\"speakGreeting\":false,\"speakDate\":true,\"speakTime\":false,\"weatherEnabled\":true,\"weatherSourceUrl\":\"  https://example.invalid/weather  \",\"selectedWeatherSourceName\":\"Мій vir čšž\",\"lastUpdatedAt\":17,\"futureExtension\":{\"value\":42}}";
+        try(FileOutputStream output=new FileOutputStream(file)){output.write(legacy.getBytes("UTF-8"));}
+        Object loaded=invoke(api,"load",isolated);
+        check(Boolean.FALSE.equals(invoke(loaded,"getEnabled"))&&Boolean.TRUE.equals(invoke(loaded,"getSpeakWeather")),"Legacy toggles changed");
+        check(invoke(loaded,"getWeatherSourceUrl").equals("https://example.invalid/weather")&&invoke(loaded,"getSelectedWeatherSourceName").equals("Мій vir čšž"),"Legacy source normalization failed");
+        check(java.util.Arrays.equals(legacy.getBytes("UTF-8"),readAll(file)),"Read normalization rewrote legacy file");
+        Object changed=settingsClass.getConstructor(boolean.class,boolean.class,boolean.class,boolean.class,boolean.class,String.class,String.class,long.class,String.class)
+            .newInstance(true,false,false,true,false,"https://example.invalid/changed","Особистий čšž",19L,"custom");
+        check(Boolean.TRUE.equals(invoke(api,"save",isolated,changed)),"Explicit save failed");
+        org.json.JSONObject saved=new org.json.JSONObject(new String(readAll(file),"UTF-8"));
+        check(saved.getJSONObject("futureExtension").getInt("value")==42,"Save lost unknown legacy extension");
+        check(saved.getString("selectedWeatherSourceName").equals("Особистий čšž")&&!saved.getBoolean("speakDate"),"Save changed requested values");
+        byte[] complete=readAll(file);
+        android.util.AtomicFile atomic=new android.util.AtomicFile(file);
+        FileOutputStream interrupted=atomic.startWrite();interrupted.write("{\"partial\":".getBytes("UTF-8"));interrupted.close();
+        Object restored=invoke(api,"load",isolated);
+        check(java.util.Arrays.equals(complete,readAll(file))&&Boolean.FALSE.equals(invoke(restored,"getSpeakDate")),"Interrupted save lost last completed settings");
+        byte[] oversized=new byte[131072];java.util.Arrays.fill(oversized,(byte)'x');
+        try(FileOutputStream output=new FileOutputStream(file)){output.write(oversized);}
+        invoke(api,"load",isolated);check(java.util.Arrays.equals(oversized,readAll(file)),"Oversized input overwritten");
+        check(Boolean.FALSE.equals(invoke(api,"save",isolated,changed))&&java.util.Arrays.equals(oversized,readAll(file)),"Explicit save silently replaced unreadable original");
+        try(FileOutputStream output=new FileOutputStream(file)){output.write(corrupt);}
+        check(Boolean.FALSE.equals(invoke(api,"save",isolated,changed))&&java.util.Arrays.equals(corrupt,readAll(file)),"Corrupt source was silently overwritten on save");
+        java.io.ByteArrayOutputStream invalidUtf=new java.io.ByteArrayOutputStream();
+        invalidUtf.write("{\"selectedWeatherSourceName\":\"".getBytes("UTF-8"));invalidUtf.write(255);invalidUtf.write("\"}".getBytes("UTF-8"));
+        byte[] invalidEncoding=invalidUtf.toByteArray();try(FileOutputStream output=new FileOutputStream(file)){output.write(invalidEncoding);}
+        invoke(api,"load",isolated);
+        check(Boolean.FALSE.equals(invoke(api,"save",isolated,changed))&&java.util.Arrays.equals(invalidEncoding,readAll(file)),"Invalid UTF-8 was silently converted and overwritten");
+        check(file.delete(),"Cannot remove own invalid fixture after rejection");
+        check(Boolean.TRUE.equals(invoke(api,"save",isolated,changed))&&changed.equals(invoke(api,"load",isolated)),"Explicit fresh save or subsequent read failed");
+        android.content.Context unavailable=new android.content.ContextWrapper(getContext()) {@Override public File getExternalFilesDir(String type){return null;}};
+        check(invoke(api,"load",unavailable)!=null&&Boolean.FALSE.equals(invoke(api,"save",unavailable,changed)),"Unavailable storage did not fail safely");
+        return "PASS installed APK: corrupt/missing/legacy/oversized read preserves original, explicit atomic save preserves extensions and Unicode, interrupted write recovers last complete file, invalid-source save and unavailable storage rejected; inspector UID only";
     }
     private void testOrientationLanguages(ClassLoader loader,Object l10n)throws Exception {
         Object speaker=loader.loadClass("com.rehab2.aac.StatusOrientationSpeaker").getField("INSTANCE").get(null);

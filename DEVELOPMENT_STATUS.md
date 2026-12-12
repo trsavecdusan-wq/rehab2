@@ -2,6 +2,12 @@
 
 Za pregled celotnega odprtega obsega brez zgodovinskih kandidatov: [trenutni kontrolni seznam F + G](docs/FG_CURRENT_CHECKLIST.md). Stanja spodaj so zaporedne kontrolne točke, ne dokaz zaključka celotnega paketa.
 
+## Zaščita izvirnika nastavitev orientacijskega govora — kandidat 964
+
+- **FAILED_TEST 962, dokazan vzrok**: dejanski APK na Androidu 16 ob branju namerno poškodovanega JSON prepiše testni izvirnik s privzetimi vrednostmi. Test je v ločenem UID, brez dostopa do pacientove shrambe. [Podrobnosti](docs/ORIENTATION_STORAGE_SL.md).
+- **IMPLEMENTED / IN_PROGRESS 1.2.964 / 11152**: branje ohrani izvirnik, omeji velikost in zahteva UTF-8; izrecni atomski zapis ohrani razširitve, zavrne prepis neberljivega vira in obnovi zadnji dokončani zapis po prekinitvi. Privzete vrednosti, javne metode in dejanska zvočna pot so nespremenjene. Končna kompilacija uspe; podpisani test popravka na Androidu še sledi.
+- Na drugi tablici ostaja preverjena 962 do uspešnega preverjanja kandidata. Skupni OTA in drugi napravi so nespremenjeni.
+
 ## Nameščena 962 in preverjena lokalna pomoč — 12. 12. 2026
 
 - **VERIFIED 1.2.962 / 11150**: podpisana [gradnja 48923039296](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039296) in [UI 48923039227](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039227) uspeta iz `8d66ae51`. Pregledani so SL/UK pomoč, neznano vprašanje, resnični urejevalnik, povezani jezikovni razdelek, obvestilo o narekovanju in kompaktna navigacija. Dejanska prepoznava govora in prihod klica med zunanjim narekovanjem ostajata NOT_TESTED.

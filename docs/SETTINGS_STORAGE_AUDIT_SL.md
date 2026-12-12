@@ -8,6 +8,8 @@ Stanje 12. 12. 2026: **PARTIAL**, ne potrditev popolnosti kataloga. Delujoči ce
 
 Osnova `tests/package-fg/settings-storage-baseline.json` shrani izključno izvorne poti, vrste operacij in števila. Ne vsebuje argumentov, ključev, privzetih vrednosti, vsebine datotek ali podatkov naprave. Nova datoteka, odstranjen dostop ali spremenjeno število operacij zahteva pregled. Osnove se ne posodablja samodejno. CI izvaja tudi preizkuse prezrtja komentarjev, nizov, večvrstičnih zapisov in sprememb dostopa.
 
+Pregledana sprememba kandidata 964: `StatusOrientationSettings` ima dva klica `AtomicFile` (branje in pisanje) namesto enega `writeText`; skupno število zaznanih datotečnih mest je zato 79. [Dokaz napake in popravek](ORIENTATION_STORAGE_SL.md) ohranita isto avtoritativno datoteko in odpravita prepis ob neuspešnem branju. Spremenjena je samo ta vrstica osnove; ostali dostopi so nespremenjeni.
+
 To je varovalo proti neopaženemu širjenju starih shramb. Ne zazna vsakega novega ključa prek že obstoječega splošnega shranjevalnika, refleksije, interpoliranega niza ali drugega API. Enako število klicev ni dokaz enakega pomena. Pregled preslikav posameznih polj in dejanskih bralcev/piscev ostaja obvezen.
 
 ## Preostale skupine

@@ -153,6 +153,13 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='settings_storage':
+  storage=adb('shell','am','instrument','-w','-e','orientationStorageTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'orientation-storage.txt').write_text(storage)
+  assert 'orientationStorageTest=PASS installed APK:' in storage,storage
+  checks.append('Actual signed APK: orientation read preserves corrupt, oversized, missing and legacy sources; bounded atomic writes, Unicode/extensions and interrupted-write recovery; synthetic inspector UID only')
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed upgrade and orientation storage failure regression; synthetic emulator and inspector sandbox only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='call_speech':
   speech=adb('shell','am','instrument','-w','-e','callSpeechTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'call-speech-test.txt').write_text(speech)
