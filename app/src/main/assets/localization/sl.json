@@ -6770,5 +6770,7 @@
   "speech.source.previous_voice": "Ohranjeni prejšnji glas",
   "speech.source.retained_unknown": "Starejši posnetek z neznanimi nastavitvami",
   "speech.source.android_tts": "Lokalni Androidov govor",
-  "speech.source.review": "Poslušanje pregledovanega posnetka"
+  "speech.source.review": "Poslušanje pregledovanega posnetka",
+  "ui.pendingChange": "Neshranjena sprememba",
+  "ui.noSearchResults": "Ni ustrezne nastavitve. Poskusite s krajšo besedo."
 }

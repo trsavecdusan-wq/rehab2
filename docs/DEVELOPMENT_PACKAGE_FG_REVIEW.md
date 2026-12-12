@@ -1,5 +1,17 @@
 # F + G – razvojni pregled
 
+## Grafični katalog nastavitev — kandidat 1.2.952 / 11140
+
+`SettingsAppearance` in `SettingsCenterActivity` poenotita osrednji zaščiteni katalog: barve in simboli kategorij, čitljive kartice, najmanj 64 dp visoki gumbi, stalna navigacija nad drsljivim delom, besedilna oznaka neshranjenih vrednosti, razlaga praznega iskanja ter napredek vodiča. Barva ni edini označevalec stanja. Imena kategorij/menijev in pomoč ostanejo v istem centralnem SL/UK katalogu. Zapis, PIN, potrditve, shranjevanje skupin, zgodovina in varna povrnitev niso spremenjeni. To še ni prenova vseh starejših menijev ali dokončanje celotnega kataloga.
+
+52 lokalnih jezikovnih testov, preverba enakosti slovarjev, sintaksa testnih skript ter končna kompilacija Kotlin/Java (2 min 48 s) uspejo. Razširjeni dejanski Androidov scenarij preverja oba jezika, stalni položaj Nazaj po drsenju, velikost dotika, iskanje/najden in prazen rezultat, preklic pomoči in vidno razliko med osnutkom in shranjenim stanjem. Podpisana gradnja, izvedba novih preverjanj in vizualni pregled 952 še čakajo. Javne objave ni.
+
+## Zaključen vizualni pregled 942 in združena 950
+
+Vseh 34 strani PDF iz uspešnih preizkusov 942 (igre 48873023899, vodič 48873029496) je vizualno pregledanih: 16 igralnih, 6 vodiča, 4 zgodovine, 4 obdobij in 4 regresijske strani preloma. Cirilica in šumniki so čitljivi, kratke skupine ostanejo skupaj, izvirnik je ločeno označen, dolge skupine se nadaljujejo brez izpustov. Pregledani so tudi začetna zaslona kave SL/UK, izbira spominov SL, vprašanje spominov UK ter obe glavni mreži po dejavnosti. Sintetična štiribarvna slika je testna fotografija, ne vsebina pacienta. Dokazila: `build/fg-games-942`, `build/fg-review-942`, `build/fg-visual-942`.
+
+Podpisana gradnja 950 [48907026843](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48907026843) uspe. APK: 1.2.950 / 11138, certifikat SHA-256 `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`, APK SHA-256 `2c79ee4b1304025c7b3d77baa80569dec2d11d0e03706c0b19760ca8c750e1f2`. Trije podpisani emulatorji še tečejo; to še ni fizična namestitev 950. Druga tablica ostaja na 948.
+
 ## Nadaljevanje po incidentu 938 — kandidat 1.2.950 / 11138
 
 Združena sta zadnji F + G `13dab43d` in preverjeni popravek `78e78286`; igre kava/spomini ostanejo. Konflikti so bili v različici, dopolnitvah dokumentacije in dodatnih jezikovnih ključih. Preverjeno je ohranjanje vseh ključev obeh strani brez nasprotujočih vrednosti. Podpis, OTA/rollback, main in pacientovi podatki se ne spreminjajo.

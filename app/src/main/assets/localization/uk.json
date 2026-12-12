@@ -6770,5 +6770,7 @@
   "speech.source.previous_voice": "Збережений попередній голос",
   "speech.source.retained_unknown": "Старий запис із невідомими налаштуваннями",
   "speech.source.android_tts": "Локальне мовлення Android",
-  "speech.source.review": "Прослуховування запису для перевірки"
+  "speech.source.review": "Прослуховування запису для перевірки",
+  "ui.pendingChange": "Незбережена зміна",
+  "ui.noSearchResults": "Налаштування не знайдено. Спробуйте коротше слово."
 }

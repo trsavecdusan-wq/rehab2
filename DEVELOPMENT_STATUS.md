@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Naslednji sklop F + G — grafične nastavitve 1.2.952 / 11140
+
+- **IMPLEMENTED / IN_PROGRESS**: osrednji zaščiteni katalog dobi barvne kategorije, simbole, gumbe najmanj 64 dp, stalni Nazaj, jasno oznako osnutka, prazno iskanje in napredek vodiča. Shranjevanje in zaščite ostanejo isti. 52 jezikovnih testov, preverba slovarjev, sintaksa testnih skript in kompilacija Kotlin/Java (2 min 48 s) uspejo; podpisana gradnja in UI test še sledita. To ni celotna prenova vseh menijev.
+- **VERIFIED**: vseh 34 strani poročil 942 ter opisani SL/UK zasloni kave/spominov so vizualno pregledani. Podpisana gradnja 950 uspe z istim certifikatom; incidentni/igralni/vodeni emulatorji še tečejo. Druga tablica ostaja na fizično preverjeni 948; drugih naprav ne nadgrajujemo.
+- **IN_PROGRESS ADB**: spremljevalnik v5 nadaljuje. Dva šestsekundna časovna izteka odjemalca sta zapisana kot nedostopna vzorca; USB je v obeh prisoten brez napake, neposredni pregled ohranja transport 31. To ni potrjen USB odklop. 2/24-urni rezultat še ni dosežen. Podrobnosti in omejitve so v spodnjih kontrolnih točkah.
+- F + G ostaja **PARTIAL**. Javna izdaja/OTA ostaja 938; novih oznak, produkcijskih uvedb ali sprememb main ni.
+
 ## Nadaljevanje F + G po incidentu — kandidat 1.2.950 / 11138
 
 - **IMPLEMENTED / IN_PROGRESS**: združena sta celotna veja F + G do `13dab43d` (942) in popravljalna veja do `78e78286` (948). Ohranjeni so vsi ključi štirih jezikovnih slovarjev ter obe zgodovini. Različica 950 je nova vsebina, zato ne prepisuje že zgrajene 948.

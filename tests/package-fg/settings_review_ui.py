@@ -8,10 +8,32 @@ def settings_review_ui(active):
  for lang in ['sl','uk','bilingual','empty']:adb('pull',f'/sdcard/Android/data/com.novarehab.ui850/files/fg-period-{lang}.pdf',str(out/f'fg-period-{lang}.pdf'))
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  restart();grid=node(save('review-grid-before'),'com.rehab2:id/mainAacGridContainer');positions=[(n.get('resource-id'),n.get('text')) for n in grid.iter('node')]
+ checked_appearance=set()
  def open_guide(pack):
   t=save('review-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
   shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
-  tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416');tap(seek('◉ '+pack['ui.guide']),'◉ '+pack['ui.guide'])
+  tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+  code='sl' if pack is sl else 'uk'
+  if code not in checked_appearance:
+   checked_appearance.add(code)
+   t=save('appearance-home-'+code);back=node(t,pack['ui.back']);assert back is not None
+   bounds=back.get('bounds');x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds))
+   density=int(re.findall(r'\d+',shell('wm density'))[-1])/160
+   assert y2-y1>=64*density-1,('Small back target',bounds,density)
+   label='▦ '+pack['ui.category.learning'];t=seek(label);assert node(t,pack['ui.back']).get('bounds')==bounds
+   save('appearance-categories-'+code);tap(t,label)
+   t=save('appearance-catalog-'+code);tap(t,pack['ui.search']);enter('no_such_setting_938');hide_keyboard()
+   t=save('appearance-no-results-'+code);assert node(t,pack['ui.noSearchResults']) is not None
+   tap(t,pack['ui.search']);shell('input keyevent KEYCODE_MOVE_END')
+   for _ in 'no_such_setting_938':shell('input keyevent KEYCODE_DEL')
+   enter('learning.enabled');hide_keyboard();t=save('appearance-search-'+code)
+   title=pack['setting.learning.enabled.title'];card=node(t,title);assert card is not None
+   assert sum(n.get('class')=='android.widget.Button' and n.get('content-desc')==title for n in t.iter('node'))==1
+   tap(t,title);t=save('appearance-help-'+code);assert pack['ui.default'] in ET.tostring(t,encoding='unicode')
+   tap(t,pack['ui.cancel']);tap(seek(pack['ui.menu']),pack['ui.menu'])
+   t=seek('◉ '+pack['ui.guide']);assert node(t,pack['ui.back']).get('bounds')==bounds
+   save('appearance-footer-navigation-'+code)
+  tap(seek('◉ '+pack['ui.guide']),'◉ '+pack['ui.guide'])
  open_guide(sl);t=save('review-step-one');assert sl['setting.learning.enabled.title'] in ET.tostring(t,encoding='unicode')
  assert sl['ui.default'] in ET.tostring(t,encoding='unicode');tap(seek(sl['ui.new']),sl['ui.new'])
  t=save('review-edit');control=next(n for n in t.iter('node') if n.get('class')=='android.widget.Switch');assert control.get('checked')=='true'
@@ -39,5 +61,6 @@ def settings_review_ui(active):
  after=node(save('review-grid-after'),'com.rehab2:id/mainAacGridContainer');assert positions==[(n.get('resource-id'),n.get('text')) for n in after.iter('node')]
  assert shell(f'cat {root}/active.properties')==active
  checks.append('Guide: PIN, explicit value confirmation, independent skip, process-death resume, partial summary, document-language picker, real PDF preview/share chooser without sending; SL/UK and unchanged UUID/grid')
+ checks.append('Settings appearance SL/UK: fixed Back at top after scrolling, 64 dp target, category entry, real filtered search, empty search explanation and cancellable help')
  history_scope=dict(globals());exec(Path('tests/package-fg/settings_history_ui.py').read_text(),history_scope)
  history_scope['settings_history_ui'](active)

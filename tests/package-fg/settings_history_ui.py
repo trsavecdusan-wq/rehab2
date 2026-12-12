@@ -18,6 +18,9 @@ def settings_history_ui(active):
   enter(value);hide_keyboard();t=save('history-stage-'+key)
   assert next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText').get('text')==value
   tap(t,sl['ui.confirm'])
+  staged=node(seek(title),title)
+  assert sl['ui.pendingChange'] in staged.get('text',''),'Staged value not visibly distinguished from saved value'
+  save('history-pending-'+key)
  tap(seek(sl['ui.save']),sl['ui.save']);tap(save('history-save-two'),sl['ui.confirm'])
  tap(seek('↶ '+sl['ui.history']),'↶ '+sl['ui.history'])
  # A single group has both fields; category filtering retains the whole group.

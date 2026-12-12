@@ -43,10 +43,19 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         }){previewImport(it)}
     }
     override fun onCreate(state:Bundle?){super.onCreate(state);val access=consume()?:run{finish();return};owner=access.owner;initialCategory=access.category;L10n.init(this);store=SettingsStore(this,RehabDatabase(this));page("center");reload()}
-    private fun page(title:String){root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,24)};setContentView(ScrollView(this).apply{addView(root)})
-        text(t(title),24f);button(t("back")){onBackPressed()};status=TextView(this).apply{textSize=18f};root.addView(status)}
-    private fun text(value:String,size:Float=18f){root.addView(TextView(this).apply{text=value;textSize=size;setPadding(0,12,0,12)})}
-    private fun button(label:String,action:()->Unit){root.addView(Button(this).apply{text=label;minHeight=64;isAllCaps=false;setOnClickListener{if(!busy)action()}})}
+    private fun dp(value:Int)=SettingsAppearance.dp(this,value)
+    private fun page(title:String){
+        val frame=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(SettingsAppearance.background);setPadding(dp(16),dp(8),dp(16),dp(8))}
+        frame.addView(TextView(this).apply{text=t(title);textSize=24f;setPadding(0,dp(8),0,dp(8));SettingsAppearance.text(this,true)})
+        // Navigation remains reachable while a long catalog/help/history is scrolled.
+        frame.addView(Button(this).apply{text=t("back");contentDescription=t("back");SettingsAppearance.button(this);setOnClickListener{onBackPressed()}})
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,dp(4),0,dp(16))}
+        frame.addView(ScrollView(this).apply{isFillViewport=true;addView(root)},LinearLayout.LayoutParams(-1,0,1f))
+        setContentView(frame)
+        status=TextView(this).apply{textSize=18f;SettingsAppearance.text(this)};root.addView(status)
+    }
+    private fun text(value:String,size:Float=18f){root.addView(TextView(this).apply{text=value;textSize=size;setPadding(0,dp(8),0,dp(8));SettingsAppearance.text(this,size>=21f)})}
+    private fun button(label:String,category:String?=null,primary:Boolean=false,action:()->Unit){root.addView(Button(this).apply{text=label;SettingsAppearance.button(this,category,primary=primary);setOnClickListener{if(!busy)action()}})}
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(!closed)result.fold(done){e->message(if(e.message?.contains("CONFLICT")==true)t("conflict") else t("error"))}}}
     }
@@ -60,7 +69,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         button(L10n.uiText(this,"recovery.title")){startActivity(Intent(this,com.rehab2.RecoveryActivity::class.java))}
         button("✉ "+t("recipientLanguages")){recipients()}
         button("⚙ "+t("all")){catalog()}
-        SettingsCatalog.all.map{it.category}.distinct().forEach{category->button("▦ "+SettingsCatalog.category(category,lang())){catalog(category)}}
+        SettingsCatalog.all.map{it.category}.distinct().forEach{category->button("▦ "+SettingsCatalog.category(category,lang()),category){catalog(category)}}
         button("▤ "+t("export")){exports()};button("↶ "+t("history")){history()};button("◉ "+t("guide")){startGuide()}
         if(draft.isNotEmpty())button(t("save")){confirmSave()}
         button(t("reload")){if(draft.isEmpty())reload() else AlertDialog.Builder(this).setMessage(t("discard")).setPositiveButton(t("confirm")){_,_->reload()}.setNegativeButton(t("cancel"),null).show()}
@@ -78,11 +87,15 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             val dialog=AlertDialog.Builder(this).setTitle(t("addProfessional")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
             dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{L10n.createProfessional(this,name.text.toString(),if(role.selectedItemPosition==0)"therapist" else "caregiver",L10n.professional(this))}.onSuccess{dialog.dismiss();home()}.onFailure{message(t("error"))}}};dialog.show()}
     }
-    private fun catalog(category:String?=null){page("all");button(t("menu")){home()};button(t("save")){confirmSave()}
-        val search=EditText(this).apply{hint=t("search");isSingleLine=true};root.addView(search)
+    private fun catalog(category:String?=null){page("all");button(t("menu")){home()};button(t("save"),primary=true){confirmSave()}
+        category?.let{text(SettingsCatalog.category(it,lang()),22f)}
+        val search=EditText(this).apply{hint=t("search");contentDescription=t("search");isSingleLine=true;minHeight=dp(56);setTextColor(SettingsAppearance.ink);setHintTextColor(SettingsAppearance.muted)};root.addView(search)
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
-        fun render(query:String){list.removeAllViews();SettingsCatalog.all.filter{(category==null||it.category==category)&&("${it.title.get(lang())} ${it.help.get(lang())} ${it.id}").contains(query,true)}.forEach{s->
-            list.addView(Button(this).apply{isAllCaps=false;minHeight=80;contentDescription=s.title.get(lang());text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(draft[s.id]?:s.text(snapshot.values.get(s.key))),lang());setOnClickListener{if(!busy)edit(s){catalog(category)}}})}}
+        fun render(query:String){list.removeAllViews();val matches=SettingsCatalog.all.filter{(category==null||it.category==category)&&("${it.title.get(lang())} ${it.help.get(lang())} ${it.id}").contains(query,true)}
+            matches.forEach{s->
+                val raw=draft[s.id]?:s.text(snapshot.values.get(s.key));val pending=raw!=s.text(snapshot.values.get(s.key))
+                list.addView(Button(this).apply{contentDescription=s.title.get(lang());text=s.title.get(lang())+"\n"+SettingsReports.display(s,s.parse(raw),lang())+(if(pending)"\n"+t("pendingChange") else "");SettingsAppearance.button(this,s.category,pending);setOnClickListener{if(!busy)edit(s){catalog(category)}}})}
+            if(matches.isEmpty())list.addView(TextView(this).apply{text=t("noSearchResults");textSize=18f;setPadding(0,dp(12),0,dp(12));SettingsAppearance.text(this)})}
         search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun afterTextChanged(e:android.text.Editable?){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render(s.toString())}});render("")
     }
     private fun edit(s:SettingsCatalog.Spec,done:()->Unit){
@@ -240,6 +253,7 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this).setTitle(t("save")).setView(body).setPositiveButton(t("confirm")){_,_->commit(reason.text.toString())}.setNegativeButton(t("cancel"),null).show()
     }
     private fun guide(){val p=review?:return;page("guide");text(t("guideInfo"));val s=SettingsCatalog.all[p.index]
+        root.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=SettingsCatalog.all.size;progress=p.reviewed.size+p.skipped.size;progressTintList=android.content.res.ColorStateList.valueOf(SettingsAppearance.accent(s.category));contentDescription=t("reviewReviewed")+": "+L10n.number(p.reviewed.size,lang())+", "+t("reviewSkipped")+": "+L10n.number(p.skipped.size,lang())},LinearLayout.LayoutParams(-1,dp(12)))
         text(L10n.number(p.index+1,lang())+" / "+L10n.number(SettingsCatalog.all.size,lang())+" — "+s.title.get(lang()),22f)
         text(s.help.get(lang()));text(t("current")+": "+SettingsReports.display(s,snapshot.values.get(s.key),lang()))
         text(t("default")+": "+SettingsReports.display(s,SettingsCatalog.defaults(this,owner).get(s.key),lang()))
