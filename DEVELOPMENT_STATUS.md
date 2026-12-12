@@ -3,21 +3,24 @@
 ```text
 CURRENT_PACKAGE: P0
 CURRENT_STATUS: PARTIAL
-CURRENT_EFFORT: UNVERIFIED
+CURRENT_EFFORT: HIGH
+EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 REQUESTED_EFFORT: HIGH
 NEXT_PACKAGE: P1
 RECOMMENDED_EFFORT: EXTRA_HIGH
 EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: P0 se še zaključuje; pred P1 je obvezna objavljena zahteva za EXTRA_HIGH. Dejanske nastavitve izvajalca ni mogoče prebrati ali spremeniti s trenutnimi orodji.
-USER_ACTION_REQUIRED: NO
-USER_ACTION: Za vključitev dopolnitve ni potreben poseg; zahteva za menjavo zahtevnosti bo objavljena pred P1.
+EFFORT_CHANGE_REASON: P0 še ni zaključen; po zaključku je obvezna objavljena zahteva za EXTRA_HIGH pred P1.
+USER_ACTION_REQUIRED: YES
+USER_ACTION: Na SM-X306B potrditi odprti administratorski PIN za NASTAVITVE, POMOČ IN POROČILA, nato pustiti katalog odprt. PIN se ne pošilja v klepet.
 SAFE_WORK_WHILE_WAITING: Bralni pregled kode, dokumentacija, primerjava obstoječih dokazov; brez tveganih migracij.
 TEST_RESULTS: VERIFIED podpis in izvor vseh 3 nameščenih APK; 32 kontrol OTA in lokalna simulacija izbora; PARTIAL popis modulov; nove meritve P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T18:27:00+01:00
+UPDATED_AT: 2026-12-12T20:12:00+01:00
 ```
 
 ## P0 in dopolnitev razvojnih zahtev — 12. 12. 2026
 
+- **Aktivno nadaljevanje P0 / WAITING_FOR_USER_ACTION:** urejevalnik ikone je zaprt z obstoječim ZAPRI, brez shranjevanja; preverjena je pot nazaj v glavni meni in do zaščitenega kataloga. Napredni način je zdaj viden, vključno s PREIZKUS, NOVA MREŽA IN GOVOR. Ločeni PIN kataloga ostaja odprt; njegovih nastavitev še ni mogoče pregledati. Prejšnja uporabnikova potrditev je bila sledena z glavnim menijem/razdelkom PACIENT, ne odprtim katalogom. Zahteva je ponovno poslana z natančnim ciljem; zaščite ne obidemo.
+- **Nov bralni dokaz:** v izvorih dejansko nameščenih 932/964 so spodnji renderer in preslikave modulov identični, menija nastavitev ter igre pa spremenjeni. Igre/risanje/učenje/glasba in centralne nastavitve so registrirani v obeh manifestih; novi RecoveryActivity samo v 964. To razlikuje manjkajoč modul od še nepreverjene omogočenosti. P0 ostaja PARTIAL do pregleda dejanskih vrednosti.
 - **Načrt posodobljen, ne nova funkcionalna izdaja:** [enotni P0–P14 načrt in sprejemni kriteriji](docs/DEVELOPMENT_PLAN_P0_P14.md) vključuje AAC Recovery v P1, 30 + 30 govornih primerov in dejansko meritev v P6, celovito obnovo na drugi napravi ter nadgradnjo obstoječih slikovnih predlogov/razvrstitev aktivnosti v P8. Ohranjeni so vsi odprti F + G in vrstni red paketov. Cilja P95 < 300 ms in < 1 s **nista izmerjena rezultata**.
 - **VERIFIED namestitve:** SM-T575 in VOG-L29 imata podpisano **932 / 11120**; SM-X306B ima **964 / 11152**. Preneseni APK se ujemajo s podpisanimi CI artefakti, certifikat je isti, vsi so brez debug zastavice. [P0 poročilo](docs/P0_DEVICE_AUDIT_20261212.md) vsebuje izvor, primerjavo in meje dokazov.
 - **PARTIAL P0:** opažene razlike vključujejo različne izdaje, sintetične/resnične profile ter pisave 1,3 / 1,45 / 2,0. Na drugi tablici so potrjeni odrezani napisi v glavni mreži; prenovljen meni nastavitev je dosegljiv. Natančna vključenost vseh modulov in celotno drevo še nista preverjena. Osebni zajemi ostajajo lokalni, podatki in nastavitve niso spremenjeni.

@@ -70,3 +70,12 @@ V tem obdobju je bila SM-X306B dalj časa fizično odsotna pri menjavi prikloplj
 ## Naslednji korak
 
 Zaključiti popis resničnih modulov in dostopnosti v P0; nato objaviti zahtevo za **EXTRA_HIGH pred P1**, kot zahteva protokol v [razvojnem načrtu](DEVELOPMENT_PLAN_P0_P14.md). Tveganih migracij, obnove osebnih datotek, uvoza Soča ali preurejanja mreže v tem pregledu nismo izvedli.
+
+## Nadaljevanje fizičnega pregleda – 12. 12., okoli 20.10 CET
+
+- Iz dejansko odprtega urejevalnika: ZAPRI (negativni gumb brez zapisovalnega callbacka) → NAZAJ → glavni meni → NASTAVITVE, POMOČ IN POROČILA. Zajemi `p0-editor-list`, `p0-back-settings`, `p0-hub-stable`, `p0-catalog-stable` ostanejo zasebno v isti mapi dokazov. Noben gumb za spreminjanje slike ali shranjevanje ni uporabljen.
+- Napredni glavni meni sedaj dejansko kaže PREIZKUS, NOVA MREŽA IN GOVOR. V kodi je ta gumb v `hubIds` samo ob ADVANCED; to je potrjena razlika dostopnosti med načinoma. Ogledalo in spodnji moduli imajo obstoječo pot prek KOMUNIKATOR; glavni `MirrorPanel` je vdelan v MainActivity, zato odsotnost razreda `MirrorActivity` v manifestu ni manjkajoča funkcija.
+- Primerjava izvorov obeh točno nameščenih artefaktov potrdi identična `PatientModules.kt` in `ModuleConfiguration.kt`, spremenjene `SettingsCenterActivity.kt`, `SettingsActivity.kt` in `GamesActivity.kt`. Oba manifesta vsebujeta igre, risanje, učenje, glasbo in centralne nastavitve; RecoveryActivity je dodana pozneje. Dokaz: `feature-source-comparison.json`. Testov podpisovanja ali že uspešnih regresij nismo ponovno izvajali.
+- **WAITING_FOR_USER_ACTION:** katalog še vedno zahteva obstoječi administratorski PIN. Glavni meni ali razdelek PACIENT ne zadostujeta za pregled centralnih vrednosti. Pravilni poziv je odprt, uporabnik je obveščen in se ne obhaja. Še manjka bralno potrditi dejanske vrednosti modulov, njihovo dosegljivost in končno matriko. To je konkretna preostala meja P0, ne razlog za ponovno programiranje modulov.
+- Med čakanjem je pripravljena sled za P1: `AacHomeLayout.catalog` združi starter/stored po ID, nato uporabi GridV4 in osnutke; GridV4 ima lasten overlay in vrstni red; `AacIconPresentation` vodi pacientove možnosti prikaza. Te točke so kandidati pregleda, **ne dokazan vzrok izgube**; nobena migracija ali obnova ni izvedena.
+- Monitor ADB v5 ob 19:08 UTC beleži 18,539 ure, 2233 vzorcev, 1607 dosegljivih, 21 prehodov v nedosegljivost in 21 obnovitev, brez vrzeli vzorčenja. Zaradi fizične odsotnosti naprave v delu obdobja to ni dokaz 24-urne neprekinjene stabilnosti.
