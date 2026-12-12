@@ -3,6 +3,9 @@
 def aac_recovery_upgrade(active,owner,pref,marker):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
  assert baseline_version=='1.2.964', baseline_version
+ # Match the real second tablet's V4 presentation before either side of the upgrade.
+ grid_setting=f'{root}/{owner}/grid-v4.properties'
+ push_text(grid_setting,'_version=1\nenabled=true\n')
  external='/sdcard/Android/data/com.rehab2/files/NovaRehab'
  catalogue=external+'/data/aac_items.json'
  raw=json.loads(shell('cat '+catalogue));rows=raw if isinstance(raw,list) else raw['items'];by={r['id']:r for r in rows}
@@ -36,6 +39,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();after_home=save('aac-after-home')
  assert json.loads(shell('cat '+catalogue))==before,'An upgrade changed a stored node/field/link'
  assert shell(f'cat {root}/active.properties')==active and 'CI Contact' in shell('cat '+pref)
+ assert 'enabled=true' in shell('cat '+grid_setting),'V4 patient setting changed'
  assert 'synthetic personal file' in shell('cat '+marker)
  after_hashes=all_hashes(shell('find '+external+' -type f -exec sha256sum {} \\;'))
  assert all(after_hashes.get(path)==value for path,value in before_hashes.items()),'Existing external source changed'
