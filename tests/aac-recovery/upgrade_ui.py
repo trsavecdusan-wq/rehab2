@@ -13,6 +13,8 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  # Reproduce the actual old generic PAIN pointer while retaining all existing nodes/edges.
  for key in ['eye','ear','neck','throat']:
   by[key]['imagePath']='system/pain.png';by[key]['iconSource']='SYSTEM'
+ by['belly']['imagePath']='system/pain_belly.png'
+ by['pain_light']['imagePath']='system/pain_mild.png'
  for key in ['eye','ear']:assert key in by['pain']['children']
  by['wc']['children']=['wc_wet','wc_dirty','wc_wet_and_dirty','nurse_help']
  by['please']['children']=['help','wait','repeat','slower','come_to_me','look_at_me','turn_me','fix_me','pogovor','socialno']

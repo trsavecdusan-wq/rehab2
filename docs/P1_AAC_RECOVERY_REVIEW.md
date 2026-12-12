@@ -1,6 +1,21 @@
 # P1 – AAC Recovery
 
-12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Na SM-X306B je **1.2.972 / 11160**; dopolnitev **1.2.974 / 11162** je v preverjanju. To ni potrditev zaključka F + G ali P1.
+12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Na SM-X306B je **1.2.974 / 11162**; dopolnitev **1.2.976 / 11164** je v preverjanju. To ni potrditev zaključka F + G ali P1.
+
+## Aktualni dokazi 974 in dopolnitev 976
+
+Najnovejši rezultat nadomesti prejšnje vmesne zapise spodaj. Podpisana gradnja 49030370263 in UI 49030370205 sta uspešni. Fizična namestitev 974 na SM-X306B uporablja isti certifikat. Slike OKO, UHO, VRAT in GRLO so vizualno različne in ustrezne. Uspešno so pregledane obe izbiri s tremi stranmi, šest straniščnih izbir, SESTRA, skupna MENJAVA prek POMOČ → PROSIM, ČAJ in večnivojski povratki na izvirnih 25 domačih mest. Izolirani test na isti napravi potrdi 490 dekodiranj in 684 zgodovinskih/spolnih preslikav ter varovala osebnih izvirnikov. Fizična ohranitev zunanjih datotek se preverja ločeno od zasebnega indeksa; ta testni UID ne bere pacientove zasebne shrambe.
+
+Fizično odkrita vrzel: TREBUH in MALO BOLI uporabljata stare poti `system/pain_belly.png` oziroma `system/pain_mild.png` iz `AacContentBootstrap.PROFESSIONAL_SYSTEM_ICON_BY_STARTER_ID`, ne samo poti iz `AacStarterContentV1`. Kandidat 976 doda 49 takih poti v isti manifest (354 pomenov, 403 poti po pomenih). Izhaja iz istega pripetega vira 812. Enajst slik, ki se ne ujemajo s trenutnimi ali 812 bajti, je po SHA-256 enakih javnim sistemskim izvirnikom:
+
+- 756 professional pack: `70e5a99022e7310951d11b5eb7593ef815a9c892`;
+- 772 food pack: `baf78d84afc0a840d9d3f311079b90fe3780029e`.
+
+Generator beleži izvorne commite in kontrolne vsote po poti. To je razširitev dokazov o dovoljenih virih, ne dovoljenje za nadomestitev poljubne slike z istim imenom. Osebni indeks in zaščitne oznake ostanejo pred obnovitvijo. Neznana datoteka se ohrani. Stari izvirniki in pacientov JSON se ne spreminjajo.
+
+Kratki avtomatizirani dotiki so odpirali MP3. Uporabnik je potrdil zaslon uvoza MP3, ne pa še vzroka. Navigacijski preizkus 974 z zadržanim dotikom 120 ms uspe. Produktni dotik ni spremenjen in napaka ni razglašena za odpravljeno. Obstoječi PIN za dejanski pregled kataloga ostaja odprt; zaradi tega zasebnih slikovnih vezav še nismo v celoti pregledali. P1 je IN_PROGRESS, ne READY_FOR_NEXT_PACKAGE.
+
+Spodnji zapisi predstavljajo zgodovino prejšnjih kandidatov; neprevzeti testi 966/968/970 niso bili fizične namestitve.
 
 ## Fizični rezultat 972 in preostala vrzel
 

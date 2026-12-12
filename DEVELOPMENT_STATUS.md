@@ -10,19 +10,21 @@ NEXT_PACKAGE: P2
 RECOMMENDED_EFFORT: HIGH
 EFFORT_CHANGE_REQUIRED: NO
 EFFORT_CHANGE_REASON: Uporabnik je potrdil EXTRA HIGH za P1; HIGH za P2 zahtevamo šele po zaključku P1.
-USER_ACTION_REQUIRED: NO
-USER_ACTION: Uporabnik je navedel OKO in UHO; primerjava celotnega drevesa se nadaljuje brez potrebnega posega.
+USER_ACTION_REQUIRED: YES
+USER_ACTION: Na drugi tablici potrditi odprti obstoječi skrbniški PIN za pregled kataloga; PIN-a ne pošiljati v klepet.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
 TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T22:49:00+01:00
+UPDATED_AT: 2026-12-12T23:25:00+01:00
 ```
 
-## P1 – nameščena 972, dopolnitev 974 / 11162 v preverjanju
+## P1 – nameščena 974 / 11162; kandidat 976 / 11164
 
-- **VERIFIED 972 / 11160:** [podpisana gradnja 49027406648](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49027406648) in [nadgradnja sintetičnega profila 49028058568](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49028058568) uspeta. Z istim certifikatom je nadgrajena samo SM-X306B. Fizični zaslon BOLI ME pokaže različni pravilni sliki OKO in UHO; OKO odpre LEVO/DESNO/OBE. Izolirani preizkus razredov nameščenega APK na Androidu 16 potrdi dekodiranje 490 začetnih slik, obnovo v istem procesu, zaščitne oznake, prednost osebne slike in zaznavanje izgubljenega osebnega izvirnika. Testni UID nima dovoljenja INTERNET; test ne poškoduje pacientovih virov.
-- **P1 še IN_PROGRESS:** fizični pregled razkrije preostalo napačno generično sliko VRAT/GRLO. Ta zapisa nista ročno zaščitena. Obstoječi izbirnik spola pozna novejše pregledane poti, ne pa starih generičnih poti. Kandidat 974 dopolni isti manifest na 354 preslikav ter uporabi obstoječi izbirnik spola; stare datoteke in katalog ostanejo. Dodan je pregled vseh primernih zgodovinskih preslikav pri obeh spolnih nastavitvah. Rezultati 974 se še zbirajo.
-- **Fizična navigacija še ni zaključena:** skript je napačno pričakoval povratek NE neposredno na DOM; obstoječa različica se vrača eno raven. Pri nadaljevanju je odprl MP3. Izvor prehoda je radijska tipka; še preverjamo, zakaj avtomatizirani dotik zadene to pot. Teh prekinjenih preizkusov ne štejemo kot uspeh in zaradi njih še ne spreminjamo delujoče navigacije.
-- Radio/medijska glasnost ostaja 0 po uporabnikovi zahtevi. Prva tablica, telefon, main, prejšnje izdaje in skupni OTA so nespremenjeni.
+- **VERIFIED 974:** [podpisana gradnja 49030370263](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49030370263) in [UI nadgradnja 49030370205](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49030370205) uspeta. Z istim certifikatom je nadgrajena samo SM-X306B. Fizično so pravilno prikazane različne slike OKO/UHO/VRAT/GRLO. Obe poti OKO/UHO odpreta vse tri strani; preverjenih je vseh šest izbir TOALETA, skupna MENJAVA prek POMOČ → PROSIM in večnivojski povratek na nespremenjeni DOM. Govor ni slušno preverjen, napravi ostajata utišani po zahtevi uporabnika.
+- **VERIFIED izolirano na Androidu 16:** 490 dekodiranj začetnih slik in 684 pregledov zgodovinskih/spolnih preslikav; varna obnova v istem procesu, zaščitne oznake, prednost osebne slike, nespremenjeni izvirniki in zaznavanje izgubljenega osebnega vira. Lastni testni UID nima dovoljenja INTERNET ali dostopa do pacientove zasebne shrambe. Emulator dodatno ohrani vseh 495 sintetičnih zapisov, vse povezave, datoteke, osebni indeks, UUID/kontakte in vrstni red DOM.
+- **IN_PROGRESS 976:** fizični TREBUH in MALO BOLI še uporabljata stare poti iz bootstrap kataloga. Manifest dopolnjuje 49 dodatnih poti in prepoznavo dokazano enakih izvirnih sistemskih slik 756/772. Vseh 11 lokalnih bajtnih odstopanj je zdaj povezanih s preverjenimi javnimi datotekami v Gitovi zgodovini. Druge neznane lokalne vsebine se ne prepišejo. Kompilacija in celotni JVM za kodo 976 uspeta; končna posodobitev manifesta in podpisana/UI gradnja še nista zaključeni.
+- **VERIFIED ohranitev 974:** vseh 1051 zunanjih datotek je po SHA-256 nespremenjenih; nič dodanega ali odstranjenega. To ne nadomešča pregleda zasebnih vezav.
+- **Odprto:** kratek avtomatizirani dotik je odpiral MP3; držan dotik 120 ms omogoči uspešno celotno navigacijo. Uporabnik je potrdil zaslon uvoza MP3, vzrok napačnega zadetka pa še ni dokazan. Ne označujemo ga za odpravljeno produktno napako. Za celotni pregled zasebnih slikovnih vezav je na tablici odprt obstoječi skrbniški PIN; čakamo uporabnikov vnos. P1 zato še ni zaključen in HIGH za P2 še ni zahtevan.
+- Prva tablica, telefon, main, prejšnje izdaje, podpisovanje in skupni OTA so nespremenjeni. ADB se spremlja v ozadju; obdobje vsebuje prekinitve in še ne dokazuje 24-urne neprekinjene stabilnosti.
 
 ## P1 – prejšnja kontrolna točka pred namestitvijo 972
 

@@ -123,10 +123,13 @@ public class DumpInstrumentation extends Instrumentation {
             while(keys.hasNext()) {
                 String id=keys.next();if(homeIds.contains(id))continue;
                 org.json.JSONObject row=recoveryRows.getJSONObject(id);
-                File old=new File(sandbox,"NovaRehab/icons/"+row.getString("legacyPath"));
-                if(!old.isFile())try(java.io.InputStream in=assets.open("NovaRehab/icons/"+row.getString("legacyPath"));FileOutputStream out=new FileOutputStream(old)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+                java.util.Iterator<String> paths=row.getJSONObject("legacySources").keys();
+                while(paths.hasNext()) {
+                String oldPath=paths.next();
+                File old=new File(sandbox,"NovaRehab/icons/"+oldPath);
+                if(!old.isFile())try(java.io.InputStream in=assets.open("NovaRehab/icons/"+oldPath);FileOutputStream out=new FileOutputStream(old)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
                 byte[] originalHash=digest(old);
-                Object item=parse.invoke(parser,new org.json.JSONObject().put("id",id).put("imagePath",row.getString("legacyPath")).put("iconSource","SYSTEM"),0);
+                Object item=parse.invoke(parser,new org.json.JSONObject().put("id",id).put("imagePath",oldPath).put("iconSource","SYSTEM"),0);
                 File chosen=(File)invoke(images,"resolve",isolated,item);
                 org.json.JSONObject variant=row.has("genderVariants")?row.getJSONObject("genderVariants").getJSONObject(gender.toLowerCase(java.util.Locale.ROOT)):null;
                 String expected=variant==null?row.getString("reviewedSha256"):variant.getString("sha256");
@@ -137,6 +140,7 @@ public class DumpInstrumentation extends Instrumentation {
                 android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(chosen.getPath(),options);
                 check(bitmap!=null,"Unreadable recovered image: "+id);bitmap.recycle();
                 check(java.util.Arrays.equals(originalHash,digest(old)),"Legacy source modified: "+id);historicalCount++;
+                }
             }
         }
         invoke(voiceSettings,"saveGender",isolated,"FEMALE");

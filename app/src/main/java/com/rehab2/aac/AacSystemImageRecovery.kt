@@ -6,7 +6,7 @@ import java.io.File
 
 /** Complements the existing image resolver. No catalogue or private binding is rewritten. */
 internal object AacSystemImageRecovery {
-    private data class Entry(val oldPath: String, val oldHashes: Set<String>, val path: String, val hashes: Map<String, String>)
+    private data class Entry(val oldSources: Map<String, Set<String>>, val path: String, val hashes: Map<String, String>)
     @Volatile private var entries: Map<String, Entry>? = null
     @Synchronized private fun entries(c: Context): Map<String, Entry> = entries ?: run {
         val data = JSONObject(c.assets.open("NovaRehab/data/aac_verified_recovery.json").bufferedReader().use { it.readText() })
@@ -15,6 +15,13 @@ internal object AacSystemImageRecovery {
         rows.keys().asSequence().associateWith { id ->
             val r = rows.getJSONObject(id)
             val hashes = r.getJSONArray("compatibleLegacySha256")
+            val oldSources = mutableMapOf(r.getString("legacyPath") to (0 until hashes.length()).map { hashes.getString(it) }.toSet())
+            r.optJSONObject("legacySources")?.let { sources ->
+                sources.keys().forEach { path ->
+                    val allowed = sources.getJSONObject(path).getJSONArray("compatibleSha256")
+                    oldSources[path] = (0 until allowed.length()).map { allowed.getString(it) }.toSet()
+                }
+            }
             val targets = mutableMapOf(r.getString("reviewedPath") to r.getString("reviewedSha256"))
             r.optJSONObject("genderVariants")?.let { variants ->
                 for (gender in listOf("female", "male")) {
@@ -22,7 +29,7 @@ internal object AacSystemImageRecovery {
                     targets[variant.getString("imagePath")] = variant.getString("sha256")
                 }
             }
-            Entry(r.getString("legacyPath"), (0 until hashes.length()).map { hashes.getString(it) }.toSet(), r.getString("reviewedPath"), targets)
+            Entry(oldSources, r.getString("reviewedPath"), targets)
         }.also { entries = it }
     }
     private fun root(c: Context) = c.getExternalFilesDir(null)?.let { File(it, "NovaRehab/icons") }
@@ -38,11 +45,11 @@ internal object AacSystemImageRecovery {
         // The fixed home pictures already have their own approved overlay.
         if (item.id in AacHomeLayout.ids) return null
         val entry = entries(c)[item.id] ?: return null
-        if (item.imagePath != entry.oldPath) return null
+        val oldHashes = entry.oldSources[item.imagePath] ?: return null
         // Reuse the existing patient/gender selector; never rewrite the stored item.
         val selected = AacAuditedIcons.variant(item.copy(imagePath = entry.path), AacPatientVoiceSettings.male(c)) ?: entry.path
         val hash = entry.hashes[selected] ?: return null
-        VerifiedSystemIconRecovery.reviewed(root(c) ?: return null, entry.oldPath, entry.oldHashes,
+        VerifiedSystemIconRecovery.reviewed(root(c) ?: return null, item.imagePath, oldHashes,
             selected, hash, bundled(c, selected), replace)
     }.getOrNull()
 
