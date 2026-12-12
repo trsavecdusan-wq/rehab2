@@ -107,6 +107,7 @@ public class IncidentInstrumentation extends Instrumentation {
         return b.array(); // Codec fixture only; not a voice, accent or perceived loudness test.
     }
     private void speech(Context c,Bundle result)throws Exception {
+        if(speechAction.equals("localTts")){localTts(c,result);return;}
         if(speechAction.equals("playback")){playback(c,result);return;}
         Object preferences=unit("aac.AacPatientVoiceSettings");
         Object images=call(unit("aac.AacPatientImages"),"store",c);
@@ -166,6 +167,70 @@ public class IncidentInstrumentation extends Instrumentation {
         check(legacy.equals(call(coordinator,"getOrGenerateSpeechFile","Synthetic legacy sentence","sl","echo",.75,true)),"Explicit legacy fallback lost");
         check(read(legacy).equals("original unverified fixture"),"Legacy source overwritten");
         result.putString("speech","PASS "+checks+" isolated preference/cache/request checks; generated fixture is NOT audible speech evidence");
+    }
+    /** Real device engine through the public player in a separate UID, without API credentials
+     * or patient data. A provider can have its own network access: this is not an offline test. */
+    private void localTts(final Context base,Bundle result)throws Exception {
+        final Context resources=base.createPackageContext("com.rehab2",0);
+        final Context c=new android.content.ContextWrapper(base){
+            public android.content.res.AssetManager getAssets(){return resources.getAssets();}
+            public android.content.res.Resources getResources(){return resources.getResources();}
+            public Context getApplicationContext(){return this;}
+        };
+        final Class<?> audio=loader.loadClass("com.rehab2.aac.AacAudioPlayer"),listener=loader.loadClass("com.rehab2.aac.AacAudioPlayer$SpeechListener");
+        final Class<?> f1=loader.loadClass("kotlin.jvm.functions.Function1");
+        final Object kotlinUnit=loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        final Object debug=Proxy.newProxyInstance(loader,new Class[]{f1},new InvocationHandler(){public Object invoke(Object p,Method m,Object[] a){return kotlinUnit;}});
+        final Object[] player={null};final Throwable[] failure={null};
+        runOnMainSync(new Runnable(){public void run(){try{player[0]=audio.getConstructor(Context.class,f1).newInstance(c,debug);}catch(Throwable e){failure[0]=e;}}});
+        if(failure[0]!=null)throw new AssertionError(failure[0]);
+        final Field ready=audio.getDeclaredField("isTtsReady"),failed=audio.getDeclaredField("isTtsFailed"),engineField=audio.getDeclaredField("textToSpeech");
+        ready.setAccessible(true);failed.setAccessible(true);engineField.setAccessible(true);
+        JSONArray samples=new JSONArray();
+        try {
+            long deadline=android.os.SystemClock.elapsedRealtime()+15000;
+            while(!ready.getBoolean(player[0])&&!failed.getBoolean(player[0])&&android.os.SystemClock.elapsedRealtime()<deadline)Thread.sleep(50);
+            android.speech.tts.TextToSpeech engine=(android.speech.tts.TextToSpeech)engineField.get(player[0]);
+            result.putString("ttsInit",ready.getBoolean(player[0])?"READY":failed.getBoolean(player[0])?"FAILED":"TIMEOUT");
+            if(!ready.getBoolean(player[0]))return;
+            String owner=(String)call(call(unit("aac.AacPatientImages"),"store",c),"currentPatientId");
+            for(final String language:new String[]{"sl","uk"}) {
+                final int available=engine.isLanguageAvailable(java.util.Locale.forLanguageTag(language));
+                for(final double speed:new double[]{.75,1,1.25}) {
+                    check(Boolean.TRUE.equals(call(unit("aac.AacPatientVoiceSettings"),"saveSelection",c,owner,false,"echo",speed)),"Offline preference save");
+                    final java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+                    final long[] times={0,0};final String[] state={"TIMEOUT"};final float[] actual={0,0};
+                    Object events=Proxy.newProxyInstance(loader,new Class[]{listener},new InvocationHandler(){public Object invoke(Object p,Method m,Object[] a)throws Throwable{
+                        if(m.getName().equals("beforeAudioPlayback")){call(a[0],"invoke",true);return null;}
+                        if(m.getName().equals("handlesCommunicationAudio"))return false;
+                        if(m.getName().equals("onSpeechStarted")){
+                            times[0]=android.os.SystemClock.elapsedRealtime();
+                            Field media=audio.getDeclaredField("mediaPlayer");media.setAccessible(true);
+                            android.media.PlaybackParams params=((android.media.MediaPlayer)media.get(player[0])).getPlaybackParams();
+                            actual[0]=params.getSpeed();actual[1]=params.getPitch();
+                        }
+                        if(m.getName().equals("onSpeechCompleted")){state[0]="COMPLETED";times[1]=android.os.SystemClock.elapsedRealtime();done.countDown();}
+                        if(m.getName().equals("onSpeechError")){state[0]="UNAVAILABLE";done.countDown();}
+                        return null;
+                    }});
+                    call(player[0],"setSpeechListener",events);
+                    runOnMainSync(new Runnable(){public void run(){try{call(player[0],"speakText",language.equals("sl")?"Hvala. Lep dan.":"Дякую. Гарного дня.",language);}catch(Throwable e){failure[0]=e;done.countDown();}}});
+                    check(done.await(45,java.util.concurrent.TimeUnit.SECONDS),"Local speech did not complete or report an error");
+                    if(failure[0]!=null)throw new AssertionError(failure[0]);
+                    JSONObject sample=new JSONObject().put("language",language).put("requestedSpeed",speed).put("languageAvailability",available).put("status",state[0]);
+                    if(state[0].equals("COMPLETED")){
+                        check(actual[0]==1f&&actual[1]==1f,"TTS speed applied twice at playback");
+                        JSONObject diagnostic=new JSONObject((String)call(unit("aac.SpeechPlaybackDiagnostic"),"read",c));
+                        check(diagnostic.getString("source").equals("android_tts")&&diagnostic.getString("language").equals(language),"Wrong speech source or language");
+                        check(diagnostic.getDouble("encodedSpeed")==speed,"Wrong TTS encoded rate");
+                        sample.put("playbackRate",actual[0]).put("pitch",actual[1]).put("elapsedMs",times[1]-times[0]);
+                    }
+                    samples.put(sample);
+                }
+            }
+            result.putString("localTts",samples.toString());
+            result.putString("listening","NOT_TESTED: engine callbacks and route only");
+        } finally {runOnMainSync(new Runnable(){public void run(){try{call(player[0],"release");}catch(Exception ignored){}}});}
     }
     /** Real retained speech supplied as a COPY to this test UID. Uses production native player.
      * Measurements are MediaPlayer callbacks, not a microphone/acoustic measurement. */

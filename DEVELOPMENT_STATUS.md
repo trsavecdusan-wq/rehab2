@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Kontrola 952 in fizičnega lokalnega govora — 12. 12. 2026
+
+- **VERIFIED**: podpisana gradnja 952 [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164) uspe. Kandidat še ni nameščen. Prvi UI tek [48909176358](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176358) se ustavi pri začetnem `adb root` izoliranega emulatorja, pred namestitvijo ali preverjanjem aplikacije; ponovitev poteka. To ni uspešen UI test niti dokaz napake aplikacije.
+- **VERIFIED 950 CI**: incident [48907081923](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48907081923), vodič [48907103721](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48907103721) in igre [48907095160](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48907095160) uspejo. Ohranjeni so testi podpisane nadgradnje, obnovitve, govornega predpomnilnika, nastavitev in dokumentov.
+- **VERIFIED fizično na 948**: javna pot lokalnega Android TTS na SM-X306B uspešno konča SL/UK pri 0,75 / 1 / 1,25 (šest kombinacij, n = 1). Diagnostika potrjuje `android_tts`, pravi jezik in kodirano hitrost; MediaPlayer uporablja hitrost in višino 1. Test ima lasten UID in sintetični stavek. **NOT_TESTED**: poslušanje teh lokalnih glasov in izvedba ob izključenem internetu; pogon TTS ima lahko lastno omrežno dovoljenje.
+- ADB v5 nadaljuje read-only pregled na 30 s. Ob zadnjem pregledu sta SM-X306B (transport 31) in Huawei dosegljiva. Dva dosedanja izteka odjemalca ne dokazujeta izgube USB; 2/24-urni rezultat še ni dosežen. Javnega OTA, drugih naprav ali varnostnih nastavitev nismo spremenili.
+
 ## Naslednji sklop F + G — grafične nastavitve 1.2.952 / 11140
 
 - **IMPLEMENTED / IN_PROGRESS**: osrednji zaščiteni katalog dobi barvne kategorije, simbole, gumbe najmanj 64 dp, stalni Nazaj, jasno oznako osnutka, prazno iskanje in napredek vodiča. Shranjevanje in zaščite ostanejo isti. 52 jezikovnih testov, preverba slovarjev, sintaksa testnih skript in kompilacija Kotlin/Java (2 min 48 s) uspejo; podpisana gradnja in UI test še sledita. To ni celotna prenova vseh menijev.

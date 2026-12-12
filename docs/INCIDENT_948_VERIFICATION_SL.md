@@ -52,6 +52,21 @@ Monitor vsakih 30 sekund bere samo ciljno drugo tablico in njen USB-vmesnik. Bel
 
 ## Omejitve in nadaljevanje
 
+### Dodatna fizična kontrola lokalnega Android TTS
+
+Na SM-X306B / Android 16 s podpisano 948 je ločena instrumentacija izvedla dejanski javni `speakText` brez servisnega ključa in s sintetičnim stavkom. Vseh šest kombinacij SL/UK × 0,75/1/1,25 se konča brez napake. Diagnostika potrdi `android_tts`, izbrani jezik in kodirano hitrost; MediaPlayer ostane pri hitrosti 1 in višini 1 (brez dvojnega spreminjanja).
+
+| Jezik | Nastavljena hitrost | Trajanje dogodkov predvajalnika (ms), n = 1 |
+| --- | --- | --- |
+| SL | 0,75 | 1913 |
+| SL | 1 | 1607 |
+| SL | 1,25 | 1311 |
+| UK | 0,75 | 2094 |
+| UK | 1 | 1759 |
+| UK | 1,25 | 1452 |
+
+To ni meritev akustike ali od dotika. Glasnost ni bila spremenjena in **poslušanje lokalnih glasov ni opravljeno**. Omrežje ni bilo izključeno: odsotnost dovoljenja INTERNET v testnem UID ne zagotavlja odsotnosti omrežja pri sistemskem pogonu. Dokazilo: ignorirani `build/incident-938-second-tablet/speech-948-local-tts-before.txt`. Izvirni pacientov profil in njegove nastavitve niso uporabljeni ali spremenjeni.
+
 **NOT_TESTED**: celotna fizična matrika lokalnih SL/UK TTS pogonov, spremenjenega glasu brez interneta, vodiča/učenja/statusnih stavkov, radia med govorom, vseh kontaktnih prekinitev ter prevedenih in istojezičnih klicev s starejšim telefonom. Starejši telefonski APK še ne uporablja novega faktorja za neoznačene posnetke; nove generirane datoteke imajo hitrost že kodirano. Namestitev druge naprave ni izvedena.
 
 Fizično nismo izvajali nove OTA namestitve iz obnovitvenega zaslona, ker javni OTA še vedno ponuja 938 in ne sme zamenjati novejšega popravka. Vnos PIN-a/izolacija/ponovna vzpostavitev sta avtomatsko preverjena na emulatorju s sintetičnimi podatki. Celotni F + G in odprti paket H ostajata ločena, nedokončana sklopa.
