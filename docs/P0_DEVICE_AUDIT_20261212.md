@@ -1,6 +1,6 @@
 # P0 – dejanske namestitve in dostopnost, 12. 12. 2026
 
-**PARTIAL.** Preverjeni so izvor APK, zasloni, sistemska pisava/gostota in del uporabniških poti. To še ni pregled vseh omogočenih polj resničnih profilov ali celotnega komunikacijskega drevesa. V tem koraku ni novega APK, namestitve ali spremembe pacientovih nastavitev.
+**COMPLETED – pregled P0, 20.37 CET.** Preverjeni so izvor APK, zasloni, sistemska pisava/gostota, dostopne poti in dejanske vrednosti osrednjih modulov na SM-X306B. To ni funkcionalna potrditev vseh modulov ali pregled celotnega komunikacijskega drevesa; zasebne vrednosti prve tablice niso prebrane. V tem koraku ni novega APK, namestitve ali spremembe pacientovih nastavitev. Spodnja vmesna stanja PARTIAL in čakanje na PIN nadomesti zaključek na koncu dokumenta.
 
 ## Namestitve – VERIFIED
 
@@ -79,3 +79,21 @@ Zaključiti popis resničnih modulov in dostopnosti v P0; nato objaviti zahtevo 
 - **WAITING_FOR_USER_ACTION:** katalog še vedno zahteva obstoječi administratorski PIN. Glavni meni ali razdelek PACIENT ne zadostujeta za pregled centralnih vrednosti. Pravilni poziv je odprt, uporabnik je obveščen in se ne obhaja. Še manjka bralno potrditi dejanske vrednosti modulov, njihovo dosegljivost in končno matriko. To je konkretna preostala meja P0, ne razlog za ponovno programiranje modulov.
 - Med čakanjem je pripravljena sled za P1: `AacHomeLayout.catalog` združi starter/stored po ID, nato uporabi GridV4 in osnutke; GridV4 ima lasten overlay in vrstni red; `AacIconPresentation` vodi pacientove možnosti prikaza. Te točke so kandidati pregleda, **ne dokazan vzrok izgube**; nobena migracija ali obnova ni izvedena.
 - Monitor ADB v5 ob 19:08 UTC beleži 18,539 ure, 2233 vzorcev, 1607 dosegljivih, 21 prehodov v nedosegljivost in 21 obnovitev, brez vrzeli vzorčenja. Zaradi fizične odsotnosti naprave v delu obdobja to ni dokaz 24-urne neprekinjene stabilnosti.
+
+## Zaključek P0 – fizično prebran katalog SM-X306B
+
+Po potrjenem PIN-u so dosegljivi centralni katalog, kategorije, jeziki uporabnikov/prejemnikov, pomoč, obnova, PDF/CSV, zgodovina in vodič. V tem koraku smo odprli kategorije **Spodnji meni**, **Igre** in **Risanje**, prebrali dejanske trenutne vrednosti in se vrnili na komunikator. Prejšnjih uspešnih testov pomoči, izvoza, obnove ali podpisovanja nismo ponovno izvajali.
+
+| Funkcija | V nameščenem APK | Dejanska vrednost SM-X306B | Dostopnost | Fizični obseg |
+|---|---|---|---|---|
+| VIDEO / GALERIJA / OGLEDALO / APLIKACIJE / UČENJE | Da | Vključeno | Glavna spodnja vrstica | Prikaz in nastavitve; brez novega celotnega funkcionalnega testa |
+| GLASBA | Da | Izključeno | Katalog → Spodnji meni | Prebrana vrednost; predvajalnik ni zagnan |
+| IGRE | Da | Izključeno | Katalog → Igre | Dosegljiva kategorija, vrednost in začetne stopnje; brez spreminjanja ali igranja |
+| RISANJE | Da | Izključeno | Katalog → Risanje | Dosegljiva kategorija, vrednost in motivi; brez nove risbe |
+| Spodnji meni | Da | 58 dp; VIDEO, GALERIJA, OGLEDALO, APLIKACIJE, GLASBA, UČENJE, IGRE, RISANJE | Katalog → Spodnji meni | Prebran vrstni red in višina; nespremenjena |
+
+Dokazi: `p0-catalog-unlocked`, `p0-modules-values`, `p0-modules-lower`, `p0-games-values`, `p0-drawing-values`, `p0-exit-catalog` v zasebni mapi `build/p0-current-20261212`. Zajemi modulov, iger in risanja so tudi vizualno pregledani. NAZAJ je vrnil na glavno mrežo; nadaljnji načrtovani dotik za izhod iz nastavitev je varovalo ustavilo, ker tega gumba na glavni mreži ni. Neveljaven dotik se ni izvedel.
+
+Razlogi za manj funkcij/različen videz so za opaženo primerjavo dokazani: različni izdaji 932/964, sintetični CI profil z vključenimi dodatnimi moduli proti izključenim modulom resničnega profila, terapevtski/napredni način ter različna pisava/gostota. Odrezani napisi ostanejo napaka za P3; odsotne oziroma nedostopne osebne ikone ostanejo P1. Ne trdimo, da vse razlike osebnih slik izvirajo iz nastavitev modulov.
+
+**Predaja:** P0 pregled zaključen, HIGH → EXTRA_HIGH pred tveganimi posegi P1. Prva tablica in telefon sta samo primerjalni osnovi in nista nadgrajena. F + G ostaja PARTIAL; njegova funkcionalna preverjanja in preostali kriteriji so ohranjeni. Noben izključen modul ni bil samodejno vključen.

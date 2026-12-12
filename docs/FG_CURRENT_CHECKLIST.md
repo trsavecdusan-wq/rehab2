@@ -29,7 +29,7 @@
 
 ## Naslednje preverjanje
 
-Nadgradnja 964 je preverjena. Po novem celovitem naročilu najprej poteka **P0**, nato kritična obnova ikon **P1**; odprti F + G se ohrani kot **P8**. [Enotni načrt P0–P14](DEVELOPMENT_PLAN_P0_P14.md) določa vrstni red, zahtevnost in sprejemne kriterije; ne ustvarja druge implementacije modulov. [Trenutni P0 pregled](P0_DEVICE_AUDIT_20261212.md) loči resnične namestitve in profile od sintetičnih testov.
+Nadgradnja 964 je preverjena. **P0 pregled je zaključen**; na SM-X306B so dejansko prebrane izključene igre, risanje in glasba ter vključeni ostali spodnji moduli. Naslednja je kritična obnova ikon **P1**, pred katero je objavljena zahteva za EXTRA_HIGH; odprti F + G se ohrani kot **P8**. [Enotni načrt P0–P14](DEVELOPMENT_PLAN_P0_P14.md) določa vrstni red, zahtevnost in sprejemne kriterije; ne ustvarja druge implementacije modulov. [Končni P0 pregled](P0_DEVICE_AUDIT_20261212.md) loči resnične namestitve in profile od sintetičnih testov ter izrecno omeji obseg fizičnega preverjanja.
 
 Preostale nastavitve vključujemo prek obstoječih avtoritativnih shramb, brez vzporednih zapisov ali prerazporeditve mreže. Napaka prepisa neveljavne datoteke `StatusOrientationSettings` je fizično dokazana na 962 in popravljena ter preverjena na 964; ta popravek še ne pomeni vključitve v centralni katalog. Preostale globalne nastavitve je treba ločiti od pacientovih, preden se vključi njihove zapisovalce in zgodovino. Overjene vloge in varna dostava poročil zahtevajo zaključeno avtentikacijsko zasnovo, ne samo vnos imena ali e-poštnega naslova. Preostali D/H ostajajo odprti; gradiva URI Soča ne označujemo kot uvoženega in PDF-jev ne obdelujemo.
 

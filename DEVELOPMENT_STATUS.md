@@ -2,22 +2,31 @@
 
 ```text
 CURRENT_PACKAGE: P0
-CURRENT_STATUS: PARTIAL
+CURRENT_STATUS: COMPLETED
 CURRENT_EFFORT: HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 REQUESTED_EFFORT: HIGH
 NEXT_PACKAGE: P1
 RECOMMENDED_EFFORT: EXTRA_HIGH
-EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: P0 še ni zaključen; po zaključku je obvezna objavljena zahteva za EXTRA_HIGH pred P1.
+EFFORT_CHANGE_REQUIRED: YES
+EFFORT_CHANGE_REASON: P0 pregled je zaključen. P1 obravnava izgubljene osebne ikone, celotno drevo in tvegane obnovitve oziroma migracije.
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Na SM-X306B potrditi odprti administratorski PIN za NASTAVITVE, POMOČ IN POROČILA, nato pustiti katalog odprt. PIN se ne pošilja v klepet.
+USER_ACTION: Prestavi zahtevnost Codexa iz HIGH na EXTRA HIGH in potrdi spremembo pred izvajanjem obnovitev P1.
 SAFE_WORK_WHILE_WAITING: Bralni pregled kode, dokumentacija, primerjava obstoječih dokazov; brez tveganih migracij.
-TEST_RESULTS: VERIFIED podpis in izvor vseh 3 nameščenih APK; 32 kontrol OTA in lokalna simulacija izbora; PARTIAL popis modulov; nove meritve P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T20:12:00+01:00
+TEST_RESULTS: VERIFIED izvor nameščenih APK in razlike okolij; fizično prebrani moduli SM-X306B, igre/risanje/glasba izključeni; P0 pregled zaključen, ne funkcionalna potrditev vseh modulov. Obnova ikon in meritve P6/P8 NOT_TESTED.
+UPDATED_AT: 2026-12-12T20:37:17+01:00
 ```
 
+## Zaključen P0 – zahteva za EXTRA HIGH pred P1
+
+- **COMPLETED P0, pregled stanja:** po uporabnikovem vnosu PIN-a je dejansko odprt in pregledan katalog na SM-X306B. VIDEO, GALERIJA, OGLEDALO, APLIKACIJE in UČENJE so vključeni; GLASBA, IGRE in RISANJE izključeni. Spodnji meni ima 58 dp višine. Kategorije so dosegljive, pregledane vrednosti in slike so shranjene lokalno. Nobena vrednost ni spremenjena in nobena skupina sprememb shranjena; tablica je spet na glavni mreži.
+- **Pojasnjeno neskladje:** prva tablica in telefon ostajata na 932, druga tablica na 964; prenovljeni zasloni niso enaki. Sintetični CI profil izrecno omogoča dodatne module, dejanski profil jih izključuje. Pisava 2,0 in višina menija 58 dp pokažeta izreze, ki jih CI pri 1,3 ni pokril. Napredni način dodatno odpre preizkusne poti. Podrobnosti in omejitve: [končno poročilo P0](docs/P0_DEVICE_AUDIT_20261212.md).
+- **Meja zaključka:** zaključen je pregled, ne popravilo grafike, celovita obnova ikon ali funkcionalni sprejem F + G. Za prvo tablico ostajajo zasebne vrednosti modulov neprebrane; znana sta dejanski prikaz in izvor APK. Igre/risanje niso bile samovoljno vključene ali zagnane. Nepreizkušene funkcije ostajajo tako označene v matriki.
+- **Zahtevana sprememba:** pred P1 prestaviti HIGH → EXTRA HIGH. Med čakanjem je opravljen varen pregled nalagalnika, združevanja katalogov in predstavitvenih slojev; [priprava P1](docs/P1_READ_ONLY_HANDOFF.md) loči opažanja v kodi od še nedokazanega vzroka. Brez migracij, sprememb OTA, novega APK ali posega v osebne slike.
+
 ## P0 in dopolnitev razvojnih zahtev — 12. 12. 2026
+
+Spodaj je zgodovina vmesnih stanj; zgornji zaključek nadomesti prejšnje čakanje na PIN.
 
 - **Aktivno nadaljevanje P0 / WAITING_FOR_USER_ACTION:** urejevalnik ikone je zaprt z obstoječim ZAPRI, brez shranjevanja; preverjena je pot nazaj v glavni meni in do zaščitenega kataloga. Napredni način je zdaj viden, vključno s PREIZKUS, NOVA MREŽA IN GOVOR. Ločeni PIN kataloga ostaja odprt; njegovih nastavitev še ni mogoče pregledati. Prejšnja uporabnikova potrditev je bila sledena z glavnim menijem/razdelkom PACIENT, ne odprtim katalogom. Zahteva je ponovno poslana z natančnim ciljem; zaščite ne obidemo.
 - **Nov bralni dokaz:** v izvorih dejansko nameščenih 932/964 so spodnji renderer in preslikave modulov identični, menija nastavitev ter igre pa spremenjeni. Igre/risanje/učenje/glasba in centralne nastavitve so registrirani v obeh manifestih; novi RecoveryActivity samo v 964. To razlikuje manjkajoč modul od še nepreverjene omogočenosti. P0 ostaja PARTIAL do pregleda dejanskih vrednosti.
