@@ -16,8 +16,9 @@ public class IncidentInstrumentation extends Instrumentation {
     private boolean staged;
     private String recoveryAction="";
     private String speechAction="";
+    private boolean syntheticSpeechFixture;
     private int checks;
-    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); recoveryAction=args==null?"":args.getString("recovery",""); speechAction=args==null?"":args.getString("speech",""); start(); }
+    public void onCreate(Bundle args) { super.onCreate(args); baseline=args!=null&&args.containsKey("baseline"); staged=args!=null&&args.containsKey("staged"); recoveryAction=args==null?"":args.getString("recovery",""); speechAction=args==null?"":args.getString("speech",""); syntheticSpeechFixture=args!=null&&"synthetic".equals(args.getString("speechFixture")); start(); }
     private void check(boolean value,String label) { checks++;if(!value)throw new AssertionError(label); }
     private Object unit(String name)throws Exception{return loader.loadClass("com.rehab2."+name).getField("INSTANCE").get(null);}
     private Object call(Object o,String name,Object...args)throws Exception {
@@ -241,12 +242,22 @@ public class IncidentInstrumentation extends Instrumentation {
             public android.content.res.Resources getResources(){return resources.getResources();}
             public Context getApplicationContext(){return this;}
         };
-        final File source=new File(base.getExternalFilesDir(null),"retained-speech.wav");
+        // Create CI PCM inside this probe UID. Files pushed by root into Android 11
+        // scoped external storage are not proof that the app UID can open them.
+        check(!syntheticSpeechFixture||speechAction.equals("race"),"Synthetic fixture only for event-order tests");
+        final File source=syntheticSpeechFixture?new File(base.getCacheDir(),"synthetic-gate.wav"):new File(base.getExternalFilesDir(null),"retained-speech.wav");
+        if(syntheticSpeechFixture){
+            java.nio.ByteBuffer wav=java.nio.ByteBuffer.allocate(16044).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            wav.put("RIFF".getBytes("US-ASCII")).putInt(16036).put("WAVEfmt ".getBytes("US-ASCII")).putInt(16);
+            wav.putShort((short)1).putShort((short)1).putInt(8000).putInt(16000).putShort((short)2).putShort((short)16);
+            wav.put("data".getBytes("US-ASCII")).putInt(16000); // Remaining zero bytes: one second of silence.
+            try(java.io.FileOutputStream out=new java.io.FileOutputStream(source)){out.write(wav.array());}
+        }
         check(source.isFile(),"Supply a retained speech COPY in probe storage");
         final byte[] original=digest(source);
         android.media.MediaMetadataRetriever metadata=new android.media.MediaMetadataRetriever();
         final long duration;try{metadata.setDataSource(source.getPath());duration=Long.parseLong(metadata.extractMetadata(9));}finally{metadata.release();}
-        check(duration>=500,"Real speech fixture too short for timing");
+        check(duration>=500,"Speech fixture too short for event timing");
         final Class<?> audio=loader.loadClass("com.rehab2.aac.AacAudioPlayer"),listener=loader.loadClass("com.rehab2.aac.AacAudioPlayer$SpeechListener");
         final Class<?> f1=loader.loadClass("kotlin.jvm.functions.Function1");
         // Build a synthetic AAC selection with a retained recording. Use the PUBLIC selection
@@ -278,6 +289,7 @@ public class IncidentInstrumentation extends Instrumentation {
         try {
             if(speechAction.equals("race")){
                 playbackRace(c,player[0],item,listener,result);
+                result.putString("fixture",syntheticSpeechFixture?"synthetic silence; no acoustic claim":"retained speech copy");
                 check(java.util.Arrays.equals(original,digest(source)),"Retained source modified by cancellation");
                 return;
             }

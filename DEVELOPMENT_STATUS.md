@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## Dopolnilna preverjanja 952 in iskanje 954 — 12. 12. 2026
+
+- **VERIFIED**: [ozki zaslon 952](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) uspe v SL/UK pri 360 dp in pisavi 1,3. Vizualni pregled začetnega zaslona SL, kategorij UK in urejevalnika UK potrdi čitljivost in dosegljivi potrditvi; daljša vsebina se pomika, Nazaj ostane na vrhu.
+- **FAILED_TEST priprava vzorca**: [incident 952](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911552895) prestane nadgradnjo iz 938, ponovne zagone, obnovitveni prag/PIN/izolacijo in govorne nastavitve, nato se ustavi, ker ločeni proces ne vidi zvočnega vzorca, ki ga je v zunanjo shrambo naložil root emulatorja. To ni uspešen preizkus asinhronega govora. Popravljena priprava ustvari sintetično tišino v lastnem UID; ponovitev sledi. Fizični testi z dostopno kopijo posnetka so ločeno uspešni.
+- **IN_PROGRESS 954 / 11142**: katalog išče tudi po prevedeni kategoriji in kombinaciji besed ter ohrani izraz ob vrnitvi iz urejevalnika. Kompilacija in celotni JVM uspejo, vključno s 430 novimi preverjanji. Podpisana gradnja/UI/namestitev 954 še niso izvedeni. Na drugi tablici ostaja 952; drugih naprav in OTA ne spreminjamo.
+- ADB v5 nadaljuje; trije izteki odjemalca imajo prisoten USB brez zabeležene sistemske napake in sledijo jim uspešni vzorci. Dve uri še nista doseženi. F + G ostaja **PARTIAL**.
+
 ## Trenutno nameščena testna 1.2.952 / 11140 — 12. 12. 2026
 
 - **VERIFIED**: podpisana gradnja [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164) in ponovljeni test zaščitenih nastavitev [48909176358](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176358) uspejo. Prvi poskus slednjega je odpovedal pri zagonu emulatorjevega ADB, pred namestitvijo. SL/UK zasloni kategorij, iskanja, pomoči, vodiča, osnutka in stalnega Nazaj so tudi vizualno pregledani.

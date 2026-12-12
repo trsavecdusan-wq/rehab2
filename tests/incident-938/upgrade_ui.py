@@ -79,14 +79,9 @@ def incident938_upgrade(active,owner,pref,marker):
   (out/'speech-948-persistence.txt').write_text(result)
   assert 'PASS persisted' in result,result
   checks.append('Isolated actual Android preference/coordinator/cache tests: two roles, three rates, SL/UK, no-key save, strict legacy separation, no A-B-A stale selection and process restart persistence; synthetic codec fixture only')
-  # Synthetic PCM is sufficient for event ordering; never upload patient speech to CI.
-  import wave
-  fixture=out/'synthetic-gate-fixture.wav'
-  with wave.open(str(fixture),'wb') as w:
-   w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000);w.writeframes(bytes(16000))
-  target='/sdcard/Android/data/com.rehab2.incidentprobe/files'
-  shell('mkdir -p '+target);adb('push',str(fixture),target+'/retained-speech.wav')
-  result=adb('shell','am','instrument','-w','-e','speech','race',probe)
+  # Probe creates PCM in its own UID; root-pushed scoped-storage files may be inaccessible.
+  # Synthetic silence tests event ordering, never pronunciation or perceived loudness.
+  result=adb('shell','am','instrument','-w','-e','speech','race','-e','speechFixture','synthetic',probe)
   (out/'speech-native-gate-ordering.txt').write_text(result)
   assert 'speechRace=PASS ' in result,result
   checks.append('Real native player gate ordering: stale and duplicate acknowledgements cannot replay; stop releases player; denial recovers; preference change invalidates pending speech. Synthetic silence: no acoustic or microphone claim')
