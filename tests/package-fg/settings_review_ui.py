@@ -64,3 +64,37 @@ def settings_review_ui(active):
  checks.append('Settings appearance SL/UK: fixed Back at top after scrolling, 64 dp target, category entry, real filtered search, empty search explanation and cancellable help')
  history_scope=dict(globals());exec(Path('tests/package-fg/settings_history_ui.py').read_text(),history_scope)
  history_scope['settings_history_ui'](active)
+ # Small portrait viewport and enlarged system text, only on the disposable emulator.
+ # No patient preference is changed; restore the emulator display in all outcomes.
+ original_font=shell('settings get system font_scale').strip()
+ try:
+  shell('wm size 720x1280');shell('wm density 320');shell('settings put system font_scale 1.3')
+  for code,pack in [('sl',sl),('uk',uk)]:
+   restart()
+   if code=='uk':
+    tap(save('compact-language'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('compact-language-uk'),'UA')
+   t=save('compact-entry-'+code);n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
+   x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+   shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+   tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
+   t=save('compact-center-'+code);back=node(t,pack['ui.back']);assert back is not None
+   bounds=back.get('bounds');x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds))
+   assert x1>=0 and x2<=720 and y2-y1>=128 and y2<900,('Compact back target',bounds)
+   label='▦ '+pack['ui.category.learning'];t=seek(label)
+   assert node(t,pack['ui.back']).get('bounds')==bounds
+   save('compact-category-'+code);tap(t,label)
+   title=pack['setting.learning.enabled.title'];t=seek(title)
+   save('compact-setting-'+code);tap(t,title)
+   t=seek(pack['ui.cancel']);assert node(t,pack['ui.confirm']) is not None
+   save('compact-editor-'+code);tap(t,pack['ui.cancel'])
+   tap(seek(pack['ui.menu']),pack['ui.menu']);t=save('compact-center-return-'+code)
+   assert node(t,pack['ui.back']).get('bounds')==bounds
+   tap(t,pack['ui.back'])
+   resumed=re.findall(r'^.*(?:mResumedActivity|topResumedActivity).*$',shell('dumpsys activity activities'),re.M)
+   assert resumed and all('SettingsCenterActivity' not in line for line in resumed),resumed
+  checks.append('Compact settings SL/UK: 360 dp portrait and font scale 1.3; fixed 64 dp Back, category navigation, reachable editor confirmation/cancel and exit')
+ finally:
+  shell('wm size reset');shell('wm density reset')
+  shell('settings delete system font_scale' if original_font=='null' else 'settings put system font_scale '+original_font)
+ restart();tap(save('compact-restore-language'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('compact-restore-sl'),'SI')
+ assert shell(f'cat {root}/active.properties')==active
