@@ -1,0 +1,55 @@
+"""Existing harness; signed upgrade with a full synthetic catalogue, never a physical-device seed."""
+
+def aac_recovery_upgrade(active,owner,pref,marker):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ assert baseline_version=='1.2.964', baseline_version
+ external='/sdcard/Android/data/com.rehab2/files/NovaRehab'
+ catalogue=external+'/data/aac_items.json'
+ raw=json.loads(shell('cat '+catalogue));rows=raw if isinstance(raw,list) else raw['items'];by={r['id']:r for r in rows}
+ assert len(by)>400 and len(by)==len(rows)
+ # Reproduce the actual old generic PAIN pointer while retaining all existing nodes/edges.
+ for key in ['eye','ear']:
+  by[key]['imagePath']='system/pain.png';by[key]['iconSource']='SYSTEM'
+ for key in ['eye','ear']:assert key in by['pain']['children']
+ personal='p1_personal_photo'
+ rows.append(dict(id=personal,labelSl='Osebna slika',labelUk='Особисте фото',speakTextSl='Moj osebni stavek.',speakTextUk='Моя фраза.',
+   imagePath='custom/p1-photo.png',audioSl='audio/p1-voice.wav',iconSource='CUSTOM_PHOTO',userEdited=True,meaningId='personal.test',
+   children=[],isRootItem=False,isHiddenUntilParent=True,visibleUnderIds=['eye_left'],placements=[],futureExtension={'retained':True}))
+ by['eye_left']['children'].append(personal)
+ # The fixture bytes come from the baseline archive; no person's photograph or voice is used.
+ with zipfile.ZipFile('build/ui850/baseline/rehab-release.apk') as archive:
+  photo=archive.read('assets/NovaRehab/icons/system/pain.png')
+ local=out/'synthetic-photo.png';local.write_bytes(photo)
+ shell('mkdir -p '+external+'/icons/custom '+external+'/audio')
+ adb('push',str(local),external+'/icons/custom/p1-photo.png')
+ import io,wave
+ audio=io.BytesIO()
+ with wave.open(audio,'wb') as wav:wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(16000);wav.writeframes(b'\0\0'*1600)
+ voice=out/'synthetic-voice.wav';voice.write_bytes(audio.getvalue());adb('push',str(voice),external+'/audio/p1-voice.wav')
+ push_text(catalogue,json.dumps(raw,ensure_ascii=False));restart();before_home=save('aac-before-home')
+ before=json.loads(shell('cat '+catalogue));assert before==raw,'Baseline unexpectedly rewrote synthetic catalogue'
+ before_files=shell('find '+external+' -type f -exec sha256sum {} \\;')
+ (out/'external-before.sha256').write_text(before_files)
+ def all_hashes(value):return {line.split(None,1)[1]:line.split(None,1)[0] for line in value.splitlines() if line.strip()}
+ before_hashes=all_hashes(before_files)
+ adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();after_home=save('aac-after-home')
+ assert json.loads(shell('cat '+catalogue))==before,'An upgrade changed a stored node/field/link'
+ assert shell(f'cat {root}/active.properties')==active and 'CI Contact' in shell('cat '+pref)
+ assert 'synthetic personal file' in shell('cat '+marker)
+ after_hashes=all_hashes(shell('find '+external+' -type f -exec sha256sum {} \\;'))
+ assert all(after_hashes.get(path)==value for path,value in before_hashes.items()),'Existing external source changed'
+ def grid(t):return [n.get('content-desc') for n in t.iter('node') if n.get('content-desc')]
+ assert grid(before_home)==grid(after_home),'Home icon order changed'
+ checks.append('Signed 964 upgrade preserves all '+str(len(rows))+' synthetic catalogue records, every stored field/edge, all existing external hashes, private UUID marker and contacts; home order unchanged')
+ probe=adb('shell','am','instrument','-w','-e','aacRecoveryTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'aac-recovery-probe.txt').write_text(probe);assert 'aacRecoveryTest=PASS:' in probe,probe
+ checks.append(probe.strip())
+ for label in ['OKO','UHO']:
+  restart();tap(save('aac-home-'+label),'BOLI ME');pain=save('aac-pain-'+label)
+  assert node(pain,label) is not None,('Missing pain route',label)
+  tap(pain,label);parts=save('aac-parts-'+label)
+  assert len([n for n in parts.iter('node') if label in n.get('content-desc','')])>=3,('Missing left/right/both choices',label)
+ checks.append('Actual patient UI exposes eye and ear under pain, including all three side choices; screenshots require visual review')
+ assert json.loads(shell('cat '+catalogue))==before,'Navigation rewrote the catalogue'
+ restart();save('aac-final-home')
+ (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed synthetic upgrade and Android resolver, no patient records or live services'},indent=2))

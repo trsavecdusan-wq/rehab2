@@ -49,13 +49,13 @@ object AacPatientImages {
             AacHomeLayout.systemImage(item.id)?.let { path ->
                 val selected = if (path.startsWith("system/home824_")) path else
                     AacAuditedIcons.variant(item, AacPatientVoiceSettings.male(context)) ?: path
-                AacStoragePaths.resolveIconFile(context, selected, IconSource.SYSTEM)?.takeIf { it.isFile }?.let { return it }
+                AacSystemImageRecovery.systemFile(context, selected)?.let { return it }
             }
         }
         AacAuditedIcons.variant(item, AacPatientVoiceSettings.male(context))?.let { path ->
-            AacStoragePaths.resolveIconFile(context, path, IconSource.SYSTEM)
-                ?.takeIf { it.isFile }?.let { return it }
+            AacSystemImageRecovery.systemFile(context, path)?.let { return it }
         }
+        AacSystemImageRecovery.reviewed(context, item)?.let { return it }
         val showLegacyImage = try {
             val store = store(context)
             val patientId = store.currentPatientId()
@@ -64,6 +64,9 @@ object AacPatientImages {
         val generic = item.iconSource in setOf(IconSource.SYSTEM, IconSource.SOCA, IconSource.ARASAAC) &&
             listOf("system/", "soca/", "arasaac/").any { item.imagePath.startsWith(it) }
         if (showLegacyImage || generic) {
+            if (item.iconSource == IconSource.SYSTEM) {
+                AacSystemImageRecovery.systemFile(context, item.imagePath)?.let { return it }
+            }
             AacStoragePaths.resolveIconFile(context, item.imagePath, item.iconSource)
                 ?.takeIf { it.isFile }?.let { return it }
         }
@@ -73,8 +76,10 @@ object AacPatientImages {
         }
         val original = AacStarterContentV1.items().firstOrNull { it.id == item.id } ?: return null
         AacAuditedIcons.variant(original, AacPatientVoiceSettings.male(context))?.let { path ->
-            AacStoragePaths.resolveIconFile(context, path, IconSource.SYSTEM)
-                ?.takeIf { it.isFile }?.let { return it }
+            AacSystemImageRecovery.systemFile(context, path)?.let { return it }
+        }
+        if (original.iconSource == IconSource.SYSTEM) {
+            AacSystemImageRecovery.systemFile(context, original.imagePath)?.let { return it }
         }
         return AacStoragePaths.resolveIconFile(context, original.imagePath, original.iconSource)
             ?.takeIf { it.isFile }

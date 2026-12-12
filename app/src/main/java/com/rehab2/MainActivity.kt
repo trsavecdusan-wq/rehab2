@@ -3281,38 +3281,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             coreV2HomeLayoutActive -> emptyList()
             else -> fallbackItem.placements
         }
-        return fallbackItem.copy(
-            labelSl = storedItem.labelSl.ifBlank { fallbackItem.labelSl },
-            speakTextSl = storedItem.speakTextSl ?: fallbackItem.speakTextSl,
-            labelUk = storedItem.labelUk ?: fallbackItem.labelUk,
-            labelEn = storedItem.labelEn ?: fallbackItem.labelEn,
-            speakTextUk = storedItem.speakTextUk ?: fallbackItem.speakTextUk,
-            speechText = storedItem.speechText ?: fallbackItem.speechText,
-            speechTextEn = storedItem.speechTextEn ?: fallbackItem.speechTextEn,
-            labelByLanguage = storedItem.labelByLanguage.ifEmpty { fallbackItem.labelByLanguage },
-            speechTextByLanguage = storedItem.speechTextByLanguage.ifEmpty { fallbackItem.speechTextByLanguage },
-            activeLanguages = storedItem.activeLanguages.ifEmpty { fallbackItem.activeLanguages },
-            questionByLanguage = storedItem.questionByLanguage.ifEmpty { fallbackItem.questionByLanguage },
-            baseLanguage = storedItem.baseLanguage,
-            translationGenerated = storedItem.translationGenerated,
-            translationSource = storedItem.translationSource,
-            translationManualOverride = storedItem.translationManualOverride,
-            imagePath = storedItem.imagePath.ifBlank { fallbackItem.imagePath },
-            iconSource = if (storedItem.imagePath.isNotBlank()) storedItem.iconSource else fallbackItem.iconSource,
-            categoryId = storedItem.categoryId ?: fallbackItem.categoryId,
-            scenarioIds = storedItem.scenarioIds.ifEmpty { fallbackItem.scenarioIds },
-            conceptId = storedItem.conceptId ?: fallbackItem.conceptId,
-            children = storedItem.children.ifEmpty { fallbackItem.children },
-            visibleUnderIds = storedItem.visibleUnderIds.ifEmpty { fallbackItem.visibleUnderIds },
-            placements = mergedPlacements,
-            isRootItem = storedItem.isRootItem,
-            isHiddenUntilParent = storedItem.isHiddenUntilParent,
-            fixedTopRowPosition = AacFixedTopRow.positions[storedItem.id],
-            addsToSentence = storedItem.addsToSentence,
-            speaksImmediately = storedItem.speaksImmediately,
-            opensSubicons = storedItem.opensSubicons,
-            priority = storedItem.priority
-        )
+        return com.rehab2.aac.AacCatalogMerge.merge(fallbackItem, storedItem, mergedPlacements)
     }
 
     private fun isCoreV2HomeLayoutActive(items: List<AacItem>): Boolean {

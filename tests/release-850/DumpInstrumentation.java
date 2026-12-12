@@ -13,13 +13,15 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
+    private boolean aacRecoveryTest;
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
     private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(aacRecoveryTest){result.putString("aacRecoveryTest",testAacRecovery());finish(-1,result);return;}
             if(orientationStorageTest){result.putString("orientationStorageTest",testOrientationStorage());finish(-1,result);return;}
             if(selectedTemplateTest){result.putString("selectedTemplateTest",testSelectedTemplate());finish(-1,result);return;}
             if(settingsReviewTest){result.putString("settingsReviewTest",testSettingsReview());finish(-1,result);return;}
@@ -66,6 +68,59 @@ public class DumpInstrumentation extends Instrumentation {
         }catch(Throwable e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
     }
     private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    /** Same installed resolver and Android decoder, only synthetic fixtures in the inspector UID. */
+    private String testAacRecovery()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        final File sandbox=new File(getContext().getExternalFilesDir(null),"aac-recovery-"+java.util.UUID.randomUUID());
+        check(sandbox.mkdirs(),"Cannot create own fixture");
+        final android.content.res.AssetManager assets=getContext().createPackageContext("com.rehab2",0).getAssets();
+        android.content.Context isolated=new android.content.ContextWrapper(getContext()) {
+            @Override public File getExternalFilesDir(String type){return sandbox;}
+            @Override public File getNoBackupFilesDir(){File f=new File(sandbox,"private");f.mkdirs();return f;}
+            @Override public File getCacheDir(){File f=new File(sandbox,"cache");f.mkdirs();return f;}
+            @Override public android.content.res.AssetManager getAssets(){return assets;}
+        };
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);invoke(l10n,"init",isolated);
+        Object images=loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null);
+        Object parser=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
+        java.lang.reflect.Method parse=parser.getClass().getDeclaredMethod("parseItem",org.json.JSONObject.class,int.class);parse.setAccessible(true);
+        File legacy=new File(sandbox,"NovaRehab/icons/system/pain.png");check(legacy.getParentFile().mkdirs(),"Fixture icon directory");
+        try(java.io.InputStream in=assets.open("NovaRehab/icons/system/pain.png");FileOutputStream out=new FileOutputStream(legacy)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+        byte[] before=digest(legacy);java.util.Set<String> used=new java.util.HashSet<>();Object eye=null;
+        for(String id:new String[]{"eye","ear"}) {
+            Object item=parse.invoke(parser,new org.json.JSONObject().put("id",id).put("labelSl",id).put("imagePath","system/pain.png").put("iconSource","SYSTEM"),0);
+            if(id.equals("eye"))eye=item;
+            File chosen=(File)invoke(images,"resolve",isolated,item);
+            check(chosen!=null&&!chosen.equals(legacy)&&chosen.getCanonicalPath().startsWith(sandbox.getCanonicalPath()+File.separator),"Reviewed source not resolved safely: "+id);
+            android.graphics.Bitmap decoded=android.graphics.BitmapFactory.decodeFile(chosen.getPath());
+            check(decoded!=null&&decoded.getWidth()>0&&decoded.getHeight()>0,"Actual Android decoding failed: "+id);decoded.recycle();
+            check(used.add(java.util.Arrays.toString(digest(chosen))),"Different concepts use same image");
+            byte[] repaired=digest(chosen);check(chosen.delete(),"Cannot remove own derived fixture");
+            File again=(File)invoke(images,"resolve",isolated,item);
+            check(again!=null&&java.util.Arrays.equals(repaired,digest(again)),"Missing derived file not recovered in same process");
+            check(java.util.Arrays.equals(before,digest(legacy)),"Legacy original changed");
+            for(String flag:new String[]{"userEdited","locked","translationManualOverride"}) {
+                Object protectedItem=parse.invoke(parser,new org.json.JSONObject().put("id",id).put("imagePath","system/pain.png").put("iconSource","SYSTEM").put(flag,true),0);
+                Object recovery=loader.loadClass("com.rehab2.aac.AacSystemImageRecovery").getField("INSTANCE").get(null);
+                check(invoke(recovery,"reviewed",isolated,protectedItem)==null,"Protected image changed: "+flag);
+            }
+        }
+        // A private binding must remain first priority over every reviewed system fallback.
+        Object store=invoke(images,"store",isolated);String patient=(String)invoke(store,"currentPatientId");
+        android.graphics.Bitmap photo=android.graphics.Bitmap.createBitmap(40,40,android.graphics.Bitmap.Config.ARGB_8888);photo.eraseColor(0xff336699);
+        java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();check(photo.compress(android.graphics.Bitmap.CompressFormat.PNG,100,data),"Synthetic photo");photo.recycle();
+        Class<?> validatorType=loader.loadClass("com.rehab2.patient.PatientImageStore$Validator");
+        Object validator=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{validatorType},new java.lang.reflect.InvocationHandler(){
+            @Override public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] arguments){return true;}
+        });
+        File original=(File)invoke(store,"importImage",patient,"eye","png",new java.io.ByteArrayInputStream(data.toByteArray()),validator);
+        byte[] personalBefore=digest(original);File selected=(File)invoke(images,"resolve",isolated,eye);
+        android.graphics.Bitmap selectedBitmap=android.graphics.BitmapFactory.decodeFile(selected.getPath());
+        check(selectedBitmap!=null&&selectedBitmap.getPixel(selectedBitmap.getWidth()/2,selectedBitmap.getHeight()/2)==0xff336699,"Private photo lost priority");selectedBitmap.recycle();
+        check(java.util.Arrays.equals(personalBefore,digest(original)),"Private original changed");
+        return "PASS: installed resolver, Android image decoding, distinct eye/ear, missing-file recovery in same process, all edit guards, personal photo priority and immutable originals. Synthetic fixtures in own UID only.";
+    }
     private byte[] digest(File file)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         try(java.io.InputStream in=new java.io.FileInputStream(file)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)d.update(b,0,n);}return d.digest();

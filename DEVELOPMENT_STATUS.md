@@ -1,23 +1,30 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: P0
-CURRENT_STATUS: COMPLETED
-CURRENT_EFFORT: HIGH
+CURRENT_PACKAGE: P1
+CURRENT_STATUS: IN_PROGRESS
+CURRENT_EFFORT: EXTRA_HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-REQUESTED_EFFORT: HIGH
-NEXT_PACKAGE: P1
-RECOMMENDED_EFFORT: EXTRA_HIGH
-EFFORT_CHANGE_REQUIRED: YES
-EFFORT_CHANGE_REASON: P0 pregled je zaključen. P1 obravnava izgubljene osebne ikone, celotno drevo in tvegane obnovitve oziroma migracije.
-USER_ACTION_REQUIRED: YES
-USER_ACTION: Prestavi zahtevnost Codexa iz HIGH na EXTRA HIGH in potrdi spremembo pred izvajanjem obnovitev P1.
-SAFE_WORK_WHILE_WAITING: Bralni pregled kode, dokumentacija, primerjava obstoječih dokazov; brez tveganih migracij.
-TEST_RESULTS: VERIFIED izvor nameščenih APK in razlike okolij; fizično prebrani moduli SM-X306B, igre/risanje/glasba izključeni; P0 pregled zaključen, ne funkcionalna potrditev vseh modulov. Obnova ikon in meritve P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T20:37:17+01:00
+REQUESTED_EFFORT: EXTRA_HIGH
+NEXT_PACKAGE: P2
+RECOMMENDED_EFFORT: HIGH
+EFFORT_CHANGE_REQUIRED: NO
+EFFORT_CHANGE_REASON: Uporabnik je potrdil EXTRA HIGH za P1; HIGH za P2 zahtevamo šele po zaključku P1.
+USER_ACTION_REQUIRED: NO
+USER_ACTION: Uporabnik je navedel OKO in UHO; primerjava celotnega drevesa se nadaljuje brez potrebnega posega.
+SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
+TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
+UPDATED_AT: 2026-12-12T21:31:00+01:00
 ```
 
-## Zaključen P0 – zahteva za EXTRA HIGH pred P1
+## P1 – dokazan napačen prikaz OKO/UHO, kandidat 966
+
+- **VERIFIED vzrok na SM-X306B / 964:** obe ikoni in povezavi iz BOLI ME obstajata. Obe kažeta isto staro sliko strele, ker obstoječa datoteka `system/pain.png` prevlada nad pregledanima slikama. Vseh 492 zapisov je bajtno enakih kopiji te tablice pred 938; izbris kataloga ni vzrok tega primera.
+- **IMPLEMENTED / IN_PROGRESS 1.2.966 / 11154:** obnovitev uporablja 258 preslikav iz preverjenega starega sistemskega kataloga in kontrolnih vsot pregledanih slik. Osebne vezave ostanejo prve, neznane lokalne zamenjave in ročno zaščiteni zapisi se ne prepišejo. Manjkajočo sistemsko kopijo je mogoče lokalno obnoviti tudi po začetnem zagonu. Združevanje zdaj ohrani oznake ročnih sprememb, osebni govor in semantične podatke. [Dokazi in odprti kriteriji P1](docs/P1_AAC_RECOVERY_REVIEW.md).
+- **VERIFIED lokalno:** kompilacija Kotlin/Java, celotni JVM, 30 novih kontrol združevanja, 31 obnovitvenih kontrol, pet testov celovitega popisa in preverjanje 258 preslikav. Izolirani Androidov preizkus je zgrajen. **NOT_TESTED:** podpisana nadgradnja 966, dejanski popravljeni prikaz in celotna matrika dosegljivosti; P1 še ni zaključen.
+- **Naprave:** po uporabnikovi zahtevi sta obe tablici utišani (tudi govor); druge nastavitve naprav se niso spremenile. ADB monitor se nadaljuje. Nova izdaja ni objavljena v skupnem OTA; prva tablica in telefon se ne nadgrajujeta.
+
+## Zaključen P0 – zgodovinska zahteva za EXTRA HIGH pred P1
 
 - **COMPLETED P0, pregled stanja:** po uporabnikovem vnosu PIN-a je dejansko odprt in pregledan katalog na SM-X306B. VIDEO, GALERIJA, OGLEDALO, APLIKACIJE in UČENJE so vključeni; GLASBA, IGRE in RISANJE izključeni. Spodnji meni ima 58 dp višine. Kategorije so dosegljive, pregledane vrednosti in slike so shranjene lokalno. Nobena vrednost ni spremenjena in nobena skupina sprememb shranjena; tablica je spet na glavni mreži.
 - **Pojasnjeno neskladje:** prva tablica in telefon ostajata na 932, druga tablica na 964; prenovljeni zasloni niso enaki. Sintetični CI profil izrecno omogoča dodatne module, dejanski profil jih izključuje. Pisava 2,0 in višina menija 58 dp pokažeta izreze, ki jih CI pri 1,3 ni pokril. Napredni način dodatno odpre preizkusne poti. Podrobnosti in omejitve: [končno poročilo P0](docs/P0_DEVICE_AUDIT_20261212.md).

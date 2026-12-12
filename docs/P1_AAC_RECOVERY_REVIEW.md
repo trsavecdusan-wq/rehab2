@@ -1,0 +1,41 @@
+# P1 – AAC Recovery
+
+12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Kandidat **1.2.966 / 11154**. To ni potrditev zaključka F + G ali P1.
+
+## Dokaz vzroka
+
+Na SM-X306B z 964 sta v dejanskem meniju BOLI ME vidna OKO in UHO, vendar oba z isto generično strelo. Surovi katalog vsebuje obe vozlišči, vse tri izbire strani pri obeh in povezavi iz BOLI ME. Vseh 492 zapisov je brez podvojenih ID-jev in bajtno enakih kopiji te iste naprave pred 938. Vse normalizirane slikovne reference tega kataloga imajo datoteko. To dokazuje napačno preslikavo prikaza, ne izbrisa teh dveh ikon.
+
+Stari `imagePath=system/pain.png` je obstoječa datoteka, zato ga je resolver vrnil pred pregledano sliko posameznega pomena. Za negenderirane ikone ni bilo primerljive nadomestne preslikave kot za spolne različice. V ločeni poti `MainActivity.mergeMainAacFallbackItem` je `fallback.copy(...)` izpustil shranjene zaščitne oznake, `audioSl` in semantične podatke. Regresijski test zdaj preverja, da jih združevanje ne izgubi.
+
+Zasebni zajemi in celovita kopija zunanjih datotek ostajajo v ignoriranem `build/p1-recovery-private/` in `build/p0-current-20261212/`. Na GitHub se ne pošiljajo fotografije, osebna besedila, kontakti ali UUID.
+
+## Popravek
+
+- `AacCatalogMerge.kt` začne s shranjenim zapisom; ohrani njegove metapodatke in pri ročno zaščitenem zapisu tudi namerno prazne povezave.
+- `AacPatientImages.kt` ohrani osebno vezavo na prvem mestu ter dopolni obstoječi resolver, ne uvaja drugega kataloga ali migracije pacientove datoteke.
+- `AacSystemImageRecovery.kt` in `VerifiedSystemIconRecovery.java` preverita izvor, pot, velikost in SHA-256. Manjkajoča pregledana datoteka se doda z obstoječim atomskim zapisovalcem. Stari izvirnik ostane; neznana obstoječa datoteka se ne prepiše. Zaščitene osebne izbire se ne nadomestijo.
+- `aac_verified_recovery.json` vsebuje 258 negenderiranih preslikav. Vir je stari sistemski katalog v1.2.812 (`72ade87ebab8214ed4ba0d4f9b792744a1e4d56d`), cilji pa že pregledani manifest in slike v APK. Generator preveri vseh 479 sistemskih ID-jev. To ni trditev, da je bilo na pacientovi napravi obnovljenih 258 ikon. Fiksne domače slike še naprej uporablja obstoječa predstavitev.
+- `tools/audit_aac_snapshot.py` primerja vse zapise in shranjena polja, povezave, strani ter vse datoteke celotne zunanje kopije. Izrecno označi, da zasebne vezave in dejanski prikaz niso zbrani s tem orodjem. Ne predstavlja se kot celovita pacientova varnostna kopija P8.
+
+Ni sprememb podpisovanja, OTA, rollbacka, glavnih 25 položajev, govornih datotek ali pacientovega JSON. Prenos zbirke URI Soča se še ne izvaja.
+
+## Preverjanje
+
+| Preverjanje | Stanje |
+|---|---|
+| Dejanski napačni sliki OKO/UHO na SM-X306B / 964 | VERIFIED, zaslon in surove povezave |
+| Kompilacija končnega lokalnega kandidata | VERIFIED, Kotlin/Java, 2 min 8 s |
+| Celotni obstoječi JVM nabor F + G | VERIFIED |
+| Ohranjanje kataloga z dejanskim parserjem in združevanjem | VERIFIED, 30 novih kontrol |
+| Preverjena obnova, neznane datoteke, prekinjen zapis, ponovitev | VERIFIED, 31 novih kontrol; obstoječi slikovni testi tudi uspejo |
+| 500 sintetičnih vozlišč, globoke/deljene povezave, celovitost kopije in različni profili | VERIFIED, 5 testov |
+| Manifest in različni ciljni sliki OKO/UHO | VERIFIED, 258 preverjenih preslikav |
+| Podpisana nadgradnja 964 → 966 z vsemi zapisi in osebnim testnim vozliščem | NOT_TESTED, pripravljen CI `aac_recovery` |
+| Dejanski Androidov resolver, dekodiranje, osebna prioriteta in obnova po izbrisu testne kopije | NOT_TESTED, izolirani preizkus je zgrajen; ne posega v pacientov UID |
+| Celotno dejansko komunikacijsko drevo, ne samo DOM | IN_PROGRESS |
+| Fizična namestitev in vizualni pregled 966 | NOT_TESTED |
+
+## Preostali kriteriji
+
+Dokončati Androidovo regresijo in fizični prikaz; preveriti dostopnost celotnega drevesa ter vse predstavitvene filtre. Neznanih lokalnih slik ne označiti samodejno kot sistemske. Preveriti sporočanje neobnovljivih virov in obnovo brez interneta. Ohranitev surove datoteke sama ne dokazuje vseh poti ali zasebnih vezav. P6 zvočni vzorci/meritve in P8 obnova celotnega sintetičnega profila na drugi napravi ostajajo ločene nezaključene zahteve.

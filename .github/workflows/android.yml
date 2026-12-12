@@ -46,6 +46,14 @@ jobs:
           javac -encoding UTF-8 -d build/package-b-policy app/src/main/java/com/rehab2/calls/SpeechStartGate.java tests/package-b/SpeechStartGateTest.java
           java -cp build/package-b-policy SpeechStartGateTest
 
+      - name: Test verified AAC recovery and full catalogue preservation
+        run: |
+          python3 tests/aac-recovery/test_snapshot.py
+          python3 tests/aac-recovery/test_manifest.py
+          javac -encoding UTF-8 -d build/aac-recovery app/src/main/java/com/rehab2/aac/SystemIconUpgrade.java app/src/main/java/com/rehab2/aac/VerifiedSystemIconRecovery.java tests/patient-images/SystemIconUpgradeTest.java tests/patient-images/VerifiedSystemIconRecoveryTest.java
+          java -cp build/aac-recovery SystemIconUpgradeTest
+          java -cp build/aac-recovery VerifiedSystemIconRecoveryTest
+
       - name: Test package C D camera, backup and content policies
         run: |
           javac -encoding UTF-8 -d build/package-cd-policy app/src/main/java/com/rehab2/camera/CameraArbiter.java app/src/main/java/com/rehab2/camera/MirrorPolicy.java app/src/main/java/com/rehab2/data/ProtectedEnvelope.java app/src/main/java/com/rehab2/content/ContentPackageStage.java app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java tests/package-cd/CameraPolicyTest.java tests/package-cd/ProtectedEnvelopeTest.java tests/package-cd/ContentActivityTest.java

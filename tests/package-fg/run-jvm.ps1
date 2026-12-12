@@ -11,6 +11,10 @@ $cp="$classes;$javaClasses;$json;$stdlib"
 $out=Join-Path $repo 'build/package-fg-jvm'
 New-Item -ItemType Directory -Force $out | Out-Null
 $androidJar=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platforms/android-34/android.jar'
+& javac -encoding UTF-8 -cp "$cp;$androidJar" -d $out (Join-Path $PSScriptRoot 'LoadLanguagePacks.java') (Join-Path $PSScriptRoot 'AacCatalogMergeTest.java')
+if($LASTEXITCODE -ne 0){throw 'AAC catalogue preservation compilation failed'}
+& java -cp "$out;$cp;$androidJar" AacCatalogMergeTest (Join-Path $repo 'app/src/main/assets/localization')
+if($LASTEXITCODE -ne 0){throw 'AAC catalogue preservation tests failed'}
 & javac -encoding UTF-8 -cp "$cp;$androidJar" -d $out (Join-Path $repo 'tests/incident-938/ContactsTest.java')
 if($LASTEXITCODE -ne 0){throw 'Contact test compilation failed'}
 & java -cp "$out;$cp;$androidJar" ContactsTest

@@ -135,6 +135,10 @@ try:
   exec(Path('tests/incident-938/upgrade_ui.py').read_text())
   incident938_upgrade(active,owner,pref,marker)
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='aac_recovery':
+  exec(Path('tests/aac-recovery/upgrade_ui.py').read_text())
+  aac_recovery_upgrade(active,owner,pref,marker)
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
   push_text(data+'/shared_prefs/mirror_'+owner+'.xml','<map><boolean name="photo" value="false"/><boolean name="sound" value="false"/><int name="rear_seconds" value="10"/><int name="idle_seconds" value="0"/></map>')
   push_text(data+'/shared_prefs/modules_'+owner+'.xml','<map><string name="order">mirror,video,gallery,apps,music,learning,games,drawing</string><int name="height" value="80"/><boolean name="gallery" value="false"/><boolean name="music" value="false"/></map>')
