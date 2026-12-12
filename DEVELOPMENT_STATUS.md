@@ -1,5 +1,14 @@
 # Razvojno stanje REHAB
 
+## Trenutno stanje — 12. 12. 2026, 1.2.948 / 11136
+
+- **VERIFIED**: podpisana [gradnja 48901150361](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48901150361) in celoten [incidentni emulator 48902377579](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48902377579) uspeta. APK iz `836c0585` je nameščen samo na drugi tablici SM-X306B / Android 16. Certifikat je isti kot 938/944. Telefon in prva tablica nista nadgrajena. Javna izdaja/OTA ostaja 938; novih oznak ali objav ni.
+- **VERIFIED fizično**: 1051 pregledanih zunanjih datotek je po nadgradnji 944 → 948 ohranjenih z enakimi SHA-256. To ni polna kopija zasebne baze. Mreža se odpre; obnovitveni zaslon je dostopen skozi zaščitene nastavitve, vse kontrole so dosegljive tudi pri povečani pisavi, dejanski izvoz JSON in izhod uspeta. V pravi aplikaciji nismo sprožali sesutij, izolacije ali ponastavljanja.
+- **VERIFIED s poslušanjem uporabnika**: isti slovenski vzorec coral/echo pri 0,75 ima različna, čista glasova; echo pri 0,75 / 1 / 1,25 ima jasno različne hitrosti in čist govor. Ukrajinski echo pri 1 je jasno slišen brez popačenja; pravilnost ukrajinske izgovorjave **NOT_TESTED**. Predogledi niso bili shranjeni. Začasna medijska glasnost 6/15 je povrnjena na prvotnih 0/15.
+- **VERIFIED fizična instrumentacija**: 80 izoliranih kontrol nastavitev/predpomnilnika in vztrajnost po ponovnem zagonu; devet predvajanj kopije resničnega shranjenega posnetka prek javnega AAC `playOrSpeak` brez ključa v testnem UID. Faktor hitrosti je uporabljen enkrat, višina ostaja 1, izvirnik nespremenjen. Mediane trajanja: 1502 / 1180 / 963 ms pri 0,75 / 1 / 1,25; n = 3 na hitrost. To so dogodki predvajalnika, ne akustične meritve.
+- **IN_PROGRESS**: read-only ADB spremljanje vsakih 30 sekund je doslej brez izgube; 2-urni in 24-urni rezultat še nista dosežena. Nadaljuje se neodvisno od razvoja. Podrobnosti: [preverjanje 948](docs/INCIDENT_948_VERIFICATION_SL.md).
+- **PARTIAL**: celotni F + G ni zaključen. Ohranjen je na `codex/development-package-f-g` pri `13dab43d`; sledi varna združitev nujnih popravkov in nadaljevanje. Spodnji odseki so zgodovina kontrolnih točk; stare oznake »še ni nameščeno/preverjeno« niso trenutno stanje.
+
 ## Nadaljevanje po odpravi Auto Blockerja
 
 - **VERIFIED**: SM-X306B in Huawei sta dosegljiva prek ADB; Samsungovi vrednosti `rampart_main_switch_enabled` in `rampart_auto_enabled_switch_enabled` v secure settings sta 0. Uporabnik je odpravil samodejni ponovni vklop; dodatnih varnostnih ali energetskih nastavitev nismo spremenili.

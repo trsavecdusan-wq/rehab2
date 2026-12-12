@@ -1,6 +1,6 @@
 # Speech repair candidate 1.2.948 / 11136
 
-Status: IMPLEMENTED / IN_PROGRESS. No new release or OTA change. Not yet installed on any real device. Audible voice/speed/radio verification remains NOT_TESTED.
+Aktualno stanje 12. 12. 2026: podpisana 948 je nameščena na SM-X306B. Gradnja, emulator, fizični predogled dveh glasov/treh hitrosti, UK slišnost in devet native predvajanj so preverjeni. [Celotno slovensko poročilo in omejitve](INCIDENT_948_VERIFICATION_SL.md). Spodnje dokazilo je zgodovinski načrt pred tem preizkusom, ne trenutno stanje. Javna izdaja in OTA nista spremenjena.
 
 ## Changes and boundaries
 

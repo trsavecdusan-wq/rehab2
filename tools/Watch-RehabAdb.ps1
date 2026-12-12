@@ -12,6 +12,20 @@ $directory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $directory | Out-Null
 # Exclusive lock prevents duplicate watchers. Only read-only ADB/PnP operations below.
 $lock = [IO.File]::Open((Join-Path $directory 'watch.lock'),'OpenOrCreate','ReadWrite','None')
+function Write-JsonSnapshot([string]$Name, $Value) {
+    $target=Join-Path $directory $Name
+    $pending=$target+'.pending'
+    [IO.File]::WriteAllText($pending,($Value | ConvertTo-Json -Depth 6),(New-Object Text.UTF8Encoding($false)))
+    # A reader or antivirus may temporarily hold the destination without Delete sharing.
+    # Keep sampling even then; immutable samples remain the authoritative evidence.
+    for($attempt=0;$attempt -lt 10;$attempt++) {
+        try {
+            if([IO.File]::Exists($target)){[IO.File]::Replace($pending,$target,$target+'.previous')}
+            else{[IO.File]::Move($pending,$target)}
+            return
+        } catch [IO.IOException] { Start-Sleep -Milliseconds 100 }
+    }
+}
 function Invoke-BoundedAdb([string]$Arguments) {
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName=$Adb; $start.Arguments="-s $Serial $Arguments"
@@ -66,16 +80,16 @@ try {
             $previous=$state
         }
         $previousSampleTime=Get-Date; $samples++
-        $entry | ConvertTo-Json -Compress -Depth 5 | Add-Content -Encoding UTF8 -LiteralPath (Join-Path $directory 'samples.jsonl')
+        Write-JsonSnapshot ('sample-{0:D5}.json' -f $samples) $entry
         $status=[ordered]@{startedUtc=$started.ToString('o'); updatedUtc=$now.ToString('o'); hours=[Math]::Round($clock.Elapsed.TotalHours,3); samples=$samples; onlineSamples=$online; losses=$losses; recoveries=$recoveries; samplingGaps=$gaps; lastState=$state; complete=$false; intervalSeconds=$IntervalSeconds; targetHours=$Hours; readOnly=$true}
-        $status | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $directory 'status.json')
-        if(!$twoHour -and $clock.Elapsed.TotalHours -ge 2){$twoHour=$true; $status | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $directory 'checkpoint-2h.json')}
+        Write-JsonSnapshot 'status.json' $status
+        if(!$twoHour -and $clock.Elapsed.TotalHours -ge 2){$twoHour=$true; Write-JsonSnapshot 'checkpoint-2h.json' $status}
         $delay=[Math]::Max(0,$IntervalSeconds-($clock.Elapsed.TotalSeconds-$tick))
         Start-Sleep -Milliseconds ([int]($delay*1000))
     }
     $status.complete=$clock.Elapsed.TotalHours -ge $Hours
     $status.updatedUtc=[DateTimeOffset]::UtcNow.ToString('o')
-    $status | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $directory 'final.json')
+    Write-JsonSnapshot 'final.json' $status
 } catch {
     # Avoid dumping arbitrary command output to a persistent report.
     @{utc=[DateTimeOffset]::UtcNow.ToString('o'); errorType=$_.Exception.GetType().Name; line=$_.InvocationInfo.ScriptLineNumber} |

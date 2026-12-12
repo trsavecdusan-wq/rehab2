@@ -107,6 +107,7 @@ public class IncidentInstrumentation extends Instrumentation {
         return b.array(); // Codec fixture only; not a voice, accent or perceived loudness test.
     }
     private void speech(Context c,Bundle result)throws Exception {
+        if(speechAction.equals("playback")){playback(c,result);return;}
         Object preferences=unit("aac.AacPatientVoiceSettings");
         Object images=call(unit("aac.AacPatientImages"),"store",c);
         String owner=(String)call(images,"currentPatientId");
@@ -165,5 +166,86 @@ public class IncidentInstrumentation extends Instrumentation {
         check(legacy.equals(call(coordinator,"getOrGenerateSpeechFile","Synthetic legacy sentence","sl","echo",.75,true)),"Explicit legacy fallback lost");
         check(read(legacy).equals("original unverified fixture"),"Legacy source overwritten");
         result.putString("speech","PASS "+checks+" isolated preference/cache/request checks; generated fixture is NOT audible speech evidence");
+    }
+    /** Real retained speech supplied as a COPY to this test UID. Uses production native player.
+     * Measurements are MediaPlayer callbacks, not a microphone/acoustic measurement. */
+    private void playback(final Context base,Bundle result)throws Exception {
+        final Context resources=base.createPackageContext("com.rehab2",0);
+        final Context c=new android.content.ContextWrapper(base){
+            public android.content.res.AssetManager getAssets(){return resources.getAssets();}
+            public android.content.res.Resources getResources(){return resources.getResources();}
+            public Context getApplicationContext(){return this;}
+        };
+        final File source=new File(base.getExternalFilesDir(null),"retained-speech.wav");
+        check(source.isFile(),"Supply a retained speech COPY in probe storage");
+        final byte[] original=digest(source);
+        android.media.MediaMetadataRetriever metadata=new android.media.MediaMetadataRetriever();
+        final long duration;try{metadata.setDataSource(source.getPath());duration=Long.parseLong(metadata.extractMetadata(9));}finally{metadata.release();}
+        check(duration>=500,"Real speech fixture too short for timing");
+        final Class<?> audio=loader.loadClass("com.rehab2.aac.AacAudioPlayer"),listener=loader.loadClass("com.rehab2.aac.AacAudioPlayer$SpeechListener");
+        final Class<?> f1=loader.loadClass("kotlin.jvm.functions.Function1");
+        // Build a synthetic AAC selection with a retained recording. Use the PUBLIC selection
+        // entry point, so preference resolution and fallback routing are also exercised.
+        Class<?> itemClass=loader.loadClass("com.rehab2.aac.AacItem");
+        Constructor<?> itemConstructor=null;
+        for(Constructor<?> candidate:itemClass.getConstructors()) {
+            Class<?>[] types=candidate.getParameterTypes();
+            if(types.length>10&&!types[types.length-1].getName().contains("DefaultConstructorMarker")){itemConstructor=candidate;break;}
+        }
+        check(itemConstructor!=null,"AAC constructor missing");
+        Class<?>[] types=itemConstructor.getParameterTypes();Object[] args=new Object[types.length];
+        for(int i=0;i<types.length;i++) {
+            if(types[i]==String.class)args[i]="";
+            else if(types[i]==boolean.class)args[i]=false;
+            else if(types[i]==int.class)args[i]=0;
+            else if(java.util.Map.class.isAssignableFrom(types[i]))args[i]=java.util.Collections.emptyMap();
+            else if(java.util.List.class.isAssignableFrom(types[i]))args[i]=java.util.Collections.emptyList();
+            else if(types[i].isEnum())args[i]=types[i].getEnumConstants()[0];
+        }
+        args[0]="synthetic_retained_speech";args[1]="Hvala";args[3]=source.getPath();args[4]="speak";args[6]="Hvala";args[10]="Hvala";args[12]="sl";
+        final Object item=itemConstructor.newInstance(args);
+        final Object unit=loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        final Object debug=Proxy.newProxyInstance(loader,new Class[]{f1},new InvocationHandler(){public Object invoke(Object p,Method m,Object[] a){return unit;}});
+        final Object[] player={null};final Throwable[] failure={null};
+        runOnMainSync(new Runnable(){public void run(){try{player[0]=audio.getConstructor(Context.class,f1).newInstance(c,debug);}catch(Throwable e){failure[0]=e;}}});
+        if(failure[0]!=null)throw new AssertionError(failure[0]);
+        JSONArray measurements=new JSONArray();
+        try {
+            final Object settings=unit("aac.AacPatientVoiceSettings");
+            String owner=(String)call(call(unit("aac.AacPatientImages"),"store",c),"currentPatientId");
+            for(final double rate:new double[]{.75,1,1.25})for(int repetition=0;repetition<3;repetition++) {
+                check(Boolean.TRUE.equals(call(settings,"saveSelection",c,owner,false,"echo",rate)),"Probe rate save");
+                final java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+                final long[] time={0,0};final float[] actual={0,0};final String[] error={null};
+                Object events=Proxy.newProxyInstance(loader,new Class[]{listener},new InvocationHandler(){public Object invoke(Object p,Method m,Object[] a)throws Throwable{
+                    String name=m.getName();
+                    if(name.equals("beforeAudioPlayback")){call(a[0],"invoke",true);return null;}
+                    if(name.equals("handlesCommunicationAudio"))return false;
+                    if(name.equals("onSpeechStarted")){
+                        time[0]=android.os.SystemClock.elapsedRealtime();
+                        Field field=audio.getDeclaredField("mediaPlayer");field.setAccessible(true);
+                        android.media.MediaPlayer nativePlayer=(android.media.MediaPlayer)field.get(player[0]);
+                        actual[0]=nativePlayer.getPlaybackParams().getSpeed();actual[1]=nativePlayer.getPlaybackParams().getPitch();
+                    }
+                    if(name.equals("onSpeechCompleted")){time[1]=android.os.SystemClock.elapsedRealtime();done.countDown();}
+                    if(name.equals("onSpeechError")){error[0]="production_player_error";done.countDown();}
+                    return null;
+                }});
+                call(player[0],"setSpeechListener",events);
+                runOnMainSync(new Runnable(){public void run(){try{
+                    call(player[0],"playOrSpeak",item,"sl");
+                }catch(Throwable e){failure[0]=e;done.countDown();}}});
+                check(done.await(45,java.util.concurrent.TimeUnit.SECONDS),"Playback completion timeout");
+                if(failure[0]!=null)throw new AssertionError(failure[0]);
+                check(error[0]==null&&time[0]>0&&time[1]>time[0],"Actual playback failed");
+                check(Math.abs(actual[0]-rate)<.01&&Math.abs(actual[1]-1)<.01,"Wrong native rate or pitch");
+                long elapsed=time[1]-time[0];double expected=duration/rate;
+                check(Math.abs(elapsed-expected)<Math.max(500,expected*.20),"Native duration inconsistent with single rate");
+                measurements.put(new JSONObject().put("rate",rate).put("pitch",actual[1]).put("elapsedMs",elapsed).put("sourceDurationMs",duration));
+            }
+            check(java.util.Arrays.equals(original,digest(source)),"Retained source modified");
+            result.putString("speech","PASS native retained-speech playback, 3 rates x 3 repetitions; source unchanged; subjective listening NOT_VERIFIED");
+            result.putString("measurements",measurements.toString());
+        } finally {runOnMainSync(new Runnable(){public void run(){try{call(player[0],"release");}catch(Exception ignored){}}});}
     }
 }

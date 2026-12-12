@@ -1,6 +1,6 @@
 # Bounded startup recovery — candidate 1.2.946 / 11134
 
-Status: IMPLEMENTED; signed build and full recovery emulator VERIFIED in [48897771190](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48897771190), using signed candidate run 48894471175. Three actual Java crashes were also verified in a separate synthetic UID on SM-X306B. Physical production recovery UI remains NOT_TESTED. This is separate from signed and physically verified startup repair 944. Not installed in the patient's app or published yet. Speech fixes are not included in 946.
+Aktualno stanje 12. 12. 2026: obnova je vključena v podpisano 948, nameščeno na SM-X306B. Celoten emulator 946 in 948 uspe. Fizično so preverjeni zaščiteni vhod, prikaz/pomik, dejanski izvoz varne diagnostike in izhod; pacientove aplikacije nismo namerno sesuvali. [Slovensko poročilo in omejitve](INCIDENT_948_VERIFICATION_SL.md). Spodnji razdelek dokazov je zgodovinski načrt prve izvedbe 946. Javna objava/OTA ostaja nespremenjena.
 
 ## Behavior and safety boundary
 
