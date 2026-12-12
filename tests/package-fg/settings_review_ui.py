@@ -9,9 +9,31 @@ def settings_review_ui(active):
  sl=json.loads(Path('app/src/main/assets/localization/sl.json').read_text());uk=json.loads(Path('app/src/main/assets/localization/uk.json').read_text())
  restart();grid=node(save('review-grid-before'),'com.rehab2:id/mainAacGridContainer');positions=[(n.get('resource-id'),n.get('text')) for n in grid.iter('node')]
  checked_appearance=set()
+ def check_hub_navigation(code,compact=False):
+  label=('compact-' if compact else '')+'hub-'+code
+  t=save(label);exit_id='com.rehab2:id/btnExitSettingsToMain';back_id='com.rehab2:id/btnBackSettings'
+  exit_node=node(t,exit_id);assert exit_node is not None
+  assert node(t,back_id) is None,'Hub must not offer a redundant Back'
+  hub_bounds=exit_node.get('bounds')
+  for section in ['Patient','Speech','Communicator']:
+   target='com.rehab2:id/btnSettingsHub'+section;tap(seek(target),target)
+   t=save(label+'-'+section.lower());back=node(t,back_id);exit_node=node(t,exit_id)
+   assert back is not None and exit_node is not None
+   bounds=back.get('bounds');exit_bounds=exit_node.get('bounds')
+   x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds));assert y2-y1 >= (128 if compact else 64)
+   # Scroll inside the section, leaving both navigation actions fixed and usable.
+   scroll=node(t,'com.rehab2:id/settingsScrollView');sx1,sy1,sx2,sy2=map(int,re.findall(r'\d+',scroll.get('bounds')))
+   for _ in range(2):shell(f'input swipe {(sx1+sx2)//2} {sy2-30} {(sx1+sx2)//2} {sy1+30} 250')
+   t=save(label+'-'+section.lower()+'-scrolled')
+   assert node(t,back_id).get('bounds')==bounds and node(t,exit_id).get('bounds')==exit_bounds
+   tap(t,back_id);t=save(label+'-'+section.lower()+'-returned')
+   assert node(t,back_id) is None and node(t,exit_id).get('bounds')==hub_bounds
+  checks.append(label+': existing patient/speech/communicator routes; fixed Back and communicator exit after scrolling, no settings changed')
  def open_guide(pack):
   t=save('review-settings-entry');n=node(t,'com.rehab2:id/txtStatusSpeed');x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
   shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+  code='sl' if pack is sl else 'uk'
+  if code not in checked_appearance:check_hub_navigation(code)
   tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
   code='sl' if pack is sl else 'uk'
   if code not in checked_appearance:
@@ -80,6 +102,7 @@ def settings_review_ui(active):
    t=save('compact-entry-'+code);n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
    shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
+   check_hub_navigation(code,compact=True)
    tap(seek('com.rehab2:id/btnSettingsCatalog'),'com.rehab2:id/btnSettingsCatalog');pin('0416')
    t=save('compact-center-'+code);back=node(t,pack['ui.back']);assert back is not None
    bounds=back.get('bounds');x1,y1,x2,y2=map(int,re.findall(r'\d+',bounds))

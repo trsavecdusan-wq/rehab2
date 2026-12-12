@@ -1,12 +1,20 @@
 # F + G – razvojni pregled
 
+## Glavne nastavitve — kandidat 1.2.956 / 11144
+
+Obstoječi začetni meni nastavitev uporablja skupne kartice `SettingsAppearance` z barvami in simboli za pacienta, komunikator, ikone, govor, klice, orientacijo, varnostne kopije in napredne možnosti. Opisi ostanejo v centralnih SL/UK virih. Nazaj in Izhod v komunikator sta v stalni vrstici zunaj drsljive vsebine; Nazaj je v začetnem meniju skrit in se pokaže v razdelku. Preklop načina ima tudi stanje izbranosti za bralnik zaslona; večja pisava lahko poveča višino gumbov.
+
+Ohranjeni so vsi ID-ji kontrol, obstoječi poslušalci, polja, zaščite PIN in zapisi. Vrstni red glavnih pacientovih ikon ni spremenjen. Lokalna kompilacija in končni viri uspejo; dejanski novi emulatorjev test preveri tri obstoječe poti v SL/UK ter pri 360 dp / pisavi 1,3. Test po pomikanju zahteva nespremenjena položaja obeh navigacijskih gumbov in pravilen povratek. Podpisana izvedba še sledi; to ni zaključek prenove vseh nastavitev.
+
+Fizična preverjanja šifrirane baze, nastavitev, iger, risanja in vseh 38 strani poročil na Androidu 16 so v [ločenem poročilu](FG_ANDROID16_VERIFICATION_SL.md).
+
 ## Iskanje nastavitev — testna 1.2.954 / 11142
 
 Iskanje uporablja enotni `SettingsCatalog`: lokalizirani naslov, pomoč in kategorijo ter stabilni tehnični ID. Posamezne besede se lahko pojavijo v različnih delih opisa, vse pa morajo ustrezati isti nastavitvi. Unicode presledki in velikost črk ne spremenijo rezultata; vrstni red kataloga ostane stabilen. Vrednosti pacientov, osebni podatki in ključi se ne indeksirajo. Po vrnitvi iz urejevalnika ostane iskalni izraz ohranjen. Podatkovna shramba in skupinske potrditve so nespremenjene.
 
-Lokalna kompilacija Kotlin/Java in celotni JVM uspejo. Novi `SettingsSearchTest` ima 430 preverjanj dejanskega SL/UK kataloga, vključno s turško sistemsko lokalizacijo, kombinacijo kategorije/ID, neujemajočo dodatno besedo in praznim iskanjem. Androidov test preveri ohranitev izraza po preklicu urejevalnika v obeh jezikih. Podpisana gradnja in izvedba novega UI preverjanja še čakata; fizično je nameščena 952, ne 954. OTA ostaja 938.
+Lokalna kompilacija Kotlin/Java in celotni JVM uspejo. Novi `SettingsSearchTest` ima 430 preverjanj dejanskega SL/UK kataloga, vključno s turško sistemsko lokalizacijo, kombinacijo kategorije/ID, neujemajočo dodatno besedo in praznim iskanjem. [Podpisana gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913482984) in [Androidov test](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913483035) uspeta; ohranitev izraza po preklicu je preverjena in vizualno pregledana v obeh jezikih. Samo SM-X306B je nadgrajena na 954, z istim podpisom, nespremenjenimi 1051 zunanjimi datotekami in 81 vozlišči glavne mreže. Javna OTA ostaja 938.
 
-Na 952 je [kompaktni UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) uspešen pri 360 dp / pisavi 1,3 v SL/UK. Vizualno so pregledani začetni zaslon SL, kategorije UK in urejevalnik UK. [Incidentni tek](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911552895) odpove po uspešni obnovitvi, pri nedostopnem testnem zvoku v ločenem UID; ponovitev [48913393134](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913393134) uporablja sintetični vzorec ustvarjen znotraj testnega procesa. To ni sprememba produkcijske zvočne poti ali potrditev akustične kakovosti.
+Na 952 je [kompaktni UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) uspešen pri 360 dp / pisavi 1,3 v SL/UK. Vizualno so pregledani začetni zaslon SL, kategorije UK in urejevalnik UK. [Incidentni tek](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911552895) odpove po uspešni obnovitvi, pri nedostopnem testnem zvoku v ločenem UID; ponovitev [48913393134](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913393134) uspe z vzorcem ustvarjenim znotraj testnega procesa. [Klicni renderer 954](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48915805581) prav tako uspe za vse štiri kombinacije SL/UK, hitrost, preklic in izolacijo profila; transport slike preveri osem orientacij EXIF, nedotaknjen izvirnik nad 2 MiB in omejitve izhoda. To ni potrditev akustične kakovosti.
 
 ## Fizična namestitev in preverjanje 952
 

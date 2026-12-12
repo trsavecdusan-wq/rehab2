@@ -1,5 +1,12 @@
 # Razvojno stanje REHAB
 
+## nameščena 954; stalna navigacija glavnih nastavitev v 956
+
+- **VERIFIED 954 / 11142**: podpisana gradnja, [zaščitene nastavitve SL/UK](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913483035) in [klicni renderer/transport slik](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48915805581) uspejo. Iskalni izraz ostane po vrnitvi iz urejevalnika; pregledani sta obe jezikovni sliki.
+- **VERIFIED fizična nadgradnja**: na SM-X306B je 954. Vseh 1051 pregledanih zunanjih datotek je po SHA-256 enakih; vseh 81 vozlišč glavne mreže ohrani ID, napise, opise in položaje. To ni polna kopija zasebne baze. Dokazila: `build/device-tests/20261212-025941` in `build/incident-938-second-tablet/*954*`. Prva primerjava je pomotoma zajela le podmapo NovaRehab (1043 datotek); pred namestitvijo je bil pregled ponovljen nad celotno zunanjo mapo in potrjenih vseh 1051 datotek.
+- **IMPLEMENTED / IN_PROGRESS 956 / 11144**: glavne nastavitve dobijo stalna gumba Nazaj/Izhod tudi med pomikanjem dolgih razdelkov. Kategorije uporabljajo skupni videz, različne barve in obstoječe jasne simbole; izbrani način je označen tudi za dostopnost. Polja, shranjevanje in PIN-i ostanejo isti. Kotlin/Java kompilacija (4 min 28 s), končni viri (26 s), XML in testna sintaksa uspejo. Podpisana gradnja in novi dejanski UI testi še sledijo.
+- ADB v5 nadaljuje: štirje kratki izteki odjemalca, vsak s prisotnim USB brez dokazane spremembe transporta in s samodejnim naslednjim uspešnim vzorcem. 2/24-urni rezultat še ni dosežen. F + G ostaja **PARTIAL**; produkcija/main/OTA in drugi napravi niso spremenjeni.
+
 ## Fizična preverjanja F + G na Androidu 16 — 12. 12. 2026
 
 - **VERIFIED**: na SM-X306B / 952 so v ločenem testnem UID uspeli dejanska šifrirana baza, atomsko shranjevanje/obnovitev nastavitev, vodič, migracija ogledala, igre in risanje. Sintetični profili ne posegajo v pacientove podatke. Test klicnega izrisa potrdi štiri kombinacije SL/UK, izbiro datoteke, enkratno hitrost, preklic in zavrnitev starega profila; to ni akustični preizkus klica.

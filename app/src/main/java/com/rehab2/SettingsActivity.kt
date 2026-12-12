@@ -964,6 +964,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showSettingsHub() {
         activeSettingsSection = null
+        findViewById<View>(R.id.btnBackSettings).visibility = View.GONE
         val hubIds = mutableSetOf(
             R.id.btnSettingsCatalog,
             R.id.txtSettingsTitle,
@@ -1076,7 +1077,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             Card(R.id.btnSettingsHubBackup,t("screen.settings.backup"),t("screen.settings.backupDetail"),android.R.drawable.ic_menu_save),
             Card(R.id.btnSettingsHubAdvanced,t("screen.settings.advanced"),t("screen.settings.advancedDetail"),android.R.drawable.ic_menu_preferences)
         )
-        for (card in cards) findViewById<Button>(card.id).apply {
+        val categories = listOf("patient", "communicator", "icons", "speech", "calls", "orientation", "backup", "advanced")
+        for ((index, card) in cards.withIndex()) findViewById<Button>(card.id).apply {
+            com.rehab2.settings.SettingsAppearance.button(this, categories[index], primary = true)
             val label = card.title + "\n" + card.detail
             text = android.text.SpannableString(label).apply {
                 setSpan(android.text.style.RelativeSizeSpan(0.75f),card.title.length+1,length,0)
@@ -1086,9 +1089,23 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             layoutParams = layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
             val density = resources.displayMetrics.density
             setPadding((20*density).toInt(),(16*density).toInt(),(20*density).toInt(),(16*density).toInt())
-            setCompoundDrawablesWithIntrinsicBounds(card.icon,0,0,0)
+            val icon = getDrawable(card.icon)?.mutate()?.apply {
+                setTint(android.graphics.Color.WHITE)
+                val side = com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 28)
+                setBounds(0, 0, side, side)
+            }
+            setCompoundDrawablesRelative(icon,null,null,null)
             compoundDrawablePadding = (16*resources.displayMetrics.density).toInt()
             contentDescription = card.title + ". " + card.detail
+        }
+        com.rehab2.settings.SettingsAppearance.button(findViewById(R.id.btnSettingsCatalog), "modules")
+        for (id in listOf(R.id.btnBackSettings, R.id.btnExitSettingsToMain)) {
+            findViewById<Button>(id).apply {
+                com.rehab2.settings.SettingsAppearance.button(this, if (id == R.id.btnExitSettingsToMain) "exit" else null, primary = id == R.id.btnExitSettingsToMain)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (id == R.id.btnBackSettings) marginEnd = com.rehab2.settings.SettingsAppearance.dp(this@SettingsActivity, 8)
+                }
+            }
         }
     }
 
@@ -1262,6 +1279,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         findViewById<Button>(R.id.btnSettingsModeAdvanced).backgroundTintList = ColorStateList.valueOf(
             if (therapistSelected) 0xFF3A3F45.toInt() else 0xFF2F5F9E.toInt()
         )
+        findViewById<Button>(R.id.btnSettingsModeTherapist).isSelected = therapistSelected
+        findViewById<Button>(R.id.btnSettingsModeAdvanced).isSelected = !therapistSelected
     }
 
     private fun applyTherapistModeVisibility() {

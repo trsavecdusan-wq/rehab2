@@ -27,6 +27,14 @@ object SettingsAppearance {
         "drawing" -> "#8A3D65"
         "mirror" -> "#156879"
         "modules" -> "#605138"
+        "patient" -> "#235FA6"
+        "communicator" -> "#316D3B"
+        "icons" -> "#8A3D65"
+        "calls" -> "#5C4596"
+        "orientation" -> "#156879"
+        "backup" -> "#605138"
+        "advanced" -> "#465A76"
+        "exit" -> "#873939"
         else -> "#235FA6"
     })
     fun text(view: TextView, heading: Boolean = false) {

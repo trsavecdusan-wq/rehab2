@@ -1,9 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/settingsScrollView"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:background="#121417">
+
+    <!-- Navigation stays reachable while long setting sections scroll. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="12dp">
+        <Button android:id="@+id/btnBackSettings"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="64dp"
+            android:text="@string/layout_activity_settings_btnbacksettings_text"
+            android:textAllCaps="false" android:textSize="18sp" />
+        <Button android:id="@+id/btnExitSettingsToMain"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="64dp"
+            android:text="@string/layout_activity_settings_btnexitsettingstomain_text"
+            android:textAllCaps="false" android:textSize="18sp" />
+    </LinearLayout>
+
+    <ScrollView android:id="@+id/settingsScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -26,30 +48,6 @@
             android:textSize="32sp"
             android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnBackSettings"
-            android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:layout_marginBottom="24dp"
-            android:backgroundTint="#2F5F9E"
-            android:text="@string/layout_activity_settings_btnbacksettings_text"
-            android:textAllCaps="false"
-            android:textColor="#F4F7FA"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnExitSettingsToMain"
-            android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:layout_marginBottom="24dp"
-            android:backgroundTint="#8A3A3A"
-            android:text="@string/layout_activity_settings_btnexitsettingstomain_text"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
         <TextView
             android:id="@+id/txtSettingsSectionHelper"
             android:layout_width="match_parent"
@@ -62,7 +60,8 @@
         <Button
             android:id="@+id/btnSettingsModeTherapist"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
             android:layout_marginBottom="8dp"
             android:backgroundTint="#2F5F9E"
             android:text="@string/layout_activity_settings_btnsettingsmodetherapist_text"
@@ -74,7 +73,8 @@
         <Button
             android:id="@+id/btnSettingsModeAdvanced"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
             android:layout_marginBottom="20dp"
             android:backgroundTint="#3A3F45"
             android:text="@string/layout_activity_settings_btnsettingsmodeadvanced_text"
@@ -2570,5 +2570,6 @@
 
     </LinearLayout>
 
-</ScrollView>
+    </ScrollView>
+</LinearLayout>
 
