@@ -1001,6 +1001,13 @@ public class DumpInstrumentation extends Instrumentation {
                 invoke(store,"save",target,revision,changes,"template","local_pin","",transaction);
                 Object after=invoke(store,"read",target);org.json.JSONObject actual=(org.json.JSONObject)invoke(after,"getValues");
                 check(actual.getInt("level")==4&&actual.getInt("memoryPairs")==3&&actual.getInt("rounds")==new org.json.JSONObject(prior).getInt("rounds"),"Import changed an unselected value");
+                org.json.JSONObject original=new org.json.JSONObject(prior);
+                check(original.length()==actual.length(),"Template changed snapshot shape");
+                for(java.util.Iterator<String> keys=original.keys();keys.hasNext();){String key=keys.next();
+                    if(!key.equals("level")&&!key.equals("memoryPairs"))check(original.get(key).toString().equals(actual.get(key).toString()),"Template changed another setting");
+                }
+                Object sourceAfter=invoke(store,"read",source);
+                check(invoke(sourceAfter,"getRevision").equals(invoke(from,"getRevision"))&&((org.json.JSONObject)invoke(sourceAfter,"getValues")).toString().equals(((org.json.JSONObject)invoke(from,"getValues")).toString()),"Target import changed source patient");
                 check(((java.util.List<?>)invoke(store,"history",target)).size()==history+1,"Replayed import duplicated history");
                 for(String forbidden:new String[]{"learning.voice","games.puzzlePhotosEnabled","usage.tracking","mirror.mirrorPhoto","modules.moduleOrder"}) {
                     boolean denied=false;try{invoke(csv,"exportSelectedTemplate",from,language,java.util.Arrays.asList(forbidden));}catch(java.lang.reflect.InvocationTargetException expected){denied=true;}

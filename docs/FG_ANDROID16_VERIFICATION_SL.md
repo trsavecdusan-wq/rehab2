@@ -6,7 +6,9 @@ Na SM-X306B / Android 16 je podpisana 1.2.960 / 11148 iz `caeea981`, APK SHA-256
 
 **VERIFIED selectedTemplateTest** naloži razrede dejansko nameščenega APK v testni UID brez internetnega dovoljenja. Ustvari samo sintetične profile in izvozi `learning.level` ter `games.memoryPairs` v SL in UK. CSV se res zapiše in ponovno prebere. Predogled ne piše; brez izrecnega načina predloge je prenos na drug profil zavrnjen. Po izrecnem uvozu ostane neizbrano število ponovitev nespremenjeno. Isti ID ponovitve ne podvoji audita; po zaprtju in ponovnem odprtju šifrirane baze sta vrednosti in revizija ohranjeni. Izvirni CSV ostane enak. Poskus izvoza osebnega glasu, dovoljenja za fotografije/evidenco uporabe in nastavitev ogledala/modulov je zavrnjen.
 
-Dokazila: `build/fg-physical-960/selectedTemplateTest.txt` in dva sintetična CSV. To ni prenos resničnega pacienta ali ročno shranjevanje prek zunanjega ponudnika dokumentov; slednji dialog je posebej preizkušen in preklican na emulatorju. Native regresija je dodana prihodnjim scenarijem `settings_review`.
+Razširjena ponovitev preveri vsa neizbrana polja in obliko celotnega posnetka, ne le števila ponovitev; vrednosti in revizija izvornega sintetičnega pacienta ostanejo enake. Tudi ta preizkus na nameščeni 960 uspe.
+
+Dokazila: `build/fg-physical-960/selectedTemplateTest.txt`, `selectedTemplateTest-all-fields.txt` in dva sintetična CSV. To ni prenos resničnega pacienta ali ročno shranjevanje prek zunanjega ponudnika dokumentov; slednji dialog je posebej preizkušen in preklican na emulatorju. Native regresija je dodana prihodnjim scenarijem `settings_review`.
 
 Spodaj so prejšnje kontrolne točke in njihovi ločeni dokazi.
 
