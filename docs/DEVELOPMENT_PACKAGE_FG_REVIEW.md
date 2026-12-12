@@ -1,5 +1,13 @@
 # F + G – razvojni pregled
 
+## Fizična namestitev in preverjanje 952
+
+Podpisana 1.2.952 / 11140 iz `12a49165`, gradnja [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164), je nameščena samo na SM-X306B / Android 16. APK SHA-256 `5154fa689ba121ec57ab3ba2e7be0bb79093cc89f7d0762b935d3e4d09e98ab4`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Nadgradnja 948 → 952 ohrani 1051 zunanjih datotek ter napise, opise in položaje 81 vozlišč glavne mreže. Zasebna baza ni v celoti kopirana. Telefon in prva tablica nista nadgrajena; OTA ostaja 938.
+
+[Preverjanje nastavitev](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176358) po ponovitvi uspe. Prva izvedba se ustavi ob začetnem ADB emulatorja, pred namestitvijo; brez sprostitve meril. Vizualno so pregledani SL/UK začetni katalog, kategorije, iskanje in prazni rezultat, pomoč, spodnji del s stalnim Nazaj, oznaka osnutka ter vodič. Dokumentna koda se v 952 ne spremeni; jezikovni/PDF testi uspejo. Dodatni ozki zaslon s povečano pisavo in nativna regresija na 952 še tečeta.
+
+Izolirani fizični test nativnega govora prestane stare, podvojene in zavrnjene potrditve ter spremembo nastavitev med pripravo. Na 948 n = 10, mediana ustavitve 73 ms in P95 81 ms; po nadgradnji enak scenarij uspe na 952. Podrobnosti in omejitve so v [poročilu govora](INCIDENT_948_VERIFICATION_SL.md). To ne potrjuje odsotnosti akustičnega odmeva v klicu. Osvežena [slovenska](PACKAGE_FG_QUICK_START_SL.md) in [ukrajinska](PACKAGE_FG_QUICK_START_UK.md) navodila opisujejo trenutni katalog in ohranijo meje testne različice.
+
 ## Grafični katalog nastavitev — kandidat 1.2.952 / 11140
 
 `SettingsAppearance` in `SettingsCenterActivity` poenotita osrednji zaščiteni katalog: barve in simboli kategorij, čitljive kartice, najmanj 64 dp visoki gumbi, stalna navigacija nad drsljivim delom, besedilna oznaka neshranjenih vrednosti, razlaga praznega iskanja ter napredek vodiča. Barva ni edini označevalec stanja. Imena kategorij/menijev in pomoč ostanejo v istem centralnem SL/UK katalogu. Zapis, PIN, potrditve, shranjevanje skupin, zgodovina in varna povrnitev niso spremenjeni. To še ni prenova vseh starejših menijev ali dokončanje celotnega kataloga.

@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Trenutno nameščena testna 1.2.952 / 11140 — 12. 12. 2026
+
+- **VERIFIED**: podpisana gradnja [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164) in ponovljeni test zaščitenih nastavitev [48909176358](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176358) uspejo. Prvi poskus slednjega je odpovedal pri zagonu emulatorjevega ADB, pred namestitvijo. SL/UK zasloni kategorij, iskanja, pomoči, vodiča, osnutka in stalnega Nazaj so tudi vizualno pregledani.
+- **VERIFIED fizično**: samo druga tablica SM-X306B je nadgrajena 948 → 952 z istim certifikatom. Vseh 1051 zunanjih datotek je po SHA-256 enakih; vseh 81 vozlišč glavne mreže ohrani ID, napise, opise in položaje. Aplikacija je v ospredju. To ni polna kopija zasebne baze. Telefon in prva tablica sta nespremenjena.
+- **VERIFIED fizično**: zakasnele/stare/podvojene potrditve predvajanja, zavrnitev, ustavitev in sprememba glasu/hitrosti ne oživijo stare izbire. Deset ponovitev na 948: mediana nativne ustavitve 73 ms, P95 81 ms; dodatna ponovitev po nadgradnji 952 uspe (64 ms). To ni akustično merjenje ali preizkus klicnega mikrofona.
+- **IN_PROGRESS**: dodatni UI scenarij ozkega pokončnega zaslona s pisavo 1,3 [48911002470](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) in obnovitveni/nativni scenarij 952 [48911552895](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911552895). Ne označujemo ju kot uspešna pred zaključkom.
+- ADB v5 teče na 30 s brez ustavitve monitorja; 2/24-urna ocena še čaka. Dva začetna izteka odjemalca sta ločena od dokazanega USB izpada. F + G ostaja **PARTIAL**. Javna OTA izdaja ostaja 938; novih izdaj, oznak ali sprememb main ni.
+
 ## Kontrola 952 in fizičnega lokalnega govora — 12. 12. 2026
 
 - **VERIFIED**: podpisana gradnja 952 [48909176164](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176164) uspe. Kandidat še ni nameščen. Prvi UI tek [48909176358](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48909176358) se ustavi pri začetnem `adb root` izoliranega emulatorja, pred namestitvijo ali preverjanjem aplikacije; ponovitev poteka. To ni uspešen UI test niti dokaz napake aplikacije.
