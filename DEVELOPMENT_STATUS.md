@@ -1,5 +1,50 @@
 # Razvojno stanje REHAB
 
+## Nadaljevanje F + G po incidentu — kandidat 1.2.950 / 11138
+
+- **IMPLEMENTED / IN_PROGRESS**: združena sta celotna veja F + G do `13dab43d` (942) in popravljalna veja do `78e78286` (948). Ohranjeni so vsi ključi štirih jezikovnih slovarjev ter obe zgodovini. Različica 950 je nova vsebina, zato ne prepisuje že zgrajene 948.
+- **VERIFIED lokalno**: kompilacija združene kode uspe (3 min 40 s), celotni JVM, 52 testov lokalizacije in vseh 177 strežniških testov uspe. Podpisana CI preverjanja sledijo. Prvi ukaz za JVM ni zagnal testov zaradi napačnega vzorca imena lokalnega JSON JAR; ponovitev z obstoječim `build/fg-test-libs/json.jar` uspe.
+- **FAILED_TEST monitor / popravljeno**: po 66 uspešnih vzorcih se je spremljevalnik ustavil zaradi dirke med naravnim koncem odjemalca ADB in njegovim preklicem. To ni dokaz prekinitve tablice; naprava je še na istem transportu. Popravek omejeno obravnava že končan proces in zavrnjen preklic, obe poti sta preverjeni. Novi 24-urni tek je v `build/adb-stability/watch-v5`; vrzel preprečuje trditev o neprekinjenem 2-urnem preizkusu.
+- Druga tablica ostaja na spodaj fizično preverjeni 948; ADB spremljanje teče v ozadju. Produkcije, main in drugih naprav ne spreminjamo. F + G ostaja **PARTIAL**, ne READY_FOR_NEXT_PACKAGE.
+
+## Trenutno stanje — 12. 12. 2026, 1.2.948 / 11136
+
+- **VERIFIED**: podpisana [gradnja 48901150361](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48901150361) in celoten [incidentni emulator 48902377579](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48902377579) uspeta. APK iz `836c0585` je nameščen samo na drugi tablici SM-X306B / Android 16. Certifikat je isti kot 938/944. Telefon in prva tablica nista nadgrajena. Javna izdaja/OTA ostaja 938; novih oznak ali objav ni.
+- **VERIFIED fizično**: 1051 pregledanih zunanjih datotek je po nadgradnji 944 → 948 ohranjenih z enakimi SHA-256. To ni polna kopija zasebne baze. Mreža se odpre; obnovitveni zaslon je dostopen skozi zaščitene nastavitve, vse kontrole so dosegljive tudi pri povečani pisavi, dejanski izvoz JSON in izhod uspeta. V pravi aplikaciji nismo sprožali sesutij, izolacije ali ponastavljanja.
+- **VERIFIED s poslušanjem uporabnika**: isti slovenski vzorec coral/echo pri 0,75 ima različna, čista glasova; echo pri 0,75 / 1 / 1,25 ima jasno različne hitrosti in čist govor. Ukrajinski echo pri 1 je jasno slišen brez popačenja; pravilnost ukrajinske izgovorjave **NOT_TESTED**. Predogledi niso bili shranjeni. Začasna medijska glasnost 6/15 je povrnjena na prvotnih 0/15.
+- **VERIFIED fizična instrumentacija**: 80 izoliranih kontrol nastavitev/predpomnilnika in vztrajnost po ponovnem zagonu; devet predvajanj kopije resničnega shranjenega posnetka prek javnega AAC `playOrSpeak` brez ključa v testnem UID. Faktor hitrosti je uporabljen enkrat, višina ostaja 1, izvirnik nespremenjen. Mediane trajanja: 1502 / 1180 / 963 ms pri 0,75 / 1 / 1,25; n = 3 na hitrost. To so dogodki predvajalnika, ne akustične meritve.
+- **IN_PROGRESS**: read-only ADB spremljanje vsakih 30 sekund je doslej brez izgube; 2-urni in 24-urni rezultat še nista dosežena. Nadaljuje se neodvisno od razvoja. Podrobnosti: [preverjanje 948](docs/INCIDENT_948_VERIFICATION_SL.md).
+- **PARTIAL**: celotni F + G ni zaključen. Ohranjen je na `codex/development-package-f-g` pri `13dab43d`; sledi varna združitev nujnih popravkov in nadaljevanje. Spodnji odseki so zgodovina kontrolnih točk; stare oznake »še ni nameščeno/preverjeno« niso trenutno stanje.
+
+## Nadaljevanje po odpravi Auto Blockerja
+
+- **VERIFIED**: SM-X306B in Huawei sta dosegljiva prek ADB; Samsungovi vrednosti `rampart_main_switch_enabled` in `rampart_auto_enabled_switch_enabled` v secure settings sta 0. Uporabnik je odpravil samodejni ponovni vklop; dodatnih varnostnih ali energetskih nastavitev nismo spremenili.
+- **IN_PROGRESS**: lokalni read-only monitor `tools/Watch-RehabAdb.ps1` beleži drugo tablico vsakih 30 sekund, z ločenim 2-urnim in 24-urnim rezultatom. Začetni vzorci so uspešni; to še ni dokaz 2/24-urne stabilnosti. Izpis je zasebno v ignorirani mapi build/adb-stability.
+- **VERIFIED 946**: celoten obnovitveni emulator [48897771190](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48897771190) je uspešen: dejanska podpisana nadgradnja, trije izolirani padci, napačen PIN, nadzorovana izolacija, ohranjeni kontakti/UUID, zdrav zagon in nova različica. Fizično preverjanje celotnega obnovitvenega UI še čaka.
+- **VERIFIED lokalno / IN_PROGRESS 948**: celotni JVM in 52 jezikovnih testov uspejo; zadnja kompilacija in novi fizični/UI testi potekajo. Dodana sta drsljiv predogled in diagnostika dejanskega učnega govora. Druga tablica ostaja na 944 do preverjene podpisane gradnje. F + G je ohranjen, javnega OTA/main ne spreminjamo.
+
+## Govorne nastavitve in dejanska zvočna pot — kandidat 1.2.948 / 11136
+
+- **IMPLEMENTED / IN_PROGRESS**: skupna pacientova izbira glasu/hitrosti, ločen glas vodiča, predogled SL/UK brez samodejnega shranjevanja, stroga ločitev novih in starih posnetkov, enkratna uporaba hitrosti ter prenos faktorja na posodobljeni telefon. Izvirne datoteke in obstoječa zvočna obdelava ostanejo. [Obseg in omejitve](docs/INCIDENT_938_SPEECH_REPAIR.md).
+- **VERIFIED delno lokalno**: kompilacija pred zadnjimi majhnimi spremembami, 52 jezikovnih testov, 26 medijskih JS testov in 30 kontrol faktorja hitrosti. Novi Androidovi preizkusi nastavitev/predpomnilnika so pripravljeni. Slišni govor, dejanski predogled in podpisana gradnja 948 še niso potrjeni.
+- **VERIFIED 946**: podpisana gradnja [48894471175](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48894471175) uspe. Na SM-X306B so v ločeni testni aplikaciji trije dejanski padci pravilno vključili obnovitev šele pri tretjem. Zaslon obnovitve in zavrnitev napačnega PIN-a sta vizualno preverjena na emulatorju; nadaljevanje testa se ponavlja po popravku avtomatizacije, ki je s tipko Nazaj zaprla le tipkovnico.
+- Druga tablica **ostaja na 944**, telefon je nespremenjen. Skupni OTA ostaja 938; nove objave ni. F + G je ohranjen na 13dab43d in čaka dokončanje nujne stabilizacije.
+
+## Obnovitveni način — kandidat 1.2.946 / 11134
+
+- **IMPLEMENTED / IN_PROGRESS**: po treh dejanskih zaporednih sesutjih pri zagonu minimalni obnovitveni zaslon, varna diagnostika, obstoječi OTA in zaščiteni katalog nastavitev, ponovni poskus ter omejena izolacija dodatnih zagonskih modulov. [Obseg, omejitve in testi](docs/INCIDENT_938_RECOVERY.md). Podpis/OTA/rollback pravila, pacientovi podatki in zvočna obdelava se ne spreminjajo.
+- **VERIFIED lokalno**: kompilacija Kotlin/Java, celotni JVM, 34 novih kontrol števca zagonov, 52 testov lokalizacije, 11 strežniških jezikovnih testov ter kompilacija ločene instrumentacije. Pripravljeni so dejanski trije padci testnega procesa in emulatorski pregled obnovitvenega UI; podpisana gradnja in ti testi še čakajo.
+- Druga tablica ostaja na spodaj preverjeni 944; pozneje je ponovno izgubila ADB. Drugih naprav ne nadgrajujemo. **Govor ostaja IN_PROGRESS**: na fizični tablici sta potrjeni shranjeni izbiri echo / 0,75, vendar obstoječa AAC pot uporablja ločeno pacientovo izbiro in stare posnetke. Nobene trditve o popravljenem slišnem govoru še ni. F + G in objava ostajata ločena.
+
+## P0 incident 938 — popravljalni kandidat 1.2.944 / 11132
+
+- **VERIFIED**: logcat druge tablice SM-X306B / Android 16 in izolirana ponovitev iz dejanske kode 938 dokazujeta sesutje ob branju odsotne ali neberljive konfiguracije LiveBackend v CallPushWork.history. Nastavitev kontaktov ni dokazana kot vzrok. Dnevniki so zajeti pred spreminjanjem aplikacije.
+- **IMPLEMENTED / VERIFIED**: varno preskakovanje nenastavljenega klicnega modula, brez spreminjanja dovoljenj, ter branje poškodovanih kontaktov brez izgube izvirnika. [Poročilo incidenta](docs/INCIDENT_938_STARTUP.md) loči dokaze, omejitve varnostne kopije in odprte teste.
+- **VERIFIED**: podpisana gradnja [48881486572](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48881486572), 33 novih kontaktnih kontrol, celotni JVM in 52 testov lokalizacije. Emulator [48886344051](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48886344051) potrjuje dejansko podpisano nadgradnjo 938 → 944, pet ponovnih zagonov, ponovni zagon emulatorja, ohranitev sintetičnih kontaktov/UUID/dovoljenj in varno obravnavo poškodovanih zapisov.
+- **VERIFIED fizično**: druga tablica je nadgrajena na 1.2.944 / 11132 z istim podpisom, brez odstranitve aplikacije ali brisanja podatkov. Mreža je vidna tudi po treh ponovnih zagonih aplikacije; novih zapisov sesutja ni. Vseh 1051 zunanjih datotek je po SHA-256 nespremenjenih; to ni polna zasebna kopija. Inna in Julija sta v zaščitenem seznamu z obstoječimi dovoljenji in vpisanima telefonskima številkama. Izolirani fizični preizkus dejanske kode 944 ima 40 uspešnih kontrol.
+- **IN_PROGRESS / NOT_TESTED**: napaki glasu in hitrosti ter obnovitveni način še niso odpravljeni v 944; celotne matrike kontaktov/govora še ne označujemo kot uspešne. [Ločeni pregled govora](docs/INCIDENT_938_SPEECH_AUDIT.md).
+- Razvoj F + G do 942 / 13dab43d je ohranjen na codex/development-package-f-g. Ločeni popravek izhaja iz objavljene 938; novih funkcij ne dodajamo. Drugih naprav ne nadgrajujemo. Objava popravka in sprememba skupnega OTA čakata odobritev.
+
 ## Moji spomini — kandidat 1.2.942 / 11130
 
 - **IMPLEMENTED / PARTIAL F-003, F-006**: odobrene učne fotografije se uporabijo samo po ločenem skrbniškem dovoljenju (privzeto izključeno). Ena do tri prostovoljne pobude; odgovor ali preskok ostane do izrecnega Naprej. Pomoč ne odgovori ali napreduje. Pacient lahko prekine; ni samodejnega govora, pravilnih/napačnih odzivov, diagnoze ali sklepanja o čustvih. Stopnja pomeni število pozivov in se ne prilagaja iz osebnih odgovorov.

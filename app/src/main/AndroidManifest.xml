@@ -38,6 +38,7 @@
                 <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
             </intent-filter>
         </receiver>
+        <activity android:name=".RecoveryActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".KioskSettingsActivity" android:exported="false" />
         <activity android:name=".AllowedAppsActivity" android:exported="false" />
         <provider

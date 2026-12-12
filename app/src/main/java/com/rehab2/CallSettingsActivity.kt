@@ -44,6 +44,7 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         button(t("call.back")) { finish() }
         button(t("diagnostics.title")) { startActivity(Intent(this,CallDiagnosticsActivity::class.java)) }
         text(t("call.testHelp"))
+        if(!com.rehab2.calls.CallBackendAccess.ready(this))text(t("call.backendUnavailable"))
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) t("call.disableTest") else t("call.enableTest")) {
             com.rehab2.calls.CallNetwork.enable(this,!com.rehab2.calls.CallNetwork.enabled(this));render()
         }
@@ -74,9 +75,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         text(t("call.mediaHelp"))
         button(t("call.addContact")) { chooseIcon() }
         button(t("call.previewContacts")) { startActivity(Intent(this,CallContactsActivity::class.java)) }
-        val result=runCatching { CallContactStore.contacts(this,patient) }
-        if(result.isFailure) { text(t("call.readContactsFailed")); return }
-        result.getOrThrow().sortedBy { it.name.lowercase() }.forEach { contact ->
+        val result=CallContactStore.read(this,patient)
+        if(result.damaged)text(t("call.contactsPreserved"))
+        result.contacts.sortedBy { it.name.lowercase() }.forEach { contact ->
             button(t("call.contactSummary","name" to contact.name,"group" to t(if(contact.group=="family")"call.family" else "call.friends"),"outgoing" to t(if(contact.outgoing)"call.yes" else "call.no"),"incoming" to t(if(contact.incoming)"call.yes" else "call.no"))) { edit(contact) }
             button(t("call.inviteContact","name" to contact.name)) {invite(contact)}
         }

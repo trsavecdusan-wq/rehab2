@@ -62,8 +62,8 @@ def localization_ui(active):
  slow=uk['screen.settings.speed.0'].replace('{value}','0,75')
  tap(save('fg-uk-speed-picker'),slow)
  tap(seek('com.rehab2:id/btnSaveSpeechApiSettings'),'com.rehab2:id/btnSaveSpeechApiSettings')
- speech=json.loads(shell(f'cat {data}/files/NovaRehab2/aac/config/speech_api.json'))
- assert speech['speed']==0.75,'Localized speed lost or stored as text'
+ speech=ET.fromstring(shell(f'cat {data}/shared_prefs/patient_voice_roles.xml'))
+ assert any(n.get('name','').endswith('.speed') and n.text=='0.75' for n in speech.findall('string')),'Localized patient speed lost or stored with locale decimal separator'
  shell('input keyevent KEYCODE_BACK');t=save('fg-uk-values-saved')
  tap(t,'com.rehab2:id/btnSettingsCatalog');pin('0416');t=save('fg-catalog-uk-again')
  # Native language names are intentional and are not mixed-language report labels.

@@ -2,5 +2,30 @@ package com.rehab2
 import android.app.Application
 import com.rehab2.aac.LiveCapture
 class LiveApplication : Application() {
-    override fun onCreate() { super.onCreate(); com.rehab2.settings.L10n.init(this); com.rehab2.calls.CallOrientation.initialize(this); com.rehab2.calls.CallInstallHandoff.initialize(this); com.rehab2.calls.CallPush.initialize(this); PowerRecovery.initialize(this); LiveCapture.initialize(this); com.rehab2.aac.LiveReporting.initialize(this) }
+    private var baseInitialized=false
+    private var optionalInitialized=false
+    private var optionalAttempted=false
+    fun optionalModulesActive()=optionalAttempted
+    override fun onCreate() {
+        super.onCreate()
+        com.rehab2.recovery.StartupRecovery.install(this)
+        if(com.rehab2.recovery.StartupRecovery.needed(this))return
+        initializeModules()
+    }
+    fun initializeModules() {
+        val guard=com.rehab2.recovery.StartupRecovery
+        if(!baseInitialized) {
+            guard.begin("localization");com.rehab2.settings.L10n.init(this)
+            com.rehab2.calls.CallOrientation.initialize(this)
+            guard.begin("communicator");PowerRecovery.initialize(this)
+            baseInitialized=true
+        }
+        if(!optionalInitialized&&!guard.isolated(this)) {
+            optionalAttempted=true
+            guard.begin("calls");com.rehab2.calls.CallInstallHandoff.initialize(this);com.rehab2.calls.CallPush.initialize(this)
+            guard.begin("monitor");LiveCapture.initialize(this);com.rehab2.aac.LiveReporting.initialize(this)
+            optionalInitialized=true
+        }
+        guard.endApplication()
+    }
 }

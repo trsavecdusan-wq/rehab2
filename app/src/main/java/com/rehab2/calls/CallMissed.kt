@@ -33,7 +33,7 @@ class CallMissed(private val a:Activity) {
         if(closed||a.isFinishing||CallContactStore.patient(a)!=patient)return
         val host=a.findViewById<LinearLayout>(R.id.missedCalls)?:return
         // A missing/unreadable pairing must not crash the phone's offline home.
-        if(CallNetwork.peer(a)&&runCatching{LiveBackend.deviceToken(a)}.isFailure){host.removeAllViews();return}
+        if(!CallBackendAccess.ready(a)){host.removeAllViews();return}
         val all=rows(a)
         val role=if(CallNetwork.peer(a))"peer" else "patient"
         val midnight=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis

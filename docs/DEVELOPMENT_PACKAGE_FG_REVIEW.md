@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Nadaljevanje po incidentu 938 — kandidat 1.2.950 / 11138
+
+Združena sta zadnji F + G `13dab43d` in preverjeni popravek `78e78286`; igre kava/spomini ostanejo. Konflikti so bili v različici, dopolnitvah dokumentacije in dodatnih jezikovnih ključih. Preverjeno je ohranjanje vseh ključev obeh strani brez nasprotujočih vrednosti. Podpis, OTA/rollback, main in pacientovi podatki se ne spreminjajo.
+
+Lokalna kompilacija združene kode (3 min 40 s), celotni JVM, 52 jezikovnih in 177 strežniških testov uspejo. Novo podpisano preverjanje sledi. Stari testi 942 za igre in vodiča so na GitHubu uspešni (48873023899 in 48873029496); njihov še nedokončani vizualni pregled se nadaljuje, ne ponavlja že potrjenih potekov. Druga tablica ostaja na fizično preverjeni 948; [dokazi in omejitve](INCIDENT_948_VERIFICATION_SL.md). Celoten katalog, varna samodejna pošta, overjene vloge, večnapravnost ter preostali D/H ostajajo odprti.
+
 ## Moji spomini — kandidat 1.2.942 / 11130
 
 - **IMPLEMENTED / PARTIAL F-003, F-006**: odobrene učne fotografije se uporabijo samo po ločenem skrbniškem dovoljenju (privzeto izključeno). Ena do tri prostovoljne pobude; odgovor ali preskok ostane do izrecnega Naprej. Pomoč ne odgovori ali napreduje. Pacient lahko prekine; ni samodejnega govora, pravilnih/napačnih odzivov, diagnoze ali sklepanja o čustvih. Stopnja pomeni število pozivov in se ne prilagaja iz osebnih odgovorov.

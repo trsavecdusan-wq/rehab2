@@ -785,9 +785,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnTestSpeechApi).setOnClickListener {
-            if (saveSpeechApiSettings(showSavedToast = false)) {
-                testSpeechApi()
-            }
+            testSpeechApi()
         }
 
         findViewById<Button>(R.id.btnImportSpeechApiKey).setOnClickListener {
@@ -1509,8 +1507,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         editSpeechApiBaseUrl.setText(config.baseUrl.ifBlank { AacSpeechApiConfig.DEFAULT_BASE_URL })
         editSpeechApiModel.setText(config.model.ifBlank { AacSpeechApiConfig.DEFAULT_MODEL })
-        editSpeechApiVoice.setText(config.voiceId.ifBlank { AacSpeechApiConfig.DEFAULT_VOICE_ID })
-        editSpeechApiSpeed.setText(formatSpeechSpeedLabel(config.speed.takeIf { it > 0.0 } ?: AacSpeechApiConfig.DEFAULT_SPEED))
+        editSpeechApiVoice.setText(com.rehab2.aac.AacPatientVoiceSettings.voice(this, false))
+        editSpeechApiSpeed.setText(formatSpeechSpeedLabel(com.rehab2.aac.AacPatientVoiceSettings.speed(this)))
     }
 
     private fun refreshSpeechTimingSection() {
@@ -2334,7 +2332,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         AlertDialog.Builder(this)
             .setTitle(t("android.layout_activity_settings_btnaudiodiagnostics_text"))
-            .setMessage(report)
+            .setMessage(report + "\n\n" + com.rehab2.aac.SpeechPlaybackDiagnostic.formatted(this))
             .setPositiveButton(R.string.dialog_ok, null)
             .show()
     }
@@ -2638,80 +2636,37 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             t("screen.settings.runtime.83a649447939"))
     }
 
+    private fun pendingSpeechConfig(): AacSpeechApiConfig {
+        val service = AacSpeechApiConfig.read(this)
+        val key = editSpeechApiKey.text?.toString().orEmpty().trim().ifBlank { service.apiKey }
+        return service.copy(enabled = key.isNotBlank(), apiKey = key,
+            baseUrl = editSpeechApiBaseUrl.text?.toString().orEmpty().trim(),
+            model = editSpeechApiModel.text?.toString().orEmpty().trim(),
+            voiceId = editSpeechApiVoice.text?.toString().orEmpty().trim(), speed = selectedSpeechSpeed())
+    }
+
     private fun saveSpeechApiSettings(showSavedToast: Boolean): Boolean {
-        val currentConfig = AacSpeechApiConfig.read(this)
-        val enteredKey = editSpeechApiKey.text?.toString().orEmpty().trim()
-        val keyToSave = enteredKey.ifBlank { currentConfig.apiKey }
-
-        if (keyToSave.isBlank()) {
-            txtSpeechApiStatus.text = t("android.layout_activity_settings_txtspeechapistatus_text")
-            Toast.makeText(this, t("screen.settings.runtime.e41b7992ce5f"), Toast.LENGTH_SHORT).show()
-            return false
+        val owner = com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val selected = pendingSpeechConfig()
+        if (selected.voiceId !in com.rehab2.aac.AacPatientVoiceSettings.voices) return false
+        val previous = AacSpeechApiConfig.read(this)
+        // Credentials remain device-local; voice/rate belong to the active patient.
+        // Saving an offline speech preference never requires a provider credential.
+        val serviceChanged = selected.apiKey != previous.apiKey || selected.baseUrl != previous.baseUrl || selected.model != previous.model
+        if (serviceChanged && !AacSpeechApiConfig.saveOpenAiConfig(this, selected.apiKey, selected.enabled,
+                selected.baseUrl, selected.model, previous.voiceId, previous.responseFormat, previous.speed)) {
+            Toast.makeText(this, t("speech.saveFailed"), Toast.LENGTH_LONG).show(); return false
         }
-
-        val saved = AacSpeechApiConfig.saveOpenAiConfig(
-            context = this,
-            apiKey = keyToSave,
-            enabled = true,
-            baseUrl = editSpeechApiBaseUrl.text?.toString().orEmpty(),
-            model = editSpeechApiModel.text?.toString().orEmpty(),
-            voiceId = editSpeechApiVoice.text?.toString().orEmpty(),
-            responseFormat = AacSpeechApiConfig.DEFAULT_RESPONSE_FORMAT,
-            speed = selectedSpeechSpeed()
-        )
-
-        if (!saved) {
-            Toast.makeText(this, t("screen.settings.runtime.f9972f4c39fc"), Toast.LENGTH_SHORT).show()
-            return false
-        }
-
+        val saved = runCatching { com.rehab2.aac.AacPatientVoiceSettings.saveSelection(this, owner, false, selected.voiceId, selected.normalizedSpeed()) }.getOrDefault(false)
         refreshSpeechApiSection()
-        if (showSavedToast) {
-            Toast.makeText(this, t("screen.settings.runtime.b9ce523f4f64"), Toast.LENGTH_SHORT).show()
-        }
-        return true
+        if (showSavedToast || !saved) Toast.makeText(this, t(if(saved) "screen.settings.runtime.b9ce523f4f64" else "speech.saveFailed"), Toast.LENGTH_LONG).show()
+        return saved
     }
 
     private fun testSpeechApi() {
-        txtSpeechApiStatus.text = t("screen.settings.runtime.c1a75dc996af")
-        Thread {
-            val file = AacSpeechCoordinator(
-                speechCache = AacSpeechCache(this),
-                apiClient = OpenAiAacSpeechApiClient(this),
-                voiceIdProvider = { AacSpeechApiConfig.read(this).normalizedVoiceId() },
-                speedProvider = { AacSpeechApiConfig.read(this).normalizedSpeed() }
-            ).getOrGenerateSpeechFile(
-                text = t("screen.settings.runtime.84223bfa8017"),
-                languageCode = com.rehab2.settings.L10n.ui(this)
-            )
-
-            runOnUiThread {
-                if (file != null && playSpeechApiTestFile(file.absolutePath)) {
-                    txtSpeechApiStatus.text = t("screen.settings.runtime.401c0e8d94ab")
-                    Toast.makeText(this, t("screen.settings.runtime.401c0e8d94ab"), Toast.LENGTH_SHORT).show()
-                } else {
-                    txtSpeechApiStatus.text = t("screen.settings.runtime.0f90760ac27d")
-                    Toast.makeText(this, t("screen.settings.runtime.0f90760ac27d"), Toast.LENGTH_SHORT).show()
-                }
-            }
-        }.start()
-    }
-
-    private fun playSpeechApiTestFile(path: String): Boolean {
-        releaseSpeechApiTestPlayer()
-        return try {
-            speechApiTestPlayer = MediaPlayer().apply {
-                setDataSource(path)
-                setOnCompletionListener {
-                    releaseSpeechApiTestPlayer()
-                }
-                prepare()
-                start()
-            }
-            true
-        } catch (_: Exception) {
-            releaseSpeechApiTestPlayer()
-            false
+        com.rehab2.aac.SpeechPreferencesDialog.show(this, false, pendingSpeechConfig()) {
+            editSpeechApiVoice.setText(com.rehab2.aac.AacPatientVoiceSettings.voice(this, false))
+            editSpeechApiSpeed.setText(formatSpeechSpeedLabel(com.rehab2.aac.AacPatientVoiceSettings.speed(this)))
         }
     }
 

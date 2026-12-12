@@ -13,7 +13,7 @@ on:
       scenario:
         description: full = call UI; package_fg = full package; localization = focused language and export checks
         type: choice
-        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech, games, drawing, music, mirror_settings, settings_review]
+        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, call_speech, games, drawing, music, mirror_settings, settings_review, incident938]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
@@ -34,16 +34,22 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: bash tests/release-850/build-inspector.sh
+      - name: Build isolated startup and contact regression probe
+        if: inputs.scenario == 'incident938'
+        run: bash tests/incident-938/build-probe.sh
       - name: Download baseline and exact signed candidate
         env:
           GH_TOKEN: ${{ github.token }}
           BASELINE_RUN: ${{ inputs.baseline_run }}
           CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          UI_SCENARIO: ${{ inputs.scenario }}
         run: |
           mkdir -p build/ui850/baseline build/ui850/candidate build/ui850/evidence
           if [ -n "$BASELINE_RUN" ]; then
             [[ "$BASELINE_RUN" =~ ^[0-9]+$ ]]
             gh run download "$BASELINE_RUN" --name rehab2-main-release-apk --dir build/ui850/baseline
+          elif [ "$UI_SCENARIO" = incident938 ]; then
+            gh release download v1.2.938 --pattern rehab-release.apk --dir build/ui850/baseline
           else
             gh release download v1.2.852 --pattern rehab-release.apk --dir build/ui850/baseline
           fi

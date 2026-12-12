@@ -147,12 +147,8 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun voiceButton(guide: Boolean) {
         button(if (guide) t("screen.personal.68833f130410") else t("screen.personal.43df90efc790")) {
-            val voices = AacPatientVoiceSettings.voices
-            AlertDialog.Builder(this).setTitle(if (guide) t("screen.personal.961e60c4b3cc") else t("screen.personal.ad7ad8396250"))
-                .setSingleChoiceItems(voices.toTypedArray(), voices.indexOf(AacPatientVoiceSettings.voice(this, guide))) { _, which ->
-                    AacPatientVoiceSettings.saveVoice(this, guide, voices[which])
-                    if (guide) audio.speakGuideText(t("screen.personal.f1ff10fea100"), com.rehab2.settings.L10n.ui(this)) else audio.speakPatientText(t("screen.personal.7c33b0365ae0"), com.rehab2.settings.L10n.ui(this))
-                }.setPositiveButton(t("screen.personal.c5952dede32f"), null).show()
+            audio.stopCurrentSpeech()
+            com.rehab2.aac.SpeechPreferencesDialog.show(this, guide)
         }
     }
     private fun showReference() { preview.setImageURI(android.net.Uri.fromFile(service.reference(patientId()))) }

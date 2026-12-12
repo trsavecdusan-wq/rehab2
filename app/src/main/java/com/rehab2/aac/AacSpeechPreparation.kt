@@ -18,9 +18,10 @@ object AacSpeechPreparation {
         val v4 = AacGridV4.enabled(app)
         val items = if (v4) AacGridV4.ordered(app, catalog).take(25) else AacHomeLayout.ordered(catalog)
         val patientId = AacPatientImages.store(app).currentPatientId()
+        val selected = AacPatientVoiceSettings.selectionToken(app)
         val patientVoice = AacPatientVoiceSettings.voice(app, false)
         val guideVoice = AacPatientVoiceSettings.voice(app, true)
-        val speed = AacSpeechApiConfig.read(app).normalizedSpeed()
+        val speed = AacPatientVoiceSettings.speed(app)
         val phrases = items.flatMap { item ->
             val patient = when {
                 item.id == "dont_understand" -> if(language in com.rehab2.settings.L10n.supported())com.rehab2.settings.L10n.text("content.aac.dontUnderstand",language) else ""
@@ -41,7 +42,7 @@ object AacSpeechPreparation {
                 val coordinator = AacSpeechCoordinator(cache, OpenAiAacSpeechApiClient(app))
                 var ready = 0
                 for ((index, phrase) in phrases.withIndex()) {
-                    if (cancelled || AacPatientImages.store(app).currentPatientId() != patientId) break
+                    if (cancelled || AacPatientImages.store(app).currentPatientId() != patientId || selected!=AacPatientVoiceSettings.selectionToken(app)) break
                     val text = AacPatientVoiceSettings.text(app, phrase.first, language)
                     status = com.rehab2.settings.L10n.message("screen.monitor.0883f306875c", "p0" to (index + 1), "p1" to (phrases.size), "p2" to (ready))
                     coordinator.getOrGenerateSpeechFile(text, language, phrase.second, speed)

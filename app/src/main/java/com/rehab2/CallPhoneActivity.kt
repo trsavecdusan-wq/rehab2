@@ -28,14 +28,16 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
     private fun text(parent:LinearLayout,value:String,size:Float=18f)=TextView(this).apply{
         text=value;textSize=size;setTextColor(ink);setPadding(dp(8),dp(8),dp(8),dp(8));parent.addView(this)
     }
-    override fun onCreate(b:Bundle?){super.onCreate(b)
+    private var recoveryRouted=false
+    override fun onCreate(b:Bundle?){super.onCreate(if(com.rehab2.recovery.StartupRecovery.needed(this))null else b)
+        recoveryRouted=com.rehab2.recovery.StartupRecovery.route(this);if(recoveryRouted)return
         settingsOpen=b?.getBoolean("phoneSettings",false)?:false
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(16))}
         host=FrameLayout(this);setContentView(host)
     }
     override fun onSaveInstanceState(out:Bundle){out.putBoolean("phoneSettings",settingsOpen);super.onSaveInstanceState(out)}
-    override fun onResume(){super.onResume();foreground=true;if(!CallNetwork.peer(this)){finish();return};render();lobby?.close();lobby=CallLobby(this){render()};CallUpdates.check(this)}
-    override fun onPause(){foreground=false;lobby?.close();lobby=null;super.onPause()}
+    override fun onResume(){super.onResume();if(recoveryRouted)return;com.rehab2.recovery.StartupRecovery.begin("calls");foreground=true;if(!CallNetwork.peer(this)){finish();return};render();lobby?.close();if(CallNetwork.enabled(this))lobby=CallLobby(this){render()};CallUpdates.check(this);com.rehab2.recovery.StartupRecovery.healthy(this)}
+    override fun onPause(){com.rehab2.recovery.StartupRecovery.suspendWatch();foreground=false;lobby?.close();lobby=null;super.onPause()}
     override fun onStop(){if(media!=null){media?.close();media=null;CallNetwork.stop(this)};super.onStop()}
     override fun onDestroy(){destroyed=true;pageGeneration++;super.onDestroy()}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);render()}

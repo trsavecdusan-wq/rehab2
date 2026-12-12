@@ -88,7 +88,10 @@ object L10n {
         val values=arguments.toMap();check(values.size==arguments.size){"DUPLICATE_TRANSLATION_ARGUMENT"}
         return placeholders.replace(text){match->values[match.groupValues[1]]?:error("MISSING_TRANSLATION_ARGUMENT:${match.groupValues[1]}")}
     }
-    fun ui(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
+    /** Emergency UI must not need a readable patient/profile store. Same central packs. */
+    fun recoveryLanguage(c:Context):String {init(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
+        ?.takeIf{it in packs} ?: c.resources.configuration.locale.language.takeIf{it in packs} ?: "sl"}
+    fun ui(c:Context):String {init(c);if(com.rehab2.recovery.StartupRecovery.needed(c))return recoveryLanguage(c);return c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).getString("language",null)
         ?.takeIf{it in packs}?:if(com.rehab2.calls.CallNetwork.peer(c))c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getString("language",null)?.takeIf{it in packs}?:"sl"
         else com.rehab2.aac.AacLanguageResolver.displayLanguage(c).takeIf{it in packs}?:"sl"}
     fun setUi(c:Context,language:String){init(c);requireLanguage(language);check(c.getSharedPreferences("rehab_ui_locale",Context.MODE_PRIVATE).edit().putString("language",language).commit())}

@@ -25,11 +25,13 @@ object CallPush {
     }
     fun register(c:Context){
         val app=c.applicationContext
+        if(!CallBackendAccess.ready(app))return
         if(CallNetwork.enabled(app))CallPushWork.history(app)
         if(!CallNetwork.enabled(app)||FirebaseApp.getApps(app).isEmpty())return
         CallPushWork.schedule(app,"register")
     }
     fun setup(a:Activity){
+        if(!CallBackendAccess.ready(a)){android.widget.Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"call.backendUnavailable"),android.widget.Toast.LENGTH_LONG).show();return}
         initialize(a)
         if(FirebaseApp.getApps(a).isEmpty()){android.widget.Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"call.notificationsMissing"),android.widget.Toast.LENGTH_LONG).show();return}
         if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -49,7 +51,7 @@ object CallPush {
         val ignored=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
         if(ignored.getString("ignored","")==id && ignored.getLong("ignoredUntil",0)>System.currentTimeMillis())return
         val remaining=(data["expires"]?.toLongOrNull()?:0)-System.currentTimeMillis()
-        if(data["event"]!="ring"||remaining !in 1..60000||!CallNetwork.enabled(c)||CallNetwork.active!=null)return
+        if(data["event"]!="ring"||remaining !in 1..60000||!CallNetwork.enabled(c)||!CallBackendAccess.ready(c)||CallNetwork.active!=null)return
         CallPushWork.schedule(c,"history",id)
         initialize(c)
         if(!NotificationManagerCompat.from(c).areNotificationsEnabled()){CallDiagnostics.event(c,"PUSH_NOTIFICATIONS_DISABLED");return}

@@ -10,6 +10,19 @@ $json=(Resolve-Path -LiteralPath $JsonJar).Path
 $cp="$classes;$javaClasses;$json;$stdlib"
 $out=Join-Path $repo 'build/package-fg-jvm'
 New-Item -ItemType Directory -Force $out | Out-Null
+$androidJar=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platforms/android-34/android.jar'
+& javac -encoding UTF-8 -cp "$cp;$androidJar" -d $out (Join-Path $repo 'tests/incident-938/ContactsTest.java')
+if($LASTEXITCODE -ne 0){throw 'Contact test compilation failed'}
+& java -cp "$out;$cp;$androidJar" ContactsTest
+if($LASTEXITCODE -ne 0){throw 'Contact tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $repo 'tests/incident-938/StartupFailureTest.java')
+if($LASTEXITCODE -ne 0){throw 'Startup policy test compilation failed'}
+& java -cp "$out;$cp" StartupFailureTest
+if($LASTEXITCODE -ne 0){throw 'Startup policy tests failed'}
+& javac -encoding UTF-8 -cp $cp -d $out (Join-Path $repo 'tests/incident-938/SpeechPlaybackRateTest.java')
+if($LASTEXITCODE -ne 0){throw 'Speech playback test compilation failed'}
+& java -cp "$out;$cp" SpeechPlaybackRateTest
+if($LASTEXITCODE -ne 0){throw 'Speech playback tests failed'}
 & javac -encoding UTF-8 -cp $cp -d $out (Join-Path $PSScriptRoot 'GamesTest.java')
 if($LASTEXITCODE -ne 0){throw 'Games test compilation failed'}
 & java -cp "$out;$cp" GamesTest

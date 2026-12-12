@@ -16,25 +16,52 @@ object CallContactStore {
     fun validLanguage(value:String)=value.matches(Regex("[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}"))
     fun validPhone(value:String)=value.isEmpty() || value.replace(" ","").replace("(","").replace(")","").replace("-","").matches(Regex("[+]?[0-9]{3,15}"))
     fun identity(id: String): String = AacContactImageAliases.candidates(id).minOrNull() ?: id
-    fun contacts(c: Context, patient: String = patient(c)): List<Contact> {
-        // Corruption must never turn into permissive defaults or an overwrite.
-        val raw = prefs(c, patient).getString("contacts", "[]") ?: "[]"
-        val array = JSONArray(raw)
-        return (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            Contact(o.getString("iconId"), o.getString("name"), o.optString("group", "friends"),
-                o.optBoolean("outgoing", false), o.optBoolean("incoming", false), o.optBoolean("showSymbols", true), o.optString("phone", ""), o.optString("email", ""), o.optString("language", "sl"))
-        }.also { list -> require(list.map { identity(it.iconId) }.distinct().size == list.size) }
+    data class ReadResult(val contacts: List<Contact>, val rejected: Int) { val damaged: Boolean get() = rejected > 0 }
+    /** Read-only quarantine: retain the exact stored original, exclude ambiguous identities,
+     * never coerce a malformed permission into authorization and never overwrite damage.
+     */
+    fun decode(raw: String): ReadResult {
+        val array = try { require(raw.length <= 1_048_576); JSONArray(raw) } catch (_: Exception) { return ReadResult(emptyList(), 1) }
+        val identities = (0 until array.length()).mapNotNull { i ->
+            (array.optJSONObject(i)?.opt("iconId") as? String)?.let { identity(it) }
+        }.groupingBy { it }.eachCount()
+        val accepted = mutableListOf<Contact>()
+        var rejected = 0
+        for (i in 0 until array.length()) {
+            val contact = runCatching {
+                val o = array.getJSONObject(i)
+                fun string(key: String, default: String? = null): String =
+                    if (!o.has(key) && default != null) default else o.get(key) as String
+                fun boolean(key: String, default: Boolean): Boolean = if (!o.has(key)) default else o.get(key) as Boolean
+                Contact(string("iconId"), string("name"), string("group", "friends"),
+                    boolean("outgoing", false), boolean("incoming", false), boolean("showSymbols", true),
+                    string("phone", ""), string("email", ""), string("language", "sl")).also {
+                        validate(it)
+                        require(identities[identity(it.iconId)] == 1)
+                    }
+            }.getOrNull()
+            if (contact == null) rejected++ else accepted.add(contact)
+        }
+        return ReadResult(accepted, rejected)
     }
-    fun save(c: Context, expectedPatient: String, contact: Contact): Boolean {
+    fun read(c: Context, patient: String = patient(c)): ReadResult = try {
+        decode(prefs(c, patient).getString("contacts", "[]") ?: "[]")
+    } catch (_: Exception) { ReadResult(emptyList(), 1) }
+    fun contacts(c: Context, patient: String = patient(c)): List<Contact> = read(c, patient).contacts
+    private fun validate(contact: Contact) {
         require(contact.iconId.matches(Regex("[A-Za-z0-9_-]{1,160}")))
         require(contact.name.isNotBlank() && contact.name.length <= 100)
         require(contact.group in setOf("family", "friends"))
         require(validLanguage(contact.language))
         require(validPhone(contact.phone))
-        require(contact.email.isEmpty() || (contact.email.length<=254 && android.util.Patterns.EMAIL_ADDRESS.matcher(contact.email).matches()))
+        require(contact.email.isEmpty() || (contact.email.length<=254 && contact.email.matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))))
+    }
+    @Synchronized fun save(c: Context, expectedPatient: String, contact: Contact): Boolean {
+        validate(contact)
         if (patient(c) != expectedPatient) return false
-        val existing = contacts(c, expectedPatient)
+        val stored = read(c, expectedPatient)
+        if (stored.damaged) return false
+        val existing = stored.contacts
         val updated = existing.filterNot { identity(it.iconId) == identity(contact.iconId) } + contact
         val json = JSONArray().apply { updated.forEach { v -> put(JSONObject()
             .put("iconId", v.iconId).put("name", v.name).put("group", v.group)

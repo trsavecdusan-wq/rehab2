@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehab2.incidentprobe">
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <queries><package android:name="com.rehab2"/></queries>
+  <application android:label="REHAB isolated regression" android:debuggable="true"/>
+  <instrumentation android:name="com.rehab2.incidentprobe.IncidentInstrumentation" android:targetPackage="com.rehab2.incidentprobe"/>
+</manifest>

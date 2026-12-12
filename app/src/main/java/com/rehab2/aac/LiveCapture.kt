@@ -72,6 +72,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         private set
     var retentionDays = 0
     fun initialize(application:Application) {
+        if(com.rehab2.recovery.StartupRecovery.isolated(application)||com.rehab2.recovery.StartupRecovery.needed(application))return
         app=application
         io.execute { LivePatientNotes.purgeExpired(application) }
         if(!registered){application.registerActivityLifecycleCallbacks(this);registered=true}

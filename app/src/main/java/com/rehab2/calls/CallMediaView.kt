@@ -175,20 +175,21 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){if(localLanguageChange)return;selection=null;imageGeneration.incrementAndGet();speechRenderer.cancel();js("window.cancelSpeech&&cancelSpeech()")}
     fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
-    private fun offerFile(kind:String,file:File,version:Long=heardEpoch){
+    private fun offerFile(kind:String,file:File,version:Long=heardEpoch,playbackRate:Float=1f){
         val key=java.util.UUID.randomUUID().toString()
         synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}
-        js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+",$version)")
+        js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+",$version,$playbackRate)")
     }
-    fun audio(file:File){
+    fun audio(file:File,playbackRate:Float=1f){
+        if(!playbackRate.isFinite() || playbackRate !in 0.25f..4f)return
         if(closed || call.role!="patient" || file.length()>8*1024*1024)return
         val chosen=selection?:return
         val version=heardEpoch
-        speechRenderer.render(chosen,selectionGuide,if(version>0)heardLanguage else chosen.sourceLanguage,file){prepared,actual->
+        speechRenderer.render(chosen,selectionGuide,if(version>0)heardLanguage else chosen.sourceLanguage,file,playbackRate){prepared,actual,actualRate->
             if(closed||chosen!==selection||version!=heardEpoch)return@render
             js("sendSpeechMeaning("+JSONObject().put("semantic",chosen.semantic).put("catalogRevision",chosen.catalogRevision).put("sourceLanguage",chosen.sourceLanguage).put("language",actual.language).put("text",actual.text).put("originalFallback",actual.originalFallback).put("heardEpoch",version).put("showSymbols",selectionShowsSymbols).toString()+")")
             CallDiagnostics.event(activity,"AAC_AUDIO_OFFER",JSONObject().put("bytesSent",prepared.length()))
-            offerFile("audio",prepared,version)
+            offerFile("audio",prepared,version,actualRate)
         }
     }
     fun symbol(label:String,file:File?,language:String,item:com.rehab2.aac.AacItem?,guide:Boolean){

@@ -34,10 +34,13 @@ object LiveBackend {
     // Image drafts may take longer, without changing audio/signaling deadlines.
     private val reviewClient = client.newBuilder().readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).build()
     private fun file(c: Context) = java.io.File(c.noBackupFilesDir, "live-backend.json")
-    private fun key(): SecretKey {
+    private fun key(create: Boolean = true): SecretKey {
         requireSetting(Build.VERSION.SDK_INT >= 23, "screen.monitor.167c7e904f5b")
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        return (store.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        // A restored/missing decryption key must not be silently replaced by a new one.
+        requireSetting(create, "screen.monitor.caa114206cf8")
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()); generateKey()
         }
@@ -66,7 +69,7 @@ object LiveBackend {
         val json = try { configuration(c) } catch (_: java.io.FileNotFoundException) {
             throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.monitor.caa114206cf8"))
         }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
     fun cancel() { current?.cancel() }
