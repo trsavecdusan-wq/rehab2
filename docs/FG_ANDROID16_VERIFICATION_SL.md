@@ -28,6 +28,16 @@ Preverjanja besedila, jezika, CSV in vseh pisav uspejo na fizičnih datotekah. I
 
 Predhodna neuspešna priprava vzorca v tuji shrambi je odpravljena z ustvarjanjem sintetične tišine v lastnem UID. To ni dokaz zaznane glasnosti, pravilne izgovorjave ali delovanja WebRTC mikrofona. Fizično preverjanje obnovitvenega zaslona in poslušanja govora sta opisana ločeno v `INCIDENT_948_VERIFICATION_SL.md`; pravemu pacientu sesutij ali ponastavitve nismo sprožali.
 
+## Dopolnitev na 954 — učenje in celotni večjezični izvozi
+
+Na isti SM-X306B, s podpisanim APK 1.2.954 / 11142, sta v ločenem testnem UID uspela `learningTest` in `localizationTest`. Učenje preveri dva sintetična profila SL/UK, ločene nastavitve in napredek, premor, nadaljevanje po ponovnem odprtju, idempotenten zaključek, zavrnitev starega lastnika ter nespremenjen izvirnik ob delovni kopiji fotografije. Testna instrumentacija nima internetnega dovoljenja; to ni pacientov praktični preizkus učenja.
+
+Lokalizacijski test preveri dejansko šifrirano shrambo, atomsko zavrnitev neveljavne skupine nastavitev, ponovitev in povrnitev ter uvoz ukrajinskega CSV neodvisno od jezika vmesnika. Izvirne izjave ostanejo ločene in nespremenjene. Preverjeni so tudi lokalni koledarski izračuni in prehodi poletnega časa.
+
+Pregledanih je vseh **55 dodatnih strani v 27 PDF-jih**: nastavitve 23, pacient s starostjo/brez 4, dogodki 4, rehabilitacija 4, terapija 5, združeni pregled 5, uporaba 6 in prelom 4. SL/UK/dvojezične različice so čitljive, brez odrezanih vrstic ali manjkajočih ciriličnih znakov. Izvirne testne opombe ostanejo izvirniki. `pdf_language.py` zdaj uporabi skupno preverjanje vseh pisav za vsak izvoženi PDF, ne samo poročil nastavitev; testi vseh teh datotek uspejo.
+
+Dokazila: `build/fg-physical-954/learningTest.txt`, `localizationTest.txt`, `documents-check.txt`, izvozi ter `overview-01.png` do `overview-14.png`. Prva lupinska kontrola je napačno obravnavala večvrstični izhod uspešnega učnega testa kot neuspeh; preverjen je celotni izhod in test ni bil po nepotrebnem ponovljen. Pravi profil, njegove fotografije, govor in prejemniki niso bili spreminjani; elektronska pošta ni bila poslana.
+
 ## Omejitve
 
 Celotni katalog vseh starejših nastavitev, preverjene profesionalne vloge, večnapravna sinhronizacija, varna samodejna pošta nastavitev ter preostale zahteve F + G niso s tem zaključene. Fizični test ni test s pacientom. Telefona in prve tablice ta sklop ni spreminjal.

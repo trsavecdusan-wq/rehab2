@@ -29,6 +29,8 @@ jobs:
         run: |
           python3 tools/sync-localization.py --check
           python3 tests/package-fg/localization.py
+          python3 tests/package-fg/test_storage_inventory.py
+          python3 tools/audit-settings-storage.py --check
           javac -encoding UTF-8 -d build/package-fg app/src/main/java/com/rehab2/settings/SafeCsv.java tests/package-fg/SafeCsvTest.java
           java -cp build/package-fg SafeCsvTest
       - name: Test missed call reminder policy

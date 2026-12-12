@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Dopolnilni fizični testi in popis shramb — 12. 12. 2026
+
+Na podpisani 954 je fizično preverjeno nadaljevanje učenja in večjezični izvoz v lastni testni shrambi. Vseh 55 dodatnih strani v 27 PDF je tudi vizualno pregledanih. Preverjanje vseh virov pisav zdaj zajame vsak splošni izvoz, ne le nastavitev. Podrobnosti in omejitve: [Android 16](FG_ANDROID16_VERIFICATION_SL.md).
+
+[Popis shramb](SETTINGS_STORAGE_AUDIT_SL.md) vsebuje 110 izvornih datotek in varovalo, ki opozori na spremembe dostopov. Pet testov potrdi izločitev komentarjev/literalov in zaznavanje novih, odstranjenih ter spremenjenih klicnih mest. To je delni popis, ne potrditev celotnega kataloga. Vrednosti in skrivnosti se ne zajemajo. Podpisana 956 je zgrajena, njen razširjeni UI preizkus še teče; ni nameščena ali objavljena.
+
 ## Glavne nastavitve — kandidat 1.2.956 / 11144
 
 Obstoječi začetni meni nastavitev uporablja skupne kartice `SettingsAppearance` z barvami in simboli za pacienta, komunikator, ikone, govor, klice, orientacijo, varnostne kopije in napredne možnosti. Opisi ostanejo v centralnih SL/UK virih. Nazaj in Izhod v komunikator sta v stalni vrstici zunaj drsljive vsebine; Nazaj je v začetnem meniju skrit in se pokaže v razdelku. Preklop načina ima tudi stanje izbranosti za bralnik zaslona; večja pisava lahko poveča višino gumbov.

@@ -1,5 +1,14 @@
 # Razvojno stanje REHAB
 
+## Trenutna kontrolna točka — 12. 12. 2026, 03.25 CET
+
+- **VERIFIED 954 fizično**: dodatno sta uspela učenje in večjezični izvoz v lastnem testnem UID na SM-X306B. Vseh 55 strani v 27 dodatnih PDF je tudi vizualno pregledanih; samodejni pregled zdaj zahteva samostojne vire vseh pisav v vsakem dokumentu. Izvirniki in različna pacientova lastništva ostanejo ločeni. Podrobnosti v [Android 16 poročilu](docs/FG_ANDROID16_VERIFICATION_SL.md).
+- **VERIFIED podpisana 956 / 11144**: [gradnja 48917165102](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48917165102) iz `78581b5f` uspe. Certifikat je isti `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`; SHA-256 APK `15baf4855fb6285c7b39c51830d3a26800051734d2ab1afe8954069ff1e20e30`. [Novi UI preizkus](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48917228372) še teče; do njegovega zaključka druga tablica ostaja na 954.
+- **PARTIAL katalog**: dodan ponovljiv [popis shramb](docs/SETTINGS_STORAGE_AUDIT_SL.md) in CI varovalo za nove dostopne poti. 110 izvornih datotek ni 110 uporabniških nastavitev. Pet testov skenerja uspe; podatkov ali skrivnosti ne bere. To ne potrjuje vključitve vseh starejših polj v katalog.
+- Spremljanje ADB v5 se nadaljuje brez ustavljanja razvoja. Zadnji preverjeni izteki so odjemalčevi, z ohranjenim USB; dve uri in 24 ur še nista doseženi. Prva tablica, Huawei in skupni OTA so nespremenjeni. Celotni F + G ostaja **PARTIAL**.
+
+Spodnji zapisi so zgodovina kontrolnih točk; poznejši preverjeni rezultat nadomesti prejšnje čakanje.
+
 ## nameščena 954; stalna navigacija glavnih nastavitev v 956
 
 - **VERIFIED 954 / 11142**: podpisana gradnja, [zaščitene nastavitve SL/UK](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913483035) in [klicni renderer/transport slik](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48915805581) uspejo. Iskalni izraz ostane po vrnitvi iz urejevalnika; pregledani sta obe jezikovni sliki.

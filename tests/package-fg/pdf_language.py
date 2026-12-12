@@ -30,7 +30,6 @@ for language in ['sl','uk','bilingual']:
             assert packs[other][key] not in text,(language,'mixed label',key)
         assert 'ČŠŽ čšž; Її Єє Ґґ — ORIGINAL {do_not_translate}' in text,(language,'original note changed')
     else:assert 'Izvirnik / Оригінал: ČŠŽ Її Ґґ' in text
-    assert_self_contained_fonts(reader)
     pages=[compact(page.extract_text()) for page in reader.pages]
     for lang in expected:
         titles=[compact(v) for k,v in packs[lang].items() if k.startswith('setting.') and k.endswith('.title')]
@@ -161,3 +160,11 @@ for language in ['sl','uk','bilingual']:
     assert sum(int(row['duration_ms']) for row in values if row['row_kind']=='day')==60000
     assert next(row for row in values if row['row_kind']=='activity')['activity']=='learning'
     print(f'VERIFIED usage {language}: {len(reader.pages)} A4 pages, 60s/10s historical comparison, unknown activation, private-field exclusion and language-independent CSV values')
+
+# Include patient/therapy/event/usage documents, not only the settings report.
+for path in sorted(directory.glob('fg-*.pdf')):
+    try:
+        assert_self_contained_fonts(PdfReader(path))
+    except AssertionError as error:
+        raise AssertionError(f'{path.name}: {error}') from error
+print('VERIFIED self-contained font resources in every exported test PDF')

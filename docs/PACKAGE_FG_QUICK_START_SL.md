@@ -1,11 +1,15 @@
 # REHAB – kratka navodila za testno vejo F + G
 
-Navodila opisujejo kandidat 1.2.952. Celoten paket je še v razvoju; preverjeni rezultati in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+Navodila opisujejo kandidat 1.2.956. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+
+## Glavni meni nastavitev
+
+Po vnosu obstoječega PIN-a izberite kartico s simbolom, imenom in kratko razlago. Različne barve pomagajo ločiti kategorije. **IZHOD V KOMUNIKATOR** ostane na vrhu tudi med pomikanjem. V odprtem razdelku je poleg njega **NAZAJ**, ki vrne na izbor kategorij. Za napredne možnosti še vedno velja obstoječi dodatni PIN.
 
 ## Nastavitve po korakih
 
 1. Odprite obstoječe zaščitene nastavitve in izberite **NASTAVITVE, POMOČ IN POROČILA**. Vnesite PIN na napravi.
-2. Izberite barvno kategorijo ali **VSE NASTAVITVE KATALOGA**. Iskalnik išče po imenu, razlagi ali tehničnem identifikatorju.
+2. Izberite barvno kategorijo ali **VSE NASTAVITVE KATALOGA**. Iskalnik išče po imenu, kategoriji, razlagi ali tehničnem identifikatorju. Vnesete lahko več besed. Izraz ostane po vrnitvi iz urejevalnika.
 3. Dotaknite se nastavitve. Preberite razlago, trenutno in privzeto vrednost, nato potrdite izbrano vrednost. Oznaka **Neshranjena sprememba** pove, da sprememba še ne velja.
 4. Pritisnite **SHRANI SKUPINO SPREMEMB**, preglejte seznam sprememb in potrdite. Samo odpiranje pomoči ničesar ne shrani.
 5. **NAZAJ** ostane na vrhu zaslona tudi med pomikanjem. Pri neshranjenih spremembah aplikacija zahteva odločitev, preden jih opusti.
