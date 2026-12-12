@@ -73,6 +73,15 @@ public final class SettingsCsvLanguageTest {
             check(!CSV.preview(data,other,false).getValid(),"Another patient's export accepted");
             byte[] template=CSV.export(snapshot,language,true);
             check(CSV.preview(template,other,true).getValid()&&!CSV.preview(template,other,false).getValid(),"Template acceptance not explicit");
+            byte[] selected=CSV.exportSelectedTemplate(snapshot,language,Arrays.asList("learning.level","games.memoryPairs"));
+            List<List<String>> selectedRows=rows(selected);
+            check(selectedRows.size()==5&&selectedRows.subList(3,5).stream().map(r->r.get(0)).collect(java.util.stream.Collectors.toSet()).equals(new HashSet<>(Arrays.asList("learning.level","games.memoryPairs"))),"Selected template exported unselected fields");
+            check(CSV.preview(selected,other,true).getValid()&&!CSV.preview(selected,other,false).getValid(),"Selected template bypassed explicit template import");
+            check(!new String(selected,StandardCharsets.UTF_8).contains(owner)&&!new String(selected,StandardCharsets.UTF_8).contains("ORIGINAL"),"Template leaked identity or personal voice");
+            for(List<String> rejected:Arrays.asList(Collections.<String>emptyList(),Arrays.asList("learning.level","learning.level"),Arrays.asList("learning.level","unknown.field"),Arrays.asList("learning.voice"),Arrays.asList("learning.source"),Arrays.asList("usage.tracking"),Arrays.asList("usage.startedOn"),Arrays.asList("games.puzzlePhotosEnabled"),Arrays.asList("games.memoriesPhotosEnabled"),Arrays.asList("modules.moduleOrder"),Arrays.asList("mirror.mirrorPhoto"))){
+                boolean denied=false;try{CSV.exportSelectedTemplate(snapshot,language,rejected);}catch(IllegalArgumentException expected){denied=true;}
+                check(denied,"Unsafe/empty/duplicate selected template accepted: "+rejected);
+            }
             check(rows(template).stream().noneMatch(r->r.get(0).startsWith("modules.")||r.get(0).startsWith("mirror.")||r.get(0).startsWith("usage.")||r.get(0).equals("games.puzzlePhotosEnabled")||r.get(0).equals("games.memoriesPhotosEnabled")),"Template transferred device choices, tracking permission or personal start date");
             List<String> order=new ArrayList<>(ModuleConfiguration.INSTANCE.getIds());Collections.reverse(order);
             bad=rows(data);item(bad,"modules.moduleOrder").set(4,new JSONArray(order).toString());

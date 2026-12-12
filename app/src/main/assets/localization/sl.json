@@ -35,6 +35,8 @@
   "ui.scope": "Ta katalog zajema učne nastavitve, igre, risanje, ogledalo in izrecno evidenco uporabe. Druge obstoječe nastavitve še urejate v njihovih menijih.",
   "ui.back": "NAZAJ",
   "ui.mainScreen": "GLAVNI ZASLON",
+  "ui.templateSelection": "Izberite nastavitve za predlogo",
+  "ui.templateSelectionHelp": "Označite samo nastavitve, ki jih želite uporabiti pri drugem pacientu. Predloga vsebuje njihove trenutno shranjene vrednosti. Neshranjeni osnutek, identiteta, fotografije, posnetki, kontakti, dovoljenja in nastavitve naprave se ne prenesejo. Uvoz predloge bo še vedno zahteval pregled razlik in potrditev.",
   "ui.menu": "MENI",
   "ui.save": "SHRANI SKUPINO SPREMEMB",
   "ui.cancel": "PREKLIČI",

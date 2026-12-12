@@ -140,12 +140,28 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun exports(){page("export");button(t("menu")){home()};text(t("exportPrivate"));text(t("csvRules"))
         button(t("pdfCurrent")){report()};button(t("csvExport")){prepareCsv(false)};button(t("csvImport")){templateImport=false;importer.launch(arrayOf("text/*","application/octet-stream"))}
-        button(t("templateExport")){prepareCsv(true)};button(t("templateImport")){templateImport=true;importer.launch(arrayOf("text/*","application/octet-stream"))}
+        button(t("templateExport")){chooseTemplateFields()};button(t("templateImport")){templateImport=true;importer.launch(arrayOf("text/*","application/octet-stream"))}
         button(t("daily")){report(since=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis)}
         button(t("weekly")){report(since=System.currentTimeMillis()-7*86400000L)};button(t("comparison")){range()}
         button(t("mail")){AlertDialog.Builder(this).setMessage(t("mailUnavailable")).setPositiveButton(t("pdfCurrent")){_,_->report()}.setNegativeButton(t("cancel"),null).show()}
     }
-    private fun prepareCsv(template:Boolean){chooseLanguage(t("reportLanguage"),L10n.professional(this)){language->work({SettingsCsv.export(store.read(owner),language,template)}){pendingBytes=it;export.launch(if(template)"REHAB-template.csv" else "REHAB-settings.csv")}}}
+    private fun chooseTemplateFields(){
+        val selected=linkedSetOf<String>();var confirm:Button?=null
+        val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
+        body.addView(TextView(this).apply{text=t("templateSelectionHelp");textSize=18f})
+        SettingsCsv.templateSpecs().forEach{s->body.addView(CheckBox(this).apply{
+            text=SettingsCatalog.category(s.category,lang())+" — "+s.title.get(lang());contentDescription=s.title.get(lang());textSize=18f;minHeight=dp(64)
+            setOnCheckedChangeListener{_,checked->if(checked)selected.add(s.id)else selected.remove(s.id);confirm?.isEnabled=selected.isNotEmpty()}
+        })}
+        val dialog=AlertDialog.Builder(this).setTitle(t("templateSelection")).setView(ScrollView(this).apply{addView(body)})
+            .setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
+        dialog.setOnShowListener{confirm=dialog.getButton(AlertDialog.BUTTON_POSITIVE);confirm?.isEnabled=false
+            confirm?.setOnClickListener{if(selected.isNotEmpty()){val ids=selected.toList();dialog.dismiss();prepareCsv(true,ids)}}}
+        dialog.show()
+    }
+    private fun prepareCsv(template:Boolean,selected:List<String> = emptyList()){chooseLanguage(t("reportLanguage"),L10n.professional(this)){language->work({
+        val current=store.read(owner);if(template)SettingsCsv.exportSelectedTemplate(current,language,selected)else SettingsCsv.export(current,language,false)
+    }){pendingBytes=it;export.launch(if(template)"REHAB-template.csv" else "REHAB-settings.csv")}}}
     private fun previewImport(preview:SettingsCsv.Preview){page("importPreview");button(t("menu")){home()}
         text(t("changed")+": "+preview.changes.size+"\n"+t("unchanged")+": "+preview.unchanged+"\n"+t("invalid")+": "+preview.errors.size)
         if(preview.errors.isNotEmpty())text(preview.errors.joinToString("\n"))

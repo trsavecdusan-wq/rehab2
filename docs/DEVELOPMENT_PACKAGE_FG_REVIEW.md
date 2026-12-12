@@ -1,5 +1,9 @@
 # F + G – razvojni pregled
 
+## Izbor polj predloge — kandidat 960
+
+Izvoz predloge dobi izrecen izbor dovoljenih neosebnih nastavitev. Ni predizbire; prazna izbira onemogoči nadaljevanje. Izvozni API ponovno zavrne prazno, podvojeno, neznano ali prepovedano polje in izpiše le izbrana shranjena polja v stalnem vrstnem redu kataloga. Obstoječi polni izvoz/uvoz in format CSV ostaneta združljiva. Izbira ne shranjuje nastavitev in ne prenaša osnutka. Testi preverijo oba jezika, uvoz v drugega sintetičnega pacienta samo z izrecnim načinom predloge, odsotnost osebnih vrednosti ter pravi sistemski dialog shranjevanja s preklicem. Izvedba novih preverjanj še poteka.
+
 ## Vizualna regresija navigacije — kandidat 958
 
 956 je prestala avtomatski preizkus dostopnosti poti, vendar je pregled posnetkov pri 360 dp/pisavi 1,3 odkril slabo lomljenje dolgih napisov navigacije. Na UK zaslonu sta gumba visoka 233/299 px. Namestitev je zadržana; prava tablica ostane 954. Novi test omeji višino posameznega gumba na 64–112 dp in zahteva najmanj 300 dp prostora za vsebino pri tej konfiguraciji. Kratka napisa uporabljata isti centralni slovar, poln cilj pa ostane v opisu za dostopnost. Ne uporablja zmanjšanja uporabnikove pisave ali odrezovanja besedila. Podpisana gradnja/UI kandidata 958 še sledita.

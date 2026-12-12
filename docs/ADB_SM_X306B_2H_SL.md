@@ -1,0 +1,21 @@
+# SM-X306B — dvourni pregled po popravku Auto Blockerja
+
+**Obdobje:** 12. 12. 2026 od 01.36 do 03.36 CET (00.36–02.36 UTC). Spremljevalnik v5, interval 30 sekund, cilj 24 ur. Razvoj, kompilacije in fizični preizkusi so potekali sočasno.
+
+| Meritev | Rezultat |
+|---|---|
+| Vzorci | 241 |
+| Uspešni `adb get-state` | 232 |
+| Časovni izteki šestsekundne odjemalčeve poizvedbe | 9, v 8 zaporedjih |
+| Naslednja samodejna obnovitev | 8/8, brez ročnega odklopa ali zagona ADB strežnika |
+| USB v Windows ob neuspešnih vzorcih | 9/9 prisoten, vsi spremljani vmesniki OK |
+| Ustrezni zabeleženi sistemski dogodki ob teh iztekih | 0 v pregledanem obsegu dnevnika |
+| Dodatni iztek poizvedbe napajanja ob uspešnem `get-state` | 1 |
+| Vrzel vzorčenja nad dvakratnim intervalom | 0 |
+| Stanje ob zaključku dveh ur | `device` |
+
+To **ni popolnoma brezhiben rezultat ADB**. Zabeležen je iztek odjemalca, ne dokazan fizični odklop USB ali ponovni vklop Auto Blockerja. Windows je ohranil kompozitno napravo in ADB vmesnik; neposredni pregledi so ohranili transport 31. Po enem izteku je neposredni seznam ADB odgovoril v 105 ms. Ker nismo zajeli časa odgovora vsake notranje faze ADB, natančnega vzroka kratkih iztekov ne pripisujemo kablu, gonilniku ali obremenitvi brez dodatnega dokaza.
+
+Noben iztek ni sprožil spremembe varnostnih nastavitev, ponovnega zagona skupnega strežnika ADB, brezžičnega ADB ali posega v druge naprave. Spremljevalnik po izteku ustavi samo svoj odjemalski proces in ob naslednjem intervalu ponovi branje. Pacientovi podatki se ne beležijo.
+
+**24 ur: IN_PROGRESS**, ne VERIFIED. Postopek nadaljuje v ozadju; računalnik mora ostati vključen in uporabniška seja aktivna. Končno dokazilo nastane šele po dejanskem zaključku. Lokalna, ignorirana dokazila: `build/adb-stability/watch-v5/checkpoint-2h.json`, `sample-*.json`, `status.json`. Prvotni pomožni seštevek sistemskih dogodkov je štel tudi prazen rezultat kot en element; pregled posameznih devetih zapisov potrdi prazne sezname dogodkov. Izvirni vzorci niso bili spreminjani.

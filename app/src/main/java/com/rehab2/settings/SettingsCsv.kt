@@ -5,10 +5,19 @@ import java.util.UUID
 object SettingsCsv {
     val columns=listOf("id","category","description","current_value","new_value","type","unit","allowed","scope","editable","revision","schema","catalog","patient","export_id")
     data class Preview(val owner:String,val revision:Long,val changes:Map<String,String>,val unchanged:Int,val errors:List<String>,val template:Boolean,val exportId:String) {val valid get()=errors.isEmpty()}
-    fun export(snapshot:SettingsStore.Snapshot,language:String,template:Boolean=false):ByteArray {
+    fun templateSpecs()=SettingsCatalog.all.filter{it.exportable&&!it.sensitive&&it.templateAllowed&&it.key !in listOf("source","voice")}
+    fun export(snapshot:SettingsStore.Snapshot,language:String,template:Boolean=false):ByteArray =
+        exportRows(snapshot,language,template,if(template)templateSpecs() else SettingsCatalog.all.filter{it.exportable&&!it.sensitive})
+    /** A template is an explicit subset, never a copy of private or device-specific fields. */
+    fun exportSelectedTemplate(snapshot:SettingsStore.Snapshot,language:String,selected:List<String>):ByteArray {
+        val allowed=templateSpecs()
+        require(selected.isNotEmpty()&&selected.distinct().size==selected.size&&selected.all{id->allowed.any{it.id==id}}){"INVALID_TEMPLATE_SELECTION"}
+        return exportRows(snapshot,language,true,allowed.filter{it.id in selected})
+    }
+    private fun exportRows(snapshot:SettingsStore.Snapshot,language:String,template:Boolean,specs:List<SettingsCatalog.Spec>):ByteArray {
         L10n.requireLanguage(language)
         val rows=mutableListOf(listOf("#REHAB_SETTINGS","2",SettingsCatalog.VERSION,language),columns,columns.map{L10n.text("csv.$it",language)});val export=UUID.randomUUID().toString()
-        SettingsCatalog.all.filter{it.exportable&&!it.sensitive&&(!template||(it.templateAllowed&&it.key !in listOf("source","voice")))}.forEach {s->val value=s.text(snapshot.values.get(s.key));rows.add(listOf(s.id,SettingsCatalog.category(s.category,language),s.title.get(language),value,value,s.kind.name,s.unit,s.allowed(),s.scope,s.importable.toString(),if(template)"0" else snapshot.revision.toString(),"1",SettingsCatalog.VERSION,if(template)"template" else snapshot.owner,export))}
+        specs.forEach {s->val value=s.text(snapshot.values.get(s.key));rows.add(listOf(s.id,SettingsCatalog.category(s.category,language),s.title.get(language),value,value,s.kind.name,s.unit,s.allowed(),s.scope,s.importable.toString(),if(template)"0" else snapshot.revision.toString(),"1",SettingsCatalog.VERSION,if(template)"template" else snapshot.owner,export))}
         return SafeCsv.write(rows).toByteArray(Charsets.UTF_8)
     }
     fun preview(bytes:ByteArray,snapshot:SettingsStore.Snapshot,allowTemplate:Boolean=false):Preview {

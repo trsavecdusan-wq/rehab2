@@ -1,5 +1,11 @@
 # Razvojno stanje REHAB
 
+## Izbrane predloge in dvourni ADB — kandidat 960 / 11148
+
+- **IMPLEMENTED / IN_PROGRESS**: izvoz predloge omogoča izrecen izbor posameznih dovoljenih polj. Prazen izbor ne omogoči nadaljevanja. Izvoz vsebuje samo izbrana shranjena polja, ne osnutka; dovoljenja, osebni glas/vir, identiteta in napravi lastne nastavitve so zavrnjeni tudi na programski meji. Oblika CSV in obstoječi varni predogled uvoza ostaneta združljiva. Kotlin/Java kompilacija (2 min 23 s), 52 kontrol slovarjev in celotni JVM uspejo, vključno s 139 kontrolami CSV. Novi UI preizkus še sledi.
+- **VERIFIED meritev / PARTIAL stabilnost ADB**: dve uri, 241 vzorcev, 232 uspešnih, 9 iztekov odjemalca v 8 zaporedjih, 8 samodejnih obnovitev. Vseh devet iztekov ohrani Windows USB OK; ni dokazanega fizičnega odklopa. [Podrobno poročilo](docs/ADB_SM_X306B_2H_SL.md). 24 ur še teče.
+- 958 je v [podpisani gradnji](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920088412) in [UI preverjanju](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48920088005). Do uspeha in vizualnega pregleda druga tablica ostaja 954. Skupni OTA, prva tablica in telefon so nespremenjeni.
+
 ## Vizualna napaka 956 zadržala namestitev — kandidat 958 / 11146
 
 - **FAILED_TEST vizualno 956**: čeprav je avtomatski UI tek uspel, pregled pri 360 dp in pisavi 1,3 odkrije preveč prelomljena dolga navigacijska napisa. Na UK zaslonu imata gumba 233 in 299 px višine; skrčita uporabno vsebino. 956 zato ni bila nameščena. Druga tablica ostaja na 954; sveža primerjava potrdi vseh 1051 enakih zunanjih datotek.

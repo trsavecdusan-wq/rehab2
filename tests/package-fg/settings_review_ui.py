@@ -69,6 +69,20 @@ def settings_review_ui(active):
    tap(seek(pack['ui.menu']),pack['ui.menu'])
    t=seek('◉ '+pack['ui.guide']);assert node(t,pack['ui.back']).get('bounds')==bounds
    save('appearance-footer-navigation-'+code)
+   tap(seek('▤ '+pack['ui.export']),'▤ '+pack['ui.export'])
+   tap(seek(pack['ui.templateExport']),pack['ui.templateExport']);t=save('template-selection-empty-'+code)
+   assert node(t,pack['ui.confirm']).get('enabled')=='false'
+   assert not any(n.get('checked')=='true' for n in t.iter('node') if n.get('class')=='android.widget.CheckBox')
+   tap(t,pack['ui.cancel']);tap(seek(pack['ui.templateExport']),pack['ui.templateExport'])
+   title=pack['setting.learning.enabled.title'];tap(seek(title),title)
+   t=save('template-selection-one-'+code);assert node(t,pack['ui.confirm']).get('enabled')=='true'
+   tap(t,pack['ui.confirm']);t=save('template-language-'+code)
+   tap(t,pack['ui.languageName']);seek('REHAB-template.csv');t=save('template-save-chooser-'+code)
+   assert 'REHAB-template.csv' in ET.tostring(t,encoding='unicode')
+   assert any('documentsui' in n.get('package','') for n in t.iter('node'))
+   hide_keyboard();shell('input keyevent KEYCODE_BACK') # Cancel SAF; no template file sent or saved.
+   tap(seek(pack['ui.menu']),pack['ui.menu'])
+   checks.append('Selected template '+code+': empty selection disabled, explicit field, language, real save chooser and cancellation without changing settings')
   tap(seek('◉ '+pack['ui.guide']),'◉ '+pack['ui.guide'])
  open_guide(sl);t=save('review-step-one');assert sl['setting.learning.enabled.title'] in ET.tostring(t,encoding='unicode')
  assert sl['ui.default'] in ET.tostring(t,encoding='unicode');tap(seek(sl['ui.new']),sl['ui.new'])

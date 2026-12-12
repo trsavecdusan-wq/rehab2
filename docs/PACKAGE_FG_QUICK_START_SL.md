@@ -1,6 +1,10 @@
 # REHAB – kratka navodila za testno vejo F + G
 
-Navodila opisujejo kandidat 1.2.958. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+Navodila opisujejo kandidat 1.2.960. Celoten paket je še v razvoju; preverjeni rezultati, nameščena različica in omejitve so v DEVELOPMENT_STATUS.md. Kandidat ni objavljen v skupnem OTA.
+
+## Predloga za drugega pacienta
+
+V zaščitenem katalogu izberite **Izvoz → Izvoz predloge**. Označite posamezne nastavitve; nič ni izbrano vnaprej. Nato potrdite izbor, izberite jezik in mesto shranjevanja CSV. Prenesejo se samo izbrane shranjene vrednosti. Neshranjeni osnutek, identiteta, fotografije, kontakti, posnetki, dovoljenja in nastavitve naprave niso del predloge. Na drugi napravi uporabite **Uvoz predloge**, preglejte razlike in jih izrecno potrdite. Samo odpiranje datoteke ne spremeni nastavitev.
 
 ## Glavni meni nastavitev
 
