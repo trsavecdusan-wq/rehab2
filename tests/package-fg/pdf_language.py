@@ -6,6 +6,7 @@ Only synthetic test artifacts are read.
 import json,sys,unicodedata
 from pathlib import Path
 from pypdf import PdfReader
+from pdf_fonts import assert_self_contained_fonts
 
 root=Path(__file__).resolve().parents[2]
 directory=Path(sys.argv[1])
@@ -29,15 +30,7 @@ for language in ['sl','uk','bilingual']:
             assert packs[other][key] not in text,(language,'mixed label',key)
         assert 'ČŠŽ čšž; Її Єє Ґґ — ORIGINAL {do_not_translate}' in text,(language,'original note changed')
     else:assert 'Izvirnik / Оригінал: ČŠŽ Її Ґґ' in text
-    embedded=False
-    for page in reader.pages:
-        for ref in page['/Resources']['/Font'].values():
-            font=ref.get_object()
-            descendants=font.get('/DescendantFonts',[font])
-            for descendant in descendants:
-                descriptor=descendant.get_object().get('/FontDescriptor')
-                if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
-    assert embedded,(language,'font not embedded')
+    assert_self_contained_fonts(reader)
     pages=[compact(page.extract_text()) for page in reader.pages]
     for lang in expected:
         titles=[compact(v) for k,v in packs[lang].items() if k.startswith('setting.') and k.endswith('.title')]

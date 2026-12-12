@@ -2,6 +2,7 @@
 import csv,io,json,sys,unicodedata
 from pathlib import Path
 from pypdf import PdfReader
+from pdf_fonts import assert_self_contained_fonts
 root=Path(__file__).resolve().parents[2];directory=Path(sys.argv[1])
 packs={code:json.loads((root/f'app/src/main/assets/localization/{code}.json').read_text(encoding='utf-8')) for code in ['sl','uk']}
 for language in ['sl','uk','bilingual']:
@@ -22,14 +23,7 @@ for language in ['sl','uk','bilingual']:
   assert any(metric in ' '.join(lines[index+1:]) and packs[codes[0]]['gameReport.pauses'] in ' '.join(lines[index+1:]) for lines in page_lines for index,line in enumerate(lines) if line.startswith(heading)),(language,kind,'detail split or orphaned')
  assert '\ufffd' not in text and 'PRIVATE_GAME_SOURCE' not in text
  assert all(int(p.mediabox.width)==595 and int(p.mediabox.height)==842 for p in reader.pages)
- embedded=False
- for page in reader.pages:
-  for ref in page['/Resources']['/Font'].values():
-   font=ref.get_object()
-   for child in font.get('/DescendantFonts',[font]):
-    descriptor=child.get_object().get('/FontDescriptor')
-    if descriptor and any(k in descriptor.get_object() for k in ['/FontFile','/FontFile2','/FontFile3']):embedded=True
- assert embedded,(language,'missing embedded font')
+ assert_self_contained_fonts(reader)
  data=list(csv.reader(io.StringIO((directory/f'fg-games-{language}.csv').read_text(encoding='utf-8-sig')),delimiter=';'))
  assert data[0][:2]==['#REHAB_GAME_RESULTS','7'] and len(data)==11
  rows={row['activity_id']:row for row in (dict(zip(data[1],values)) for values in data[3:])}

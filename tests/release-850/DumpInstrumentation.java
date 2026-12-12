@@ -80,7 +80,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
         final ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
         final Object unit=loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
-        Class<?> f0=loader.loadClass("kotlin.jvm.functions.Function0");final Class<?> f2=loader.loadClass("kotlin.jvm.functions.Function2");
+        Class<?> f0=loader.loadClass("kotlin.jvm.functions.Function0");final Class<?> f3=loader.loadClass("kotlin.jvm.functions.Function3");
         final java.util.concurrent.atomic.AtomicBoolean owner=new java.util.concurrent.atomic.AtomicBoolean(true);
         Object current=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f0},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){return owner.get();}});
         Object always=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f0},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){return true;}});
@@ -89,7 +89,7 @@ public class DumpInstrumentation extends Instrumentation {
         String voice=(String)invoke(voiceSettings,"voice",getContext(),false);
         Object config=invoke(loader.loadClass("com.rehab2.aac.AacSpeechApiConfig").getField("Companion").get(null),"read",getContext());
         check(!(Boolean)invoke(config,"isOpenAiEnabled"),"Synthetic renderer test must not use a real API key");
-        double speed=(Double)invoke(config,"normalizedSpeed");
+        double speed=(Double)invoke(voiceSettings,"speed",getContext());
         Object cache=loader.loadClass("com.rehab2.aac.AacSpeechCache").getConstructor(android.content.Context.class).newInstance(getContext());
         Object prepare=loader.loadClass("com.rehab2.aac.SpeechPlaybackPreparation").getField("INSTANCE").get(null);
         Object factory=loader.loadClass("com.rehab2.aac.DraftContent").getField("INSTANCE").get(null);
@@ -114,28 +114,30 @@ public class DumpInstrumentation extends Instrumentation {
             for(String source:new String[]{"sl","uk"})for(String heard:new String[]{"sl","uk"}){
                 final Object selection=invoke(selections,"create",words.get(source),source,item);
                 received.clear();final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
-                final Object callback=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f2},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);latch.countDown();return unit;}});
+                final Object callback=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f3},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);latch.countDown();return unit;}});
                 final String target=heard;final File original=audio.get(source);
-                runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selection,false,target,original,callback);}catch(Throwable e){error[0]=e;latch.countDown();}}});
+                runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selection,false,target,original,.75f,callback);}catch(Throwable e){error[0]=e;latch.countDown();}}});
                 check(latch.await(10,java.util.concurrent.TimeUnit.SECONDS),"Cached translated speech timed out");if(error[0]!=null)throw new RuntimeException(error[0]);
                 Thread.sleep(100);check(received.size()==1,"Duplicate render delivery");Object[] value=received.get(0);
                 check(invoke(value[1],"getLanguage").equals(heard)&&invoke(value[1],"getText").equals(words.get(heard)),"Actual remote speech has wrong language/text");
                 check(!(Boolean)invoke(value[1],"getOriginalFallback"),"Known cached language fell back");
+                check(Math.abs(((Number)value[2]).floatValue()-(source.equals(heard)?.75f:1f))<.001f,"Original rate lost or translated rate applied twice");
                 check(java.util.Arrays.equals(digest((File)value[0]),fingerprints.get(heard)),"Flag changed but actual audio did not");
                 check(java.util.Arrays.equals(digest(original),fingerprints.get(source)),"Source speech modified");
             }
             final Object personal=invoke(selections,"create","Ім’я лишається оригінальним.","uk",null);
-            received.clear();final Object capture=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f2},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);return unit;}});
-            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",personal,false,"sl",audio.get("uk"),capture);}catch(Throwable e){error[0]=e;}}});
+            received.clear();final Object capture=java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{f3},new java.lang.reflect.InvocationHandler(){public Object invoke(Object p,java.lang.reflect.Method m,Object[] a){received.add(a);return unit;}});
+            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",personal,false,"sl",audio.get("uk"),1.25f,capture);}catch(Throwable e){error[0]=e;}}});
             check(error[0]==null&&received.size()==1,"Missing personal translation did not retain original");
             check(invoke(received.get(0)[1],"getLanguage").equals("uk")&&(Boolean)invoke(received.get(0)[1],"getOriginalFallback"),"Personal original mislabeled");
+            check(Math.abs(((Number)received.get(0)[2]).floatValue()-1.25f)<.001f,"Personal original fallback lost speed");
             final Object selected=invoke(selections,"create",words.get("sl"),"sl",item);received.clear();
-            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"uk",audio.get("sl"),capture);invoke(renderer,"cancel");}catch(Throwable e){error[0]=e;}}});
+            runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"uk",audio.get("sl"),.75f,capture);invoke(renderer,"cancel");}catch(Throwable e){error[0]=e;}}});
             Thread.sleep(700);check(error[0]==null&&received.isEmpty(),"Cancelled translated file still delivered");
-            owner.set(false);runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"sl",audio.get("sl"),capture);}catch(Throwable e){error[0]=e;}}});
+            owner.set(false);runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"render",selected,false,"sl",audio.get("sl"),.75f,capture);}catch(Throwable e){error[0]=e;}}});
             check(error[0]==null&&received.isEmpty(),"Old patient/profile delivered speech");
         }finally{runOnMainSync(new Runnable(){public void run(){try{invoke(renderer,"close");}catch(Exception ignored){}}});}
-        return "PASS: actual Android renderer, SL/SL SL/UK UK/SL UK/UK with distinct cached synthetic waveforms; selected file hashes, original fallback, one delivery, cancellation and profile guard. No real voice, credentials, microphone or patient data used; pronunciation and physical sound remain unverified.";
+        return "PASS: actual Android renderer, SL/SL SL/UK UK/SL UK/UK with distinct cached synthetic waveforms; selected file hashes, original/fallback rate preserved, translated rate 1 (no double speed), one delivery, cancellation and profile guard. No real voice, credentials, microphone or patient data used; pronunciation and physical sound remain unverified.";
     }
     /** Executes the real installed APK implementation with Android codecs; synthetic files only. */
     private String testImages()throws Exception{

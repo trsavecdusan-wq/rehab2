@@ -1,0 +1,33 @@
+# Fizična preverjanja F + G — Android 16
+
+12. 12. 2026. SM-X306B, nameščena podpisana testna 1.2.952 / 11140. Produkcijska OTA ni spremenjena. Testna instrumentacija `com.novarehab.ui850` ima lastno shrambo in podpis ter nima internetnega dovoljenja. Naloži razrede nameščenega APK in jih preveri s sintetičnimi profili; pravih pacientov ne spreminja.
+
+| Preverjanje | Rezultat | Obseg |
+|---|---|---|
+| Šifrirana baza | VERIFIED | Android Keystore, AES-GCM, ponovni zagon, izolacija lastnikov, atomska in idempotentna obnova |
+| Nastavitve in vodič | VERIFIED | Skupna transakcija vrednosti/audita/napredka, preklic, konflikt revizij, preskok, nadaljevanje in delna zgodovinska obnova |
+| Ogledalo | VERIFIED | Enkratna migracija starih vrednosti, izolacija in povrnitev; to ni nov test kamere |
+| Igre | VERIFIED | Skupna šifrirana shramba, nadaljevanje, izolacija, idempotentnost, evidenca uporabe in poročila |
+| Risanje | VERIFIED | Šifrirano nadaljevanje/razveljavitev, izolacija, audit, metrike in izvozi |
+| Klicni renderer govora | VERIFIED tehnično | SL/SL, SL/UK, UK/SL, UK/UK; pravi izbor lokalne sintetične datoteke, faktor hitrosti izvirnika/rezervnega izvirnika, prevedena pripravljena datoteka pri 1, en callback, preklic in zaščita profila |
+| Dejanska izgovorjava/odmev klica | NOT_TESTED v tem sklopu | Sintetični renderer ne vključuje mikrofona, omrežja ali akustične ocene |
+
+Dokazila ostajajo lokalno v ignorirani mapi `build/fg-physical-952`: posamezni `*Test.txt`, popravljeni `callSpeechTest-fixed.txt`, PDF/CSV in rendrirane strani. Stari `callSpeechTest.txt` ohrani prvotno napako `NoSuchMethodException`, ker je test uporabljal podpis rendererja pred spremembo hitrosti. Produkcijska metoda ni bila zaradi tega spreminjana.
+
+## Dokumenti
+
+Pregledanih je vseh **38 strani**: vodič 6, zgodovina 4, obdobni povzetki 4, igre 16, risanje 4 in sintetični prelom 4. SL, UK in dvojezični izpisi so berljivi, posebni znaki in cirilica prisotni, vsebina se ne odreže; naslov testne skupine ostane s prvo skupino. Izvirni testni zapis je vključen samo v izrecno izbranem izvirnem izvozu.
+
+Android 16 v teh dokumentih uporablja pisave Type3 s programi znakov. Prvotni test, ki je poznal samo FontDescriptor/FontFile, je zato napačno zavrnil dokument. Skupni pregled `pdf_fonts.py` zdaj za vsako pisavo zahteva vse vdelane programe oziroma pri Type3 neprazne CharProcs, ToUnicode in razrešena imena kodiranja. Ne zadošča ena pravilna pisava v dokumentu. Sedem enotnih testov vključuje manjkajoč program, znak, Unicode, napačno kodiranje in neveljavnega potomca.
+
+Preverjanja besedila, jezika, CSV in vseh pisav uspejo na fizičnih datotekah. Isti strožji pregled uspe tudi na starejših datotekah emulatorja API 30. Vizualni pregled ostaja ločen dokaz in ga preverjanje virov pisave ne nadomešča.
+
+## Obnovitveni regresijski test
+
+[48913393134](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913393134) uspe na emulatorju API 30 s podpisanim APK 952: nadgradnja iz javne 938, ponovni zagoni, izolirani padci, obnovitveni prag, napačen PIN, nadzorovana izolacija, ohranitev identitete/kontaktov in govorne nastavitve. Nativni govorni test izmeri ustavitev 79 ms v eni ponovitvi in prestane zakasnele/stare/podvojene/zavrnjene potrditve, ustavitev ter spremembo nastavitev.
+
+Predhodna neuspešna priprava vzorca v tuji shrambi je odpravljena z ustvarjanjem sintetične tišine v lastnem UID. To ni dokaz zaznane glasnosti, pravilne izgovorjave ali delovanja WebRTC mikrofona. Fizično preverjanje obnovitvenega zaslona in poslušanja govora sta opisana ločeno v `INCIDENT_948_VERIFICATION_SL.md`; pravemu pacientu sesutij ali ponastavitve nismo sprožali.
+
+## Omejitve
+
+Celotni katalog vseh starejših nastavitev, preverjene profesionalne vloge, večnapravna sinhronizacija, varna samodejna pošta nastavitev ter preostale zahteve F + G niso s tem zaključene. Fizični test ni test s pacientom. Telefona in prve tablice ta sklop ni spreminjal.

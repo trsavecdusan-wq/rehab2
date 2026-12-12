@@ -1,5 +1,13 @@
 # Razvojno stanje REHAB
 
+## Fizična preverjanja F + G na Androidu 16 — 12. 12. 2026
+
+- **VERIFIED**: na SM-X306B / 952 so v ločenem testnem UID uspeli dejanska šifrirana baza, atomsko shranjevanje/obnovitev nastavitev, vodič, migracija ogledala, igre in risanje. Sintetični profili ne posegajo v pacientove podatke. Test klicnega izrisa potrdi štiri kombinacije SL/UK, izbiro datoteke, enkratno hitrost, preklic in zavrnitev starega profila; to ni akustični preizkus klica.
+- **VERIFIED**: vseh 38 strani fizično izdelanih testnih PDF je tudi vizualno pregledanih. Šumniki, cirilica in prelomi so čitljivi. Preverjanje vseh pisav podpira tako vdelane TTF/CID kot samostojne programe znakov Type3 na Androidu 16; sedem regresijskih testov uspe. Prva zavrnitev Type3 in stara testna vezava govornega rendererja sta bili napaki testnega orodja, odpravljeni in ponovno preverjeni.
+- **VERIFIED**: ponovljeni [incident 952](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913393134) uspe, vključno z zakasnelimi/podvojenimi/zavrnjenimi potrditvami nativnega govora. Sintetična tišina je v lastnem UID; rezultat ne potrjuje izgovorjave ali odmeva.
+- **VERIFIED gradnja / IN_PROGRESS UI 954**: [podpisana gradnja 48913482984](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913482984) uspe z istim certifikatom. APK je 1.2.954 / 11142 iz `056167a7`; [zaščitene nastavitve](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48913483035) še tečejo. Druga tablica ostaja na 952 do zaključka. Javna OTA ostaja 938; drugih naprav ne nadgrajujemo.
+- Podrobnosti: [fizična preverjanja F + G](docs/FG_ANDROID16_VERIFICATION_SL.md). Spremljanje ADB v5 teče neodvisno; dve uri in 24 ur še nista doseženi. Celotni F + G ostaja **PARTIAL**.
+
 ## Dopolnilna preverjanja 952 in iskanje 954 — 12. 12. 2026
 
 - **VERIFIED**: [ozki zaslon 952](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48911002470) uspe v SL/UK pri 360 dp in pisavi 1,3. Vizualni pregled začetnega zaslona SL, kategorij UK in urejevalnika UK potrdi čitljivost in dosegljivi potrditvi; daljša vsebina se pomika, Nazaj ostane na vrhu.

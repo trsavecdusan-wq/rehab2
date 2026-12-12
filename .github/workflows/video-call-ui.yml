@@ -112,6 +112,9 @@ jobs:
         run: |
           python3 -m pip install pypdf==6.1.1
           python3 tests/package-fg/drawing_pdf.py build/ui850/evidence
+      - name: Validate portable PDF font checks
+        if: inputs.scenario == 'package_fg' || inputs.scenario == 'localization' || inputs.scenario == 'games' || inputs.scenario == 'settings_review' || inputs.scenario == 'drawing'
+        run: python3 tests/package-fg/test_pdf_fonts.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
