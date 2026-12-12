@@ -32,7 +32,8 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  # the same private binding format as an actual photo import, in this emulator
  # only. Preserve and compare the entire index and immutable original.
  image_index=f'{root}/{owner}/images.properties'
- old_index=shell('cat '+image_index) if shell('if test -f '+image_index+'; then echo yes; else echo no; fi').strip()=='yes' else ''
+ old_index=shell('cat '+image_index) if shell('if test -f '+image_index+'; then echo yes; else echo no; fi').strip()=='yes' else '_version=1\n'
+ assert '_version=1' in old_index,'Unsupported fixture private index version'
  original=f'{root}/{owner}/originals/00000000-0000-4000-8000-000000000001.png'
  shell('mkdir -p '+f'{root}/{owner}/originals');adb('push',str(local),original)
  push_text(image_index,old_index+'\np1_personal_photo=00000000-0000-4000-8000-000000000001.png\n')
