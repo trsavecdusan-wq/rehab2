@@ -2,11 +2,13 @@
 
 Za pregled celotnega odprtega obsega brez zgodovinskih kandidatov: [trenutni kontrolni seznam F + G](docs/FG_CURRENT_CHECKLIST.md). Stanja spodaj so zaporedne kontrolne točke, ne dokaz zaključka celotnega paketa.
 
-## Zaščita izvirnika nastavitev orientacijskega govora — kandidat 964
+## Preverjena in nameščena 964 — 12. 12. 2026
 
 - **FAILED_TEST 962, dokazan vzrok**: dejanski APK na Androidu 16 ob branju namerno poškodovanega JSON prepiše testni izvirnik s privzetimi vrednostmi. Test je v ločenem UID, brez dostopa do pacientove shrambe. [Podrobnosti](docs/ORIENTATION_STORAGE_SL.md).
-- **IMPLEMENTED / IN_PROGRESS 1.2.964 / 11152**: branje ohrani izvirnik, omeji velikost in zahteva UTF-8; izrecni atomski zapis ohrani razširitve, zavrne prepis neberljivega vira in obnovi zadnji dokončani zapis po prekinitvi. Privzete vrednosti, javne metode in dejanska zvočna pot so nespremenjene. Končna kompilacija uspe; podpisani test popravka na Androidu še sledi.
-- Na drugi tablici ostaja preverjena 962 do uspešnega preverjanja kandidata. Skupni OTA in drugi napravi so nespremenjeni.
+- **VERIFIED 1.2.964 / 11152**: branje ohrani izvirnik, omeji velikost in zahteva UTF-8; izrecni atomski zapis ohrani razširitve, zavrne prepis neberljivega vira in obnovi zadnji dokončani zapis po prekinitvi. Privzete vrednosti, javne metode in dejanska zvočna pot so nespremenjene. Končna kompilacija, celotni JVM, 53 jezikovnih testov in pet testov popisa uspejo. [Podpisana gradnja 48926827961](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48926827961) ter [Androidova regresija 48926827707](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48926827707) uspeta iz `a1c7a1e9`.
+- **VERIFIED SM-X306B**: nadgradnja z istim certifikatom; 1051 zunanjih datotek ostane enakih po SHA-256, 81 vozlišč glavne mreže ohrani ID, napise, opise in položaje. Novi `orientationStorageTest` uspe z razredi nameščenega APK in lastnimi testnimi podatki; pacientove datoteke niso poškodovane za test. To ni polna kopija zasebne baze. Dokazi: `build/device-tests/20261212-045635`, `build/incident-938-second-tablet/*964*`, `build/fg-orientation-964/physical-964.txt`.
+- **VERIFIED tehnična pot brez interneta na 962**: SL/UK lokalni TTS pri 0,75 / 1 / 1,25 uspe ob izključenih Wi-Fi in mobilnih podatkih ter brez aktivnega privzetega omrežja. Obe prvotni nastavitvi in povezava sta obnovljeni. Poslušanje teh lokalnih glasov ostaja **NOT_TESTED**; to ne nadomesti prejšnje uporabnikove potrditve drugih predogledov. [Podrobnosti](docs/INCIDENT_948_VERIFICATION_SL.md).
+- F + G ostaja **PARTIAL**. Skupni OTA ostaja 938; drugi napravi sta nespremenjeni. ADB v5 nadaljuje: po več kot treh urah so bili kratki izteki odjemalca samodejno obnovljeni, 24-urni rezultat še ni dosežen.
 
 ## Nameščena 962 in preverjena lokalna pomoč — 12. 12. 2026
 

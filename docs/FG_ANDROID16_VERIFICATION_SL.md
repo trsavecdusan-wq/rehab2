@@ -1,5 +1,13 @@
 # Fizična preverjanja F + G — Android 16
 
+## Zaščita nastavitev in nadgradnja 964
+
+SM-X306B je nadgrajena 962 → **1.2.964 / 11152** z istim certifikatom. SHA-256 APK: `9d0224dd569d3785ad796f8e60f8b436d52aebd964000174441711b88c91da60`. Vseh 1051 zunanjih datotek ostane enakih, 81 vozlišč glavne mreže ohrani ID, napise, opise in položaje; MainActivity je v ospredju. Nobena druga naprava ni nadgrajena. Dokazi: `build/device-tests/20261212-045635` in `build/incident-938-second-tablet/*964*`. To ni polna kopija zasebne baze.
+
+Ločeni `orientationStorageTest` iz dejanskega APK prestane poškodovan/manjkajoč/star/prevelik/neveljavno kodiran vir, izrecen zapis, Unicode in neznane razširitve, simuliran nedokončan atomski zapis ter nedosegljivo shrambo. Isti osnovni test je na 962 dokazano odpovedal zaradi prepisa izvirnika. Uporablja samo testni UID; fizičnega izpada napajanja in poškodovanja pacientove datoteke ne izvaja. [Podrobnosti](ORIENTATION_STORAGE_SL.md).
+
+Pred nadgradnjo je bila na 962 dodatno preverjena dejanska lokalna sinteza SL/UK pri treh hitrostih brez aktivnega omrežja. Prvotni Wi-Fi in mobilni podatki so obnovljeni. To so dogodki predvajalnika, ne poslušanje ali meritev kakovosti glasu; [ločeno dokazilo](INCIDENT_948_VERIFICATION_SL.md).
+
 ## Izbrane predloge na nameščeni 960
 
 Na SM-X306B / Android 16 je podpisana 1.2.960 / 11148 iz `caeea981`, APK SHA-256 `90c5239c67bced1974e8f3084874368199c9f51b44cf807056efebfe983b0717`. Preverba nadgradnje ohrani isti certifikat, 1051 enakih zunanjih datotek in 81 enakih vozlišč mreže (ID, napis, opis, položaj). Samsungov sistemski poziv za posodobitev je zakrival aplikacijo; REHAB je bil vrnjen v ospredje brez potrditve sistemske posodobitve. Telefon in prva tablica sta nespremenjena.

@@ -1,5 +1,15 @@
 # Preverjanje popravka 1.2.948 / 11136
 
+## Dopolnitev: lokalni govor brez interneta na 962
+
+12. 12. 2026 ob 03:49 UTC je na SM-X306B / Android 16 dejanska javna pot `AacAudioPlayer.speakText` iz podpisane 1.2.962 uspešno končala šest kombinacij: SL in UK pri 0,75 / 1 / 1,25. Testni APK uporablja svoj UID in sintetična stavka; nima internetnega dovoljenja. Dodatno sta bila samo na tej tablici začasno izključena Wi-Fi in mobilni podatki. Pred in po predvajanju ni bilo aktivnega privzetega omrežja; USB ni bil v načinu omrežne delitve. Prvotni nastavitvi `wifi_on=1` in `mobile_data=1` sta obnovljeni v `finally`; naknadni pregled potrdi tudi aktivno omrežje.
+
+Pogon vrne READY in vseh šest predvajanj COMPLETED. Hitrost/višina predvajalnika sta 1, ker hitrost že vsebuje sinteza. Časi dogodkov v ms, n = 1 na kombinacijo: SL 2021 / 1604 / 1298; UK 2273 / 1951 / 1570. To niso akustične meritve, primerjava kakovosti ali potrditev ukrajinske izgovorjave. Poslušanje teh lokalnih glasov ostaja **NOT_TESTED**. Uporabnikova prejšnja potrditev spodaj se nanaša na druge predoglede.
+
+Dokazi: `build/incident-938-second-tablet/speech-962-local-tts-offline.txt`, `offline-962-original-network.json`, `offline-962-network-evidence.json`, `offline-962-restored-network.json`. Pacientove nastavitve in izvirni govorni posnetki niso spreminjani. To ni test klica prek mobilnih podatkov.
+
+## Prvotna kontrolna točka 948
+
 Stanje 12. 12. 2026. APK iz `836c0585841b627e8bd4026e0121923c5c635534` je nameščen samo na drugi tablici SM-X306B / Android 16. Telefon in prva tablica ostajata nespremenjena. Javna izdaja/OTA ostaja 938.
 
 ## Vzroki in popravek

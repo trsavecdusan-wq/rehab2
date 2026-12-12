@@ -1,5 +1,11 @@
 # F + G – razvojni pregled
 
+## Preverjena in nameščena 964
+
+Podpisana **1.2.964 / 11152** iz `a1c7a1e9` prestane [gradnjo](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48926827961), [regresijo na Androidu](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48926827707) ter namestitev in izolirano preverjanje na SM-X306B. [Dokazano napako prepisa poškodovanih nastavitev](ORIENTATION_STORAGE_SL.md) nadomesti omejeno branje brez izgube izvirnika in atomski izrecni zapis. Vseh 1051 zunanjih datotek in 81 elementov mreže ostane nespremenjenih, certifikat isti. Samo druga tablica je nadgrajena; OTA ostaja 938.
+
+Lokalni SL/UK TTS je na 962 tehnično prestal šest kombinacij brez interneta; omrežje je obnovljeno. Poslušanje teh lokalnih glasov ostaja NOT_TESTED. Celoten F + G ostaja **PARTIAL**; preostali obseg je v [trenutnem kontrolnem seznamu](FG_CURRENT_CHECKLIST.md). Spremljanje ADB nadaljuje; 24 ur še ni doseženih. Spodnji zapisi so zgodovina kontrolnih točk.
+
 ## Preverjena in nameščena 962
 
 Podpisana 1.2.962 / 11150 iz `8d66ae51` prestane [gradnjo](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039296), [dejanski Androidov UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/48923039227) in vizualni pregled novih SL/UK poti pomoči ter kompaktne navigacije. Nameščena je samo na SM-X306B z istim certifikatom, vseh 1051 enakih zunanjih datotek in 81 enakih vozlišč mreže. Realno narekovanje in prihod klica med zunanjo prepoznavo še nista preverjena. Celotni F + G ostaja PARTIAL; skupni OTA 938 in drugi napravi so nespremenjeni. Spodnji zapisi so zgodovina kontrolnih točk.
