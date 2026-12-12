@@ -14,10 +14,17 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Uporabnik je navedel OKO in UHO; primerjava celotnega drevesa se nadaljuje brez potrebnega posega.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
 TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T22:04:00+01:00
+UPDATED_AT: 2026-12-12T22:49:00+01:00
 ```
 
-## P1 – kandidat 972 / 11160, fizična namestitev še sledi
+## P1 – nameščena 972, dopolnitev 974 / 11162 v preverjanju
+
+- **VERIFIED 972 / 11160:** [podpisana gradnja 49027406648](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49027406648) in [nadgradnja sintetičnega profila 49028058568](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49028058568) uspeta. Z istim certifikatom je nadgrajena samo SM-X306B. Fizični zaslon BOLI ME pokaže različni pravilni sliki OKO in UHO; OKO odpre LEVO/DESNO/OBE. Izolirani preizkus razredov nameščenega APK na Androidu 16 potrdi dekodiranje 490 začetnih slik, obnovo v istem procesu, zaščitne oznake, prednost osebne slike in zaznavanje izgubljenega osebnega izvirnika. Testni UID nima dovoljenja INTERNET; test ne poškoduje pacientovih virov.
+- **P1 še IN_PROGRESS:** fizični pregled razkrije preostalo napačno generično sliko VRAT/GRLO. Ta zapisa nista ročno zaščitena. Obstoječi izbirnik spola pozna novejše pregledane poti, ne pa starih generičnih poti. Kandidat 974 dopolni isti manifest na 354 preslikav ter uporabi obstoječi izbirnik spola; stare datoteke in katalog ostanejo. Dodan je pregled vseh primernih zgodovinskih preslikav pri obeh spolnih nastavitvah. Rezultati 974 se še zbirajo.
+- **Fizična navigacija še ni zaključena:** skript je napačno pričakoval povratek NE neposredno na DOM; obstoječa različica se vrača eno raven. Pri nadaljevanju je odprl MP3. Izvor prehoda je radijska tipka; še preverjamo, zakaj avtomatizirani dotik zadene to pot. Teh prekinjenih preizkusov ne štejemo kot uspeh in zaradi njih še ne spreminjamo delujoče navigacije.
+- Radio/medijska glasnost ostaja 0 po uporabnikovi zahtevi. Prva tablica, telefon, main, prejšnje izdaje in skupni OTA so nespremenjeni.
+
+## P1 – prejšnja kontrolna točka pred namestitvijo 972
 
 - **VERIFIED 968 / 11156:** podpisana [gradnja 49023985269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49023985269) in [UI 49024573795](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49024573795) uspeta. Nadgradnja sintetičnega V4 profila iz 964 ohrani 495 zapisov z vsemi polji, povezavami in datotekami, UUID/kontakte ter vrstni red DOM. Dejanski Androidov resolver dekodira 490 začetnih slik, loči OKO/UHO, ohrani osebni izvirnik in pravilno zazna manjkajoč/neberljiv vir. Obe telesni ikoni imata vse tri izbire strani; osebni otrok ČAJ ostane dostopen. To so rezultati emulatorja, ne pacientove tablice.
 - **POPRAVLJENA UGOTOVITEV po fizičnem pregledu 964:** TOALETA že prikazuje SESTRA, LULAT, BLATO, MOKRA, MENJAVA in UMAZANA. Prejšnji model je izpustil korak `AacCatalogMerge`: dopolnjeni otrokov `visibleUnderIds` že zagotovi pot brez spreminjanja starševega seznama. Dodatek v kandidatu 970 je zato odstranjen pred fizično namestitvijo. 972 ohrani že delujoči način združevanja; dodatni regresijski test preveri točno to pot. Napačna stara slika OKO/UHO ostaja neposredno dokazan vzrok. Ne gre za dokaz izbrisa TOALETA ikon.

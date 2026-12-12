@@ -11,7 +11,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  raw=json.loads(shell('cat '+catalogue));rows=raw if isinstance(raw,list) else raw['items'];by={r['id']:r for r in rows}
  assert len(by)>400 and len(by)==len(rows)
  # Reproduce the actual old generic PAIN pointer while retaining all existing nodes/edges.
- for key in ['eye','ear']:
+ for key in ['eye','ear','neck','throat']:
   by[key]['imagePath']='system/pain.png';by[key]['iconSource']='SYSTEM'
  for key in ['eye','ear']:assert key in by['pain']['children']
  by['wc']['children']=['wc_wet','wc_dirty','wc_wet_and_dirty','nurse_help']

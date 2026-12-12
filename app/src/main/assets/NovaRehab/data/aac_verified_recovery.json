@@ -22,6 +22,25 @@
       "reviewedPath": "system/review_activity_group_789fd08c.png",
       "reviewedSha256": "cc1f65506065bc082ac71589cea6edb4416a34aa4c2c7d5de61ec54719f03556"
     },
+    "afraid": {
+      "legacyPath": "system/feeling_afraid.png",
+      "legacySha256": "5bba5b32bb60d022663afde2948ec2ca9de9153214491b53d43fa5cfa4a7bc2d",
+      "compatibleLegacySha256": [
+        "5bba5b32bb60d022663afde2948ec2ca9de9153214491b53d43fa5cfa4a7bc2d"
+      ],
+      "reviewedPath": "system/full816_pair_afraid_female_64c24551.png",
+      "reviewedSha256": "64c2455170ec9d9eef64bc5d5ac8e75003bd80fcfc53ea81ecdcef9cf7997cb5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_afraid_female_64c24551.png",
+          "sha256": "64c2455170ec9d9eef64bc5d5ac8e75003bd80fcfc53ea81ecdcef9cf7997cb5"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_afraid_male_9f7dd7a9.png",
+          "sha256": "9f7dd7a935215fe2dc842efb719700f93bfbc452ca1edf1e6f9bbff20ef5d444"
+        }
+      }
+    },
     "afternoon": {
       "legacyPath": "system/when.png",
       "legacySha256": "cba15bfe5bf277a20c2b0803c54057e96296d1e7e73614188fcceac6e388cb57",
@@ -30,6 +49,25 @@
       ],
       "reviewedPath": "system/review_afternoon_647d55e1.png",
       "reviewedSha256": "0a38137f2530080f18cc7ff7df4655d95addba0ddb0828f7b09be8fc9de81d2a"
+    },
+    "angry": {
+      "legacyPath": "system/tired.png",
+      "legacySha256": "23466941a951858339831487692601e30e8b38879817e5d94dd0dcf4684f706a",
+      "compatibleLegacySha256": [
+        "23466941a951858339831487692601e30e8b38879817e5d94dd0dcf4684f706a"
+      ],
+      "reviewedPath": "system/review_angry_623b3507.png",
+      "reviewedSha256": "be8a31ab9b4c327edf4524a1ec79c6cc0cdbc3a2066e77c6d09e0969f9790368",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_angry_male_d7d4e3d0.png",
+          "sha256": "d7d4e3d040a165fd4c19b233324b70f03d492c0b8fa924d4b9478f1e59d71f94"
+        },
+        "female": {
+          "imagePath": "system/review_angry_623b3507.png",
+          "sha256": "be8a31ab9b4c327edf4524a1ec79c6cc0cdbc3a2066e77c6d09e0969f9790368"
+        }
+      }
     },
     "animals": {
       "legacyPath": "system/other.png",
@@ -138,6 +176,66 @@
       "reviewedPath": "system/review_ashtray_2b64d580.png",
       "reviewedSha256": "e847f8875ff0cec97b84e29ca8098274ff6558e994781c795592e216b9f40f6b"
     },
+    "back": {
+      "legacyPath": "system/aac_pain_back.png",
+      "legacySha256": "5b96b95a859e16beb36e798a420d8b47acb9cbc91d0dc0750c418ff47d36699c",
+      "compatibleLegacySha256": [
+        "3b911ba59cdb8846fda46f3c52e900f0caec663da3c4108c405688570ce530fb",
+        "5b96b95a859e16beb36e798a420d8b47acb9cbc91d0dc0750c418ff47d36699c"
+      ],
+      "reviewedPath": "system/full816_gender_back_female_6166bda7.png",
+      "reviewedSha256": "6166bda74311ff14681f5770b48b1e4de99ef38de23ed3a31fb98c043de3921d",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_back_female_6166bda7.png",
+          "sha256": "6166bda74311ff14681f5770b48b1e4de99ef38de23ed3a31fb98c043de3921d"
+        },
+        "male": {
+          "imagePath": "system/pain_back.png",
+          "sha256": "53c2eb289a284af86cf6fdb484430e0c9836a24e9119ea8b9dc6685cc756d794"
+        }
+      }
+    },
+    "back_lower": {
+      "legacyPath": "system/pain_back_lower.png",
+      "legacySha256": "14f6a3c0c99b2f176092c81e990b53fd8cd36ff4b65a1e468e6f62b322b6daaa",
+      "compatibleLegacySha256": [
+        "14f6a3c0c99b2f176092c81e990b53fd8cd36ff4b65a1e468e6f62b322b6daaa",
+        "b9f2fdc10bc5fede51456b0b638afba686cbee3ac1d8f8ecbb3de41d7d5e9bd9"
+      ],
+      "reviewedPath": "system/full816_gender_back_lower_female_d0296d79.png",
+      "reviewedSha256": "d0296d798de9a02457aec5c55320a29f5242f78173e24423ddfb7b025ac277e5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_back_lower_female_d0296d79.png",
+          "sha256": "d0296d798de9a02457aec5c55320a29f5242f78173e24423ddfb7b025ac277e5"
+        },
+        "male": {
+          "imagePath": "system/review_back_lower_d6712fdd.png",
+          "sha256": "64babea5f9a42d7cbff73cdfbc9647b804d34fa68771c88e06c36f374e3c7924"
+        }
+      }
+    },
+    "back_middle": {
+      "legacyPath": "system/pain_back_middle.png",
+      "legacySha256": "ee8612b67164541a6eaae53c27599c74874acacee51379a11073961dee4f35af",
+      "compatibleLegacySha256": [
+        "5a5ff4fa0a1ca60b99d07149fff98e060de6d7c5f93a9e737568f9a426ea7b91",
+        "ee8612b67164541a6eaae53c27599c74874acacee51379a11073961dee4f35af"
+      ],
+      "reviewedPath": "system/full816_gender_back_middle_female_912dbcc8.png",
+      "reviewedSha256": "912dbcc8be60f3244612a275e91e4f98d689aa6b0203a32606fa128fa36793f5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_back_middle_female_912dbcc8.png",
+          "sha256": "912dbcc8be60f3244612a275e91e4f98d689aa6b0203a32606fa128fa36793f5"
+        },
+        "male": {
+          "imagePath": "system/review_back_middle_fe8f72c3.png",
+          "sha256": "735427dfe95d79cfade7f2c988e9ab4bfeb4fd7cd990155d26c9e36953d650bb"
+        }
+      }
+    },
     "back_to_main": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -146,6 +244,45 @@
       ],
       "reviewedPath": "system/review_reuse_home_a8216339.png",
       "reviewedSha256": "a8216339bef6f01f399e6d6f2460dd541dc8150cfba577f178bf733ef7cb268f"
+    },
+    "back_upper": {
+      "legacyPath": "system/pain_back_upper.png",
+      "legacySha256": "d30dda6f03410ba31799c545222257f5dbc8459f16606bec83fdfa50317f2228",
+      "compatibleLegacySha256": [
+        "a8c6298c1dad8f2580193c44629f236a2fa4a69d8de5cb8d76a4348827ba9bac",
+        "d30dda6f03410ba31799c545222257f5dbc8459f16606bec83fdfa50317f2228"
+      ],
+      "reviewedPath": "system/full816_gender_back_upper_female_9f3a4551.png",
+      "reviewedSha256": "9f3a4551f33de26fa37d9d321c7753d93942b492182ee09748e0fef5765f02f2",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_back_upper_female_9f3a4551.png",
+          "sha256": "9f3a4551f33de26fa37d9d321c7753d93942b492182ee09748e0fef5765f02f2"
+        },
+        "male": {
+          "imagePath": "system/review_back_upper_232e7330.png",
+          "sha256": "81c111753c1e8fa85799277b4318477cefe03834a8d2378a65c0a61d0e6a1eb7"
+        }
+      }
+    },
+    "bad": {
+      "legacyPath": "system/feeling_bad.png",
+      "legacySha256": "61749dedc23c691c70f2fa9152e1e21783c4c9b10b5dcbd07205fac410fd8733",
+      "compatibleLegacySha256": [
+        "61749dedc23c691c70f2fa9152e1e21783c4c9b10b5dcbd07205fac410fd8733"
+      ],
+      "reviewedPath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+      "reviewedSha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_pair_uncomfortable_male_b6f5012f.png",
+          "sha256": "b6f5012f3848cb9abc3e9348b79c21dcd3effde56c0b2bd64547a90e23720f87"
+        },
+        "female": {
+          "imagePath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+          "sha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11"
+        }
+      }
     },
     "balcony": {
       "legacyPath": "system/place_balcony.png",
@@ -185,6 +322,106 @@
       ],
       "reviewedPath": "system/review_bed_f302e2c2.png",
       "reviewedSha256": "429dd9e19c62132f3d18b2cfd6c44884ea7f146cfc501263ec33745480fb5ad5"
+    },
+    "belly": {
+      "legacyPath": "system/aac_pain_belly.png",
+      "legacySha256": "bdc6fbeb78aa5d8b3370e4055a9a0734602aa670d5f6eaacaabce97e53824fe0",
+      "compatibleLegacySha256": [
+        "af868dcf96c563a91beeb26878fc2d91c547f0e49f20f8a42cd125a87881cc7e",
+        "bdc6fbeb78aa5d8b3370e4055a9a0734602aa670d5f6eaacaabce97e53824fe0"
+      ],
+      "reviewedPath": "system/review_belly_23aaf562.png",
+      "reviewedSha256": "6e3162650331f8ce16c5122d2f1851750c22ce3da94fe94ddbfb6e633ed00489",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_belly_male_72ae29f7.png",
+          "sha256": "72ae29f747f6e7a12efd5156aaff8e5be2f40f1401f91f6dad7e1f6faa866226"
+        },
+        "female": {
+          "imagePath": "system/review_belly_23aaf562.png",
+          "sha256": "6e3162650331f8ce16c5122d2f1851750c22ce3da94fe94ddbfb6e633ed00489"
+        }
+      }
+    },
+    "belly_left": {
+      "legacyPath": "system/body_belly.png",
+      "legacySha256": "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc",
+      "compatibleLegacySha256": [
+        "05b9a79f266ee76bfada643fffea3760a0899b05d0e9b7fb375f962b66835a99",
+        "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc"
+      ],
+      "reviewedPath": "system/review_belly_left_624068af.png",
+      "reviewedSha256": "a38ffb828eadb3c70359ef57e0f0f3fc52dbdde5e7a09746655cedcf64907387",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_belly_left_male_07353bed.png",
+          "sha256": "07353bedc67f827018ac64b754beb3eb55d5e4e66e378563f8e7fc162e0e6086"
+        },
+        "female": {
+          "imagePath": "system/review_belly_left_624068af.png",
+          "sha256": "a38ffb828eadb3c70359ef57e0f0f3fc52dbdde5e7a09746655cedcf64907387"
+        }
+      }
+    },
+    "belly_lower": {
+      "legacyPath": "system/body_belly.png",
+      "legacySha256": "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc",
+      "compatibleLegacySha256": [
+        "05b9a79f266ee76bfada643fffea3760a0899b05d0e9b7fb375f962b66835a99",
+        "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc"
+      ],
+      "reviewedPath": "system/review_belly_lower_3c91803d.png",
+      "reviewedSha256": "fbeb68277d0f9da76b6abba2bc8233dc92656bd822e28d140d3be0a55169a989",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_belly_lower_male_d67afe5f.png",
+          "sha256": "d67afe5f430fe07c04ee6f58160c84ac4cb1234994c20063027ce7b343854ee0"
+        },
+        "female": {
+          "imagePath": "system/review_belly_lower_3c91803d.png",
+          "sha256": "fbeb68277d0f9da76b6abba2bc8233dc92656bd822e28d140d3be0a55169a989"
+        }
+      }
+    },
+    "belly_right": {
+      "legacyPath": "system/body_belly.png",
+      "legacySha256": "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc",
+      "compatibleLegacySha256": [
+        "05b9a79f266ee76bfada643fffea3760a0899b05d0e9b7fb375f962b66835a99",
+        "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc"
+      ],
+      "reviewedPath": "system/review_belly_right_8bae9bd0.png",
+      "reviewedSha256": "f9f5ba21113a81fa2876d8179628c15e8294560cdeadccdff70a8c66094e8377",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_belly_right_male_a2701345.png",
+          "sha256": "a2701345f84a76bed7cc2984497834b1504e805e40b9df9787c828bed424d2dd"
+        },
+        "female": {
+          "imagePath": "system/review_belly_right_8bae9bd0.png",
+          "sha256": "f9f5ba21113a81fa2876d8179628c15e8294560cdeadccdff70a8c66094e8377"
+        }
+      }
+    },
+    "belly_upper": {
+      "legacyPath": "system/body_belly.png",
+      "legacySha256": "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc",
+      "compatibleLegacySha256": [
+        "05b9a79f266ee76bfada643fffea3760a0899b05d0e9b7fb375f962b66835a99",
+        "9665bd613201b42f094e49141f8a3538b6425844011de1970fc0b074d58a67fc"
+      ],
+      "reviewedPath": "system/full816_gender_belly_upper_female_35a9b590.png",
+      "reviewedSha256": "35a9b590757169113ada507183719c3d0a9015a8e099f7085a98753a93c80b51",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_belly_upper_female_35a9b590.png",
+          "sha256": "35a9b590757169113ada507183719c3d0a9015a8e099f7085a98753a93c80b51"
+        },
+        "male": {
+          "imagePath": "system/review_belly_upper_8568f18b.png",
+          "sha256": "fdd62e7ffa1e68eb2f19f7147911a37fbb5debe95ee97c63400a8df29b0f4c78"
+        }
+      }
     },
     "bird": {
       "legacyPath": "system/other.png",
@@ -269,6 +506,25 @@
       "reviewedPath": "system/review_cannot_da19e481.png",
       "reviewedSha256": "57d379fa0a33b4409b5112d37041a01373501e37f86bb44f9f9b4e77cadbc737"
     },
+    "cannot_breathe": {
+      "legacyPath": "system/need.png",
+      "legacySha256": "709aa7c8f55b2a0c31ee7315e27d05de781b25b8174ed0bdee556b98f771e7dd",
+      "compatibleLegacySha256": [
+        "709aa7c8f55b2a0c31ee7315e27d05de781b25b8174ed0bdee556b98f771e7dd"
+      ],
+      "reviewedPath": "system/review_cannot_breathe_6aacfefd.png",
+      "reviewedSha256": "6dd30ba4e10efb0e25a6d6e3d135acbaf9c1ffa8437b81fd23680f4bcc712ac3",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_cannot_breathe_male_8a4781d5.png",
+          "sha256": "8a4781d55cf8c30251a7c5f62e3a5162a30ea6d3bb7b2da6f348eea7e4ff46fc"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_breathe_6aacfefd.png",
+          "sha256": "6dd30ba4e10efb0e25a6d6e3d135acbaf9c1ffa8437b81fd23680f4bcc712ac3"
+        }
+      }
+    },
     "cannot_drink": {
       "legacyPath": "system/problem.png",
       "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
@@ -286,6 +542,102 @@
       ],
       "reviewedPath": "system/review_cannot_eat_7d601048.png",
       "reviewedSha256": "4d599776db11b0371f437a345d5f393d7ec0062a525f115b98dfa12ca18cce68"
+    },
+    "cannot_move": {
+      "legacyPath": "system/problem.png",
+      "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
+      "compatibleLegacySha256": [
+        "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+      ],
+      "reviewedPath": "system/review_cannot_move_08ec742e.png",
+      "reviewedSha256": "e6dd3aac0e4c878f9bda08986ca2b9adba77df092417cc107e758d6b88087564",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_cannot_move_male_cf6eaabb.png",
+          "sha256": "cf6eaabba201981696bf415911a6c63e9e42d11fd64cf2fe9433c8573f6314b4"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_move_08ec742e.png",
+          "sha256": "e6dd3aac0e4c878f9bda08986ca2b9adba77df092417cc107e758d6b88087564"
+        }
+      }
+    },
+    "cannot_speak": {
+      "legacyPath": "system/problem.png",
+      "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
+      "compatibleLegacySha256": [
+        "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+      ],
+      "reviewedPath": "system/review_cannot_speak_d2293812.png",
+      "reviewedSha256": "ff9be788af79c5d014dd9ca76164c4d0ec330e4009a28ea659cd85e0d3e0b806",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_speech_difficulty_male_74e9605c.png",
+          "sha256": "74e9605c3cf37ea9a217e141b230321dbeea0eadd6caf1fa686dd637702de6ba"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_speak_d2293812.png",
+          "sha256": "ff9be788af79c5d014dd9ca76164c4d0ec330e4009a28ea659cd85e0d3e0b806"
+        }
+      }
+    },
+    "cannot_stand": {
+      "legacyPath": "system/problem.png",
+      "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
+      "compatibleLegacySha256": [
+        "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+      ],
+      "reviewedPath": "system/review_cannot_stand_022017fc.png",
+      "reviewedSha256": "261a9705b52b75621d311991ea671fb1bba123ae81720c3aa3a8958b7df02d21",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_cannot_stand_male_fbe60a04.png",
+          "sha256": "fbe60a0471745df85ef8d323343fd0d83fb94882b92e09fae31db7cfd193cab7"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_stand_022017fc.png",
+          "sha256": "261a9705b52b75621d311991ea671fb1bba123ae81720c3aa3a8958b7df02d21"
+        }
+      }
+    },
+    "cannot_understand": {
+      "legacyPath": "system/problem.png",
+      "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
+      "compatibleLegacySha256": [
+        "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+      ],
+      "reviewedPath": "system/review_cannot_understand_a408604a.png",
+      "reviewedSha256": "45320bbd0cecd9af0d695ec936c1d406e6650057a444c97efc228e0a7beb7bab",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_cannot_understand_male_34a0ef18.png",
+          "sha256": "34a0ef186189e820c27028a3ddeeef95cf4e369871586bf11767b615bda73e2c"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_understand_a408604a.png",
+          "sha256": "45320bbd0cecd9af0d695ec936c1d406e6650057a444c97efc228e0a7beb7bab"
+        }
+      }
+    },
+    "care": {
+      "legacyPath": "system/daily_care_798.png",
+      "legacySha256": "760fc0a66c3d61b0de1a81996c1634f285a7ca78bd05fb27e1227534a17f93a3",
+      "compatibleLegacySha256": [
+        "760fc0a66c3d61b0de1a81996c1634f285a7ca78bd05fb27e1227534a17f93a3",
+        "cf8300c18a60405ff6770225a162703b00d82fbacf120816c36cc9b50fa5488f"
+      ],
+      "reviewedPath": "system/review_reuse_daily_care_798_760fc0a6.png",
+      "reviewedSha256": "cf8300c18a60405ff6770225a162703b00d82fbacf120816c36cc9b50fa5488f",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_my_caregiver_male_b7375808.png",
+          "sha256": "b7375808590e422566ac358627f9237af9cb7aafb5386cfe81cbf5c59ea82444"
+        },
+        "female": {
+          "imagePath": "system/review_reuse_daily_care_798_760fc0a6.png",
+          "sha256": "cf8300c18a60405ff6770225a162703b00d82fbacf120816c36cc9b50fa5488f"
+        }
+      }
     },
     "cat": {
       "legacyPath": "system/other.png",
@@ -305,6 +657,45 @@
       ],
       "reviewedPath": "system/drink_cedevita.png",
       "reviewedSha256": "34e7e3a148262ebadbed36bea238fe92d7d1ebbc452e9d236690aff760f41b80"
+    },
+    "chest": {
+      "legacyPath": "system/aac_pain_chest.png",
+      "legacySha256": "2e49c327bdc3c5e64f263e5b07c5077dcb050401f575ad930e4561a724a05763",
+      "compatibleLegacySha256": [
+        "06b3e3b979a5b643253601317b8a179da94f7a7a53806dc069cbddb22495d929",
+        "2e49c327bdc3c5e64f263e5b07c5077dcb050401f575ad930e4561a724a05763"
+      ],
+      "reviewedPath": "system/full816_gender_chest_female_0245e62d.png",
+      "reviewedSha256": "0245e62d61b27c4e8f31e6f14bafb5d01533f0a4ed848719dd3cb0a23f8f1306",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_chest_female_0245e62d.png",
+          "sha256": "0245e62d61b27c4e8f31e6f14bafb5d01533f0a4ed848719dd3cb0a23f8f1306"
+        },
+        "male": {
+          "imagePath": "system/pain_chest.png",
+          "sha256": "7e9169b423ce62dc74511061a0f46a5f849b0482deca4452d9044d3fae8ac73f"
+        }
+      }
+    },
+    "chest_pain": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_gender_chest_female_0245e62d.png",
+      "reviewedSha256": "0245e62d61b27c4e8f31e6f14bafb5d01533f0a4ed848719dd3cb0a23f8f1306",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_chest_female_0245e62d.png",
+          "sha256": "0245e62d61b27c4e8f31e6f14bafb5d01533f0a4ed848719dd3cb0a23f8f1306"
+        },
+        "male": {
+          "imagePath": "system/pain_chest.png",
+          "sha256": "7e9169b423ce62dc74511061a0f46a5f849b0482deca4452d9044d3fae8ac73f"
+        }
+      }
     },
     "chocolate_milk": {
       "legacyPath": "system/thirsty.png",
@@ -370,6 +761,44 @@
       ],
       "reviewedPath": "system/review_coffee_no_sugar_1c9fdcce.png",
       "reviewedSha256": "a444efe324379906ed433572ae581614d56354178de4219123be85f8ce13f83e"
+    },
+    "cold": {
+      "legacyPath": "system/feeling_cold.png",
+      "legacySha256": "929c83137fcaad93e1dfbec816b269ecfb4ff0bcf5fb1f17803b7573fce3db65",
+      "compatibleLegacySha256": [
+        "929c83137fcaad93e1dfbec816b269ecfb4ff0bcf5fb1f17803b7573fce3db65"
+      ],
+      "reviewedPath": "system/full816_pair_cold_female_174136df.png",
+      "reviewedSha256": "174136dfe4e3ef58d1b1f5949e236cde38da41a227ab81de8cea25eee2bd4474",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_cold_female_174136df.png",
+          "sha256": "174136dfe4e3ef58d1b1f5949e236cde38da41a227ab81de8cea25eee2bd4474"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_cold_male_3b1d72a6.png",
+          "sha256": "3b1d72a6d2d2ab7bcd3540317a16d5e0a89e5b34f09d9f4107a8ced895f5f897"
+        }
+      }
+    },
+    "cold_feeling": {
+      "legacyPath": "system/feeling_cold.png",
+      "legacySha256": "929c83137fcaad93e1dfbec816b269ecfb4ff0bcf5fb1f17803b7573fce3db65",
+      "compatibleLegacySha256": [
+        "929c83137fcaad93e1dfbec816b269ecfb4ff0bcf5fb1f17803b7573fce3db65"
+      ],
+      "reviewedPath": "system/full816_pair_cold_female_174136df.png",
+      "reviewedSha256": "174136dfe4e3ef58d1b1f5949e236cde38da41a227ab81de8cea25eee2bd4474",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_cold_female_174136df.png",
+          "sha256": "174136dfe4e3ef58d1b1f5949e236cde38da41a227ab81de8cea25eee2bd4474"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_cold_male_3b1d72a6.png",
+          "sha256": "3b1d72a6d2d2ab7bcd3540317a16d5e0a89e5b34f09d9f4107a8ced895f5f897"
+        }
+      }
     },
     "cold_hot": {
       "legacyPath": "system/cold_hot.png",
@@ -465,6 +894,25 @@
       "reviewedPath": "system/review_restaurant_93d462e8.png",
       "reviewedSha256": "dd5f0782776c8d323540844c493db72e737bb1e7eace1b4c6fedaf5c03dacdf4"
     },
+    "dober_dan": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_visit_4e09043f.png",
+      "reviewedSha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_visit_male_2f16ed9e.png",
+          "sha256": "2f16ed9e74bbcac71b7bacdbb7478e565f36cd626593d866d3edce86250b23c4"
+        },
+        "female": {
+          "imagePath": "system/review_visit_4e09043f.png",
+          "sha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92"
+        }
+      }
+    },
     "dober_vecer": {
       "legacyPath": "system/people.png",
       "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
@@ -491,6 +939,25 @@
       ],
       "reviewedPath": "system/review_dog_8251da9f.png",
       "reviewedSha256": "fd615d065213c49c032ca89093b96c2c4ec9fea11af5c8cc532ce2765334514e"
+    },
+    "dont_know_problem": {
+      "legacyPath": "system/problem.png",
+      "legacySha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d",
+      "compatibleLegacySha256": [
+        "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+      ],
+      "reviewedPath": "system/daily_dont_understand_798.png",
+      "reviewedSha256": "e0572f2186adc5824611e462bae335723db5a60e317d727130eb88542b7366f8",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_dont_understand_male_eddbc7e6.png",
+          "sha256": "eddbc7e6857041c64a700dd21cc8514c044f1923b6935703b199d995d0c27257"
+        },
+        "female": {
+          "imagePath": "system/daily_dont_understand_798.png",
+          "sha256": "e0572f2186adc5824611e462bae335723db5a60e317d727130eb88542b7366f8"
+        }
+      }
     },
     "dressing": {
       "legacyPath": "system/care_dress.png",
@@ -613,6 +1080,63 @@
       "reviewedPath": "system/review_ear_78650fb4.png",
       "reviewedSha256": "2e374a2597ef740194ba78fb5a0c3fa013b0e526edf3bba15d616f523048c3b5"
     },
+    "ear_both": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_ear_both_f398e4d5.png",
+      "reviewedSha256": "05e76a546edf15b36e7af61ea4cdb04aae023f8c4fed8475f2719ef4226b8f4e",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_ear_both_male_bcc6cd65.png",
+          "sha256": "bcc6cd65a97af02a3cffdf7f36fbc1b9f209f5dbb455a1d54f234524e743e665"
+        },
+        "female": {
+          "imagePath": "system/review_ear_both_f398e4d5.png",
+          "sha256": "05e76a546edf15b36e7af61ea4cdb04aae023f8c4fed8475f2719ef4226b8f4e"
+        }
+      }
+    },
+    "ear_left": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_ear_left_e2ec8c61.png",
+      "reviewedSha256": "376d3d0d9d4b978f8d270d4aa14561862777ce327e4f68214958b611b53aa2ce",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_ear_left_male_4ea6ace0.png",
+          "sha256": "4ea6ace0c012e46468b0dcc13584c55025d30cf373f76dc9ef22eed291471ddc"
+        },
+        "female": {
+          "imagePath": "system/review_ear_left_e2ec8c61.png",
+          "sha256": "376d3d0d9d4b978f8d270d4aa14561862777ce327e4f68214958b611b53aa2ce"
+        }
+      }
+    },
+    "ear_right": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_ear_right_d9334f55.png",
+      "reviewedSha256": "4f14d961c09c04631c563cc67957c9394273d8efc65360df0562d2d0d931d596",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_ear_right_male_a3069bda.png",
+          "sha256": "a3069bda7a3f54f487f8384d7a14358c8345bf45acba0363cee00aae76b035ff"
+        },
+        "female": {
+          "imagePath": "system/review_ear_right_d9334f55.png",
+          "sha256": "4f14d961c09c04631c563cc67957c9394273d8efc65360df0562d2d0d931d596"
+        }
+      }
+    },
     "emergency": {
       "legacyPath": "system/need.png",
       "legacySha256": "709aa7c8f55b2a0c31ee7315e27d05de781b25b8174ed0bdee556b98f771e7dd",
@@ -648,6 +1172,101 @@
       ],
       "reviewedPath": "system/review_eye_501a27aa.png",
       "reviewedSha256": "283e7569a7dbcdc79cc9fbad88e68961710eae5e1d558a7045235e604e10fea7"
+    },
+    "eye_both": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_eye_both_150c4cbd.png",
+      "reviewedSha256": "31e7f0421da6571ae040d248f747a56e750ddf55a698890491e8ac9a370abbd6",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_eye_both_male_aaf509db.png",
+          "sha256": "aaf509dbe4794038b725b1cbc65682477db47af68b991f92aecbcac1ff2f0ea0"
+        },
+        "female": {
+          "imagePath": "system/review_eye_both_150c4cbd.png",
+          "sha256": "31e7f0421da6571ae040d248f747a56e750ddf55a698890491e8ac9a370abbd6"
+        }
+      }
+    },
+    "eye_left": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_eye_left_ab6c29c5.png",
+      "reviewedSha256": "a97d63fa8337d1084701a9eeb96bd153892b2ca13e1e43ff7a4c68ca346485f5",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_eye_left_male_6f80f44d.png",
+          "sha256": "6f80f44dd973d125bb80c18c22286754270e57f743fb0edc3590d3c2e4729e20"
+        },
+        "female": {
+          "imagePath": "system/review_eye_left_ab6c29c5.png",
+          "sha256": "a97d63fa8337d1084701a9eeb96bd153892b2ca13e1e43ff7a4c68ca346485f5"
+        }
+      }
+    },
+    "eye_right": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_eye_right_dcd7e866.png",
+      "reviewedSha256": "fd5ac14151fdc13db60f150175c17a98896453339649e1df90b30c45f4ae51da",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_eye_right_male_d36f4cb0.png",
+          "sha256": "d36f4cb0eb733b9ec212074b8679a9bcb5f19e7a5010567edf7f4bd9d66cb468"
+        },
+        "female": {
+          "imagePath": "system/review_eye_right_dcd7e866.png",
+          "sha256": "fd5ac14151fdc13db60f150175c17a98896453339649e1df90b30c45f4ae51da"
+        }
+      }
+    },
+    "fear_falling": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_fear_falling_83667395.png",
+      "reviewedSha256": "6e5332368158a8afc04934393ded34c02b2584ab0184af1884ab0e995c99df5f",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_fear_falling_male_17ea4a87.png",
+          "sha256": "17ea4a8786fd35444d2df442c7fc308c0c1015ccbd9e865e948b148b4764d866"
+        },
+        "female": {
+          "imagePath": "system/review_fear_falling_83667395.png",
+          "sha256": "6e5332368158a8afc04934393ded34c02b2584ab0184af1884ab0e995c99df5f"
+        }
+      }
+    },
+    "feel_bad": {
+      "legacyPath": "system/need.png",
+      "legacySha256": "709aa7c8f55b2a0c31ee7315e27d05de781b25b8174ed0bdee556b98f771e7dd",
+      "compatibleLegacySha256": [
+        "709aa7c8f55b2a0c31ee7315e27d05de781b25b8174ed0bdee556b98f771e7dd"
+      ],
+      "reviewedPath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+      "reviewedSha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_pair_uncomfortable_male_b6f5012f.png",
+          "sha256": "b6f5012f3848cb9abc3e9348b79c21dcd3effde56c0b2bd64547a90e23720f87"
+        },
+        "female": {
+          "imagePath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+          "sha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11"
+        }
+      }
     },
     "fish": {
       "legacyPath": "system/other.png",
@@ -768,6 +1387,63 @@
       "reviewedPath": "system/review_wheelchair_46e4c622.png",
       "reviewedSha256": "bfba8a95eb6ab4dae6c5b0602194bf980d17810b56b24d5ada313e9c5138e105"
     },
+    "good": {
+      "legacyPath": "system/feeling_good.png",
+      "legacySha256": "1182503055bb3d67950fd8451220dae2ef66a6b23cc57b2b32f5ef5e2f1c61b5",
+      "compatibleLegacySha256": [
+        "1182503055bb3d67950fd8451220dae2ef66a6b23cc57b2b32f5ef5e2f1c61b5"
+      ],
+      "reviewedPath": "system/full816_pair_happy_female_5af4f42a.png",
+      "reviewedSha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_happy_female_5af4f42a.png",
+          "sha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_happy_male_4b081d4d.png",
+          "sha256": "4b081d4d43acfbb9eeeb377861fb5be8f2d7a1beb096d73b58707eb65f6295ac"
+        }
+      }
+    },
+    "govori_pocasneje": {
+      "legacyPath": "system/other.png",
+      "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
+      "compatibleLegacySha256": [
+        "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e"
+      ],
+      "reviewedPath": "system/full816_pair_slow_female_0586a7eb.png",
+      "reviewedSha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_female_0586a7eb.png",
+          "sha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_male_a0bd4f88.png",
+          "sha256": "a0bd4f8830372858c3665ac350dc1d7e4c10089159f4e5e84690eeffd24531a5"
+        }
+      }
+    },
+    "happy": {
+      "legacyPath": "system/feeling_happy.png",
+      "legacySha256": "b43760bcd987b5f22cbc8158327ecc0a5ebbfbddc9770470eeeb52df65fb4395",
+      "compatibleLegacySha256": [
+        "b43760bcd987b5f22cbc8158327ecc0a5ebbfbddc9770470eeeb52df65fb4395"
+      ],
+      "reviewedPath": "system/full816_pair_happy_female_5af4f42a.png",
+      "reviewedSha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_happy_female_5af4f42a.png",
+          "sha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_happy_male_4b081d4d.png",
+          "sha256": "4b081d4d43acfbb9eeeb377861fb5be8f2d7a1beb096d73b58707eb65f6295ac"
+        }
+      }
+    },
     "hat": {
       "legacyPath": "system/help.png",
       "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
@@ -776,6 +1452,26 @@
       ],
       "reviewedPath": "system/review_hat_37588d00.png",
       "reviewedSha256": "f47faa0f17172c1e995081cb04c8bd4570328780a3f1b01945ad08a1fd208a20"
+    },
+    "head": {
+      "legacyPath": "system/aac_pain_head.png",
+      "legacySha256": "6ec8acd08d2168521d32cfe9dc99ae60fd8dcc745fae5698e931c0bcbdbc3e2c",
+      "compatibleLegacySha256": [
+        "6ec8acd08d2168521d32cfe9dc99ae60fd8dcc745fae5698e931c0bcbdbc3e2c",
+        "eb5fb4d4c8ac56b26ca0ef490e41b4df017002fa19536e7caff1fdc1659a68bc"
+      ],
+      "reviewedPath": "system/full816_gender_head_female_19c9274c.png",
+      "reviewedSha256": "19c9274cc1444c66b6597cd93aa4d6ffb2f696a7ed828194168f247a838593c1",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_head_female_19c9274c.png",
+          "sha256": "19c9274cc1444c66b6597cd93aa4d6ffb2f696a7ed828194168f247a838593c1"
+        },
+        "male": {
+          "imagePath": "system/pain_head.png",
+          "sha256": "ee601328d8952e73a4d4482df8a282567ec2c82ef4d1f1286afdbcd5f1c64204"
+        }
+      }
     },
     "help_dressing": {
       "legacyPath": "system/aac_toilet_dressing.png",
@@ -815,6 +1511,25 @@
       "reviewedPath": "system/toilet_shower.png",
       "reviewedSha256": "32ab8780edf5e3fdc5d8377cf511864ef87c9f573449e3f9a003376bd132bfb8"
     },
+    "help_to_wc": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/full816_pair_toilet_help_female_920f74da.png",
+      "reviewedSha256": "920f74da1d6f70229900efbbec0c09dbb9df17bfcd7c73da30575aeea30f63dd",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_audit_toilet_help_aa7c6624.png",
+          "sha256": "aa7c66242ecc25be9ae7a41b3aeee678570935914ac9e308e59f5a2ae2e591ad"
+        },
+        "female": {
+          "imagePath": "system/full816_pair_toilet_help_female_920f74da.png",
+          "sha256": "920f74da1d6f70229900efbbec0c09dbb9df17bfcd7c73da30575aeea30f63dd"
+        }
+      }
+    },
     "help_washing": {
       "legacyPath": "system/aac_toilet_washing.png",
       "legacySha256": "82b3af807f7d0eb50d184aef827b44eea6b4bc34a6d4178cfcb880bddf1fe4fe",
@@ -833,6 +1548,44 @@
       ],
       "reviewedPath": "system/review_horse_c61c243e.png",
       "reviewedSha256": "34a0ac1d11f31e12b9473fc21ba6b7c1313a037d3e79d7d8770362f4428029da"
+    },
+    "hot": {
+      "legacyPath": "system/feeling_hot.png",
+      "legacySha256": "b9e80a3aade4fac35aecd545f1ebf08b6570662fa77d5108aac103947780a76b",
+      "compatibleLegacySha256": [
+        "b9e80a3aade4fac35aecd545f1ebf08b6570662fa77d5108aac103947780a76b"
+      ],
+      "reviewedPath": "system/full816_pair_hot_female_d25c712d.png",
+      "reviewedSha256": "d25c712d0b9cdf6e00ceeabe7fc85e6877f59271a03272f7f71a934c287c2d15",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_hot_female_d25c712d.png",
+          "sha256": "d25c712d0b9cdf6e00ceeabe7fc85e6877f59271a03272f7f71a934c287c2d15"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_hot_male_c9e5ba4a.png",
+          "sha256": "c9e5ba4a73d937b0ed99e8f946c61e3cc5627ff885f78071023f585e312a9317"
+        }
+      }
+    },
+    "hot_feeling": {
+      "legacyPath": "system/feeling_hot.png",
+      "legacySha256": "b9e80a3aade4fac35aecd545f1ebf08b6570662fa77d5108aac103947780a76b",
+      "compatibleLegacySha256": [
+        "b9e80a3aade4fac35aecd545f1ebf08b6570662fa77d5108aac103947780a76b"
+      ],
+      "reviewedPath": "system/full816_pair_hot_female_d25c712d.png",
+      "reviewedSha256": "d25c712d0b9cdf6e00ceeabe7fc85e6877f59271a03272f7f71a934c287c2d15",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_hot_female_d25c712d.png",
+          "sha256": "d25c712d0b9cdf6e00ceeabe7fc85e6877f59271a03272f7f71a934c287c2d15"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_hot_male_c9e5ba4a.png",
+          "sha256": "c9e5ba4a73d937b0ed99e8f946c61e3cc5627ff885f78071023f585e312a9317"
+        }
+      }
     },
     "hungry_beef": {
       "legacyPath": "system/hungry.png",
@@ -1101,6 +1854,25 @@
       "reviewedPath": "system/full816_clean_pain_left_leg_cef24d9e.png",
       "reviewedSha256": "cef24d9ee886d17768a5e61f289028389048ba6558cead52a339eb70d9378aac"
     },
+    "left_side": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_gender_left_side_female_d443b3e2.png",
+      "reviewedSha256": "d443b3e2b5e1939b25e7b4eca6572e25f4528969b711304de714d30b122070fe",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_left_side_female_d443b3e2.png",
+          "sha256": "d443b3e2b5e1939b25e7b4eca6572e25f4528969b711304de714d30b122070fe"
+        },
+        "male": {
+          "imagePath": "system/review_left_side_dfb32e05.png",
+          "sha256": "881f4397f20c88383f1b92d00d0c5906721183a2becf8f07ac790aa79379da13"
+        }
+      }
+    },
     "leg": {
       "legacyPath": "system/pain.png",
       "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
@@ -1180,6 +1952,25 @@
       "reviewedPath": "system/review_leg_toes_3447f7ca.png",
       "reviewedSha256": "36fb25003eecdc5066639c90124613ad34d50effc72a8055698308344d10ddbc"
     },
+    "lie_down": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_lie_down_f9dfaf9b.png",
+      "reviewedSha256": "ba5941e41dca1fd2f0ba8effe5c391263cefff8c76bcd813f4cdcfc996f78f9a",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_lie_down_male_7e12ac78.png",
+          "sha256": "7e12ac78ae9af623241d8e2d157c63fd3c5e2b4bb22bac7bc71f9b80a48f6322"
+        },
+        "female": {
+          "imagePath": "system/review_lie_down_f9dfaf9b.png",
+          "sha256": "ba5941e41dca1fd2f0ba8effe5c391263cefff8c76bcd813f4cdcfc996f78f9a"
+        }
+      }
+    },
     "lighter": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -1188,6 +1979,25 @@
       ],
       "reviewedPath": "system/review_lighter_dfdf6815.png",
       "reviewedSha256": "74245a1832f8299451c06e7c39caf233fa008122c2b78cff696c16f6fd43d429"
+    },
+    "look_at_me": {
+      "legacyPath": "system/other.png",
+      "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
+      "compatibleLegacySha256": [
+        "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e"
+      ],
+      "reviewedPath": "system/review_look_at_me_37f02789.png",
+      "reviewedSha256": "fd9b470de99140a204f6acc3e4a25082755b99934b11e0346339ceb217ff174c",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_look_at_me_male_662c9815.png",
+          "sha256": "662c981543fb741936392b37ff729b3e6334faecd9f137d90de73dd87b4918a5"
+        },
+        "female": {
+          "imagePath": "system/review_look_at_me_37f02789.png",
+          "sha256": "fd9b470de99140a204f6acc3e4a25082755b99934b11e0346339ceb217ff174c"
+        }
+      }
     },
     "love_you": {
       "legacyPath": "system/people.png",
@@ -1282,6 +2092,25 @@
       "reviewedPath": "system/review_wheelchair_46e4c622.png",
       "reviewedSha256": "bfba8a95eb6ab4dae6c5b0602194bf980d17810b56b24d5ada313e9c5138e105"
     },
+    "movement_pain": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_pain_when_moving_b9997028.png",
+      "reviewedSha256": "a3bea9991fb07df0a20329a8b417ff65357758d1c15a2d61ed3d02d4a6ec06a9",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_moving_male_a050abd8.png",
+          "sha256": "a050abd8d8d0acb608d79001c1a2c2376f4c056d847c6234ac7f35c1e29e6d50"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_moving_b9997028.png",
+          "sha256": "a3bea9991fb07df0a20329a8b417ff65357758d1c15a2d61ed3d02d4a6ec06a9"
+        }
+      }
+    },
     "music": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -1308,6 +2137,25 @@
       ],
       "reviewedPath": "system/full816_audit_birth_date_243a1a31.png",
       "reviewedSha256": "243a1a314af5351c46901b5ffc3a9b3654fff2450156e79216a0adccc3713201"
+    },
+    "my_caregiver": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_reuse_daily_care_798_760fc0a6.png",
+      "reviewedSha256": "cf8300c18a60405ff6770225a162703b00d82fbacf120816c36cc9b50fa5488f",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_my_caregiver_male_b7375808.png",
+          "sha256": "b7375808590e422566ac358627f9237af9cb7aafb5386cfe81cbf5c59ea82444"
+        },
+        "female": {
+          "imagePath": "system/review_reuse_daily_care_798_760fc0a6.png",
+          "sha256": "cf8300c18a60405ff6770225a162703b00d82fbacf120816c36cc9b50fa5488f"
+        }
+      }
     },
     "my_country": {
       "legacyPath": "system/people.png",
@@ -1345,6 +2193,25 @@
       "reviewedPath": "system/review_profile_card_bef437f2.png",
       "reviewedSha256": "387bea6306ad01383e43c478caaa69651c77c229a949a3265beb00026a76c1b5"
     },
+    "my_therapist": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_therapy_4ea445a8.png",
+      "reviewedSha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_my_therapist_male_1837f899.png",
+          "sha256": "1837f899bf6835d7c284bb360c6154df3c087ff2e5135d9553f2fe5fee775ca7"
+        },
+        "female": {
+          "imagePath": "system/review_therapy_4ea445a8.png",
+          "sha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456"
+        }
+      }
+    },
     "napisi_mi": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -1353,6 +2220,44 @@
       ],
       "reviewedPath": "system/review_napisi_mi_a9b35c6e.png",
       "reviewedSha256": "2723d6b78bcc46e6acad6a4d3ae1bc109c37acde1c7caace1eded978d66ccb97"
+    },
+    "neck": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_gender_neck_female_e5f66fcc.png",
+      "reviewedSha256": "e5f66fcc1e5ebb264679156d6b49a7a4d74d96d6d0f0c8f58883194007089e4c",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_neck_female_e5f66fcc.png",
+          "sha256": "e5f66fcc1e5ebb264679156d6b49a7a4d74d96d6d0f0c8f58883194007089e4c"
+        },
+        "male": {
+          "imagePath": "system/review_neck_36c79e1f.png",
+          "sha256": "fd6720fe614d743b56c15faecc0a12c8e8871e8a09cf54472abfebaf93b61020"
+        }
+      }
+    },
+    "need_rest": {
+      "legacyPath": "system/feeling_rest.png",
+      "legacySha256": "99e17a49df93d50a8bfee471056c02e84945867a1a4d61f96987f34cea1c849e",
+      "compatibleLegacySha256": [
+        "99e17a49df93d50a8bfee471056c02e84945867a1a4d61f96987f34cea1c849e"
+      ],
+      "reviewedPath": "system/full816_pair_sleepy_female_c3e9dc1c.png",
+      "reviewedSha256": "c3e9dc1c1d23227db673b69bea122564513706393d23565d0b3bf63e07fcca20",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_sleepy_female_c3e9dc1c.png",
+          "sha256": "c3e9dc1c1d23227db673b69bea122564513706393d23565d0b3bf63e07fcca20"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_sleepy_male_b9cccbf9.png",
+          "sha256": "b9cccbf9f4358e49106e4e7651e1b2556ece806ba3242a29a3e59100a9ef30b7"
+        }
+      }
     },
     "night": {
       "legacyPath": "system/when.png",
@@ -1391,6 +2296,25 @@
       "reviewedPath": "system/review_nose_c9d2275a.png",
       "reviewedSha256": "34a2bc3d4bf03936bf8ca38960fbb178277a80c6d9d25a15d881abd989eecb3b"
     },
+    "not_hungry": {
+      "legacyPath": "system/hungry.png",
+      "legacySha256": "5169616962cf18d066c69051535bdd5071e76e05cb86d02353b7a36706b9fd16",
+      "compatibleLegacySha256": [
+        "5169616962cf18d066c69051535bdd5071e76e05cb86d02353b7a36706b9fd16"
+      ],
+      "reviewedPath": "system/review_not_hungry_bc078ea1.png",
+      "reviewedSha256": "2aee43dcc7d7c0b5c23029dff8f0b3ae71353dc79a06f410ca7c775abdf8f884",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_not_hungry_male_b375bec9.png",
+          "sha256": "b375bec96e2f7e38a3cc08253a48e3ebd3748eae2f2f3e329a4726f41a04c556"
+        },
+        "female": {
+          "imagePath": "system/review_not_hungry_bc078ea1.png",
+          "sha256": "2aee43dcc7d7c0b5c23029dff8f0b3ae71353dc79a06f410ca7c775abdf8f884"
+        }
+      }
+    },
     "not_safe": {
       "legacyPath": "system/help.png",
       "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
@@ -1399,6 +2323,25 @@
       ],
       "reviewedPath": "system/review_reuse_problem_e432a520.png",
       "reviewedSha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+    },
+    "not_thirsty": {
+      "legacyPath": "system/thirsty.png",
+      "legacySha256": "09a6145c8eebf2a420ddf0879f0b20c5809c4c72b099c3966b2a81fcfb954f0f",
+      "compatibleLegacySha256": [
+        "09a6145c8eebf2a420ddf0879f0b20c5809c4c72b099c3966b2a81fcfb954f0f"
+      ],
+      "reviewedPath": "system/review_not_thirsty_5f3a1827.png",
+      "reviewedSha256": "6a7e6b398a69ce2ab2a345f190e63bfdd31187aed95d4b830740799cf589795f",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_not_thirsty_male_0bcbb649.png",
+          "sha256": "0bcbb649e2a4bdd479e4456c154b001644a7288e9b6015fca3a3a2b934089da5"
+        },
+        "female": {
+          "imagePath": "system/review_not_thirsty_5f3a1827.png",
+          "sha256": "6a7e6b398a69ce2ab2a345f190e63bfdd31187aed95d4b830740799cf589795f"
+        }
+      }
     },
     "noticed_blood": {
       "legacyPath": "system/aac_toilet_blood.png",
@@ -1466,6 +2409,25 @@
       "reviewedPath": "system/review_other_18728943.png",
       "reviewedSha256": "9f9f666712127461ece65ae3503756e0a410959511490780107c48b2344499c9"
     },
+    "other_body": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_gender_other_body_female_448b7a42.png",
+      "reviewedSha256": "448b7a4224b7a631fa91cebff12f16dcb3e78573c5647d91449a7700e4c4dc01",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_other_body_female_448b7a42.png",
+          "sha256": "448b7a4224b7a631fa91cebff12f16dcb3e78573c5647d91449a7700e4c4dc01"
+        },
+        "male": {
+          "imagePath": "system/review_other_body_05ae2ec8.png",
+          "sha256": "b2c0e3209789d2219c96d23f08b219d592dbd93f08a99bdf32fc083f9b4179e4"
+        }
+      }
+    },
     "other_food": {
       "legacyPath": "system/hungry.png",
       "legacySha256": "5169616962cf18d066c69051535bdd5071e76e05cb86d02353b7a36706b9fd16",
@@ -1484,6 +2446,64 @@
       "reviewedPath": "system/review_courtyard_54e768cb.png",
       "reviewedSha256": "4e0a4c39b610694ca039eb460d187a0628f100a04aaf0ad7e882912249688973"
     },
+    "pain": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_general_e8a89094.png",
+      "reviewedSha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_male_1a553292.png",
+          "sha256": "1a553292b59583f4d7b53bc9fd1dc629f104eb3d2fc0920bed796cf7b8ac7689"
+        },
+        "female": {
+          "imagePath": "system/review_pain_general_e8a89094.png",
+          "sha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72"
+        }
+      }
+    },
+    "pain_area": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_general_e8a89094.png",
+      "reviewedSha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_male_1a553292.png",
+          "sha256": "1a553292b59583f4d7b53bc9fd1dc629f104eb3d2fc0920bed796cf7b8ac7689"
+        },
+        "female": {
+          "imagePath": "system/review_pain_general_e8a89094.png",
+          "sha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72"
+        }
+      }
+    },
+    "pain_light": {
+      "legacyPath": "system/aac_pain_light.png",
+      "legacySha256": "41b785771ae1cda950f229e80cb53ce37bdfc9d36ecf2aed155b405688ea1e14",
+      "compatibleLegacySha256": [
+        "41b785771ae1cda950f229e80cb53ce37bdfc9d36ecf2aed155b405688ea1e14",
+        "8b026fc0d38aaff3ea85b12629d6a5999de2738edb29ffcbe8061306ca47d04f"
+      ],
+      "reviewedPath": "system/review_pain_light_11f05cd6.png",
+      "reviewedSha256": "c9833decdbe809e0abd00dd9979070d9e3cade9baa0f520d6568570f7af46e4e",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_light_male_79ae0548.png",
+          "sha256": "79ae05487226795190308a04af80387cf2eba9231af9cbf682914bc0a9e3ccb2"
+        },
+        "female": {
+          "imagePath": "system/review_pain_light_11f05cd6.png",
+          "sha256": "c9833decdbe809e0abd00dd9979070d9e3cade9baa0f520d6568570f7af46e4e"
+        }
+      }
+    },
     "pain_many_days": {
       "legacyPath": "system/pain.png",
       "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
@@ -1492,6 +2512,26 @@
       ],
       "reviewedPath": "system/review_many_days_4fabc567.png",
       "reviewedSha256": "5d9724795ec21078a942499130190e87838a59a630013e5adfb86bb37e3672aa"
+    },
+    "pain_medium": {
+      "legacyPath": "system/aac_pain_medium.png",
+      "legacySha256": "004b5183b0711e89e8241ac090bdf7f5dc0ff459306edb045c0770262a071d58",
+      "compatibleLegacySha256": [
+        "004b5183b0711e89e8241ac090bdf7f5dc0ff459306edb045c0770262a071d58",
+        "f973ac663f5891b9f7ceee0dd70b0751d33fbbdbe946442ca9eb8478cac053bd"
+      ],
+      "reviewedPath": "system/review_pain_medium_34262fd7.png",
+      "reviewedSha256": "feba26a8a0b2d83caa92127300bd93e6870ed095ad7a5bc9d349f0f60c5d9edc",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_medium_male_356fad4f.png",
+          "sha256": "356fad4fc6d275d75cbae8de79e5e8a33228b7c1894ee7505255941a8280a917"
+        },
+        "female": {
+          "imagePath": "system/review_pain_medium_34262fd7.png",
+          "sha256": "feba26a8a0b2d83caa92127300bd93e6870ed095ad7a5bc9d349f0f60c5d9edc"
+        }
+      }
     },
     "pain_now": {
       "legacyPath": "system/pain.png",
@@ -1547,6 +2587,26 @@
       "reviewedPath": "system/review_yesterday_2c5f8fef.png",
       "reviewedSha256": "2d0ec1fd7c5ea9efb15cfe5f40654126c7f49cf080d68ec3d6130c13bb9aaee6"
     },
+    "pain_strong": {
+      "legacyPath": "system/aac_pain_strong.png",
+      "legacySha256": "24de204978e7aca4e3e2abacefb4cc4148ac22e6d9da517ab4469a606d15bfc6",
+      "compatibleLegacySha256": [
+        "24de204978e7aca4e3e2abacefb4cc4148ac22e6d9da517ab4469a606d15bfc6",
+        "e48d95095713681872ab7f92399b400fca81b055358e1c47c044134428a51efb"
+      ],
+      "reviewedPath": "system/review_pain_strong_7d453f64.png",
+      "reviewedSha256": "e478af9b5f842f9c6998cf3677ae23cc3990fc16ec5b4cdf440d71aaff176f09",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_strong_male_a6b8370b.png",
+          "sha256": "a6b8370ba286754531ff174f62ff6e8511a3d76d5c615c8dc98fce39dced0545"
+        },
+        "female": {
+          "imagePath": "system/review_pain_strong_7d453f64.png",
+          "sha256": "e478af9b5f842f9c6998cf3677ae23cc3990fc16ec5b4cdf440d71aaff176f09"
+        }
+      }
+    },
     "pain_today": {
       "legacyPath": "system/pain.png",
       "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
@@ -1556,6 +2616,45 @@
       "reviewedPath": "system/review_today_1e80e967.png",
       "reviewedSha256": "263e71f904ad388c48dbedb1942a4918e52512719e95f096dece34ddfb5dfe48"
     },
+    "pain_very": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_very_strong_ec6c4eca.png",
+      "reviewedSha256": "ad1fd0c33a2705b420c9b3e63834e8c78939ddb0814238274919d65432fb9285",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_very_strong_male_ff8a6d88.png",
+          "sha256": "ff8a6d886a07f80de9a39995291582c5334025fda168b942715832bf426834f5"
+        },
+        "female": {
+          "imagePath": "system/review_pain_very_strong_ec6c4eca.png",
+          "sha256": "ad1fd0c33a2705b420c9b3e63834e8c78939ddb0814238274919d65432fb9285"
+        }
+      }
+    },
+    "pain_very_strong": {
+      "legacyPath": "system/aac_pain_very_strong.png",
+      "legacySha256": "a6b8de25352cf7233f207be3db3a4661ae3c2608a119a758c6ad0574032b48d0",
+      "compatibleLegacySha256": [
+        "2800bda0f95c3d36f240aee51c9b58812d361370a42e59f72a42597244857420",
+        "a6b8de25352cf7233f207be3db3a4661ae3c2608a119a758c6ad0574032b48d0"
+      ],
+      "reviewedPath": "system/review_pain_very_strong_ec6c4eca.png",
+      "reviewedSha256": "ad1fd0c33a2705b420c9b3e63834e8c78939ddb0814238274919d65432fb9285",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_very_strong_male_ff8a6d88.png",
+          "sha256": "ff8a6d886a07f80de9a39995291582c5334025fda168b942715832bf426834f5"
+        },
+        "female": {
+          "imagePath": "system/review_pain_very_strong_ec6c4eca.png",
+          "sha256": "ad1fd0c33a2705b420c9b3e63834e8c78939ddb0814238274919d65432fb9285"
+        }
+      }
+    },
     "pain_when_gripping": {
       "legacyPath": "system/pain.png",
       "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
@@ -1564,6 +2663,101 @@
       ],
       "reviewedPath": "system/review_pain_when_gripping_238a5c56.png",
       "reviewedSha256": "12b5284108924594cd670696643c4f732f73d8861ee90c21498d7decd5838fe8"
+    },
+    "pain_when_lifting": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_when_lifting_f76eee32.png",
+      "reviewedSha256": "b0c95c7beb8fbb8455ad363358da5fc34b45263b3a44ab26bc45fcbeec1670c4",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_lifting_male_9a2c69be.png",
+          "sha256": "9a2c69bef10b6fee299993f640421a83c6c0a45f8565602a3630044dae9a01c5"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_lifting_f76eee32.png",
+          "sha256": "b0c95c7beb8fbb8455ad363358da5fc34b45263b3a44ab26bc45fcbeec1670c4"
+        }
+      }
+    },
+    "pain_when_moving": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_when_moving_b9997028.png",
+      "reviewedSha256": "a3bea9991fb07df0a20329a8b417ff65357758d1c15a2d61ed3d02d4a6ec06a9",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_moving_male_a050abd8.png",
+          "sha256": "a050abd8d8d0acb608d79001c1a2c2376f4c056d847c6234ac7f35c1e29e6d50"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_moving_b9997028.png",
+          "sha256": "a3bea9991fb07df0a20329a8b417ff65357758d1c15a2d61ed3d02d4a6ec06a9"
+        }
+      }
+    },
+    "pain_when_sitting": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_when_sitting_2fb7bb7f.png",
+      "reviewedSha256": "304e8f61787252a1a267026960106722b02088f5ae41b8bae5976ed378fe7d98",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_sitting_male_27d7ec13.png",
+          "sha256": "27d7ec13e2f79bd8817bc541a43a4f3fddc6466e5c051849063674f6ad318a6d"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_sitting_2fb7bb7f.png",
+          "sha256": "304e8f61787252a1a267026960106722b02088f5ae41b8bae5976ed378fe7d98"
+        }
+      }
+    },
+    "pain_when_standing": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_when_standing_8af3061f.png",
+      "reviewedSha256": "4edd9dfd13098bfa7eaa7c5ed3f840be4fa8f5260a053c64a55a3eff3334eb7c",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_standing_male_ffe80af6.png",
+          "sha256": "ffe80af650b88ad1480184507fcf26d7f8003ea9f826ab736f7f3c0a2b8be253"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_standing_8af3061f.png",
+          "sha256": "4edd9dfd13098bfa7eaa7c5ed3f840be4fa8f5260a053c64a55a3eff3334eb7c"
+        }
+      }
+    },
+    "pain_when_walking": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/review_pain_when_walking_94ab5dcc.png",
+      "reviewedSha256": "66e54a31859ebf2e5e0c4ccd8c88bea8677cbfbb68e1c3ab4bf578a85b619aac",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_when_walking_male_b8a97f6a.png",
+          "sha256": "b8a97f6a07a2291c130fe06a35233670b0457a96fc66ae0b8587a1b43479b65a"
+        },
+        "female": {
+          "imagePath": "system/review_pain_when_walking_94ab5dcc.png",
+          "sha256": "66e54a31859ebf2e5e0c4ccd8c88bea8677cbfbb68e1c3ab4bf578a85b619aac"
+        }
+      }
     },
     "pajamas": {
       "legacyPath": "system/help.png",
@@ -1583,6 +2777,25 @@
       "reviewedPath": "system/review_pants_bda97047.png",
       "reviewedSha256": "38f262d9dd597bdaf2bbb5b7bec177158ce9f8a51b7b01398e4076721caedcf9"
     },
+    "peace": {
+      "legacyPath": "system/feeling_calm.png",
+      "legacySha256": "ff41e8df4f477b72803e832a5951a75452ef09a46ed9d8eaa0aa515ab17af00c",
+      "compatibleLegacySha256": [
+        "ff41e8df4f477b72803e832a5951a75452ef09a46ed9d8eaa0aa515ab17af00c"
+      ],
+      "reviewedPath": "system/full816_pair_peace_female_1f80dbdf.png",
+      "reviewedSha256": "1f80dbdfe6c2d6b4106d615bcc971b17b58af9bf0bd7a3d4a4e6b6152d0ea9a9",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_peace_female_1f80dbdf.png",
+          "sha256": "1f80dbdfe6c2d6b4106d615bcc971b17b58af9bf0bd7a3d4a4e6b6152d0ea9a9"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_peace_male_36995361.png",
+          "sha256": "3699536192ccabf971fb09fc62e4bf50a93bc159ec13077f4773df1a17c22f15"
+        }
+      }
+    },
     "person_come": {
       "legacyPath": "system/people.png",
       "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
@@ -1600,6 +2813,25 @@
       ],
       "reviewedPath": "system/review_eye_501a27aa.png",
       "reviewedSha256": "283e7569a7dbcdc79cc9fbad88e68961710eae5e1d558a7045235e604e10fea7"
+    },
+    "person_tell": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_pogovor_6b62dd63.png",
+      "reviewedSha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_what_did_i_say_male_593a883e.png",
+          "sha256": "593a883eb7411ee03541f4968a14cfb626389c01f3f881c9e0fe9480b3681aac"
+        },
+        "female": {
+          "imagePath": "system/review_pogovor_6b62dd63.png",
+          "sha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc"
+        }
+      }
     },
     "person_where_is": {
       "legacyPath": "system/people.png",
@@ -1619,6 +2851,25 @@
       "reviewedPath": "system/review_pillow_9350f7ce.png",
       "reviewedSha256": "2f836ae008b8d19eecad7d11787424bf1ba61b549aed2a1ec93714fa9ccdbb54"
     },
+    "please": {
+      "legacyPath": "system/please.png",
+      "legacySha256": "1384915c7a8d79ffdf1482d554b73c6cc04090e6d55116e5bfd86716f65df7e1",
+      "compatibleLegacySha256": [
+        "1384915c7a8d79ffdf1482d554b73c6cc04090e6d55116e5bfd86716f65df7e1"
+      ],
+      "reviewedPath": "system/full816_pair_please_female_fd477c53.png",
+      "reviewedSha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_please_female_fd477c53.png",
+          "sha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_please_male_f1cac9a7.png",
+          "sha256": "f1cac9a7c9dc258f94ae2b0a5f4ff77141e9b06b9ad043e1bd35d7bfc78d7019"
+        }
+      }
+    },
     "pocakaj": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -1627,6 +2878,25 @@
       ],
       "reviewedPath": "system/review_reuse_wait_cf2f6d11.png",
       "reviewedSha256": "cf2f6d11e3e0dae9f482559c1348d3d0ed5621a06ac616db74ecc7e2985ebf0c"
+    },
+    "pogovor": {
+      "legacyPath": "system/other.png",
+      "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
+      "compatibleLegacySha256": [
+        "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e"
+      ],
+      "reviewedPath": "system/review_pogovor_6b62dd63.png",
+      "reviewedSha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_what_did_i_say_male_593a883e.png",
+          "sha256": "593a883eb7411ee03541f4968a14cfb626389c01f3f881c9e0fe9480b3681aac"
+        },
+        "female": {
+          "imagePath": "system/review_pogovor_6b62dd63.png",
+          "sha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc"
+        }
+      }
     },
     "pogresam_te": {
       "legacyPath": "system/people.png",
@@ -1663,6 +2933,25 @@
       ],
       "reviewedPath": "system/review_reuse_care_turn_bed_3c7caecd.png",
       "reviewedSha256": "3c7caecd5f1b042b7e8375e4073434c3eaa65555477b60cfbff5e48ad41ce89b"
+    },
+    "prosim": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/full816_pair_please_female_fd477c53.png",
+      "reviewedSha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_please_female_fd477c53.png",
+          "sha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_please_male_f1cac9a7.png",
+          "sha256": "f1cac9a7c9dc258f94ae2b0a5f4ff77141e9b06b9ad043e1bd35d7bfc78d7019"
+        }
+      }
     },
     "rabbit": {
       "legacyPath": "system/other.png",
@@ -1719,6 +3008,25 @@
       "reviewedPath": "system/full816_audit_repeat_question_765e8aef.png",
       "reviewedSha256": "765e8aefb0527d57ae1f9a884619b4d6c6e82e08a39d0bfe306fd2be217aff08"
     },
+    "repeat_slower": {
+      "legacyPath": "system/repeat.png",
+      "legacySha256": "d8ca47990a56abb8053f6f3a844f06acf20c11a9e8724fecdb00faa030089a27",
+      "compatibleLegacySha256": [
+        "d8ca47990a56abb8053f6f3a844f06acf20c11a9e8724fecdb00faa030089a27"
+      ],
+      "reviewedPath": "system/full816_pair_slow_female_0586a7eb.png",
+      "reviewedSha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_female_0586a7eb.png",
+          "sha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_male_a0bd4f88.png",
+          "sha256": "a0bd4f8830372858c3665ac350dc1d7e4c10089159f4e5e84690eeffd24531a5"
+        }
+      }
+    },
     "restaurant": {
       "legacyPath": "system/real_world.png",
       "legacySha256": "51b549753735c8fdaf6dddecab3ed46b8ed9c7f3e117d444ca8ab6ade989af7a",
@@ -1748,6 +3056,25 @@
       "reviewedPath": "system/full816_clean_pain_right_leg_1f6f5f9f.png",
       "reviewedSha256": "1f6f5f9f3eae2796ca6e1287ec0a205178eead87a37db5fa09da7f8f6de8ec6a"
     },
+    "right_side": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_gender_right_side_female_ffe3523f.png",
+      "reviewedSha256": "ffe3523f6dc790caa34d3566b290edd1b348875adcf47fa905895362e8831d20",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_right_side_female_ffe3523f.png",
+          "sha256": "ffe3523f6dc790caa34d3566b290edd1b348875adcf47fa905895362e8831d20"
+        },
+        "male": {
+          "imagePath": "system/review_right_side_3ca944e1.png",
+          "sha256": "6a532d4a74c88e81ac4d1d34d7d9e08ff60710f3a1718af3731e7de3b3716bf3"
+        }
+      }
+    },
     "room": {
       "legacyPath": "system/place_room.png",
       "legacySha256": "51849ecdae5bbb6b6fec1a71c86f5671f3953cbdf51598625e51251647643fe4",
@@ -1757,6 +3084,25 @@
       ],
       "reviewedPath": "system/review_room_b2c12416.png",
       "reviewedSha256": "c4d8f1f4919101a8f7ae03ed333dc41713bab57117bc893cce89066e972cc356"
+    },
+    "sad": {
+      "legacyPath": "system/feeling_sad.png",
+      "legacySha256": "61749dedc23c691c70f2fa9152e1e21783c4c9b10b5dcbd07205fac410fd8733",
+      "compatibleLegacySha256": [
+        "61749dedc23c691c70f2fa9152e1e21783c4c9b10b5dcbd07205fac410fd8733"
+      ],
+      "reviewedPath": "system/full816_pair_sad_female_ed4cd71f.png",
+      "reviewedSha256": "ed4cd71fed6933e865d375b7146271711d7f5d0b1fde1492ebf764d4799cbf33",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_sad_female_ed4cd71f.png",
+          "sha256": "ed4cd71fed6933e865d375b7146271711d7f5d0b1fde1492ebf764d4799cbf33"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_sad_male_50830ecc.png",
+          "sha256": "50830ecc93debda53343b67c2d2885179c637d697e0f2d8d3c48f9f6e09fe2f4"
+        }
+      }
     },
     "scarf": {
       "legacyPath": "system/help.png",
@@ -1785,6 +3131,101 @@
       "reviewedPath": "system/review_shoes_d9fe64b1.png",
       "reviewedSha256": "3cc24488e67e350d55c297e4d2e74f54bdcd0df4493831863955e6d90d145391"
     },
+    "sit_up": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_sit_up_6bffe97d.png",
+      "reviewedSha256": "1030913e3aacf7c67f4876b05cff0ae2b7df8df0ef1993d820a8dea00db2d7a0",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_sit_up_male_48366d2c.png",
+          "sha256": "48366d2caf8bca28b0005d0b6741037857695d9fae2f006447b8cd043c38e3a4"
+        },
+        "female": {
+          "imagePath": "system/review_sit_up_6bffe97d.png",
+          "sha256": "1030913e3aacf7c67f4876b05cff0ae2b7df8df0ef1993d820a8dea00db2d7a0"
+        }
+      }
+    },
+    "sleepy": {
+      "legacyPath": "system/feeling_sleepy.png",
+      "legacySha256": "3cb7040eae798708edf31f22ddc0aaefb094e58cef3efb5682305f3f760ff081",
+      "compatibleLegacySha256": [
+        "3cb7040eae798708edf31f22ddc0aaefb094e58cef3efb5682305f3f760ff081"
+      ],
+      "reviewedPath": "system/full816_pair_sleepy_female_c3e9dc1c.png",
+      "reviewedSha256": "c3e9dc1c1d23227db673b69bea122564513706393d23565d0b3bf63e07fcca20",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_sleepy_female_c3e9dc1c.png",
+          "sha256": "c3e9dc1c1d23227db673b69bea122564513706393d23565d0b3bf63e07fcca20"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_sleepy_male_b9cccbf9.png",
+          "sha256": "b9cccbf9f4358e49106e4e7651e1b2556ece806ba3242a29a3e59100a9ef30b7"
+        }
+      }
+    },
+    "slower": {
+      "legacyPath": "system/slower.png",
+      "legacySha256": "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558",
+      "compatibleLegacySha256": [
+        "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558"
+      ],
+      "reviewedPath": "system/full816_pair_slow_female_0586a7eb.png",
+      "reviewedSha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_female_0586a7eb.png",
+          "sha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_male_a0bd4f88.png",
+          "sha256": "a0bd4f8830372858c3665ac350dc1d7e4c10089159f4e5e84690eeffd24531a5"
+        }
+      }
+    },
+    "slower_little": {
+      "legacyPath": "system/slower.png",
+      "legacySha256": "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558",
+      "compatibleLegacySha256": [
+        "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558"
+      ],
+      "reviewedPath": "system/full816_pair_slow_little_female_03e3d804.png",
+      "reviewedSha256": "03e3d804cd9bfc36d0d7966c73cc153a2bd1e937ccbde53c74a77a045946fc0a",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_little_female_03e3d804.png",
+          "sha256": "03e3d804cd9bfc36d0d7966c73cc153a2bd1e937ccbde53c74a77a045946fc0a"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_little_male_ea9db8d1.png",
+          "sha256": "ea9db8d122cdf8f1b80c62728125cbfd1cd1aab6ff304f6eb222cfbd411e82bf"
+        }
+      }
+    },
+    "slower_much": {
+      "legacyPath": "system/slower.png",
+      "legacySha256": "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558",
+      "compatibleLegacySha256": [
+        "113dc3dd419f521a45b99d5cd96dd0fd0d901387fd81350220e814f403b8b558"
+      ],
+      "reviewedPath": "system/full816_pair_slow_much_female_e61c5f94.png",
+      "reviewedSha256": "e61c5f9498c2bd25faa4c298feadd00fdc1eb435df30d76b2004ce66bb4df832",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_much_female_e61c5f94.png",
+          "sha256": "e61c5f9498c2bd25faa4c298feadd00fdc1eb435df30d76b2004ce66bb4df832"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_much_male_971f2730.png",
+          "sha256": "971f273071f84733c0a28c8292303696340b9959576f3877b224d67d2f8c29a6"
+        }
+      }
+    },
     "smoking": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -1793,6 +3234,25 @@
       ],
       "reviewedPath": "system/review_smoking_0c3ff876.png",
       "reviewedSha256": "3b4256477a97e5e36ee4fec162865f10d2bdfcf7ee4f11a944cff42584039611"
+    },
+    "socialno": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_pogovor_6b62dd63.png",
+      "reviewedSha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_what_did_i_say_male_593a883e.png",
+          "sha256": "593a883eb7411ee03541f4968a14cfb626389c01f3f881c9e0fe9480b3681aac"
+        },
+        "female": {
+          "imagePath": "system/review_pogovor_6b62dd63.png",
+          "sha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc"
+        }
+      }
     },
     "socks": {
       "legacyPath": "system/help.png",
@@ -1821,6 +3281,44 @@
       ],
       "reviewedPath": "system/review_radenska_b37bdf84.png",
       "reviewedSha256": "e77c7ccac974ac7ba013cdfce69538fe00c7782c17cf9b10f7b782caa46b2676"
+    },
+    "speak_slowly": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/full816_pair_slow_female_0586a7eb.png",
+      "reviewedSha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_slow_female_0586a7eb.png",
+          "sha256": "0586a7eb5712b41c2ee5f47abf647467f67d9f4c3a6799cbc1b8ab7a6b4664f5"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_slow_male_a0bd4f88.png",
+          "sha256": "a0bd4f8830372858c3665ac350dc1d7e4c10089159f4e5e84690eeffd24531a5"
+        }
+      }
+    },
+    "speech_difficulty": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_cannot_speak_d2293812.png",
+      "reviewedSha256": "ff9be788af79c5d014dd9ca76164c4d0ec330e4009a28ea659cd85e0d3e0b806",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_speech_difficulty_male_74e9605c.png",
+          "sha256": "74e9605c3cf37ea9a217e141b230321dbeea0eadd6caf1fa686dd637702de6ba"
+        },
+        "female": {
+          "imagePath": "system/review_cannot_speak_d2293812.png",
+          "sha256": "ff9be788af79c5d014dd9ca76164c4d0ec330e4009a28ea659cd85e0d3e0b806"
+        }
+      }
     },
     "stop_movement": {
       "legacyPath": "system/help.png",
@@ -1947,6 +3445,64 @@
       "reviewedPath": "system/review_terrace_13e17ef8.png",
       "reviewedSha256": "d38401e262942fd95caf7de94ab18e405a12dafc5909dc4bbc987e12a97a067e"
     },
+    "thank_you": {
+      "legacyPath": "system/thank_you.png",
+      "legacySha256": "7acbb1473384cf86668b525ecac8196bd5678ce85bf17d638f8b30541f9309b5",
+      "compatibleLegacySha256": [
+        "7acbb1473384cf86668b525ecac8196bd5678ce85bf17d638f8b30541f9309b5"
+      ],
+      "reviewedPath": "system/full816_pair_thanks_female_e64cfe12.png",
+      "reviewedSha256": "e64cfe123f9c67a962a640cd4074bddc5cb6e4e8fdde663a7e6d1ca3ee0c416c",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_thanks_female_e64cfe12.png",
+          "sha256": "e64cfe123f9c67a962a640cd4074bddc5cb6e4e8fdde663a7e6d1ca3ee0c416c"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_thanks_male_b4799971.png",
+          "sha256": "b4799971b69122dde3369e4abefc5504c7846200567f3d7df31e3655813ad03b"
+        }
+      }
+    },
+    "therapist": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_therapy_4ea445a8.png",
+      "reviewedSha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_my_therapist_male_1837f899.png",
+          "sha256": "1837f899bf6835d7c284bb360c6154df3c087ff2e5135d9553f2fe5fee775ca7"
+        },
+        "female": {
+          "imagePath": "system/review_therapy_4ea445a8.png",
+          "sha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456"
+        }
+      }
+    },
+    "therapy": {
+      "legacyPath": "system/place_therapy.png",
+      "legacySha256": "1a705a6907c4f98645b88631478d676c916fde10643feec6c3c9af892563b13f",
+      "compatibleLegacySha256": [
+        "1a705a6907c4f98645b88631478d676c916fde10643feec6c3c9af892563b13f",
+        "7454234013f871251a7a6f70f6759ef82d8542cc42babfef5e894f6024ef10a0"
+      ],
+      "reviewedPath": "system/review_therapy_4ea445a8.png",
+      "reviewedSha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_my_therapist_male_1837f899.png",
+          "sha256": "1837f899bf6835d7c284bb360c6154df3c087ff2e5135d9553f2fe5fee775ca7"
+        },
+        "female": {
+          "imagePath": "system/review_therapy_4ea445a8.png",
+          "sha256": "42fa75a9c6aca1d2a27b3a0f076e045c6a5e4b4299caab194f3ec165aa2df456"
+        }
+      }
+    },
     "thirsty": {
       "legacyPath": "system/thirsty.png",
       "legacySha256": "09a6145c8eebf2a420ddf0879f0b20c5809c4c72b099c3966b2a81fcfb954f0f",
@@ -1955,6 +3511,44 @@
       ],
       "reviewedPath": "system/review_drink_category_7141f96c.png",
       "reviewedSha256": "554f79a3e2ae09a7e66dd27986960c4d309e24c0c06c388e08d4a014f3c51009"
+    },
+    "throat": {
+      "legacyPath": "system/pain.png",
+      "legacySha256": "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42",
+      "compatibleLegacySha256": [
+        "11567eabf8e3d4fd3c3a9f06cf8cb8ae1f98440878100f93ae992ec36caa0d42"
+      ],
+      "reviewedPath": "system/full816_pair_throat_female_23286bc9.png",
+      "reviewedSha256": "23286bc997c49bc5a5d07f28e0ecbea2d224d950d412b4a250599a3c6442194c",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_throat_female_23286bc9.png",
+          "sha256": "23286bc997c49bc5a5d07f28e0ecbea2d224d950d412b4a250599a3c6442194c"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_throat_male_2c037f23.png",
+          "sha256": "2c037f230232a75fbe22d411b3ea144dafc4ac87244cc6ca4bf4354801c35f72"
+        }
+      }
+    },
+    "tired": {
+      "legacyPath": "system/tired.png",
+      "legacySha256": "23466941a951858339831487692601e30e8b38879817e5d94dd0dcf4684f706a",
+      "compatibleLegacySha256": [
+        "23466941a951858339831487692601e30e8b38879817e5d94dd0dcf4684f706a"
+      ],
+      "reviewedPath": "system/full816_pair_tired_female_a1ba376b.png",
+      "reviewedSha256": "a1ba376b6fe13274f89f4818d95ec242b43fa44aa5a18bbe5b438446b0b2abe3",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_tired_female_a1ba376b.png",
+          "sha256": "a1ba376b6fe13274f89f4818d95ec242b43fa44aa5a18bbe5b438446b0b2abe3"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_tired_male_b755302a.png",
+          "sha256": "b755302a5de107955ac2b7325522a4684445a0302ea2ba3ff45d7ce442a021cd"
+        }
+      }
     },
     "today": {
       "legacyPath": "system/when.png",
@@ -2028,6 +3622,44 @@
       "reviewedPath": "system/review_transport_cb3e5a9b.png",
       "reviewedSha256": "216278ad2da05953bd6cdfad88b1ee4a43d8cd19510adad93570b821810555e2"
     },
+    "turn_back": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_turn_back_15c7f796.png",
+      "reviewedSha256": "8d8c168564e600a64e2aff23b9b0126e8da032fb15075bc77bc61293eb72185f",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_turn_back_male_4e278fdf.png",
+          "sha256": "4e278fdf367189bfedbac432afbc7f8e2ad08c74d6353ef375b2ec01cc38a7f1"
+        },
+        "female": {
+          "imagePath": "system/review_turn_back_15c7f796.png",
+          "sha256": "8d8c168564e600a64e2aff23b9b0126e8da032fb15075bc77bc61293eb72185f"
+        }
+      }
+    },
+    "turn_left": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/full816_gender_turn_left_female_585f5172.png",
+      "reviewedSha256": "585f51726d522fbdcb72dc5ce3bf60b208d961a9c273e1dee20c75a9c0c90e83",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_turn_left_female_585f5172.png",
+          "sha256": "585f51726d522fbdcb72dc5ce3bf60b208d961a9c273e1dee20c75a9c0c90e83"
+        },
+        "male": {
+          "imagePath": "system/review_turn_left_4f39ba6d.png",
+          "sha256": "c6a02dc004b5f550146ada5082198a80fbd60ed76b77c971bb1b93bf155a111a"
+        }
+      }
+    },
     "turn_off_light": {
       "legacyPath": "system/home.png",
       "legacySha256": "a8216339bef6f01f399e6d6f2460dd541dc8150cfba577f178bf733ef7cb268f",
@@ -2064,6 +3696,44 @@
       "reviewedPath": "system/review_turn_on_tv_9d53fc58.png",
       "reviewedSha256": "c43d9f78199ed42aebbf46c15365243621bd0e478fd050441f473a8ae9771552"
     },
+    "turn_right": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/full816_gender_turn_right_female_f6b97d99.png",
+      "reviewedSha256": "f6b97d99931e36d291d257ae764dbae888e2a4f10a04d9e44cd095ce2bca3462",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_gender_turn_right_female_f6b97d99.png",
+          "sha256": "f6b97d99931e36d291d257ae764dbae888e2a4f10a04d9e44cd095ce2bca3462"
+        },
+        "male": {
+          "imagePath": "system/review_turn_right_011ebb78.png",
+          "sha256": "570981cc557cc701902a528cf897d9f0f492550a50eefebb210e35a378941f8c"
+        }
+      }
+    },
+    "turn_side": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/review_turn_side_c5d4b3e7.png",
+      "reviewedSha256": "6386600644cb64e0621a8edf44b240ac2e9e9aea74c65a481ff336f48074f201",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_turn_side_male_d2cd2658.png",
+          "sha256": "d2cd2658498d221584741bbbb316aae5dc12cd996942a61062d567a9ce6a69e6"
+        },
+        "female": {
+          "imagePath": "system/review_turn_side_c5d4b3e7.png",
+          "sha256": "6386600644cb64e0621a8edf44b240ac2e9e9aea74c65a481ff336f48074f201"
+        }
+      }
+    },
     "tv": {
       "legacyPath": "system/other.png",
       "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
@@ -2072,6 +3742,25 @@
       ],
       "reviewedPath": "system/review_tv_7d6f1850.png",
       "reviewedSha256": "83ec24090fdb71b431b8bf442ab716a7eccf4080cd8dff5b9843e8283de543a8"
+    },
+    "uncomfortable": {
+      "legacyPath": "system/help.png",
+      "legacySha256": "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df",
+      "compatibleLegacySha256": [
+        "2245b360e96df4170327282ea79a7b9c8c3a89ec7fe27a3821dd4c228c2482df"
+      ],
+      "reviewedPath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+      "reviewedSha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_pair_uncomfortable_male_b6f5012f.png",
+          "sha256": "b6f5012f3848cb9abc3e9348b79c21dcd3effde56c0b2bd64547a90e23720f87"
+        },
+        "female": {
+          "imagePath": "system/full816_pair_uncomfortable_female_b6c402a0.png",
+          "sha256": "b6c402a0d66527ef820058e51699b7bce7852966d7c782944a02e2d000e82c11"
+        }
+      }
     },
     "underwear": {
       "legacyPath": "system/help.png",
@@ -2090,6 +3779,25 @@
       ],
       "reviewedPath": "system/review_reuse_problem_e432a520.png",
       "reviewedSha256": "e432a520ee72c89ad1772941e7d0904a8370b4a997a0e60c87005ba68957ca9d"
+    },
+    "v_redu_je": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/full816_pair_happy_female_5af4f42a.png",
+      "reviewedSha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_happy_female_5af4f42a.png",
+          "sha256": "5af4f42aad8a9d38609842287a1f85d12a323464c94597e7044675e0db3fa825"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_happy_male_4b081d4d.png",
+          "sha256": "4b081d4d43acfbb9eeeb377861fb5be8f2d7a1beb096d73b58707eb65f6295ac"
+        }
+      }
     },
     "vending_coffee_tea": {
       "legacyPath": "system/place_vending_machine.png",
@@ -2128,6 +3836,44 @@
       ],
       "reviewedPath": "system/review_photo_placeholder_dde1d737.png",
       "reviewedSha256": "0ea136a217ff0de26782f8eaf565e96be8b2d8e0d680a186de204476ac98d6c9"
+    },
+    "visit": {
+      "legacyPath": "system/other.png",
+      "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
+      "compatibleLegacySha256": [
+        "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e"
+      ],
+      "reviewedPath": "system/review_visit_4e09043f.png",
+      "reviewedSha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_visit_male_2f16ed9e.png",
+          "sha256": "2f16ed9e74bbcac71b7bacdbb7478e565f36cd626593d866d3edce86250b23c4"
+        },
+        "female": {
+          "imagePath": "system/review_visit_4e09043f.png",
+          "sha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92"
+        }
+      }
+    },
+    "walk": {
+      "legacyPath": "system/other.png",
+      "legacySha256": "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e",
+      "compatibleLegacySha256": [
+        "844b78ebc1d83d4b6296ac9b45c6118316bc8a09be1a251bfaff3f596a99939e"
+      ],
+      "reviewedPath": "system/review_walk_4cc7bd3b.png",
+      "reviewedSha256": "88f375f5ba53499b0e9c5a70dee1ba33cbb9cd3136fbf8bf0aa196960e9aad79",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_walk_male_591e6293.png",
+          "sha256": "591e6293069bcd62a4534520628df608acf66d7e206e2c2857903bd5f94e173b"
+        },
+        "female": {
+          "imagePath": "system/review_walk_4cc7bd3b.png",
+          "sha256": "88f375f5ba53499b0e9c5a70dee1ba33cbb9cd3136fbf8bf0aa196960e9aad79"
+        }
+      }
     },
     "washing_help": {
       "legacyPath": "system/care_wash.png",
@@ -2213,6 +3959,26 @@
       "reviewedPath": "system/toilet_dirty.png",
       "reviewedSha256": "d7ece9010d7603f5a7e0db52f75feb1095575a19ee0c22f6477c019abd948c30"
     },
+    "wc_help": {
+      "legacyPath": "system/aac_help.png",
+      "legacySha256": "20df298cca82ced30d7b21125e0d04cad0bb6980974130acd730321257edf33e",
+      "compatibleLegacySha256": [
+        "20df298cca82ced30d7b21125e0d04cad0bb6980974130acd730321257edf33e",
+        "bd287faee0bbb0f9504b3d77862f3151ffab8fc1d26726b14560c4c0ba0b00c9"
+      ],
+      "reviewedPath": "system/full816_pair_toilet_help_female_920f74da.png",
+      "reviewedSha256": "920f74da1d6f70229900efbbec0c09dbb9df17bfcd7c73da30575aeea30f63dd",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_audit_toilet_help_aa7c6624.png",
+          "sha256": "aa7c66242ecc25be9ae7a41b3aeee678570935914ac9e308e59f5a2ae2e591ad"
+        },
+        "female": {
+          "imagePath": "system/full816_pair_toilet_help_female_920f74da.png",
+          "sha256": "920f74da1d6f70229900efbbec0c09dbb9df17bfcd7c73da30575aeea30f63dd"
+        }
+      }
+    },
     "wc_itching": {
       "legacyPath": "system/wc.png",
       "legacySha256": "26c337a772dd8dddc715f8f83f604578c1248a8a3b60e7c6693b0bae938cae4c",
@@ -2231,6 +3997,44 @@
       ],
       "reviewedPath": "system/toilet_now.png",
       "reviewedSha256": "92edc4f976ff1ad6da55576a31d9f8e90ae7471d8d4d85a03c48e0468eff0061"
+    },
+    "wc_pain": {
+      "legacyPath": "system/wc.png",
+      "legacySha256": "26c337a772dd8dddc715f8f83f604578c1248a8a3b60e7c6693b0bae938cae4c",
+      "compatibleLegacySha256": [
+        "26c337a772dd8dddc715f8f83f604578c1248a8a3b60e7c6693b0bae938cae4c"
+      ],
+      "reviewedPath": "system/review_pain_general_e8a89094.png",
+      "reviewedSha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_pain_male_1a553292.png",
+          "sha256": "1a553292b59583f4d7b53bc9fd1dc629f104eb3d2fc0920bed796cf7b8ac7689"
+        },
+        "female": {
+          "imagePath": "system/review_pain_general_e8a89094.png",
+          "sha256": "427357a3f8a9d2273f6223a51b9413de459d234ec51760c2bc1b1650231dac72"
+        }
+      }
+    },
+    "wc_please": {
+      "legacyPath": "system/please.png",
+      "legacySha256": "1384915c7a8d79ffdf1482d554b73c6cc04090e6d55116e5bfd86716f65df7e1",
+      "compatibleLegacySha256": [
+        "1384915c7a8d79ffdf1482d554b73c6cc04090e6d55116e5bfd86716f65df7e1"
+      ],
+      "reviewedPath": "system/full816_pair_please_female_fd477c53.png",
+      "reviewedSha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b",
+      "genderVariants": {
+        "female": {
+          "imagePath": "system/full816_pair_please_female_fd477c53.png",
+          "sha256": "fd477c539621fdd0003d14e2c353c88e90d203062e5c27f23f37861ad0f2612b"
+        },
+        "male": {
+          "imagePath": "system/full816_pair_please_male_f1cac9a7.png",
+          "sha256": "f1cac9a7c9dc258f94ae2b0a5f4ff77141e9b06b9ad043e1bd35d7bfc78d7019"
+        }
+      }
     },
     "wc_soon": {
       "legacyPath": "system/aac_soon.png",
@@ -2270,6 +4074,25 @@
       ],
       "reviewedPath": "system/toilet_both.png",
       "reviewedSha256": "ebf2d620f223c40b33be23aab81f393318c2a793a6d532ab622b980e9000cee1"
+    },
+    "what_did_i_say": {
+      "legacyPath": "system/what.png",
+      "legacySha256": "61552baf076cc8c9e7679cdc11cd510438c88169ea306d5ae53b2723433d6ee8",
+      "compatibleLegacySha256": [
+        "61552baf076cc8c9e7679cdc11cd510438c88169ea306d5ae53b2723433d6ee8"
+      ],
+      "reviewedPath": "system/review_pogovor_6b62dd63.png",
+      "reviewedSha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_what_did_i_say_male_593a883e.png",
+          "sha256": "593a883eb7411ee03541f4968a14cfb626389c01f3f881c9e0fe9480b3681aac"
+        },
+        "female": {
+          "imagePath": "system/review_pogovor_6b62dd63.png",
+          "sha256": "9ebae1758fcf7683ddb1c3d829c048c2f01b104bf3a0a37d982fc325cc9dfccc"
+        }
+      }
     },
     "what_do": {
       "legacyPath": "system/what.png",
@@ -2388,6 +4211,25 @@
       ],
       "reviewedPath": "system/review_wheelchair_46e4c622.png",
       "reviewedSha256": "bfba8a95eb6ab4dae6c5b0602194bf980d17810b56b24d5ada313e9c5138e105"
+    },
+    "who_is_coming": {
+      "legacyPath": "system/people.png",
+      "legacySha256": "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a",
+      "compatibleLegacySha256": [
+        "aa9a017f22dd07be3df4f0f83650f57accc018fbfc9ce03c377023aa0979c57a"
+      ],
+      "reviewedPath": "system/review_visit_4e09043f.png",
+      "reviewedSha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92",
+      "genderVariants": {
+        "male": {
+          "imagePath": "system/full816_gender_visit_male_2f16ed9e.png",
+          "sha256": "2f16ed9e74bbcac71b7bacdbb7478e565f36cd626593d866d3edce86250b23c4"
+        },
+        "female": {
+          "imagePath": "system/review_visit_4e09043f.png",
+          "sha256": "561dad0385e658658580108f5f119a5cea8c06d346f78098b083a704bdacdf92"
+        }
+      }
     },
     "yesterday": {
       "legacyPath": "system/when.png",

@@ -106,6 +106,41 @@ public class DumpInstrumentation extends Instrumentation {
                 check(invoke(recovery,"reviewed",isolated,protectedItem)==null,"Protected image changed: "+flag);
             }
         }
+        // Old catalogues also predate the paths accepted by the gender selector.
+        // Verify every eligible legacy mapping in both patient settings, in our UID only.
+        String recoveryJson;
+        try(java.io.InputStream in=assets.open("NovaRehab/data/aac_verified_recovery.json");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);recoveryJson=out.toString("UTF-8");
+        }
+        org.json.JSONObject recoveryRows=new org.json.JSONObject(recoveryJson).getJSONObject("entries");
+        Object voiceSettings=loader.loadClass("com.rehab2.aac.AacPatientVoiceSettings").getField("INSTANCE").get(null);
+        Object homeLayout=loader.loadClass("com.rehab2.aac.AacHomeLayout").getField("INSTANCE").get(null);
+        java.util.Collection<?> homeIds=(java.util.Collection<?>)invoke(homeLayout,"getIds");int historicalCount=0;
+        for(String gender:new String[]{"FEMALE","MALE"}) {
+            invoke(voiceSettings,"saveGender",isolated,gender);
+            check(Boolean.valueOf(gender.equals("MALE")).equals(invoke(voiceSettings,"male",isolated)),"Fixture gender not applied");
+            java.util.Iterator<String> keys=recoveryRows.keys();
+            while(keys.hasNext()) {
+                String id=keys.next();if(homeIds.contains(id))continue;
+                org.json.JSONObject row=recoveryRows.getJSONObject(id);
+                File old=new File(sandbox,"NovaRehab/icons/"+row.getString("legacyPath"));
+                if(!old.isFile())try(java.io.InputStream in=assets.open("NovaRehab/icons/"+row.getString("legacyPath"));FileOutputStream out=new FileOutputStream(old)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+                byte[] originalHash=digest(old);
+                Object item=parse.invoke(parser,new org.json.JSONObject().put("id",id).put("imagePath",row.getString("legacyPath")).put("iconSource","SYSTEM"),0);
+                File chosen=(File)invoke(images,"resolve",isolated,item);
+                org.json.JSONObject variant=row.has("genderVariants")?row.getJSONObject("genderVariants").getJSONObject(gender.toLowerCase(java.util.Locale.ROOT)):null;
+                String expected=variant==null?row.getString("reviewedSha256"):variant.getString("sha256");
+                check(chosen!=null,"Missing legacy recovery: "+id);
+                StringBuilder hex=new StringBuilder();for(byte b:digest(chosen))hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+                check(expected.equals(hex.toString()),"Wrong legacy/gender image: "+id+" "+gender);
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inSampleSize=8;
+                android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(chosen.getPath(),options);
+                check(bitmap!=null,"Unreadable recovered image: "+id);bitmap.recycle();
+                check(java.util.Arrays.equals(originalHash,digest(old)),"Legacy source modified: "+id);historicalCount++;
+            }
+        }
+        invoke(voiceSettings,"saveGender",isolated,"FEMALE");
+        check(historicalCount>600,"Historical mappings not fully tested");
         // A private binding must remain first priority over every reviewed system fallback.
         Object store=invoke(images,"store",isolated);String patient=(String)invoke(store,"currentPatientId");
         android.graphics.Bitmap photo=android.graphics.Bitmap.createBitmap(40,40,android.graphics.Bitmap.Config.ARGB_8888);photo.eraseColor(0xff336699);
@@ -136,7 +171,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(original.delete(),"Remove synthetic private source fixture only");
         java.util.Set<?> issues=(java.util.Set<?>)invoke(audit,"inspect",isolated,eye);
         check(issues.toString().contains("PERSONAL_SOURCE_UNAVAILABLE"),"Missing personal source was concealed by system fallback");
-        return "PASS: installed resolver, Android decoding of "+decodedCount+" starter images, distinct eye/ear, same-process recovery, edit guards, personal priority, immutable originals, corrupt-image detection and missing personal-source diagnosis. Synthetic fixtures in own UID only.";
+        return "PASS: installed resolver, Android decoding of "+decodedCount+" starter images, "+historicalCount+" historical/gender recovery checks, distinct eye/ear, same-process recovery, edit guards, personal priority, immutable originals, corrupt-image detection and missing personal-source diagnosis. Synthetic fixtures in own UID only.";
     }
     private byte[] digest(File file)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");

@@ -45,8 +45,8 @@ def generate():
             by_id.get(item_id) or by_group.get(group.lower()) or by_type.get(meaning_type.upper()) or "system/other.png")
         row = reviewed[item_id]
         target = row["imagePath"]
-        # Gender variants already have their own resolver; this fills the missing non-gender path.
-        if target == legacy or "genderVariants" in row:
+        # Older catalogues predate the paths recognized by the gender resolver too.
+        if target == legacy:
             continue
         assert legacy.startswith("system/") and target.startswith("system/")
         if legacy not in hashes:
@@ -58,6 +58,12 @@ def generate():
         assert hashlib.sha256((ROOT / ASSETS / target).read_bytes()).hexdigest() == row["sha256"]
         entries[item_id] = {"legacyPath": legacy, "legacySha256": hashes[legacy], "compatibleLegacySha256": sorted(compatible),
                             "reviewedPath": target, "reviewedSha256": row["sha256"]}
+        if "genderVariants" in row:
+            variants = row["genderVariants"]
+            assert set(variants) == {"female", "male"}
+            for variant in variants.values():
+                assert hashlib.sha256((ROOT / ASSETS / variant["imagePath"]).read_bytes()).hexdigest() == variant["sha256"]
+            entries[item_id]["genderVariants"] = variants
     assert parsed_ids == set(reviewed), (len(parsed_ids), len(reviewed))
     assert entries["eye"]["legacyPath"] == entries["ear"]["legacyPath"] == "system/pain.png"
     assert entries["eye"]["reviewedPath"] != entries["ear"]["reviewedPath"]

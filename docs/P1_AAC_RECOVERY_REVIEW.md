@@ -1,6 +1,14 @@
 # P1 – AAC Recovery
 
-12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Trenutni kandidat **1.2.972 / 11160**, predhodno podpisan in na emulatorju preverjen 968 / 11156. To ni potrditev zaključka F + G ali P1.
+12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Na SM-X306B je **1.2.972 / 11160**; dopolnitev **1.2.974 / 11162** je v preverjanju. To ni potrditev zaključka F + G ali P1.
+
+## Fizični rezultat 972 in preostala vrzel
+
+Podpisana 972 in končni UI 49028058568 uspeta. Nadgrajena je samo druga tablica. Na njej sta dejansko vidni pravilni različni sliki OKO/UHO in vse tri stranske izbire OKO. Izolirani Androidov preizkus razredov nameščenega APK uspe tudi fizično (490 dekodiranj, obnova manjkajoče sistemske kopije, zaščitne oznake, prednost osebne slike, nespremenjen izvirnik, diagnostika poškodovanega in izgubljenega osebnega vira). Testni UID nima dostopa do interneta ali pacientove zasebne shrambe.
+
+VRAT/GRLO in nekatere stopnje bolečine še kažejo generično staro sliko. Za VRAT/GRLO je preverjeno, da nista ročno zaščitena; vzrok je izključitev spolnih različic iz prvih 258 preslikav. Obstoječi spolni izbirnik je sprejemal nove pregledane poti, ne pa generične poti iz starega kataloga. Dopolnitev 974 razširi isti manifest na 354 zapisov, preveri tudi kontrolne vsote obeh spolnih različic in ponovno uporabi obstoječi izbirnik. Ne spreminja shranjene poti, spola ali pacientovih datotek.
+
+Preostale fizične poti še niso potrjene: test je najprej napačno predpostavil, da NE vedno vodi na DOM (dejansko se vrne eno raven), nato se je odprl MP3. Prehod izhaja iz radijske tipke; razlog napačnega zadetka avtomatiziranega dotika se še preverja. To ni dokaz napake same povezave OKO. Slušno preverjanje ni opravljeno, ker tablici ostajata utišani po zahtevi uporabnika.
 
 ## Kontrolna točka 972 in popravek modela
 
