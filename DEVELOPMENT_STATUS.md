@@ -2,7 +2,7 @@
 
 ```text
 CURRENT_PACKAGE: P1
-CURRENT_STATUS: IN_PROGRESS
+CURRENT_STATUS: WAITING_FOR_USER_ACTION
 CURRENT_EFFORT: EXTRA_HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 REQUESTED_EFFORT: EXTRA_HIGH
@@ -13,18 +13,18 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil EXTRA HIGH za P1; HIGH za P2 zahtevam
 USER_ACTION_REQUIRED: YES
 USER_ACTION: Na drugi tablici potrditi odprti obstoječi skrbniški PIN za pregled kataloga; PIN-a ne pošiljati v klepet.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
-TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T23:25:00+01:00
+TEST_RESULTS: VERIFIED 976 signed/UI/Android16 probe; 1051 datotek in 25 položajev DOM ohranjenih. P1 WAITING_FOR_USER_ACTION za zaščiteni pregled celotnega kataloga; P6/P8 NOT_TESTED.
+UPDATED_AT: 2026-12-12T23:39:47+01:00
 ```
 
-## P1 – nameščena 974 / 11162; kandidat 976 / 11164
+## P1 – nameščena 976 / 11164, potreben zaščiteni pregled kataloga
 
-- **VERIFIED 974:** [podpisana gradnja 49030370263](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49030370263) in [UI nadgradnja 49030370205](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49030370205) uspeta. Z istim certifikatom je nadgrajena samo SM-X306B. Fizično so pravilno prikazane različne slike OKO/UHO/VRAT/GRLO. Obe poti OKO/UHO odpreta vse tri strani; preverjenih je vseh šest izbir TOALETA, skupna MENJAVA prek POMOČ → PROSIM in večnivojski povratek na nespremenjeni DOM. Govor ni slušno preverjen, napravi ostajata utišani po zahtevi uporabnika.
-- **VERIFIED izolirano na Androidu 16:** 490 dekodiranj začetnih slik in 684 pregledov zgodovinskih/spolnih preslikav; varna obnova v istem procesu, zaščitne oznake, prednost osebne slike, nespremenjeni izvirniki in zaznavanje izgubljenega osebnega vira. Lastni testni UID nima dovoljenja INTERNET ali dostopa do pacientove zasebne shrambe. Emulator dodatno ohrani vseh 495 sintetičnih zapisov, vse povezave, datoteke, osebni indeks, UUID/kontakte in vrstni red DOM.
-- **IN_PROGRESS 976:** fizični TREBUH in MALO BOLI še uporabljata stare poti iz bootstrap kataloga. Manifest dopolnjuje 49 dodatnih poti in prepoznavo dokazano enakih izvirnih sistemskih slik 756/772. Vseh 11 lokalnih bajtnih odstopanj je zdaj povezanih s preverjenimi javnimi datotekami v Gitovi zgodovini. Druge neznane lokalne vsebine se ne prepišejo. Kompilacija in celotni JVM za kodo 976 uspeta; končna posodobitev manifesta in podpisana/UI gradnja še nista zaključeni.
-- **VERIFIED ohranitev 974:** vseh 1051 zunanjih datotek je po SHA-256 nespremenjenih; nič dodanega ali odstranjenega. To ne nadomešča pregleda zasebnih vezav.
-- **Odprto:** kratek avtomatizirani dotik je odpiral MP3; držan dotik 120 ms omogoči uspešno celotno navigacijo. Uporabnik je potrdil zaslon uvoza MP3, vzrok napačnega zadetka pa še ni dokazan. Ne označujemo ga za odpravljeno produktno napako. Za celotni pregled zasebnih slikovnih vezav je na tablici odprt obstoječi skrbniški PIN; čakamo uporabnikov vnos. P1 zato še ni zaključen in HIGH za P2 še ni zahtevan.
-- Prva tablica, telefon, main, prejšnje izdaje, podpisovanje in skupni OTA so nespremenjeni. ADB se spremlja v ozadju; obdobje vsebuje prekinitve in še ne dokazuje 24-urne neprekinjene stabilnosti.
+- **VERIFIED 976:** [podpisana gradnja 49033491481](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49033491481) in [UI nadgradnja 49033513302](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49033513302) uspeta iz `9a11f1234dd96fa45487a06f9d71c01df0acd607`. Z istim certifikatom je nadgrajena samo SM-X306B. APK ima SHA-256 `07c2e6efbddd0d64b1889a85a29076dcceb95b37c2328e7f37c80a50d61e4333`; manifest v APK se bajtno ujema z Gitovim virom.
+- **VERIFIED fizično:** kratek dotik BOLI ME odpre telesne ikone. OKO/UHO/VRAT/GRLO ter zdaj TREBUH in MALO BOLI imajo pravilne, različne pregledane slike. Vseh 1051 zunanjih datotek je po SHA-256 enakih; nič ni dodano ali odstranjeno. Vsi napisi/ID-ji in vseh 25 položajev DOM ostanejo. Velikosti osmih samodejno prilagojenih besedilnih polj se razlikujejo; to ni premik ikon, tipografija ostaja P3. Govor ni slušno preverjen, glasnost ostaja 0 po zahtevi uporabnika.
+- **VERIFIED testi:** lokalna kompilacija in celotni JVM, 42 kontrol ohranitve kataloga, 31 obnovitvenih kontrol, pet testov popisa in 354 preslikav. Emulator ohrani 495 sintetičnih zapisov z vsemi polji/povezavami/datotekami, zasebnim slikovnim indeksom, UUID/kontakti in DOM. Na emulatorju in fizičnem Androidu 16 dejanski razredi APK dekodirajo 490 začetnih slik in uspejo pri 778 zgodovinskih/spolnih preslikavah. Testni UID nima dovoljenja INTERNET ali dostopa do pacientove zasebne shrambe.
+- **VERIFIED navigacija:** obe poti OKO/UHO z vsemi tremi stranmi, šest straniščnih izbir, SESTRA, skupna MENJAVA prek POMOČ → PROSIM, ČAJ in večnivojski povratki so fizično preverjeni na 974; 976 emulator ponovi prizadete poti. Na 976 so fizično preverjeni vstop BOLI ME, nove slike in povratek NE. Uspešnih celotnih poti po spremembi dovoljenih slikovnih virov nismo brez razloga ponavljali.
+- **Odprto / WAITING_FOR_USER_ACTION:** obstoječi skrbniški PIN je po namestitvi 976 ponovno odprt za celotni pregled kataloga in osebnih slikovnih vezav. Prejšnji zaslon je med čakanjem prešel na Glasbo. Po zamenjavi testnega pomočnika so na 974 uspeli trije kratki dotiki BOLI ME in trije povratki NE; nato še na 976. To ne dokazuje prvotnega vzroka odpiranja MP3. Produktna koda dotika ni spremenjena. P1 še ni zaključen, HIGH za P2 še ni zahtevan.
+- Podrobnosti, datoteke in odprti kriteriji: [pregled P1](docs/P1_AAC_RECOVERY_REVIEW.md). Prva tablica, telefon, main, prejšnje izdaje, podpisovanje in skupni OTA so nespremenjeni. ADB nadzor teče v ozadju; več kot 22 ur z vmesnimi prekinitvami ne pomeni 24-urne neprekinjene stabilnosti.
 
 ## P1 – prejšnja kontrolna točka pred namestitvijo 972
 
