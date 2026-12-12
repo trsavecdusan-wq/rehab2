@@ -181,7 +181,24 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showCommunicatorAuditDialog() {
-        val problems = AacEditorAudit.run(this, editLanguage)
+        val progress = AlertDialog.Builder(this).setMessage(t("aac.audit.running"))
+            .setNegativeButton(t("screen.editor.e9f0f9850b98"), null).create()
+        progress.show()
+        val selectedLanguage = editLanguage
+        Thread({
+            val result = runCatching { AacEditorAudit.run(this, selectedLanguage) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !progress.isShowing) return@runOnUiThread
+                progress.dismiss()
+                result.onSuccess(::showCommunicatorAuditResult).onFailure {
+                    AlertDialog.Builder(this).setMessage(t("aac.audit.failed"))
+                        .setPositiveButton(t("screen.editor.e9f0f9850b98"), null).show()
+                }
+            }
+        }, "aac-local-audit").start()
+    }
+
+    private fun showCommunicatorAuditResult(problems: List<AacEditorAudit.Problem>) {
         val message = buildString {
             append(AacEditorAudit.format(this@AacEditorActivity, problems))
             appendLine()

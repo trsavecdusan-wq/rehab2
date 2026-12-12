@@ -3741,17 +3741,16 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun mainAacRawChildrenFor(item: AacItem): List<AacItem> {
         if (item.id in setOf("no", "dont_understand")) return emptyList()
-        val explicitChildren = item.children.mapNotNull { childId -> mainAacItemsById[childId] }
-        val visibleUnderChildren = mainAacItemsById.values
-            .filter { child -> item.id in child.visibleUnderIds && child.id !in item.children }
-            .sortedBy { it.priority }
-        val existingChildren = com.rehab2.aac.AacCareLayout.visibleChildren(item.id, explicitChildren + visibleUnderChildren)
+        val existingChildren = com.rehab2.aac.AacCareLayout.visibleChildren(item.id,
+            com.rehab2.aac.AacCatalogGraph.storedChildren(item, mainAacItemsById.values))
+        if (item.userEdited || item.locked || item.translationManualOverride) return existingChildren
         if (com.rehab2.aac.AacGridV4.mode(this,item.id)!=null && item.id !in setOf("pain","thirsty","hungry")) return existingChildren.distinctBy { it.id }
         if (item.id == "wc" || item.id == "nurse_help") {
             return existingChildren.distinctBy { child -> child.id }
         }
         drinkLockedChildrenFor(item)?.let { lockedChildIds ->
-            return lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] }
+            return com.rehab2.aac.AacCatalogGraph.withStoredRoutes(
+                lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] }, existingChildren)
         }
         painLockedChildrenFor(item)?.let { lockedChildIds ->
             return (lockedChildIds.mapNotNull { childId -> mainAacItemsById[childId] } + existingChildren).distinctBy { it.id }

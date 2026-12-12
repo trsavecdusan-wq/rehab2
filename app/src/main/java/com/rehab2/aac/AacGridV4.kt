@@ -28,11 +28,18 @@ object AacGridV4 {
         return result
     }
     fun apply(c:Context,stored:Collection<AacItem>):List<AacItem> = if(enabled(c)) overlay(c,stored) else stored.toList()
-    private fun overlay(c:Context,stored:Collection<AacItem>):List<AacItem> {
-        val items=stored.associateBy{it.id}.toMutableMap();val roots=home(c)
-        for(n in nodes(c)) {
+    private fun overlay(c:Context,stored:Collection<AacItem>):List<AacItem> = overlaySpec(spec(c), stored)
+    private fun overlaySpec(spec:JSONObject,stored:Collection<AacItem>):List<AacItem> {
+        val home=spec.getJSONArray("home");val roots=(0 until home.length()).map{home.getString(it)}
+        val nodes=spec.getJSONArray("nodes")
+        val items=stored.associateBy{it.id}.toMutableMap()
+        for(index in 0 until nodes.length()) {
+            val n=nodes.getJSONObject(index)
             val id=n.getString("id");val old=items[id]
             val custom=old?.let{it.locked||it.userEdited||it.translationManualOverride}==true
+            // Protected navigation/empty links are intentional too, not only labels and photos.
+            // NE keeps its explicitly agreed silent-home behavior.
+            if (custom && id !in setOf("no", "dont_understand")) continue
             val navigation=n.getString("speech_mode")=="navigate_only"
             val explicitNewUtterance=id in setOf("tired","home")
             // Image replacements must not create new cache keys for unchanged utterances.

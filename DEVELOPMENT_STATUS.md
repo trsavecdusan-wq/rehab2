@@ -14,10 +14,12 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Uporabnik je navedel OKO in UHO; primerjava celotnega drevesa se nadaljuje brez potrebnega posega.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
 TEST_RESULTS: VERIFIED katalog SM-X306B vsebuje 492 zapisov in je bajtno enak kopiji pred 938; to še ne potrjuje prikaza in dosegljivosti celotnega drevesa. P0 zaključen. P1 IN_PROGRESS, P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T21:31:00+01:00
+UPDATED_AT: 2026-12-12T21:42:00+01:00
 ```
 
 ## P1 – dokazan napačen prikaz OKO/UHO, kandidat 966
+
+**Nadaljevanje 968 / 11156:** podpisana [gradnja 966](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49022460769) je uspešna. [UI 966](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49022502282) ohrani celoten sintetični katalog in datoteke ter potrdi Androidov resolver, nato pa se ustavi zaradi napačnega pričakovanja testa: dejanski napisi strani so LEVO/DESNO/OBE. Sliki OKO/UHO sta vizualno pravilni. Test je popravljen. Kandidat 968 dodatno ohrani ročno zaščitene navigacijske zapise v V4 in dodatne shranjene povezave v pijačah; obstoječi pregled kataloga razširi na vse strani in dekodiranje slik v ozadju. Nepreverjeni fizični rezultati ostajajo NOT_TESTED. Podrobnosti spodaj ostajajo zgodovina prve kontrolne točke, ne dokaz zaključka P1.
 
 - **VERIFIED vzrok na SM-X306B / 964:** obe ikoni in povezavi iz BOLI ME obstajata. Obe kažeta isto staro sliko strele, ker obstoječa datoteka `system/pain.png` prevlada nad pregledanima slikama. Vseh 492 zapisov je bajtno enakih kopiji te tablice pred 938; izbris kataloga ni vzrok tega primera.
 - **IMPLEMENTED / IN_PROGRESS 1.2.966 / 11154:** obnovitev uporablja 258 preslikav iz preverjenega starega sistemskega kataloga in kontrolnih vsot pregledanih slik. Osebne vezave ostanejo prve, neznane lokalne zamenjave in ročno zaščiteni zapisi se ne prepišejo. Manjkajočo sistemsko kopijo je mogoče lokalno obnoviti tudi po začetnem zagonu. Združevanje zdaj ohrani oznake ročnih sprememb, osebni govor in semantične podatke. [Dokazi in odprti kriteriji P1](docs/P1_AAC_RECOVERY_REVIEW.md).

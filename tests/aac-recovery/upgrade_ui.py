@@ -16,6 +16,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
    imagePath='custom/p1-photo.png',audioSl='audio/p1-voice.wav',iconSource='CUSTOM_PHOTO',userEdited=True,meaningId='personal.test',
    children=[],isRootItem=False,isHiddenUntilParent=True,visibleUnderIds=['eye_left'],placements=[],futureExtension={'retained':True}))
  by['eye_left']['children'].append(personal)
+ by['tea']['children'].append(personal)
  # The fixture bytes come from the baseline archive; no person's photograph or voice is used.
  with zipfile.ZipFile('build/ui850/baseline/rehab-release.apk') as archive:
   photo=archive.read('assets/NovaRehab/icons/system/pain.png')
@@ -48,8 +49,11 @@ def aac_recovery_upgrade(active,owner,pref,marker):
   restart();tap(save('aac-home-'+label),'BOLI ME');pain=save('aac-pain-'+label)
   assert node(pain,label) is not None,('Missing pain route',label)
   tap(pain,label);parts=save('aac-parts-'+label)
-  assert len([n for n in parts.iter('node') if label in n.get('content-desc','')])>=3,('Missing left/right/both choices',label)
+  assert all(node(parts,side) is not None for side in ['LEVO','DESNO','OBE']),('Missing left/right/both choices',label)
  checks.append('Actual patient UI exposes eye and ear under pain, including all three side choices; screenshots require visual review')
+ restart();tap(save('aac-home-drink'),'PIJAČA');tap(save('aac-drink'),'ČAJ')
+ assert node(save('aac-personal-drink-route'),'OSEBNA SLIKA') is not None,'Stored personal drink route hidden by fixed choices'
+ checks.append('A saved personal child remains accessible alongside the approved tea choices')
  assert json.loads(shell('cat '+catalogue))==before,'Navigation rewrote the catalogue'
  restart();save('aac-final-home')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed synthetic upgrade and Android resolver, no patient records or live services'},indent=2))

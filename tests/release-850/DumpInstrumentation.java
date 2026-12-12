@@ -119,7 +119,24 @@ public class DumpInstrumentation extends Instrumentation {
         android.graphics.Bitmap selectedBitmap=android.graphics.BitmapFactory.decodeFile(selected.getPath());
         check(selectedBitmap!=null&&selectedBitmap.getPixel(selectedBitmap.getWidth()/2,selectedBitmap.getHeight()/2)==0xff336699,"Private photo lost priority");selectedBitmap.recycle();
         check(java.util.Arrays.equals(personalBefore,digest(original)),"Private original changed");
-        return "PASS: installed resolver, Android image decoding, distinct eye/ear, missing-file recovery in same process, all edit guards, personal photo priority and immutable originals. Synthetic fixtures in own UID only.";
+        // Decode the complete installed starter catalogue, not just the two reported examples.
+        Object starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1").getField("INSTANCE").get(null);
+        java.util.List<?> catalogue=(java.util.List<?>)invoke(starter,"items");int decodedCount=0;
+        for(Object item:catalogue){
+            File chosen=(File)invoke(images,"resolve",isolated,item);
+            check(chosen!=null&&chosen.isFile(),"Missing starter image: "+invoke(item,"getId"));
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inSampleSize=8;
+            android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(chosen.getPath(),options);
+            check(bitmap!=null,"Undecodable starter image: "+invoke(item,"getId"));bitmap.recycle();decodedCount++;
+        }
+        check(decodedCount>=479,"Incomplete catalogue audit");
+        Object audit=loader.loadClass("com.rehab2.aac.AacImageAudit").getField("INSTANCE").get(null);
+        File invalid=new File(sandbox,"invalid.png");try(FileOutputStream output=new FileOutputStream(invalid)){output.write(new byte[]{1,2,3});}
+        check(Boolean.FALSE.equals(invoke(audit,"readable",invalid)),"Invalid image accepted");
+        check(original.delete(),"Remove synthetic private source fixture only");
+        java.util.Set<?> issues=(java.util.Set<?>)invoke(audit,"inspect",isolated,eye);
+        check(issues.toString().contains("PERSONAL_SOURCE_UNAVAILABLE"),"Missing personal source was concealed by system fallback");
+        return "PASS: installed resolver, Android decoding of "+decodedCount+" starter images, distinct eye/ear, same-process recovery, edit guards, personal priority, immutable originals, corrupt-image detection and missing personal-source diagnosis. Synthetic fixtures in own UID only.";
     }
     private byte[] digest(File file)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");

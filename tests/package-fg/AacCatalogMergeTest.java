@@ -55,6 +55,30 @@ public final class AacCatalogMergeTest {
         check(plain.getChildren().isEmpty(),"Stored object never mutated");
         try { AacCatalogMerge.INSTANCE.merge(fallback,parse(saved("eye")),Collections.emptyList()); throw new AssertionError("Different IDs accepted"); }
         catch(IllegalArgumentException expected) {checks++;}
+        // All pages, arbitrary depth, shared visibleUnder links, cycles and true orphans.
+        List<AacItem> tree=new ArrayList<>();
+        for(int i=0;i<500;i++) {
+            JSONObject row=new JSONObject().put("id","node_"+i).put("isRootItem",false)
+                .put("children",new JSONArray(i<499?List.of("node_"+(i+1)):List.of("node_1")));
+            if(i==0)row.put("placements",new JSONArray().put(new JSONObject().put("pageId","page_9").put("position5x5",8)));
+            tree.add(parse(row));
+        }
+        AacItem shared=parse(new JSONObject().put("id","shared").put("isRootItem",false).put("visibleUnderIds",new JSONArray(List.of("node_2","node_490"))));
+        AacItem orphan=parse(new JSONObject().put("id","orphan").put("isRootItem",false));tree.add(shared);tree.add(orphan);
+        Set<String> reachable=AacCatalogGraph.INSTANCE.reachable(tree);
+        check(reachable.size()==501&&reachable.contains("shared")&&!reachable.contains("orphan"),"All later pages/deep/shared routes; cycles terminate; orphan remains explicit");
+        check(AacCatalogGraph.INSTANCE.storedChildren(tree.get(2),tree).contains(shared),"Shared child first route");
+        check(AacCatalogGraph.INSTANCE.storedChildren(tree.get(490),tree).contains(shared),"Shared child second route");
+        check(AacCatalogGraph.INSTANCE.withStoredRoutes(List.of(tree.get(1)),List.of(tree.get(1),shared)).equals(List.of(tree.get(1),shared)),"Default drink choices retain extra personal child without duplication");
+        check(AacCatalogGraph.INSTANCE.withStoredRoutes(Collections.emptyList(),List.of(shared)).equals(List.of(shared)),"Legacy terminal cannot hide a saved child");
+        JSONObject spec=new JSONObject(java.nio.file.Files.readString(Path.of(args[0]).getParent().resolve("lana-grid-v4.json")));
+        Method overlay=AacGridV4.class.getDeclaredMethod("overlaySpec",JSONObject.class,Collection.class);overlay.setAccessible(true);
+        for(String flag:List.of("userEdited","locked","translationManualOverride")) {
+            AacItem personal=parse(saved("thirsty").put(flag,true));
+            List<?> shown=(List<?>)overlay.invoke(AacGridV4.INSTANCE,spec,List.of(personal));
+            AacItem retained=(AacItem)shown.stream().filter(x->((AacItem)x).getId().equals("thirsty")).findFirst().orElseThrow();
+            check(retained.equals(personal),"V4 preserves entire protected page route and empty children: "+flag);
+        }
         System.out.println("PASS: "+checks+" AAC catalogue preservation checks");
     }
 }

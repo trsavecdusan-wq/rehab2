@@ -1,6 +1,14 @@
 # P1 – AAC Recovery
 
-12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Kandidat **1.2.966 / 11154**. To ni potrditev zaključka F + G ali P1.
+12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Trenutni kandidat **1.2.968 / 11156**, predhodni preverjeni del 966 / 11154. To ni potrditev zaključka F + G ali P1.
+
+## Nadaljnji pregled drevesa in diagnostike
+
+- V pijačah je seznam privzetih otrok prekril vse shranjene dodatne otroke. Skupni `AacCatalogGraph.storedChildren/withStoredRoutes` ohrani dodatne eksplicitne in deljene povezave; vrstni red privzetih izbir ostane. Za ročno zaščitenega starša se uporabijo njegove shranjene izbire. To je regresija s sintetično osebno ikono, ne trditev, da je bil tak otrok najden pri pacientu.
+- `AacGridV4` je ročnemu zapisu ohranil napise, toda prepisal navigacijski tip, stran in prazne povezave. Zaščiten zapis zdaj ostane cel; izrecno dogovorjeni izjemi NE/NE RAZUMEM ostaneta.
+- Obstoječi `AacEditorAudit` preverja vse shranjene strani, globoke in deljene povezave. Jasno označi, da gre za strukturni pregled, ne za dokaz vsake uporabniške poti. `AacImageAudit` dejansko dekodira omejen predogled in loči `PERSONAL_SOURCE_UNAVAILABLE`, `SOURCE_UNAVAILABLE`, `IMAGE_UNREADABLE`. Osebna referenca se ne spremeni, tudi če resolver začasno pokaže sistemsko sliko. Pregled poteka izven glavne niti; SL/UK sporočila uporabljajo isti centralni slovar.
+- Bralni pregled zunanje kopije: vse slikovne datoteke uspejo pri preverjanju formata v Pillow. 216 zapisov ustreza znanemu staremu sistemskemu viru pred dodatnimi zaščitnimi pogoji, tri lokalne zamenjave (`food_lunch`, `food_dinner`, `hungry_snack`) imajo neznane bajte in ostanejo nedotaknjene. To ni dokaz poškodbe ali dovoljenje za prepis.
+- **VERIFIED 966:** podpisana gradnja [49022460769](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49022460769). **FAILED_TEST UI 49022502282:** test je napačno zahteval besedo OKO pri vseh treh izbirah strani. Zajemi pokažejo LEVO/DESNO/OBE; pričakovanje je popravljeno. Pred tem so uspeli celotna primerjava nadgradnje in izolirani Androidov resolver (osebna prioriteta, obnova in dekodiranje). Vizualno preverjena prava slika očesa in drugačna slika ušesa. 966 ni bila nameščena na fizično tablico.
 
 ## Dokaz vzroka
 

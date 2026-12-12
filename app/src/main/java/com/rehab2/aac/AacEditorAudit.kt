@@ -19,10 +19,9 @@ object AacEditorAudit {
         val itemIds = items.map { it.optString("id").trim() }
         val existingIds = itemIds.filter { it.isNotBlank() }.toSet()
         val duplicateIds = itemIds.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-        val childrenById = items.associate { item ->
-            item.optString("id").trim() to stringList(item.optJSONArray("children"))
-        }
-        val reachableIds = reachableFromPageOne(items, childrenById)
+        val stored = AacEditorStorage.loadItems(context)
+        val reachableIds = AacCatalogGraph.reachable(stored)
+        val rendered = AacHomeLayout.catalog(context, stored).associateBy { it.id }
 
         return buildList {
             items.forEach { item ->
@@ -34,7 +33,6 @@ object AacEditorAudit {
                     when (language) { "sl" -> item.optString("speakTextSl").ifBlank { item.optString("speechText") }; "uk" -> item.optString("speakTextUk"); "en" -> item.optString("speechTextEn"); else -> "" }
                 }.trim()
                 val imagePath = item.optString("imagePath").trim()
-                val iconSource = parseIconSource(item.optString("iconSource"))
                 val children = stringList(item.optJSONArray("children"))
 
                 if (itemId.isBlank()) {
@@ -51,10 +49,10 @@ object AacEditorAudit {
                 }
                 if (imagePath.isBlank()) {
                     add(Problem(itemId, label, t("screen.editor.3c12522d4f31"), t("screen.editor.1168f7e54efd")))
-                } else {
-                    val imageFile = AacStoragePaths.resolveIconFile(context, imagePath, iconSource)
-                    if (imageFile?.isFile != true) {
-                        add(Problem(itemId, label, t("screen.editor.540c19712c85"), t("screen.editor.cbf34cb1d92b")))
+                }
+                rendered[itemId]?.let { selected ->
+                    AacImageAudit.inspect(context, selected).forEach { issue ->
+                        add(Problem(itemId, label, "[${issue.name}] " + t("aac.audit.${issue.name}"), t("aac.audit.preserveSource")))
                     }
                 }
                 children.forEach { childId ->
@@ -83,39 +81,6 @@ object AacEditorAudit {
                 append(t("screen.editor.7b5bbfb7fb23", "p0" to (problem.suggestion)))
             }
         }
-    }
-
-    private fun reachableFromPageOne(
-        items: List<JSONObject>,
-        childrenById: Map<String, List<String>>
-    ): Set<String> {
-        val roots = items
-            .filter { item -> item.optInt("fixedTopRowPosition", 0) in 1..5 || hasPageOnePlacement(item) }
-            .mapNotNull { it.optString("id").trim().takeIf(String::isNotBlank) }
-        val reachable = linkedSetOf<String>()
-        val pending = ArrayDeque<String>()
-        roots.forEach { pending.add(it) }
-        while (pending.isNotEmpty()) {
-            val id = pending.removeFirst()
-            if (!reachable.add(id)) continue
-            childrenById[id].orEmpty().forEach { childId ->
-                if (childId !in reachable) pending.add(childId)
-            }
-        }
-        return reachable
-    }
-
-    private fun hasPageOnePlacement(item: JSONObject): Boolean {
-        val placements = item.optJSONArray("placements") ?: return false
-        for (index in 0 until placements.length()) {
-            val placement = placements.optJSONObject(index) ?: continue
-            if (placement.optString("pageId") == "page_1") return true
-        }
-        return false
-    }
-
-    private fun parseIconSource(value: String): IconSource {
-        return runCatching { IconSource.valueOf(value.ifBlank { IconSource.SYSTEM.name }) }.getOrDefault(IconSource.SYSTEM)
     }
 
     private fun itemObjects(array: JSONArray): List<JSONObject> {
