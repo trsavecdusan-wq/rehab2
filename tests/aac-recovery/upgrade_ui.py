@@ -32,7 +32,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  # the same private binding format as an actual photo import, in this emulator
  # only. Preserve and compare the entire index and immutable original.
  image_index=f'{root}/{owner}/images.properties'
- old_index=shell('cat '+image_index) if shell('test -f '+image_index+' && echo yes').strip()=='yes' else ''
+ old_index=shell('cat '+image_index) if shell('if test -f '+image_index+'; then echo yes; else echo no; fi').strip()=='yes' else ''
  original=f'{root}/{owner}/originals/00000000-0000-4000-8000-000000000001.png'
  shell('mkdir -p '+f'{root}/{owner}/originals');adb('push',str(local),original)
  push_text(image_index,old_index+'\np1_personal_photo=00000000-0000-4000-8000-000000000001.png\n')
@@ -73,7 +73,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  checks.append('A saved personal child remains accessible alongside the approved tea choices')
  restart();tap(save('aac-home-toilet'),'TOALETA');toilet=save('aac-restored-toilet')
  for label in ['LULAT','BLATO','MENJAVA','SESTRA','MOKRA','UMAZANA']:assert node(toilet,label) is not None,('Missing approved toilet choice',label)
- checks.append('Known old toilet list regains all six approved visible choices without rewriting its source')
+ checks.append('All six approved toilet choices remain visible with the old stored list and without rewriting its source')
  restart();tap(save('aac-home-help'),'RABIM');tap(save('aac-need-help'),'POMOČ')
  tap(save('aac-help-shortcuts'),'VEČ MOŽNOSTI');please=save('aac-restored-please')
  assert node(please,'MENJAVA') is not None,'The same diaper item is not reachable through PROSIM'

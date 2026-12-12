@@ -1,13 +1,13 @@
 # P1 – AAC Recovery
 
-12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Trenutni kandidat **1.2.970 / 11158**, predhodno podpisan in na emulatorju preverjen 968 / 11156. To ni potrditev zaključka F + G ali P1.
+12. 12. 2026. **IN_PROGRESS**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. Trenutni kandidat **1.2.972 / 11160**, predhodno podpisan in na emulatorju preverjen 968 / 11156. To ni potrditev zaključka F + G ali P1.
 
-## Kontrolna točka 970
+## Kontrolna točka 972 in popravek modela
 
 - Podpisana 968 ([gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49023985269)) in [V4 regresija](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49024573795) uspeta: 495 sintetičnih zapisov, vsa polja/povezave/datoteke, UUID/kontakti in DOM ostanejo. Android dejansko dekodira 490 začetnih slik; preveri osebno prioriteto, neberljiv vir, manjkajoč osebni izvirnik in obnovo sistemske kopije v istem procesu. OKO/UHO in vse izbire strani ter dodatni osebni otrok ČAJ so dostopni. 966 in 968 nista bili nameščeni na fizično tablico.
-- Celovit bralni pregled dejanskega profila najde stara seznama TOALETA in PROSIM. Prvi ustreza zgodovinskemu štiričlenskemu seznamu iz 818; drugi vsebuje deset starih sistemskih povezav v ohranjenem vrstnem redu profila. Neprazna seznama skrijeta novejše potrjene povezave, začetni nalagalnik pa upravičeno preskoči pisanje pri obstoječem profilu. `AacDailyTreeUpgrade.missingApprovedLinks` in `AacHomeLayout.recoverLegacyLinks` dopolnita samo prepoznani obliki v pomnilniku. JSON, vrstni red starih povezav, ročne zaščite in neznane oblike se ne spreminjajo. MENJAVA uporablja isti zapis na obeh poteh.
-- Za 970 uspejo kompilacija (1 min 55 s) in celotni JVM, vključno s 54 kontrolami kataloga. Razširjeni UI preverja šest izbir v TOALETI ter pot POMOČ → PROSIM. Podpisana gradnja in fizični preizkus še sledita.
-- Strukturni model vseh strani sam ne zajame programskih bližnjic POMOČ. Njegovih nedosegljivih vozlišč ne enačimo z izbrisanimi ikonami in jih ne povezujemo samovoljno. Vse izvorne povezave ostanejo; dejanski prikaz je ločen sprejemni kriterij.
+- **Fizični dokaz na 964 popravi začetno hipotezo:** čeprav shranjeni starš TOALETA vsebuje le štiri stare povezave, dejanski zaslon že pokaže vseh šest potrjenih izbir. Model je izpustil dopolnitev `visibleUnderIds` pri otroku v `AacCatalogMerge`. Dodatek `missingApprovedLinks/recoverLegacyLinks` iz poskusne 970 je odstranjen pred namestitvijo. Ni dokazane izgube TOALETA ikon in ne uvajamo drugega mehanizma za isto povezavo. Dodana regresija preveri, da obstoječa skupna povezava deluje za TOALETA in PROSIM brez spreminjanja starševega seznama.
+- Razširjeni UI ohrani staro obliko podatkov in preverja šest izbir v TOALETI ter pot POMOČ → PROSIM. Test osebne slike dodatno pripravi pravo zasebno vezavo in preveri izvirnik ter celotni indeks pred/po nadgradnji; sam zunanji PNG ni dokaz zasebne vezave.
+- Prvi strukturni model ni zajel celotnega združevanja in programskih bližnjic POMOČ. Njegovih števil nedosegljivosti ne uporabljamo kot dokaz izgube. Surova kopija ima 492 enoličnih ID-jev in nobene povezave na neobstoječ ID. Stare kategorije brez vstopne povezave niso samovoljno dodane na DOM; dejanski prikaz ostaja ločen sprejemni kriterij.
 
 ## Nadaljnji pregled drevesa in diagnostike
 

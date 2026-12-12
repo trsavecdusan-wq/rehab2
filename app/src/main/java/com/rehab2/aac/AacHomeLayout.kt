@@ -46,13 +46,7 @@ object AacHomeLayout {
 
     fun catalog(context: Context, stored: Collection<AacItem>): List<AacItem> {
         if (!enabled(context)) return DevelopmentDrafts.merge(context, stored.toList())
-        return DevelopmentDrafts.merge(context, AacGridV4.apply(context, (AacStarterContentV1.items() + stored).associateBy { it.id }.values.map { decorate(recoverLegacyLinks(it)) }))
-    }
-    private val approvedChildren by lazy { AacStarterContentV1.items().associate { it.id to it.children } }
-    fun recoverLegacyLinks(item: AacItem): AacItem {
-        val next = AacDailyTreeUpgrade.missingApprovedLinks(item.id, item.children, approvedChildren[item.id].orEmpty(),
-            item.userEdited || item.locked || item.translationManualOverride || item.iconSource != IconSource.SYSTEM)
-        return if (next == item.children) item else item.copy(children = next, opensSubicons = next.isNotEmpty())
+        return DevelopmentDrafts.merge(context, AacGridV4.apply(context, (AacStarterContentV1.items() + stored).associateBy { it.id }.values.map(::decorate)))
     }
     fun decorate(item: AacItem): AacItem {
         val index = ids.indexOf(item.id)

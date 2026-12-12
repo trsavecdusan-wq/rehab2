@@ -75,17 +75,12 @@ public final class AacCatalogMergeTest {
             List<String> old=id.equals("wc")?List.of("wc_wet","wc_dirty","wc_wet_and_dirty","nurse_help"):
                 List.of("help","wait","repeat","slower","come_to_me","look_at_me","turn_me","fix_me","pogovor","socialno");
             JSONObject raw=new JSONObject().put("id",id).put("children",new JSONArray(old)).put("imagePath","system/test.png");
-            AacItem original=parse(raw);AacItem recovered=AacHomeLayout.INSTANCE.recoverLegacyLinks(original);
-            check(recovered.getChildren().contains("wc_diaper_change"),"Known old route gains approved diaper choice: "+id);
-            check(recovered.getChildren().containsAll(old),"No old link removed: "+id);
-            check(AacHomeLayout.INSTANCE.recoverLegacyLinks(recovered).equals(recovered),"Link recovery idempotent: "+id);
-            check(original.getChildren().equals(old),"Stored links immutable: "+id);
-            for(String flag:List.of("userEdited","locked","translationManualOverride")) {
-                AacItem protectedItem=parse(new JSONObject(raw.toString()).put(flag,true));
-                check(AacHomeLayout.INSTANCE.recoverLegacyLinks(protectedItem).equals(protectedItem),"Explicitly edited legacy-shaped list preserved: "+flag);
-            }
-            AacItem unknown=parse(new JSONObject(raw.toString()).put("children",new JSONArray(List.of("my_custom_child"))));
-            check(AacHomeLayout.INSTANCE.recoverLegacyLinks(unknown).equals(unknown),"Unknown shape not guessed: "+id);
+            AacItem original=parse(raw);
+            AacItem diaper=AacStarterContentV1.INSTANCE.items().stream().filter(i->i.getId().equals("wc_diaper_change")).findFirst().orElseThrow();
+            AacItem legacyDiaper=parse(new JSONObject().put("id","wc_diaper_change").put("visibleUnderIds",new JSONArray()));
+            AacItem mergedDiaper=AacCatalogMerge.INSTANCE.merge(diaper,legacyDiaper,Collections.emptyList());
+            check(AacCatalogGraph.INSTANCE.storedChildren(original,List.of(original,mergedDiaper)).contains(mergedDiaper),"Existing merged child already supplies shared diaper route: "+id);
+            check(original.getChildren().equals(old),"Shared route does not rewrite parent: "+id);
         }
         JSONObject spec=new JSONObject(java.nio.file.Files.readString(Path.of(args[0]).getParent().resolve("lana-grid-v4.json")));
         Method overlay=AacGridV4.class.getDeclaredMethod("overlaySpec",JSONObject.class,Collection.class);overlay.setAccessible(true);
