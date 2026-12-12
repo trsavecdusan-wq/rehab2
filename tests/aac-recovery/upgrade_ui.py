@@ -28,6 +28,15 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  local=out/'synthetic-photo.png';local.write_bytes(photo)
  shell('mkdir -p '+external+'/icons/custom '+external+'/audio')
  adb('push',str(local),external+'/icons/custom/p1-photo.png')
+ # An external filename alone is not a private patient image assignment. Seed
+ # the same private binding format as an actual photo import, in this emulator
+ # only. Preserve and compare the entire index and immutable original.
+ image_index=f'{root}/{owner}/images.properties'
+ old_index=shell('cat '+image_index) if shell('test -f '+image_index+' && echo yes').strip()=='yes' else ''
+ original=f'{root}/{owner}/originals/00000000-0000-4000-8000-000000000001.png'
+ shell('mkdir -p '+f'{root}/{owner}/originals');adb('push',str(local),original)
+ push_text(image_index,old_index+'\np1_personal_photo=00000000-0000-4000-8000-000000000001.png\n')
+ private_index_before=shell('cat '+image_index);private_hash_before=shell('sha256sum '+original)
  import io,wave
  audio=io.BytesIO()
  with wave.open(audio,'wb') as wav:wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(16000);wav.writeframes(b'\0\0'*1600)
@@ -43,6 +52,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  assert shell(f'cat {root}/active.properties')==active and 'CI Contact' in shell('cat '+pref)
  assert 'enabled=true' in shell('cat '+grid_setting),'V4 patient setting changed'
  assert 'synthetic personal file' in shell('cat '+marker)
+ assert shell('cat '+image_index)==private_index_before and shell('sha256sum '+original)==private_hash_before,'Private image assignment or original changed'
  after_hashes=all_hashes(shell('find '+external+' -type f -exec sha256sum {} \\;'))
  assert all(after_hashes.get(path)==value for path,value in before_hashes.items()),'Existing external source changed'
  def grid(t):return [n.get('content-desc') for n in t.iter('node') if n.get('content-desc')]
@@ -59,6 +69,7 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  checks.append('Actual patient UI exposes eye and ear under pain, including all three side choices; screenshots require visual review')
  restart();tap(save('aac-home-drink'),'PIJAČA');tap(save('aac-drink'),'ČAJ')
  assert node(save('aac-personal-drink-route'),'OSEBNA SLIKA') is not None,'Stored personal drink route hidden by fixed choices'
+ checks.append('Private imported image binding and immutable original preserved; inspect personal drink screenshot for actual image')
  checks.append('A saved personal child remains accessible alongside the approved tea choices')
  restart();tap(save('aac-home-toilet'),'TOALETA');toilet=save('aac-restored-toilet')
  for label in ['LULAT','BLATO','MENJAVA','SESTRA','MOKRA','UMAZANA']:assert node(toilet,label) is not None,('Missing approved toilet choice',label)
