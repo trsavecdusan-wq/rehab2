@@ -1,5 +1,18 @@
 # SM-X306B — dvourni pregled po popravku Auto Blockerja
 
+## Dopolnilna meritev odziva — 04.17 CET
+
+Po končanih lokalnih kompilacijah, ob tekočem spremljevalniku v5 in obeh priklopljenih napravah, je bilo na SM-X306B izvedenih deset `get-state` ter deset neposrednih `shell echo` odgovorov. Meritev zajema zagon lastnega odjemalca do njegovega izhoda, meja je šest sekund; skupnega ADB strežnika ne spreminja.
+
+| Meritev | Uspeh | Mediana | P95 |
+|---|---|---|---|
+| Stanje ADB | 10/10 | 59,6 ms | 93,1 ms |
+| Dejanski povratni odgovor tablice | 10/10 | 101,7 ms | 114,2 ms |
+
+Izvirni časi so v `build/adb-stability/client-latency-20261212.json`. To je kratek preizkus pri navedeni obremenitvi, ne dokaz 24-urne stabilnosti ali razlaga prejšnjih časovnih iztekov. Po približno 2,69 ure je monitor zabeležil 323 vzorcev, 310 uspešnih, 13 iztekov v 12 zaporedjih in 12 naslednjih obnovitev; zadnje stanje je `device`. Dvourni rezultat spodaj ostaja nespremenjen.
+
+## Dvourna kontrolna točka
+
 **Obdobje:** 12. 12. 2026 od 01.36 do 03.36 CET (00.36–02.36 UTC). Spremljevalnik v5, interval 30 sekund, cilj 24 ur. Razvoj, kompilacije in fizični preizkusi so potekali sočasno.
 
 | Meritev | Rezultat |
