@@ -21,19 +21,25 @@ def design_system_ui(active):
  catalogue='/sdcard/Android/data/com.rehab2/files/NovaRehab/data/aac_items.json'
  stored_catalogue=shell('cat '+catalogue)
  grid_file=data+'/shared_prefs/aac_grid_settings.xml'
- v4_file=f'{root}/{owner}/grid-v4.properties'
  original_grid=shell('cat '+grid_file) if shell('if test -f '+grid_file+'; then echo yes; fi').strip()=='yes' else None
- original_v4=shell('cat '+v4_file) if shell('if test -f '+v4_file+'; then echo yes; fi').strip()=='yes' else None
  try:
   for grid in (3,4,5,6):
    for scale in ('1.0','2.0'):
     adb('shell','am','force-stop',pkg)
     push_text(grid_file,f'<map><int name="aac_grid_size" value="{grid}" /></map>')
-    push_text(v4_file,'_version=1\nenabled='+str(grid==5).lower()+'\n')
     shell('settings put system font_scale '+scale);restart()
     for language in ('sl','uk'):
      if language=='uk':
       tap(save('p3-grid-language'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-grid-picker'),'UA')
+     if grid!=5:
+      call_settings()
+      preview_labels=[json.loads(Path('app/src/main/assets/localization/'+lang+'.json').read_text())['call.previewGrid'] for lang in ('sl','uk')]
+      for attempt in range(18):
+       options=save('p3-preview-options')
+       chosen=next((label for label in preview_labels if node(options,label) is not None),None)
+       if chosen:tap(options,chosen);break
+       scroll_page(options)
+      else:raise AssertionError('Missing translated grid preview')
      tree=save(f'p3-grid-{grid}-{scale}-{language}')
      container=node(tree,'com.rehab2:id/mainAacGridContainer');assert container is not None
      rows=list(container);assert len(rows)==grid,(grid,len(rows))
@@ -45,11 +51,12 @@ def design_system_ui(active):
       assert node(children,'OKO' if language=='sl' else 'ОКО') is not None
       assert node(children,'UHO' if language=='sl' else 'ВУХО') is not None
       restart()
+     if grid!=5:tap(tree,'com.rehab2:id/btnCloseCallPreview')
      if language=='uk':
       tap(save('p3-grid-language-return'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-grid-picker-return'),'SI')
  finally:
   adb('shell','am','force-stop',pkg)
-  for path,value in ((grid_file,original_grid),(v4_file,original_v4)):
+  for path,value in ((grid_file,original_grid),):
    if value is None:shell('rm -f '+path)
    else:push_text(path,value)
   shell('settings put system font_scale 1.0');restart()
