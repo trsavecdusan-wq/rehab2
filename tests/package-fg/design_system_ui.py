@@ -67,7 +67,10 @@ def design_system_ui(active):
  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1);pin('0416')
  tap(seek('com.rehab2:id/btnSettingsHubSpeech'),'com.rehab2:id/btnSettingsHubSpeech')
  for control in ('editFixedTopRowDelay','editSingleIconDelay','editSubIconDelay'):
-  tap(seek('com.rehab2:id/'+control),'com.rehab2:id/'+control)
+  timing=seek('com.rehab2:id/'+control)
+  label=node(timing,'com.rehab2:id/'+control).get('text','')
+  assert '\n' in label and label.split('\n')[0].strip(), 'Timing picker lost its persistent label'
+  tap(timing,'com.rehab2:id/'+control)
   tap(save('p3-delay-options-'+control),'100 ms')
   tap(seek('com.rehab2:id/'+control),'com.rehab2:id/'+control)
   options=save('p3-delay-selected-'+control)

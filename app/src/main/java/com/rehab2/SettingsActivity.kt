@@ -1554,9 +1554,11 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         switchReturnToRootAfterSentence.isChecked = settings.returnToRootAfterSentenceEnabled
         switchClearSentenceAfterSentence.isChecked = settings.clearSentenceAfterSentenceEnabled
         switchPartialSentenceAutoReturn.isChecked = settings.partialSentenceAutoReturnEnabled
-        editFixedTopRowDelay.setText(measure(settings.fixedTopRowSpeakDelayMs, "ms"))
-        editSingleIconDelay.setText(measure(settings.mainIconSpeakDelayMs, "ms"))
-        editSubIconDelay.setText(measure(settings.subIconSpeakDelayMs, "ms"))
+        // A populated picker hides its hint. Keep the localized purpose visible
+        // alongside the value so the three timing controls remain distinguishable.
+        editFixedTopRowDelay.setText("${editFixedTopRowDelay.hint}\n${measure(settings.fixedTopRowSpeakDelayMs, "ms")}")
+        editSingleIconDelay.setText("${editSingleIconDelay.hint}\n${measure(settings.mainIconSpeakDelayMs, "ms")}")
+        editSubIconDelay.setText("${editSubIconDelay.hint}\n${measure(settings.subIconSpeakDelayMs, "ms")}")
         editAutoSentenceDelay.setText(
             if (settings.autoSpeakSentenceEnabled) {
                 measure(settings.autoSpeakSentenceDelayMs, "ms")
