@@ -162,9 +162,9 @@ try:
   design_surfaces_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'P3 gallery, recovery and call diagnostics presentation; synthetic emulator, screenshots require visual review; no physical or live call claim'},indent=2))
   raise SystemExit(0)
- if os.environ.get('VIDEO_UI_SCENARIO')=='design_modules':
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('design_modules','design_modules_middle'):
   exec(Path('tests/package-fg/design_modules_ui.py').read_text())
-  design_modules_ui(active)
+  design_modules_ui(active,('1.3','1.45') if os.environ.get('VIDEO_UI_SCENARIO')=='design_modules_middle' else ('1.0','2.0'))
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'P3 radio and module presentation; visual review separate'},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='design_system':

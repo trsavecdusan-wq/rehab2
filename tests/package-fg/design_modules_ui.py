@@ -1,5 +1,5 @@
 """P3 presentation acceptance on a network-blocked, disposable emulator only."""
-def design_modules_ui(active):
+def design_modules_ui(active,scales=('1.0','2.0')):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
  packs={lang:json.loads(Path('app/src/main/assets/localization/'+lang+'.json').read_text()) for lang in ('sl','uk')}
  sl=packs['sl']
@@ -23,7 +23,7 @@ def design_modules_ui(active):
   label=pack['screen.modules.label.'+which]
   if node(t,label) is None:tap(t,pack['screen.modules.more']);t=save('p3-module-overflow')
   tap(t,label);time.sleep(1)
- for scale in ('1.0','2.0'):
+ for scale in scales:
   shell('settings put system font_scale '+scale);restart()
   for language in ('sl','uk'):
    pack=packs[language]
@@ -48,4 +48,4 @@ def design_modules_ui(active):
  assert shell('cat '+radio)==radio_before,'Display rewrote saved radio labels'
  assert shell(f'cat {root}/active.properties')==active
  shell('settings put system font_scale 1.0');restart()
- checks.append('P3 full radio names/custom labels and unchanged station file; learning, games voluntary start/exit and empty music in SL/UK at 1x/2x. Synthetic emulator only, screenshots need visual review.')
+ checks.append('P3 full radio names/custom labels and unchanged station file; learning, games voluntary start/exit and empty music in SL/UK at font scales '+','.join(scales)+'. Synthetic emulator only, screenshots need visual review.')
