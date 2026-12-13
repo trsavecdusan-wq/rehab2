@@ -182,3 +182,15 @@ Konkreten popravek za 1004: slike delov sestavljanke so bile omejene na 64 dp, p
 
 
 1004: podpisana 49145681250 in fotografska UI 49145729896/49145740941 uspejo. Pregledana UK pomoč sestavljanke pri 2,0 potrdi večje sorazmerne dele in cele kontrole. 1006: podpisana 49147171613 uspe, prvi klicni matriki 49147183877/49147189469 pa ne: pomožni uiautomator dump se konča s 137. To ni dokaz napake klicne povezave. Izolirani test zdaj bere izmerjene meje dejanskih Androidovih tipk in DOM ter zajame zaslon; ločeni VM za zajem drevesa ni potreben. Ponovitev je zahtevana.
+
+
+## Klicni pregled 1006 in priprava 1008
+
+Telefonski pregled 49148730681 uspe: dejanski native IncomingCallPanel in spletni klicni zaslon, SL/UK × 1/1,3/1,45/2, pri 360 dp. Pregledana zajema dohodnega in povezanega klica UK pri 2,0: sprejem/zavrnitev sta vidna, dolgi podatki sogovornika se pomikajo, glavno in malo video okno ohranita razmerje, KONČAJ KLIC je dosegljiv. Barvna slika je sintetična; test nima omrežja ali dovoljenj za kamero/mikrofon in ne potrjuje žive povezave ali zvoka.
+
+Tablični 49148733540 ni uspel pri izhodu, ker je med prvim merjenjem (1920×1092) in naslednjim zajemom (1200×1812) nastala sprememba orientacije. Stara koordinata gumba ni več veljala. Pripomoček zdaj zahteva portrait, čaka na pokončne mere in po pomiku pred dotikom znova bere dejanske meje. Nova ponovitev teče skupaj s preizkusom obnovitve 58 poti v 1008.
+
+Dodani so še preostali predstavitveni primeri učenja (črke/beseda–slika, barve/slika–beseda, zaporedje, dnevi, datum, ura) pri 2,0 SL/UK. Ti niso ponovitev že uspešne naloge predmeti/ista slika. Rezultati še sledijo.
+
+
+1008: tablični klicni pregled 49150604471 in šest dodatnih oblik učenja 49151166597 uspe. Vizualno pregledana UK datum/pomoč in dnevi pri 2,0: cele kontrole in števila, brez vidnega odrezovanja. Učni jezik SL je ločen od UK menijev. Nadomestni portret je povečana majhna sistemska slika; 1010 jo zamenja s centralnim sorazmernim izrisom. Živa kamera/zvok s tem nista preverjena.

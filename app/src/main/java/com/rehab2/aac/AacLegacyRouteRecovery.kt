@@ -63,7 +63,7 @@ object AacLegacyRouteRecovery {
         val storedIds = (0 until raw.length()).map { raw.getJSONObject(it).getString("id") }.toSet()
         val historical = historical(c)
         check(storedIds.containsAll(historical)) { "HISTORICAL_SET_INCOMPLETE" }
-        val catalog = AacHomeLayout.baseCatalog(c, AacCatalogMerge.withDefaults(AacStarterContentV1.items(), AacEditorStorage.loadItems(c)))
+        val catalog = AacRuntimeCatalog.base(c)
         val hidden = AacEditorStorage.hiddenItemIds(c)
         val plan = plan(catalog, hidden, historical)
         val privateRoot = File(c.noBackupFilesDir, "aac-patients")

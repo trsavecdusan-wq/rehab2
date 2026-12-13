@@ -24,7 +24,7 @@ object IncomingCallPanel {
         content.addView(status)
         val portrait = ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = peerLabel
-            setImageResource(android.R.drawable.ic_menu_myplaces)
+            setImageDrawable(ContactPlaceholder())
         }
         content.addView(portrait, LinearLayout.LayoutParams(-1,
             minOf(RehabDesign.dp(context, 240), (context.resources.displayMetrics.heightPixels * .25f).toInt())))

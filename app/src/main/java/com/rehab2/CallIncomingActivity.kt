@@ -39,7 +39,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
                                 val b=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,b);var sample=1
                                 while(b.outWidth/sample>512||b.outHeight/sample>512)sample*=2
                                 android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})}
-                        }.getOrNull();runOnUiThread{if(!done&&!isFinishing&&owner==CallContactStore.patient(this@CallIncomingActivity)){if(bitmap!=null)portrait.setImageBitmap(bitmap) else portrait.setImageResource(android.R.drawable.ic_menu_myplaces)} else bitmap?.recycle()}}
+                        }.getOrNull();runOnUiThread{if(!done&&!isFinishing&&owner==CallContactStore.patient(this@CallIncomingActivity)){if(bitmap!=null)portrait.setImageBitmap(bitmap) else portrait.setImageDrawable(com.rehab2.ui.ContactPlaceholder())} else bitmap?.recycle()}}
                             displayCached();if(CallNetwork.peer(this@CallIncomingActivity)&&runCatching{CallNetwork.request(this@CallIncomingActivity,"status")}.isSuccess)displayCached()
                         }.start()
                     }

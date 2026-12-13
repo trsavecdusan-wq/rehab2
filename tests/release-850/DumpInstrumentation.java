@@ -220,7 +220,9 @@ public class DumpInstrumentation extends Instrumentation {
         byte[] originalHash=digest(original),indexBytes=readAll(index);
         Object recovery=loader.loadClass("com.rehab2.aac.AacLegacyRouteRecovery").getField("INSTANCE").get(null);
         Object review=invoke(recovery,"prepare",isolated),plan=invoke(review,"getPlan");
-        check(((java.util.List<?>)plan.getClass().getField("additions").get(plan)).size()==19,"Expected 19 reviewed links");
+        int linkCount=((java.util.List<?>)plan.getClass().getField("additions").get(plan)).size();
+        check(linkCount>0&&linkCount<=19,"Expected bounded missing links only");
+        check(((java.util.Set<?>)plan.getClass().getField("unresolved").get(plan)).isEmpty(),"Review leaves unresolved routes");
         java.util.List<?> base=(java.util.List<?>)invoke(review,"getCatalogue");
         invoke(recovery,"activate",isolated,review);
         check(java.util.Arrays.equals(source,readAll(catalog)),"Activation rewrote original catalogue");
@@ -269,7 +271,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(applied.equals(invoke(recovery,"apply",isolated,base)),"Approval not retained after return to patient");
         invoke(recovery,"disable",isolated);check(base.equals(invoke(recovery,"apply",isolated,base))&&!state.exists(),"Disable did not restore original routes");
         check(java.util.Arrays.equals(source,readAll(catalog))&&java.util.Arrays.equals(indexBytes,readAll(index))&&java.util.Arrays.equals(originalHash,digest(original)),"Rollback changed personal data");
-        return "PASS installed APK: 58 routes, 19 links, verified private copies, immutable catalogue/images, stale source, corrupt backup, patient switch and disable; isolated synthetic UID only";
+        return "PASS installed APK: 58 routes, "+linkCount+" missing links, real main fallback graph, verified private copies, immutable catalogue/images, stale source, corrupt backup, patient switch and disable; isolated synthetic UID only";
     }
     private String testAacRecovery()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");

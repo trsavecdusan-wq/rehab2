@@ -387,7 +387,7 @@ class LocalizationTest(unittest.TestCase):
             for pack in self.packs.values():self.assertIn('icon.source.'+source,pack)
     def test_fallback_graph_unchanged_and_fully_localized(self):
         import hashlib
-        source=(ROOT/'app/src/main/java/com/rehab2/MainActivity.kt').read_text(encoding='utf-8')
+        source=(ROOT/'app/src/main/java/com/rehab2/aac/AacRuntimeDefaults.kt').read_text(encoding='utf-8')
         baseline=json.loads((ROOT/'tests/package-fg/fallback-baseline.json').read_text(encoding='utf-8'))
         structure={}
         for line in source.splitlines():

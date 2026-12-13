@@ -34,3 +34,6 @@ Pri nadaljnjem prenosu mora obstajati en avtoritativni vir. Vzporedni zapis v st
 Pregledani poti pisanja sta aktivacija iz obstoječega zaščitenega urejevalnika in povrnitev, ki izbriše samo odobritev. Pred aktivacijo obstoječi PatientImageStore izdela zasebno kopijo in adapter primerja vse kopirane vire. Branje preverja isti profil, katalog, kopijo in dovoljene povezave; napaka ohrani prvotni prikaz. Izvirni katalog, fotografije, govor in splošne nastavitve niso prepisani. Kopija zajame vezane zasebne slike; to ni celovita varnostna kopija galerije/P8.
 
 Posodobljen je samo vnos tega pregledanega razreda v konservativnem inventarju. Inventar še vedno ni dokaz popolnosti kataloga vseh nastavitev. Sintetični Androidov test aktivacije, zavrnitve spremenjenega vira/kopije, menjave profila in povrnitve je pripravljen; rezultat CI se beleži v DEVELOPMENT_STATUS.md.
+
+
+1010: en obstoječi bralni dostop do oznake starega domačega razporeda je prestavljen iz MainActivity v AacRuntimeCatalog. Ista datoteka, ključi in privzete vrednosti; ni novih zapisov ali migracije nastavitev. Pregled in glavna mreža uporabljata isto sestavo kataloga.

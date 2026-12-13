@@ -45,21 +45,21 @@ def legacy_routes_ui(active):
   assert shell('cat '+path)==preserved,'Startup changed the reviewed catalogue'
   def captions(t):return [n.get('content-desc') for n in t.iter('node') if n.get('content-desc')]
   assert captions(home)==captions(after),'Home changed'
-  tap(after,'RABIM');t=save('legacy-route-need')
-  # The added categories are reached through the actual paginated communicator.
-  found=set()
+  # Validate actual additional toilet choices, including page two. Other historical
+  # categories can already be roots through the unchanged Main fallback placements.
+  tap(after,'TOALETA');t=save('legacy-route-toilet')
+  found=set();required={'TAKOJ','KMALU','ZELO NUJNO','PEČE','KRI','SRBI','BOLI'}
   for page in range(5):
-   for key in ('NEGA','ZDRAVJE','TEŽAVA','VEČ'):
+   for key in required:
     if node(t,key) is not None:found.add(key)
-   if len(found)==4:break
-   candidates=[n for n in t.iter('node') if n.get('content-desc') in found]
-   if not candidates:break
+   if found==required:break
+   candidates=[n for n in t.iter('node') if n.get('content-desc') and n.get('clickable')=='true']
+   assert candidates,'No AAC tile for page gesture'
    x,y,r,b=map(int,re.findall(r'\d+',candidates[0].get('bounds')))
-   # MainActivity.handleMainAacTileTouch changes pages on a horizontal swipe.
-   shell(f'input swipe {r-4} {(y+b)//2} {x+4} {(y+b)//2} 250');time.sleep(.4)
-   t=save('legacy-route-need-page-'+str(page))
+   shell(f'input swipe {r-12} {(y+b)//2} {x+12} {(y+b)//2} 450');time.sleep(.4)
+   t=save('legacy-route-toilet-page-'+str(page))
   (out/'legacy-route-ui-categories.json').write_text(json.dumps(sorted(found)))
-  assert found=={'NEGA','ZDRAVJE','TEŽAVA','VEČ'},('Restored categories not visible',found)
+  assert found==required,('Restored toilet choices not visible',found)
   editor();t=message();tap(t,sl['aac.routes.undo']);time.sleep(1)
   assert shell('cat '+path)==preserved and shell(f'cat {root}/active.properties')==active
   checks.append('Protected editor reviews, verifies backup, activates and disables route overlay; main grid and source bytes unchanged. Categories observed: '+','.join(sorted(found))+'. Full 58-route physical traversal remains separate.')

@@ -67,7 +67,7 @@
       "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
       "proposedUk": {},
       "audio": "NOT_LISTENED",
-      "image": "PENDING_INDIVIDUAL_REVIEW"
+      "image": "FULL_RES_REVIEW: seated adult and crossed walking symbol. Supports inability to move/walk, not validated as all movement. Retained existing image; patient recognition NOT_VERIFIED."
     },
     {
       "id": "cannot_speak",
@@ -93,7 +93,7 @@
         "speech": "Я не можу зрозуміти."
       },
       "audio": "NOT_LISTENED",
-      "image": "PENDING_INDIVIDUAL_REVIEW"
+      "image": "FULL_RES_REVIEW: existing question mark / speech bubble with ear gesture; may also suggest hearing difficulty. Retained existing image; patient recognition NOT_VERIFIED."
     },
     {
       "id": "care",
