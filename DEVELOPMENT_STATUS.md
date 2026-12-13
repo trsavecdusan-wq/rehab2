@@ -2,24 +2,31 @@
 
 ```text
 CURRENT_PACKAGE: P2
-CURRENT_STATUS: IN_PROGRESS
-CURRENT_EFFORT: HIGH
+CURRENT_STATUS: READY_FOR_NEXT_PACKAGE
+CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
+USER_DECLARED_EFFORT: HIGH
 REQUESTED_EFFORT: HIGH
 NEXT_PACKAGE: P3
 RECOMMENDED_EFFORT: HIGH
 EFFORT_CHANGE_REQUIRED: NO
 EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HIGH.
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Trenutno ni potreben; nadaljujemo fizični pregled ogledala. HIGH je uporabnikova potrditev, ne odčitek orodja.
-SAFE_WORK_WHILE_WAITING: Preverjanje transformacije, orientacije fotografij in sproščanja obstoječe kamere; osebnih fotografij ne ustvarjamo ali spreminjamo.
-TEST_RESULTS: VERIFIED podpisana 978, emulatorjeva nadgradnja, fizični pregled 537 zapisov/68 osebnih vezav, ohranjenih 1051 datotek/25 mest, sintetični resolver Android 16. Omejitve so izrecno navedene.
-UPDATED_AT: 2026-12-13T05:47:13+01:00
+USER_ACTION: Za prehod P2 → P3 ni potrebna nova sprememba zahtevnosti; uporabnik je HIGH že potrdil.
+SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
+TEST_RESULTS: VERIFIED podpisana 980, emulator SL/UK 1,0/2,0, fizično ogledalo in namerno posneta fotografija, Android Matrix/JPEG, sproščanje kamere, 1051 enakih zunanjih datotek in nespremenjena glavna mreža. Klicni transport in prednost kamere sta programsko preverjena; nov fizični klic/AI-zajem v 980 nista izvedena.
+UPDATED_AT: 2026-12-13T06:45:00+01:00
 ```
 
-## P2 – začetek po potrditvi HIGH
+## P2 – preverjena 1.2.980 / 11168, pripravljeno za P3
 
-Uporabnik je potrdil HIGH 13. 12. 2026. `MirrorPanel`, `MirrorPolicy`, `CameraOwnership` in `PatientGallery` že obstajajo. Prednost klica in generacijski časovniki so že testirani; 100 fizičnih ciklov na SM-T575/878 ni dokaz orientacije žive slike na SM-X306B/978. P2 najprej preveri to razliko in transformacijo/shranjevanje, brez novega vzporednega mehanizma.
+- **POPRAVEK:** `MirrorPanel` ne ponavlja senzorjeve rotacije in zrcaljenja, ki ju že vsebuje predogled Camera2. Nova geometrija ohrani razmerje slike in zapolni okno z enakomernim obrezovanjem. Kratki prevedeni gumbi NAZAJ / SLIKAJ / KAMERA so v SL/UK čitljivi tudi pri povečavi pisave 2,0. Shranjevanje JPEG ostane v obstoječem `PatientGallery`.
+- **VERIFIED podpisana gradnja:** [49069977019](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49069977019), vir `a7123e92dcea469b703360e0b4b2190ebc0e9fb6`. Samo SM-X306B je nadgrajena iz 978 na **980 / 11168** z istim certifikatom. SHA-256 APK `fa1ea2bfe02cae0186c3848aba3ebb6946e4544d83dbb4840152772027b49077`. SM-T575 in Huawei ostajata na 932; skupna OTA na 938.
+- **VERIFIED fizično:** sprednji in zadnji tok, šest preklopov senzorja, ponovna odprtja in sproščanje kamere, samodejni povratek na sprednjo kamero. Uporabnik potrdi pokončen obraz, pravilno razmerje in zrcaljenje. Po njegovem namernem pritisku SLIKAJ je nova fotografija najdena in vizualno pregledana v lokalni galeriji: pokončna in brez vidnega raztezanja. Zasebni zajemi niso objavljeni. Podrobnosti ciklov in omejitev so v [poročilu P2](docs/P2_MIRROR_CAMERA_REVIEW.md).
+- **VERIFIED ohranitev:** pred/po nadgradnji vseh 1051 zunanjih datotek ohrani SHA-256, nič dodanega/odstranjenega; ID-ji, napisi in meje glavne mreže so enaki. To ni celovit izvoz zasebne baze. Uporabnikova poznejša fotografija je nov nameren zasebni vnos. Radio/medijska glasnost ostaja 0 po njegovi zahtevi.
+- **VERIFIED testi:** lokalna kompilacija in celotni JVM, 1928 geometrijskih kontrol / 320 kombinacij, 2003 kontrol lastništva kamere/časovnikov, 53 jezikovnih testov. Na fizičnem Androidu 16 dejanski razredi APK v izoliranem UID uspejo pri 48 kombinacijah Android Matrix in osmih orientacijah JPEG/EXIF, vključno z zaščito izvirnika in zavrnitvijo zastarelega profila. [Končni emulator 49071136197](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49071136197) potrdi podpisano nadgradnjo, SL/UK pri pisavi 1,0/2,0, 16 preklopov kamer, onemogočeno fotografiranje in nespremenjen sintetični profil/mrežo.
+- **VERIFIED programska regresija:** [klicni transport 49070620800](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49070620800) uspe v štirih kombinacijah klicatelja in prepisa, z dvosmernimi sintetičnimi mediji, AAC, ponovnim ICE in sprostitvijo. Prednost spremljanje → ogledalo → klic je preverjena z determinističnim modelom. **NOT_TESTED na 980:** fizični klic med odprtim ogledalom, resnična seja spremljanja s kamero/AI, mobilna omrežja in slušna kakovost. Ti rezultati niso nadomeščeni z emulatorjem ali kompilacijo.
+- **READY_FOR_NEXT_PACKAGE v obsegu P2:** geometrija ogledala in fizično shranjevanje sta preverjena; navedene integracijske omejitve ostanejo v načrtu. P3 nadaljuje pri že potrjenem HIGH. Konkretni izrezi spodnje navigacije, radia/statusa in dolgih diagnostičnih dialogov še niso odpravljeni. F + G in P0–P14 kot celota ostajata PARTIAL.
 
 ## P1 – preverjena obnova in razvojni dostop, 978 / 11166
 
