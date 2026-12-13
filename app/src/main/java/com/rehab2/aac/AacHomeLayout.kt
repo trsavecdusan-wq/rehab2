@@ -45,6 +45,9 @@ object AacHomeLayout {
     }
 
     fun catalog(context: Context, stored: Collection<AacItem>): List<AacItem> {
+        return AacLegacyRouteRecovery.apply(context, baseCatalog(context, stored))
+    }
+    internal fun baseCatalog(context: Context, stored: Collection<AacItem>): List<AacItem> {
         if (!enabled(context)) return DevelopmentDrafts.merge(context, stored.toList())
         return DevelopmentDrafts.merge(context, AacGridV4.apply(context, (AacStarterContentV1.items() + stored).associateBy { it.id }.values.map(::decorate)))
     }

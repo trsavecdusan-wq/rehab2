@@ -203,11 +203,61 @@ object AacTextCorrections842 {
         Correction("vending_photo_step_2", "uk", "speech", "КРОК 2.", "Подивіться на зображення другого кроку."),
         Correction("move_me", "uk", "speech", "Мені потрібно: пересуньте мене.", "Будь ласка, пересуньте мене."),
     )
+    private data class ReviewedCorrection(val id: String, val kind: String, val old: String, val key: String)
+    // Reviewed machine translations only. Targets use the existing central language packs.
+    private val recoveredTranslations = listOf(
+        ReviewedCorrection("call_nurse","label","Покличте сестру","content.legacyRecovery.call_nurse.label"),
+        ReviewedCorrection("call_nurse","speech","Будь ласка, покличте сестру.","content.legacyRecovery.call_nurse.speech"),
+        ReviewedCorrection("cannot_understand","speech","Не можемо зрозуміти.","content.legacyRecovery.cannot_understand.speech"),
+        ReviewedCorrection("care","label","Негатив","content.legacyRecovery.care.label"),
+        ReviewedCorrection("care","speech","негатив","content.legacyRecovery.care.speech"),
+        ReviewedCorrection("cold_hot","label","ХОЛОДНО/ГАРЯЧЕ","content.legacyRecovery.cold_hot.label"),
+        ReviewedCorrection("cold_hot","speech","холодно або гаряче","content.legacyRecovery.cold_hot.speech"),
+        ReviewedCorrection("hat","label","Капа","content.legacyRecovery.hat.label"),
+        ReviewedCorrection("hat","speech","Мені потрібна капа.","content.legacyRecovery.hat.speech"),
+        ReviewedCorrection("jacket","label","ЯКНО","content.legacyRecovery.jacket.label"),
+        ReviewedCorrection("more","label","ВЕЧ","content.legacyRecovery.more.label"),
+        ReviewedCorrection("more","speech","веч","content.legacyRecovery.more.speech"),
+        ReviewedCorrection("movement_pain","label","Болі при переміщенні","content.legacyRecovery.movement_pain.label"),
+        ReviewedCorrection("movement_pain","speech","Болі мене при переміщенні.","content.legacyRecovery.movement_pain.speech"),
+        ReviewedCorrection("other","label","ДРУГО","content.legacyRecovery.other.label"),
+        ReviewedCorrection("other","speech","друго","content.legacyRecovery.other.speech"),
+        ReviewedCorrection("scarf","label","Шаль","content.legacyRecovery.scarf.label"),
+        ReviewedCorrection("scarf","speech","Мені потрібна шаль.","content.legacyRecovery.scarf.speech"),
+        ReviewedCorrection("uncomfortable","label","Неприємно","content.legacyRecovery.uncomfortable.label"),
+        ReviewedCorrection("uncomfortable","speech","Мені неприємно.","content.legacyRecovery.uncomfortable.speech"),
+        ReviewedCorrection("wc_blood","label","КРІ","content.legacyRecovery.wc_blood.label"),
+        ReviewedCorrection("wc_blood","speech","Видим кров.","content.legacyRecovery.wc_blood.speech"),
+        ReviewedCorrection("wc_help","speech","Мені потрібно: допомога.","content.legacyRecovery.wc_help.speech"),
+        ReviewedCorrection("wc_itching","label","Допоможіть мені","content.legacyRecovery.wc_itching.label"),
+        ReviewedCorrection("wc_itching","speech","Допоможіть мені, будь ласка.","content.legacyRecovery.wc_itching.speech"),
+        ReviewedCorrection("wc_now","speech","Мені потрібно: зараз.","content.legacyRecovery.wc_now.speech"),
+        ReviewedCorrection("wc_pain","label","Болі","content.legacyRecovery.wc_pain.label"),
+        ReviewedCorrection("wc_pain","speech","Мене болить.","content.legacyRecovery.wc_pain.speech"),
+        ReviewedCorrection("wc_please","label","ПРОСИМ","content.legacyRecovery.wc_please.label"),
+        ReviewedCorrection("wc_please","speech","Просимо.","content.legacyRecovery.wc_please.speech"),
+        ReviewedCorrection("wc_soon","speech","Мені потрібно: скоро.","content.legacyRecovery.wc_soon.speech"),
+        ReviewedCorrection("what_did_i_say","label","Де я сказала?","content.legacyRecovery.what_did_i_say.label"),
+        ReviewedCorrection("what_did_i_say","speech","Де я сказала?","content.legacyRecovery.what_did_i_say.speech"),
+        ReviewedCorrection("where_root","label","КЖЕ?","content.legacyRecovery.where_root.label"),
+        ReviewedCorrection("where_root","speech","кже?","content.legacyRecovery.where_root.speech")
+    )
     fun resolve(item: AacItem, language: String, kind: String, original: String?): String? {
         if (item.locked || item.userEdited || item.translationManualOverride) return original
+        if (language == "uk" && item.translationGenerated && item.translationSource == "ai") {
+            recoveredTranslations.firstOrNull { it.id == item.id && it.kind == kind && it.old == original }?.let {
+                return com.rehab2.settings.L10n.text(it.key, language)
+            }
+        }
         return corrections.firstOrNull { it.id == item.id && it.language == language && it.kind == kind && it.old == original.orEmpty() }?.text ?: original
     }
     fun previousSpeech(text: String, language: String): List<String> = corrections.filter {
-        it.kind == "speech" && it.language == language && it.text == text && it.old.isNotBlank()
+        it.kind == "speech" && it.language == language && it.text == text && it.old.isNotBlank() && sameSpokenWords(it.old, it.text)
     }.map { it.old }.distinct()
+    // Preserve all files, but never replay different words after a semantic correction.
+    private fun sameSpokenWords(a: String, b: String): Boolean {
+        fun words(value: String) = value.lowercase(java.util.Locale.ROOT)
+            .split(Regex("[^\\p{L}\\p{N}]+" )).filter { it.isNotBlank() }
+        return words(a) == words(b)
+    }
 }

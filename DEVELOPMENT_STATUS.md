@@ -15,14 +15,22 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T18:45:00+01:00
+UPDATED_AT: 2026-12-13T20:06:00+01:00
 ```
+
+## Priprava obnove 58 poti – kandidat 1.2.1008 / 11196
+
+EXTRA HIGH potrjen. Obnova je izrecen pregled v obstoječem zaščitenem urejevalniku. Pred uporabo ponovno preveri profil in kontrolne vsote, uporabi obstoječo zasebno varnostno kopijo in preveri vsak prepisani vir, vključno z vezanimi osebnimi izvirniki. Objavi samo majhno odobritev dodatnih poti za isti UUID; izvornega kataloga ne prepiše. Sprememba kataloga odobritev razveljavi, povrnitev pa odstrani samo odobritev. Ob vsakem branju ponovno preveri dopustnost povezav v dejanskem predstavitvenem grafu. To prepreči poseg v poznejše osebne izbire in podvojene poti.
+
+35 ciljanih polj v 20 starih ukrajinskih strojnih prevodih uporablja centralni jezikovni paket. Spreminja se samo prikaz točno prepoznanih vrednosti z oznako samodejnega prevoda; osebne/ročne vrednosti ostanejo. Govorni fallback po pomenski spremembi ne sme uporabiti posnetka z drugačnimi besedami. Datoteke ostanejo. Lokalno 92 kontrol predpomnilnika/radia/zaščite besedil in 53 jezikovnih testov uspe; to ni slušna ocena. Končna lokalna kompilacija Kotlin in izoliranega Java pripomočka uspe, dodani so Androidov preizkus 58 poti ter UI aktivacije/povrnitve; končni CI še sledi.
+
+**NOT_ACTIVATED:** fizični profil še ni spremenjen, pregled diskovne kopije/povrnitve na tablici in dejansko sprehajanje po vseh poteh še nista opravljena. Soča ni aktivirana. P3 ostaja IN_PROGRESS. Podpisana 1006 je uspešna; telefonska klicna grafika 49148730681 uspe. Tablična 49148733540 se ustavi pri izhodu: med izmerjeno ležečo in zajeto pokončno postavitvijo je test uporabil staro koordinato. Popravljen pripomoček zahteva pokončno orientacijo, počaka nanjo in pred dotikom znova prebere geometrijo. To ni dokaz napake dejanskega klica. Samo razvojna veja; skupni OTA in drugi napravi ostajajo nespremenjeni.
 
 ## P3 – dohodni klic, kandidat 1.2.1006 / 11194
 
 Skupni IncomingCallPanel ohrani stalna gumba za sprejem/zavrnitev pod pomičnim imenom in portretom. Uporablja centralne barve, tipografijo in razmike; upravljanje dovoljenj, zvonjenja in povezave ostane v obstoječi aktivnosti. Lokalna Kotlin/Java kompilacija uspe. Pripravljen je izolirani pregled dejanskega razreda APK in obstoječih spletnih klicnih zaslonov v SL/UK pri štirih povečavah in dveh velikostih zaslona. Pripomoček nima interneta, kamere ali mikrofona; zato ta pregled ne potrjuje delovanja živega klica. CI še sledi.
 
-Podpisana gradnja 1004 (49145681250) je uspešna; fotografska UI 49145729896/49145740941 še tečeta. Na drugi tablici ostaja 1000, skupni OTA in drugi napravi niso spremenjeni. P3 je še IN_PROGRESS, P5 ni aktiviran.
+Podpisana gradnja 1004 (49145681250) in fotografska UI 49145729896/49145740941 uspejo. Pregledan je UK fotografski zaslon pri 2,0; sličice so večje in ohranjajo razmerje. Na drugi tablici ostaja 1000, skupni OTA in drugi napravi niso spremenjeni. P3 je še IN_PROGRESS, P5 ni aktiviran.
 
 ## P3 – preverjeni kandidat 1.2.1002 / 11190; nadaljevanje 1004
 

@@ -13,14 +13,15 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean aacRecoveryTest, mirrorGeometryTest, designSystemTest;
+    private boolean legacyRouteTest, aacRecoveryTest, mirrorGeometryTest, designSystemTest;
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
     private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); designSystemTest=args!=null&&args.containsKey("designSystemTest"); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); legacyRouteTest=args!=null&&args.containsKey("legacyRouteTest"); designSystemTest=args!=null&&args.containsKey("designSystemTest"); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(legacyRouteTest){result.putString("legacyRouteTest",testLegacyRoutes());finish(-1,result);return;}
             if(designSystemTest){result.putString("designSystemTest",testDesignSystem());finish(-1,result);return;}
             if(mirrorGeometryTest){result.putString("mirrorGeometryTest",testMirrorGeometry());finish(-1,result);return;}
             if(aacRecoveryTest){result.putString("aacRecoveryTest",testAacRecovery());finish(-1,result);return;}
@@ -194,6 +195,65 @@ public class DumpInstrumentation extends Instrumentation {
         return "PASS installed APK: "+combinations+" real Android Matrix combinations; 8 saved JPEG EXIF orientations/corner colors, metadata removal, immutable source, corrupt and stale-profile rejection. Synthetic inspector UID only; no patient gallery writes.";
     }
     /** Same installed resolver and Android decoder, only synthetic fixtures in the inspector UID. */
+    private String testLegacyRoutes()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test UID required");
+        final File sandbox=new File(getContext().getExternalFilesDir(null),"legacy-routes-"+java.util.UUID.randomUUID());
+        check(sandbox.mkdirs(),"Fixture directory");
+        final android.content.res.AssetManager assets=getContext().createPackageContext("com.rehab2",0).getAssets();
+        android.content.Context isolated=new android.content.ContextWrapper(getContext()) {
+            @Override public File getExternalFilesDir(String type){return sandbox;}
+            @Override public File getNoBackupFilesDir(){File f=new File(sandbox,"private");f.mkdirs();return f;}
+            @Override public File getCacheDir(){File f=new File(sandbox,"cache");f.mkdirs();return f;}
+            @Override public android.content.res.AssetManager getAssets(){return assets;}
+        };
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);invoke(l10n,"init",isolated);
+        Object images=loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null);
+        Object store=invoke(images,"store",isolated);String patient=(String)invoke(store,"currentPatientId");
+        File catalog=new File(sandbox,"NovaRehab/data/aac_items.json");catalog.getParentFile().mkdirs();
+        byte[] source=readAll(new File(getContext().getExternalFilesDir(null),"legacy-route-fixture.json"));
+        try(FileOutputStream out=new FileOutputStream(catalog)){out.write(source);}
+        File original=new File(isolated.getNoBackupFilesDir(),"aac-patients/"+patient+"/originals/00000000-0000-4000-8000-000000000001.png");original.getParentFile().mkdirs();
+        try(FileOutputStream out=new FileOutputStream(original)){out.write(new byte[]{1,2,3,4});}
+        File index=new File(original.getParentFile().getParentFile(),"images.properties");
+        try(FileOutputStream out=new FileOutputStream(index)){out.write("_version=1\nthank_you=00000000-0000-4000-8000-000000000001.png\n".getBytes("UTF-8"));}
+        byte[] originalHash=digest(original),indexBytes=readAll(index);
+        Object recovery=loader.loadClass("com.rehab2.aac.AacLegacyRouteRecovery").getField("INSTANCE").get(null);
+        Object review=invoke(recovery,"prepare",isolated),plan=invoke(review,"getPlan");
+        check(((java.util.List<?>)plan.getClass().getField("additions").get(plan)).size()==19,"Expected 19 reviewed links");
+        java.util.List<?> base=(java.util.List<?>)invoke(review,"getCatalogue");
+        invoke(recovery,"activate",isolated,review);
+        check(java.util.Arrays.equals(source,readAll(catalog)),"Activation rewrote original catalogue");
+        java.util.List<?> applied=(java.util.List<?>)invoke(recovery,"apply",isolated,base);
+        check(applied.size()==base.size()&&!applied.equals(base),"No overlay or duplicate entries");
+        Object graph=loader.loadClass("com.rehab2.aac.AacCatalogGraph").getField("INSTANCE").get(null);
+        java.util.Set<?> reached=(java.util.Set<?>)invoke(graph,"reachable",applied);
+        org.json.JSONArray historical=new org.json.JSONObject(new String(readAll(new File(getContext().getExternalFilesDir(null),"legacy-route-ids.json")),"UTF-8")).getJSONArray("ids");
+        for(int i=0;i<historical.length();i++)check(reached.contains(historical.getString(i)),"Historical route missing: "+historical.getString(i));
+        File state=new File(index.getParentFile(),"legacy-routes-v1.json");byte[] approved=readAll(state);
+        org.json.JSONObject marker=new org.json.JSONObject(new String(approved,"UTF-8"));
+        File backup=new File(index.getParentFile(),"backups/"+marker.getString("backup"));
+        check(java.util.Arrays.equals(source,readAll(new File(backup,"0-aac_items.json"))),"Backup is not byte exact");
+        boolean imageSaved=false;for(File f:backup.listFiles())if(f.getName().endsWith(original.getName()))imageSaved=java.util.Arrays.equals(digest(f),originalHash);
+        check(imageSaved&&java.util.Arrays.equals(originalHash,digest(original))&&java.util.Arrays.equals(indexBytes,readAll(index)),"Personal source not backed up/preserved");
+        // A later edit invalidates approval instead of being overwritten.
+        try(FileOutputStream out=new FileOutputStream(catalog)){out.write((new String(source,"UTF-8")+" ").getBytes("UTF-8"));}
+        check(base.equals(invoke(recovery,"apply",isolated,base)),"Changed source accepted");
+        boolean rejected=false;try{invoke(recovery,"activate",isolated,review);}catch(java.lang.reflect.InvocationTargetException expected){rejected=true;}
+        check(rejected,"Stale review accepted");
+        try(FileOutputStream out=new FileOutputStream(catalog)){out.write(source);}
+        File backupCatalog=new File(backup,"0-aac_items.json");try(FileOutputStream out=new FileOutputStream(backupCatalog)){out.write(new byte[]{9});}
+        check(base.equals(invoke(recovery,"apply",isolated,base)),"Corrupt backup accepted");
+        try(FileOutputStream out=new FileOutputStream(backupCatalog)){out.write(source);}
+        String other=(String)invoke(store,"createPatient");invoke(store,"selectPatient",other);
+        check(base.equals(invoke(recovery,"apply",isolated,base)),"Another patient inherited routes");
+        rejected=false;try{invoke(recovery,"activate",isolated,review);}catch(java.lang.reflect.InvocationTargetException expected){rejected=true;}
+        check(rejected,"Another profile accepted old review");invoke(store,"selectPatient",patient);
+        check(applied.equals(invoke(recovery,"apply",isolated,base)),"Approval not retained after return to patient");
+        invoke(recovery,"disable",isolated);check(base.equals(invoke(recovery,"apply",isolated,base))&&!state.exists(),"Disable did not restore original routes");
+        check(java.util.Arrays.equals(source,readAll(catalog))&&java.util.Arrays.equals(indexBytes,readAll(index))&&java.util.Arrays.equals(originalHash,digest(original)),"Rollback changed personal data");
+        return "PASS installed APK: 58 routes, 19 links, verified private copies, immutable catalogue/images, stale source, corrupt backup, patient switch and disable; isolated synthetic UID only";
+    }
     private String testAacRecovery()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
         final File sandbox=new File(getContext().getExternalFilesDir(null),"aac-recovery-"+java.util.UUID.randomUUID());

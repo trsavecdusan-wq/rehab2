@@ -28,7 +28,9 @@ def design_calls_ui(active, compact):
       for attempt in range(20):
        raw=adb('shell','cat',evidence,check=False).strip()
        if raw:
-        result=json.loads(raw);break
+        result=json.loads(raw)
+        v=result.get('viewport',{})
+        if result.get('ready') and v.get('h',0)>v.get('w',0):break
        time.sleep(.25)
       assert result and result.get('ready') is True,(tag,result)
       time.sleep(.6)
@@ -42,11 +44,13 @@ def design_calls_ui(active, compact):
         assert n['enabled']==(action=='decline' or state=='ready')
        n=result['scroll'];x=n['x']+n['w']//2;y=n['y'];h=n['h']
        shell(f'input swipe {x} {y+3*h//4} {x} {y+h//4} 200')
-       capture(tag+'-scrolled')
+       result=capture(tag+'-scrolled')
        n=result['decline'];shell(f"input tap {n['x']+n['w']//2} {n['y']+n['h']//2}")
-       time.sleep(.2)
-       resumed=shell('dumpsys activity activities')
-       assert not any('mResumedActivity' in row and 'DesignPreviewActivity' in row for row in resumed.splitlines()),(tag,'Exit failed')
+       for attempt in range(20):
+        resumed=shell('dumpsys activity activities')
+        if not any('mResumedActivity' in row and 'DesignPreviewActivity' in row for row in resumed.splitlines()):break
+        time.sleep(.1)
+       else:raise AssertionError((tag,'Exit failed'))
       else:
        v=result['viewport']
        for key in ('status','end','videos'):

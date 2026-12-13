@@ -32,8 +32,14 @@ object AacSpeechApiConfig {
  fun generationIdentity(language:String)="$identity:$language"
 }
 object AacLocalStorage {fun getAudioSlDir(c:Context)=java.io.File(c.filesDir,"legacy")}
+object AacPatientImages {
+ var current="11111111-2222-3333-4444-555555555555"
+ fun store(c:Context)=this
+ fun currentPatientId()=current
+ fun ownsLegacyImages(id:String)=id=="11111111-2222-3333-4444-555555555555"
+}
 object AacLanguageResolver {const val DEFAULT_LANGUAGE_CODE="sl";fun normalize(s:String)=s.lowercase()}
-data class AacItem(val id:String, val locked:Boolean=false, val userEdited:Boolean=false, val translationManualOverride:Boolean=false)
+data class AacItem(val id:String, val locked:Boolean=false, val userEdited:Boolean=false, val translationManualOverride:Boolean=false, val translationGenerated:Boolean=false, val translationSource:String?=null)
 object AudioDuckingSettings {
  const val DEFAULT_DUCKING_PERCENT=80
  val enabled=true;val duckingPercent=80
@@ -52,6 +58,12 @@ class RadioPlayerController {
  val player=Player();var volumeBeforeDucking:Float?=null
  fun trace(s:String){}
 '''+body('applyDucking')+body('restoreDucking')+'\n}')
+
+import json
+pack=json.loads((r/'app/src/main/assets/localization/uk.json').read_text())
+keys={k:v for k,v in pack.items() if k.startswith('content.legacyRecovery.')}
+source('L10n.kt','package com.rehab2.settings\nobject L10n { private val uk=mapOf('+','.join(json.dumps(k,ensure_ascii=False)+' to '+json.dumps(v,ensure_ascii=False) for k,v in keys.items())+');fun text(key:String,language:String):String {check(language=="uk");return uk.getValue(key)}}')
+
 source('Test.kt','''import com.rehab2.aac.*
 import android.content.Context
 import java.io.File
@@ -143,7 +155,17 @@ fun main(args:Array<String>){
  verify(AacTextCorrections842.resolve(neg,"uk","speech","ЇСТИ.")=="Я не можу їсти.")
  verify(AacTextCorrections842.resolve(neg.copy(userEdited=true),"uk","speech","ЇСТИ.")=="ЇСТИ.")
  verify(AacTextCorrections842.resolve(neg,"uk","speech","особистий текст")=="особистий текст")
- verify(AacTextCorrections842.previousSpeech("Я не можу їсти.","uk")==listOf("ЇСТИ."))
+ verify(AacTextCorrections842.previousSpeech("Я не можу їсти.","uk").isEmpty())
+ val generated=AacItem("care",translationGenerated=true,translationSource="ai")
+ verify(AacTextCorrections842.resolve(generated,"uk","label","Негатив")=="ДОГЛЯД")
+ verify(AacTextCorrections842.resolve(generated.copy(userEdited=true),"uk","label","Негатив")=="Негатив")
+ verify(AacTextCorrections842.resolve(generated.copy(locked=true),"uk","label","Негатив")=="Негатив")
+ verify(AacTextCorrections842.resolve(generated.copy(translationManualOverride=true),"uk","label","Негатив")=="Негатив")
+ verify(AacTextCorrections842.resolve(generated.copy(translationGenerated=false),"uk","label","Негатив")=="Негатив")
+ verify(AacTextCorrections842.resolve(generated.copy(translationSource="manual"),"uk","label","Негатив")=="Негатив")
+ verify(AacTextCorrections842.resolve(generated,"uk","label","Особистий догляд")=="Особистий догляд")
+ verify(AacTextCorrections842.previousSpeech("Де?","uk").isEmpty())
+ verify(AacTextCorrections842.previousSpeech("ЩО?","uk")==listOf("ЩО??"))
  val fixed=listOf("yes","no","thank_you","understand","dont_understand").map{AacItem(it)}
  val care=(AacCareLayout.toilet.keys+"personal-extra").map{AacItem(it)}
  val slots=AacCareLayout.place(care,fixed,AacCareLayout.toilet)

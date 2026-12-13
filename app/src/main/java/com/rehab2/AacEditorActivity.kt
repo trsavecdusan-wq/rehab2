@@ -138,6 +138,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private fun renderPageButtons() {
         pageButtons.removeAllViews()
         pageButtons.addView(Button(this).apply {
+            text = t("aac.routes.title"); com.rehab2.ui.RehabDesign.button(this, "icons")
+            setOnClickListener { showLegacyRouteReview() }
+        })
+        pageButtons.addView(Button(this).apply {
             text = t("editor.contentLanguage", "language" to com.rehab2.settings.L10n.languageName(editLanguage, com.rehab2.settings.L10n.ui(this@AacEditorActivity)))
             setOnClickListener {
                 val languages = com.rehab2.settings.L10n.supported()
@@ -178,6 +182,49 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         val page = pages.getOrNull(index) ?: return
         pageTitle.text = page.title
         adapter.submitItems(page.items, AacEditorStorage.hiddenItemIds(this))
+    }
+
+    private fun showLegacyRouteReview() {
+        val progress = AlertDialog.Builder(this).setMessage(t("aac.audit.running"))
+            .setNegativeButton(t("editor.cancel"), null).show()
+        Thread({
+            val result = runCatching { com.rehab2.aac.AacLegacyRouteRecovery.prepare(this) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !progress.isShowing) return@runOnUiThread
+                progress.dismiss()
+                val review = result.getOrNull()
+                val message = if (review == null) t("aac.routes.conflict") else buildString {
+                    appendLine(t("aac.routes.explanation")); appendLine()
+                    val byId = review.catalogue.associateBy { it.id }
+                    review.plan.additions.forEach { edge ->
+                        appendLine("${iconLabel(byId.getValue(edge.parent))} → ${iconLabel(byId.getValue(edge.child))}")
+                    }
+                    if (review.plan.additions.isEmpty()) appendLine(t("aac.routes.noChanges"))
+                }
+                val actions = mutableListOf(com.rehab2.ui.RehabDesign.ReportAction(t("editor.cancel"), android.R.id.button1) {})
+                if (review != null && review.plan.additions.isNotEmpty()) actions.add(
+                    com.rehab2.ui.RehabDesign.ReportAction(t("aac.routes.apply"), android.R.id.button2) {
+                        runLegacyRouteChange { com.rehab2.aac.AacLegacyRouteRecovery.activate(this, review) }
+                    })
+                if (com.rehab2.aac.AacLegacyRouteRecovery.hasApproval(this)) actions.add(
+                    com.rehab2.ui.RehabDesign.ReportAction(t("aac.routes.undo"), android.R.id.button3) {
+                        runLegacyRouteChange { com.rehab2.aac.AacLegacyRouteRecovery.disable(this) }
+                    })
+                com.rehab2.ui.RehabDesign.report(this, t("aac.routes.title"), message, actions)
+            }
+        }, "aac-route-review").start()
+    }
+    private fun runLegacyRouteChange(operation: () -> Unit) {
+        val progress = AlertDialog.Builder(this).setMessage(t("aac.audit.running")).setCancelable(false).show()
+        Thread({
+            val result = runCatching(operation)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                progress.dismiss()
+                AlertDialog.Builder(this).setMessage(t(if (result.isSuccess) "aac.routes.saved" else "aac.routes.conflict"))
+                    .setPositiveButton(t("ui.confirm"), null).show()
+            }
+        }, "aac-route-activation").start()
     }
 
     private fun showCommunicatorAuditDialog() {
