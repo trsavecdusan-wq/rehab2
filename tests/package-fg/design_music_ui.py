@@ -59,6 +59,6 @@ def design_music_ui(active):
      tap(save('p3-music-reset-flag'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-music-reset-language'),'SI')
   assert shell('sha256sum '+path).split()[0]==before
   assert shell(f'cat {root}/active.properties')==active
-  checks.append('P3 populated music SL/UK at four font scales: full long synthetic title, explicit play/pause, reachable scrolled controls and fixed exit, source bytes and UUID preserved. Silent fixture cannot establish sound quality; screenshots need visual review.')
+  checks.append('P3 populated music SL/UK at four font scales: full long synthetic title, explicit play/pause, reachable controls (scroll only if needed) and fixed exit, source bytes and UUID preserved. Silent fixture cannot establish sound quality; screenshots need visual review.')
  finally:
   shell('settings put system font_scale '+(font if re.fullmatch(r'[0-9.]+',font) else '1.0'))
