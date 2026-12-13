@@ -218,9 +218,9 @@ try:
   drawing_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed drawing UI and shared encrypted persistence; synthetic emulator only'},indent=2))
   raise SystemExit(0)
- if os.environ.get('VIDEO_UI_SCENARIO')=='phone_home':
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('phone_home','design_phone'):
   exec(Path('tests/package-fg/phone_home_ui.py').read_text())
-  phone_home_ui()
+  phone_home_ui(('1.0','1.45','2.0') if os.environ.get('VIDEO_UI_SCENARIO')=='design_phone' else ('1.3',))
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'focused signed phone home; no real pairing or media call'},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO') in ('package_cd','package_e','package_fg'):
