@@ -13,7 +13,7 @@ on:
       scenario:
         description: full = call UI; package_fg = full package; localization = focused language and export checks
         type: choice
-        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, design_phone, design_personal, call_speech, games, design_learning_small, design_learning_large, design_games_small, design_games_large, drawing, design_drawing, music, design_music, mirror_settings, mirror_geometry, design_system, design_modules, design_modules_middle, design_surfaces, settings_review, settings_storage, incident938, aac_recovery]
+        options: [full, handoff, package_cd, package_e, package_fg, localization, phone_home, design_phone, design_personal, design_photos_small, design_photos_large, call_speech, games, design_learning_small, design_learning_large, design_games_small, design_games_large, drawing, design_drawing, music, design_music, mirror_settings, mirror_geometry, design_system, design_modules, design_modules_middle, design_surfaces, settings_review, settings_storage, incident938, aac_recovery]
         default: full
   push:
     branches: [codex/video-call-prototype, codex/call-transcript-defaults-866]
