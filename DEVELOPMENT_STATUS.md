@@ -15,8 +15,14 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T20:50:00+01:00
+UPDATED_AT: 2026-12-13T21:04:00+01:00
 ```
+
+## P3 – kandidat 1014 / 11202
+
+**VERIFIED:** 1012 poročila 49155895996: zaščiteni terapevtski pregled in PDF v SL/UK pri 1,0/1,3/1,45/2,0; kontrole najmanj 48 dp, dokument viden, UUID ohranjen, brez izvoza/pošiljanja. Vizualno pregledana UK terapevtski prostor in PDF pri 2,0: celotni napisi, stalni NAZAJ, sorazmeren dokument in vidni puščici strani. 1014 dodatno ohrani en poslušalec postavitve pri ponovni izdelavi mreže; prej se je ob vsaki menjavi gostote dodal nov. Lokalna Kotlin kompilacija uspe. To ni dokaz izboljšanja akustične zakasnitve ali vzroka odpiranja Glasbe.
+
+**Testna infrastruktura:** prenosi osnove 1000 v 49155281249/49155284359/49155718818 odpovedo pred aplikacijskimi testi zaradi connection reset. Ponovitev uporablja obstoječo testno osnovo 852. 49155893141 še odpove v izoliranem Main preizkusu: na fizični SM-X306B neposredno potrjeno, da ContextThemeWrapper uporablja Resources in izgubi samo vgrajene vire, medtem ko sta obe poti shrambe pravilni. Po popravku so baseAsset/activityAsset/externalSame/privateSame vsi true. 49156713952 ponavlja test brez produkcijske spremembe. Prejšnja domneva, da zadošča ohraniti createConfigurationContext, ni bila zadostna.
 
 ## Preverjanje 1012 in popravek razlage neuspešnega testa
 

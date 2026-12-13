@@ -1441,7 +1441,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             mainAacGridContainer.addView(row)
         }
         mainAacTileBindings = bindings
-        mainAacGridContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutMainAacPresentation() }
+        mainAacGridContainer.removeOnLayoutChangeListener(mainAacLayoutListener)
+        mainAacGridContainer.addOnLayoutChangeListener(mainAacLayoutListener)
     }
 
     private fun createMainAacTileView(gridSize: Int): FrameLayout {
@@ -1582,6 +1583,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         mainAacGridContainer.post(mainAacPresentationLayout)
     }
 
+    // The same container survives grid rebuilds: retain one listener, not one per grid size.
+    private val mainAacLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutMainAacPresentation() }
     private val mainAacPresentationLayout = Runnable { layoutMainAacPresentation() }
     private val mainAacPresentationFit = Runnable {
         com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, when (mainAacSelectedGridSize()) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f })
