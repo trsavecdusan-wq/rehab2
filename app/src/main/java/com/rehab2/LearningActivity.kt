@@ -1,5 +1,7 @@
 package com.rehab2
 
+import com.rehab2.ui.RehabDesign
+
 import android.os.Bundle
 import android.os.SystemClock
 import android.content.Intent
@@ -67,12 +69,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             if(!s.optBoolean("enabled",true))finish() else home()
         }
     }
-    private fun page(title:String){screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(12))}
+    private fun page(title:String){screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(12));setBackgroundColor(RehabDesign.background)}
         setContentView(ScrollView(this).apply{addView(root)})
         // Full-width exit remains reachable with either hand, independent of right/left answer placement.
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
         root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
-        message=TextView(this).apply{textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+        message=TextView(this).apply{RehabDesign.text(this);textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
     private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}

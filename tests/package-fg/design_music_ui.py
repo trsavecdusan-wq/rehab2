@@ -59,6 +59,12 @@ def design_music_ui(active):
      tap(save('p3-music-reset-flag'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-music-reset-language'),'SI')
   assert shell('sha256sum '+path).split()[0]==before
   assert shell(f'cat {root}/active.properties')==active
+  # The bounded per-patient diagnostic store remains the authoritative source.
+  events_xml=shell(f'cat {data}/shared_prefs/audio_diagnostics_v2_{owner}.xml')
+  entries=json.loads(ET.fromstring(events_xml).find("string[@name='audio_events']").text)
+  events=[e['event'] for e in entries]
+  assert 'NAV music_radio' in events and 'NAV language_opened' in events and 'NAV language_selected' in events
+  (out/'p3-navigation-fixed-events.json').write_text(json.dumps(events,indent=2))
   checks.append('P3 populated music SL/UK at four font scales: full long synthetic title, explicit play/pause, reachable controls (scroll only if needed) and fixed exit, source bytes and UUID preserved. Silent fixture cannot establish sound quality; screenshots need visual review.')
  finally:
   shell('settings put system font_scale '+(font if re.fullmatch(r'[0-9.]+',font) else '1.0'))

@@ -5,6 +5,12 @@ public final class TechnicalAudioEvent {
     private TechnicalAudioEvent() {}
     public static String redact(String raw) {
         if (raw == null) return "";
+        // Navigation diagnosis uses complete fixed tokens, never labels, URLs or IDs.
+        // Reject even a valid prefix with an appended private payload.
+        if (raw.startsWith("NAV ")) {
+            if (raw.matches("NAV (language_(opened|selected|cancelled|dismissed)|music_(radio|module)|config orientation=[0-2] font=[0-9]{1,3} call=[01])")) return raw;
+            return "";
+        }
         if (raw.contains("SPEECH_TIMING") || raw.contains("STATUS_TIMING")) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:playerStartMs|firstPositionMs|cacheLookupMs|mediaPosition)=([0-9]{1,9})").matcher(raw);
             StringBuilder result = new StringBuilder("SPEECH_TIMING");

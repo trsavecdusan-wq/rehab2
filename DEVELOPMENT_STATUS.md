@@ -18,6 +18,10 @@ TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih 
 UPDATED_AT: 2026-12-13T11:44:10+01:00
 ```
 
+## P3 – nadaljevanje po 998
+
+Naslednji kandidat 1.2.1000 / 11188 usklajuje splošna besedila in ozadja glasbe, iger in učenja s centralnim RehabDesign. Dodaja ozko navigacijsko sled v obstoječi omejeni diagnostični shrambi: izvor odpiranja glasbe, življenjski cikel izbire jezika in tehnična sprememba konfiguracije. Brez imen, vsebine, ikon, URI-jev ali žetonov. 2037 ciljnih regresijskih kontrol uspe, vključno z zavrnitvijo zasebnih dodatkov k dovoljenemu diagnostičnemu dogodku. To še ni ugotovljen vzrok nepričakovane navigacije. P3 IN_PROGRESS; 1000 še ni nameščena ali objavljena. Nadaljujejo se manjkajoči vizualni preizkusi dejanskih aktivnosti.
+
 ## P3 – nameščena 998 / 11186, skupni slog risanja
 
 Risanje prehaja na obstoječi RehabDesign (tipke, naslovi, besedilo in ozadje); povezave, poteze in shranjevanje risb niso spremenjeni. Skupne tipke dobijo ločeni neaktivni barvi besedila/ozadja in ikon, ki se obnovita ob vklopu. Vrstice risalnih tipk uporabljajo skupni merilnik napisov, izbirniki prilagodljivo višino. Podpisana gradnja 49097991646 in risalni UI 49098016949 uspeta; isti certifikat je preverjen. Vizualno pregledana UK platno in SL izbira pri 2,0. Regresija skupnih zaslonov 49098019328 uspe. 998 je nameščena samo na SM-X306B: vseh 1051 zunanjih datotek in glavna mreža so ohranjeni, zaščiteni obnovitveni pregled SL pri 2,0 uspe, brez sprememb obnove. Glavna mreža je spet odprta; medijska glasnost ostaja 0. Dodatni test napolnjene glasbe 49099093883 uspe v SL/UK pri vseh štirih povečavah; pregledana dolga naslova in kontrole pri 2,0. Brez javne OTA objave.

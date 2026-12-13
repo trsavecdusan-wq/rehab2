@@ -1,5 +1,7 @@
 package com.rehab2
 
+import com.rehab2.ui.RehabDesign
+
 import android.graphics.*
 import android.media.MediaMetadataRetriever
 import android.os.*
@@ -88,13 +90,13 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         },{status.text=t("storageError")})}}
     }
     private fun page(){playButton=null;rhythmButton=null;cover=null
-        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))}
+        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
         shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
         root.addView(TextView(this).apply{text=t("title");textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
-        status=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
-        usageNotice=if(permission.enabled)TextView(this).apply{text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
+        status=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
+        usageNotice=if(permission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,action:()->Unit)=Button(this).apply{
         text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
@@ -142,7 +144,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var prepared=false
     private fun buttonReady(file:java.io.File,token:Long){if(token!=generation)return;playable=file;prepared=false;playButton?.isEnabled=true;updatePlayback()}
     private fun detail(){page();val track=selected?:return
-        root.addView(TextView(this).apply{text=track.displayName;textSize=23f})
+        root.addView(TextView(this).apply{RehabDesign.text(this);text=track.displayName;textSize=23f})
         cover=Cover();root.addView(cover,LinearLayout.LayoutParams(-1,dp(180)))
         playButton=button(t("play")){
             if(desiredPlay){pause()}else if(!failed){
@@ -151,13 +153,13 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             };updatePlayback()
         }.apply{isEnabled=player!=null&&!failed}
         button(t(if(track.id in favorites)"removeFavorite" else "addFavorite")){toggleFavorite(track)}
-        val toggle=CheckBox(this).apply{text=t("rhythm");textSize=21f;minHeight=dp(60);isChecked=rhythmEnabled
+        val toggle=CheckBox(this).apply{RehabDesign.text(this);text=t("rhythm");textSize=21f;minHeight=dp(60);isChecked=rhythmEnabled
             setOnCheckedChangeListener{_,value->rhythmEnabled=value;rhythmButton?.visibility=if(value)View.VISIBLE else View.GONE}}
         root.addView(toggle)
         rhythmButton=button(t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))){
             if(playing&&rhythmEnabled&&rhythm.tap(SystemClock.elapsedRealtime()))rhythmButton?.text=t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))
         }.apply{visibility=if(rhythmEnabled)View.VISIBLE else View.GONE}
-        root.addView(TextView(this).apply{text=t("rhythmHelp");textSize=16f})
+        root.addView(TextView(this).apply{RehabDesign.text(this);text=t("rhythmHelp");textSize=16f})
         button(t("chooseOther")){releasePlayer();selected=null;picture=null;library()}
         updatePlayback()
     }

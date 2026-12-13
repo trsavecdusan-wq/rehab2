@@ -25,7 +25,7 @@ object PatientModules {
             Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"ui.error"),Toast.LENGTH_LONG).show();return
         } else null
         val views=mapOf("video" to video,"gallery" to a.findViewById(R.id.btnPatientGallery),"mirror" to a.findViewById(R.id.btnMirror),"apps" to a.findViewById<View>(R.id.btnAllowedApps),
-            "music" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.MusicActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
+            "music" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null){(a as? com.rehab2.MainActivity)?.traceMusicModuleEntry();a.startActivity(Intent(a,com.rehab2.MusicActivity::class.java))} else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "learning" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.LearningActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "games" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.GamesActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}},
             "drawing" to Button(a).apply {setOnClickListener{if(com.rehab2.calls.CallNetwork.active==null)a.startActivity(Intent(a,com.rehab2.DrawingActivity::class.java)) else Toast.makeText(a,t(a,"afterCall"),Toast.LENGTH_SHORT).show()}})

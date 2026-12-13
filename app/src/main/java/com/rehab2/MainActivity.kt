@@ -1112,6 +1112,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private var callMedia:com.rehab2.calls.CallMediaView?=null
     private var callLobby:com.rehab2.calls.CallLobby?=null
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
+        recordLastAudioEvent("NAV config orientation=${newConfig.orientation} font=${(newConfig.fontScale*100).toInt()} call=${if(callMedia==null)0 else 1}")
         super.onConfigurationChanged(newConfig)
         if(callMedia==null){recreate();return}
         if(callMedia!=null){findViewById<View>(R.id.callPreviewHeader).layoutParams=findViewById<View>(R.id.callPreviewHeader).layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()};configureMainAacTiles()}
@@ -4509,6 +4510,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showLanguagePicker() {
+        recordLastAudioEvent("NAV language_opened")
         val configuredLanguages = getConfiguredSpeechLanguages()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4526,6 +4528,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
         configuredLanguages.forEach { languageCode ->
             container.addView(createLanguageOptionView(languageCode) {
+                recordLastAudioEvent("NAV language_selected")
                 if(callMedia!=null){callMedia?.selectLanguage(languageCode);dialog.dismiss();return@createLanguageOptionView}
                 if(languageCode !in L10n.supported()) {
                     Toast.makeText(this,uiText("ui.unsupportedLanguage"),Toast.LENGTH_SHORT).show()
@@ -4552,6 +4555,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             })
         }
 
+        dialog.setOnCancelListener { recordLastAudioEvent("NAV language_cancelled") }
+        dialog.setOnDismissListener { recordLastAudioEvent("NAV language_dismissed") }
         dialog.show()
     }
 
@@ -5159,6 +5164,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun handleRadioTileClick(index: Int) {
         recordLastAudioEvent("RADIO tile click index=${index + 1}")
         if (index == MP3_TILE_INDEX) {
+            recordLastAudioEvent("NAV music_radio")
             recordLastAudioEvent("RADIO MP3 tile opens local music")
             radioPlayerController.stop()
             activeStationKey = null
@@ -5189,12 +5195,14 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         radioPlayerController.play(station.streamUrl)
     }
 
+    internal fun traceMusicModuleEntry() = recordLastAudioEvent("NAV music_module")
+
     private fun recordLastAudioEvent(event: String) {
         val safeEvent = com.rehab2.aac.TechnicalAudioEvent.redact(event)
         if (safeEvent.isBlank()) return
         val storedEvent = safeEvent.take(180)
         appendAudioDiagnosticEvent(storedEvent)
-        logTechnical(TAG, "AUDIO EVENT: $storedEvent")
+        logTechnical(TAG, storedEvent)
     }
 
     private fun appendAudioDiagnosticEvent(event: String) {

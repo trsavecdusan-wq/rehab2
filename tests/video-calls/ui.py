@@ -203,6 +203,11 @@ try:
   module_settings_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed mirror preference migration and existing PIN route; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('design_games_small','design_games_large'):
+  exec(Path('tests/package-fg/design_games_ui.py').read_text())
+  design_games_ui(active,('1.0','1.3') if os.environ['VIDEO_UI_SCENARIO']=='design_games_small' else ('1.45','2.0'))
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'actual non-photo game presentation; synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='games':
   exec(Path('tests/package-fg/games_ui.py').read_text())
   games_ui(active)
