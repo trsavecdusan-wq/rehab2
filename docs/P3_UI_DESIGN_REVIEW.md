@@ -107,3 +107,9 @@ Tehnični dnevnik druge tablice ob 09:59:23.866 (13. 12. 2026, pred namestitvijo
 Med fizičnim pregledom se je znova zaprl izbirnik jezika; sveže preverjanje cilja je ustavilo dotik. Opaženi so tudi generični napisi RADIO, ki se po ponovnem zagonu vrnejo v shranjena imena. Vzrok teh pojavov ni ugotovljen in ni popravljen s to grafično spremembo.
 
 Bralni monitor v6 ob 10:27: 5,56 ure, 661 vzorcev, 643 dosegljivih, 18 izgub in 18 obnovitev ter ena vrzel. Nadaljuje se; 24-urno spremljanje še ni zaključeno. Na drugi tablici diagnostika kaže, da dovoljenje za mikrofon ni dano; dovoljenja nismo spreminjali, fizičnega videoklica s to gradnjo nismo izvajali.
+
+## Lokalno orodje za preverjanje vidnosti – 13. 12.
+
+Med ukrajinskim fizičnim pregledom so bili opaženi skriti elementi z obrnjenimi mejami, npr. `[48,414][1152,-911]`. Lokalni `rehab_development_access.py` je prej bral le števke in izgubil negativni predznak; tak skriti cilj je zato lahko napačno prestal preverjanje vidnosti. Parser zdaj zahteva celotno obliko koordinat, ohrani predznak in zavrne obrnjene, prazne ali zunanje meje. Ista kontrola velja za polje prijave. Popravljena sta tudi zasebna fizična pomočnika, ki nista del APK.
+
+Sedem regresijskih testov uspe, vključno z dokazom, da neveljaven svež cilj nikoli ne sproži vnosa. Fizični zaščiteni vstop v nastavitve na SM-X306B s popravljenim orodjem uspe, varnostne nastavitve niso spremenjene. To je dokazana napaka razvojnega orodja, **ne dokaz vzroka vseh nepričakovanih prehodov v Glasbo**. Brez korelacije konkretnega dogodka ne trdimo, da je uporabnikova napaka odpravljena.

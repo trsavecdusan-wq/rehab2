@@ -213,6 +213,11 @@ try:
   music_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed local music and native PCM playback; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='design_drawing':
+  exec(Path('tests/package-fg/design_drawing_ui.py').read_text())
+  design_drawing_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'drawing presentation matrix, synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='drawing':
   exec(Path('tests/package-fg/drawing_ui.py').read_text())
   drawing_ui(active)

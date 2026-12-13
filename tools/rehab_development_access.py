@@ -16,14 +16,23 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def parse_bounds(value):
+    # Off-screen Android nodes can have negative or inverted clipped bounds.
+    # Dropping '-' would turn an invisible control into a plausible tap target.
+    match = re.fullmatch(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', value or '')
+    if match is None:
+        raise RuntimeError('Malformed control bounds')
+    return tuple(map(int, match.groups()))
+
+
 def visible_node(tree, resource_id):
     matches = [n for n in tree.iter('node') if n.get('resource-id') == resource_id]
     if len(matches) != 1:
         raise RuntimeError('Expected control is not uniquely visible: ' + resource_id)
     node = matches[0]
-    bounds = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+    bounds = parse_bounds(node.get('bounds'))
     root = next(tree.iter('node'))
-    screen = list(map(int, re.findall(r'\d+', root.get('bounds', ''))))
+    screen = parse_bounds(root.get('bounds'))
     if (node.get('package') != 'com.rehab2' or node.get('visible') == 'false'
             or node.get('enabled') == 'false' or len(bounds) != 4 or len(screen) != 4
             or not screen[0] <= bounds[0] < bounds[2] <= screen[2]
@@ -83,8 +92,17 @@ class Device:
             raise RuntimeError('Existing application login path changed; stop for review')
         # Only one attempt, using the existing source-defined login. No guessing,
         # preference reads, screen-lock dismissal, logging or credential persistence.
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', edits[0].get('bounds')))
-        self.run('shell', 'input', 'tap', str((x1+x2)//2), str((y1+y2)//2))
+        # Reuse the same signed/window checks for the password field as for buttons.
+        original_id = edits[0].get('resource-id')
+        edits[0].set('resource-id', '__verified_login_field__')
+        try:
+            _, (x, y) = visible_node(tree, '__verified_login_field__')
+        finally:
+            if original_id is None:
+                edits[0].attrib.pop('resource-id', None)
+            else:
+                edits[0].set('resource-id', original_id)
+        self.run('shell', 'input', 'tap', str(x), str(y))
         self.run('shell', 'input', 'text', pin.group(1))
         self.tap('android:id/button1')
         visible_node(self.snapshot(), expected_target)

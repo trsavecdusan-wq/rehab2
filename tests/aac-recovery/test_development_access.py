@@ -36,6 +36,21 @@ class AccessTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             access.visible_node(root, 'control')
 
+    def test_signed_and_inverted_clipped_bounds_rejected(self):
+        for value in ('[48,414][1152,-911]', '[-300,100][-100,200]',
+                      '[100,-300][300,-100]', '[100,100][300,100]',
+                      '[300,100][100,200]', 'junk[100,100][300,200]',
+                      '[100,100][300,200]extra', ''):
+            with self.subTest(value=value), self.assertRaises(RuntimeError):
+                access.visible_node(tree(bounds=value), 'control')
+
+    def test_invalid_fresh_target_never_injects_input(self):
+        device = access.Device('unused', 'explicit-target', 'SM-X306B')
+        device.snapshot = lambda: tree(bounds='[48,414][1152,-911]')
+        device.run = lambda *args: self.fail('Off-screen target must not receive input')
+        with self.assertRaises(RuntimeError):
+            device.tap('control')
+
     def test_wrong_model_does_not_inject(self):
         calls = []
         device = access.Device('unused', 'explicit-target', 'SM-X306B')

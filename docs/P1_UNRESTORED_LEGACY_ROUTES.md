@@ -67,6 +67,12 @@ Samodejno priklapljanje teh kategorij bi ugibalo namero uporabnika in spreminjal
 
 ## Razlikovanje od manjkajočih datotek
 
+### Dodatni zgodovinski dokaz pred P5
+
+Bralno pregledanih sedem kopij `aac_core_v2_home_repair` iz 11. 6. 2026, ki so že bile shranjene lokalno pred razvojem P1. Vse imajo 344 zapisov, 57 od današnjih 58 obravnavanih ID-jev; `vest` v tem starejšem naboru ni. V kopijah do 19:44 imajo `problem` (3), `what_root` (11), `where_root` (12), `other` (15), `care` (18), `health` (19), `cannot` (23), `cold_hot` (24) in `uncomfortable` (25) korensko zastavico ter položaj `page_1`. Poročilo 1.2.646 vsebuje predhodne kolizije položajev in drugačno ciljno glavno mrežo; poznejša kopija 21:31 ima položaje od obravnavanih ID-jev samo še za `care`, `health`, `dont_want`.
+
+To je dokaz nekdanjih umestitev, ne dokaz, da je vsaka pot takrat pravilno delovala v UI, in ne dovoljenje za povrnitev starih 25 mest. Ne pripisujemo vseh poznejših sprememb enemu popravilu: natančen prehod do današnjih praznih korenskih polj še ni dokazan. Stare kopije niso bile obnovljene; sedanji osebni podatki so nespremenjeni. Pred aktivacijo Soče je potrebna preverjena umestitev med podikone oziroma razrešitev konflikta, ne vrnitev cele stare datoteke. Lokalni dokaz: `build/p5-soca/legacy-backup-root-evidence.json`.
+
 Fizični lokalni pregled 978 na SM-X306B: 492 shranjenih zapisov, 537 predstavitvenih zapisov in 68 zasebnih slikovnih vezav. Ni zaznal `SOURCE_UNAVAILABLE`, `PERSONAL_SOURCE_UNAVAILABLE`, `PERSONAL_INDEX_UNAVAILABLE` ali `IMAGE_UNREADABLE`. To potrjuje obstoj in dekodiranje pregledanih slik, ne vseh uporabniških poti ali pravilnosti govora.
 
 117 opozoril v starem strukturnem pregledu pomeni 104 opozorila o surovih poteh in 13 shranjenih praznih slikovnih polj. Med njimi so zapisi s privzetim oziroma besedilnim prikazom. To ni 117 izgubljenih ikon. Celotno lokalno poročilo ima 24.760 znakov; osebna vsebina se ne objavlja.
