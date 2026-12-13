@@ -39,7 +39,9 @@ def design_surfaces_ui(active):
      tree=seek(pack['recovery.'+key]);n=node(tree,pack['recovery.'+key])
      assert n.get('enabled')=='true',(tag,key)
      save('p3-recovery-'+key+'-'+tag)
-    shell('input keyevent KEYCODE_BACK');time.sleep(1)
+    # Recovery intentionally blocks Android Back in kiosk mode. End this
+    # presentation-only visit without changing kiosk or invoking a recovery action.
+    restart()
     assert node(save('p3-surfaces-main-'+tag),'com.rehab2:id/mainAacGridContainer') is not None
     if language=='uk':
      tap(save('p3-surfaces-restore-entry'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-surfaces-restore-picker'),'SI')
