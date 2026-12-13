@@ -62,6 +62,12 @@ public final class OtaAndroidTest {
         reject(new Action(){public void run()throws Exception {connect.invoke(downloader,"https://s0.invalid/start",progress);}});check(requests[0]==1);
         File synthetic=new File(owner.getCacheDir(),"ota-synthetic-"+UUID.randomUUID());check(synthetic.mkdir());
         try {
+            File foreign=new File(synthetic,"foreign.apk");
+            try(InputStream input=owner.getAssets().open("foreign-signer.apk");FileOutputStream output=new FileOutputStream(foreign)){
+                byte[] buffer=new byte[8192];int n;while((n=input.read(buffer))!=-1)output.write(buffer,0,n);
+            }
+            try {verify.invoke(api,rehab,foreign,null,false);throw new Exception("Foreign signer accepted");}
+            catch(InvocationTargetException error){check("APK_CERTIFICATE".equals(error.getCause().getMessage()));}
             File staged=new File(synthetic,"verified.pending");
             try(InputStream input=new FileInputStream(apk);FileOutputStream output=new FileOutputStream(staged)){
                 byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1)output.write(buffer,0,n);output.getFD().sync();

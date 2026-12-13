@@ -11,15 +11,15 @@ NEXT_PACKAGE: BETA-01 HIGH (request after S0)
 RECOMMENDED_EFFORT: EXTRA HIGH
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
-USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. URI_SOCA 0.4 TRANSPARENT še ni dostavljena; neodvisno delo S0 se nadaljuje.
-SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; pomenske preslikave brez aktivacije starih Sočinih slik.
-TEST_RESULTS: VERIFIED 1026 / 11214: podpisana CI 49174204619, SM-X306B 229 izoliranih preverjanj + 30 JVM; vseh 1051 zunanjih datotek nespremenjenih (ni celovita kopija). Kandidat 1028 / 11216: OTA varnostni popravek, lokalni prevod PASS; podpisani CI in Android OTA test v teku. S0 NOT_COMPLETED.
-UPDATED_AT: 2026-12-13T23:36:21+01:00
+USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Prejet in tehnično preverjen URI_SOCA 0.5-transparent; brez aktivacije. Zunanji reviziji bosta dostavljeni pozneje; S0 se nadaljuje.
+SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; pomenske preslikave in pregled prosojne Soče 0.5 brez aktivacije.
+TEST_RESULTS: VERIFIED 1028 / 11216: podpisana CI 49175283717; SM-X306B 229 izoliranih preverjanj kataloga + 20 OTA (tudi napačni certifikat); emulator 49176033196 SUCCESS z 229 + 19. Vseh 1051 zunanjih datotek nespremenjenih; ni celovita kopija. URI_SOCA 0.5: 413 prosojnih PNG, tehnični pregled PASS, brez aktivacije. S0 NOT_COMPLETED.
+UPDATED_AT: 2026-12-14T00:09:56+01:00
 ```
 
 ## Prednostni cilj BETA 1 – S0
 
-Novo naročilo ima prednost pred zaporednim zaključevanjem P0–P14. [Sprejemna matrika S0 in nadaljnji vrstni red](docs/BETA_1_S0_REVIEW.md) vsebuje trenutne dokaze in odprte obveznosti. Sedanja Soča se po izrecnem navodilu ne aktivira; čaka različica 0.4 TRANSPARENT, ozadij ne odstranjujemo.
+Novo naročilo ima prednost pred zaporednim zaključevanjem P0–P14. [Sprejemna matrika S0 in nadaljnji vrstni red](docs/BETA_1_S0_REVIEW.md) vsebuje trenutne dokaze in odprte obveznosti. Sedanja Soča se še ne aktivira. Prejeta 0.5-transparent je shranjena ločeno in tehnično preverjena; ozadij ne odstranjujemo.
 
 Potrjeni umik 938 je izveden samo z `prerelease=true`; APK, tag in telo izdaje so ohranjeni. Ni sprožene namestitve ali rollbacka. 1026 / 11214 je razvojni kandidat za varnejši zapis kataloga in stalni vrstni red; ni zaključena BETA 1.
 

@@ -57,3 +57,13 @@ Uporabnik je nato zahteval **čakanje na URI_SOCA 0.4 TRANSPARENT**. Sedanjih 41
 ## Fizični rezultat 1026
 
 Samo SM-X306B je nadgrajena na 1026 / 11214 iz podpisane gradnje 49174204619. Certifikat je isti; SHA-256 APK `f2c83a72d93ef9468532da415898486c05c978d6eee7293ae4769ebedbc42515`. Izolirani test dejanskih razredov APK uspe z 229 preverjanji, vključno s 100 spremembami statistike uporabe in nespremenjenim vrstnim redom. To niso fizični pacientovi dotiki. Prvi test se je ustavil pri napačnem sintetičnem ID-ju `milk`; z dejanskim `milk_drinks` uspe. Noben pacientov ID ni spremenjen. 1051 zunanjih datotek pred/po nadgradnji ostane enakih; nič izginulih, spremenjenih ali novih. Zasebna baza ni s tem dokazana kot celovito kopirana.
+
+## Fizični rezultat 1028 in prejeti paket Soča 0.5
+
+1028 / 11216 ima uspešno podpisano CI [49175283717](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49175283717), isti certifikat ter SHA-256 `8d888c4ef3d43fdaefe62cc0bbed2d840d52c9fb92263c291b7eb558d443a099`. Nameščena je samo na SM-X306B. 229 izoliranih preverjanj varnega zapisovanja in 20 OTA preverjanj uspe; dodatni test uporabi APK z istim paketom `com.rehab2`, brez kode in z drugim testnim podpisom, ki je zavrnjen kot APK_CERTIFICATE. Testni APK se nikoli ne namesti. Prenosna HTTP plast je simulirana; dejanski Androidov parser/podpis in kontrolna vsota so uporabljeni. Noben namestitveni dialog ni odprt v negativnih testih.
+
+Emulator [49176033196](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49176033196) uspe z 229 + 19 preverjanji pred dodatnim primerom napačnega certifikata. Po fizični nadgradnji je vseh 1051 zunanjih datotek nespremenjenih. Prva tablica in telefon nista nadgrajena. Fizičen rollback z novejšimi podatki, polna kopija/obnova, stalna POMOČ, centralni PIN in drugi zapisovalniki ostajajo odprti; S0 ni zaključen.
+
+Prejet je `SOCA_05_TRANSPARENT.zip`, dejanski manifest `0.5-transparent`. [Tehnični prevzem](P5_SOCA_TRANSPARENT_INTAKE.json) potrdi vseh 413 kontrolnih vsot in prosojnost vseh 413 PNG, noben povsem prazen ali povsem neprosojen simbol. 413 ID-jev, polja razen slikovnih SHA in reference so enaki 0.3. Izvirnik ZIP in stare zbirke ostanejo nespremenjeni; nova zbirka je samo v lokalni ignorirani mapi `ContentPacks/URI_SOCA_05`, ne v APK/GitHubu/tablici. Grafika ni dodatno obdelana. Vizualni pregled nove maske in aktivacija še nista potrjena. Dosedanje pomenske in prevodne pripombe ostanejo relevantne.
+
+Uporabnik je pojasnil, da sta zunanji reviziji ChatGPT in Claude za 1.2.1002 ter da ju bo posredoval pozneje. Nista razvojna blokada. Ob prejemu primerjati vsako ugotovitev z aktualno kodo in združiti brez podvajanja, ne prevzemati rešitev stare revizije samodejno.
