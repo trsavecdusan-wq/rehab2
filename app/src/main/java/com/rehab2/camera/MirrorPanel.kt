@@ -49,13 +49,18 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         message.apply {setTextColor(Color.WHITE);gravity=Gravity.CENTER;textSize=16f;text=t("screen.camera.8081e0b347c0")}
         addView(message,LayoutParams(-1,-2))
         val controls=LinearLayout(a).apply {orientation=HORIZONTAL}
-        fun button(label:String,action:()->Unit)=Button(a).apply {text=label;textSize=16f;minHeight=64;setOnClickListener{touch();action()}}
-        val back=button(t("screen.camera.7003728b6bab"),exit)
-        photo=button(t("screen.camera.257a7ab9a91c")){capture()}
-        switch=button(t("screen.camera.00697616d9fc")){policy.switchLens();restart()}
+        fun button(key:String,description:String,action:()->Unit)=Button(a).apply {
+            text=t(key);contentDescription=t(description);textSize=16f;maxLines=1
+            minHeight=(64*resources.displayMetrics.density).toInt()
+            val padding=(8*resources.displayMetrics.density).toInt();setPadding(padding,0,padding,0)
+            setOnClickListener{touch();action()}
+        }
+        val back=button("camera.mirror.back","screen.camera.7003728b6bab",exit)
+        photo=button("camera.mirror.photo","screen.camera.257a7ab9a91c"){capture()}
+        switch=button("camera.mirror.switch","screen.camera.00697616d9fc"){policy.switchLens();restart()}
         val p=com.rehab2.patient.PatientProfileStore.load(a)
         val right=(p.controlsSide.ifBlank {p.controlHand})=="right"
-        val buttons=if(right)listOf(switch to 1f,photo to 1.4f,back to 1.8f) else listOf(back to 1.8f,photo to 1.4f,switch to 1f)
+        val buttons=if(right)listOf(switch to 1f,photo to 1f,back to 1f) else listOf(back to 1f,photo to 1f,switch to 1f)
         buttons.forEach{(b,w)->controls.addView(b,LayoutParams(0,-1,w))}
         addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
         policy.open();photo.isEnabled=false;switch.isEnabled=false
@@ -80,7 +85,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
     private fun restart() {release();main.post{start()}}
     private fun release() {val old=ticket;ticket=null;CameraOwnership.cancel(old)}
     private fun start() {
-        if(destroyed||!resumed||config==null||!texture.isAvailable||ticket!=null)return
+        if(destroyed||!resumed||config==null||!texture.isAvailable||texture.width<=0||texture.height<=0||ticket!=null)return
         if(ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
             message.text=t("screen.camera.be2ccb19d300");return
         }
@@ -111,7 +116,10 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
             val chars=manager.getCameraCharacteristics(id)
             sensor=chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:90
             val map=chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?:error("NO_STREAMS")
-            preview=map.getOutputSizes(SurfaceTexture::class.java).filter {it.width<=1920&&it.height<=1080}.maxByOrNull{it.width*it.height}?:error("NO_PREVIEW")
+            val sizes=map.getOutputSizes(SurfaceTexture::class.java)
+            val selected=MirrorGeometry.select(texture.width,texture.height,
+                sizes.map{intArrayOf(it.width,it.height)}.toTypedArray(),sensor,displayRotation())
+            preview=sizes.getOrNull(selected)?:error("NO_PREVIEW")
             val size=map.getOutputSizes(ImageFormat.JPEG).filter{it.width.toLong()*it.height<=5_000_000}.maxByOrNull{it.width*it.height}?:error("NO_PHOTO")
             texture.surfaceTexture!!.setDefaultBufferSize(preview.width,preview.height)
             surface=Surface(texture.surfaceTexture)
@@ -155,16 +163,21 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         }catch(_:Exception){opening=false;fail()}
     }
     @Suppress("DEPRECATION")
-    private fun rotation():Int {
-        val display=when(a.windowManager.defaultDisplay.rotation){Surface.ROTATION_90->90;Surface.ROTATION_180->180;Surface.ROTATION_270->270;else->0}
-        return (sensor+(if(policy.isFront())display else -display)+360)%360
-    }
+    private fun displayRotation():Int = when(a.windowManager.defaultDisplay.rotation){Surface.ROTATION_90->90;Surface.ROTATION_180->180;Surface.ROTATION_270->270;else->0}
+    // JPEG buffers do not receive TextureView's producer transform.
+    private fun jpegRotation():Int = (sensor+(if(policy.isFront())displayRotation() else -displayRotation())+360)%360
     private fun transform() {
         if(texture.width<=0||texture.height<=0)return
-        val w=texture.width.toFloat();val h=texture.height.toFloat();val r=rotation()
-        val bw=preview.width.toFloat();val bh=preview.height.toFloat()
-        val fit=if(r%180==0)minOf(w/bw,h/bh) else minOf(w/bh,h/bw)
-        texture.setTransform(Matrix().apply {setTranslate(-w/2,-h/2);postScale(bw/w,bh/h);postRotate(r.toFloat());postScale(if(policy.isFront())-fit else fit,fit);postTranslate(w/2,h/2)})
+        val w=texture.width.toFloat();val h=texture.height.toFloat()
+        val geometry=MirrorGeometry.texture(texture.width,texture.height,preview.width,preview.height,sensor,displayRotation())
+        // Undo TextureView's aspect stretch, compensate display only, then fill
+        // uniformly. Sensor orientation/front mirroring have already been applied
+        // by the camera producer; applying them here again turns/flips the image twice.
+        texture.setTransform(Matrix().apply {
+            setTranslate(-w/2,-h/2);postScale(geometry.unscaleX,geometry.unscaleY)
+            postRotate(geometry.displayCorrection.toFloat());postScale(geometry.fillScale,geometry.fillScale)
+            postTranslate(w/2,h/2)
+        })
     }
     private fun capture() {
         if(capturePending||!(config?.photo==true))return
@@ -173,7 +186,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         capturePending=true;photo.isEnabled=false
         main.postDelayed({if(valid(token)&&capturePending&&capture==captureSerial){capturePending=false;fail()}},5000)
         try {
-            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,rotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
+            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,jpegRotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
                 override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial){capturePending=false;fail()}}
             },main)
             if((config?.sound==true))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}

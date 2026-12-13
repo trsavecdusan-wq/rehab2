@@ -59,6 +59,8 @@ jobs:
         run: |
           javac -encoding UTF-8 -d build/package-cd-policy app/src/main/java/com/rehab2/camera/CameraArbiter.java app/src/main/java/com/rehab2/camera/MirrorPolicy.java app/src/main/java/com/rehab2/data/ProtectedEnvelope.java app/src/main/java/com/rehab2/content/ContentPackageStage.java app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java tests/package-cd/CameraPolicyTest.java tests/package-cd/ProtectedEnvelopeTest.java tests/package-cd/ContentActivityTest.java
           java -cp build/package-cd-policy CameraPolicyTest
+          javac -encoding UTF-8 -d build/package-cd-policy app/src/main/java/com/rehab2/camera/MirrorGeometry.java tests/package-cd/MirrorGeometryTest.java
+          java -cp build/package-cd-policy MirrorGeometryTest
           java -cp build/package-cd-policy ProtectedEnvelopeTest
           java -cp build/package-cd-policy ContentActivityTest
       - name: Test package E voluntary learning and explainable adaptation

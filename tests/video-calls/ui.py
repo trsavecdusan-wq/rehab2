@@ -139,7 +139,7 @@ try:
   exec(Path('tests/aac-recovery/upgrade_ui.py').read_text())
   aac_recovery_upgrade(active,owner,pref,marker)
   raise SystemExit(0)
- if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_settings':
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('mirror_settings','mirror_geometry'):
   push_text(data+'/shared_prefs/mirror_'+owner+'.xml','<map><boolean name="photo" value="false"/><boolean name="sound" value="false"/><int name="rear_seconds" value="10"/><int name="idle_seconds" value="0"/></map>')
   push_text(data+'/shared_prefs/modules_'+owner+'.xml','<map><string name="order">mirror,video,gallery,apps,music,learning,games,drawing</string><int name="height" value="80"/><boolean name="gallery" value="false"/><boolean name="music" value="false"/></map>')
  adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('upgraded-candidate')
@@ -157,6 +157,11 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_geometry':
+  exec(Path('tests/package-cd/mirror_geometry_ui.py').read_text())
+  mirror_geometry_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed mirror preview and photo geometry; synthetic emulator/inspector only, physical scene separately required'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='settings_storage':
   storage=adb('shell','am','instrument','-w','-e','orientationStorageTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'orientation-storage.txt').write_text(storage)

@@ -13,14 +13,15 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean aacRecoveryTest;
+    private boolean aacRecoveryTest, mirrorGeometryTest;
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
     private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(mirrorGeometryTest){result.putString("mirrorGeometryTest",testMirrorGeometry());finish(-1,result);return;}
             if(aacRecoveryTest){result.putString("aacRecoveryTest",testAacRecovery());finish(-1,result);return;}
             if(orientationStorageTest){result.putString("orientationStorageTest",testOrientationStorage());finish(-1,result);return;}
             if(selectedTemplateTest){result.putString("selectedTemplateTest",testSelectedTemplate());finish(-1,result);return;}
@@ -68,6 +69,71 @@ public class DumpInstrumentation extends Instrumentation {
         }catch(Throwable e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
     }
     private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    /** Installed APK geometry and JPEG saving; fixtures stay in the inspector's UID. */
+    private String testMirrorGeometry()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
+        final File sandbox=new File(getContext().getExternalFilesDir(null),"mirror-geometry-"+java.util.UUID.randomUUID());
+        check(sandbox.mkdirs(),"Fixture directory");
+        android.content.Context isolated=new android.content.ContextWrapper(getContext()) {
+            @Override public File getNoBackupFilesDir(){return sandbox;}
+        };
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Class<?> geometry=loader.loadClass("com.rehab2.camera.MirrorGeometry");
+        int combinations=0;
+        for(int[] view:new int[][]{{1104,1112},{1200,1920},{1920,1200}})for(int sensor:new int[]{0,90,180,270})for(int display:new int[]{0,90,180,270}) {
+            int bw=1440,bh=1080,nw=sensor%180==0?bw:bh,nh=sensor%180==0?bh:bw;
+            Object g=geometry.getMethod("texture",int.class,int.class,int.class,int.class,int.class,int.class).invoke(null,view[0],view[1],bw,bh,sensor,display);
+            Class<?> type=g.getClass();float fill=type.getField("fillScale").getFloat(g);
+            android.graphics.Matrix m=new android.graphics.Matrix();m.setTranslate(-view[0]/2f,-view[1]/2f);
+            m.postScale(type.getField("unscaleX").getFloat(g),type.getField("unscaleY").getFloat(g));
+            m.postRotate(type.getField("displayCorrection").getInt(g));m.postScale(fill,fill);m.postTranslate(view[0]/2f,view[1]/2f);
+            float[] p={view[0]/2f,view[1]/2f,view[0]/2f+view[0]/(float)nw,view[1]/2f,view[0]/2f,view[1]/2f+view[1]/(float)nh};
+            m.mapPoints(p);check(Math.abs(p[0]-view[0]/2f)<0.002&&Math.abs(p[1]-view[1]/2f)<0.002,"Off-center preview");
+            double dx=p[2]-p[0],dy=p[3]-p[1],ex=p[4]-p[0],ey=p[5]-p[1];
+            check(Math.abs(Math.hypot(dx,dy)-Math.hypot(ex,ey))<0.002,"Android Matrix stretches source");
+            check(Math.abs(dx*ex+dy*ey)<0.002&&dx*ey-dy*ex>0,"Shear or duplicate mirror");
+            android.graphics.RectF bounds=new android.graphics.RectF(0,0,view[0],view[1]);m.mapRect(bounds);
+            check(bounds.left<=0.002&&bounds.top<=0.002&&bounds.right>=view[0]-0.002&&bounds.bottom>=view[1]-0.002,"Black preview bars");
+            if(display==0)check(dx>0&&ey>0&&Math.abs(dy)<0.002&&Math.abs(ex)<0.002,"Sensor rotated twice");
+            combinations++;
+        }
+        Object images=loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null);
+        Object store=invoke(images,"store",isolated);String owner=(String)invoke(store,"currentPatientId");
+        Object gallery=loader.loadClass("com.rehab2.camera.PatientGallery").getField("INSTANCE").get(null);
+        File folder=(File)invoke(gallery,"folder",isolated,owner);
+        int[] colors={0xffff0000,0xff00ff00,0xff0000ff,0xffffff00};
+        int[][] expected={{0,1,2,3},{1,0,3,2},{3,2,1,0},{2,3,0,1},{0,2,1,3},{2,0,3,1},{3,1,2,0},{1,3,0,2}};
+        android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(240,160,android.graphics.Bitmap.Config.ARGB_8888);
+        for(int y=0;y<160;y++)for(int x=0;x<240;x++)b.setPixel(x,y,colors[(x>=120?1:0)+(y>=80?2:0)]);
+        File source=new File(sandbox,"source.jpg");
+        try(FileOutputStream output=new FileOutputStream(source)){b.compress(android.graphics.Bitmap.CompressFormat.JPEG,100,output);}b.recycle();
+        for(int orientation=1;orientation<=8;orientation++) {
+            android.media.ExifInterface exif=new android.media.ExifInterface(source.getPath());exif.setAttribute(android.media.ExifInterface.TAG_ORIENTATION,""+orientation);
+            exif.setAttribute(android.media.ExifInterface.TAG_DATETIME,"2020:01:02 03:04:05");
+            exif.setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE,"0/1,0/1,0/1");
+            exif.setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE_REF,"N");exif.saveAttributes();
+            byte[] hash=digest(source),bytes=java.nio.file.Files.readAllBytes(source.toPath());
+            File saved=(File)invoke(gallery,"save",isolated,owner,bytes);
+            check(saved.getCanonicalPath().startsWith(folder.getCanonicalPath()+File.separator),"Photo left isolated profile");
+            check(java.util.Arrays.equals(hash,digest(source)),"Original modified");
+            android.graphics.Bitmap image=android.graphics.BitmapFactory.decodeFile(saved.getPath());
+            check(image!=null&&image.getWidth()==(orientation>=5?160:240)&&image.getHeight()==(orientation>=5?240:160),"Saved EXIF dimensions");
+            for(int corner=0;corner<4;corner++) {
+                int actual=image.getPixel((corner%2==0?1:3)*image.getWidth()/4,(corner<2?1:3)*image.getHeight()/4),want=colors[expected[orientation-1][corner]];
+                for(int shift=0;shift<=16;shift+=8)check(Math.abs(((actual>>shift)&255)-((want>>shift)&255))<35,"Saved EXIF corner "+orientation);
+            }
+            image.recycle();exif=new android.media.ExifInterface(saved.getPath());
+            check(exif.getAttribute(android.media.ExifInterface.TAG_DATETIME)==null&&exif.getAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE)==null,"Photo metadata leaked");
+            check(exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1)==1,"Saved image still needs EXIF turn");
+        }
+        check(folder.listFiles().length==8,"Unexpected pending photo");
+        boolean rejected=false;try{invoke(gallery,"save",isolated,owner,new byte[]{1,2,3});}catch(Exception e){rejected=true;}
+        check(rejected&&folder.listFiles().length==8,"Corrupt photo retained");
+        invoke(store,"selectPatient",java.util.UUID.randomUUID().toString());rejected=false;
+        try{invoke(gallery,"save",isolated,owner,java.nio.file.Files.readAllBytes(source.toPath()));}catch(Exception e){rejected=true;}
+        check(rejected&&folder.listFiles().length==8,"Stale patient capture retained");
+        return "PASS installed APK: "+combinations+" real Android Matrix combinations; 8 saved JPEG EXIF orientations/corner colors, metadata removal, immutable source, corrupt and stale-profile rejection. Synthetic inspector UID only; no patient gallery writes.";
+    }
     /** Same installed resolver and Android decoder, only synthetic fixtures in the inspector UID. */
     private String testAacRecovery()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");
@@ -1975,7 +2041,7 @@ public class DumpInstrumentation extends Instrumentation {
     }
     private AccessibilityNodeInfo find(AccessibilityNodeInfo root,String value) {
         if(root==null)return null;
-        if(root.isVisibleToUser()&&(value.equals(root.getViewIdResourceName())||value.contentEquals(root.getText()==null?"":root.getText())))return root;
+        if(root.isVisibleToUser()&&(value.equals(root.getViewIdResourceName())||value.contentEquals(root.getText()==null?"":root.getText())||value.contentEquals(root.getContentDescription()==null?"":root.getContentDescription())))return root;
         for(int i=0;i<root.getChildCount();i++){AccessibilityNodeInfo result=find(root.getChild(i),value);if(result!=null)return result;}
         return null;
     }

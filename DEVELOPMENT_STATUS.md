@@ -1,21 +1,25 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: P1
-CURRENT_STATUS: READY_FOR_NEXT_PACKAGE
-CURRENT_EFFORT: EXTRA_HIGH
+CURRENT_PACKAGE: P2
+CURRENT_STATUS: IN_PROGRESS
+CURRENT_EFFORT: HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-REQUESTED_EFFORT: EXTRA_HIGH
-NEXT_PACKAGE: P2
+REQUESTED_EFFORT: HIGH
+NEXT_PACKAGE: P3
 RECOMMENDED_EFFORT: HIGH
-EFFORT_CHANGE_REQUIRED: YES
-EFFORT_CHANGE_REASON: P1 je zaključen z izrecnim seznamom neobnovljenih poti in omejitvami; pred P2 zahtevamo HIGH.
-USER_ACTION_REQUIRED: YES
-USER_ACTION: Nastavite zahtevnost HIGH za P2 in sporočite. Ponovni vnos PIN-a trenutno ni potreben.
-SAFE_WORK_WHILE_WAITING: Bralni pregled obstoječega ogledala/kamere in dokazov P2; brez ponavljanja že uspešnih testov ali novih migracij.
+EFFORT_CHANGE_REQUIRED: NO
+EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HIGH.
+USER_ACTION_REQUIRED: NO
+USER_ACTION: Trenutno ni potreben; nadaljujemo fizični pregled ogledala. HIGH je uporabnikova potrditev, ne odčitek orodja.
+SAFE_WORK_WHILE_WAITING: Preverjanje transformacije, orientacije fotografij in sproščanja obstoječe kamere; osebnih fotografij ne ustvarjamo ali spreminjamo.
 TEST_RESULTS: VERIFIED podpisana 978, emulatorjeva nadgradnja, fizični pregled 537 zapisov/68 osebnih vezav, ohranjenih 1051 datotek/25 mest, sintetični resolver Android 16. Omejitve so izrecno navedene.
 UPDATED_AT: 2026-12-13T05:47:13+01:00
 ```
+
+## P2 – začetek po potrditvi HIGH
+
+Uporabnik je potrdil HIGH 13. 12. 2026. `MirrorPanel`, `MirrorPolicy`, `CameraOwnership` in `PatientGallery` že obstajajo. Prednost klica in generacijski časovniki so že testirani; 100 fizičnih ciklov na SM-T575/878 ni dokaz orientacije žive slike na SM-X306B/978. P2 najprej preveri to razliko in transformacijo/shranjevanje, brez novega vzporednega mehanizma.
 
 ## P1 – preverjena obnova in razvojni dostop, 978 / 11166
 
