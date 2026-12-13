@@ -1,9 +1,6 @@
 """Reviewed route activation/disable through existing protected editor, synthetic CI only."""
 def legacy_routes_ui(active):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
- sandbox='/sdcard/Android/data/com.novarehab.ui850/files/'
- adb('push','tests/aac-recovery/legacy-route-fixture.json',sandbox+'legacy-route-fixture.json')
- adb('push','app/src/main/assets/NovaRehab/data/legacy-route-review.json',sandbox+'legacy-route-ids.json')
  probe=adb('shell','am','instrument','-w','-e','legacyRouteTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'legacy-route-android.txt').write_text(probe);assert 'legacyRouteTest=PASS installed APK:' in probe,probe
  checks.append(probe.strip())

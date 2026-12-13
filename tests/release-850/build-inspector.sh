@@ -5,11 +5,12 @@ sdkmanager 'platforms;android-34' 'build-tools;34.0.0' >/dev/null
 bt="$sdk/build-tools/34.0.0"
 jar="$sdk/platforms/android-34/android.jar"
 out=build/ui850/inspector
-mkdir -p "$out/classes" "$out/dex"
+mkdir -p "$out/classes" "$out/dex" "$out/assets"
+cp tests/aac-recovery/legacy-route-fixture.json "$out/assets/legacy-route-fixture.json"
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-850/DumpInstrumentation.java tests/release-850/DesignPreviewActivity.java
 mapfile -t classes < <(find "$out/classes" -name '*.class' -type f)
 "$bt/d8" --lib "$jar" --output "$out/dex" "${classes[@]}"
-"$bt/aapt" package -f -M tests/release-850/AndroidManifest.xml -I "$jar" -F "$out/unsigned.apk"
+"$bt/aapt" package -f -M tests/release-850/AndroidManifest.xml -A "$out/assets" -I "$jar" -F "$out/unsigned.apk"
 cp "$out/dex/classes.dex" "$out/classes.dex"
 (cd "$out" && zip -q unsigned.apk classes.dex)
 "$bt/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"

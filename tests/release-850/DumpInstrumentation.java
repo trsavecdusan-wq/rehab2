@@ -211,7 +211,7 @@ public class DumpInstrumentation extends Instrumentation {
         Object images=loader.loadClass("com.rehab2.aac.AacPatientImages").getField("INSTANCE").get(null);
         Object store=invoke(images,"store",isolated);String patient=(String)invoke(store,"currentPatientId");
         File catalog=new File(sandbox,"NovaRehab/data/aac_items.json");catalog.getParentFile().mkdirs();
-        byte[] source=readAll(new File(getContext().getExternalFilesDir(null),"legacy-route-fixture.json"));
+        byte[] source;try(java.io.InputStream in=getContext().getAssets().open("legacy-route-fixture.json");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);source=out.toByteArray();}
         try(FileOutputStream out=new FileOutputStream(catalog)){out.write(source);}
         File original=new File(isolated.getNoBackupFilesDir(),"aac-patients/"+patient+"/originals/00000000-0000-4000-8000-000000000001.png");original.getParentFile().mkdirs();
         try(FileOutputStream out=new FileOutputStream(original)){out.write(new byte[]{1,2,3,4});}
@@ -228,7 +228,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(applied.size()==base.size()&&!applied.equals(base),"No overlay or duplicate entries");
         Object graph=loader.loadClass("com.rehab2.aac.AacCatalogGraph").getField("INSTANCE").get(null);
         java.util.Set<?> reached=(java.util.Set<?>)invoke(graph,"reachable",applied);
-        org.json.JSONArray historical=new org.json.JSONObject(new String(readAll(new File(getContext().getExternalFilesDir(null),"legacy-route-ids.json")),"UTF-8")).getJSONArray("ids");
+        org.json.JSONArray historical;try(java.io.InputStream in=assets.open("NovaRehab/data/legacy-route-review.json");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);historical=new org.json.JSONObject(out.toString("UTF-8")).getJSONArray("ids");}
         for(int i=0;i<historical.length();i++)check(reached.contains(historical.getString(i)),"Historical route missing: "+historical.getString(i));
         File state=new File(index.getParentFile(),"legacy-routes-v1.json");byte[] approved=readAll(state);
         org.json.JSONObject marker=new org.json.JSONObject(new String(approved,"UTF-8"));
