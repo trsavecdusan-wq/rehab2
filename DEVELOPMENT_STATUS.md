@@ -15,8 +15,16 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T21:15:00+01:00
+UPDATED_AT: 2026-12-13T21:34:00+01:00
 ```
+
+## Fizična 1016 / 11204 – obnovitev v preverjanju
+
+**VERIFIED:** podpisana gradnja [49158406391](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49158406391), vir `0966aa2d`, APK SHA-256 `ca6243e9e34839317a016b414cb1c77bf4484c24d9d92d51bd191fa786d1114e`; isti certifikat. Samo SM-X306B je nadgrajena iz 1000. Vseh 1051 zunanjih datotek je bajtno enakih, glavna mreža ima iste ID-je, napise, opise in meje. Zasebna baza ni v celoti izvožena/primerjana. Prvi zajem tik po zagonu ni uspel; poznejša instrumentacija in MainActivity sta preverjena.
+
+**VERIFIED:** emulator obnove 49158405471 in isti izolirani sintetični Androidov test na fizični SM-X306B potrdita 58 poti, kopijo, zavrnitev spremenjenega vira/poškodovane kopije, izolacijo profilov, povrnitev in usklajen bralni audit. Sintetični graf potrebuje 11 povezav. Skupna grafična regresija 1014 49157404329 je SUCCESS; poznejša 1016 spremeni samo audit, ne skupnih kontrol.
+
+**ACTIVATED_ON_TEST_TABLET / IN_PROGRESS:** dejanski profil druge tablice v zaščitenem predogledu predlaga 18 povezav. Izveden je SHRANI KOPIJO IN UPORABI POTI; aplikacija potrdi preverjeno zasebno kopijo in aktivacijo brez prepisa kataloga. Prva fizična menija NEGA in OBLAČILO sta dosegljiva po ponovnem zagonu; pregled vseh preostalih vej, povrnitev ter nadaljnja primerjava podatkov še tečejo. To ni aktivacija Soče. Telefon, prva tablica in skupni OTA so nespremenjeni.
 
 ## Obnova poti – 1012 preverjena, kandidat 1016 / 11204
 
