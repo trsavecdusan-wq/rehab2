@@ -230,6 +230,23 @@ public class DumpInstrumentation extends Instrumentation {
         java.util.Set<?> reached=(java.util.Set<?>)invoke(graph,"reachable",applied);
         org.json.JSONArray historical;try(java.io.InputStream in=assets.open("NovaRehab/data/legacy-route-review.json");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);historical=new org.json.JSONObject(out.toString("UTF-8")).getJSONArray("ids");}
         for(int i=0;i<historical.length();i++)check(reached.contains(historical.getString(i)),"Historical route missing: "+historical.getString(i));
+        // The editor and MainActivity have historically used different fallback catalogues.
+        // Exercise the real main merge, not only the review's own graph.
+        final Object[] main=new Object[1];final Throwable[] mainFailure=new Throwable[1];
+        runOnMainSync(new Runnable(){public void run(){try{
+            main[0]=loader.loadClass("com.rehab2.MainActivity").getDeclaredConstructor().newInstance();
+            java.lang.reflect.Method attach=android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext",android.content.Context.class);
+            attach.setAccessible(true);attach.invoke(main[0],isolated);
+        }catch(Throwable failure){mainFailure[0]=failure;}}});
+        if(mainFailure[0]!=null)throw new Exception("Main recovery fixture",mainFailure[0]);
+        java.lang.reflect.Method defaultsMethod=main[0].getClass().getDeclaredMethod("buildMainAacItems");defaultsMethod.setAccessible(true);
+        java.util.List<?> defaults=(java.util.List<?>)defaultsMethod.invoke(main[0]);
+        Object jsonLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
+        java.util.List<?> loaded=(java.util.List<?>)invoke(jsonLoader,"loadItems",isolated,defaults);
+        java.lang.reflect.Method mergeMain=main[0].getClass().getDeclaredMethod("mergeMainAacFallbackItems",java.util.List.class,java.util.List.class);mergeMain.setAccessible(true);
+        java.util.List<?> mainCatalogue=(java.util.List<?>)mergeMain.invoke(main[0],defaults,loaded);
+        java.util.Set<?> mainReached=(java.util.Set<?>)invoke(graph,"reachable",mainCatalogue);
+        for(int i=0;i<historical.length();i++)check(mainReached.contains(historical.getString(i)),"Main fallback route missing: "+historical.getString(i));
         File state=new File(index.getParentFile(),"legacy-routes-v1.json");byte[] approved=readAll(state);
         org.json.JSONObject marker=new org.json.JSONObject(new String(approved,"UTF-8"));
         File backup=new File(index.getParentFile(),"backups/"+marker.getString("backup"));

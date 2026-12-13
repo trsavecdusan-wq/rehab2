@@ -42,6 +42,7 @@ def legacy_routes_ui(active):
   else:raise AssertionError('Activation not confirmed')
   assert shell('cat '+path)==preserved and shell(f'cat {root}/active.properties')==active
   restart();after=save('legacy-route-after')
+  assert shell('cat '+path)==preserved,'Startup changed the reviewed catalogue'
   def captions(t):return [n.get('content-desc') for n in t.iter('node') if n.get('content-desc')]
   assert captions(home)==captions(after),'Home changed'
   tap(after,'RABIM');t=save('legacy-route-need')
