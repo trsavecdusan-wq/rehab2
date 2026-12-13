@@ -1,22 +1,30 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: P5
+CURRENT_PACKAGE: BETA 1 / S0
 CURRENT_STATUS: IN_PROGRESS
 CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-USER_DECLARED_EFFORT: HIGH
-REQUESTED_EFFORT: HIGH
-NEXT_PACKAGE: P6 HIGH, then P7 MEDIUM (request before transition)
-RECOMMENDED_EFFORT: HIGH
+USER_DECLARED_EFFORT: EXTRA HIGH
+REQUESTED_EFFORT: EXTRA HIGH
+NEXT_PACKAGE: BETA-01 HIGH (request after S0)
+RECOMMENDED_EFFORT: EXTRA HIGH
 EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P5; P3 in obnova 58 poti sta zaključena v dokumentiranem obsegu.
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Nobeno trenutno vprašanje ni odprto. Ciljni programski popravki napačnih izrezov so izrecno dovoljeni; izvirniki ostanejo ohranjeni.
-SAFE_WORK_WHILE_WAITING: P5: ločene popravljene kopije, pomenski pregled in omejeni uvozni adapter; brez skupnega OTA ali drugih naprav.
-TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; zaključni grafični CI 49163335296 SUCCESS. Fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav. Soča: vseh 413 parov pregledanih, 18 ciljnih popravljenih kopij vizualno pregledanih, 27 Python testov PASS; NOT_ACTIVATED. P6 akustični test NOT_TESTED.
-UPDATED_AT: 2026-12-13T22:37:04+01:00
+USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. URI_SOCA 0.4 TRANSPARENT še ni dostavljena; neodvisno delo S0 se nadaljuje.
+SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; pomenske preslikave brez aktivacije starih Sočinih slik.
+TEST_RESULTS: VERIFIED 1024 podpisana, SM-X306B 36 izoliranih preverjanj + emulator SUCCESS; 1051 zunanjih datotek in DOM nespremenjeni (ni celovita kopija). Kandidat 1026: 30 JVM preverjanj in debug prevod PASS, Android test še čaka. S0 NOT_COMPLETED.
+UPDATED_AT: 2026-12-13T23:36:21+01:00
 ```
+
+## Prednostni cilj BETA 1 – S0
+
+Novo naročilo ima prednost pred zaporednim zaključevanjem P0–P14. [Sprejemna matrika S0 in nadaljnji vrstni red](docs/BETA_1_S0_REVIEW.md) vsebuje trenutne dokaze in odprte obveznosti. Sedanja Soča se po izrecnem navodilu ne aktivira; čaka različica 0.4 TRANSPARENT, ozadij ne odstranjujemo.
+
+Potrjeni umik 938 je izveden samo z `prerelease=true`; APK, tag in telo izdaje so ohranjeni. Ni sprožene namestitve ali rollbacka. 1026 / 11214 je razvojni kandidat za varnejši zapis kataloga in stalni vrstni red; ni zaključena BETA 1.
+
+### Predhodni zapisi P5 (zgodovinsko stanje pred novim naročilom)
+
 
 
 

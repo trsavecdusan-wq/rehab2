@@ -1,0 +1,43 @@
+# BETA 1 – prednostni varnostni sklop S0
+
+Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik potrjuje EXTRA HIGH za S0; nastavitev modela ni neposredno preverljiva. Veja ostaja `codex/development-package-f-g`. Cilj je stabilen pacientov komunikator; novih velikih modulov ne začenjamo.
+
+## Trenutni dokazi
+
+| Sklop | Stanje | Dokaz / naslednje delo |
+|---|---|---|
+| S0.1 pomoč | IN_PROGRESS | Osnovnih 25 mest `AacHomeLayout.ids` ne vsebuje `help`. Nujni sistemski pomeni že obstajajo v `AacStarterContentV1`; potrebna ločena stalna slikovna tipka in največ dva dotika, SL/UK/offline ter pregled pacientovih modulov. Ne trditi, da govorna prošnja pošlje elektronsko obvestilo. |
+| S0.2 varen zapis | IN_PROGRESS | `AacEditorStorage` je neposredno zapisoval katalog in ob napaki branja pripravil tovarniški nadomestek. Kandidat 1026 uvaja skupni preverjeni zapis s prejšnjo generacijo, fsync, atomskim preimenovanjem in zavrnitvijo zastarele generacije. Uporabljajo ga štiri poti urejevalnika, stari bootstrap kataloga in DOM profila. Preostali zapisovalniki še niso vsi pregledani. |
+| S0.3 celovita kopija | NOT_COMPLETED | Obstoječa `RehabDatabase.snapshot/restore` pokriva svoje zapise, ne celotnega profila. Prenosljiva šifrirana kopija vseh zasebnih in zunanjih podatkov, sintetična obnova na dveh fizičnih napravah, dnevni urnik in kopija pred nadgradnjo ostajajo obvezni. 1051 nespremenjenih datotek ni dokaz te zahteve. |
+| S0.4 stalni položaji | IN_PROGRESS | `MainActivity` je v dveh vejah uporabljal `AacUsageStats.sortByUsage`; stara funkcija je razvrščala po številu in času izbir. Kandidat jo spremeni v ohranitev vhodnega reda. Ločeni predlogi in statistika ostanejo. Pripravljen test 100 ponovitev z menjavo shranjene statistike; Androidovo izvajanje 1026 še čaka. |
+| S0.5 PIN in poverilnice | NOT_COMPLETED | Pregled centralnega preverjanja, univerzalnih kod, omejevanja poskusov, varne migracije lastnika, Keystore in Android backup pravil še ni zaključen. V poročila se vrednosti ne vključujejo. |
+| S0.6 OTA | PARTIALLY_VERIFIED | Uporabnik je izrecno potrdil umik 938. Release ID 478791591 ima zdaj `prerelease=true`, `draft=false`; telo, ime, tag, cilj in APK asset so bajtno oziroma strukturno enaki. Obstoječi klient izloči predizdaje iz `/releases`; redni seznam začne 852, 850, 848. Namestitev/povrnitev ni bila sprožena. Celoten pregled SHA, preusmeritev, napačnega APK in rollbacka z novejšimi podatki še ni zaključen. |
+| S0.7 preostala tveganja | IN_PROGRESS | Uvoz Soče ima meje, kontrolne vsote, ločeno promocijo in zavrnitev nevarnih poti. To ne potrjuje vseh drugih ZIP, slikovnih, klicnih in migracijskih poti. |
+
+`origin/trial-content:aac/ai/AiJsonStore.kt` je že enak trenutni različici. Njegov omejeni zapis z začasno kopijo je uporaben precedens, vendar po uspehu odstrani prejšnjo generacijo in nima primerjave zastarelega branja. Zato ga ni mogoče razglasiti za že dokončan skupni zapisovalnik vseh pacientovih dokumentov. Vej ne združujemo na slepo.
+
+## Testi kandidata 1026 / 11214
+
+- VERIFIED: 30 JVM preverjanj `RecoverableFileStoreTest`: začetni zapis, prejšnja generacija, neveljavna vsebina, konflikt osmih sočasnih urednikov, simulirani ENOSPC in kratek zapis, napaka promocije, dejansko prisilno končanje lastnega podprocesa JVM med zapisom, nespremenjeni poškodovani podatki in zavrnitev tovarniške inicializacije ob manjkajoči datoteki s kopijo.
+- To ni fizičen izklop napajanja ali dejansko polnjenje pacientove naprave. Sinhronizacija imenika in popolna transakcija več dokumentov še nista potrjeni.
+- VERIFIED: lokalni debug Kotlin/Java prevod iste kode. Lokalni release korak je ustavilo pomanjkanje podpisnih okolijskih nastavitev; podpisovanje ni spremenjeno in ostane naloga CI.
+- IN_PROGRESS: izolirani Androidov test pravih razredov APK za zapis, zaščito fotografskih poti/položajev/jezikov, poškodovane dokumente in 100 ponovitev nespremenjenega reda. Pripomoček uporablja lastni UID in sintetične mape, ne dejanskega profila.
+- Še ni podpisana BETA 1 in S0 ni zaključen.
+
+## Predhodni kandidat 1024 in odložena Soča
+
+Podpisana 1024 / 11212, CI [49170050269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49170050269), je nameščena samo na SM-X306B. APK SHA-256 `17f17e41cff69cef2fa5208232d6c09ee422a640af6ddcec3d4bd21eafb0805c`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Prvi poskus je ustavil Maven HTTP 429; ponovljeno neuspešno opravilo uspe.
+
+36 izoliranih Androidovih preverjanj uvoznika uspe na SM-X306B; emulator [49171428407](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49171428407) je SUCCESS. 1051 zunanjih datotek je enakih in DOM ima iste ID-je, napise ter meje. Zasebna baza ni v celoti neodvisno primerjana.
+
+Uporabnik je nato zahteval **čakanje na URI_SOCA 0.4 TRANSPARENT**. Sedanjih 413 slik se ne uvaža ali aktivira; ozadij ne odstranjujemo. 47 prej pripravljenih pregledanih ciljnih kopij in izvirniki ostanejo ločeno ohranjeni. Stare kontrolne vsote ne pomenijo sprejema nove grafike. Ob prihodu 0.4 preveriti istovetnost ID-jev/imen/reference, nove kontrolne vsote, dejansko alfa-prosojnost in ustreznost motiva. Pomenski ter besedilni pregled se nadaljuje neodvisno.
+
+## Naslednji vrstni red in sprejem
+
+1. S0 zaključiti pri EXTRA HIGH; podpisana soda testna različica najprej na drugi tablici. Nato zahtevati HIGH.
+2. BETA-01: 58 poti je že razrešenih v dokumentiranem obsegu; ne ponavljati. Dokončati vse uporabne Sočine pomene in preverjeno aktivacijo po celoviti kopiji.
+3. BETA-02: nadgraditi obstoječi urejevalnik; celotne poti, stabilni ID-ji, slike, SL/UK napis/govor, zaščita; PDF/CSV in pregled sprememb, posamezna/skupinska razveljavitev, vsebinski popravki brez APK.
+4. BETA-03: uporabni obseg že pregledane P3 ohraniti; P6 30 SL + 30 UK vzorcev, dejanska akustična meritev in P95 cilj pod 300 ms, lokalni govor pri Wi-Fi brez interneta, preklic starih zahtev. Cilj ni dosežen rezultat.
+5. BETA-04: po varnostnih pogojih združljiv telefon z ohranjeno vlogo/seznanitvijo; preveriti klice in jezike. Prva tablica šele po celoviti preverjeni kopiji, načrtu povrnitve in dodatni uporabnikovi potrditvi namestitve. Trenutno prvi tablici in telefonu APK nista spremenjena.
+6. BETA-05: vseh 12 uporabnikovih sprejemnih pogojev (zagon, pomoč, kopija/obnova, zapis, položaji, fotografije, Soča, lokalni govor, klici, UI, urejanje, nadgradnja/povrnitev) mora imeti dokaz ali izrecno preostalo omejitev. BETA 1 ni produkcijska izdaja.
+7. BETA-06: združiti uporabnikov pregled, BETA 2, nato preostanek P0–P14. Javnega OTA ne spreminjati brez novega dovoljenja.

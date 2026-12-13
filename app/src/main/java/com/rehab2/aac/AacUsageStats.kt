@@ -37,29 +37,9 @@ object AacUsageStats {
         return writeEntries(file, entries.values)
     }
 
-    fun sortByUsage(context: Context, items: List<AacItem>): List<AacItem> {
-        if (items.size < 2) {
-            return items
-        }
-        val file = usageStatsFile(context) ?: return items
-        val entries = loadEntries(file)
-        if (entries.isEmpty()) {
-            return items
-        }
-        val ranked = items.filter { it.id !in AacFixedTopRow.protectedIds }.withIndex()
-            .sortedWith(
-                compareByDescending<IndexedValue<AacItem>> { indexed ->
-                    entries[indexed.value.id]?.useCount ?: 0
-                }.thenByDescending { indexed ->
-                    entries[indexed.value.id]?.lastUsedAt ?: 0L
-                }.thenBy { indexed ->
-                    indexed.index
-                }
-            )
-            .map { indexed -> indexed.value }
-            .iterator()
-        return items.map { if (it.id in AacFixedTopRow.protectedIds) it else ranked.next() }
-    }
+    /** Compatibility entry point: usage can suggest separately, never move learned AAC positions. */
+    @Suppress("UNUSED_PARAMETER")
+    fun sortByUsage(context: Context, items: List<AacItem>): List<AacItem> = items
 
     fun topSuggestion(context: Context, itemIds: List<String>): String? {
         if (itemIds.isEmpty()) {

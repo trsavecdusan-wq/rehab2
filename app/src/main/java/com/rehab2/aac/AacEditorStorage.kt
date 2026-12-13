@@ -246,7 +246,7 @@ object AacEditorStorage {
             itemsArray.put(newItem)
 
             itemsFile.parentFile?.let { parentDir -> if (!parentDir.exists()) parentDir.mkdirs() }
-            itemsFile.writeText(storedJson.toJsonText(), Charsets.UTF_8)
+            AacDocumentStore.store(itemsFile).commit(storedJson.sourceBytes, storedJson.toJsonText().toByteArray(Charsets.UTF_8))
             true
         } catch (_: Exception) {
             false
@@ -301,7 +301,7 @@ object AacEditorStorage {
             itemsArray.put(newItem)
 
             itemsFile.parentFile?.let { parentDir -> if (!parentDir.exists()) parentDir.mkdirs() }
-            itemsFile.writeText(storedJson.toJsonText(), Charsets.UTF_8)
+            AacDocumentStore.store(itemsFile).commit(storedJson.sourceBytes, storedJson.toJsonText().toByteArray(Charsets.UTF_8))
             true
         } catch (_: Exception) {
             false
@@ -410,7 +410,7 @@ object AacEditorStorage {
             val fixedRepairs = AacFixedTopRow.repairMetadata(itemsArray)
             if (addedCount <= 0 && fixedRepairs == 0) return 0
             itemsFile.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
-            itemsFile.writeText(storedJson.toJsonText(), Charsets.UTF_8)
+            AacDocumentStore.store(itemsFile).commit(storedJson.sourceBytes, storedJson.toJsonText().toByteArray(Charsets.UTF_8))
             addedCount
         } catch (_: Exception) {
             0
@@ -438,7 +438,7 @@ object AacEditorStorage {
 
             val nextJson = storedJson.toJsonText()
             itemsFile.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
-            itemsFile.writeText(nextJson, Charsets.UTF_8)
+            AacDocumentStore.store(itemsFile).commit(storedJson.sourceBytes, nextJson.toByteArray(Charsets.UTF_8))
             true
         } catch (_: Exception) {
             false
@@ -446,24 +446,15 @@ object AacEditorStorage {
     }
 
     private fun readStoredItemsJson(itemsFile: java.io.File): StoredItemsJson {
-        if (itemsFile.exists() && itemsFile.isFile) {
-            try {
-                val raw = itemsFile.readText(Charsets.UTF_8).trim()
-                if (raw.startsWith("[")) {
-                    val itemsArray = JSONArray(raw)
-                    return StoredItemsJson(rootObject = null, itemsArray = itemsArray)
-                }
-                if (raw.startsWith("{")) {
-                    val rootObject = JSONObject(raw)
-                    return StoredItemsJson(
-                        rootObject = rootObject,
-                        itemsArray = rootObject.optJSONArray("items") ?: JSONArray()
-                    )
-                }
-            } catch (_: Exception) {
-                // Fall through to a safe starter-content file.
-            }
+        val source = AacDocumentStore.store(itemsFile).read()
+        if (source != null) {
+            val raw = source.toString(Charsets.UTF_8).trim()
+            if (raw.startsWith("[")) return StoredItemsJson(null, JSONArray(raw), source)
+            val root = JSONObject(raw)
+            return StoredItemsJson(root, root.getJSONArray("items"), source)
         }
+        // Only a genuinely new store may start from bundled content. Corrupt/missing-with-backup
+        // documents throw above and the editing operation fails without overwriting anything.
         return StoredItemsJson(
             rootObject = JSONObject().put("items", starterItemsJson()),
             itemsArray = starterItemsJson()
@@ -592,7 +583,8 @@ object AacEditorStorage {
 
     private data class StoredItemsJson(
         val rootObject: JSONObject?,
-        val itemsArray: JSONArray
+        val itemsArray: JSONArray,
+        val sourceBytes: ByteArray? = null
     ) {
         fun toJsonText(): String {
             return if (rootObject != null) {

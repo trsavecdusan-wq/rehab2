@@ -630,6 +630,186 @@
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
       "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r1_p01_r1_c1",
+      "original_sha256": "2e16a9f7219ccf735a26bdb853fcf39dd727e9429fb7d0405259b5d47efc8452",
+      "reference_sha256": "e54220ba4f4e4e59100932b8e23f9c59f8e459ceaadbdfc28db8419a28c27994",
+      "bounds": [
+        8,
+        35,
+        119,
+        111
+      ],
+      "corrected_sha256": "474d2b1ca588fd741b8f0cab56dbfa94ff479ade04bc4467057a240fb6609028",
+      "path": "Icons/soca_r1_p01_r1_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r1_c2",
+      "original_sha256": "e63b939a573d15f6d258abe11958e87316d5814abf774f566f768276e7cf8510",
+      "reference_sha256": "2d29260425ddb12b528078cec9f80a5e46c2ceb158fcf619100ba6c6fad118ce",
+      "bounds": [
+        10,
+        39,
+        112,
+        113
+      ],
+      "corrected_sha256": "e4f9cb8ac1335abf71b924ba61aa251a71d8f2d5d639367afc27a81e52afdbc7",
+      "path": "Icons/soca_r1_p01_r1_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r1_c3",
+      "original_sha256": "5175bdb5b7b63eef7e1387f2cce61a781f7e6f73e4875ba103667187198f4c54",
+      "reference_sha256": "b7e2e7a8fccddd5a00a687161bf38af997d26e014855c751f23c0ba4ba727510",
+      "bounds": [
+        16,
+        16,
+        119,
+        106
+      ],
+      "corrected_sha256": "2bd53897a5ea66ce67e460f27ccadd18650a20fc1af4c7e3a9556029493aa39c",
+      "path": "Icons/soca_r1_p01_r1_c3.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r1_c4",
+      "original_sha256": "38cfba01fbd04d622168d173af8c562eed739057abd71fb5d042ab6328b3d778",
+      "reference_sha256": "a26339e88eed1114ccea485b476d8d0262089d63e84dab2ba85fa04e633e9cfb",
+      "bounds": [
+        31,
+        32,
+        111,
+        98
+      ],
+      "corrected_sha256": "e9e3543789f9f72bcf9d3d972f17565d63b62daeca34f8bb2a5de2144045c89b",
+      "path": "Icons/soca_r1_p01_r1_c4.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r1_c5",
+      "original_sha256": "45ea33b9e73247dfc065150bed7660543194b9eb5f1f8b11e4c08299e949b6bf",
+      "reference_sha256": "3c0865c27b14ec8854a8e592cf47115418e47c03d98eb8240191bec6d40ef706",
+      "bounds": [
+        18,
+        19,
+        120,
+        105
+      ],
+      "corrected_sha256": "0febf08c58571fa81a11ed334dda79031f8525cd4982385eb65271b65a1bf05b",
+      "path": "Icons/soca_r1_p01_r1_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r2_c2",
+      "original_sha256": "04962318fbfcf68e9fd8ff9c1c74742d77c08e8481c7ae63880f622222fa589b",
+      "reference_sha256": "ed6ebcbcf7f202e0bf9a7d18639b11d2e3d178c3d17d5cb6c6e712c7874191b9",
+      "bounds": [
+        13,
+        17,
+        118,
+        114
+      ],
+      "corrected_sha256": "ed3836d3bf05b1b01aaf7ea795e1b32bd414b9bd204a2db88dec7cfabd18efaf",
+      "path": "Icons/soca_r1_p01_r2_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r2_c5",
+      "original_sha256": "a9b047e8a9d491bb590ec61a144d137a0c816a0c3726155b909c7061208a0321",
+      "reference_sha256": "34d1e7f5a7c89a0a12fc99eec74f2b3193a0acaf12799b49a3c4c0576a2fea8b",
+      "bounds": [
+        29,
+        18,
+        119,
+        109
+      ],
+      "corrected_sha256": "657b8d2d44073d0bf094345e4e63c1cd64453dc5d2e1cb9cc2aabcc3fc026fbd",
+      "path": "Icons/soca_r1_p01_r2_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r3_c5",
+      "original_sha256": "246631208fcb4f72a85dd1a0e934f8a85891157331868196619e29462ab4e0f7",
+      "reference_sha256": "61260b8dba8a8680e2591cf132b2365aaafdd341860ba58aa587585ce09dbb57",
+      "bounds": [
+        30,
+        37,
+        116,
+        112
+      ],
+      "corrected_sha256": "1be0565c3901b8939da2e86266a229259d1ce0509ca666b8d6b3bf12730dbc9b",
+      "path": "Icons/soca_r1_p01_r3_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r4_c1",
+      "original_sha256": "75453796bb0deb9f07cec55096c1c2af615cc0ab8092b7a775be8977a455ca72",
+      "reference_sha256": "32f58ab08c65767f70fad424299202bd81326161bc9eae4c18bbdc1274da1a58",
+      "bounds": [
+        20,
+        46,
+        116,
+        113
+      ],
+      "corrected_sha256": "817f294d499886a7b08632e80e689f6c8e6d4c7933300fb2cc50b63bee7b7276",
+      "path": "Icons/soca_r1_p01_r4_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
+    },
+    {
+      "id": "soca_r1_p01_r4_c4",
+      "original_sha256": "21e607416eb556fe174cd1c4632fba09990ef398e0721b1c1e3bd880135f9c1b",
+      "reference_sha256": "1a0622840966640a258d7e2b31c456fe1a84c0bf31e839676e0127168bfbd87d",
+      "bounds": [
+        15,
+        19,
+        116,
+        111
+      ],
+      "corrected_sha256": "a680cae1595fc98a7b7754e72ae1064dec11572c1645c1506bccab9d131559d5",
+      "path": "Icons/soca_r1_p01_r4_c4.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained.",
+      "review_sheet_sha256": "35d737754d055d64753fd1f8cd095eb6a03a7c6fe0eb5f97b9e8a24d15f3d698"
     }
   ],
   "authorization": "USER_EXPLICIT_TARGETED_PROGRAMMATIC_CROPS",

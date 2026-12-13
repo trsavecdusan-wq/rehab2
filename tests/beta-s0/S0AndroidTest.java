@@ -1,0 +1,65 @@
+package com.novarehab.ui850;
+
+import android.content.*;
+import android.content.res.*;
+import java.io.*;
+import java.lang.reflect.*;
+import java.util.*;
+import org.json.*;
+
+/** Installed app code, synthetic inspector-owned directories only. No real patient or PIN. */
+public final class S0AndroidTest {
+    static int checks;
+    static void check(boolean value)throws Exception {checks++;if(!value)throw new Exception("S0 check "+checks);}
+    static void write(File f,String value)throws Exception{f.getParentFile().mkdirs();try(FileOutputStream s=new FileOutputStream(f)){s.write(value.getBytes("UTF-8"));s.getFD().sync();}}
+    static byte[] read(File f)throws Exception{try(InputStream s=new FileInputStream(f);ByteArrayOutputStream o=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1)o.write(b,0,n);return o.toByteArray();}}
+    static void cleanup(File f){if(f.isDirectory()){File[] list=f.listFiles();if(list!=null)for(File c:list)cleanup(c);}f.delete();}
+    public static String run(Context owner)throws Exception {
+        checks=0;final File sandbox=new File(owner.getCacheDir(),"beta-s0-"+UUID.randomUUID());check(sandbox.mkdirs());
+        final File external=new File(sandbox,"external"),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
+        final Context appResources=owner.createPackageContext("com.rehab2",0);
+        final String prefix="beta_s0_"+UUID.randomUUID()+"_";final Set<String> preferences=new HashSet<>();
+        Context isolated=new ContextWrapper(owner){
+            @Override public Context getApplicationContext(){return this;}
+            @Override public File getExternalFilesDir(String ignored){return external;}
+            @Override public File getNoBackupFilesDir(){return privateFiles;}
+            @Override public File getFilesDir(){return privateFiles;}
+            @Override public File getCacheDir(){return sandbox;}
+            @Override public AssetManager getAssets(){return appResources.getAssets();}
+            @Override public Resources getResources(){return appResources.getResources();}
+            @Override public SharedPreferences getSharedPreferences(String name,int mode){preferences.add(prefix+name);return super.getSharedPreferences(prefix+name,mode);}
+        };
+        try {
+            ClassLoader loader=new dalvik.system.PathClassLoader(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,S0AndroidTest.class.getClassLoader());
+            Class<?> editorType=loader.loadClass("com.rehab2.aac.AacEditorStorage");Object editor=editorType.getField("INSTANCE").get(null);
+            Method edit=editorType.getMethod("updateLabel",Context.class,String.class,String.class,String.class);
+            File file=new File(external,"NovaRehab/data/aac_items.json"),previous=new File(file.getPath()+".rehab-previous");
+            String original="{\"customRoot\":\"keep\",\"items\":[{\"id\":\"water\",\"labelSl\":\"VODA\",\"imagePath\":\"patient/own.png\",\"children\":[\"milk\"],\"placements\":[{\"pageId\":\"page_1\",\"position5x5\":8}]},{\"id\":\"milk\",\"labelUk\":\"МОЛОКО\"}]}";
+            write(file,original);check((Boolean)edit.invoke(editor,isolated,"water","sl","MOJA VODA"));
+            check(Arrays.equals(read(previous),original.getBytes("UTF-8")));
+            JSONObject changed=new JSONObject(new String(read(file),"UTF-8"));JSONObject item=changed.getJSONArray("items").getJSONObject(0);
+            check(changed.getString("customRoot").equals("keep"));check(item.getString("imagePath").equals("patient/own.png"));
+            check(item.getJSONArray("children").getString(0).equals("milk"));check(item.getJSONArray("placements").getJSONObject(0).getInt("position5x5")==8);
+            byte[] goodPrevious=read(previous);
+            for(String corrupt:Arrays.asList("{broken","{}","[]","{\"items\":[{\"id\":\"water\"},{\"id\":\"water\"}]}",original+" trailing")) {
+                write(file,corrupt);check(!(Boolean)edit.invoke(editor,isolated,"water","sl","DO NOT WRITE"));
+                check(Arrays.equals(read(file),corrupt.getBytes("UTF-8")));check(Arrays.equals(read(previous),goodPrevious));
+            }
+            check(file.delete());check(!(Boolean)edit.invoke(editor,isolated,"water","sl","DO NOT SEED"));check(!file.exists());
+            // Same old sorting API used by both guided-path callers, with changing persisted usage.
+            Class<?> starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1");
+            List<?> all=(List<?>)starter.getMethod("items").invoke(starter.getField("INSTANCE").get(null));
+            List<Object> fixed=new ArrayList<>();for(String id:Arrays.asList("water","milk","tea"))for(Object row:all)if(row.getClass().getMethod("getId").invoke(row).equals(id))fixed.add(row);
+            check(fixed.size()==3);Class<?> usage=loader.loadClass("com.rehab2.aac.AacUsageStats");Object api=usage.getField("INSTANCE").get(null);
+            Method sort=usage.getMethod("sortByUsage",Context.class,List.class);
+            for(int i=1;i<=100;i++) {
+                write(new File(external,"NovaRehab/data/aac_usage_stats.json"),"{\"items\":[{\"itemId\":\"tea\",\"useCount\":"+i+",\"lastUsedAt\":"+i+"}]}");
+                check(fixed.equals(sort.invoke(api,isolated,fixed)));
+            }
+            return "PASS "+checks+" installed-APK S0 checks: guarded catalogue edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
+        } finally {
+            for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
+            cleanup(sandbox);
+        }
+    }
+}

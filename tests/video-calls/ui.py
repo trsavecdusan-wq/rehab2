@@ -218,6 +218,13 @@ try:
   design_reports_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'therapist and document presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
+  probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'beta-s0-android.txt').write_text(probe)
+  assert 's0SafetyTest=PASS' in probe,probe
+  checks.append(probe.strip())
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'guarded editor and 100 fixed-order repetitions; synthetic inspector UID only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='soca_collection':
   probe=adb('shell','am','instrument','-w','-e','socaCollectionTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'soca-collection-android.txt').write_text(probe)

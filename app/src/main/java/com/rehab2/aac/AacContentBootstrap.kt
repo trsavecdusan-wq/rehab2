@@ -484,6 +484,13 @@ object AacContentBootstrap {
     )
 
     fun ensurePatientStartupContent(context: Context, fallbackItems: List<AacItem>): Result {
+        return try { ensurePatientStartupContentGuarded(context, fallbackItems) } catch (_: Exception) {
+            Log.w(TAG, "AAC document write unavailable; existing data retained")
+            Result(0, 0, false, "", 0, 0, false, 0, 0, true, "document_write_failed")
+        }
+    }
+
+    private fun ensurePatientStartupContentGuarded(context: Context, fallbackItems: List<AacItem>): Result {
         AacHomeLayout.initialize(context)
         if (AacHomeLayout.enabled(context) && AacStoragePaths.getAacItemsFile(context)?.isFile == true) {
             if (!AacHomeLayout.backup(context)) {
@@ -510,7 +517,10 @@ object AacContentBootstrap {
         AacStoragePaths.ensureAacContentDirs(context)
         val seededSystemIcons = seedBundledSystemIcons(context)
         val itemsFile = AacStoragePaths.getAacItemsFile(context)
-        val rawItems = loadItemsJson(itemsFile, fallbackItems)
+        val rawItems = try { loadItemsJson(itemsFile, fallbackItems) } catch (_: Exception) {
+            Log.w(TAG, "AAC document requires recovery; no factory overwrite")
+            return Result(0, currentPatientPages(context).size, false, "", 0, 0, false, 0, 0, true, "catalogue_recovery_required")
+        }
         val itemsArray = rawItems.itemsArray
         val starterItems = AacStarterContentV1.items()
         val beforeRepair = itemObjects(itemsArray).associate { it.optString("id") to JSONObject(it.toString()) }
@@ -2002,7 +2012,11 @@ object AacContentBootstrap {
             return ProfileBootstrapResult(0, false)
         }
         val profileFile = File(profilesDir, DOM_PROFILE_FILE)
+        val profileSource = try { AacDocumentStore.store(profileFile, false).read() } catch (_: Exception) {
+            return ProfileBootstrapResult(0, false)
+        }
         val rootJson = readProfileJson(profileFile)
+        if (profileSource != null && domProfileJson(rootJson) == null) return ProfileBootstrapResult(0, false)
         val profileType = domProfileType(rootJson)
         val profileJson = domProfileJson(rootJson) ?: JSONObject()
             .put("id", DOM_PROFILE_ID)
@@ -2031,7 +2045,9 @@ object AacContentBootstrap {
         } else {
             profileJson
         }
-        profileFile.writeText(outputJson.toString(2), Charsets.UTF_8)
+        try {
+            AacDocumentStore.store(profileFile, false).commit(profileSource, outputJson.toString(2).toByteArray(Charsets.UTF_8))
+        } catch (_: Exception) { return ProfileBootstrapResult(0, false) }
         val writtenRootJson = readProfileJson(profileFile)
         val itemIdsAfter = stringList(domProfileJson(writtenRootJson)?.optJSONArray("itemIds")).size
         saveDomProfileDebug(
@@ -2144,25 +2160,22 @@ object AacContentBootstrap {
     }
 
     private fun loadItemsJson(itemsFile: File?, fallbackItems: List<AacItem>): RawItemsJson {
-        if (itemsFile?.isFile == true) {
-            return try {
-                val raw = itemsFile.readText(Charsets.UTF_8).trim()
+        val source = itemsFile?.let { AacDocumentStore.store(it).read() }
+        if (source != null) {
+                val raw = source.toString(Charsets.UTF_8).trim()
                 if (raw.startsWith("[")) {
                     val itemsArray = JSONArray(raw)
-                    RawItemsJson(rootObject = null, rootArray = itemsArray, itemsArray = itemsArray, createdFromFallback = false)
+                    return RawItemsJson(rootObject = null, rootArray = itemsArray, itemsArray = itemsArray, createdFromFallback = false, sourceBytes = source)
                 } else {
                     val rootObject = JSONObject(raw)
-                    RawItemsJson(
+                    return RawItemsJson(
                         rootObject = rootObject,
                         rootArray = null,
-                        itemsArray = rootObject.optJSONArray("items") ?: JSONArray(),
-                        createdFromFallback = false
+                        itemsArray = rootObject.getJSONArray("items"),
+                        createdFromFallback = false,
+                        sourceBytes = source
                     )
                 }
-            } catch (error: Exception) {
-                Log.w(TAG, "AAC_BOOTSTRAP_ITEMS_READ_FAILED", error)
-                fallbackRawItems(fallbackItems)
-            }
         }
         return fallbackRawItems(fallbackItems)
     }
@@ -2194,7 +2207,9 @@ object AacContentBootstrap {
                 JSONObject().put("items", itemsArray).toString(2)
             }
         }
-        file.writeText(outputText, Charsets.UTF_8)
+        val next = outputText.toByteArray(Charsets.UTF_8)
+        AacDocumentStore.store(file).commit(rawItems.sourceBytes, next)
+        rawItems.sourceBytes = next
     }
 
     private fun jsonArrayOf(values: List<String>): JSONArray {
@@ -3183,7 +3198,8 @@ object AacContentBootstrap {
         val rootObject: JSONObject?,
         val rootArray: JSONArray?,
         val itemsArray: JSONArray,
-        val createdFromFallback: Boolean
+        val createdFromFallback: Boolean,
+        var sourceBytes: ByteArray? = null
     )
 
     private data class ProfileBootstrapResult(
