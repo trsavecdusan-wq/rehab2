@@ -8,6 +8,7 @@ import android.text.InputType
 import android.widget.*
 import com.rehab2.recovery.StartupRecovery
 import com.rehab2.settings.L10n
+import com.rehab2.ui.RehabDesign
 
 /** Native, non-exported emergency screen. Does not initialize the patient, calls, capture or speech. */
 class RecoveryActivity:Activity() {
@@ -21,10 +22,11 @@ class RecoveryActivity:Activity() {
     }.getOrDefault("REHAB · recovery.$key") // Last-resort diagnostic code if even the shipped language pack is damaged.
     override fun onCreate(state:Bundle?) {
         super.onCreate(state);StartupRecovery.suspendWatch()
-        body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)}
+        val padding=RehabDesign.dp(this,16)
+        body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(padding,padding,padding,padding);setBackgroundColor(RehabDesign.background)}
         setContentView(ScrollView(this).apply{addView(body)})
-        text(t("title"));text("REHAB ${BuildConfig.VERSION_NAME} / ${BuildConfig.VERSION_CODE}")
-        text(t("explanation"));text(diagnostic())
+        text(t("title"),heading=true);text("REHAB ${BuildConfig.VERSION_NAME} / ${BuildConfig.VERSION_CODE}")
+        text(t("explanation"));text(diagnostic(),technical=true)
         button(t("export")) { safe { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{
             addCategory(Intent.CATEGORY_OPENABLE);type="application/json";putExtra(Intent.EXTRA_TITLE,"rehab-startup-diagnostic.json")
         },946) } }
@@ -40,8 +42,13 @@ class RecoveryActivity:Activity() {
         button(t("exit")) { if(KioskPolicy.enabled(this)||KioskPolicy.home(this))message(t("kiosk")) else finish() }
     }
     private fun diagnostic()=runCatching{StartupRecovery.diagnostic(this)}.getOrDefault("{\"schema\":\"rehab-startup-1\",\"error\":\"LEDGER_UNAVAILABLE\"}")
-    private fun text(value:String){body.addView(TextView(this).apply{text=value;textSize=19f;setTextIsSelectable(true);setPadding(0,12,0,12)})}
-    private fun button(value:String,action:()->Unit){body.addView(Button(this).apply{text=value;isAllCaps=false;minHeight=64;setOnClickListener{action()}})}
+    private fun text(value:String,heading:Boolean=false,technical:Boolean=false){body.addView(TextView(this).apply{
+        text=value;textSize=if(heading)22f else if(technical)14f else 16f;setTextIsSelectable(true)
+        RehabDesign.text(this,heading)
+        if(technical)typeface=android.graphics.Typeface.MONOSPACE
+        val gap=RehabDesign.dp(context,8);setPadding(0,gap,0,gap)
+    })}
+    private fun button(value:String,action:()->Unit){body.addView(Button(this).apply{text=value;RehabDesign.button(this);setOnClickListener{action()}})}
     private fun message(value:String)=Toast.makeText(this,value,Toast.LENGTH_LONG).show()
     private fun safe(action:()->Unit){try{action()}catch(_:Exception){StartupRecovery.suspendWatch();message(t("unavailable"))}}
     private fun pin(action:()->Unit) {

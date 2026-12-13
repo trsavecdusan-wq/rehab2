@@ -85,3 +85,15 @@ Med fizičnim preverjanjem se je nekajkrat zaprl izbirnik jezika; po enem odpira
 Nadzorovano branje: 20 sekund `getevent` ni zaznalo vhodnih dogodkov; pet bralnih zajemov je ohranilo MainActivity. Pri dodatnem 30-sekundnem opazovanju je bil izbirnik jezika odprt v vseh šestih vzorcih, brez fizičnih vhodnih dogodkov. To ni dokaz odprave napake. Obnovljeni so slovenščina, glavni komunikator in prva stran shranjenih radijskih postaj. Postaje in glasnost niso spremenjene.
 
 Lokalna primerjava pred/po je `build/p3-visual-review/primerjava.html`. Vsebuje zasebne zajeme tablice in ostaja izključena iz Gita.
+
+## Dodatni pregled galerije, obnove in klicne diagnostike
+
+Podpisana 992, [UI 49088260567](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49088260567): SUCCESS. SL/UK × pisava 1,0/1,3/1,45/2,0; galerijski seznam in prikaz slike, šest dosegljivih obnovitvenih akcij ter štiri kontrole klicne diagnostike. Sintetična izvirna slika, UUID in kontrolni podatki nadgradnje so ohranjeni. Akcije obnove niso izvedene; neposredni zagoni aktivnosti v izoliranem emulatorju ne potrjujejo skrbniškega vstopa. Prvi zagon 49087755632 je odpovedal zaradi napačnega pričakovanja testa, da Android Nazaj zapre obnovo tudi v kiosku. Test je popravljen, kiosk ni spremenjen.
+
+Vizualno pregledani zajemi 992: galerija UK 2,0, klicna diagnostika UK 2,0 in SL 1,0, obnova UK 2,0 in SL 1,0. Gumbi in naslovi pregledanih zaslonov niso odrezani, obnova omogoča pomik do zadnje akcije. Vendar obnova/diagnostika še uporabljata stare sistemske tipke in neenotno tipografijo, diagnostika se odpre ležeče. To ostaja konkretno delo P3, ne celovit zaključek. Testna galerijska slika je bila le 3×2 pike; Androidovo pomanjšanje ustvari skoraj enobarven prikaz. Ta zagon **ne potrjuje razmerja fotografije**. Za naslednji zagon je pripravljen sintetični vzorec 600×400; izvirniki pacientke se ne uporabljajo.
+
+Fizična SM-X306B, 992, pisava 2,0: galerijski seznam SL/UK prikazuje celoten naslov, lokaliziran datum in NAZAJ. Obstoječa fotografija ni spreminjana ali ponovno posneta; po pregledu je obnovljena slovenščina. Prva tablica in telefon nista bila spremenjena. Prejšnji fizični rezultat fotografije P2 ostaja ločen dokaz.
+
+**994 / 11182 – pripravljena sprememba, preverjanje še poteka:** oba zaslona uporabljata skupne tipke, barve, razmike in pisavo RehabDesign. Diagnostika ostaja pokončna, njen NAZAJ je zunaj drsnega poročila; ostale akcije se pomikajo skupaj z vsebino. Pri obnovi je tehnični izpis ločen z manjšo enoprostorsko pisavo. Varnostni vstopi, izolacija modulov, ponovni zagon, OTA in kiosk logika so nespremenjeni. Emulator dodatno preveri diagnostiko pri širini 360 dp in pisavi 2,0. Rezultat nove gradnje še ni VERIFIED.
+
+Med fizičnim pregledom se je znova zaprl izbirnik jezika; sveže preverjanje cilja je ustavilo dotik. Opaženi so tudi generični napisi RADIO, ki se po ponovnem zagonu vrnejo v shranjena imena. Vzrok teh pojavov ni ugotovljen in ni popravljen s to grafično spremembo.

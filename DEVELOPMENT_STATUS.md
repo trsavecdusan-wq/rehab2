@@ -15,10 +15,12 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Ni potreben; P3, nato P5 in P6 pri uporabniško potrjeni zahtevnosti HIGH. Zbirka Soča je prejeta, aktivacija še ni dovoljena brez izpolnjenih sprejemnih kriterijev.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T09:36:00+01:00
+UPDATED_AT: 2026-12-13T09:58:00+01:00
 ```
 
 ## P3 – nameščena 992 / 11180, oznake premorov preverjene
+
+**Nadaljevanje P3:** [dodatni UI 49088260567](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49088260567) uspe za galerijo, obnovo in klicno diagnostiko v SL/UK pri 1,0/1,3/1,45/2,0. Fizično je galerijski seznam pregledan v obeh jezikih pri 2,0. Vizualni pregled razkrije preostalo neenotno oblikovanje obnove/diagnostike; pripravljen je ozko omejen popravek **994 / 11182**, ki še ni označen za preverjeno gradnjo ali nameščen. P3 ostaja IN_PROGRESS. Podrobnosti in omejitve dokazov so v [pregledu P3](docs/P3_UI_DESIGN_REVIEW.md).
 
 **Dopolnitev P5, 13. 12. 2026:** vseh pet uporabnikovih ZIP-delov je lokalno združenih v `ContentPacks/URI_SOCA`. Neobjavljena zbirka vsebuje 413 simbolov, 413 referenc, 7 preglednih slik in 5 spremljevalnih datotek (838 datotek / 28.254.593 bajtov). Preverjene so kontrolne vsote vseh simbolov, dekodiranje slik, enoličnost poti/ID-jev ter skladnost kataloga, manifesta in preslikav. Ponovitev sestave je idempotentna; 12 sintetičnih regresijskih testov uspe. To ni vizualna ali jezikovna odobritev 377 predlaganih pomenov in 36 alternativ. Nobena slika ni izrezana na novo ali dodana v APK/Git. Na tablico zbirka še ni nameščena ali aktivirana. **Vrstni red: zaključek P3 → P5 HIGH → P6 HIGH**; pred aktivacijo ostanejo obvezni razrešitev 58 poti, pregled vseh slik/prevodov, preslikave dejanskih ID-jev ter zaščita osebnih izbir. [Poročilo prejema in kriteriji P5](docs/P5_SOCA_INTAKE.md).
 
