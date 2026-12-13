@@ -283,6 +283,12 @@ public class DumpInstrumentation extends Instrumentation {
         java.util.List<?> mainCatalogue=(java.util.List<?>)mergeMain.invoke(main[0],defaults,loaded);
         java.util.Set<?> mainReached=(java.util.Set<?>)invoke(graph,"reachable",mainCatalogue);
         for(int i=0;i<historical.length();i++)check(mainReached.contains(historical.getString(i)),"Main fallback route missing: "+historical.getString(i));
+        Object audit=loader.loadClass("com.rehab2.aac.AacEditorAudit").getField("INSTANCE").get(null);
+        Object auditReport=invoke(audit,"report",isolated,"sl");
+        java.util.List<?> auditProblems=(java.util.List<?>)invoke(auditReport,"getProblems");
+        Object l10nAudit=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);
+        String unreachableText=(String)invoke(l10nAudit,"text","screen.editor.60e7d6678f14","sl",java.lang.reflect.Array.newInstance(loader.loadClass("kotlin.Pair"),0));
+        for(Object problem:auditProblems)check(!unreachableText.equals(invoke(problem,"getProblem"))||!mainReached.contains(invoke(problem,"getItemId")),"Audit reports a reachable item as lost");
         File state=new File(index.getParentFile(),"legacy-routes-v1.json");byte[] approved=readAll(state);
         org.json.JSONObject marker=new org.json.JSONObject(new String(approved,"UTF-8"));
         File backup=new File(index.getParentFile(),"backups/"+marker.getString("backup"));

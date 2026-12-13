@@ -15,8 +15,16 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T21:04:00+01:00
+UPDATED_AT: 2026-12-13T21:15:00+01:00
 ```
+
+## Obnova poti – 1012 preverjena, kandidat 1016 / 11204
+
+**VERIFIED:** 49156713952: izolirani Androidov preizkus na podpisani 1012 potrdi vseh 58 zgodovinskih zapisov v dejanskem katalogu MainActivity. Potrebnih je 11 manjkajočih povezav; preostale kategorije so že dosegljive prek ohranjenih runtime strani. Preverjeni so bajtno enaka zasebna kopija, osebni izvirnik, spremenjen vir, poškodovana kopija, zamenjava profila in povrnitev. Zaščiteni UI aktivacije/povrnitve ohrani UUID, surovi katalog in DOM; dodatne izbire TOALETA so vidne. To ni fizičen sprehod po vseh 58 poteh. Popravek testnih Resources je neposredno potrdil dostop do APK assets in isto izolirano zunanjo/zasebno mapo.
+
+**VERIFIED:** podpisana 1014, 49157213527. **IN_PROGRESS:** 1016 uskladi bralni audit z dejanskim runtime katalogom; prej je audit uporabljal starter in dosegljivost surovega kataloga, zato bi obnovljene izbire še napačno označeval kot izgubljene. Dodana regresija proti dejanskemu Main grafu. Kotlin kompilacija uspe; končna podpisana gradnja in fizični sprejem sledita. Izvorni zapisi urejevalnika ostanejo nespremenjeni.
+
+Fizična SM-X306B še ostaja na 1000. Soča ni aktivirana. Skupni OTA in drugi napravi niso spremenjeni. ADB monitor: 16,3 h, 1948 vzorcev, 27 izgub/27 obnovitev; ni dokaz 24-urne neprekinjene stabilnosti.
 
 ## P3 – kandidat 1014 / 11202
 

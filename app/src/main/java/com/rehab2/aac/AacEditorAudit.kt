@@ -24,10 +24,11 @@ object AacEditorAudit {
         val itemIds = items.map { it.optString("id").trim() }
         val existingIds = itemIds.filter { it.isNotBlank() }.toSet()
         val duplicateIds = itemIds.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-        val stored = AacEditorStorage.loadItems(context)
-        val reachableIds = AacCatalogGraph.reachable(stored)
-        val rendered = AacHomeLayout.catalog(context,
-            AacCatalogMerge.withDefaults(AacStarterContentV1.items(), stored)).associateBy { it.id }
+        // Diagnose what the communicator actually exposes, including approved recovery.
+        // Raw records above remain the source for schema/content diagnostics; never save this overlay.
+        val catalogue = AacLegacyRouteRecovery.apply(context, AacRuntimeCatalog.base(context))
+        val reachableIds = AacCatalogGraph.reachable(catalogue)
+        val rendered = catalogue.associateBy { it.id }
         val imageIssues = rendered.mapValues { AacImageAudit.inspect(context, it.value) }
         val personalBindings = runCatching {
             val store = AacPatientImages.store(context)
