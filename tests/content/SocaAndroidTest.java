@@ -49,6 +49,17 @@ public final class SocaAndroidTest {
             String id=(String)result.getClass().getMethod("getId").invoke(result);
             Object repeated=importFile.invoke(api,context,input);check(id.equals(repeated.getClass().getMethod("getId").invoke(repeated)));
             File collectionRoot=new File(external,"NovaRehab/ContentPacks/URI_SOCA");check(collectionRoot.listFiles().length==1);
+            // Framework container aliases are valid; links introduced below that boundary are not.
+            final File alias=new File(sandbox,"framework-alias");android.system.Os.symlink(external.getCanonicalPath(),alias.getPath());
+            Context aliased=new ContextWrapper(context){@Override public File getExternalFilesDir(String ignored){return alias;}};
+            Object throughAlias=importFile.invoke(api,aliased,input);check(id.equals(throughAlias.getClass().getMethod("getId").invoke(throughAlias)));
+            android.system.Os.unlink(alias.getPath());
+            final File other=new File(sandbox,"other-container");check(other.mkdir());
+            File outside=new File(sandbox,"must-stay-empty");check(outside.mkdir());
+            File nestedLink=new File(other,"NovaRehab");android.system.Os.symlink(outside.getCanonicalPath(),nestedLink.getPath());
+            Context linked=new ContextWrapper(context){@Override public File getExternalFilesDir(String ignored){return other;}};
+            try {importFile.invoke(api,linked,input);throw new Exception("Nested link accepted");}catch(InvocationTargetException expected){checks++;}
+            check(outside.listFiles().length==0);android.system.Os.unlink(nestedLink.getPath());
             File kept=new File(collectionRoot,id+"/catalog.json");byte[] keptBytes=read(kept);
             check(new String(keptBytes,"UTF-8").contains("Її Єє Ґґ"));check(Arrays.equals(read(personal),image));
             check(!new File(external,"NovaRehab/data/aac_items.json").exists());

@@ -14,7 +14,9 @@ object AacSocaCollection {
     data class Imported(val id: String, val symbols: Int, val corrections: Int)
     private const val ARCHIVE_LIMIT = 128L * 1024 * 1024
     private const val JSON_LIMIT = 2 * 1024 * 1024
-    private fun root(context: Context) = File(requireNotNull(context.getExternalFilesDir(null)), "NovaRehab/ContentPacks/URI_SOCA")
+    // Android may return /data/user/0 or emulated-storage aliases. Resolve only the
+    // framework-owned container; the store still rejects links below this boundary.
+    private fun root(context: Context) = File(requireNotNull(context.getExternalFilesDir(null)).canonicalFile, "NovaRehab/ContentPacks/URI_SOCA")
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     private fun readJson(file: File): JSONObject {
         check(file.isFile && file.length() in 1..JSON_LIMIT.toLong()) { "SOCA_INDEX_LIMIT" }

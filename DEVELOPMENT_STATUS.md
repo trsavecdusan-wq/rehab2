@@ -20,6 +20,12 @@ UPDATED_AT: 2026-12-13T22:37:04+01:00
 
 
 
+## P5 oprijemljiva napaka pred uvozom – kandidat 1024 / 11212
+
+1022 / 11210 je podpisana in nameščena samo na SM-X306B. Fizični izolirani test ter emulator `49169441164` odpovesta: `Collection path link`. Stroga preverba prednikov je zavrnila tudi Androidov sistemski alias osnovne mape aplikacije. Prava zbirka ni bila uvožena in pacientove vezave niso bile spreminjane. 1024 razreši samo osnovno mapo, ki jo vrne Android; povezave pod to mejo se še vedno zavrnejo. Dodan je test sprejetega sistemskega aliasa in zavrnjene notranje povezave. Končno izvajanje popravka še čaka gradnjo.
+
+37 ločenih slikovnih popravkov je pregledanih; poskus kače ostaja zadržan zaradi nepopolne glave v referenci. Celotna zbirka 413 izvirnikov + 37 kopij ima prenosni ID `312aa086b22ec98d950ab9f2564184e059ba719b42effe49295899f76683e1d5` in 452 datotek skupaj z obema indeksoma. Ni aktivirana. Pomenski pregled 87 kandidatov: 77 kontekstnih ujemanj za nadaljnjo preverbo, deset zavrnjenih kontekstov; 326 vrstic še zahteva preverbo sinonimov in obstoječih pomenov. To ni predlog za 326 novih ikon.
+
 ## P5 kandidat 1022 / 11210 – še ni nameščen
 
 Implementiran omejeni lokalni uvoznik zbirke Soča z izrecno ločenim shranjevanjem in aktivacijo. 413 izvirnikov + 18 pregledanih popravkov ostane v lokalnem prenosnem paketu; nič ni vključeno v APK ali javno izdajo. 27 Python testov, 32 preverjanj nespremenljive shrambe ter 17 regresijskih preverjanj starega uvoznika/aktivnosti uspe. Pripomoček za Androidovo preverjanje 413 sintetičnih slik se zgradi. Prevod kandidata in končno Androidovo izvajanje sta še v teku; to ni potrditev fizičnega uvoza ali dokončanega P5.
