@@ -11,13 +11,21 @@ NEXT_PACKAGE: BETA-01 HIGH (request after S0)
 RECOMMENDED_EFFORT: EXTRA HIGH
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
-USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Prejet in tehnično preverjen URI_SOCA 0.5-transparent; brez aktivacije. Zunanji reviziji bosta dostavljeni pozneje; S0 se nadaljuje.
-SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; pomenske preslikave in pregled prosojne Soče 0.5 brez aktivacije.
+USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
+SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
 TEST_RESULTS: VERIFIED 1028 / 11216: podpisana CI 49175283717; SM-X306B 229 izoliranih preverjanj kataloga + 20 OTA (tudi napačni certifikat); emulator 49176033196 SUCCESS z 229 + 19. Vseh 1051 zunanjih datotek nespremenjenih; ni celovita kopija. URI_SOCA 0.5: 413 prosojnih PNG, tehnični pregled PASS, brez aktivacije. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14T00:09:56+01:00
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1030 / 11218 – varen zapis AI in priprava slogov
+
+`AiJsonStore` uporablja centralni `RecoverableFileStore`: preverjena vsebina in UTF-8, sinhroniziran atomski zapis, ohranjena prejšnja generacija ter zavrnitev zastarelega urejanja. Poškodovana ali dvoumna stara `.bak` transakcija ne izbriše nobene različice. Edina veljavna stara kopija se prenese preverjeno in ostane v `.legacy-preserved`. 38 JVM preverjanj dejansko prevedenega razreda uspe; fizično Androidovo izvajanje novega zapisovalnika še ni opravljeno. Osnovni Kotlin/Java prevod uspe; končna CI kandidata še čaka.
+
+[Pravila slogov A/B](docs/P5_GRAPHIC_STYLES.md): implementirana skupna politika, 38 JVM preverjanj uspe. Izbirnik in shranjevanje izbir še nista integrirana v nameščeno aplikacijo. Osebne slike imajo prednost; besedila, govor, 25 položajev in poti ostanejo skupni. URI_SOCA_05 ostane lokalna referenca; A/B nista prejeta. Nobenih slik ne izdelujemo. Uporabniški vmesnik/import se dokončata v BETA-01, S0 ostaja prednosten. Za prihodnje PNG v podprtem formatu ni predviden ločen APK; podpora mora biti najprej vključena in preverjena v BETA 1.
+
+V tem koraku ni namestitve na naprave, aktivacije slik ali spremembe javnega OTA. Nameščena druga tablica ostaja 1028; prva tablica in telefon sta nespremenjena. S0 ni zaključen.
 
 Novo naročilo ima prednost pred zaporednim zaključevanjem P0–P14. [Sprejemna matrika S0 in nadaljnji vrstni red](docs/BETA_1_S0_REVIEW.md) vsebuje trenutne dokaze in odprte obveznosti. Sedanja Soča se še ne aktivira. Prejeta 0.5-transparent je shranjena ločeno in tehnično preverjena; ozadij ne odstranjujemo.
 

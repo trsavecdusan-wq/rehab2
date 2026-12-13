@@ -1,5 +1,9 @@
 # P5 – prejem URI Soča
 
+## Novo prednostno navodilo 14. 12. 2026
+
+Uporabnik kakovosti grafike 0.5 iz PDF ni sprejel za končno uporabo. `URI_SOCA_05` ostane samo referenca in rezervni vir. ChatGPT pripravi zbirki A (risbe) in B (fotorealistične), predvidoma 413 slik vsaka. Codex ne ustvarja ali obdeluje slik. [Skupna pravila grafičnih slogov in preostala integracija](P5_GRAPHIC_STYLES.md) določajo osebno prednost, izbiro za profil/kategorijo/ikono in podatkovni uvoz brez premikov ali spreminjanja govora. Stare pregledne ugotovitve spodaj so zgodovinski dokazi, ne dovoljenje za aktivacijo 0.5 ali novih slik. Čakanje na grafiko ne ustavi S0.
+
 13. 12. 2026. **VERIFIED_LOCAL_STAGING / ALL_413_PAIRS_REVIEWED / NOT_ACTIVATED**. Uporabnikov vrstni red je P3 → P5 HIGH → P6 HIGH. Spodnji zgodovinski odstavki opisujejo postopno pripravo; trenutno stanje ima prednost.
 
 ## Trenutni pregled vseh 413 simbolov

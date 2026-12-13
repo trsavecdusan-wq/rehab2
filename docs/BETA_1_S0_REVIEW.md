@@ -4,6 +4,16 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+Posodobitev 14. 12. 2026: uporabnik grafiko URI_SOCA_05 ohranja kot referenco/rezervni vir; ChatGPT pripravlja A in B po 413 slik. [Pravila slogov](P5_GRAPHIC_STYLES.md) so del BETA-01, ne razlog za čakanje S0. Codex ne ustvarja slik; prejem/uvoz ni aktivacija.
+
+### Kandidat 1030 / 11218 – nadaljevanje S0.2
+
+`AiJsonStore` je prej ob najdenem `.bak` brisal trenutno datoteko brez preverbe obeh generacij ter po uspešnem zapisu odstranjeval prejšnjo. Sedaj uporablja `RecoverableFileStore` za bounded read, preverjen JSON/UTF-8, sinhroniziran atomski zapis, prejšnjo generacijo in primerjavo prebranega stanja. Urejanje brez branja in zastarelo urejanje se zavrneta. Manjkajoča datoteka z novo obnovitveno kopijo ne postane prazen katalog. Neveljavni stari `.bak` in dve različni veljavni stari generaciji ostanejo nedotaknjeni in zahtevajo obnovitveni pregled; avtomatika ne ugiba, kaj zavreči. Če je stara `.bak` edina veljavna generacija, se preverjeno prenese in ostane v `.legacy-preserved`; test potrdi nadaljevanje po prekinitvi med prenosom in ohranitvijo kopije.
+
+VERIFIED: 38 JVM preverjanj dejanskega prevedenega Kotlin razreda, 21 obstoječih večjezičnih AI-predlogov (vključno z izolacijo drugega pacienta in ohranitvijo izvirnikov), 53 lokalizacijskih testov ter 38 preverjanj skupne politike grafičnih slogov. Desktop testi uporabijo atomsku zamenjavo Java NIO namesto Androidovega `Os.rename`; to ni fizičen Androidov dokaz. Dodan je izoliran nativni test dejanskega razreda APK za naslednji podpisani kandidat, še ni izveden. Spremenjeni zapisovalnik nima novih tokov zunaj centralnega zapisovalnika; obstoječi inventar uspe brez spremembe osnovnice.
+
+Preostale obveznosti S0 ostajajo: stalna POMOČ, celovita šifrirana kopija/obnova na dveh napravah, centralni PIN in drugi kritični zapisovalniki, fizičen rollback z novejšimi podatki. Ta korak ne spreminja pacientovih naprav, slik ali javnega OTA.
+
 | Sklop | Stanje | Dokaz / naslednje delo |
 |---|---|---|
 | S0.1 pomoč | IN_PROGRESS | Osnovnih 25 mest `AacHomeLayout.ids` ne vsebuje `help`. Nujni sistemski pomeni že obstajajo v `AacStarterContentV1`; potrebna ločena stalna slikovna tipka in največ dva dotika, SL/UK/offline ter pregled pacientovih modulov. Ne trditi, da govorna prošnja pošlje elektronsko obvestilo. |

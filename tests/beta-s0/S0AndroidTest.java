@@ -58,10 +58,44 @@ public final class S0AndroidTest {
                 Object tea=observed.get("tea");check(tea!=null && ((Integer)tea.getClass().getMethod("getUseCount").invoke(tea))==i);
                 check(fixed.equals(sort.invoke(api,isolated,fixed)));
             }
-            return "PASS "+checks+" installed-APK S0 checks: guarded catalogue edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
+            aiStorage(loader, new File(sandbox,"ai"));
+            return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);
         }
+    }
+
+    static void denied(Method method,Object instance,Object... args)throws Exception {
+        try { method.invoke(instance,args); }
+        catch(InvocationTargetException expected) {check(expected.getCause() instanceof Exception);return;}
+        throw new Exception("Expected AI storage refusal");
+    }
+    static void aiStorage(ClassLoader loader, File root)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.aac.ai.AiJsonStore");
+        Constructor<?> ctor=type.getConstructor(File.class);
+        Method load=type.getMethod("read"),save=type.getMethod("write",JSONArray.class);
+        File file=new File(root,"events.json"),previous=new File(file.getPath()+".rehab-previous");
+        Object first=ctor.newInstance(file),second=ctor.newInstance(file);
+        denied(save,first,new JSONArray());check(!file.exists());
+        check(((JSONArray)load.invoke(first)).length()==0);
+        JSONArray initial=new JSONArray().put(new JSONObject().put("text","Їжак / pomoč"));
+        save.invoke(first,initial);byte[] bytes=read(file);load.invoke(second);
+        save.invoke(first,new JSONArray().put(new JSONObject().put("text","new")));
+        check(Arrays.equals(read(previous),bytes));
+        denied(save,second,initial);check(new String(read(file),"UTF-8").contains("new"));
+        write(file,"[] trailing");denied(load,first);denied(save,first,initial);
+        check(new String(read(file),"UTF-8").equals("[] trailing"));
+        check(Arrays.equals(read(previous),bytes));check(file.delete());denied(load,first);check(!file.exists());
+        File legacy=new File(root,"legacy.json"),backup=new File(root,"legacy.json.bak");
+        write(backup,initial.toString());Object old=ctor.newInstance(legacy);
+        check(((JSONArray)load.invoke(old)).length()==1);
+        check(new File(root,"legacy.json.legacy-preserved").isFile()&&!backup.exists());
+        save.invoke(old,new JSONArray());check(((JSONArray)load.invoke(old)).length()==0);
+        File ambiguous=new File(root,"ambiguous.json"),ambiguousBackup=new File(root,"ambiguous.json.bak");
+        write(ambiguous,"[]");write(ambiguousBackup,initial.toString());
+        denied(load,ctor.newInstance(ambiguous));
+        check(new String(read(ambiguous),"UTF-8").equals("[]"));
+        check(new String(read(ambiguousBackup),"UTF-8").equals(initial.toString()));
     }
 }
