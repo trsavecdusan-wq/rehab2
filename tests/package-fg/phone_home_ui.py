@@ -3,6 +3,15 @@ def phone_home_ui(scales=('1.3',)):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
  import struct,zlib
  from PIL import Image
+ def fully_visible(tree,label):
+  n=node(tree,label)
+  if n is None:return False
+  match=re.fullmatch(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',n.get('bounds',''))
+  if not match:return False
+  x1,y1,x2,y2=map(int,match.groups())
+  content=node(tree,'android:id/content');a,b,c,d=map(int,re.findall(r'-?\d+',content.get('bounds')))
+  # UI automation may expose an offscreen node with inverted or clipped bounds.
+  return a<=x1<x2<=c and b<=y1<y2<=d
  packs={code:json.loads(Path(f'app/src/main/assets/localization/{code}.json').read_text()) for code in ['sl','uk']}
  # Configure a synthetic credential using the protected production UI, not a bypass.
  # The UID firewall prevents the app reaching any external service.
@@ -51,15 +60,21 @@ def phone_home_ui(scales=('1.3',)):
     frame=list(map(int,re.findall(r'\d+',content.get('bounds'))))
     assert bounds[2]<=frame[2] and bounds[3]<=frame[3],('Call button partly offscreen at 360dp / requested font',bounds,frame)
     assert node(t,pack['call.automaticTranscript']) is None and node(t,pack['diagnostics.title']) is None,'Technical settings leaked onto home'
-    status=seek('com.rehab2:id/phoneConnectionStatus')
+    # Force a real scroll, not only an XML-presence check of an offscreen node.
+    scroll_page(t)
+    for _ in range(18):
+     status=save('fg-phone-scroll-status')
+     if fully_visible(status,'com.rehab2:id/phoneConnectionStatus'):break
+     scroll_page(status)
+    assert fully_visible(status,'com.rehab2:id/phoneConnectionStatus'),'Status did not become visible'
     assert node(status,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
     assert list(map(int,re.findall(r'\d+',node(status,'com.rehab2:id/phoneStartCall').get('bounds'))))==bounds,'Call action scrolled away with long identity/status'
     save('fg-phone-scrolled-status-'+scale+'-'+language)
     for _ in range(10):
      t=save('fg-phone-header-return')
-     if node(t,'com.rehab2:id/phoneSettings') is not None:break
+     if fully_visible(t,'com.rehab2:id/phoneSettings'):break
      scroll_page(t,False)
-    assert node(t,'com.rehab2:id/phoneSettings') is not None
+    assert fully_visible(t,'com.rehab2:id/phoneSettings')
     tap(t,'com.rehab2:id/phoneSettings')
     tap(seek(pack['diagnostics.title']),pack['diagnostics.title'])
     assert node(save('fg-phone-diagnostics-'+scale+'-'+language),pack['diagnostics.copy']) is not None
