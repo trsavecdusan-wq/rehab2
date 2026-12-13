@@ -1,6 +1,6 @@
 # P3 – skupni grafični sistem in premor pred govorom
 
-Stanje: **IN_PROGRESS – zaključna regresija 1020**. Na drugi tablici SM-X306B je nameščena **1.2.1020 / 11208**. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena. Trenutna matrika spodaj ima prednost pred zgodovinskimi odstavki.
+Stanje: **COMPLETED – v spodaj dokumentiranem grafičnem obsegu**. Na drugi tablici SM-X306B je nameščena **1.2.1020 / 11208**. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena. Trenutna matrika spodaj ima prednost pred zgodovinskimi odstavki.
 
 ## Trenutna sprejemna matrika, 13. 12. 2026
 
@@ -19,7 +19,7 @@ Vsi navedeni avtomatizirani grafični scenariji uporabljajo podpisani APK, SL/UK
 | Telefon in videoklic | Telefon 996 `49096592091`, dohodni/aktivni klic 1006 `49148730681`, tablica 1008 `49150604471`, portret 1010 `49153820674`. Vizualno UK 2,0: stalne akcije, sorazmerni video območji in portret. | Izolirani testi brez kamere/mikrofona/omrežja niso nov fizični videoklic. Telefon ni nadgrajen. |
 | Terapevtski pregled in PDF | 1012 `49155895996` SUCCESS, SL/UK × štiri povečave. Vizualno UK 2,0: sorazmeren dokument, cele kontrole in stalen izhod. | Ni izvoz/pošiljanje ali ponovna vsebinska validacija vseh poročil. |
 
-Ogledalo ostaja fizično sprejeto v P2; ni po nepotrebnem ponavljano. Trenutno ni nedostopne dogovorjene skupine zaslonov. Zaključni CI 1020 `49163335296` še teče zaradi zadnje spremembe skupnega merilnika.
+Ogledalo ostaja fizično sprejeto v P2; ni po nepotrebnem ponavljano. Trenutno ni nedostopne dogovorjene skupine zaslonov. Zaključni CI 1020 `49163335296` je SUCCESS. Končni native preizkus potrdi cele besede, skupno velikost, meje in ponovno vezavo pri vseh štirih povečavah; pregledan je tudi končni zajem DOM UK/2,0. Akustični, semantični in odprti navigacijski problemi niso s tem razglašeni za odpravljene.
 
 ## Končni popravek dolgih besed in fizična 1020
 

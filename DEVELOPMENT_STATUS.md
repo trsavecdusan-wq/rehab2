@@ -1,21 +1,21 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: P3
+CURRENT_PACKAGE: P5
 CURRENT_STATUS: IN_PROGRESS
 CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-USER_DECLARED_EFFORT: EXTRA HIGH
-REQUESTED_EFFORT: EXTRA HIGH
-NEXT_PACKAGE: P5 (URI Soča), then P6
+USER_DECLARED_EFFORT: HIGH
+REQUESTED_EFFORT: HIGH
+NEXT_PACKAGE: P6 HIGH, then P7 MEDIUM (request before transition)
 RECOMMENDED_EFFORT: HIGH
-EFFORT_CHANGE_REQUIRED: NO (pred zaključkom P3)
-EFFORT_CHANGE_REASON: Obnova 58 poti pri potrjeni EXTRA HIGH je preverjena; po končnem grafičnem CI sledi zahteva HIGH za P5.
+EFFORT_CHANGE_REQUIRED: NO
+EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P5; P3 in obnova 58 poti sta zaključena v dokumentiranem obsegu.
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Trenutno ni potreben. Čakanje na končni grafični CI 1020; varna priprava P5 se nadaljuje.
-SAFE_WORK_WHILE_WAITING: Bralni pregled Soče in natančnih pomenskih konfliktov, brez aktivacije ali spremembe pacientovih izvirnikov.
-TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: celotni napisi TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav; CI 49162388131 uspe v obeh načinih mreže. Grafični UI 1018 49162385184 SUCCESS; ponovitev 1020 49163335296 IN_PROGRESS. Akustični test NOT_TESTED. Soča: vseh 413 parov pregledanih, NOT_ACTIVATED.
-UPDATED_AT: 2026-12-13T22:27:00+01:00
+USER_ACTION: Nobeno trenutno vprašanje ni odprto. Ciljni programski popravki napačnih izrezov so izrecno dovoljeni; izvirniki ostanejo ohranjeni.
+SAFE_WORK_WHILE_WAITING: P5: ločene popravljene kopije, pomenski pregled in omejeni uvozni adapter; brez skupnega OTA ali drugih naprav.
+TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; zaključni grafični CI 49163335296 SUCCESS. Fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav. Soča: vseh 413 parov pregledanih, 5 ciljnih popravljenih kopij vizualno pregledanih, 8 testov orodja PASS; NOT_ACTIVATED. P6 akustični test NOT_TESTED.
+UPDATED_AT: 2026-12-13T22:37:04+01:00
 ```
 
 
@@ -26,7 +26,7 @@ UPDATED_AT: 2026-12-13T22:27:00+01:00
 
 Na SM-X306B sta vizualno potrjena celoten POKLIČI MEDICINSKO SESTRO in cela ukrajinska beseda ПО-МАЛЕНЬКОМУ pri pisavi 2,0. Isti natančni test na 1018 zazna napako, na 1020 uspe. Vseh 1051 zunanjih datotek in 25 glavnih položajev je ohranjenih; zasebna baza ni celovito neodvisno primerjana. Slovenščina je obnovljena, pisava 2,0 in utišan radio ostajata. Telefon, prva tablica in skupni OTA so nespremenjeni.
 
-[P3 sprejemna matrika](docs/P3_UI_DESIGN_REVIEW.md) zdaj združuje vse dogovorjene skupine zaslonov, vizualne dokaze in omejitve. Zadnji UI 1020 še teče. [58 zgodovinskih poti](docs/P1_UNRESTORED_LEGACY_ROUTES.md) je razrešenih v dokumentiranem obsegu: dejanski profil potrebuje 18 povezav, sintetični 11; preverjena kopija, povrnitev, ponovni zagon in vidnost vseh 58 pomenov. To ni slušni preizkus vsake ikone.
+[P3 sprejemna matrika](docs/P3_UI_DESIGN_REVIEW.md) zdaj združuje vse dogovorjene skupine zaslonov, vizualne dokaze in omejitve. Zaključni UI 1020 [49163335296](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49163335296) je SUCCESS. P3 je zaključen v dokumentiranem grafičnem obsegu; odprti funkcionalni/zvočni predmeti ostanejo izrecno ločeni. [58 zgodovinskih poti](docs/P1_UNRESTORED_LEGACY_ROUTES.md) je razrešenih v dokumentiranem obsegu: dejanski profil potrebuje 18 povezav, sintetični 11; preverjena kopija, povrnitev, ponovni zagon in vidnost vseh 58 pomenov. To ni slušni preizkus vsake ikone.
 
 [Soča](docs/P5_SOCA_INTAKE.md): vseh 413 parov izvirnik/referenca je pregledanih; javna evidenca vsebuje le ID-je/kontrolne vsote/pripombe. 207 vrstic čaka na preslikavo, 206 potrebuje še odločitev o slikovni ali kontekstni pripombi. Številnih slabih izrezov in enakih napisov različnih pomenov ne bomo tiho razglasili za ustrezne. Izvirniki so nespremenjeni, zbirka na tablici še ni aktivirana. P6 zvočni vzorci in akustične meritve ostajajo nedokončani.
 

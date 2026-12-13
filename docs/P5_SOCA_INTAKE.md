@@ -18,6 +18,14 @@ Preostane obstoječi omejeni uvozni adapter, pregled ciljnih pomenskih ID-jev in
 
 Pregled 87 vrstic z enakimi napisi potrdi tudi konkretne napačne kandidate, ki jih uvoz ne sme sprejeti: JEZIK (telesni organ) → `my_language` (jezik sporazumevanja); KOKOŠ/PIŠČANEC kot žival → `hungry_chicken` (hrana); RIBA kot hrana → `fish` (žival) in obratno; narisana roka s PRSTI → `leg_toes`. DOBRO/SLABO z motivom okušanja ne potrjujeta samodejno splošnega počutja; TOPLO v pripravi hrane ni samodejno `drink_warm`. To je nadaljnji razlog za pomenski pregled, ne za samodejno združevanje 413 vrstic po napisu.
 
+## Dovoljeni ciljni popravki izrezov
+
+Uporabnik je izrecno dovolil programske popravke napačnih izrezov iz obstoječih referenc ob ohranitvi vseh izvirnikov. Orodje `tools/prepare_soca_corrections.py` zahteva pregledan pravokotnik in obe izvorni kontrolni vsoti; ne uporablja samodejnega odrezovanja motivov. Ločena mapa ne sme prepisati izvirne zbirke. Poškodovan vhod, spremenjen vir, nevarna pot, podvojeni ID ali drugačen obstoječi rezultat se zavrnejo.
+
+Prvih pet kopij (UHO, PTICA, OREL, ŠTORKLJA, PES) je pripravljenih v lokalni `URI_SOCA_CORRECTED_03`. Vizualni pregled potrdi povrnitev delov zgornjega obrisa, ki so vidni v referencah, sorazmeren prikaz in belo podlago. Delov, ki manjkajo tudi v referenci, ne izmišljamo. Ločljivost je omejena z referenco. [Evidenca petih popravkov](P5_SOCA_CROP_DECISIONS.json) ohrani pravokotnike in kontrolne vsote; pomenska preslikava in aktivacija še čakata. Prva razvojna kopija s premajhnim motivom in druga z drobcem spodnjega roba ptice nista sprejeti; ostajata ločena lokalna dokazila.
+
+Osem sintetičnih testov priprave uspe, vključno z nespremenjenostjo izvirnikov, ponovljivostjo, zavrnitvijo prepisovanja, mejami izreza in odstranitvijo metapodatkov. To ni test Androidove aktivacije. Nobena kopija še ni zamenjala pacientove slike.
+
 ## Evidenca priprave in zgodovinski pregledi
 
 Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPacks/URI_SOCA` v lokalnem checkoutu. Mapa je izključena iz Gita in ni Androidov asset. ZIP-i in vsebina so ohranjeni bajtno; ni novega izrezovanja, spremembe ozadij, prevajanja ali regeneriranja ikon.

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "operation": "reference-crop-fit-320-v2",
+  "items": [
+    {
+      "id": "soca_r2_p01_r3_c2",
+      "original_sha256": "8539ded4eaaa38fc31057e4749ca4644170226320bf4ed89ed47b79bf1de9d9e",
+      "reference_sha256": "f93670501332ea3b84eb8100580630cb2d74ccfc2351f47249fd786ccc483b94",
+      "bounds": [
+        32,
+        11,
+        95,
+        107
+      ],
+      "corrected_sha256": "e100c1423de7f26e8a829bef6c67a9d6e151687ca56f368a22a1d5f678018902",
+      "path": "Icons/soca_r2_p01_r3_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+    },
+    {
+      "id": "soca_r2_p03_r3_c2",
+      "original_sha256": "1f1e5f9ab405654acf60dd3905354ee7916cd2e605a8c54d1cd53e1bee59537a",
+      "reference_sha256": "f7093df808d8352432ca2fa7c560fef2955bcf6857ae2d381d4724da279a4238",
+      "bounds": [
+        7,
+        11,
+        120,
+        108
+      ],
+      "corrected_sha256": "1a346c57cbc3f990209896102567923747718ea93d9a0ddf8db5e4f7c6b3e201",
+      "path": "Icons/soca_r2_p03_r3_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+    },
+    {
+      "id": "soca_r2_p03_r3_c4",
+      "original_sha256": "8bd5424d3942657752876f58906de9f37398cb04fce5e080f3ec64fd07653adf",
+      "reference_sha256": "dd43e9ee170162155845a69178ee2cd5bb2f7f468e3cbb058fabe41c3ce61bc9",
+      "bounds": [
+        45,
+        11,
+        117,
+        110
+      ],
+      "corrected_sha256": "06ce467620b92fc49e91fc437d7fd4a83c944fea5ce2695b3dc7f46b922aabef",
+      "path": "Icons/soca_r2_p03_r3_c4.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+    },
+    {
+      "id": "soca_r2_p03_r3_c5",
+      "original_sha256": "a2838c4ab6ad11d0240840ff6ff054b127c7ca364708e8418bbce99ca01b8004",
+      "reference_sha256": "5e5f52bff66dbdc47380325b862d517937ac4a778f5e256efb0595c61aa5a893",
+      "bounds": [
+        35,
+        11,
+        91,
+        110
+      ],
+      "corrected_sha256": "fe02d3c41c07514f1cb28a2f289601987f79dcbdad89606c029c5d5e542dcada",
+      "path": "Icons/soca_r2_p03_r3_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+    },
+    {
+      "id": "soca_r2_p04_r2_c2",
+      "original_sha256": "8290a1f768024ea29715d0dba90524554af0f8cd8dedd1692dcf7a9d59ab9416",
+      "reference_sha256": "6899a882d0dff9fa530a53e07745f861cbc0b2cf32d6039e62144eb6fc6ec472",
+      "bounds": [
+        13,
+        17,
+        121,
+        110
+      ],
+      "corrected_sha256": "63b75d0bae0acdf4114a938112695b349ce2b99680ef987431c5b3a33e69db0b",
+      "path": "Icons/soca_r2_p04_r2_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+    }
+  ],
+  "authorization": "USER_EXPLICIT_TARGETED_PROGRAMMATIC_CROPS",
+  "originals_changed": false
+}
