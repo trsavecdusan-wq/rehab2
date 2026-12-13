@@ -208,6 +208,11 @@ try:
   design_learning_ui(active,('1.0','1.3') if os.environ['VIDEO_UI_SCENARIO']=='design_learning_small' else ('1.45','2.0'))
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'actual learning/help/completion presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO') in ('design_calls_small','design_calls_large'):
+  exec(Path('tests/package-fg/design_calls_ui.py').read_text())
+  design_calls_ui(active,os.environ['VIDEO_UI_SCENARIO']=='design_calls_small')
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'isolated installed incoming/WebView presentation only; no real-call or media-quality claim'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO') in ('design_photos_small','design_photos_large'):
   exec(Path('tests/package-fg/design_photos_ui.py').read_text())
   design_photos_ui(active,('1.0','1.3') if os.environ['VIDEO_UI_SCENARIO']=='design_photos_small' else ('1.45','2.0'))

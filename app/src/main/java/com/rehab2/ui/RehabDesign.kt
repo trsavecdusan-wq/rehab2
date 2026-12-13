@@ -123,6 +123,8 @@ object RehabDesign {
         "communicator" -> "#316D3B"
         "icons" -> "#8A3D65"
         "calls" -> "#5C4596"
+        "callAccept" -> "#1B7D37"
+        "callEnd" -> "#B3261E"
         "orientation" -> "#156879"
         "backup" -> "#605138"
         "advanced" -> "#465A76"

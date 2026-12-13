@@ -58,12 +58,11 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
             if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
             it.play()
         }}.getOrNull()
-        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,60,24,24)}
-        status=TextView(this).apply{text=t("call.checkCall");textSize=28f};root.addView(status)
-        portrait=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("call.peer");setImageResource(android.R.drawable.ic_menu_myplaces)};root.addView(portrait,LinearLayout.LayoutParams(-1,(resources.displayMetrics.heightPixels*0.25).toInt()))
-        accept=Button(this).apply{text=t("call.accept");textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(android.graphics.Color.DKGRAY,android.graphics.Color.rgb(27,125,55)));isEnabled=false;minHeight=120;setOnClickListener{answer()}};root.addView(accept)
-        root.addView(Button(this).apply{text=t("call.decline");textSize=24f;setTextColor(android.graphics.Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(179,38,30));minHeight=120;setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}})
-        setContentView(root);handler.post(refresh);handler.postDelayed({close()},45000)
+        val panel=com.rehab2.ui.IncomingCallPanel.create(this,t("call.checkCall"),t("call.peer"),t("call.accept"),t("call.decline"))
+        status=panel.status;portrait=panel.portrait;accept=panel.accept
+        accept.setOnClickListener{answer()}
+        panel.decline.setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}
+        setContentView(panel.root);handler.post(refresh);handler.postDelayed({close()},45000)
     }
     private fun answer(){
         val r=offer?:return;if(done||accepting)return

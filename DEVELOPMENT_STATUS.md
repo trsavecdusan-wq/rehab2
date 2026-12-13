@@ -18,6 +18,12 @@ TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih 
 UPDATED_AT: 2026-12-13T18:45:00+01:00
 ```
 
+## P3 – dohodni klic, kandidat 1.2.1006 / 11194
+
+Skupni IncomingCallPanel ohrani stalna gumba za sprejem/zavrnitev pod pomičnim imenom in portretom. Uporablja centralne barve, tipografijo in razmike; upravljanje dovoljenj, zvonjenja in povezave ostane v obstoječi aktivnosti. Lokalna Kotlin/Java kompilacija uspe. Pripravljen je izolirani pregled dejanskega razreda APK in obstoječih spletnih klicnih zaslonov v SL/UK pri štirih povečavah in dveh velikostih zaslona. Pripomoček nima interneta, kamere ali mikrofona; zato ta pregled ne potrjuje delovanja živega klica. CI še sledi.
+
+Podpisana gradnja 1004 (49145681250) je uspešna; fotografska UI 49145729896/49145740941 še tečeta. Na drugi tablici ostaja 1000, skupni OTA in drugi napravi niso spremenjeni. P3 je še IN_PROGRESS, P5 ni aktiviran.
+
 ## P3 – preverjeni kandidat 1.2.1002 / 11190; nadaljevanje 1004
 
 **VERIFIED 1002:** podpisana gradnja 49142905193; isti certifikat, APK SHA-256 `5736a92bf9fd9e9e7715d86e0a2cc65119222eb8f6be3719e2dfa4eefa5672d1`. Igre 49142930659/49142934113, učenje 49142937572/49142940697, osebni napisi 49143562844 in fotografske aktivnosti 49143747177/49143749934 uspejo. SL/UK pri 1,0/1,3/1,45/2,0; spomin dejansko zaključi dva para, fotografska sestavljanka oba dela, spomini prostovoljno preskočijo vprašanje. Sintetične slike/UUID in zaščiteni osebni napisi so ohranjeni. Vizualno pregledani dolgi napisi DOM UK in BOLI ME SL pri 2,0 ter rezultati spomina in pomoč sestavljanke UK pri 2,0. Brez novega slušnega preverjanja.
