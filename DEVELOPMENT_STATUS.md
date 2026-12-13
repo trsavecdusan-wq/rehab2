@@ -15,8 +15,16 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T20:29:36+01:00
+UPDATED_AT: 2026-12-13T20:50:00+01:00
 ```
+
+## Preverjanje 1012 in popravek razlage neuspešnega testa
+
+**VERIFIED:** podpisana 1012 / 11200, Android 49154669349; javna izdaja ni ustvarjena. Klicni pregled 1010 (49153820674) in izhodiščni terapevtski/PDF pregled (49154408521) uspeta. Vizualno pregledan UK dohodni zaslon pri 2,0 potrdi oster sorazmeren nadomestni portret in cele stalne akcije. Ciljni ponovitvi na 1012: poti 49155281249, poročila 49155284359, trenutno IN_PROGRESS.
+
+**Popravek predhodne razlage:** napaka »Main fallback route missing: more« v 49152786141 in 49153817617 ni veljaven dokaz odpovedi glavne mreže. Testna aktivnost ob ovijanju jezika pokliče createConfigurationContext, ki je izgubil izolirano shrambo. Test zdaj ohrani isti kontekst in izrecno preveri njegovo pot. Razlika med starter in Main privzetim katalogom je resnična in je v 1010 odpravljena s skupnim, nespremenjenim runtime združevanjem; uspeh obnovitve pa mora potrditi popravljeni test in dejanski UI. 49154856099 je pravilno zavrnjen zaradi neskladja virov kandidata 1010 s spremembami 1012; zaščita pred testiranjem druge kode ni oslabljena.
+
+**NOT_ACTIVATED:** SM-X306B še uporablja 1000, Soča in zgodovinske poti niso aktivirane. Drugi napravi in skupni OTA so nespremenjeni.
 
 ## P3 – preostala terapevtska grafika, kandidat 1012 / 11200
 

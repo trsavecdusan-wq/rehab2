@@ -194,3 +194,8 @@ Dodani so še preostali predstavitveni primeri učenja (črke/beseda–slika, ba
 
 
 1008: tablični klicni pregled 49150604471 in šest dodatnih oblik učenja 49151166597 uspe. Vizualno pregledana UK datum/pomoč in dnevi pri 2,0: cele kontrole in števila, brez vidnega odrezovanja. Učni jezik SL je ločen od UK menijev. Nadomestni portret je povečana majhna sistemska slika; 1010 jo zamenja s centralnim sorazmernim izrisom. Živa kamera/zvok s tem nista preverjena.
+
+
+## 1010/1012 – končna grafika poročil
+
+Klicni pregled 1010 49153820674 uspe, pregledan UK dohodni zaslon pri 2,0: vektorski nadomestni portret je sorazmeren in oster, stalni akciji sta celi. Izhodiščni terapevtski/PDF UI 49154408521 uspe. 1012 49154669349 je podpisano zgrajena; skupni slog terapije in razpored PDF akcij se ciljno preverjata v 49155284359. To ni test vsebine vseh poročil ali novega živega klica. Fizična ponovitev 1012 še ni opravljena.
