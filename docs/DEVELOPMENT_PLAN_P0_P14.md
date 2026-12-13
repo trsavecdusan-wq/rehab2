@@ -10,7 +10,7 @@ Posodobljeno 12. 12. 2026. Združuje celovito naročilo za nadaljnji razvoj in d
 | P1 | Izgubljene ikone in varna lokalna obnovitev | EXTRA_HIGH | P0; potrjena nastavitev zahtevnosti pred tveganimi posegi |
 | P2 | Ogledalo in kamera | HIGH | Kritične napake P1 odpravljene |
 | P3 | Skupni oblikovalski sistem in fizični vizualni pregled | HIGH | Ohranitev drevesa in položajev |
-| P4 | Zunanji pripravljeni paket URI Soča | Zunanji paket | Čakanje na ZIP; brez obdelave PDF |
+| P4 | Zunanji pripravljeni paket URI Soča | Zunanji paket | RECEIVED: pet ZIP-delov, tehnično preverjena lokalna zbirka; brez obdelave PDF |
 | P5 | Varen uvoz URI Soča | HIGH | Prejeti ZIP, odpravljeno komunikacijsko drevo; pravice pred javno distribucijo |
 | P6 | Naraven govor in odzivnost | HIGH | Primerjava obstoječih govornih poti |
 | P7 | Govor upravljalnih tipk | MEDIUM | Skupni govorni koordinator |
@@ -22,7 +22,7 @@ Posodobljeno 12. 12. 2026. Združuje celovito naročilo za nadaljnji razvoj in d
 | P13 | Moje življenje | HIGH | Preverjene vsebinske predloge |
 | P14 | Zaključno dokumentiranje | MEDIUM | Dejanski dokazi in jasno odprte omejitve |
 
-P4 čaka na pripravo zunanjega paketa. Če P5 zato ni mogoče začeti, nadaljuj naslednje varno izvedljive naloge in zabeleži odvisnost; ne prestavljaj kritične obnove P1 za uvoz. Dokumentacija se dopolnjuje sproti, ne šele v P14.
+P4 je 13. 12. 2026 prejel vseh pet pripravljenih ZIP-delov. Uporabnik določa naslednji vrstni red: zaključek P3 → P5 HIGH → P6 HIGH. Prejem ni odobritev aktivacije; 58 zgodovinskih poti in vsebinske preslikave morajo biti razrešene pred aktivacijo. Dokumentacija se dopolnjuje sproti, ne šele v P14.
 
 - Pred delom preveri vejo, zadnji commit, lokalne spremembe, podpisano gradnjo in dejanske namestitve. Osnova je aktualna razvojna veja, ne stari `main`. Že uspešnih preverjanj ne ponavljaj brez nove spremembe ali odprtega tveganja.
 - Ohrani application ID, certifikat, sode običajne in lihe rollback izdaje, naraščanje versionCode, OTA/download guard ter obnovitveni način. Sorodne spremembe združuj; dokumentacijski popravek ne potrebuje novega APK.
@@ -70,11 +70,13 @@ Dopolnitev iz fizičnega P1/978: v dolgem dialogu PREVERI KOMUNIKATOR se pomožn
 
 ## P4 in P5 – URI Soča
 
-P4 je **WAITING_FOR_CONTENT**: uporabnik posreduje pripravljen ZIP s PNG, pravilno orientacijo, odstranjenimi okvirji/zunanjim ozadjem, SL/UK poimenovanji, kategorijami, katalogom in manifestom. PDF-jev ne izrezuj ponovno in ne označi paketa kot zaključenega pred prejemom.
+P4 je **RECEIVED / TECHNICALLY_VERIFIED**: pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v lokalni `ContentPacks/URI_SOCA`. Izvirni katalog, manifest, mapping in CODEX_IMPORT_SL.md so ohranjeni. Paket 0.3 ostaja PREVIEW_ONLY: 413 simbolov / 377 predlaganih pomenov / 36 alternativ. Celovitost je preverjena, vsebinski in vizualni sprejem še ni zaključen. PDF-jev ne izrezuj ponovno, belih delov simbolov ne odstranjuj na silo. [Dokazila prejema](P5_SOCA_INTAKE.md).
 
 P5 nadgradi obstoječe pakete/validator; zbirka `ContentPacks/URI_SOCA` ima ikone, manifest, katalog in preslikave. Obstoječemu pomenu poveži simbol in ohrani pravilen govor; nov pomen dobi stabilni ID in SL/UK podikono. Prednost: pacientova fotografija obraza → zaščitena osebna slika → Soča → sistemska slika. Manjkajoč simbol v Soči ni razlog za odstranitev obstoječega.
 
 Vključi uporabne kategorije hrane, pijače, sadja, zelenjave, sladkarij, prigrizkov, pekovskih/mlečnih izdelkov, mesa, rib, testenin, solat, začimb, oreščkov, oblačil, perila, obutve, občutij, telesa, bolečin, zdravstvenih težav, živali in splošne komunikacije. Sprejem: veljaven manifest, predogled novih pomenov/zamenjav/zaščitenih slik, izrecna potrditev, atomska aktivacija in povrnitev, vseh 25 položajev nedotaknjenih ter delovanje brez interneta. Gradiva ne objavi v javnem APK ali GitHub pred potrditvijo pravic.
+
+Dopolnitev P5: vsak od 413 simbolov mora imeti evidentiran izid pregleda; vsi uporabni simboli se smiselno povežejo z obstoječim pomenom ali podikono. Prednost Soče velja za potrjene splošne simbole, osebne fotografije in zaščitene izbire ostanejo pred njo. Prejšnje uporabne slike ostanejo na voljo za povrnitev. Isti potrjeni ID-ji in slikovni resolver se uporabljajo v komunikatorju, učenju, rehabilitaciji in inteligentnih predlogih; brez kopij kataloga po modulih. Lokalna mapa na tablici mora biti zunaj APK/cache/začasnih map; sprejem zahteva kontrolne vsote po nadgradnji in ponovnem zagonu, delovanje brez interneta ter vključitev v varnostno kopiranje. Sama prisotnost mape ne dokazuje zaščite pred izgubo. Preglednice `Review` ostanejo samo na računalniku. Potrebna je prilagoditev obstoječega uvoznika, ne neposredno podajanje predlaganega manifesta 0.3 ali uporaba concept_key kot pravega ID-ja.
 
 ## P6 – govor: primerjava in odzivnost
 
