@@ -271,8 +271,9 @@ public class DumpInstrumentation extends Instrumentation {
         File index=new File(original.getParentFile().getParentFile(),"images.properties");
         try(FileOutputStream out=new FileOutputStream(index)){out.write("_version=1\nthank_you=00000000-0000-4000-8000-000000000001.png\n".getBytes("UTF-8"));}
         File gridFile=new File(index.getParentFile(),"grid-v4.properties");
-        byte[] gridBytes=("enabled="+gridV4+"\n").getBytes("UTF-8");
+        byte[] gridBytes=("_version=1\nenabled="+gridV4+"\n").getBytes("UTF-8");
         try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(gridBytes);}
+        check(((Boolean)invoke(store,"gridV4",patient))==gridV4,"Fixture grid mode mismatch");
         byte[] originalHash=digest(original),indexBytes=readAll(index);
         Object recovery=loader.loadClass("com.rehab2.aac.AacLegacyRouteRecovery").getField("INSTANCE").get(null);
         Object review=invoke(recovery,"prepare",isolated),plan=invoke(review,"getPlan");
@@ -321,7 +322,7 @@ public class DumpInstrumentation extends Instrumentation {
         boolean imageSaved=false;for(File f:backup.listFiles())if(f.getName().endsWith(original.getName()))imageSaved=java.util.Arrays.equals(digest(f),originalHash);
         check(imageSaved&&java.util.Arrays.equals(originalHash,digest(original))&&java.util.Arrays.equals(indexBytes,readAll(index)),"Personal source not backed up/preserved");
         // A changed layout mode must not inherit approval from another presentation graph.
-        try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(("enabled="+(!gridV4)+"\n").getBytes("UTF-8"));}
+        try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(("_version=1\nenabled="+(!gridV4)+"\n").getBytes("UTF-8"));}
         check(base.equals(invoke(recovery,"apply",isolated,base)),"Changed grid accepted old approval");
         try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(gridBytes);}
         check(applied.equals(invoke(recovery,"apply",isolated,base)),"Original grid approval did not recover");
