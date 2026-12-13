@@ -34,6 +34,10 @@ Nov zgodovinski dokaz je v sedmih lokalnih kopijah iz 11. 6. 2026: 57 od 58 ID-j
 
 ## Ponovljiva priprava
 
+Bralni predogled ujemajočih napisov (`build/p5-soca/label-candidate-preview.json`) uporablja lokalno kopijo pred 966 in samo sistemske ID-je, potrjene v `AacStarterContentV1`. Od 413 vrstic ima 87 vsaj en enak napis SL ali UK, pri 16 je kandidatov več. Vse vrstice ostanejo PREVIEW_ONLY, ciljni ID je prazen. To ni pomenska preslikava, svež fizični katalog ali dokaz, da preostalih 326 pomenov še ni; drugačen napis lahko označuje isti pomen. Poljubni osebni zapisi niso predlagani za zamenjavo. Izvorna kopija je sledljiva s SHA-256, nič ni zapisano nazaj v katalog.
+
+Pregled predlaganih skupin (`build/p5-soca/concept-group-review.json`): 377 ključev, od tega šest skupin z več slikami (skupaj 36 dodatnih slik). Znotraj teh šestih se napisi, govor SL/UK in predlagana pot ujemajo, vendar to še ni vizualna/pomenska odobritev. Pet napisov nastopa v različnih poteh: KRILO (oblačilo/del živali), PIŠČANEC, PURAN, RIBA (hrana/žival) in SOLATA (jed/zelenjava). Njihovih pomenov ne združujemo po enakem napisu; predlagani ključi ostajajo ločeni. Izvirni paket je nespremenjen.
+
 `tools/stage_soca.py --parts <pet ZIP-poti> --destination ContentPacks/URI_SOCA --receipt build/p5-soca/intake.json`
 
 Orodje najprej preveri vsebino, nato ustvari novo mapo z atomskim preimenovanjem. Obstoječo identično mapo ohrani; drugačno zavrne brez prepisovanja. Zavrne nevarne poti, povezave, podvojene/case-insensitive poti, neskladne metapodatke, napačne kontrolne vsote ter prekoračitve velikosti. Testi `tests/content/test_stage_soca.py` uporabljajo samo sintetične slike. To je lokalno orodje za pripravo, ne nov Androidov uvoznik ali aktivacijski mehanizem.

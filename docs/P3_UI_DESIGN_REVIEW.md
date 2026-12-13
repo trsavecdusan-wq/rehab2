@@ -113,3 +113,30 @@ Bralni monitor v6 ob 10:27: 5,56 ure, 661 vzorcev, 643 dosegljivih, 18 izgub in 
 Med ukrajinskim fizičnim pregledom so bili opaženi skriti elementi z obrnjenimi mejami, npr. `[48,414][1152,-911]`. Lokalni `rehab_development_access.py` je prej bral le števke in izgubil negativni predznak; tak skriti cilj je zato lahko napačno prestal preverjanje vidnosti. Parser zdaj zahteva celotno obliko koordinat, ohrani predznak in zavrne obrnjene, prazne ali zunanje meje. Ista kontrola velja za polje prijave. Popravljena sta tudi zasebna fizična pomočnika, ki nista del APK.
 
 Sedem regresijskih testov uspe, vključno z dokazom, da neveljaven svež cilj nikoli ne sproži vnosa. Fizični zaščiteni vstop v nastavitve na SM-X306B s popravljenim orodjem uspe, varnostne nastavitve niso spremenjene. To je dokazana napaka razvojnega orodja, **ne dokaz vzroka vseh nepričakovanih prehodov v Glasbo**. Brez korelacije konkretnega dogodka ne trdimo, da je uporabnikova napaka odpravljena.
+
+## Preostale telefonske povečave in risanje
+
+**FAILED_TEST 49093912024, podpisana 994:** pri 360 dp in pisavi 2,0 dolgo sintetično ime in obvestilo brez povezave potisneta primarno klicno akcijo iz vidnega območja. Zajem SL 2,0 potrdi težavo; UK 1,45 pokaže tudi tesen spodnji rob gumba. Šestbarvni vzorec se dejansko izriše z ohranjenim razmerjem. Prejšnji zagon 49093287227 je bil preklican zaradi napačnega testnega vzorca 600×400, ki presega namerno omejitev portreta 256 pik; popravljeni vzorec je 240×160. Produkcijska omejitev ni odstranjena.
+
+Kandidat 996 / 11184 (`390c83b2`) prestavi klicno akcijo v stalno spodnje območje, vsebina identitete/statusa ostane pomična. Nastavitve, aktivni medijski zaslon in klicni protokol niso spremenjeni. Test dodatno zahteva enak položaj gumba pred/po pomiku statusa. Lokalni Kotlin uspe v 1 min 13 s; podpisani CI 49095121738 in telefonski test 49095213134 uspeta. Certifikat je isti kot pri 994, APK SHA-256 bf62c1a5379859f0ab0b238ec9a91a87251587c9fadcff49768e97cc6f43a875. Vizualno pregledana SL/UK pri 2,0: gumb je v celoti viden. Prvi test pomika je uporabljal samo prisotnost statusa v XML; zajem ni dokazoval dejanskega pomika. Zaostren test 49096592091 zato zahteva realni pomik in vse štiri povečave ter še teče. Telefona ne nadgrajujemo.
+
+**VERIFIED, omejen obseg risanja:** [UI 49094679193](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49094679193), podpisana 994, SL/UK × pisava 1,0/1,3/1,45/2,0. Zaščiten vklop, nespremenjena glavna mreža/UUID, izbira, prosto platno, premor, nadaljevanje in zaključek. Vsi preverjeni gumbi so znotraj vsebine, prazna undo/redo sta neaktivna, platno se ne sesede. Vizualno pregledana UK platno 2,0 in SL izbira 2,0: brez prekrivanja ali odrezanih napisov. To ni ponovitev funkcionalnega preizkusa črt, vseh motivov ali fizična uporaba risanja. Zaslon še uporablja stare sistemske tipke in tipografijo; uskladitev s centralnim RehabDesign ostaja nedokončana naloga P3.
+
+## Preostanek do celovitega sprejema P3
+
+Ta seznam preprečuje zamenjavo uspešne kompilacije ali posameznega testnega scenarija s celovitim vizualnim sprejemom. Zaključene kontrole se ne ponavljajo brez spremembe njihove kode ali nove napake.
+
+| Skupina | Že dokazano | Preostalo |
+|---|---|---|
+| DOM, podikone | Skupni merilnik, mreže 3–6 v dokumentiranem obsegu; fizična DOM/BOLI ME SL/UK pri 2,0 | Dolgi osebni napisi v dejanski postavitvi; celotne podikone pri vmesnih povečavah |
+| Navigacija, radio, vstopi modulov | SL/UK pri vseh štirih povečavah; shranjena imena nespremenjena | Nepojasnjeni prehodi v Glasbo in zapiranje izbirnika potrebujejo korelirano sled, ne grafičnega ugibanja |
+| Nastavitve | Glavni vhodi, premori govora in številni zaščiteni prehodi | Pregled preostalih strani nastavitev po vsebinskih skupinah in dolgih osebnih vrednosti |
+| Učenje in igre | Vhodi, izbira, izhod in prostovoljni začetek v dokumentiranih scenarijih | Vizualna matrika dejanskih aktivnosti, pomoči in rezultatov; vstopni meni ni celotna igra |
+| Risanje | SL/UK × 4 povečave: izbira/prosto platno/premor/zaključek | Skupni slog RehabDesign, drugi motivi in stanja; fizični pregled |
+| Glasba | Prazni seznam SL/UK × 4 povečave | Napolnjeni seznam z dolgimi naslovi in kontrole predvajanja pri velikih pisavah |
+| Galerija | Seznam/fotografija SL/UK × 4 povečave; razmerje slike pregledano; fizični seznam | Preostale osebne dolge vrednosti, če se pojavijo; ohraniti ločen dokaz fotografije P2 |
+| Obnova, diagnostika klicev | Skupni slog, SL/UK × 4 povečave, fiksni izhod; fizični zaščiteni vstopi v navedenem obsegu | Ne trditi, da so bile na pacientovem profilu izvedene obnovitvene spremembe |
+| Telefonski domači zaslon | 996 odpravi dokazano skrito klicno akcijo; tri povečave uspejo | Zaostren test dejanskega pomika in vse štiri povečave; fizičnega telefona po zadnjem navodilu ne nadgrajevati |
+| Aktivni videoklic | Predhodni funkcionalni dokazi ostanejo ločeni | Vizualna matrika aktivnega/prihodnega/končanega klica pri dogovorjenih povečavah; nov živi klic ni bil izveden |
+
+P3 ostaja IN_PROGRESS. Zbirka Soča je lahko lokalno pripravljena in pregledovana, aktivacija P5 ter P6 pa sledita dogovorjenemu vrstnemu redu.

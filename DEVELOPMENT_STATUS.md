@@ -15,8 +15,14 @@ USER_ACTION_REQUIRED: NO
 USER_ACTION: Ni potreben; P3, nato P5 in P6 pri uporabniško potrjeni zahtevnosti HIGH. Zbirka Soča je prejeta, aktivacija še ni dovoljena brez izpolnjenih sprejemnih kriterijev.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T10:30:00+01:00
+UPDATED_AT: 2026-12-13T11:15:38+01:00
 ```
+
+## P3 – kandidat 996 / 11184, telefon pri veliki pisavi
+
+**FAILED_TEST 49093912024:** pri 360 dp in pisavi 2,0 dolgo sintetično ime ter obvestilo brez povezave potisneta gumb POKLIČI pod vidno območje. Slika/reference ni pokvarjena: test preveri vseh šest barvnih polj. Popravek ohrani pomično vsebino ter prestavi primarno klicno akcijo v stalno spodnje območje; ne spreminja signalizacije, govora ali pacientovih podatkov. Lokalna kompilacija uspe. Vir kandidata 390c83b2; podpisana gradnja 49095121738 je uspešna, isti certifikat je preverjen; ciljni telefonski UI 49095213134 je uspešen za 1,0/1,45/2,0; zaostren test dejanskega pomika pri vseh štirih povečavah 49096592091 še teče. 996 ni nameščena ali objavljena. Na SM-X306B ostaja preverjena 994.
+
+Dodatni pregled risalnega platna in gumbov SL/UK pri 1,0/1,3/1,45/2,0: UI 49094679193 na podpisani 994 uspe. Vizualno pregledana UK platno in SL izbira pri 2,0; grafična uskladitev risanja z RehabDesign še ni izvedena. Popravek lokalnega orodja za negativne/obrnjene koordinate ima sedem uspešnih regresijskih testov. Ne dokazuje vzroka vseh nepričakovanih prehodov v Glasbo.
 
 ## P3 – nameščena 994 / 11182, obnova in diagnostika
 
