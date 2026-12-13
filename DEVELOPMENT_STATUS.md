@@ -9,14 +9,36 @@ USER_DECLARED_EFFORT: EXTRA HIGH
 REQUESTED_EFFORT: EXTRA HIGH
 NEXT_PACKAGE: P5 (URI Soča), then P6
 RECOMMENDED_EFFORT: HIGH
-EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: Uporabnik je 13. 12. potrdil EXTRA HIGH pred usklajeno obnovitvijo 58 zgodovinskih poti.
+EFFORT_CHANGE_REQUIRED: NO (pred zaključkom P3)
+EFFORT_CHANGE_REASON: Obnova 58 poti pri potrjeni EXTRA HIGH je preverjena; po končnem grafičnem CI sledi zahteva HIGH za P5.
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
-SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
-TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T21:34:00+01:00
+USER_ACTION: Trenutno ni potreben. Čakanje na končni grafični CI 1020; varna priprava P5 se nadaljuje.
+SAFE_WORK_WHILE_WAITING: Bralni pregled Soče in natančnih pomenskih konfliktov, brez aktivacije ali spremembe pacientovih izvirnikov.
+TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: celotni napisi TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav; CI 49162388131 uspe v obeh načinih mreže. Grafični UI 1018 49162385184 SUCCESS; ponovitev 1020 49163335296 IN_PROGRESS. Akustični test NOT_TESTED. Soča: vseh 413 parov pregledanih, NOT_ACTIVATED.
+UPDATED_AT: 2026-12-13T22:27:00+01:00
 ```
+
+
+
+## Trenutni rezultat 1020 / 11208
+
+**VERIFIED:** podpisana gradnja [49163335266](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49163335266), izvor `ed071ba7`, isti certifikat. SHA-256 APK `54aebee0b3075f22f6cc59dacf76b7a9e11b7b0a5879f64e3a9d1a51ac7f6254`. Prvi podpisani poskus je ustavil Maven HTTP 429; ponovljeno samo neuspešno opravilo uspe.
+
+Na SM-X306B sta vizualno potrjena celoten POKLIČI MEDICINSKO SESTRO in cela ukrajinska beseda ПО-МАЛЕНЬКОМУ pri pisavi 2,0. Isti natančni test na 1018 zazna napako, na 1020 uspe. Vseh 1051 zunanjih datotek in 25 glavnih položajev je ohranjenih; zasebna baza ni celovito neodvisno primerjana. Slovenščina je obnovljena, pisava 2,0 in utišan radio ostajata. Telefon, prva tablica in skupni OTA so nespremenjeni.
+
+[P3 sprejemna matrika](docs/P3_UI_DESIGN_REVIEW.md) zdaj združuje vse dogovorjene skupine zaslonov, vizualne dokaze in omejitve. Zadnji UI 1020 še teče. [58 zgodovinskih poti](docs/P1_UNRESTORED_LEGACY_ROUTES.md) je razrešenih v dokumentiranem obsegu: dejanski profil potrebuje 18 povezav, sintetični 11; preverjena kopija, povrnitev, ponovni zagon in vidnost vseh 58 pomenov. To ni slušni preizkus vsake ikone.
+
+[Soča](docs/P5_SOCA_INTAKE.md): vseh 413 parov izvirnik/referenca je pregledanih; javna evidenca vsebuje le ID-je/kontrolne vsote/pripombe. 207 vrstic čaka na preslikavo, 206 potrebuje še odločitev o slikovni ali kontekstni pripombi. Številnih slabih izrezov in enakih napisov različnih pomenov ne bomo tiho razglasili za ustrezne. Izvirniki so nespremenjeni, zbirka na tablici še ni aktivirana. P6 zvočni vzorci in akustične meritve ostajajo nedokončani.
+
+## Zgodovina poteka (stare oznake opisujejo takratno stanje)
+
+## 1018 / 11206 – dolgi napisi in fizična povrnitev poti
+
+**VERIFIED:** podpisana gradnja 49161727978 iz `0ffd811a`, isti certifikat; SHA-256 `8eeff1339a49c4ff1dc4df3db556443eae2d0e4a5392a6fa724b62dc774c1a3c`. Fizična 1016: vidni napisi vseh 58 obravnavanih sistemskih pomenov; zaščitena povrnitev in ponovno vključevanje 18 povezav delujeta. Vseh 1051 zunanjih datotek ostane bajtno enakih po celotnem krogu. Izolirani Androidov test V4=false/true uspe; podrobnosti in omejitve v `docs/P1_UNRESTORED_LEGACY_ROUTES.md` ter evidenci 58 ID-jev.
+
+**P3 IN_PROGRESS:** dejanski dolgi napis TOALETA pri 2,0 izgubi besedo SESTRO. 1018 prilagodi enoten prostor za tretjo vrstico, brez krajšanja napisa ali spremembe govora. Kotlin in testni pripomoček se zgradita. Ciljna CI 49162385184 (grafika) in 49162388131 (poti) še tečeta. Predhodna 49162252063/49162254817 sta preklicana pred testom, ker sta čakala gradnjo testnega commita; novi zagoni uporabljajo natančni podpisani kandidat z obvezno primerjavo izvorne kode.
+
+Soča ni aktivirana; P6 slušni vzorci in akustična meritev niso opravljeni. Skupni OTA in drugi napravi ostajajo nespremenjeni.
 
 ## Fizična 1016 / 11204 – obnovitev v preverjanju
 

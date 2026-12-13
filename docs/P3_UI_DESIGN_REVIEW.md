@@ -1,6 +1,37 @@
 # P3 – skupni grafični sistem in premor pred govorom
 
-Stanje: **IN_PROGRESS**. Osnova je fizično preverjena 1.2.980 / 11168; nameščena razvojna različica je 1.2.994 / 11182. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena.
+Stanje: **IN_PROGRESS – zaključna regresija 1020**. Na drugi tablici SM-X306B je nameščena **1.2.1020 / 11208**. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena. Trenutna matrika spodaj ima prednost pred zgodovinskimi odstavki.
+
+## Trenutna sprejemna matrika, 13. 12. 2026
+
+Vsi navedeni avtomatizirani grafični scenariji uporabljajo podpisani APK, SL/UK in povečave 1,0 / 1,3 / 1,45 / 2,0, razen izrecno omejenih dodatnih učnih različic. Vizualni pregled zajemov je posebej naveden; uspeh programa ni sam po sebi vizualna ali slušna potrditev.
+
+| Dogovorjena skupina | Zaključeni dokazi in vizualni pregled | Meja trditve |
+|---|---|---|
+| DOM, podikone, spodnja navigacija, skupne tipke | 1018 UI `49162385184` SUCCESS; osebni napisi 1002 `49143562844`; mreže 3–6, SL/UK. Fizična 1020 TOALETA SL/UK pri 2,0: celoten trivrstiški naslov in cela dolga ukrajinska beseda. | Poljubno dolg uporabnikov napis ni univerzalno potrjen; potrjeni so dokumentirani vzorci in konkretne napake. |
+| Radio in status | 990/992 pregledi celih imen in osebnih napisov; fizični SL/UK 1020 prikazuje celotna imena, datum in status. | Prehodni generični napis RADIO in nepojasnjeno odpiranje Glasbe ostajata ločena odprta diagnoza. |
+| Nastavitve, premori in dolgi dialogi | 1018 skupni UI uspe; vsi trije premori 100 → 0 z restartom, stalni opisi, navpične akcije poročila pri 2,0. Fizični zaščiteni vstopi in diagnostika 994, opisani spodaj. | Izbranih vizualnih poti ne enačimo s funkcionalnim preizkusom vsake nastavitve. |
+| Galerija, obnova, diagnostika klicev | 994 `49089862792` in `49090855478`, regresija 998 `49098019328`: SL/UK, kompaktna diagnostika, sorazmeren 600×400 vzorec. Vizualno pregledani UK/SL 2,0; fizični zaščiteni vhodi. | Izvirne pacientove fotografije niso spreminjane; celovita obnova pacientove baze ni del P3. |
+| Igre in fotografske aktivnosti | 1002 `49142930659`/`49142934113`; popravek slik 1004 `49145729896`/`49145740941`. Vizualno pregledana UK pomoč sestavljanke in zaključek spomina pri 2,0. | Sintetični profil; ne ocena klinične uporabnosti vseh iger. |
+| Učenje | 1002 `49142937572`/`49142940697`; šest dodatnih prikazov 1008 `49151166597` pri 2,0 SL/UK. Pregledani aktivnost, rezultat, dnevi in datum. | Učni jezik je ločen od jezika menijev. Napačno izrezan stari vir vode je vsebinski predmet P5, ne popravljena postavitev. |
+| Risanje | 998 `49098016949`: izbira, prosto platno, premor/nadaljevanje/zaključek in neaktivne tipke. Vizualno UK platno/SL izbira pri 2,0. | Ne ponovitev vseh motivov ali fizična risalna seja pacientke. |
+| Glasba | 1000 `49139070984`: skupni slog, dolg naslov, seznam, predvajalnik in izhod; vizualno UK 2,0. | Tiha testna datoteka ni ocena zvočne kakovosti. |
+| Telefon in videoklic | Telefon 996 `49096592091`, dohodni/aktivni klic 1006 `49148730681`, tablica 1008 `49150604471`, portret 1010 `49153820674`. Vizualno UK 2,0: stalne akcije, sorazmerni video območji in portret. | Izolirani testi brez kamere/mikrofona/omrežja niso nov fizični videoklic. Telefon ni nadgrajen. |
+| Terapevtski pregled in PDF | 1012 `49155895996` SUCCESS, SL/UK × štiri povečave. Vizualno UK 2,0: sorazmeren dokument, cele kontrole in stalen izhod. | Ni izvoz/pošiljanje ali ponovna vsebinska validacija vseh poročil. |
+
+Ogledalo ostaja fizično sprejeto v P2; ni po nepotrebnem ponavljano. Trenutno ni nedostopne dogovorjene skupine zaslonov. Zaključni CI 1020 `49163335296` še teče zaradi zadnje spremembe skupnega merilnika.
+
+## Končni popravek dolgih besed in fizična 1020
+
+1018 doda skupno tretjo vrstico, kadar dejanski napisi pri običajnem spodnjem pragu ne sodijo v dve. 1020 popravi še spodnjo mejo: pred izbiro skupne velikosti izmeri najdaljšo celo besedo. Pri starem fiksnem pragu 6 sp je UK ПО-МАЛЕНЬКОМУ odlomil zadnjo črko. Isti novi regresijski test **na 1018 odpove in na 1020 uspe** v izoliranem testnem UID fizične SM-X306B. Pomen, shranjeno besedilo in govor niso skrajšani.
+
+Podpisana gradnja [49163335266](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49163335266) SUCCESS, vir `ed071ba7`. Prvi podpisani poskus je odpovedal pri prenosu odvisnosti Maven HTTP 429; ponovljeno samo neuspešno opravilo uspe. SHA-256 APK `54aebee0b3075f22f6cc59dacf76b7a9e11b7b0a5879f64e3a9d1a51ac7f6254`, isti certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`.
+
+Fizično 1018 → 1020: **1051/1051 zunanjih datotek bajtno enakih**, ista glavna mreža (ID, napis, opis, meje), pisava 2,0 in slovenščina obnovljena. Prva bralna primerjava je po pomoti zajela le mapo NovaRehab in izpustila osem starejših datotek v NovaRehab2; ponovitev nad celotno zunanjo mapo potrdi vseh 1051. To ni bila izguba podatkov. Celotna zasebna baza ni neodvisno primerjana.
+
+Zajema TOALETA SL/UK 1020 sta vizualno pregledana: ni manjkajoče besede SESTRO, prelomljene zadnje črke ukrajinskega napisa ali prekrivanja besedila s sliko. Radio ostaja utišan po uporabnikovi zahtevi. Akustični začetek, naravnost in naglasi ostanejo **NOT_TESTED v tem sklopu** in predmet P6. Soča ni aktivirana; prva tablica, telefon in skupni OTA so nespremenjeni.
+
+## Zgodovina izvedbe in podrobni dokazi
 
 ## Izvedba
 

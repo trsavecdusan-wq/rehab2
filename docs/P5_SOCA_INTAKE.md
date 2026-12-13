@@ -1,6 +1,24 @@
 # P5 – prejem URI Soča
 
-13. 12. 2026. **VERIFIED_LOCAL_STAGING / NOT_ACTIVATED**. P3 ostaja IN_PROGRESS; uporabnikov vrstni red je P3 → P5 HIGH → P6 HIGH.
+13. 12. 2026. **VERIFIED_LOCAL_STAGING / ALL_413_PAIRS_REVIEWED / NOT_ACTIVATED**. Uporabnikov vrstni red je P3 → P5 HIGH → P6 HIGH. Spodnji zgodovinski odstavki opisujejo postopno pripravo; trenutno stanje ima prednost.
+
+## Trenutni pregled vseh 413 simbolov
+
+Vizualno je primerjanih vseh **413 PNG-jev in 413 priloženih referenc pri izvirni ločljivosti** na 21 lokalnih preglednih listih. Izvirniki niso ponovno izrezani ali spremenjeni. Javno sledljivo poročilo [P5_SOCA_VISUAL_REVIEW.json](P5_SOCA_VISUAL_REVIEW.json) vsebuje samo ID-je, kontrolne vsote in opažanja; slike ostajajo lokalne. Napis SL/UK je pregledan ob motivu; to ni slušni sprejem govornih fraz ali končna odobritev ciljnega ID-ja.
+
+- 207 vrstic čaka na natančno pomensko preslikavo. To niso avtomatično odobrene zamenjave.
+- 206 vrstic ima dodatno slikovno oziroma kontekstno pripombo (22 iz začetnega pregleda in 184 iz nadaljnjega). Opažanja niso enakovredna: ohranjen rob reference ni isto kot odstranjena glava živali. Končno odločitev je treba zapisati za posamezni simbol.
+- Pri številnih izrezih manjka zgornji del motiva, ki je na referenci viden: npr. UHO, ptica, orel, štorklja, pes in več sadežev. Takšne slike ne smejo nekritično nadomestiti celotnih uporabnih slik.
+- Nekateri PNG-ji vsebujejo slovenske napise ali njihove ostanke. To ne postane ukrajinski simbol zgolj s prevodom aplikacijskega napisa. Ločeno so označene namerne blagovne znamke in embalaža.
+- Pomensko ostanejo ločeni KRILO (oblačilo/del živali), RIBA/PIŠČANEC/PURAN (hrana/žival), SOLATA (jed/zelenjava), KOSTUM/OBLEKA ter KREMPELJ/NOHT. OHROVT ima še neskladje med narisanimi majhnimi glavicami in ukrajinskim napisom za savojsko zelje; brez tihe potrditve predloga.
+
+Predpogoj navigacije je zdaj razrešen v dokumentiranem obsegu: [58 sistemskih pomenov je vidnih v fizičnih menijih](P1_UNRESTORED_LEGACY_ROUTES.md), 18 dodatnih povezav dejanskega profila je preverjenih skupaj s povrnitvijo. Sintetični regresijski test obeh načinov mreže uspe. To ni aktivacija Soče.
+
+Preostane obstoječi omejeni uvozni adapter, pregled ciljnih pomenskih ID-jev in vsake slikovne pripombe, zaščita osebnih vezav, predogled sprememb, preverjena kopija ter skupni resolver za komunikator/učenje/igre/predloge. **Noben Sočin simbol še ni aktiviran na tablici.**
+
+Pregled 87 vrstic z enakimi napisi potrdi tudi konkretne napačne kandidate, ki jih uvoz ne sme sprejeti: JEZIK (telesni organ) → `my_language` (jezik sporazumevanja); KOKOŠ/PIŠČANEC kot žival → `hungry_chicken` (hrana); RIBA kot hrana → `fish` (žival) in obratno; narisana roka s PRSTI → `leg_toes`. DOBRO/SLABO z motivom okušanja ne potrjujeta samodejno splošnega počutja; TOPLO v pripravi hrane ni samodejno `drink_warm`. To je nadaljnji razlog za pomenski pregled, ne za samodejno združevanje 413 vrstic po napisu.
+
+## Evidenca priprave in zgodovinski pregledi
 
 Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPacks/URI_SOCA` v lokalnem checkoutu. Mapa je izključena iz Gita in ni Androidov asset. ZIP-i in vsebina so ohranjeni bajtno; ni novega izrezovanja, spremembe ozadij, prevajanja ali regeneriranja ikon.
 
@@ -16,7 +34,7 @@ Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPack
 | Katalog, manifest, preslikave | enakih 413 enoličnih izvornih ID-jev |
 | Ponovna sestava | ALREADY_IDENTICAL; nič prepisanega |
 | Varnostni testi lokalne priprave | 12 / uspešni |
-| Vizualni pregled vseh posameznih simbolov | NOT_COMPLETED |
+| Vizualni pregled vseh posameznih simbolov | VERIFIED: 413 parov, pripombe zgoraj; ni končna odobritev |
 | Preverjanje SL/UK prevodov, govornih fraz in pravih ciljnih ID-jev | NOT_COMPLETED |
 | Namestitev/aktivacija na tablici | NOT_PERFORMED |
 

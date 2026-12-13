@@ -1,6 +1,23 @@
-# P1 – evidentirane stare poti brez potrjene ponovne umestitve
+# P1 – obnova 58 zgodovinskih poti in ohranitev osebnih podatkov
 
-13. 12. 2026. **NOT_RESTORED / PRESERVED**. To ni seznam 58 izbrisanih slik. Vsi spodnji sistemski zapisi obstajajo v nespremenjenem shranjenem katalogu in razpoložljivi kopiji pred 938. Nobeden nima shranjenega korenskega položaja ali razmestitve na strani. Model združenega kataloga z znanimi bližnjicami ne najde vstopne poti do njih. Model ne vključuje vsake dinamične uporabniške veje in zato sam ne dokazuje nedostopnosti v UI.
+
+## Trenutni rezultat: fizična 1016, 13. 12. 2026
+
+**VERIFIED, omejen obseg:** vseh 58 sistemskih napisov je vidnih v zajetih dejanskih menijih SM-X306B (Android 16). Evidenca po ID in meniju je v `P1_LEGACY_PHYSICAL_REVIEW.json`; zasebni XML/PNG ostanejo lokalno. Pregled obsega NEGA/OBLAČILO, ZDRAVJE/NUJNO, TEŽAVA/NE MOREM, VEČ/KAJ?/KJE?, RABIM, ŽELIM, POČUTJE/MRAZ-VROČE, TOALETA in dodatne korenske strani. Ne trdimo, da je bil vsak list izgovorjen ali da je uporabnik potrdil pomensko ustreznost vseh slik. Vidni napis ni meritev odzivnosti.
+
+Dejanski profil potrebuje **18 dodatnih povezav**. Izolirani sintetični graf potrebuje 11; prvotni model 19 ni bil pravilen opis celotnega runtime kataloga. Nekatere poti že obstajajo v MainActivity in dodatnih straneh. `AacRuntimeCatalog` zdaj omogoča isti sestavljeni katalog mreži, predogledu obnove in bralnemu auditu. Izvirni katalog ni prepisan.
+
+Preko zaščitenega urejevalnika je preverjeno **aktiviraj → ponovni zagon → povrni → ponovni zagon → ponovno aktiviraj**. Po povrnitvi v RABIM ni dodanih NEGA/ZDRAVJE/TEŽAVA/VEČ, pred ponovnim vklopom ni več gumba za povrnitev. Aplikacija pred vsako aktivacijo izdela in preveri zasebno kopijo. Po celotnem krogu ima vseh 1051 pregledanih zunanjih datotek enake SHA-256 kot pred nadgradnjo; nobena ni dodana ali odstranjena. Celovita zasebna baza ni bila izvožena ali neodvisno primerjana.
+
+Izolirani Androidov regresijski test na fizični tablici potrdi vseh 58 poti pri **V4=false in V4=true**, dejanski Main fallback in audit, bajtno kopijo, ohranitev osebnega izvirnika, zavrnitev spremenjenega kataloga/pokvarjene kopije/spremenjenega načina mreže, izolacijo profilov in povrnitev. Prvi dodatni test mreže je imel neveljaven sintetični zapis brez `_version=1`; po popravku in preverjanju efektivnega načina oba testa uspeta. To ni bila napaka pacientove datoteke.
+
+**VERIFIED, grafika 1020:** fizični pregled TOALETA pri povečavi 2,0 potrdi celoten POKLIČI MEDICINSKO SESTRO ter neprelomljeni ПО-МАЛЕНЬКОМУ. 1018 doda prostor tretji vrstici, 1020 pa izmeri tudi celo najdaljšo besedo pred določitvijo spodnje meje skupne velikosti pisave. Isti regresijski test na 1018 zazna napako, na 1020 uspe. Vseh 1051 zunanjih datotek in 25 položajev DOM ostane enakih po nadgradnji. Obnova ne spreminja govorjenih stavkov ali fotografij. Soča še ni aktivirana; prva tablica, telefon in OTA niso spremenjeni.
+
+CI obeh načinov mreže `49162388131` je SUCCESS na natančnem podpisanem kandidatu 1018. Preveri 58 poti, kopijo, zavrnitev zastarele odobritve in povrnitev. Fizično so posamezni pomeni preverjeni z vidnostjo v menijih, ne z izgovorom vsakega lista.
+
+Spodaj je ohranjena zgodovina ugotovitev; stare oznake »brez aktivacije« opisujejo takratno stanje.
+
+Zgodovinsko izhodišče pred obnovitvijo (13. 12. 2026): **NOT_RESTORED / PRESERVED**. To ni seznam 58 izbrisanih slik. Vsi spodnji sistemski zapisi obstajajo v nespremenjenem shranjenem katalogu in razpoložljivi kopiji pred 938. Nobeden nima shranjenega korenskega položaja ali razmestitve na strani. Model združenega kataloga z znanimi bližnjicami ne najde vstopne poti do njih. Model ne vključuje vsake dinamične uporabniške veje in zato sam ne dokazuje nedostopnosti v UI.
 
 Samodejno priklapljanje teh kategorij bi ugibalo namero uporabnika in spreminjalo dogovorjeno drevo. P1 jih ne briše in ne dodaja na osnovnih 25 mest. Za ponovno umestitev je potreben dokaz prejšnje veljavne poti ali izrecno določena umestitev. Uvoz URI Soča ne sme prikriti te odprte vsebinske odločitve.
 
