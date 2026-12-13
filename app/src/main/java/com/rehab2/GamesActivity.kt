@@ -90,16 +90,16 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(title:String){screen++;boardView=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))}
-        shell.addView(Button(this).apply{text=t("exit");textSize=21f;isAllCaps=false;minHeight=dp(60);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
-        root.addView(TextView(this).apply{text=title;textSize=26f})
+        root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{text=L10n.uiText(this@GamesActivity,if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,parent:LinearLayout=root,action:()->Unit):Button {
         val token=screen
-        return Button(this).apply{text=label;textSize=20f;isAllCaps=false;minHeight=dp(60)
+        return Button(this).apply{text=label;com.rehab2.ui.RehabDesign.patientButton(this)
             setOnClickListener{if(current()&&this@GamesActivity.foreground&&!busy&&token==screen&&CallNetwork.active==null)action()}
             parent.addView(this,if(parent==root)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))}
     }

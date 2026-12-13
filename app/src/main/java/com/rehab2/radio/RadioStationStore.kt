@@ -217,29 +217,7 @@ class RadioStationStore(private val context: Context) {
     }
 
     companion object {
-        fun deriveButtonLabel(name: String): String {
-            val cleanName = name.trim().replace(Regex("\\s+"), " ")
-            if (cleanName.isBlank()) {
-                return ""
-            }
-
-            val words = cleanName.split(" ")
-            return when {
-                words.size == 1 -> normalizeButtonLabel(words.first().take(12))
-                else -> normalizeButtonLabel(
-                    words.first().take(12) + "\n" + words.drop(1).joinToString(" ").take(12)
-                )
-            }
-        }
-
-        fun normalizeButtonLabel(raw: String): String {
-            val lines = raw.replace("\r", "")
-                .split("\n")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .take(2)
-                .map { it.take(12) }
-            return lines.joinToString("\n")
-        }
+        fun deriveButtonLabel(name: String): String = RadioStationLabels.derive(name)
+        fun normalizeButtonLabel(raw: String): String = RadioStationLabels.normalize(raw)
     }
 }

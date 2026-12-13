@@ -71,11 +71,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         setContentView(ScrollView(this).apply{addView(root)})
         // Full-width exit remains reachable with either hand, independent of right/left answer placement.
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
-        root.addView(TextView(this).apply{text=title;textSize=26f})
+        root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
-    private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;textSize=21f;minHeight=dp(64);isAllCaps=false;setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}
+    private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}
     private fun <T> work(run:()->T,done:(T)->Unit){if(closed)return;busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("screen.learning.5cc94d6b1bb3")}}}
     }

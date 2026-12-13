@@ -95,7 +95,7 @@ class RadioSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 bindMp3ButtonState(index)
             } else {
                 val station = stationsOnPage.firstOrNull { it.position == index + 1 }
-                textView.text = station?.buttonLabel?.ifBlank { station.name } ?: getString(R.string.radio_empty_label)
+                textView.text = station?.let { com.rehab2.radio.RadioStationLabels.display(it.name, it.buttonLabel) } ?: getString(R.string.radio_empty_label)
                 bindVisibleButton(index, station)
                 bindEditButton(index, station)
             }

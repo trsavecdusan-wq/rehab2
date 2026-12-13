@@ -1,0 +1,13 @@
+from pathlib import Path
+import os, subprocess, tempfile
+root=Path(__file__).resolve().parents[2]
+code='import com.rehab2.radio.RadioStationLabels as Labels\nfun main() {\n var checks=0\n fun verify(actual:String, expected:String){checks++;check(actual==expected){"radio label $checks: $actual != $expected"}}\n verify(Labels.derive("  Radio   Antena (105.2 MHz) "),"Radio Antena (105.2 MHz)")\n verify(Labels.display("Radio Antena (105.2 MHz)","Radio\\nAntena (105."),"Radio Antena (105.2 MHz)")\n verify(Labels.display("Radio Antena (105.2 MHz)","MOJA POSTAJA"),"MOJA POSTAJA")\n verify(Labels.display("Radio Antena (105.2 MHz)","Antena"),"Antena")\n verify(Labels.display("Radio Antena (105.2 MHz)",""),"Radio Antena (105.2 MHz)")\n verify(Labels.display("", "OSEBNI\\nNAPIS"),"OSEBNI\\nNAPIS")\n verify(Labels.display("Радіо Українське національне", "Радіо\\nУкраїнське н"),"Радіо Українське національне")\n verify(Labels.normalize("Moja zelo dolga osebna postaja\\nDruga vrstica ni odrezana\\nTretja vrstica"),"Moja zelo dolga osebna postaja\\nDruga vrstica ni odrezana\\nTretja vrstica")\n verify(Labels.display("InternationalStation", "Internationa"),"InternationalStation")\n verify(Labels.display("InternationalStation", "International"),"International")\n verify(Labels.normalize("  ime\\r\\n\\n napis  "),"ime\\nnapis")\n val saved="Radio\\nAntena (105."\n Labels.display("Radio Antena (105.2 MHz)",saved)\n verify(saved,"Radio\\nAntena (105.")\n println("PASS $checks real radio label checks: full SL/UK names, old derived display, custom text, no mutation.")\n}\n'
+cache=Path(os.environ.get('USERPROFILE',str(Path.home())))/'.gradle/caches/modules-2/files-2.1'
+compiler=[]
+for artifact in ['kotlin-compiler-embeddable','kotlin-stdlib','kotlin-script-runtime','kotlin-daemon-embeddable']:
+ compiler+=list((cache/'org.jetbrains.kotlin'/artifact/'1.9.24').rglob('*.jar'))
+compiler+=list((cache/'org.jetbrains.intellij.deps/trove4j').rglob('*.jar'))+list((cache/'org.jetbrains/annotations').rglob('*.jar'))
+stdlib=list((cache/'org.jetbrains.kotlin/kotlin-stdlib/1.9.24').rglob('*.jar'))[0]
+out=Path(tempfile.mkdtemp(prefix='rehab-radio-labels-'));(out/'RadioLabelsTest.kt').write_text(code,encoding='utf-8')
+subprocess.run(['java','-cp',os.pathsep.join(map(str,compiler)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-nowarn','-classpath',str(stdlib),'-d',str(out/'classes'),str(out/'RadioLabelsTest.kt'),str(root/'app/src/main/java/com/rehab2/radio/RadioStationLabels.kt')],check=True)
+subprocess.run(['java','-cp',str(out/'classes')+os.pathsep+str(stdlib),'RadioLabelsTestKt'],check=True)

@@ -137,6 +137,19 @@ object RehabDesign {
             view.isAccessibilityHeadingCompat()
         }
     }
+    /** Patient actions retain case (e.g. learning letters) and wrap whole words. */
+    fun patientButton(view: Button) {
+        button(view)
+        view.textSize = 21f
+        view.gravity = Gravity.CENTER
+        view.setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        view.minHeight = dp(view.context, 64)
+        view.ellipsize = null
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            view.breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
+            view.hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
+        }
+    }
     private fun TextView.isAccessibilityHeadingCompat() {
         if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
     }

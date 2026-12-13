@@ -89,15 +89,15 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(){playButton=null;rhythmButton=null;cover=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))}
-        shell.addView(Button(this).apply{text=t("exit");textSize=21f;isAllCaps=false;minHeight=dp(60);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
-        root.addView(TextView(this).apply{text=t("title");textSize=26f})
+        root.addView(TextView(this).apply{text=t("title");textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         status=TextView(this).apply{textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
         usageNotice=if(permission.enabled)TextView(this).apply{text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,action:()->Unit)=Button(this).apply{
-        text=label;textSize=21f;isAllCaps=false;minHeight=dp(64);setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
+        text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
     }
     private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
         if(tracks.isEmpty())return

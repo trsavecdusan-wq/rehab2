@@ -28,16 +28,32 @@ Pregled je pokazal, da je glavna mreža prej ignorirala parameter premora. Zato 
 | Vizualni pregled zajemov 984 | VERIFIED, omejeno | Glavna mreža SL 1,0 in UK 2,0; ni vidnega prekrivanja slik in napisov ali odrezanih napisov |
 | Deterministični test dejanskih metod govora | VERIFIED | 13 zaporedij: takojšnja ničla, različni premori, nov dotik, preklic, pacient in uničen zaslon |
 | Lokalna kompilacija centralizacije | VERIFIED | `:app:compileDebugKotlin`, uspešna v 2 min 39 s |
-| Razširjeni emulator 986 | PENDING | Mreže 3–6, podikone, tri akcije poročila pri 2x, izbira 0/100 ms in ponovni zagon |
-| Fizična namestitev in vizualni pregled P3 | NOT_TESTED | Naprave do tega zapisa še niso nadgrajene na P3 |
+| Razširjeni emulator 986, 49078793397 | VERIFIED | Mreže 3–6, podikone, tri akcije poročila pri 2x, izbira 0/100 ms in ponovni zagon |
+| Fizična namestitev 980 → 986, SM-X306B | VERIFIED | Isti certifikat; vseh 1051 dostopnih zunanjih datotek in 25 položajev DOM ohranjenih |
+| Fizični UI 986 | VERIFIED, omejeno | SL/UK DOM in BOLI ME pri ohranjeni povečavi 2,0; slike ločene od napisov; dolga diagnostika vsebuje 24.760 znakov in vse tri vidne akcije |
+| Premor na SM-X306B | VERIFIED | Glavne ikone 100 → 0 ms; podikone in stalna vrstica 0; vse tri izbire preverjene po ponovnem zagonu |
 | Dejanski akustični čas in poslušanje | NOT_TESTED | Ni trditve, da je uporabnikovo čakanje že v celoti odpravljeno |
 
 Prvi UI 49075205530 je odpovedal pri gradnji testnega pomočnika zaradi lambde in omejenega Android bootclasspatha. Zamenjava z `Runnable` je preverjena z uspešno poznejšo gradnjo in UI; prvega zagona ne štejemo za uspešen test aplikacije.
 
 ## Sprejem in omejitve
 
-Pred zaključkom P3 morajo biti pregledani fizična glavna mreža, podikone, nastavitve premora in vse akcije dolge diagnostike. Sintetična preverjanja morajo ohraniti katalog, povezave, profil in vrstni red. Pri nadgradnji fizične naprave se ločeno primerjajo dostopne zunanje datoteke in vidna mreža; to ni celovita primerjava zasebne baze.
+Fizična glavna mreža, podikone, nastavitve premora in dostopnost vseh treh akcij dolge diagnostike so pregledane na SM-X306B. Izveden je samo ZAPRI, ne spreminjanje/ponastavitev oznak testa. Pred zaključkom P3 ostanejo razširjeni emulator in vizualni sprejem drugih modulov iz načrta. Sintetična preverjanja morajo ohraniti katalog, povezave, profil in vrstni red. Pri nadgradnji fizične naprave se ločeno primerjajo dostopne zunanje datoteke in vidna mreža; to ni celovita primerjava zasebne baze.
 
 Poljubno dolg osebni napis pri skrajni gostoti mreže ni dokazano čitljiv zgolj zato, ker program uporablja merjenje. Minimalna velikost merilnika in gostote 3–6 zahtevajo pregled z dejanskimi napisi. Vseh zaslonov drugih modulov ta začetni vizualni preizkus ne pokriva. Preostale ugotovitve se ne označijo kot zaključene brez dokazov.
 
 Zasebni zajemi in evidence naprav ostanejo v ignorirani mapi `build/`. Ključev, PIN-ov, pacientovih fotografij in zasebnega kataloga ni v tem poročilu ali razvojnih commitih.
+
+## Fizična meritev govora 986
+
+SM-X306B, isti lokalni HVALA, premor 0 ms, medijska glasnost 0: prvo predvajanje je zahtevalo 299 ms od zahteve do `MediaPlayer.start` in 608 ms do prve pozitivne pozicije. Naslednjih pet ponovitev: start 135/126/130/127/146 ms (mediana 130, P95 po najbližjem rangu 146); prva pozitivna pozicija 419/415/412/411/442 ms (mediana 415, P95 442). To so programski dogodki iste fraze, **ne čas od dotika do slišnega zvoka**, poslušanje ali 30 različnih vzorcev P6. Cilj pod 300 ms ni potrjen.
+
+Prva tablica in telefon ostajata na 932; skupna OTA ostaja 938. Radio ostaja utišan po uporabnikovi zahtevi. Originalna povečava pisave 2,0 je ohranjena, prikaz vrnjen na slovenščino. Celovita zasebna baza ni bila izvožena ali primerjana.
+
+## Naslednji dokazani izrez: radio
+
+`RadioStationStore` je pred prikazom rezal vrstici na 12 znakov. Samodejni napis Radio Antena je zato izgubil konec imena že v podatkovni poti. Pripravljen popravek odstrani rezanje pri normalizaciji novih vnosov in za prikaz prepozna natančno staro izpeljavo iz še ohranjenega imena. Ostali osebni napisi ostanejo veljavni. Prikaz ne zapisuje datoteke in ne spreminja postaj/položajev/URL. Dvanajst testov dejanskega čistega razreda uspe za SL/UK, stare izpeljave in osebne napise. Sprememba še ni v nameščeni 986; zahteva naslednjo gradnjo in vizualni sprejem.
+
+Razširjena UI zagona 49077243444 in 49078118477 nista uspela zaradi napak testnega postopka: manjkajoča neobvezna datoteka nastavitev ter napačna domneva, da nastavitev 3×3 spreminja zaščiteno glavno mrežo 25 ikon. Popravek uporablja obstoječi predogled klicne mreže za 3/4/6; osnovna mreža ostane 5×5. Zagon 49078793397 je uspel. Vizualno pregledana tudi UK mreža 6×6 pri 2,0 in vse tri akcije poročila; napisi so celi in ločeni od slik. Nobeden od neuspelih zagonov ni označen VERIFIED.
+
+Kandidat **1.2.988 / 11176** pripravlja cele radijske napise in skupne pacienteve tipke v učenju, igrah in glasbi (ohranjena velikost 21 sp in velikost črk pri učnih odgovorih). Lokalna kompilacija uspe; podpisana gradnja in vizualni sprejem novega kandidata še čakata. Ne spreminja podatkovnega modela ali izbire aktivnosti.

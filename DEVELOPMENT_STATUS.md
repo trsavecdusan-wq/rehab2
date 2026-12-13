@@ -14,20 +14,24 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HI
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Za prehod P2 → P3 ni potrebna nova sprememba zahtevnosti; uporabnik je HIGH že potrdil.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
-TEST_RESULTS: VERIFIED podpisana 984 in emulator 49076249322: skupna tipografija SL/UK pri 1/1,3/1,45/2, nadgradnja sintetičnega UUID/kontakta, 13 determinističnih govornih zaporedij. Kandidat 986 razširja centralne komponente in preverjanja. Fizična P3 namestitev in akustična zakasnitev še NOT_TESTED.
-UPDATED_AT: 2026-12-13T07:35:00+01:00
+TEST_RESULTS: VERIFIED podpisana 984 in emulator 49076249322: skupna tipografija SL/UK pri 1/1,3/1,45/2, nadgradnja sintetičnega UUID/kontakta, 13 determinističnih govornih zaporedij. Kandidat 986 razširja centralne komponente in preverjanja. VERIFIED SM-X306B 986: podpis, 1051 zunanjih datotek, 25 položajev, SL/UK DOM/podikone, tri akcije poročila in shranjen premor 0 ms. Akustična zakasnitev NOT_TESTED.
+UPDATED_AT: 2026-12-13T08:10:00+01:00
 ```
 
 ## P3 – aktivno delo, kandidat 986 / 11174
 
+**VERIFIED fizična 986:** podpisana gradnja [49077185004](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49077185004), nadgradnja samo SM-X306B iz 980 z istim certifikatom. Vseh 1051 zunanjih datotek ima enako SHA-256, 25 položajev/ID-jev DOM ostane. SL/UK DOM in telesne podikone so vizualno pregledane pri povečavi 2,0. Vseh 24.760 znakov poročila ter tri ločene akcije so dostopni; uporabljen samo ZAPRI. V obstoječih nastavitvah Govor je glavna zakasnitev spremenjena 100 → 0 ms po uporabnikovi zahtevi; vsi trije premori so 0 tudi po ponovnem zagonu. Radio ostaja utišan.
+
+**Meritev, omejeno:** 5 ponovitev lokalne HVALA: zahteva → start predvajalnika mediana 130 ms/P95 146 ms, prva pozitivna pozicija mediana 415/P95 442 ms. Prvo predvajanje 299/608 ms. To ni dotik → slišen zvok; P6 cilj in zaznana zakasnitev še nista potrjena. **P3 IN_PROGRESS:** razširjeni emulator [49078793397](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49078793397) je uspel, sprejem drugih modulov ni zaključen. Dokazano rezanje radijskih imen na 12 znakov je popravljeno v delovnem drevesu, 12 testov uspe; še ni v 986. Podrobnosti in neuspešni testni zagoni so v [pregledu P3](docs/P3_UI_DESIGN_REVIEW.md).
+
 Podpisana 984: [49076249661](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49076249661) uspe. [Emulator 49076249322](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49076249322) uspe: dejanski razred APK, enaka velikost napisov, cele besede in meje pri štirih povečavah v SL/UK, ponovna vezava skupine, začetna ničla in ohranjene stare nastavitve; dejanska sintetična nadgradnja ohrani UUID/datoteko/kontakt. Vizualni zajemi so predmet ločenega pregleda; rezultat ni meritev fizičnega časa do zvoka.
 
-986 združuje obstoječi SettingsAppearance v centralni RehabDesign (združljivostna fasada ostane), združi ponavljajoča merjenja mreže v eno čakajočo zahtevo, ohrani identifikator dolgega poročila in pravilno pokaže shranjeno možnost 250 ms. Razširjeni emulator preverja mreže 3–6, podikone BOLI ME, dostopne tri akcije poročila pri 2x in dejansko izbiro/shranjevanje premora 0/100 ms. Ti razširjeni testi še čakajo, ne štejejo za uspešne.
+986 združuje obstoječi SettingsAppearance v centralni RehabDesign (združljivostna fasada ostane), združi ponavljajoča merjenja mreže v eno čakajočo zahtevo, ohrani identifikator dolgega poročila in pravilno pokaže shranjeno možnost 250 ms. Razširjeni emulator preverja mreže 3–6, podikone BOLI ME, dostopne tri akcije poročila pri 2x in dejansko izbiro/shranjevanje premora 0/100 ms. Razširjeni testi so uspeli v zagonu 49078793397; prejšnji napaki testnega postopka sta ločeno dokumentirani.
 
 
 Dopolnitev govora: pregled glavne mreže je pokazal, da je dotlej ignorirala parameter premora. Privzeti 250/700 ms zato nista dokazan vzrok uporabnikove počasne glavne mreže. Obstoječe nastavitve so zdaj povezane z glavno potjo; 0 zahtevo izvede takoj, pozitivna vrednost uporabi preklicljivo zahtevo z veljavnim dotikom in pacientom. Trinajst determinističnih testov dejanskih metod uspe; akustični čas do zvoka ni izmerjen. Zadnja lokalna kompilacija uspe. Radio uporablja skupno merjenje celotnih napisov; dolga diagnostika ima ločeno navpično območje akcij. Nova vizualna preverjanja še sledijo. Prvi UI 49075205530 je odpovedal pri kompilaciji testnega pomočnika (LambdaMetafactory); uporaba Runnable odpravi napako in lokalna gradnja pomočnika uspe. To ni uspešen UI preizkus.
 
-Prvi sklop uvaja skupno tipografijo in merjenje skupin napisov, ločene slikovne površine ter enovrstično spodnjo navigacijo. Uporablja obstoječa drevesa in slike. Lokalna prva kompilacija uspe; končna gradnja in vizualni sprejem še čakata. Po dopolnitvi uporabnika imajo obstoječe nastavitve premora glavnih ikon/podikon privzeto 0 ms; shranjene izbire ostanejo. Odpravljena je napačna označitev 700 ms v izbirniku podikon, kadar je dejansko izbran 0. Novi regresijski scenarij preverja skupno merjenje in ohranitev starih govornih nastavitev. Celoten P3 ostaja IN_PROGRESS; na napravah še vedno 980/932 in OTA 938.
+Prvi sklop uvaja skupno tipografijo in merjenje skupin napisov, ločene slikovne površine ter enovrstično spodnjo navigacijo. Uporablja obstoječa drevesa in slike. Lokalna prva kompilacija uspe; končna gradnja in vizualni sprejem še čakata. Po dopolnitvi uporabnika imajo obstoječe nastavitve premora glavnih ikon/podikon privzeto 0 ms; shranjene izbire ostanejo. Odpravljena je napačna označitev 700 ms v izbirniku podikon, kadar je dejansko izbran 0. Novi regresijski scenarij preverja skupno merjenje in ohranitev starih govornih nastavitev. Celoten P3 ostaja IN_PROGRESS; SM-X306B je zdaj na 986, drugi napravi na 932 in OTA 938.
 
 ## P2 – preverjena 1.2.980 / 11168, pripravljeno za P3
 
@@ -729,3 +733,5 @@ Spodnji zapisi so zgodovina kontrolnih točk; poznejši preverjeni rezultat nado
 - Slikovni predlogi: dekodiranje že teče zunaj glavne niti, omejeno na 512 px z 12 MiB predpomnilnikom; generiranje osnutkov ostaja ločena omrežna operacija za skrbnika. Latenca storitve ni izmerjena.
 - Naslednji paket: **B – EXTRA HIGH**, stabilizacija klicev, asinhrone zapore govora, zanesljiva dostava poročil, testi z dvema napravama in merjenje odzivnosti.
 - Produkcijska izdaja ostaja blokirana do praktičnega preverjanja. Podpis, OTA, rollback, osebne slike in razpored niso prepisani.
+
+Kandidat **1.2.988 / 11176** pripravlja cele radijske napise in skupne pacienteve tipke v učenju, igrah in glasbi (ohranjena velikost 21 sp in velikost črk pri učnih odgovorih). Lokalna kompilacija uspe; podpisana gradnja in vizualni sprejem novega kandidata še čakata. Ne spreminja podatkovnega modela ali izbire aktivnosti.

@@ -5122,7 +5122,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             if (index == MP3_TILE_INDEX) textView.text = uiText("android.mp3_tile_label")
             else {
                 val station=visibleRadioStations[index]
-                textView.text=station?.buttonLabel?.ifBlank { station.name } ?: uiText("android.radio_empty_label")
+                textView.text=station?.let { com.rehab2.radio.RadioStationLabels.display(it.name, it.buttonLabel) } ?: uiText("android.radio_empty_label")
             }
             com.rehab2.ui.RehabDesign.label(textView, 3)
         }

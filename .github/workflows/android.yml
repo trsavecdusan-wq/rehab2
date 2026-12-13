@@ -108,6 +108,9 @@ jobs:
       - name: Test cancellable icon speech delay
         run: python3 tests/status-speech/icon_delay.py
 
+      - name: Test complete radio names and preserved custom labels
+        run: python3 tests/package-fg/radio_labels.py
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
