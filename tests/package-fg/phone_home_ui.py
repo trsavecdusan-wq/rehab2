@@ -2,6 +2,7 @@
 def phone_home_ui(scales=('1.3',)):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
  import struct,zlib
+ from PIL import Image
  packs={code:json.loads(Path(f'app/src/main/assets/localization/{code}.json').read_text()) for code in ['sl','uk']}
  # Configure a synthetic credential using the protected production UI, not a bypass.
  # The UID firewall prevents the app reaching any external service.
@@ -19,8 +20,8 @@ def phone_home_ui(scales=('1.3',)):
  # Six colored blocks, no person's photo. Non-square source tests FIT_CENTER visually.
  def chunk(kind,value):return struct.pack('>I',len(value))+kind+value+struct.pack('>I',zlib.crc32(kind+value)&0xffffffff)
  colors=((255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255))
- raw=b''.join(b'\0'+b''.join(bytes(colors[(y//200)*3+x//200]) for x in range(600)) for y in range(400))
- png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',600,400,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+ raw=b''.join(b'\0'+b''.join(bytes(colors[(y//80)*3+x//80]) for x in range(240)) for y in range(160))
+ png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',240,160,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
  photo=out/'phone-synthetic-portrait.png';photo.write_bytes(png)
  portrait_dir=f'{data}/no_backup/call-portraits';shell(f'mkdir -p {portrait_dir}')
  adb('push',str(photo),'/data/local/tmp/phone-portrait.png')
@@ -38,6 +39,10 @@ def phone_home_ui(scales=('1.3',)):
     pack=packs[language];t=save('fg-phone-home-'+scale+'-'+language)
     assert node(t,'com.rehab2:id/phonePatientName').get('text')=='FG SYNTHETIC PATIENT'
     assert node(t,'com.rehab2:id/phonePatientPhoto') is not None
+    area=list(map(int,re.findall(r'\d+',node(t,'com.rehab2:id/phonePatientPhoto').get('bounds'))))
+    pixels=Image.open(out/('fg-phone-home-'+scale+'-'+language+'.png')).convert('RGB').crop(tuple(area))
+    histogram=pixels.getcolors(pixels.width*pixels.height)
+    assert all(sum(count for count,color in histogram if all(abs(color[c]-wanted[c])<12 for c in range(3)))>100 for wanted in colors),'Synthetic portrait was not rendered'
     assert node(t,'com.rehab2:id/phoneSettings').get('content-desc')==pack['phone.settings']
     assert not node(t,'com.rehab2:id/phoneSettings').get('text'),'Gear must not have a caption'
     assert node(t,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
