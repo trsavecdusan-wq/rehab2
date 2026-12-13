@@ -92,6 +92,10 @@ public class DumpInstrumentation extends Instrumentation {
                 }
                 android.widget.LinearLayout host=new android.widget.LinearLayout(c);
                 invoke(design,"bindGroup",host,views,14f);invoke(design,"bindGroup",host,views,14f);
+                android.widget.Button action=new android.widget.Button(c);action.setText(labels[0]);
+                invoke(design,"patientButton",action);int enabledColor=action.getCurrentTextColor();
+                action.setEnabled(false);check(action.getCurrentTextColor()!=enabledColor,"Disabled action lacks distinct text state");
+                action.setEnabled(true);check(action.getCurrentTextColor()==enabledColor,"Enabled action color not restored");
             }
         }catch(Throwable e){failed.set(e);}}});
         if(failed.get()!=null)throw new AssertionError(failed.get());

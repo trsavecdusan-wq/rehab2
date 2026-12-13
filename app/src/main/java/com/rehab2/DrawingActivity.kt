@@ -11,6 +11,7 @@ import com.rehab2.rehabilitation.*
 import com.rehab2.patient.*
 import com.rehab2.settings.L10n
 import com.rehab2.settings.SettingsStore
+import com.rehab2.ui.RehabDesign
 import org.json.JSONObject
 import java.util.UUID
 
@@ -52,19 +53,20 @@ class DrawingActivity:com.rehab2.settings.LocalizedActivity() {
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this);home()
     }
     private fun page(title:String,scroll:Boolean=true){screen++;canvas=null
-        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),dp(8),dp(6))}
-        shell.addView(Button(this).apply{text=t("exit");textSize=21f;isAllCaps=false;minHeight=dp(60);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),dp(8),dp(6));setBackgroundColor(RehabDesign.background)}
+        shell.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val body=if(scroll)ScrollView(this).apply{addView(root)} else root
         shell.addView(body,LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
-        root.addView(TextView(this).apply{text=title;textSize=24f})
-        message=TextView(this).apply{textSize=17f;setTextColor(0xff273b4a.toInt());setPadding(0,dp(6),0,dp(6))};root.addView(message)
+        root.addView(TextView(this).apply{text=title;textSize=24f;RehabDesign.text(this,true)})
+        message=TextView(this).apply{textSize=17f;RehabDesign.text(this);setPadding(0,dp(6),0,dp(6))};root.addView(message)
     }
     private fun button(label:String,parent:LinearLayout=root,action:()->Unit):Button {
         val token=screen
-        return Button(this).apply{text=label;isAllCaps=false;textSize=18f;minHeight=dp(56)
+        return Button(this).apply{text=label;RehabDesign.patientButton(this);maxLines=2
             setOnClickListener{if(current()&&this@DrawingActivity.foreground&&!busy&&token==screen&&CallNetwork.active==null)action()}
-            parent.addView(this,if(parent==root)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))}
+            parent.addView(this,if(parent==root)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))
+            if(parent!=root)RehabDesign.bindGroup(parent,(0 until parent.childCount).mapNotNull{parent.getChildAt(it) as? Button},21f)}
     }
     private fun <T> work(action:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(action);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
@@ -86,7 +88,7 @@ class DrawingActivity:com.rehab2.settings.LocalizedActivity() {
         val allowed=settings.getJSONArray("drawingMotifs").let{a->(0 until a.length()).map{a.getString(it)}}
         if(allowed.isEmpty()){message.text=t("disabled");return}
         fun select(label:String,labels:List<String>):Spinner{
-            root.addView(TextView(this).apply{text=label;textSize=19f});return Spinner(this).apply{contentDescription=label;adapter=ArrayAdapter(this@DrawingActivity,android.R.layout.simple_spinner_dropdown_item,labels);root.addView(this,LinearLayout.LayoutParams(-1,dp(64)))}
+            root.addView(TextView(this).apply{text=label;textSize=19f;RehabDesign.text(this)});return Spinner(this).apply{contentDescription=label;minimumHeight=dp(64);adapter=ArrayAdapter(this@DrawingActivity,android.R.layout.simple_spinner_dropdown_item,labels);root.addView(this,LinearLayout.LayoutParams(-1,-2))}
         }
         val motif=select(t("motifChoice"),allowed.map{t("motif.$it")})
         val modes=DrawingDocument.modes

@@ -1,6 +1,9 @@
 """P3 drawing geometry on a disposable, network-blocked signed emulator."""
 def design_drawing_ui(active):
  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ probe=adb('shell','am','instrument','-w','-e','designSystemTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'p3-drawing-shared-design.txt').write_text(probe)
+ assert 'designSystemTest=PASS installed APK:' in probe,probe
  packs={code:json.loads(Path(f'app/src/main/assets/localization/{code}.json').read_text()) for code in ('sl','uk')}
  sl=packs['sl']
  def bounds(n):

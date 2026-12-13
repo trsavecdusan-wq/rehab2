@@ -167,7 +167,9 @@ object RehabDesign {
         view.minimumHeight = dp(c, 64)
         view.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 14))
         view.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        view.setTextColor(if (primary) Color.WHITE else ink)
+        view.setTextColor(ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(Color.rgb(104, 119, 133), if (primary) Color.WHITE else ink)))
         view.setLineSpacing(dp(c, 3).toFloat(), 1f)
         view.setTypeface(view.typeface, if (primary || pending) Typeface.BOLD else Typeface.NORMAL)
         val shape = GradientDrawable().apply {
@@ -176,7 +178,16 @@ object RehabDesign {
             setStroke(dp(c, if (pending) 3 else 1), if (category != null || pending) color else Color.rgb(195, 207, 220))
         }
         view.backgroundTintList = null
-        view.background = RippleDrawable(ColorStateList.valueOf(Color.argb(35, 35, 95, 166)), shape, null)
+        val disabled = GradientDrawable().apply {
+            cornerRadius = dp(c, 14).toFloat()
+            setColor(Color.rgb(228, 234, 240))
+            setStroke(dp(c, 1), Color.rgb(195, 207, 220))
+        }
+        val states = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(-android.R.attr.state_enabled), disabled)
+            addState(intArrayOf(), shape)
+        }
+        view.background = RippleDrawable(ColorStateList.valueOf(Color.argb(35, 35, 95, 166)), states, null)
         view.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(c, 8) }
         if (category != null) {
             val resource = when (category) {
@@ -191,7 +202,9 @@ object RehabDesign {
                 else -> android.R.drawable.ic_menu_agenda
             }
             val icon = c.getDrawable(resource)?.mutate()
-            icon?.setTint(if (primary) Color.WHITE else color)
+            icon?.setTintList(ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(Color.rgb(104, 119, 133), if (primary) Color.WHITE else color)))
             icon?.setBounds(0, 0, dp(c, 28), dp(c, 28))
             view.setCompoundDrawablesRelative(icon, null, null, null)
             view.compoundDrawablePadding = dp(c, 14)
