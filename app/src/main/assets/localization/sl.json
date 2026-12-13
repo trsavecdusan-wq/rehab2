@@ -6828,5 +6828,7 @@
   "help.settings.recovery.title": "Kaj naredim ob težavi z zagonom?",
   "help.settings.recovery.body": "Obnovitveni zaslon vsebuje varno diagnostiko, ponovni poskus zagona in obstoječo pot nadgradnje. Izvoz diagnostike ni varnostna kopija pacienta. Popolna prenosna šifrirana kopija vseh pacientovih podatkov še ni zaključena. Samo odpiranje razdelka ne ponastavi podatkov.",
   "help.settings.recovery.keywords": "zagon sesut obnovit kopij diagnost",
-  "ui.settingsHelpSpeechBusy": "Med klicem narekovanje pomoči ni na voljo. Vprašanje lahko napišete."
+  "ui.settingsHelpSpeechBusy": "Med klicem narekovanje pomoči ni na voljo. Vprašanje lahko napišete.",
+  "aac.audit.summary": "Pregled shranjenih zapisov: {stored}. Pregled slik po znanih predstavitvenih pravilih: {inspected}. Osebne slikovne vezave: {personal}. Pregled je lokalen; spodnja opozorila o shranjenih poteh sama ne dokazujejo nedostopnosti v komunikatorju.",
+  "aac.audit.privateIndex": "Celotnega indeksa osebnih slik ni mogoče potrditi. Vsaj en izvirnik ali zapis ni dosegljiv; to ni dokaz izbrisa."
 }

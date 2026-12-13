@@ -2,6 +2,16 @@ package com.rehab2.aac
 
 /** Fill legacy omissions without dropping personal provenance, audio or semantic metadata. */
 object AacCatalogMerge {
+    /** Diagnostic view of stored records with the same omission policy as the communicator.
+     * Does not replace runtime page selection or imply that a structural path is visible. */
+    fun withDefaults(defaults: List<AacItem>, stored: List<AacItem>): List<AacItem> {
+        val saved = stored.associateBy { it.id }
+        val known = defaults.map { it.id }.toSet()
+        return defaults.map { fallback -> saved[fallback.id]?.let {
+            merge(fallback, it, it.placements)
+        } ?: fallback } + stored.filter { it.id !in known }
+    }
+
     fun merge(fallback: AacItem, stored: AacItem, legacyPlacements: List<AacPlacement>): AacItem {
         require(fallback.id == stored.id)
         if (stored.locked || stored.userEdited || stored.translationManualOverride) {

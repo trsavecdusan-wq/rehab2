@@ -18,11 +18,15 @@ object AacImageAudit {
                 true
             } else false
         }.getOrElse { add(Issue.PERSONAL_SOURCE_UNAVAILABLE); false }
-        if (!personal && item.iconSource != IconSource.SYSTEM &&
+        if (!personal && item.imagePath.isNotBlank() && item.iconSource != IconSource.SYSTEM &&
             AacStoragePaths.resolveIconFile(context, item.imagePath, item.iconSource)?.isFile != true)
             add(Issue.SOURCE_UNAVAILABLE)
         val selected = AacPatientImages.resolve(context, item)
-        if (selected == null || !selected.isFile) add(Issue.SOURCE_UNAVAILABLE)
+        // An intentional text-only record is not a missing file. A missing personal
+        // binding above still reports its error even when the text fallback works.
+        if (selected == null || !selected.isFile) {
+            if (personal || item.imagePath.isNotBlank()) add(Issue.SOURCE_UNAVAILABLE)
+        }
         else if (!readable(selected)) add(Issue.IMAGE_UNREADABLE)
     }
 

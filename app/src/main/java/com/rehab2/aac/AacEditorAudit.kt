@@ -5,6 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object AacEditorAudit {
+    data class Report(val problems: List<Problem>, val storedCount: Int,
+        val inspectedCount: Int, val personalCount: Int?)
     data class Problem(
         val itemId: String,
         val labelSl: String,
@@ -12,7 +14,10 @@ object AacEditorAudit {
         val suggestion: String
     )
 
-    fun run(context: Context, language: String = com.rehab2.settings.L10n.ui(context)): List<Problem> {
+    fun run(context: Context, language: String = com.rehab2.settings.L10n.ui(context)): List<Problem> =
+        report(context, language).problems
+
+    fun report(context: Context, language: String = com.rehab2.settings.L10n.ui(context)): Report {
         fun t(key: String, vararg args: Pair<String, Any>) = com.rehab2.settings.L10n.message(key, *args).render(context)
         val rawItems = AacEditorStorage.rawItemsForAudit(context)
         val items = itemObjects(rawItems)
@@ -21,9 +26,15 @@ object AacEditorAudit {
         val duplicateIds = itemIds.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         val stored = AacEditorStorage.loadItems(context)
         val reachableIds = AacCatalogGraph.reachable(stored)
-        val rendered = AacHomeLayout.catalog(context, stored).associateBy { it.id }
+        val rendered = AacHomeLayout.catalog(context,
+            AacCatalogMerge.withDefaults(AacStarterContentV1.items(), stored)).associateBy { it.id }
+        val imageIssues = rendered.mapValues { AacImageAudit.inspect(context, it.value) }
+        val personalBindings = runCatching {
+            val store = AacPatientImages.store(context)
+            store.imageBindings(store.currentPatientId())
+        }
 
-        return buildList {
+        val problems = buildList {
             items.forEach { item ->
                 val itemId = item.optString("id").trim()
                 val label = item.optJSONObject("labelByLanguage")?.optString(language).orEmpty().ifBlank {
@@ -50,10 +61,8 @@ object AacEditorAudit {
                 if (imagePath.isBlank()) {
                     add(Problem(itemId, label, t("screen.editor.3c12522d4f31"), t("screen.editor.1168f7e54efd")))
                 }
-                rendered[itemId]?.let { selected ->
-                    AacImageAudit.inspect(context, selected).forEach { issue ->
+                imageIssues[itemId]?.forEach { issue ->
                         add(Problem(itemId, label, "[${issue.name}] " + t("aac.audit.${issue.name}"), t("aac.audit.preserveSource")))
-                    }
                 }
                 children.forEach { childId ->
                     if (childId !in existingIds) {
@@ -67,7 +76,23 @@ object AacEditorAudit {
                     add(Problem(itemId, label, t("screen.editor.60e7d6678f14"), t("screen.editor.f61fec51d388")))
                 }
             }
+            // Include generated/presentation records and bindings not present in the
+            // old JSON; never silently skip a private original outside the first page.
+            imageIssues.filterKeys { it !in existingIds }.forEach { (id, issues) ->
+                issues.forEach { issue -> add(Problem(id, "", "[${issue.name}] " +
+                    t("aac.audit.${issue.name}"), t("aac.audit.preserveSource"))) }
+            }
+            personalBindings.onSuccess { bindings ->
+                bindings.filterKeys { it !in rendered }.forEach { (id, file) ->
+                    if (!AacImageAudit.readable(file)) add(Problem(id, "",
+                        "[IMAGE_UNREADABLE] " + t("aac.audit.IMAGE_UNREADABLE"), t("aac.audit.preserveSource")))
+                }
+            }.onFailure {
+                add(Problem("", "", "[PERSONAL_INDEX_UNAVAILABLE] " + t("aac.audit.privateIndex"),
+                    t("aac.audit.preserveSource")))
+            }
         }
+        return Report(problems, items.size, rendered.size, personalBindings.getOrNull()?.size)
     }
 
     fun format(context: Context, problems: List<Problem>): String {

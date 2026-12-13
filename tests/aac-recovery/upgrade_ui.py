@@ -82,5 +82,22 @@ def aac_recovery_upgrade(active,owner,pref,marker):
  assert node(please,'MENJAVA') is not None,'The same diaper item is not reachable through PROSIM'
  checks.append('The same diaper item is visible through TOALETA and through POMOČ → PROSIM')
  assert json.loads(shell('cat '+catalogue))==before,'Navigation rewrote the catalogue'
+ restart();audit_home=save('aac-audit-home');entry=node(audit_home,'com.rehab2:id/txtStatusSpeed')
+ assert entry is not None,'Missing observed settings entry'
+ x1,y1,x2,y2=map(int,re.findall(r'\d+',entry.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+ shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1)
+ pin('0416') # Synthetic emulator profile only, existing administrator gate.
+ tap(seek('com.rehab2:id/btnSettingsHubIcons'),'com.rehab2:id/btnSettingsHubIcons')
+ tap(save('aac-audit-editor'),'com.rehab2:id/btnAacEditorAudit')
+ for attempt in range(20):
+  audit_tree=save('aac-audit-report');message=node(audit_tree,'android:id/message')
+  audit_text=message.get('text','') if message is not None else ''
+  if 'Pregled shranjenih zapisov:' in audit_text:break
+  time.sleep(1)
+ else:raise AssertionError('Complete audit did not finish')
+ assert len(audit_text)>12000,'Fixture no longer covers the previous truncation boundary'
+ assert '8. ' in audit_text,'Last workflow row is lost from full report'
+ assert 'PERSONAL_SOURCE_UNAVAILABLE' not in audit_text,'Preserved private binding incorrectly reported missing'
+ checks.append('Full protected on-device audit includes tail beyond 12000 characters and preserved private bindings')
  restart();save('aac-final-home')
  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed synthetic upgrade and Android resolver, no patient records or live services'},indent=2))

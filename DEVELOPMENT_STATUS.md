@@ -2,7 +2,7 @@
 
 ```text
 CURRENT_PACKAGE: P1
-CURRENT_STATUS: WAITING_FOR_USER_ACTION
+CURRENT_STATUS: IN_PROGRESS
 CURRENT_EFFORT: EXTRA_HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 REQUESTED_EFFORT: EXTRA_HIGH
@@ -10,12 +10,19 @@ NEXT_PACKAGE: P2
 RECOMMENDED_EFFORT: HIGH
 EFFORT_CHANGE_REQUIRED: NO
 EFFORT_CHANGE_REASON: Uporabnik je potrdil EXTRA HIGH za P1; HIGH za P2 zahtevamo šele po zaključku P1.
-USER_ACTION_REQUIRED: YES
-USER_ACTION: Na drugi tablici potrditi odprti obstoječi skrbniški PIN za pregled kataloga; PIN-a ne pošiljati v klepet.
+USER_ACTION_REQUIRED: NO
+USER_ACTION: Noben ponovni vnos PIN-a trenutno ni potreben. Uporabnik je dovolil razvojni dostop; obstoječa prijava je na SM-X306B preverjena.
 SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
-TEST_RESULTS: VERIFIED 976 signed/UI/Android16 probe; 1051 datotek in 25 položajev DOM ohranjenih. P1 WAITING_FOR_USER_ACTION za zaščiteni pregled celotnega kataloga; P6/P8 NOT_TESTED.
-UPDATED_AT: 2026-12-12T23:39:47+01:00
+TEST_RESULTS: VERIFIED obstoječi razvojni vstop in katalog na SM-X306B, 5 testov varnega upravljanja in 53 jezikovnih testov. Kandidat 978 v gradnji; P1 IN_PROGRESS.
+UPDATED_AT: 2026-12-13T05:18:31+01:00
 ```
+
+## P1 – razvojni dostop preverjen; kandidat 978 / 11166
+
+- **VERIFIED:** po uporabnikovi izrecni zahtevi 13. 12. je z obstoječo prijavo preverjena pot glavna mreža → nastavitve → katalog ter programerski vstop v napredni način na SM-X306B. `tools/rehab_development_access.py` zahteva izbrano serijsko številko/model, sveže vozlišče in pravi lokalizirani PIN-dialog. Vrednosti se ne izpisujejo ali shranjujejo. Ob neskladju se ustavi, brez ugibanja ali ponavljanja prijav. Ne spreminja PIN-a, zaklepa Android, podatkov ali produkcijskih dostopnih poti. Pet negativnih/pozitivnih kontrol uspe. Ob prihodnji spremembi administratorjevega PIN-a orodje ne zagotavlja dostopa.
+- **VERIFIED napaka diagnostike 976:** celoten pregled je dosegljiv, vendar je sporočilo odrezano pri 12.000 znakih. Manjkajoče poti starega besedilnega zapisa so lahko napačno prikazane kot nedosegljiva slika. To ni dokaz izbrisa pacientovih fotografij. Kandidat 978 uporablja obstoječe združevanje privzetih virov, loči besedilne zapise, preveri tudi izvirnike zasebnih vezav zunaj starega kataloga ter izpiše celotno poročilo in obseg. Pregled in sestava poročila tečeta v delovni niti.
+- **IN_PROGRESS 978:** podpisana gradnja, preizkus dolgega poročila in fizični rezultat še sledijo. 976 je še nameščena. Spremembe delujočega govora, glavne mreže, PIN-ov, podpisovanja ali OTA niso vključene. Izpis drevesa razvojnega pomočnika zdaj odstrani vsebino gesel in vključuje podatka `password`/`selected`; zajem sam ne izvaja dotikov.
+- **ADB 24-urno obdobje zaključeno, ne neprekinjena stabilnost:** 2885 vzorcev, 2243 dosegljivih, 642 nedosegljivih, 35 izgub in 35 naslednjih obnovitev, brez vrzeli vzorčenja. Pri 604 nedosegljivih vzorcih ni zaznanega USB-vmesnika, pri 38 je prisoten. Opazovanje vključuje odklapljanje in testiranje, zato vzroka vseh prekinitev ni mogoče pripisati Auto Blockerju. Nov bralni monitor v6 nadaljuje brez ustavitve razvoja.
 
 ## P1 – nameščena 976 / 11164, potreben zaščiteni pregled kataloga
 

@@ -186,11 +186,22 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         progress.show()
         val selectedLanguage = editLanguage
         Thread({
-            val result = runCatching { AacEditorAudit.run(this, selectedLanguage) }
+            val result = runCatching {
+                val report = AacEditorAudit.report(this, selectedLanguage)
+                report to buildString {
+                    appendLine(t("aac.audit.summary", "stored" to report.storedCount,
+                        "inspected" to report.inspectedCount,
+                        "personal" to (report.personalCount?.toString() ?: "?")))
+                    appendLine()
+                    append(AacEditorAudit.format(this@AacEditorActivity, report.problems))
+                    appendLine(); appendLine(); append(buildImageCleanupAuditText())
+                    appendLine(); appendLine(); append(buildImageWorkflowTestText())
+                }
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed || !progress.isShowing) return@runOnUiThread
                 progress.dismiss()
-                result.onSuccess(::showCommunicatorAuditResult).onFailure {
+                result.onSuccess { (report, message) -> showCommunicatorAuditResult(report.problems, message) }.onFailure {
                     AlertDialog.Builder(this).setMessage(t("aac.audit.failed"))
                         .setPositiveButton(t("screen.editor.e9f0f9850b98"), null).show()
                 }
@@ -198,19 +209,10 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
         }, "aac-local-audit").start()
     }
 
-    private fun showCommunicatorAuditResult(problems: List<AacEditorAudit.Problem>) {
-        val message = buildString {
-            append(AacEditorAudit.format(this@AacEditorActivity, problems))
-            appendLine()
-            appendLine()
-            append(buildImageCleanupAuditText())
-            appendLine()
-            appendLine()
-            append(buildImageWorkflowTestText())
-        }
+    private fun showCommunicatorAuditResult(problems: List<AacEditorAudit.Problem>, message: String) {
         AlertDialog.Builder(this)
             .setTitle(t("screen.editor.a804a17cf796", "p0" to (problems.size)))
-            .setMessage(message.take(12000))
+            .setMessage(message)
             .setNeutralButton(t("screen.editor.04ff836faae2")) { _, _ ->
                 resetImageWorkflowTestResults()
                 Toast.makeText(this, t("screen.editor.37fb1991edd6"), Toast.LENGTH_SHORT).show()

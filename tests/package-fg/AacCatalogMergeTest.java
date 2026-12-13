@@ -90,6 +90,15 @@ public final class AacCatalogMergeTest {
             AacItem retained=(AacItem)shown.stream().filter(x->((AacItem)x).getId().equals("thirsty")).findFirst().orElseThrow();
             check(retained.equals(personal),"V4 preserves entire protected page route and empty children: "+flag);
         }
+        AacItem omitted=parse(new JSONObject().put("id","hungry").put("imagePath",""));
+        AacItem custom=parse(saved("private-extra").put("locked",true));
+        List<AacItem> filled=AacCatalogMerge.INSTANCE.withDefaults(List.of(fallback),List.of(omitted,custom));
+        check(filled.size()==2,"Diagnostic catalogue retains unknown personal records");
+        check(filled.get(0).getImagePath().equals(fallback.getImagePath()),"Missing old path uses the same known default as runtime merge");
+        check(filled.get(1).equals(custom),"Diagnostic merge preserves complete personal record");
+        check(omitted.getImagePath().isEmpty(),"Diagnostic merge does not mutate saved object");
+        AacItem protectedBlank=parse(new JSONObject().put("id","hungry").put("imagePath","").put("userEdited",true));
+        check(AacCatalogMerge.INSTANCE.withDefaults(List.of(fallback),List.of(protectedBlank)).get(0).getImagePath().isEmpty(),"Explicit text-only choice remains text-only");
         System.out.println("PASS: "+checks+" AAC catalogue preservation checks");
     }
 }

@@ -170,11 +170,17 @@ public class DumpInstrumentation extends Instrumentation {
         }
         check(decodedCount>=479,"Incomplete catalogue audit");
         Object audit=loader.loadClass("com.rehab2.aac.AacImageAudit").getField("INSTANCE").get(null);
+        Object textOnly=parse.invoke(parser,new org.json.JSONObject().put("id","synthetic_text_only").put("imagePath","").put("userEdited",true),0);
+        check(((java.util.Set<?>)invoke(audit,"inspect",isolated,textOnly)).isEmpty(),"Intentional text-only icon diagnosed as missing source");
         File invalid=new File(sandbox,"invalid.png");try(FileOutputStream output=new FileOutputStream(invalid)){output.write(new byte[]{1,2,3});}
         check(Boolean.FALSE.equals(invoke(audit,"readable",invalid)),"Invalid image accepted");
         check(original.delete(),"Remove synthetic private source fixture only");
         java.util.Set<?> issues=(java.util.Set<?>)invoke(audit,"inspect",isolated,eye);
         check(issues.toString().contains("PERSONAL_SOURCE_UNAVAILABLE"),"Missing personal source was concealed by system fallback");
+        Object editorAudit=loader.loadClass("com.rehab2.aac.AacEditorAudit").getField("INSTANCE").get(null);
+        Object report=invoke(editorAudit,"report",isolated,"sl");
+        check(invoke(report,"getPersonalCount")==null,"Missing private original falsely reported as a complete index");
+        check(invoke(report,"getProblems").toString().contains("PERSONAL_INDEX_UNAVAILABLE"),"Incomplete private index hidden from audit");
         return "PASS: installed resolver, Android decoding of "+decodedCount+" starter images, "+historicalCount+" historical/gender recovery checks, distinct eye/ear, same-process recovery, edit guards, personal priority, immutable originals, corrupt-image detection and missing personal-source diagnosis. Synthetic fixtures in own UID only.";
     }
     private byte[] digest(File file)throws Exception{
@@ -1999,13 +2005,14 @@ public class DumpInstrumentation extends Instrumentation {
     }
     private void attr(XmlSerializer x,String key,CharSequence value)throws Exception{x.attribute(null,key,value==null?"":value.toString());}
     private void node(XmlSerializer x,AccessibilityNodeInfo n,int index)throws Exception {
-        x.startTag(null,"node");attr(x,"index",Integer.toString(index));attr(x,"text",n.getText());
+        x.startTag(null,"node");attr(x,"index",Integer.toString(index));attr(x,"text",n.isPassword()?"":n.getText());
         attr(x,"resource-id",n.getViewIdResourceName());attr(x,"content-desc",n.getContentDescription());
         attr(x,"hint",n.getHintText());
         attr(x,"class",n.getClassName());attr(x,"package",n.getPackageName());
         attr(x,"clickable",Boolean.toString(n.isClickable()));attr(x,"checked",Boolean.toString(n.isChecked()));
         attr(x,"scrollable",Boolean.toString(n.isScrollable()));attr(x,"enabled",Boolean.toString(n.isEnabled()));
         attr(x,"focusable",Boolean.toString(n.isFocusable()));attr(x,"editable",Boolean.toString(n.isEditable()));
+        attr(x,"password",Boolean.toString(n.isPassword()));attr(x,"selected",Boolean.toString(n.isSelected()));
         attr(x,"visible",Boolean.toString(n.isVisibleToUser()));
         Rect r=new Rect();n.getBoundsInScreen(r);attr(x,"bounds","["+r.left+","+r.top+"]["+r.right+","+r.bottom+"]");
         for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo child=n.getChild(i);if(child!=null){node(x,child,i);child.recycle();}}
