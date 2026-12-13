@@ -36,7 +36,7 @@ public final class S0AndroidTest {
             File file=new File(external,"NovaRehab/data/aac_items.json"),previous=new File(file.getPath()+".rehab-previous");
             String original="{\"customRoot\":\"keep\",\"items\":[{\"id\":\"water\",\"labelSl\":\"VODA\",\"imagePath\":\"patient/own.png\",\"children\":[\"milk\"],\"placements\":[{\"pageId\":\"page_1\",\"position5x5\":8}]},{\"id\":\"milk\",\"labelUk\":\"МОЛОКО\"}]}";
             write(file,original);check((Boolean)edit.invoke(editor,isolated,"water","sl","MOJA VODA"));
-            check(Arrays.equals(read(previous),original.getBytes("UTF-8")));
+            check(previous.isFile());check(Arrays.equals(read(previous),original.getBytes("UTF-8")));
             JSONObject changed=new JSONObject(new String(read(file),"UTF-8"));JSONObject item=changed.getJSONArray("items").getJSONObject(0);
             check(changed.getString("customRoot").equals("keep"));check(item.getString("imagePath").equals("patient/own.png"));
             check(item.getJSONArray("children").getString(0).equals("milk"));check(item.getJSONArray("placements").getJSONObject(0).getInt("position5x5")==8);
@@ -54,6 +54,8 @@ public final class S0AndroidTest {
             Method sort=usage.getMethod("sortByUsage",Context.class,List.class);
             for(int i=1;i<=100;i++) {
                 write(new File(external,"NovaRehab/data/aac_usage_stats.json"),"{\"items\":[{\"itemId\":\"tea\",\"useCount\":"+i+",\"lastUsedAt\":"+i+"}]}");
+                Map<?,?> observed=(Map<?,?>)usage.getMethod("load",Context.class).invoke(api,isolated);
+                Object tea=observed.get("tea");check(tea!=null && ((Integer)tea.getClass().getMethod("getUseCount").invoke(tea))==i);
                 check(fixed.equals(sort.invoke(api,isolated,fixed)));
             }
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";

@@ -24,6 +24,10 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 - IN_PROGRESS: izolirani Androidov test pravih razredov APK za zapis, zaščito fotografskih poti/položajev/jezikov, poškodovane dokumente in 100 ponovitev nespremenjenega reda. Pripomoček uporablja lastni UID in sintetične mape, ne dejanskega profila.
 - Še ni podpisana BETA 1 in S0 ni zaključen.
 
+CI 49173816692 je zaznal spremembo inventarja zapisovalnikov. Ročno pregledani odkloni: štirje neposredni zapisi urejevalnika so nadomeščeni z varovanim zapisom; bootstrap nadomesti zapisa kataloga in DOM; novi `RecoverableFileStore` vsebuje en sam sinhroniziran tok v začasno datoteko. Posodobljen je le inventar teh treh datotek, ne trditev o popolnosti zaščite. 177 strežniških, 53 lokalizacijskih in pet testov inventarja je v tem CI uspelo. Nativni negativni kontrolni test na 1024 odkrije manjkajočo prejšnjo generacijo; pacientovih podatkov ne uporablja.
+
+Nadaljnji bralni pregled OTA je potrdil še odprte vrzeli: prenosnik ne zavrača izrecno HTTP preusmeritev, arhivski pregled uporablja zastavice 0 brez primerjave certifikata, vstop v namestitev preveri le obstoj/velikost, kopiranje starega APK pred preimenovanjem izbriše ciljno datoteko. To so naloge S0.6, ne dokaz varnosti že nameščenih izdaj. Javna 852 ima objavljen SHA-256 asset digest, zato je mogoče preverjanje vezati na obstoječe metapodatke brez menjave podpisovanja ali verzijske sheme.
+
 ## Predhodni kandidat 1024 in odložena Soča
 
 Podpisana 1024 / 11212, CI [49170050269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49170050269), je nameščena samo na SM-X306B. APK SHA-256 `17f17e41cff69cef2fa5208232d6c09ee422a640af6ddcec3d4bd21eafb0805c`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Prvi poskus je ustavil Maven HTTP 429; ponovljeno neuspešno opravilo uspe.
