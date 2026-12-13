@@ -14,11 +14,16 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HI
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Za prehod P2 → P3 ni potrebna nova sprememba zahtevnosti; uporabnik je HIGH že potrdil.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
-TEST_RESULTS: VERIFIED podpisana 980, emulator SL/UK 1,0/2,0, fizično ogledalo in namerno posneta fotografija, Android Matrix/JPEG, sproščanje kamere, 1051 enakih zunanjih datotek in nespremenjena glavna mreža. Klicni transport in prednost kamere sta programsko preverjena; nov fizični klic/AI-zajem v 980 nista izvedena.
-UPDATED_AT: 2026-12-13T06:45:00+01:00
+TEST_RESULTS: VERIFIED podpisana 984 in emulator 49076249322: skupna tipografija SL/UK pri 1/1,3/1,45/2, nadgradnja sintetičnega UUID/kontakta, 13 determinističnih govornih zaporedij. Kandidat 986 razširja centralne komponente in preverjanja. Fizična P3 namestitev in akustična zakasnitev še NOT_TESTED.
+UPDATED_AT: 2026-12-13T07:35:00+01:00
 ```
 
-## P3 – aktivno delo, kandidat 984 / 11172
+## P3 – aktivno delo, kandidat 986 / 11174
+
+Podpisana 984: [49076249661](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49076249661) uspe. [Emulator 49076249322](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49076249322) uspe: dejanski razred APK, enaka velikost napisov, cele besede in meje pri štirih povečavah v SL/UK, ponovna vezava skupine, začetna ničla in ohranjene stare nastavitve; dejanska sintetična nadgradnja ohrani UUID/datoteko/kontakt. Vizualni zajemi so predmet ločenega pregleda; rezultat ni meritev fizičnega časa do zvoka.
+
+986 združuje obstoječi SettingsAppearance v centralni RehabDesign (združljivostna fasada ostane), združi ponavljajoča merjenja mreže v eno čakajočo zahtevo, ohrani identifikator dolgega poročila in pravilno pokaže shranjeno možnost 250 ms. Razširjeni emulator preverja mreže 3–6, podikone BOLI ME, dostopne tri akcije poročila pri 2x in dejansko izbiro/shranjevanje premora 0/100 ms. Ti razširjeni testi še čakajo, ne štejejo za uspešne.
+
 
 Dopolnitev govora: pregled glavne mreže je pokazal, da je dotlej ignorirala parameter premora. Privzeti 250/700 ms zato nista dokazan vzrok uporabnikove počasne glavne mreže. Obstoječe nastavitve so zdaj povezane z glavno potjo; 0 zahtevo izvede takoj, pozitivna vrednost uporabi preklicljivo zahtevo z veljavnim dotikom in pacientom. Trinajst determinističnih testov dejanskih metod uspe; akustični čas do zvoka ni izmerjen. Zadnja lokalna kompilacija uspe. Radio uporablja skupno merjenje celotnih napisov; dolga diagnostika ima ločeno navpično območje akcij. Nova vizualna preverjanja še sledijo. Prvi UI 49075205530 je odpovedal pri kompilaciji testnega pomočnika (LambdaMetafactory); uporaba Runnable odpravi napako in lokalna gradnja pomočnika uspe. To ni uspešen UI preizkus.
 

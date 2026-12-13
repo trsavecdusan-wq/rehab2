@@ -185,12 +185,13 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             "0 ms" to 0L,
             "100 ms" to 100L,
             "200 ms" to 200L,
+            "250 ms" to 250L,
             "300 ms" to 300L,
             "500 ms" to 500L,
             "700 ms" to 700L,
             "1000 ms" to 1000L
         )
-        private val FIXED_TOP_ROW_DELAY_OPTIONS = MAIN_ICON_DELAY_OPTIONS
+        private val FIXED_TOP_ROW_DELAY_OPTIONS = MAIN_ICON_DELAY_OPTIONS.filter { it.second != 250L }.toTypedArray()
         private val SUB_ICON_DELAY_OPTIONS = arrayOf(
             "0 ms" to 0L,
             "100 ms" to 100L,
