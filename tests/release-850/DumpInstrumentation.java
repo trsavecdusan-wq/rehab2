@@ -96,6 +96,19 @@ public class DumpInstrumentation extends Instrumentation {
                 invoke(design,"patientButton",action);int enabledColor=action.getCurrentTextColor();
                 action.setEnabled(false);check(action.getCurrentTextColor()!=enabledColor,"Disabled action lacks distinct text state");
                 action.setEnabled(true);check(action.getCurrentTextColor()==enabledColor,"Enabled action color not restored");
+                for(int cardWidth:new int[]{160,320,720}) {
+                    android.widget.Button pictureAction=new android.widget.Button(c);
+                    invoke(design,"patientButton",pictureAction);
+                    pictureAction.setContentDescription("Synthetic photo piece");
+                    android.graphics.drawable.Drawable picture=new android.graphics.drawable.ColorDrawable(android.graphics.Color.BLUE);
+                    invoke(design,"pictureAction",pictureAction,picture);
+                    pictureAction.measure(android.view.View.MeasureSpec.makeMeasureSpec(cardWidth,1073741824),android.view.View.MeasureSpec.makeMeasureSpec(0,0));
+                    pictureAction.layout(0,0,cardWidth,pictureAction.getMeasuredHeight());
+                    check(picture.getBounds().width()==cardWidth-pictureAction.getPaddingLeft()-pictureAction.getPaddingRight(),"Picture ignores actual card width");
+                    check(picture.getBounds().height()>=127*c.getResources().getDisplayMetrics().density,"Tiny fixed picture");
+                    check(pictureAction.getTextSize()==0f&&pictureAction.getContentDescription().equals("Synthetic photo piece"),"Empty text or accessibility regression");
+                    check(pictureAction.getMeasuredHeight()>=picture.getBounds().height()+pictureAction.getPaddingTop()+pictureAction.getPaddingBottom(),"Picture clipped vertically");
+                }
             }
         }catch(Throwable e){failed.set(e);}}});
         if(failed.get()!=null)throw new AssertionError(failed.get());

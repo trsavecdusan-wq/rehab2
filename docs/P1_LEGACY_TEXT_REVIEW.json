@@ -1,0 +1,533 @@
+{
+  "schema": 1,
+  "status": "TEXT_REVIEW_ONLY_NOT_ACTIVATED",
+  "scope": "58 historical system concepts; SL/UK semantic text review, not speech listening or image approval",
+  "rules": [
+    "Retain original JSON and audio files until verified replacement.",
+    "Apply only to exact observed AI-generated values; never overwrite manual/protected content.",
+    "Use central localization targets, not a second runtime translation service.",
+    "No automatic speech or placement changes.",
+    "Do not reuse an old audio recording whose meaning was incorrect."
+  ],
+  "entries": [
+    {
+      "id": "call_doctor",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "call_nurse",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ПОКЛИЧТЕ МЕДСЕСТРУ",
+        "speech": "Будь ласка, покличте медсестру."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_breathe",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_drink",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_eat",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_move",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_speak",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_stand",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cannot_understand",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "speech": "Я не можу зрозуміти."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "care",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ДОГЛЯД",
+        "speech": "Мені потрібна допомога з доглядом."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "chest_pain",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "clothing",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "cold_hot",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ХОЛОДНО / СПЕКОТНО",
+        "speech": "Мені холодно або спекотно."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "dont_want",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "emergency",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "feel_bad",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "gloves",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "hat",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ШАПКА",
+        "speech": "Мені потрібна шапка."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "health",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "jacket",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "КУРТКА"
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "message",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "more",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "БІЛЬШЕ",
+        "speech": "Більше."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "movement_pain",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "БОЛИТЬ ПРИ РУСІ",
+        "speech": "Мені боляче рухатися."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "other",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ІНШЕ",
+        "speech": "Інше."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "pajamas",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "pants",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "problem",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "scarf",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ШАРФ",
+        "speech": "Мені потрібен шарф."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "shirt",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "shoes",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "socks",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "uncomfortable",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "НЕЗРУЧНО",
+        "speech": "Мені незручно."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "underwear",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "urgent_help",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "vest",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_blood",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "КРОВ",
+        "speech": "Я бачу кров."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_burning",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_call_nurse",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_help",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "speech": "Мені потрібна допомога в туалеті."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_itching",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "СВЕРБИТЬ",
+        "speech": "У мене свербить."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_now",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "speech": "Мені потрібно в туалет негайно."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_pain",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "БОЛИТЬ",
+        "speech": "Мені боляче."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_please",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "БУДЬ ЛАСКА",
+        "speech": "Будь ласка."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_soon",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "speech": "Мені скоро потрібно в туалет."
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "wc_very_urgent",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_did_i_say",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ЩО Я СКАЗАЛА?",
+        "speech": "Що я сказала?"
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_do",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_is_happening",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_is_this",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_next",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "what_root",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_are_we",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_dusan",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_phone",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_root",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "TARGETED_CORRECTION_REQUIRED",
+      "proposedUk": {
+        "label": "ДЕ?",
+        "speech": "Де?"
+      },
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_wheelchair",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    },
+    {
+      "id": "where_zana",
+      "sl": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "uk": "NO_SEMANTIC_CHANGE_PROPOSED",
+      "proposedUk": {},
+      "audio": "NOT_LISTENED",
+      "image": "PENDING_INDIVIDUAL_REVIEW"
+    }
+  ]
+}

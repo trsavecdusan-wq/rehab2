@@ -348,13 +348,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 indices.forEach{i->button(if(g.placed(i)||helpShowing)"" else number(i+1),row){
                     if(active()&&!helpShowing&&g.place(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.placed(i))message.text=t("puzzle.another")}}
                 }.apply{minHeight=dp(90);contentDescription=t("puzzle.slot","count" to number(i+1));isEnabled=!g.placed(i)&&g.selection>=0&&!helpShowing
-                    if(g.placed(i)||helpShowing)setCompoundDrawables(null,PuzzleTile(photo.image,g,i).apply{setBounds(0,0,dp(64),dp(64))},null,null)} }
+                    if(g.placed(i)||helpShowing)RehabDesign.pictureAction(this,PuzzleTile(photo.image,g,i))} }
             }
             root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.pieces");textSize=20f})
             g.order.filter{!g.placed(it)}.chunked(g.columns).forEach{indices->val row=LinearLayout(this);root.addView(row)
                 indices.forEach{i->button("",row){if(active()&&!helpShowing&&g.select(i)){persist("ACTIVE");render()}}.apply{
                     minHeight=dp(90);contentDescription=t("puzzle.piece","count" to number(i+1));isEnabled=!helpShowing
-                    setCompoundDrawables(null,PuzzleTile(photo.image,g,i).apply{setBounds(0,0,dp(64),dp(64))},null,null)
+                    RehabDesign.pictureAction(this,PuzzleTile(photo.image,g,i))
                     if(g.selection==i)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffddeaf4.toInt());setStroke(dp(3),0xff234e75.toInt())}
                 }}
             }

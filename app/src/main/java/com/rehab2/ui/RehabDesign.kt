@@ -158,6 +158,27 @@ object RehabDesign {
     private fun TextView.isAccessibilityHeadingCompat() {
         if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
     }
+    /** Picture-only patient action. Uses the measured card width, not a tiny fixed icon.
+     * The drawable preserves its own aspect ratio; no source bitmap is changed.
+     */
+    fun pictureAction(view: Button, picture: android.graphics.drawable.Drawable) {
+        view.text = ""
+        view.textSize = 0f // An empty scaled text line must not reserve half the card.
+        view.setPadding(dp(view.context, 8), dp(view.context, 12), dp(view.context, 8), dp(view.context, 12))
+        view.minHeight = dp(view.context, 152)
+        view.minimumHeight = view.minHeight
+        view.compoundDrawablePadding = 0
+        val height = dp(view.context, 128)
+        fun resize() {
+            val width = (view.width - view.paddingLeft - view.paddingRight).coerceAtLeast(1)
+            if (picture.bounds.width() == width && picture.bounds.height() == height) return
+            picture.setBounds(0, 0, width, height)
+            view.setCompoundDrawables(null, picture, null, null)
+        }
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> resize() }
+        picture.setBounds(0, 0, 1, height)
+        view.setCompoundDrawables(null, picture, null, null)
+    }
     fun button(view: Button, category: String? = null, pending: Boolean = false, primary: Boolean = false) {
         val c = view.context
         val color = accent(category)

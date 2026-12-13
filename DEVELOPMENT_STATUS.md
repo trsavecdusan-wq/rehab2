@@ -18,9 +18,11 @@ TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih 
 UPDATED_AT: 2026-12-13T18:45:00+01:00
 ```
 
-## P3 – kandidat 1.2.1002 / 11190
+## P3 – preverjeni kandidat 1.2.1002 / 11190; nadaljevanje 1004
 
-Preostala besedila rezultatov iger in učnih kartic uporabljajo centralno tipografijo/barvo. Lokalna kompilacija uspe; podpisana gradnja 49142905193 in ciljni vizualni preizkusi iger/učenja so v teku. Novi preizkus spomina dejansko izbere oba para in pregleda rezultat. Dodan je test dolgih zaščitenih osebnih napisov v dejanski mreži DOM/BOLI ME pri štirih povečavah SL/UK. 1002 še ni nameščena ali objavljena. Na drugi tablici ostaja preverjena 1000.
+**VERIFIED 1002:** podpisana gradnja 49142905193; isti certifikat, APK SHA-256 `5736a92bf9fd9e9e7715d86e0a2cc65119222eb8f6be3719e2dfa4eefa5672d1`. Igre 49142930659/49142934113, učenje 49142937572/49142940697, osebni napisi 49143562844 in fotografske aktivnosti 49143747177/49143749934 uspejo. SL/UK pri 1,0/1,3/1,45/2,0; spomin dejansko zaključi dva para, fotografska sestavljanka oba dela, spomini prostovoljno preskočijo vprašanje. Sintetične slike/UUID in zaščiteni osebni napisi so ohranjeni. Vizualno pregledani dolgi napisi DOM UK in BOLI ME SL pri 2,0 ter rezultati spomina in pomoč sestavljanke UK pri 2,0. Brez novega slušnega preverjanja.
+
+**1004 / 11192 IN_PROGRESS:** vizualni pregled odkrije 64 dp sličice v velikih karticah sestavljanke. Skupna slikovna akcija zdaj izkoristi dejansko širino in 128 dp višine; odstrani prazno povečano besedilno vrstico, ohrani razmerje slike in izvirnik. Lokalna kompilacija uspe. Priprava obnove dodatno zavrne neveljavni UTF-8, vsebino za JSON ter cikle v surovih povezavah; 35 testov uspe. Na pacientovem katalogu ni aktivacije. 1002 in 1004 še nista nameščeni ali objavljeni; SM-X306B ostaja na 1000.
 
 ## P3 – preverjena in nameščena 1.2.1000 / 11188
 

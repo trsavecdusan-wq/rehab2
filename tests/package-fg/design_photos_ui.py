@@ -49,6 +49,8 @@ def design_photos_ui(active,scales):
   click(label,'p3-photo-open-'+tag)
  probe=adb('shell','am','instrument','-w','-e','gamesTest','true','com.novarehab.ui850/.DumpInstrumentation')
  (out/'p3-photo-repository.txt').write_text(probe);assert 'gamesTest=PASS:' in probe
+ design=adb('shell','am','instrument','-w','-e','designSystemTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'p3-photo-design.txt').write_text(design);assert 'designSystemTest=PASS installed APK:' in design,design
  for key in ('gamesEnabled','puzzlePhotosEnabled','memoriesPhotosEnabled'):optin(key)
  uid=shell(f'stat -c %u {data}').strip();assert uid.isdigit() and re.fullmatch(r'[0-9a-f-]{36}',owner)
  directory=f'{data}/no_backup/patient-gallery/{owner}'

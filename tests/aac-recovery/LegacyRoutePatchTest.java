@@ -11,7 +11,7 @@ public final class LegacyRoutePatchTest {
     static void check(boolean ok,String name){checks++;if(!ok)throw new AssertionError(name);}
     interface Attempt {void run() throws Exception;}
     static void rejects(String name,Attempt operation)throws Exception {
-        try { operation.run(); } catch(IllegalStateException|IllegalArgumentException|JSONException expected){checks++;return;}
+        try { operation.run(); } catch(IllegalStateException|IllegalArgumentException|JSONException|java.nio.charset.CharacterCodingException expected){checks++;return;}
         throw new AssertionError(name);
     }
     static byte[] bytes(String s){return s.getBytes(StandardCharsets.UTF_8);}
@@ -56,6 +56,12 @@ public final class LegacyRoutePatchTest {
         rejects("inactive",()->prepare(bytes(inactive.toString())));
         rejects("empty",()->prepare(new byte[0]));rejects("malformed",()->prepare(bytes("not JSON")));
         rejects("wrong wrapper",()->prepare(bytes("{}")));
+        rejects("trailing bytes",()->prepare(bytes(raw+" invalid suffix")));
+        rejects("invalid UTF8",()->prepare(new byte[]{(byte)0xc3,(byte)0x28}));
+        var cycle=new JSONObject(raw);cycle.getJSONArray("items").getJSONObject(1).put("children",new JSONArray("[\"need\"]"));
+        rejects("stale plan cycle",()->prepare(bytes(cycle.toString())));
+        var aliasCycle=new JSONObject(raw);aliasCycle.getJSONArray("items").getJSONObject(0).put("visibleUnderIds",new JSONArray("[\"care\"]"));
+        rejects("visibility cycle",()->prepare(bytes(aliasCycle.toString())));
         var duplicate=new JSONObject(raw);duplicate.getJSONArray("items").put(new JSONObject("{\"id\":\"care\"}"));
         rejects("duplicate",()->prepare(bytes(duplicate.toString())));
         byte[] array=bytes(old.getJSONArray("items").toString());var arrayPatch=prepare(array);

@@ -58,3 +58,8 @@ Obstoječi `ContentPackageStage.java` sprejme največ 256 zapisov in zemljevid r
 - Namestitev samo na dogovorjeni drugi SM-X306B, brez sprememb prve tablice/telefona ali skupnega OTA. Javna distribucija slike/paketa ni potrjena.
 
 Priloženi CODEX_IMPORT_SL.md je tehnični vir za pregled; oznake PREVIEW_ONLY se niso spremenile v potrjene odločitve. Uporabnikova najnovejša dopolnitev določa vključitev uporabnih simbolov in vrstni red razvoja, vsi prejšnji sprejemni kriteriji pa ostajajo.
+
+
+### Konkretna skupna slikovna napaka, pregled 1002
+
+V učenju pri UK/2,0 je kozarec vode odrezan pri dnu. Neposredni vizualni pregled `app/src/main/assets/NovaRehab/icons/system/drink_water.png` potrdi isti rez že v izvirnem viru (tudi ostanek črte zgoraj levo). `LearningActivity.image` uporablja FIT_CENTER; to ni dokaz napačnega obrezovanja postavitve. `LearningCatalog.objects` še neposredno izbira ta stari sistemski vir. P5 mora za potrjeni pomen water uporabljati isto pregledano sliko kot komunikator, s prednostjo osebne fotografije, nato Soče, nato preverjenega sistemskega vira. Izvirnika v P3 ne spreminjamo. To je odprta vsebinska napaka in ne uspešno potrjena slika.

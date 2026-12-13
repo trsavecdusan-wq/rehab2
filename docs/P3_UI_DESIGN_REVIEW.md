@@ -170,3 +170,12 @@ Podpisana 49139019046 (vir 75914369) in fizična nadgradnja SM-X306B uspeta. APK
 - Nova ozka NAV sled: izbirnik odprt 18:35:41, preklican/zaprt 18:36:03 brez spremembe konfiguracije. Poznejše 90-sekundno opazovanje dotika/peresa brez dogodkov ne pojasni preklica. Vzrok ni potrjen; brez naključne spremembe navigacije.
 
 P3 IN_PROGRESS; zadnji zapis dopolnjuje zgornjo zgodovinsko matriko, ne pomeni zaključka vseh zaslonov.
+
+
+## 1002 – osebni napisi in zaključene aktivnosti
+
+Podpisana 49142905193 uspe. Igre 49142930659/49142934113, učenje 49142937572/49142940697, osebni napisi 49143562844 in fotografije 49143747177/49143749934: SUCCESS. Vsi navedeni sklopi SL/UK pri štirih povečavah. Novi testi zaščitenih dolgih napisov preverijo dejansko DOM in BOLI ME ter bajtno ohranitev sintetičnega kataloga. Spomin dokonča oba para (2 poskusa, 0 različnih parov), sestavljanka oba dela, spomini dovolijo preskok in dosegljiv rezultat. Fotografija je sintetična in njena kontrolna vsota ostane enaka. Učni način ostaja predmeti/ista slika, ne vsi načini.
+
+Vizualno pregledani 1002: DOM UK in BOLI ME SL pri 2,0, rezultat spomina UK pri 2,0 in pomoč fotografske sestavljanke UK pri 2,0. Napisi niso odrezani, kartice in kontrole niso prekrivne. V posnetku BOLI ME je začasno opozorilo o nedosegljivem govoru (izolirani emulator brez omrežja), zato ne trdimo slušne preveritve. Sistemska statusna vrstica pri 2,0 ostaja zunaj grafičnega obsega aplikacije.
+
+Konkreten popravek za 1004: slike delov sestavljanke so bile omejene na 64 dp, prazna vrstica Button pa je pri veliki pisavi porabila dodaten prostor. RehabDesign.pictureAction veže sliko na izmerjeno širino kartice in 128 dp višine brez prazne besedilne vrstice. Ohrani dostopnost, zaščito dotikov in razmerje izvirne fotografije. Lokalna kompilacija uspe; instrumentacijski test preveri več širin in povečav, vizualni ponovitvi fotografskih aktivnosti še sledita. To ni sprememba poteka igre.
