@@ -7,7 +7,7 @@ $bt=Join-Path $Sdk 'build-tools/34.0.0'
 $androidJar=Join-Path $Sdk 'platforms/android-34/android.jar'
 if(!(Test-Path -LiteralPath $androidJar)){throw 'Android SDK platform 34 is required'}
 New-Item -ItemType Directory -Force "$out/classes","$out/dex" | Out-Null
-& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d "$out/classes" (Join-Path $PSScriptRoot 'DumpInstrumentation.java')
+& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d "$out/classes" (Join-Path $PSScriptRoot 'DumpInstrumentation.java') (Join-Path $PSScriptRoot 'DesignPreviewActivity.java')
 if($LASTEXITCODE){throw 'Inspector javac failed'}
 $classes=Get-ChildItem "$out/classes" -Recurse -Filter *.class | ForEach-Object FullName
 & "$bt/d8.bat" --lib $androidJar --output "$out/dex" $classes

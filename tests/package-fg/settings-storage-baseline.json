@@ -2,6 +2,109 @@
   "schema": 1,
   "coverage": "PARTIAL_REVIEW_REQUIRED",
   "sources": {
+    "app/src/main/java/com/rehab2/AacCommunicatorActivity.kt": {
+      "preferences_open": 2
+    },
+    "app/src/main/java/com/rehab2/AacEditorActivity.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 3,
+      "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/AacPackSettingsActivity.kt": {
+      "preferences_open": 20,
+      "preferences_typed_write": 15,
+      "file_write": 3
+    },
+    "app/src/main/java/com/rehab2/AllowedAppsActivity.kt": {
+      "preferences_open": 1
+    },
+    "app/src/main/java/com/rehab2/CallPairActivity.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 2
+    },
+    "app/src/main/java/com/rehab2/CallPhoneActivity.kt": {
+      "preferences_open": 2,
+      "preferences_typed_write": 3
+    },
+    "app/src/main/java/com/rehab2/DevelopmentReviewActivity.kt": {
+      "preferences_typed_write": 2
+    },
+    "app/src/main/java/com/rehab2/DrawingActivity.kt": {
+      "catalog_store": 1
+    },
+    "app/src/main/java/com/rehab2/GamesActivity.kt": {
+      "catalog_store": 2
+    },
+    "app/src/main/java/com/rehab2/KioskPolicy.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 2
+    },
+    "app/src/main/java/com/rehab2/KioskSettingsActivity.kt": {
+      "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/LanaGridImportActivity.kt": {
+      "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/LiveCaptureActivity.kt": {
+      "preferences_typed_write": 14
+    },
+    "app/src/main/java/com/rehab2/LiveTestActivity.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 6
+    },
+    "app/src/main/java/com/rehab2/LocalMusicActivity.kt": {
+      "preferences_open": 2,
+      "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/MainActivity.kt": {
+      "preferences_open": 17,
+      "preferences_typed_write": 15
+    },
+    "app/src/main/java/com/rehab2/MusicActivity.kt": {
+      "encrypted_database": 1
+    },
+    "app/src/main/java/com/rehab2/PatientPersonalizationActivity.kt": {
+      "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/PatientSetupWizardActivity.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 2
+    },
+    "app/src/main/java/com/rehab2/PersonalIconDisplayActivity.kt": {
+      "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/PersonalIconImportActivity.kt": {
+      "preferences_typed_write": 2
+    },
+    "app/src/main/java/com/rehab2/PowerRecovery.kt": {
+      "preferences_open": 3,
+      "preferences_typed_write": 9
+    },
+    "app/src/main/java/com/rehab2/PowerSettingsActivity.kt": {
+      "preferences_open": 2,
+      "preferences_typed_write": 4
+    },
+    "app/src/main/java/com/rehab2/RecoveryActivity.kt": {
+      "preferences_open": 1
+    },
+    "app/src/main/java/com/rehab2/ReportPreviewActivity.kt": {
+      "file_write": 3
+    },
+    "app/src/main/java/com/rehab2/SettingsActivity.kt": {
+      "preferences_open": 4,
+      "preferences_typed_write": 29
+    },
+    "app/src/main/java/com/rehab2/SettingsCenterActivity.kt": {
+      "encrypted_database": 1,
+      "catalog_store": 1
+    },
+    "app/src/main/java/com/rehab2/SpeechRepairActivity.kt": {
+      "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/TherapyActivity.kt": {
+      "encrypted_database": 1,
+      "profile_document": 5
+    },
     "app/src/main/java/com/rehab2/aac/AacAssistSettings.kt": {
       "file_write": 1
     },
@@ -48,6 +151,9 @@
     "app/src/main/java/com/rehab2/aac/AacLanguageResolver.kt": {
       "preferences_open": 1
     },
+    "app/src/main/java/com/rehab2/aac/AacLegacyRouteRecovery.kt": {
+      "file_write": 1
+    },
     "app/src/main/java/com/rehab2/aac/AacMemoryEngine.kt": {
       "file_write": 1
     },
@@ -89,10 +195,6 @@
     },
     "app/src/main/java/com/rehab2/aac/AacVendingScenario.kt": {
       "file_write": 1
-    },
-    "app/src/main/java/com/rehab2/aac/ai/AacObservation.kt": {
-      "preferences_open": 2,
-      "preferences_typed_write": 2
     },
     "app/src/main/java/com/rehab2/aac/AiObservationSettings.kt": {
       "file_write": 1
@@ -151,29 +253,9 @@
     "app/src/main/java/com/rehab2/aac/TechnicalAudioPreferences.kt": {
       "preferences_open": 1
     },
-    "app/src/main/java/com/rehab2/AacCommunicatorActivity.kt": {
-      "preferences_open": 2
-    },
-    "app/src/main/java/com/rehab2/AacEditorActivity.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 3,
-      "file_write": 1
-    },
-    "app/src/main/java/com/rehab2/AacPackSettingsActivity.kt": {
-      "preferences_open": 20,
-      "preferences_typed_write": 15,
-      "file_write": 3
-    },
-    "app/src/main/java/com/rehab2/AllowedAppsActivity.kt": {
-      "preferences_open": 1
-    },
-    "app/src/main/java/com/rehab2/CallPairActivity.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 2
-    },
-    "app/src/main/java/com/rehab2/CallPhoneActivity.kt": {
+    "app/src/main/java/com/rehab2/aac/ai/AacObservation.kt": {
       "preferences_open": 2,
-      "preferences_typed_write": 3
+      "preferences_typed_write": 2
     },
     "app/src/main/java/com/rehab2/calls/CallAssetCache.java": {
       "file_write": 1
@@ -235,48 +317,11 @@
     "app/src/main/java/com/rehab2/content/ContentPackageStage.java": {
       "file_write": 1
     },
-    "app/src/main/java/com/rehab2/DevelopmentReviewActivity.kt": {
-      "preferences_typed_write": 2
-    },
-    "app/src/main/java/com/rehab2/DrawingActivity.kt": {
-      "catalog_store": 1
-    },
-    "app/src/main/java/com/rehab2/GamesActivity.kt": {
-      "catalog_store": 2
-    },
-    "app/src/main/java/com/rehab2/KioskPolicy.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 2
-    },
-    "app/src/main/java/com/rehab2/KioskSettingsActivity.kt": {
-      "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/LanaGridImportActivity.kt": {
-      "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/LiveCaptureActivity.kt": {
-      "preferences_typed_write": 14
-    },
-    "app/src/main/java/com/rehab2/LiveTestActivity.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 6
-    },
-    "app/src/main/java/com/rehab2/LocalMusicActivity.kt": {
-      "preferences_open": 2,
-      "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/MainActivity.kt": {
-      "preferences_open": 17,
-      "preferences_typed_write": 15
-    },
     "app/src/main/java/com/rehab2/music/LocalMusicImporter.kt": {
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/music/LocalMusicStore.kt": {
       "file_write": 2
-    },
-    "app/src/main/java/com/rehab2/MusicActivity.kt": {
-      "encrypted_database": 1
     },
     "app/src/main/java/com/rehab2/patient/LanaIconOffer.kt": {
       "preferences_open": 1,
@@ -300,27 +345,6 @@
     "app/src/main/java/com/rehab2/patient/VerifiedPackageDownload.java": {
       "file_write": 1
     },
-    "app/src/main/java/com/rehab2/PatientPersonalizationActivity.kt": {
-      "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/PatientSetupWizardActivity.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 2
-    },
-    "app/src/main/java/com/rehab2/PersonalIconDisplayActivity.kt": {
-      "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/PersonalIconImportActivity.kt": {
-      "preferences_typed_write": 2
-    },
-    "app/src/main/java/com/rehab2/PowerRecovery.kt": {
-      "preferences_open": 3,
-      "preferences_typed_write": 9
-    },
-    "app/src/main/java/com/rehab2/PowerSettingsActivity.kt": {
-      "preferences_open": 2,
-      "preferences_typed_write": 4
-    },
     "app/src/main/java/com/rehab2/radio/RadioPlayerController.kt": {
       "preferences_open": 1,
       "preferences_typed_write": 1
@@ -338,18 +362,12 @@
       "preferences_open": 1,
       "preferences_typed_write": 10
     },
-    "app/src/main/java/com/rehab2/RecoveryActivity.kt": {
-      "preferences_open": 1
-    },
     "app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt": {
       "encrypted_database": 1,
       "catalog_store": 1
     },
     "app/src/main/java/com/rehab2/rehabilitation/PuzzlePhoto.kt": {
       "catalog_store": 1
-    },
-    "app/src/main/java/com/rehab2/ReportPreviewActivity.kt": {
-      "file_write": 3
     },
     "app/src/main/java/com/rehab2/settings/L10n.kt": {
       "preferences_open": 13,
@@ -366,21 +384,6 @@
     },
     "app/src/main/java/com/rehab2/settings/SettingsCatalog.kt": {
       "profile_document": 1
-    },
-    "app/src/main/java/com/rehab2/SettingsActivity.kt": {
-      "preferences_open": 4,
-      "preferences_typed_write": 29
-    },
-    "app/src/main/java/com/rehab2/SettingsCenterActivity.kt": {
-      "encrypted_database": 1,
-      "catalog_store": 1
-    },
-    "app/src/main/java/com/rehab2/SpeechRepairActivity.kt": {
-      "file_write": 1
-    },
-    "app/src/main/java/com/rehab2/TherapyActivity.kt": {
-      "encrypted_database": 1,
-      "profile_document": 5
     },
     "app/src/main/java/com/rehab2/update/ApkDownloadManager.kt": {
       "file_write": 1

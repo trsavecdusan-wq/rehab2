@@ -25,3 +25,12 @@ To je varovalo proti neopaženemu širjenju starih shramb. Ne zazna vsakega nove
 | Radio, datoteke in vsebinski podatki | RadioPlayerController, RadioStationStore, LocalMusicStore, PatientGallery | Ločiti uporabniške nastavitve od vsebine, seznamov postaj, predpomnilnika in izvoznih datotek |
 
 Pri nadaljnjem prenosu mora obstajati en avtoritativni vir. Vzporedni zapis v staro in novo shrambo ni dokaz atomske migracije. Pred fizično uporabo so potrebni preverjanje starih vrednosti, ponovnega odprtja, vseh zapisovalcev, različnih pacientov in povrnitve. Ta popis ničesar ne migrira in ne spreminja podatkov.
+
+
+## Pregled 1008: odobritev zgodovinskih poti
+
+`AacLegacyRouteRecovery.kt` dodaja en AtomicFile v obstoječi zasebni mapi aktivnega UUID: `legacy-routes-v1.json`. To je preverjena odobritev 19 dovoljenih povezav, ne nova splošna nastavitev ali kopija kataloga. Vsebuje shemo, UUID, kontrolne vsote, identifikator zasebne kopije, način mreže in pomenske pare. Ne vsebuje besedil pogovorov, gesel, ključev ali osebnih fotografij.
+
+Pregledani poti pisanja sta aktivacija iz obstoječega zaščitenega urejevalnika in povrnitev, ki izbriše samo odobritev. Pred aktivacijo obstoječi PatientImageStore izdela zasebno kopijo in adapter primerja vse kopirane vire. Branje preverja isti profil, katalog, kopijo in dovoljene povezave; napaka ohrani prvotni prikaz. Izvirni katalog, fotografije, govor in splošne nastavitve niso prepisani. Kopija zajame vezane zasebne slike; to ni celovita varnostna kopija galerije/P8.
+
+Posodobljen je samo vnos tega pregledanega razreda v konservativnem inventarju. Inventar še vedno ni dokaz popolnosti kataloga vseh nastavitev. Sintetični Androidov test aktivacije, zavrnitve spremenjenega vira/kopije, menjave profila in povrnitve je pripravljen; rezultat CI se beleži v DEVELOPMENT_STATUS.md.
