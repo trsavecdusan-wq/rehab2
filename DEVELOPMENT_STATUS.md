@@ -18,6 +18,10 @@ TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih 
 UPDATED_AT: 2026-12-13T18:45:00+01:00
 ```
 
+## P3 – kandidat 1.2.1002 / 11190
+
+Preostala besedila rezultatov iger in učnih kartic uporabljajo centralno tipografijo/barvo. Lokalna kompilacija uspe; podpisana gradnja 49142905193 in ciljni vizualni preizkusi iger/učenja so v teku. Novi preizkus spomina dejansko izbere oba para in pregleda rezultat. Dodan je test dolgih zaščitenih osebnih napisov v dejanski mreži DOM/BOLI ME pri štirih povečavah SL/UK. 1002 še ni nameščena ali objavljena. Na drugi tablici ostaja preverjena 1000.
+
 ## P3 – preverjena in nameščena 1.2.1000 / 11188
 
 **VERIFIED:** podpisana gradnja [49139019046](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49139019046), vir `75914369`. Isti certifikat; APK SHA-256 `d38c9e9aa8c05b86d797a567a653ce2eb113d04fefe9d2b0a190639320e6c47d`. Nameščena samo na SM-X306B. Vseh 1051 pregledanih zunanjih datotek je bajtno enakih, ID-ji/napisi/opisi/meje DOM enaki. Zasebna baza ni v celoti primerjana; prva tablica, telefon in skupni OTA so nespremenjeni.
