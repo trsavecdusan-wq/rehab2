@@ -14,8 +14,8 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HI
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Za prehod P2 → P3 ni potrebna nova sprememba zahtevnosti; uporabnik je HIGH že potrdil.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
-TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. Podpisana 992 nameščena, opisi in 0 ms fizično vidni, UI še teče. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T09:17:09+01:00
+TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. Akustična zakasnitev NOT_TESTED.
+UPDATED_AT: 2026-12-13T09:19:42+01:00
 ```
 
 ## P3 – nameščena 992 / 11180, oznake premorov preverjene
@@ -24,7 +24,7 @@ UPDATED_AT: 2026-12-13T09:17:09+01:00
 
 **VERIFIED grafika:** centralni `RehabDesign`, skupno merjenje napisov, ločene slikovne površine, spodnja navigacija, dolga diagnostika s tremi dosegljivimi akcijami, cele radijske oznake in skupne tipke učenja/iger/glasbe. Emulator 990 preveri radio in vhode/izhode modulov pri pisavi 1,0/2,0 v SL/UK; pregledani zajemi UK učenja, radia in prazne glasbe ter SL izbire spomina pri 2,0 nimajo odrezanih napisov ali prekrivanja. To ni ponovitev vseh funkcionalnih testov iger. Fizično so preverjeni celotni radijski napisi in razmiki učnih tipk; predhodna 986 pokrije DOM/podikone SL/UK, nastavitve in dolgo poročilo. Mreže 3/4/6 so preverjene v obstoječem klicnem predogledu, glavna mreža ostane 25 ikon.
 
-**VERIFIED dodatna zahteva govora:** v obstoječih nastavitvah Govor imajo neshranjeni premori privzeto 0 ms. Na SM-X306B so vsi trije premori dejansko 0 tudi po nadgradnji 990. Trinajst determinističnih testov preveri takojšnjo ničlo in preklic stare zahteve. Glavna mreža je prej ignorirala parameter premora; starih privzetih 250/700 ms zato ni mogoče navesti kot dokazan vzrok počasnega začetka. **992 / 11180** dodaja stalne prevedene oznake poleg vrednosti, ker poln izbirnik skrije svoj namig. [Podpisana gradnja 49083808258](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49083808258) uspe po ponovitvi začasne Maven 429 napake ločenega debug opravila. 992 je že na SM-X306B; vsi trije opisi in 0 ms so fizično vidni v SL/UK pri 2,0. Ohranjenih je 1051 zunanjih datotek in glavna mreža. UI 49083825867 še teče.
+**VERIFIED dodatna zahteva govora:** v obstoječih nastavitvah Govor imajo neshranjeni premori privzeto 0 ms. Na SM-X306B so vsi trije premori dejansko 0 tudi po nadgradnji 990. Trinajst determinističnih testov preveri takojšnjo ničlo in preklic stare zahteve. Glavna mreža je prej ignorirala parameter premora; starih privzetih 250/700 ms zato ni mogoče navesti kot dokazan vzrok počasnega začetka. **992 / 11180** dodaja stalne prevedene oznake poleg vrednosti, ker poln izbirnik skrije svoj namig. [Podpisana gradnja 49083808258](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49083808258) uspe po ponovitvi začasne Maven 429 napake ločenega debug opravila. 992 je že na SM-X306B; vsi trije opisi in 0 ms so fizično vidni v SL/UK pri 2,0. Ohranjenih je 1051 zunanjih datotek in glavna mreža. [UI 49083825867](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49083825867) je uspešen, vključno s stalnimi opisi in shranjevanjem vseh treh premorov po ponovnem zagonu.
 
 **Meritev, omejeno:** na fizični 986 pet ponovitev lokalne HVALA: zahteva → start predvajalnika mediana 130 ms/P95 146 ms, prva pozitivna pozicija mediana 415/P95 442 ms. Prvo predvajanje 299/608 ms. To ni dotik → slišen zvok; P6 cilj in zaznana zakasnitev še nista potrjena. Radio in govor ostajata utišana po uporabnikovi zahtevi; ni novega poslušanja.
 
