@@ -1,13 +1,13 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: P2
-CURRENT_STATUS: READY_FOR_NEXT_PACKAGE
+CURRENT_PACKAGE: P3
+CURRENT_STATUS: IN_PROGRESS
 CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 USER_DECLARED_EFFORT: HIGH
 REQUESTED_EFFORT: HIGH
-NEXT_PACKAGE: P3
+NEXT_PACKAGE: P4 (external content), then P5
 RECOMMENDED_EFFORT: HIGH
 EFFORT_CHANGE_REQUIRED: NO
 EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HIGH.
@@ -17,6 +17,10 @@ SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izre
 TEST_RESULTS: VERIFIED podpisana 980, emulator SL/UK 1,0/2,0, fizično ogledalo in namerno posneta fotografija, Android Matrix/JPEG, sproščanje kamere, 1051 enakih zunanjih datotek in nespremenjena glavna mreža. Klicni transport in prednost kamere sta programsko preverjena; nov fizični klic/AI-zajem v 980 nista izvedena.
 UPDATED_AT: 2026-12-13T06:45:00+01:00
 ```
+
+## P3 – aktivno delo, kandidat 982 / 11170
+
+Prvi sklop uvaja skupno tipografijo in merjenje skupin napisov, ločene slikovne površine ter enovrstično spodnjo navigacijo. Uporablja obstoječa drevesa in slike. Lokalna prva kompilacija uspe; končna gradnja in vizualni sprejem še čakata. Po dopolnitvi uporabnika imajo obstoječe nastavitve premora glavnih ikon/podikon privzeto 0 ms; shranjene izbire ostanejo. Odpravljena je napačna označitev 700 ms v izbirniku podikon, kadar je dejansko izbran 0. Novi regresijski scenarij preverja skupno merjenje in ohranitev starih govornih nastavitev. Celoten P3 ostaja IN_PROGRESS; na napravah še vedno 980/932 in OTA 938.
 
 ## P2 – preverjena 1.2.980 / 11168, pripravljeno za P3
 

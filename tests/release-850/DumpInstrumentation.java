@@ -13,14 +13,15 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean aacRecoveryTest, mirrorGeometryTest;
+    private boolean aacRecoveryTest, mirrorGeometryTest, designSystemTest;
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
     private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); designSystemTest=args!=null&&args.containsKey("designSystemTest"); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(designSystemTest){result.putString("designSystemTest",testDesignSystem());finish(-1,result);return;}
             if(mirrorGeometryTest){result.putString("mirrorGeometryTest",testMirrorGeometry());finish(-1,result);return;}
             if(aacRecoveryTest){result.putString("aacRecoveryTest",testAacRecovery());finish(-1,result);return;}
             if(orientationStorageTest){result.putString("orientationStorageTest",testOrientationStorage());finish(-1,result);return;}
@@ -69,6 +70,43 @@ public class DumpInstrumentation extends Instrumentation {
         }catch(Throwable e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();result.putString("error",cause.toString());finish(1,result);}
     }
     private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+
+    private String testDesignSystem()throws Exception {
+        check(getContext().getPackageName().equals("com.novarehab.ui850"),"Isolated UID required");
+        ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
+        Object design=loader.loadClass("com.rehab2.ui.RehabDesign").getField("INSTANCE").get(null);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failed=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->{try{
+            for(float scale:new float[]{1f,1.3f,1.45f,2f})for(String[] labels:new String[][]{{"BOLI ME","NE RAZUMEM","HVALA"},{"БОЛИТЬ","НЕ РОЗУМІЮ","ДЯКУЮ"}}){
+                android.content.res.Configuration config=new android.content.res.Configuration(getContext().getResources().getConfiguration());config.fontScale=scale;
+                android.content.Context c=getContext().createConfigurationContext(config);
+                java.util.List<android.widget.TextView> views=new java.util.ArrayList<>();
+                for(String label:labels){android.widget.TextView v=new android.widget.TextView(c);v.setText(label);invoke(design,"label",v,2);v.layout(0,0,220,90);views.add(v);}
+                invoke(design,"fitGroup",views,14f);
+                float size=views.get(0).getTextSize();
+                for(android.widget.TextView v:views){
+                    check(v.getTextSize()==size&&v.getEllipsize()==null&&v.getTypeface().isBold(),"Unequal/clipped typography");
+                    v.measure(android.view.View.MeasureSpec.makeMeasureSpec(220,1073741824),android.view.View.MeasureSpec.makeMeasureSpec(90,1073741824));v.layout(0,0,220,90);
+                    check(v.getLayout().getLineCount()<=2&&v.getLayout().getHeight()<=90,"Text overflow");
+                    for(String word:v.getText().toString().split(" "))check(v.getPaint().measureText(word)<=220,"Word split");
+                }
+                android.widget.LinearLayout host=new android.widget.LinearLayout(c);
+                invoke(design,"bindGroup",host,views,14f);invoke(design,"bindGroup",host,views,14f);
+            }
+        }catch(Throwable e){failed.set(e);}});
+        if(failed.get()!=null)throw new AssertionError(failed.get());
+        android.content.SharedPreferences prefs=getContext().getSharedPreferences("rehab2_prefs",0);
+        prefs.edit().clear().commit();
+        Object companion=loader.loadClass("com.rehab2.aac.AacSpeechTimingSettings").getField("Companion").get(null);
+        Object value=invoke(companion,"read",getContext());
+        for(String key:new String[]{"getMainIconSpeakDelayMs","getSubIconSpeakDelayMs","getFixedTopRowSpeakDelayMs"})check(invoke(value,key).equals(0L),"Nonzero initial pause");
+        prefs.edit().putLong("aac_main_icon_speak_delay_ms",250).putLong("aac_single_icon_speak_delay_ms",700).commit();
+        value=invoke(companion,"read",getContext());check(invoke(value,"getMainIconSpeakDelayMs").equals(250L)&&invoke(value,"getSubIconSpeakDelayMs").equals(700L),"Legacy pause changed");
+        prefs.edit().putLong("aac_sub_icon_speak_delay_ms",0).commit();value=invoke(companion,"read",getContext());
+        check(invoke(value,"getSubIconSpeakDelayMs").equals(0L),"Explicit zero lost to legacy pause");
+        prefs.edit().clear().commit();
+        return "PASS installed APK: shared label size, whole words, bounds and repeat binding in SL/UK at 1/1.3/1.45/2 font scale; zero initial speech pause and preserved legacy/explicit preferences. Synthetic UID only.";
+    }
     /** Installed APK geometry and JPEG saving; fixtures stay in the inspector's UID. */
     private String testMirrorGeometry()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");

@@ -1737,6 +1737,23 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
 
         override fun onBindViewHolder(holder: AacViewHolder, position: Int) {
             holder.bind(items[position])
+            holder.itemView.post { (holder.itemView.parent as? RecyclerView)?.let { styleVisibleGrid(it) } }
+        }
+
+        private fun styleVisibleGrid(grid: RecyclerView) {
+            val labels = (0 until grid.childCount).mapNotNull { index ->
+                val tile = grid.getChildAt(index)
+                tile.findViewById<TextView>(R.id.txtAacTileLabel)?.also { label ->
+                    com.rehab2.ui.RehabDesign.label(label)
+                    val height = (tile.height * com.rehab2.ui.RehabDesign.LABEL_FRACTION).toInt()
+                    if (height > 0 && label.layoutParams.height != height) {
+                        label.layoutParams = label.layoutParams.apply { this.height = height }
+                    }
+                }
+            }
+            val base = when (gridSize) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f }
+            val size = when (labelMode) { AacLabelMode.SMALL -> base - 2; AacLabelMode.LARGE -> base + 2; else -> base }
+            com.rehab2.ui.RehabDesign.bindGroup(grid, labels, size)
         }
 
         override fun getItemCount(): Int = items.size

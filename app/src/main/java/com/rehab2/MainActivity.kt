@@ -1461,6 +1461,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             mainAacGridContainer.addView(row)
         }
         mainAacTileBindings = bindings
+        mainAacGridContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutMainAacPresentation() }
     }
 
     private fun createMainAacTileView(gridSize: Int): FrameLayout {
@@ -1513,13 +1514,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 setShadowLayer(3f, 0f, 1f, 0xFF000000.toInt())
                 setTextColor(0xFFFFF56A.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, labelTextSize)
-                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                    this,
-                    minOf(7, labelTextSize.toInt() - 1).coerceAtLeast(1),
-                    labelTextSize.toInt(),
-                    1,
-                    TypedValue.COMPLEX_UNIT_SP
-                )
+                com.rehab2.ui.RehabDesign.label(this)
                 setTypeface(typeface, Typeface.BOLD)
             })
         }
@@ -1603,6 +1598,35 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val value = label.toString().trim()
         labelView.text = value
         labelView.visibility = if (value.isBlank() || com.rehab2.aac.AacIconPresentation.hidden(this)) View.GONE else View.VISIBLE
+        mainAacGridContainer.removeCallbacks(mainAacPresentationLayout)
+        mainAacGridContainer.post(mainAacPresentationLayout)
+    }
+
+    private val mainAacPresentationLayout = Runnable { layoutMainAacPresentation() }
+
+    /** Equal text and image areas; presentation only, including all submenu pages. */
+    private fun layoutMainAacPresentation() {
+        if (!::mainAacTileBindings.isInitialized) return
+        val band = ((mainAacTileBindings.firstOrNull()?.view?.height ?: 0) * com.rehab2.ui.RehabDesign.LABEL_FRACTION).toInt()
+        if (band <= 0) return
+        mainAacTileBindings.forEach { binding ->
+            val onlyText = binding.item?.let { fixedMainAacAnswerDisplayMode(it) == "text" } == true
+            val lp = binding.label.layoutParams as FrameLayout.LayoutParams
+            val height = if (onlyText) binding.view.height else band
+            if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
+            val reserve = if (binding.label.visibility == View.VISIBLE && !onlyText) band else 0
+            binding.icon?.let { icon ->
+                val ip = icon.layoutParams as FrameLayout.LayoutParams
+                if (ip.bottomMargin != reserve) { ip.bottomMargin = reserve; icon.layoutParams = ip }
+            }
+            binding.view.findViewWithTag<ImageView>("aac-no-label-image")?.let { image ->
+                val ip = image.layoutParams as FrameLayout.LayoutParams
+                if (ip.bottomMargin != reserve + dp(2)) { ip.bottomMargin = reserve + dp(2); image.layoutParams = ip }
+            }
+        }
+        mainAacGridContainer.post {
+            com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, when (mainAacSelectedGridSize()) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f })
+        }
     }
 
     private fun bindMainAacItemLabel(
@@ -3521,7 +3545,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             { com.rehab2.aac.AacPatientImages.resolve(this, item) }
         ) { bitmap ->
             if (binding.iconToken !== token || binding.item !== item || isDestroyed || bitmap == null) return@load
-            if (noLabels && frame != null) {
+            if (frame != null) {
                 val fitImage = frame.findViewWithTag<ImageView>("aac-no-label-image") ?: ImageView(this).apply {
                     tag = "aac-no-label-image"
                     scaleType = ImageView.ScaleType.FIT_CENTER
@@ -3532,6 +3556,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 }
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
+                binding.label.bringToFront()
+                layoutMainAacPresentation()
                 iconView.setCompoundDrawables(null, null, null, null)
                 iconView.text = ""
                 iconView.visibility = View.GONE

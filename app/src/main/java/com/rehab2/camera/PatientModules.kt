@@ -38,7 +38,7 @@ object PatientModules {
         // Keep all ID-bearing controls attached even in overflow, so existing call code still resolves them.
         for(id in ids) {
             val v=views.getValue(id)
-            if(v is TextView){v.text=label(a,id);v.textSize=14f;v.gravity=android.view.Gravity.CENTER;v.setTextColor(android.graphics.Color.WHITE);v.setBackgroundColor(0xff31536b.toInt())}
+            if(v is TextView){v.text=label(a,id);v.textSize=14f;v.gravity=android.view.Gravity.CENTER;v.setTextColor(com.rehab2.ui.RehabDesign.TEXT);v.setBackgroundColor(com.rehab2.ui.RehabDesign.NAVIGATION);com.rehab2.ui.RehabDesign.label(v,1);v.setPadding(4,0,4,0)}
             host.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(2,0,2,0)})
             v.visibility=View.GONE
         }
@@ -47,6 +47,9 @@ object PatientModules {
             val other=visible.drop(direct.size)
             AlertDialog.Builder(a).setItems(other.map{label(a,it)}.toTypedArray()){_,i->views.getValue(other[i]).performClick()}.setNegativeButton(t(a,"back"),null).show()
         }},LinearLayout.LayoutParams(0,-1,1f))
+        val labels=(0 until host.childCount).mapNotNull{host.getChildAt(it) as? TextView}
+        labels.forEach{com.rehab2.ui.RehabDesign.label(it,1)}
+        com.rehab2.ui.RehabDesign.bindGroup(host,labels,14f)
     }
     fun show(a:Activity) {
         if(android.os.Build.VERSION.SDK_INT>=26){com.rehab2.SettingsCenterActivity.openCategoryAfterPin(a,AacPatientImages.store(a).currentPatientId(),"modules");return}

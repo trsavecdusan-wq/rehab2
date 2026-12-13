@@ -5,10 +5,10 @@ import android.content.Context
 data class AacSpeechTimingSettings(
     val speakSingleIconEnabled: Boolean = true,
     val delayedSingleIconSpeakEnabled: Boolean = true,
-    val singleIconSpeakDelayMs: Long = 700L,
+    val singleIconSpeakDelayMs: Long = 0L,
     val fixedTopRowSpeakDelayMs: Long = 0L,
-    val mainIconSpeakDelayMs: Long = 250L,
-    val subIconSpeakDelayMs: Long = 700L,
+    val mainIconSpeakDelayMs: Long = 0L,
+    val subIconSpeakDelayMs: Long = 0L,
     val fastCompositionSkipLastIconEnabled: Boolean = true,
     val autoSpeakSentenceEnabled: Boolean = true,
     val autoSpeakSentenceDelayMs: Long = 3000L,
@@ -32,14 +32,15 @@ data class AacSpeechTimingSettings(
         const val PREF_CLEAR_SENTENCE_AFTER_SENTENCE_ENABLED = "aac_clear_sentence_after_sentence_enabled"
         const val PREF_PARTIAL_SENTENCE_AUTO_RETURN_ENABLED = "aac_partial_sentence_auto_return_enabled"
         const val PREF_PARTIAL_SENTENCE_AUTO_RETURN_MS = "aac_partial_sentence_auto_return_ms"
-        const val DEFAULT_SINGLE_ICON_SPEAK_DELAY_MS = 700L
+        const val DEFAULT_SINGLE_ICON_SPEAK_DELAY_MS = 0L
         const val DEFAULT_FIXED_TOP_ROW_SPEAK_DELAY_MS = 0L
-        const val DEFAULT_MAIN_ICON_SPEAK_DELAY_MS = 250L
-        const val DEFAULT_SUB_ICON_SPEAK_DELAY_MS = 700L
+        const val DEFAULT_MAIN_ICON_SPEAK_DELAY_MS = 0L
+        const val DEFAULT_SUB_ICON_SPEAK_DELAY_MS = 0L
         const val DEFAULT_AUTO_SPEAK_SENTENCE_DELAY_MS = 3000L
         const val DEFAULT_PARTIAL_SENTENCE_AUTO_RETURN_MS = 5000L
 
-        private val ALLOWED_MAIN_ICON_DELAYS_MS = setOf(0L, 100L, 200L, 300L, 500L, 700L, 1000L)
+        // Keep the formerly implicit 250 ms value valid for existing saved preferences.
+        private val ALLOWED_MAIN_ICON_DELAYS_MS = setOf(0L, 100L, 200L, 250L, 300L, 500L, 700L, 1000L)
         private val ALLOWED_FIXED_TOP_ROW_DELAYS_MS = setOf(0L, 100L, 200L, 300L, 500L, 700L, 1000L)
         private val ALLOWED_SUB_ICON_DELAYS_MS = setOf(0L, 100L, 200L, 300L, 500L, 700L, 1000L, 1500L, 2000L)
         private val ALLOWED_DELAYS_MS = setOf(1000L, 1500L, 2000L, 3000L, 4000L, 5000L)

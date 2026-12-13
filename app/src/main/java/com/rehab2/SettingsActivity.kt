@@ -2806,7 +2806,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val labels = SUB_ICON_DELAY_OPTIONS.map { measure(it.second, "ms") }.toTypedArray()
         val selectedIndex = SUB_ICON_DELAY_OPTIONS
             .indexOfFirst { it.second == settings.subIconSpeakDelayMs }
-            .coerceAtLeast(5)
+            .coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle(t("android.layout_activity_settings_editsubicondelay_hint"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->

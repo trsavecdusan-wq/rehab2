@@ -157,6 +157,11 @@ try:
  (out/'image-transport.txt').write_text(images)
  assert 'imageTest=PASS:' in images,images
  checks.append('Installed APK Android codecs: eight EXIF orientations, >2 MiB source immutable, transport bounds, metadata stripped, invalid input rejected')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='design_system':
+  exec(Path('tests/package-fg/design_system_ui.py').read_text())
+  design_system_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'initial design system and speech timing; full P3 acceptance still required'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='mirror_geometry':
   exec(Path('tests/package-cd/mirror_geometry_ui.py').read_text())
   mirror_geometry_ui(active)
