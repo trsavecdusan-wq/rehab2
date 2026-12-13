@@ -213,6 +213,11 @@ try:
   design_learning_variants(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'remaining learning presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='design_reports':
+  exec(Path('tests/package-fg/design_reports_ui.py').read_text())
+  design_reports_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'therapist and document presentation; synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='legacy_routes':
   exec(Path('tests/aac-recovery/legacy_routes_ui.py').read_text())
   legacy_routes_ui(active)
