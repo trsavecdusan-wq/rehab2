@@ -16,7 +16,7 @@ def design_modules_ui(active):
  tap(save('p3-games-opt-in-confirm'),sl['ui.confirm']);tap(seek(sl['ui.save']),sl['ui.save']);tap(save('p3-games-save'),sl['ui.confirm'])
  restart();adb('shell','am','force-stop',pkg)
  stations=[dict(stationUuid='ci-radio-full',name='Radio Antena (105.2 MHz)',buttonLabel='Radio\nAntena (105.',streamUrl='https://invalid.example/never-play',page=1,position=1),dict(stationUuid='ci-radio-custom',name='Another station',buttonLabel='MOJ RADIO',streamUrl='https://invalid.example/never-play2',page=1,position=2)]
- radio=data+'/files/radio/stations.json';push_text(radio,json.dumps(dict(stations=stations)))
+ radio=data+'/files/radio/stations.json';shell('mkdir -p '+data+'/files/radio');shell('chown '+uid+':'+uid+' '+data+'/files/radio');push_text(radio,json.dumps(dict(stations=stations)))
  radio_before=shell('cat '+radio)
  def open_module(pack,which):
   t=save('p3-module-entry')

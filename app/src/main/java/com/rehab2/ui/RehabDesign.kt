@@ -140,6 +140,11 @@ object RehabDesign {
     /** Patient actions retain case (e.g. learning letters) and wrap whole words. */
     fun patientButton(view: Button) {
         button(view)
+        // Some activities supply their own weighted LayoutParams. Keep the visual
+        // gap inside the drawable so those layouts cannot discard shared margins.
+        val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
+        view.background = android.graphics.drawable.InsetDrawable(view.background, 0, dp(view.context, 4), 0, dp(view.context, 4))
+        view.setPadding(padding[0], padding[1], padding[2], padding[3])
         view.textSize = 21f
         view.gravity = Gravity.CENTER
         view.setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
