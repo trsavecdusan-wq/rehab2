@@ -17,7 +17,7 @@
       "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
-      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
     },
     {
       "id": "soca_r2_p03_r3_c2",
@@ -34,7 +34,7 @@
       "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
-      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
     },
     {
       "id": "soca_r2_p03_r3_c4",
@@ -51,7 +51,7 @@
       "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
-      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
     },
     {
       "id": "soca_r2_p03_r3_c5",
@@ -68,7 +68,7 @@
       "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
-      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
     },
     {
       "id": "soca_r2_p04_r2_c2",
@@ -85,7 +85,228 @@
       "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
       "activation": "PREVIEW_ONLY",
       "semantic_mapping": "PENDING",
-      "limitation": "Uses only detail visible in supplied low-resolution reference; no reconstruction of parts absent from reference."
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r2_c2",
+      "original_sha256": "88b4baebc5afb2229465fc76c91eed94e8b407e2338d14004f7fde1514ed378f",
+      "reference_sha256": "ecb84a81eee085b86b74312978055ec5f8b7b96f53185efd787314a10f09a3a1",
+      "bounds": [
+        15,
+        8,
+        110,
+        106
+      ],
+      "corrected_sha256": "79b0ad0ce6b19686282b0b4a32baedefbfae8f705aced7b601ffa5aabdb73b6b",
+      "path": "Icons/soca_r2_p06_r2_c2.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r2_c3",
+      "original_sha256": "c5025688762632bab761241e7f6b527925c4ed9e4c72cc84a40c5c4c3567c124",
+      "reference_sha256": "918388f828b298156ce4d74146d5aeead2d4e12e7fa3e58dccfcad05640e2024",
+      "bounds": [
+        19,
+        12,
+        108,
+        106
+      ],
+      "corrected_sha256": "beb3fe66cb302388c2a7b723f0f940b0e0bdd49238218035b93562f08eb8757d",
+      "path": "Icons/soca_r2_p06_r2_c3.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r2_c5",
+      "original_sha256": "425ca1e009232f75f1b3779e3f3628418a0065beaca4a03d70fee7422c03430f",
+      "reference_sha256": "be1704ce6b58a24f5591fc4785d17e7b7f0e721bf63d6254063d24d888d564a4",
+      "bounds": [
+        22,
+        9,
+        108,
+        109
+      ],
+      "corrected_sha256": "c0bd61bb5a0495ca1412ed8b4f6806bb38aea566b93f446f94716b823c9a98aa",
+      "path": "Icons/soca_r2_p06_r2_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r3_c1",
+      "original_sha256": "06b95f0fa850a120e7115104003e82c273162b43e0ac282e61f9a549c0c967ba",
+      "reference_sha256": "8dafe3fc915d4e30251b240e154b803e4b8de8c79024401274544ee20ca6d5b4",
+      "bounds": [
+        16,
+        16,
+        112,
+        107
+      ],
+      "corrected_sha256": "928e870d998258d5c05379d96d3ff6da5f7a5086d35dae50fdb8bc4c383c75a2",
+      "path": "Icons/soca_r2_p06_r3_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r3_c4",
+      "original_sha256": "2179b17988f6064b61bf6af5a113d69762101b450500dc1cd44cbfcb0bb1331a",
+      "reference_sha256": "19a2c1f6b8e66377ac4b39526eaa69856874974a19c634572936c3398f1354ef",
+      "bounds": [
+        10,
+        10,
+        106,
+        109
+      ],
+      "corrected_sha256": "af2d68a2ed117e6c0c4b19e762b3a0a52717033c2327457e13713be22c34e4c8",
+      "path": "Icons/soca_r2_p06_r3_c4.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r3_c5",
+      "original_sha256": "37d254757ba81003c2753b171809276fb4c7b8bb1f167cdaff45273892ef3261",
+      "reference_sha256": "2fe5d08c7444459e5fce21ffcb2fe69f169883a589b040c43f8c29eb563f78cc",
+      "bounds": [
+        8,
+        13,
+        120,
+        109
+      ],
+      "corrected_sha256": "f8dd05301c5742a7fc9f0d600b84afe5e0af24b95c001b4966711f2829bfa3a2",
+      "path": "Icons/soca_r2_p06_r3_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r4_c1",
+      "original_sha256": "937c99c5759b950d5281143d5f6b57cbd4d19749beb1a6898bcfde3fac068935",
+      "reference_sha256": "006426f36028d509989b8d2b75f88413c79bfc62c56a519e23d60b60df194d13",
+      "bounds": [
+        3,
+        10,
+        105,
+        110
+      ],
+      "corrected_sha256": "bf8dc500d5fafe8b698e99e5c40b003d8eab260005b447820d0bdb497ce8cc5e",
+      "path": "Icons/soca_r2_p06_r4_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r4_c3",
+      "original_sha256": "e4891b1f29aad11fb04f4cbcdca31615f57566fddf6f6311529df811f73be4ac",
+      "reference_sha256": "6fa5bc8c9c22065dcaa3e575f6d7744cc9893ebf7714c4844aef4653428bd588",
+      "bounds": [
+        3,
+        18,
+        120,
+        110
+      ],
+      "corrected_sha256": "018a97825bd38e43522a6d74ad90bf5840a2d39f3d4d9030ab7b192e3f7cc1bd",
+      "path": "Icons/soca_r2_p06_r4_c3.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r4_c5",
+      "original_sha256": "5d28e0c872b54aaa3e0083f088a4daa13a12a4889af0731d4f83d682840ea290",
+      "reference_sha256": "8c21a2e763a2a0dfce88fc438ac2c7db1a68718ab3855cf2f4f5d72f9732ed03",
+      "bounds": [
+        5,
+        14,
+        120,
+        112
+      ],
+      "corrected_sha256": "4f74bbf27b3c50993b1c8d6839cb646b2004e9dcf7d4e1dcd0fb5fdb89e54c58",
+      "path": "Icons/soca_r2_p06_r4_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r5_c1",
+      "original_sha256": "58d0e318e0bebb40f589792dfe87d5525994b2463b5d590a5a1ebd2e807ad754",
+      "reference_sha256": "64afa45e3c5f432b4f27651aa7f8117611cf480f64ea37d6b3d711a83f369409",
+      "bounds": [
+        0,
+        14,
+        117,
+        110
+      ],
+      "corrected_sha256": "3154e05b9b6cc3f1a44b81db48a506db4b51188bbe94f2a89be3e465320436d2",
+      "path": "Icons/soca_r2_p06_r5_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r5_c3",
+      "original_sha256": "aa35f4bc6d970d63ff31fdb8e49a7d709da89f27cb0b398d856734faea8329be",
+      "reference_sha256": "22643404f115da88290f8ec7edcac1763e62d006adba06d1592adde1e297b4ac",
+      "bounds": [
+        3,
+        20,
+        115,
+        113
+      ],
+      "corrected_sha256": "893529dd2d9440ddfeb6a89e791479e07e5c927c0fa579cbccb3466d566081f2",
+      "path": "Icons/soca_r2_p06_r5_c3.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r5_c5",
+      "original_sha256": "b19fa2b4e4f323fa20f0136a6ce7e3add6739e025e7653e9ce088b41f2e728e7",
+      "reference_sha256": "69ac60312715fb31f14c5e871af67a6469585fd768492113d13f48d346b4ae12",
+      "bounds": [
+        7,
+        17,
+        120,
+        113
+      ],
+      "corrected_sha256": "f7ad950ee05e494629c096ce12b557ca5e4aff71708c3a4ad79bf09ecdef593c",
+      "path": "Icons/soca_r2_p06_r5_c5.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
+    },
+    {
+      "id": "soca_r2_p06_r6_c1",
+      "original_sha256": "e2e631a943f429ece39be53313f3856c2e069cf428a4babd6b6b8689192072dd",
+      "reference_sha256": "0859a6791e551e47fbcc2385b179a1b9d9ea7e6250bdb8e49e63736aae4cf207",
+      "bounds": [
+        12,
+        18,
+        118,
+        113
+      ],
+      "corrected_sha256": "5121933cf2a6a8697a8ada46ca91ee00e61a80e2e1132f25c2cab5714b2087fe",
+      "path": "Icons/soca_r2_p06_r6_c1.png",
+      "visual_acceptance": "CORRECTED_OUTLINE_REVIEWED",
+      "activation": "PREVIEW_ONLY",
+      "semantic_mapping": "PENDING",
+      "limitation": "Only detail visible in supplied low-resolution reference; existing source-edge loss is not reconstructed. Scan background retained."
     }
   ],
   "authorization": "USER_EXPLICIT_TARGETED_PROGRAMMATIC_CROPS",

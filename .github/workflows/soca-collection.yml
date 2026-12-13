@@ -1,0 +1,30 @@
+name: Soča collection safety
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/*soca*.py'
+      - 'tests/content/**'
+      - 'app/src/main/java/com/rehab2/content/**'
+      - '.github/workflows/soca-collection.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python -m pip install Pillow==11.3.0
+      - run: python -m unittest discover -s tests/content -p 'test_*.py'
+      - name: Native staging and collection regression
+        run: |
+          javac -encoding UTF-8 -d build/soca-native app/src/main/java/com/rehab2/content/ContentPackageStage.java app/src/main/java/com/rehab2/content/SocaCollectionStore.java app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java tests/package-cd/ContentActivityTest.java tests/content/SocaCollectionTest.java
+          java -cp build/soca-native SocaCollectionTest
+          java -cp build/soca-native ContentActivityTest

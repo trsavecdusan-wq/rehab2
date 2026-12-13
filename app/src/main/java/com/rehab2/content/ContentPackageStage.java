@@ -9,9 +9,32 @@ import java.util.zip.*;
 public final class ContentPackageStage {
     public static final long FILE_LIMIT=16L*1024*1024, TOTAL_LIMIT=128L*1024*1024;
     public static File verify(InputStream archive,File staging,Map<String,String> sha256) throws Exception {
-        if(sha256.isEmpty()||sha256.size()>256)throw new IOException("Invalid manifest size");
+        return verify(archive, staging, sha256, false);
+    }
+    /** Explicit collection profile: originals + reviewed derivatives, never executable content. */
+    public static File verifySoca(InputStream archive,File staging,Map<String,String> sha256) throws Exception {
+        return verify(archive, staging, sha256, true);
+    }
+    static void validateManifest(Map<String,String> sha256, boolean soca) throws IOException {
+        if(sha256==null||sha256.isEmpty()||sha256.size()>(soca?828:256))throw new IOException("Invalid manifest size");
+        HashSet<String> folded=new HashSet<>(); int originals=0;
+        for(var e:sha256.entrySet()) {
+            String name=e.getKey(), hash=e.getValue();
+            if(name==null||hash==null||!safe(name)||!hash.matches("[a-f0-9]{64}")||
+                !folded.add(name.toLowerCase(Locale.ROOT)))throw new IOException("Invalid manifest");
+            if(soca) {
+                if(!name.equals("catalog.json")&&!name.equals("manifest.json")&&!name.matches("(Original|Corrected)/soca_[a-z0-9_]+\\.png"))throw new IOException("Invalid collection entry");
+                if(name.startsWith("Original/")) originals++;
+                if(name.startsWith("Corrected/")&&!sha256.containsKey(name.replace("Corrected/","Original/")))throw new IOException("Correction without original");
+            }
+        }
+        if(soca&&(!sha256.containsKey("catalog.json")||originals<1||originals>413))throw new IOException("Invalid collection originals");
+    }
+    private static File verify(InputStream archive,File staging,Map<String,String> sha256,boolean soca) throws Exception {
+        // Snapshot protects the allowlist from a caller changing it during streaming.
+        sha256=sha256==null?null:new LinkedHashMap<>(sha256);
+        validateManifest(sha256,soca);
         if(staging.exists())throw new IOException("Staging already exists");
-        for(var e:sha256.entrySet())if(!safe(e.getKey())||!e.getValue().matches("[a-f0-9]{64}"))throw new IOException("Invalid manifest");
         if(!staging.mkdirs())throw new IOException("Cannot create staging");
         HashSet<String> seen=new HashSet<>();long total=0;
         try(ZipInputStream zip=new ZipInputStream(archive)) {

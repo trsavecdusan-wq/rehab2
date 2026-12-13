@@ -9,7 +9,7 @@ if(!(Test-Path -LiteralPath $androidJar)){throw 'Android SDK platform 34 is requ
 $classesDir=Join-Path $out ("classes-"+[guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $classesDir,"$out/dex","$out/assets" | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'tests/aac-recovery/legacy-route-fixture.json') -Destination "$out/assets/legacy-route-fixture.json"
-& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d $classesDir (Join-Path $PSScriptRoot 'DumpInstrumentation.java') (Join-Path $PSScriptRoot 'DesignPreviewActivity.java')
+& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d $classesDir (Join-Path $PSScriptRoot 'DumpInstrumentation.java') (Join-Path $PSScriptRoot 'DesignPreviewActivity.java') (Join-Path $repo 'tests/content/SocaAndroidTest.java')
 if($LASTEXITCODE){throw 'Inspector javac failed'}
 & jar cf "$out/classes.jar" -C $classesDir .
 if($LASTEXITCODE){throw 'Inspector class packaging failed'}

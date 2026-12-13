@@ -218,6 +218,13 @@ try:
   design_reports_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'therapist and document presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='soca_collection':
+  probe=adb('shell','am','instrument','-w','-e','socaCollectionTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'soca-collection-android.txt').write_text(probe)
+  assert 'socaCollectionTest=PASS' in probe,probe
+  checks.append(probe.strip())
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'installed APK collection import; synthetic inspector UID only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='legacy_routes':
   exec(Path('tests/aac-recovery/legacy_routes_ui.py').read_text())
   legacy_routes_ui(active)

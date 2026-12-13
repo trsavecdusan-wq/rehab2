@@ -14,11 +14,15 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P5; P3 in obnova 58 poti sta 
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Nobeno trenutno vprašanje ni odprto. Ciljni programski popravki napačnih izrezov so izrecno dovoljeni; izvirniki ostanejo ohranjeni.
 SAFE_WORK_WHILE_WAITING: P5: ločene popravljene kopije, pomenski pregled in omejeni uvozni adapter; brez skupnega OTA ali drugih naprav.
-TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; zaključni grafični CI 49163335296 SUCCESS. Fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav. Soča: vseh 413 parov pregledanih, 5 ciljnih popravljenih kopij vizualno pregledanih, 8 testov orodja PASS; NOT_ACTIVATED. P6 akustični test NOT_TESTED.
+TEST_RESULTS: VERIFIED podpisana 1020 / 11208 (49163335266), isti certifikat; zaključni grafični CI 49163335296 SUCCESS. Fizični negativni test 1018 odpove, isti test 1020 uspe. SM-X306B: TOALETA SL/UK pri 2,0; 1051 datotek in 25 položajev DOM ohranjenih. VERIFIED vseh 58 napisov v dejanskih menijih in aktivacija/povrnitev 18 povezav. Soča: vseh 413 parov pregledanih, 18 ciljnih popravljenih kopij vizualno pregledanih, 27 Python testov PASS; NOT_ACTIVATED. P6 akustični test NOT_TESTED.
 UPDATED_AT: 2026-12-13T22:37:04+01:00
 ```
 
 
+
+## P5 kandidat 1022 / 11210 – še ni nameščen
+
+Implementiran omejeni lokalni uvoznik zbirke Soča z izrecno ločenim shranjevanjem in aktivacijo. 413 izvirnikov + 18 pregledanih popravkov ostane v lokalnem prenosnem paketu; nič ni vključeno v APK ali javno izdajo. 27 Python testov, 32 preverjanj nespremenljive shrambe ter 17 regresijskih preverjanj starega uvoznika/aktivnosti uspe. Pripomoček za Androidovo preverjanje 413 sintetičnih slik se zgradi. Prevod kandidata in končno Androidovo izvajanje sta še v teku; to ni potrditev fizičnega uvoza ali dokončanega P5.
 
 ## Trenutni rezultat 1020 / 11208
 

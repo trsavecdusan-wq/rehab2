@@ -56,6 +56,7 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     private fun storedSpeech(item: AacItem) = AacEditorStorage.storedSpeech(item, editLanguage)
     private lateinit var galleryImagePicker: ActivityResultLauncher<Intent>
     private lateinit var personalImagePicker: ActivityResultLauncher<Intent>
+    private lateinit var socaCollectionPicker: ActivityResultLauncher<Array<String>>
     private var pendingPersonalItemId: String? = null
     private var pendingPersonalPatientId: String? = null
     private var pendingPersonalRefresh: (() -> Unit)? = null
@@ -78,6 +79,9 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        socaCollectionPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importSocaCollection(uri)
+        }
         editLanguage = savedInstanceState?.getString("editorLanguage")
             ?.takeIf { it in com.rehab2.settings.L10n.supported() }
             ?: com.rehab2.aac.AacLanguageResolver.displayLanguage(this).takeIf { it in com.rehab2.settings.L10n.supported() }
@@ -137,6 +141,16 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun renderPageButtons() {
         pageButtons.removeAllViews()
+        pageButtons.addView(Button(this).apply {
+            text = t("soca.import.title"); com.rehab2.ui.RehabDesign.button(this, "icons")
+            setOnClickListener {
+                com.rehab2.ui.RehabDesign.report(this@AacEditorActivity, t("soca.import.title"), t("soca.import.explanation"), listOf(
+                    com.rehab2.ui.RehabDesign.ReportAction(t("editor.cancel"), android.R.id.button1) {},
+                    com.rehab2.ui.RehabDesign.ReportAction(t("soca.import.choose"), android.R.id.button2) {
+                        socaCollectionPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
+                    }))
+            }
+        })
         pageButtons.addView(Button(this).apply {
             text = t("aac.routes.title"); com.rehab2.ui.RehabDesign.button(this, "icons")
             setOnClickListener { showLegacyRouteReview() }
@@ -213,6 +227,22 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
                 com.rehab2.ui.RehabDesign.report(this, t("aac.routes.title"), message, actions)
             }
         }, "aac-route-review").start()
+    }
+    private fun importSocaCollection(uri: Uri) {
+        val progress = AlertDialog.Builder(this).setMessage(t("soca.import.running")).setCancelable(false).show()
+        val app = applicationContext
+        Thread({
+            val result = runCatching { com.rehab2.aac.AacSocaCollection.importUri(app, uri) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                progress.dismiss()
+                val imported = result.getOrNull()
+                val message = if (imported == null) t("soca.import.failed") else
+                    t("soca.import.saved", "symbols" to imported.symbols, "corrections" to imported.corrections)
+                com.rehab2.ui.RehabDesign.report(this, t("soca.import.title"), message, listOf(
+                    com.rehab2.ui.RehabDesign.ReportAction(t("ui.confirm"), android.R.id.button1) {}))
+            }
+        }, "soca-collection-import").start()
     }
     private fun runLegacyRouteChange(operation: () -> Unit) {
         val progress = AlertDialog.Builder(this).setMessage(t("aac.audit.running")).setCancelable(false).show()

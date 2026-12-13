@@ -6875,5 +6875,11 @@
   "aac.routes.apply": "SHRANI KOPIJO IN UPORABI POTI",
   "aac.routes.undo": "POVRNI PREJŠNJE POTI",
   "aac.routes.saved": "Poti so shranjene. Vrnite se v komunikator. Izvorni podatki in osebne slike so ohranjeni.",
-  "aac.routes.noChanges": "Dodatne povezave niso potrebne."
+  "aac.routes.noChanges": "Dodatne povezave niso potrebne.",
+  "soca.import.title": "URI SOČA – SHRANI ZBIRKO",
+  "soca.import.explanation": "Izberite pripravljeno datoteko ZIP. Slike se shranijo za uporabo brez interneta. Osebne slike in komunikacijska mreža ostanejo nespremenjene. Vključitev simbolov sledi ločenemu pregledu pomenov.",
+  "soca.import.choose": "IZBERI ZBIRKO ZIP",
+  "soca.import.running": "Preverjam in shranjujem zbirko …",
+  "soca.import.saved": "Zbirka je shranjena: {symbols} izvirnih simbolov in {corrections} pregledanih popravkov. Simboli še niso vključeni v komunikator. Osebne slike in nastavitve so ohranjene.",
+  "soca.import.failed": "Zbirke ni bilo mogoče varno uvoziti. Preverite, da ste izbrali pripravljeno zbirko URI SOČA. Obstoječe slike in nastavitve niso spremenjene."
 }

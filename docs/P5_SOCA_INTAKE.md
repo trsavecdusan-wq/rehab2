@@ -26,6 +26,18 @@ Prvih pet kopij (UHO, PTICA, OREL, ŠTORKLJA, PES) je pripravljenih v lokalni `U
 
 Osem sintetičnih testov priprave uspe, vključno z nespremenjenostjo izvirnikov, ponovljivostjo, zavrnitvijo prepisovanja, mejami izreza in odstranitvijo metapodatkov. To ni test Androidove aktivacije. Nobena kopija še ni zamenjala pacientove slike.
 
+## Omejeni uvoznik – kandidat 1022 / 11210
+
+Ločeni popravki so razširjeni na 18 slik: prvih pet in 13 sadnih motivov (jabolko, hruška, jagoda, breskev, grozdje, pomaranča, češnja, melona, limona, kivi, avokado, maline, robide). Pregledano je povrnjeno vidno obrisno gradivo brez ostankov naslovov; morebitni že odrezani robovi priložene reference ostanejo izrecna omejitev. Trenutna lokalna zbirka je `URI_SOCA_CORRECTED_04`; prvih pet popravkov je nespremenjenih.
+
+`build_soca_collection.py` uporablja obstoječi vhodni validator in ustvari en ZIP za Android: 413 nespremenjenih izvirnikov, 18 pregledanih ločenih kopij, katalog SL/UK in manifest kontrolnih vsot. Reference, preglednice in tehnična navodila ostanejo na računalniku. Novi uvoznik ponovno uporabi `ContentPackageStage` z izrecnim omejenim profilom (največ 413 izvirnikov + 413 popravkov + dva indeksa); splošna meja 256, 16 MiB/datoteko in 128 MiB skupaj ostane.
+
+`SocaCollectionStore` shrani nespremenljivo različico zbirke pod vsebinsko kontrolno vsoto. Obstoječa identična zbirka se ponovno preveri, poškodovana se zavrne brez prepisa. Nedokončana kopija se ne objavi. Androidov adapter dodatno preveri dekodiranje vsake PNG, meje slike, oba jezika, vse ID-je in izrecno neaktivni status. Novi gumb je znotraj obstoječega zaščitenega urejevalnika; uporablja centralni grafični sistem in prevode. **Uvoz ne pomeni aktivacije ali spremembe pacientovega kataloga.**
+
+VERIFIED_LOCAL: 27 Python testov (12 vhod, 8 popravki, 7 prenosni adapter), 32 preverjanj shrambe ter 17 regresijskih preverjanj starega uvoza/aktivnosti. Novo Androidovo instrumentacijo sestavlja 413 sintetičnih slik; dejansko izvajanje še čaka podpisani kandidat. Zbirka še ni uvožena v pacientovo aplikacijo. Podpisana gradnja, fizični uvoz, ponovni zagon/nadgradnja, pomenske preslikave in aktivacija ostajajo IN_PROGRESS oziroma NOT_TESTED.
+
+Natančnejša razlaga pregleda: 339 od 413 vrstic ima vsaj eno opažanje, med njimi tudi namenoma prikazan del telesa, prepoznaven že odrezan rob izvorne reference ali blagovna znamka. 206 vrstic je razvrščenih kot dodatni slikovni/kontekstni pregled; 207 kot pregledane z nedokončano preslikavo (133 od teh ima opisno opažanje). Nobena od teh skupin ni samodejno odobrena za aktivacijo.
+
 ## Evidenca priprave in zgodovinski pregledi
 
 Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPacks/URI_SOCA` v lokalnem checkoutu. Mapa je izključena iz Gita in ni Androidov asset. ZIP-i in vsebina so ohranjeni bajtno; ni novega izrezovanja, spremembe ozadij, prevajanja ali regeneriranja ikon.
