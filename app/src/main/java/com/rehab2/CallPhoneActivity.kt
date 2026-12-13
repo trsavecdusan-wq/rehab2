@@ -76,7 +76,16 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         val active=CallNetwork.active
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
         if(active!=null){host.addView(root);media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
-        host.addView(ScrollView(this).apply{isFillViewport=true;addView(root)})
+        val scroll=ScrollView(this).apply{isFillViewport=true;addView(root)}
+        val actions=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            setPadding(dp(16),0,dp(16),dp(12))
+        }
+        if(settingsOpen)host.addView(scroll) else host.addView(LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+            addView(actions,LinearLayout.LayoutParams(-1,-2))
+        },FrameLayout.LayoutParams(-1,-1))
         if(!CallTranscription.noticeShown(this)&&!noticeOpen){
             noticeOpen=true
             androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.transcription"))
@@ -87,10 +96,10 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
                 }.setCancelable(false).show()
         }
         if(settingsOpen){settings();return}
-        home(generation)
+        home(generation,actions)
         lobby?.refreshUi()
     }
-    private fun home(generation:Long){
+    private fun home(generation:Long,actions:LinearLayout){
         val bar=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;root.addView(this)}
         text(bar,"REHAB",24f).layoutParams=LinearLayout.LayoutParams(0,-2,1f)
         button(bar,t("phone.flag")){chooseLanguage()}.apply{id=R.id.phoneLanguage;contentDescription=t("ui.interfaceLanguage");layoutParams=LinearLayout.LayoutParams(dp(60),dp(56))}
@@ -103,7 +112,8 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
             setImageResource(android.R.drawable.ic_menu_myplaces);background=surface(0xffe6eef4.toInt());card.addView(this,LinearLayout.LayoutParams(-1,minOf(dp(220),(resources.displayMetrics.heightPixels*.22).toInt())))}
         val name=text(card,CallIdentity.remote(this),24f).apply{id=R.id.phonePatientName;gravity=Gravity.CENTER}
         val status=text(card,t("phone.checking"),16f).apply{id=R.id.phoneConnectionStatus;gravity=Gravity.CENTER;accessibilityLiveRegion=android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE}
-        val call=button(root,t("phone.startCall")){}.apply{id=R.id.phoneStartCall;minHeight=dp(88);textSize=25f;setTextColor(Color.WHITE)
+        // Keep the primary action reachable when large text makes the identity/status scroll.
+        val call=button(actions,t("phone.startCall")){}.apply{id=R.id.phoneStartCall;minHeight=dp(88);textSize=25f;setTextColor(Color.WHITE)
             setSingleLine(false);maxLines=2
             background=surface(green);isEnabled=false;alpha=.55f
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.phone_video_call,0,0,0);compoundDrawablePadding=dp(12)}

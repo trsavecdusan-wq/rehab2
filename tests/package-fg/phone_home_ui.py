@@ -45,13 +45,21 @@ def phone_home_ui(scales=('1.3',)):
     assert all(sum(count for count,color in histogram if all(abs(color[c]-wanted[c])<12 for c in range(3)))>100 for wanted in colors),'Synthetic portrait was not rendered'
     assert node(t,'com.rehab2:id/phoneSettings').get('content-desc')==pack['phone.settings']
     assert not node(t,'com.rehab2:id/phoneSettings').get('text'),'Gear must not have a caption'
-    assert node(t,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
     call=node(t,'com.rehab2:id/phoneStartCall');assert call is not None and call.get('enabled')=='false'
     assert call.get('text')==pack['phone.startCall']
     bounds=list(map(int,re.findall(r'\d+',call.get('bounds'))));content=node(t,'android:id/content')
     frame=list(map(int,re.findall(r'\d+',content.get('bounds'))))
     assert bounds[2]<=frame[2] and bounds[3]<=frame[3],('Call button partly offscreen at 360dp / requested font',bounds,frame)
     assert node(t,pack['call.automaticTranscript']) is None and node(t,pack['diagnostics.title']) is None,'Technical settings leaked onto home'
+    status=seek('com.rehab2:id/phoneConnectionStatus')
+    assert node(status,'com.rehab2:id/phoneConnectionStatus').get('text')==pack['phone.unavailable'],'Offline was presented as pending approval or online'
+    assert list(map(int,re.findall(r'\d+',node(status,'com.rehab2:id/phoneStartCall').get('bounds'))))==bounds,'Call action scrolled away with long identity/status'
+    save('fg-phone-scrolled-status-'+scale+'-'+language)
+    for _ in range(10):
+     t=save('fg-phone-header-return')
+     if node(t,'com.rehab2:id/phoneSettings') is not None:break
+     scroll_page(t,False)
+    assert node(t,'com.rehab2:id/phoneSettings') is not None
     tap(t,'com.rehab2:id/phoneSettings')
     tap(seek(pack['diagnostics.title']),pack['diagnostics.title'])
     assert node(save('fg-phone-diagnostics-'+scale+'-'+language),pack['diagnostics.copy']) is not None
