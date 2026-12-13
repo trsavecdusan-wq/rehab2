@@ -49,7 +49,7 @@ public final class S0AndroidTest {
             // Same old sorting API used by both guided-path callers, with changing persisted usage.
             Class<?> starter=loader.loadClass("com.rehab2.aac.AacStarterContentV1");
             List<?> all=(List<?>)starter.getMethod("items").invoke(starter.getField("INSTANCE").get(null));
-            List<Object> fixed=new ArrayList<>();for(String id:Arrays.asList("water","milk","tea"))for(Object row:all)if(row.getClass().getMethod("getId").invoke(row).equals(id))fixed.add(row);
+            List<Object> fixed=new ArrayList<>();for(String id:Arrays.asList("water","milk_drinks","tea"))for(Object row:all)if(row.getClass().getMethod("getId").invoke(row).equals(id))fixed.add(row);
             check(fixed.size()==3);Class<?> usage=loader.loadClass("com.rehab2.aac.AacUsageStats");Object api=usage.getField("INSTANCE").get(null);
             Method sort=usage.getMethod("sortByUsage",Context.class,List.class);
             for(int i=1;i<=100;i++) {
