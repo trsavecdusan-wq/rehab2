@@ -208,6 +208,11 @@ try:
   games_ui(active)
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'signed games UI, protected configuration, common encrypted persistence; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='design_music':
+  exec(Path('tests/package-fg/design_music_ui.py').read_text())
+  design_music_ui(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'populated music presentation, synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='music':
   exec(Path('tests/package-fg/music_ui.py').read_text())
   music_ui(active)
