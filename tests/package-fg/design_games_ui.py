@@ -58,6 +58,20 @@ def design_games_ui(active,scales):
      t=save('p3-games-active-'+name);assert visible(t,pack['games.exit'])
      click(pack['games.help'],'p3-games-help-entry-'+name)
      t=save('p3-games-help-'+name);assert visible(t,pack['games.exit'])
+     if kind=='memory':
+      symbols={pack['games.symbol.'+str(i)] for i in range(6)}
+      cards=[n.get('content-desc') for n in t.iter('node') if n.get('class')=='android.widget.Button' and n.get('content-desc') in symbols]
+      assert len(cards)==4,(name,'Expected configured two pairs',cards)
+      click(pack['games.next'],'p3-games-hide-help-'+name)
+      for symbol in dict.fromkeys(cards):
+       positions=[i+1 for i,value in enumerate(cards) if value==symbol];assert len(positions)==2
+       for position in positions:
+        click(pack['games.hiddenCard'].replace('{count}',str(position)),'p3-games-match-'+name+'-'+str(position))
+      expected=pack['games.memory.result'].replace('{pairs}','2').replace('{attempts}','2').replace('{misses}','0')
+      find(expected,'p3-games-result-'+name)
+      find(pack['games.resultMeaning'],'p3-games-result-meaning-'+name)
+      click(pack['games.home'],'p3-games-result-home-'+name)
+      continue
      click(pack['games.pause'],'p3-games-pause-entry-'+name)
      t=save('p3-games-paused-'+name)
      for key in ('exit','resume','stop'):assert visible(t,pack['games.'+key]),(name,key)
@@ -66,6 +80,6 @@ def design_games_ui(active,scales):
     if language=='uk':
      tap(save('p3-games-restore-flag'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-games-restore-options'),'SI')
   assert shell(f'cat {root}/active.properties')==active
-  checks.append('P3 actual seven non-photo games SL/UK fonts '+','.join(scales)+': protected opt-in, explicit start, help, pause/resume controls and voluntary stop; unchanged UUID/home grid. Synthetic sessions only, no completed-result or photo-game claim.')
+  checks.append('P3 actual seven non-photo games SL/UK fonts '+','.join(scales)+': protected opt-in, explicit start/help, memory completed by four actual card choices, readable result and meaning, other games pause/resume controls and voluntary stop; unchanged UUID/home grid. Synthetic sessions only; no photo-game or other completed-result claim.')
  finally:
   shell('settings put system font_scale '+(font if re.fullmatch(r'[0-9.]+',font) else '1.0'))

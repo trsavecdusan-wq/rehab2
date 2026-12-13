@@ -75,7 +75,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
         root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{RehabDesign.text(this);textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
-        usageNotice=if(usagePermission.enabled)TextView(this).apply{text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
+        usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
     private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}
     private fun <T> work(run:()->T,done:(T)->Unit){if(closed)return;busy=true;val token=screen
@@ -144,7 +144,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         helped=false;answered=false;wordPlayed=false;responseElapsed=0;shown=SystemClock.elapsedRealtime();renderQuestion();persist("ACTIVE")
     }
     private fun image(item:LearningCatalog.Item,parent:LinearLayout){
-        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
+        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
         val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(120)))
         val token=screen;worker.execute{val bitmap=runCatching {
             val options=BitmapFactory.Options().apply{inSampleSize=2}
@@ -158,14 +158,14 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             val previous=items[round%items.size];image(previous,root)
             message.text=instruction("content.learning.next","word" to previous.word(wordLanguage()))
         }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root)
-        else if(mode!="spoken_image")root.addView(TextView(this).apply{text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
+        else if(mode!="spoken_image")root.addView(TextView(this).apply{RehabDesign.text(this);text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
         button(t("screen.learning.4900a261670e")){if(s.resultAllowed(owner,token)){if(wordPlayed)record.put("repeats",record.getInt("repeats")+1);if(mode!="spoken_image"){helped=true;record.put("help",record.getInt("help")+1)};wordPlayed=true;speak(item)}}
         val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid)
         val left=com.rehab2.patient.PatientProfileStore.load(this).controlHand=="left"
         choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row)
             (if(left)rowItems else rowItems.reversed()).forEach{option->val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(0xffe6eef4.toInt());minimumHeight=dp(140);isClickable=true;isFocusable=true}
                 row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
-                if(mode=="image_word")card.addView(TextView(this).apply{text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
+                if(mode=="image_word")card.addView(TextView(this).apply{RehabDesign.text(this);text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
                 card.contentDescription=option.word(wordLanguage())
                 card.setOnClickListener{if(!current()||!foreground||busy||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
                     speech.stop();answered=true;val correct=option.id==item.id;val key=if(correct)"correct" else "incorrect";record.put(key,record.getInt(key)+1)

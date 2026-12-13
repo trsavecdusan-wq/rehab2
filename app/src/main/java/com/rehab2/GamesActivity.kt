@@ -253,7 +253,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         target?.let{g->
             message.text=t("target.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
                 t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "${g.kind}.choose")
-            if(g.kind=="bubbles")root.addView(TextView(this).apply{
+            if(g.kind=="bubbles")root.addView(TextView(this).apply{RehabDesign.text(this);
                 text=L10n.text("content.learning.word.${targetColors[g.target]}",L10n.ui(this@GamesActivity));textSize=30f
                 setTextColor(0xff202020.toInt());setBackgroundColor(0xfff0f3f5.toInt());gravity=android.view.Gravity.CENTER;minHeight=dp(60)
                 setPadding(dp(16),dp(6),dp(16),dp(6));compoundDrawablePadding=dp(12)
@@ -280,7 +280,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         sorting?.let{g->
             message.text=t("sorting.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
                 t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "sorting.choose")
-            root.addView(TextView(this).apply{text=sortingLabel(g.card);textSize=24f;gravity=android.view.Gravity.CENTER
+            root.addView(TextView(this).apply{RehabDesign.text(this);text=sortingLabel(g.card);textSize=24f;gravity=android.view.Gravity.CENTER
                 contentDescription=t("sorting.card","label" to sortingLabel(g.card));setCompoundDrawables(null,SortingToken(g.card,dp(100)),null,null)
                 setPadding(dp(8),dp(10),dp(8),dp(10))})
             g.baskets.indices.toList().chunked(2).forEach{indices->val row=LinearLayout(this);root.addView(row)
@@ -343,14 +343,14 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(140)))
-            root.addView(TextView(this).apply{text=t("puzzle.board");textSize=20f})
+            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.board");textSize=20f})
             (0 until g.size).toList().chunked(g.columns).forEach{indices->val row=LinearLayout(this);root.addView(row)
                 indices.forEach{i->button(if(g.placed(i)||helpShowing)"" else number(i+1),row){
                     if(active()&&!helpShowing&&g.place(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.placed(i))message.text=t("puzzle.another")}}
                 }.apply{minHeight=dp(90);contentDescription=t("puzzle.slot","count" to number(i+1));isEnabled=!g.placed(i)&&g.selection>=0&&!helpShowing
                     if(g.placed(i)||helpShowing)setCompoundDrawables(null,PuzzleTile(photo.image,g,i).apply{setBounds(0,0,dp(64),dp(64))},null,null)} }
             }
-            root.addView(TextView(this).apply{text=t("puzzle.pieces");textSize=20f})
+            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.pieces");textSize=20f})
             g.order.filter{!g.placed(it)}.chunked(g.columns).forEach{indices->val row=LinearLayout(this);root.addView(row)
                 indices.forEach{i->button("",row){if(active()&&!helpShowing&&g.select(i)){persist("ACTIVE");render()}}.apply{
                     minHeight=dp(90);contentDescription=t("puzzle.piece","count" to number(i+1));isEnabled=!helpShowing
@@ -393,20 +393,20 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(!ok)runOnUiThread{if(current())message.text=t("storageError")}}
     }
     private fun complete(){account();session?.complete();persist("COMPLETED");page(t("complete"));message.text=t("resultMeaning")
-        memory?.let{g->root.addView(TextView(this).apply{text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
-        blocks?.let{g->root.addView(TextView(this).apply{text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
-        target?.let{g->root.addView(TextView(this).apply{text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
-        sorting?.let{g->root.addView(TextView(this).apply{text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
+        memory?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
+        blocks?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
+        target?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
+        sorting?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
         garden?.let{g->root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))
-            root.addView(TextView(this).apply{text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
+            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
         coffee?.let{g->message.text=t("coffee.resultMeaning");coffeePlan(g)}
         memories?.let{message.text=t("memories.resultMeaning")}
-        puzzle?.let{g->root.addView(TextView(this).apply{text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
+        puzzle?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
             puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
         }
         button(t("home")){loadHome()}
     }
-    private fun coffeePlan(game:CoffeeGame){for(category in 0..2)root.addView(TextView(this).apply{
+    private fun coffeePlan(game:CoffeeGame){for(category in 0..2)root.addView(TextView(this).apply{RehabDesign.text(this);
         text=t("coffee.option.$category.${game.choice(category)}");textSize=24f;minHeight=dp(84);gravity=android.view.Gravity.CENTER_VERTICAL
         compoundDrawablePadding=dp(16);setCompoundDrawables(CoffeePicture(category,game.choice(category),dp(68)),null,null,null)
     })}
