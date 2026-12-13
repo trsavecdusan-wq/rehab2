@@ -132,11 +132,25 @@ Ta seznam preprečuje zamenjavo uspešne kompilacije ali posameznega testnega sc
 | Navigacija, radio, vstopi modulov | SL/UK pri vseh štirih povečavah; shranjena imena nespremenjena | Nepojasnjeni prehodi v Glasbo in zapiranje izbirnika potrebujejo korelirano sled, ne grafičnega ugibanja |
 | Nastavitve | Glavni vhodi, premori govora in številni zaščiteni prehodi | Pregled preostalih strani nastavitev po vsebinskih skupinah in dolgih osebnih vrednosti |
 | Učenje in igre | Vhodi, izbira, izhod in prostovoljni začetek v dokumentiranih scenarijih | Vizualna matrika dejanskih aktivnosti, pomoči in rezultatov; vstopni meni ni celotna igra |
-| Risanje | SL/UK × 4 povečave: izbira/prosto platno/premor/zaključek | Skupni slog RehabDesign, drugi motivi in stanja; fizični pregled |
+| Risanje | 998: skupni slog RehabDesign, SL/UK × 4 povečave: izbira/prosto platno/premor/zaključek, različna neaktivna stanja | Drugi motivi in stanja; fizični pregled |
 | Glasba | Prazni seznam SL/UK × 4 povečave | Napolnjeni seznam z dolgimi naslovi in kontrole predvajanja pri velikih pisavah |
 | Galerija | Seznam/fotografija SL/UK × 4 povečave; razmerje slike pregledano; fizični seznam | Preostale osebne dolge vrednosti, če se pojavijo; ohraniti ločen dokaz fotografije P2 |
 | Obnova, diagnostika klicev | Skupni slog, SL/UK × 4 povečave, fiksni izhod; fizični zaščiteni vstopi v navedenem obsegu | Ne trditi, da so bile na pacientovem profilu izvedene obnovitvene spremembe |
-| Telefonski domači zaslon | 996 odpravi dokazano skrito klicno akcijo; tri povečave uspejo | Zaostren test dejanskega pomika pri vseh štirih povečavah je preverjen; fizičnega telefona po zadnjem navodilu ne nadgrajevati |
+| Telefonski domači zaslon | 996 odpravi dokazano skrito klicno akcijo; vse štiri povečave uspejo | Zaostren test dejanskega pomika pri vseh štirih povečavah je preverjen; fizičnega telefona po zadnjem navodilu ne nadgrajevati |
 | Aktivni videoklic | Predhodni funkcionalni dokazi ostanejo ločeni | Vizualna matrika aktivnega/prihodnega/končanega klica pri dogovorjenih povečavah; nov živi klic ni bil izveden |
 
 P3 ostaja IN_PROGRESS. Zbirka Soča je lahko lokalno pripravljena in pregledovana, aktivacija P5 ter P6 pa sledita dogovorjenemu vrstnemu redu.
+
+
+## 998 – skupni slog risanja in neaktivnih tipk
+
+Podpisana gradnja [49097991646](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49097991646) uspe, različica 1.2.998 / 11186, vir `1da00e5e`. Certifikat ostaja `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`; SHA-256 APK `f4f05e590b27b2a78317c623e24a315bc990efae5889828df74d0e5f669a6cdf`.
+
+[UI risanja 49098016949](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49098016949) uspe: dejanski nameščeni razredi centralnega sloga, obnovitev barve po vklopu tipke, SL/UK pri 1,0/1,3/1,45/2,0, zaščiten vklop v sintetičnem profilu, nespremenjena mreža/UUID, izbira/prosto platno/premor/nadaljevanje/zaključek. Vizualno pregledana UK platno in SL izbira pri 2,0: besede cele, tipke v dosegljivem območju, neaktivna Razveljavi/Ponovi vidno ločena. Risalni podatki in potek aktivnosti niso spreminjani. To ni test vseh motivov ali fizična potrditev risanja.
+
+Regresija skupnih zaslonov 49098019328 je uspešna: galerija, obnova in diagnostika SL/UK pri vseh štirih povečavah ter kompaktna diagnostika 360 dp pri 2,0. Vizualno pregledana UK obnova pri 2,0. Dodatni test napolnjene glasbe 49099093883 je še v teku. Glasbeni test uporablja dolgo sintetično ime SL/UK ter tiho WAV-datoteko; ne meri kakovosti govora. 998 je fizično nameščena samo na SM-X306B. Dokazila so lokalno v `build/p3-drawing-998` in `build/p3-998-signed`; brez javne OTA objave.
+
+
+Fizično na SM-X306B (Android 16): nadgradnja 994 → 998 z istim certifikatom uspe. Primerjava po zaključeni zajemni seji potrdi vseh 1051 zunanjih datotek z enakimi SHA-256 in enako glavno mrežo (ID/napis/opis/meje). Prvi lokalni primerjalni zagon je pomotoma stekel pred zaključkom zajema in je zavrnil nepopolnih 915 vrstic; po končanem zajemu je 1051/1051 enakih. To ni bila ugotovljena izguba datotek. Celotne zasebne baze ne označujemo kot primerjane.
+
+Zaščiteni vstop prek obstoječih nastavitev v obnovitveni zaslon uspe; SL pri 2,0 je vizualno pregledana. Nobena obnovitvena akcija, izvoz ali sprememba nastavitev ni sprožena. Običajni NAZAJ vrne prek nastavitev na MainActivity. Zvočnik ostaja STREAM_MUSIC 0/15. Risalna aktivnost na pacientovem profilu ni ustvarjena; njeno risanje je preverjeno na sintetičnem emulatorju. Prva tablica in telefon nista nadgrajena, skupni OTA ni spremenjen.
