@@ -28,8 +28,6 @@ CI 49173816692 je zaznal spremembo inventarja zapisovalnikov. Ročno pregledani 
 
 Nadaljnji bralni pregled OTA je potrdil še odprte vrzeli: prenosnik ne zavrača izrecno HTTP preusmeritev, arhivski pregled uporablja zastavice 0 brez primerjave certifikata, vstop v namestitev preveri le obstoj/velikost, kopiranje starega APK pred preimenovanjem izbriše ciljno datoteko. To so naloge S0.6, ne dokaz varnosti že nameščenih izdaj. Javna 852 ima objavljen SHA-256 asset digest, zato je mogoče preverjanje vezati na obstoječe metapodatke brez menjave podpisovanja ali verzijske sheme.
 
-## Predhodni kandidat 1024 in odložena Soča
-
 ## Nadaljnji kandidat 1028 / 11216 – preverjanje APK
 
 1026 ima uspešno podpisano CI 49174204619. 1028 dodatno pripravi preverjanje paketa, trenutnega podpisnika, metapodatkov VERSION_NAME/VERSION_CODE, paritete in GitHubovega SHA-256 digest pred promocijo prenosa. Vsak skok prenosa zahteva HTTPS; prijavni podatki v URL so zavrnjeni, podpisanih URL ne beleži. Prejšnji preneseni APK ostane do preverjene atomske zamenjave. Kopija za povrnitev uporablja sinhroniziran tok in preverjeno zamenjavo brez predhodnega brisanja starega cilja. Namestitveni vhod preverjanje ponovi izven glavne niti, tudi po dovoljenju Androida za namestitev.
@@ -37,6 +35,8 @@ Nadaljnji bralni pregled OTA je potrdil še odprte vrzeli: prenosnik ne zavrača
 Manjkajoči digest ali metapodatki pomenijo zavrnjen prenos, ne tihega preskoka preverjanja. Javni OTA ni dodatno spreminjan. Podpisni ključ, pravilo sodih rednih/lihih obnovitvenih izdaj in prepoved namestitve nižjega versionCode ostanejo. To še ni fizičen rollback z novejšimi pacientovimi podatki.
 
 Lokalni Kotlin/Java prevod in 53 lokalizacijskih testov uspejo. Novi izolirani Androidov preverjevalnik je pripravljen za pozitivni podpis/hash, napačne metapodatke/pariteto/paket, umaknjeno predizdajo, HTTP preusmeritev in ohranitev starega prenosa ob pokvarjenem APK. Izvajanje na podpisanem kandidatu še čaka. Inventar dodatnega `FileOutputStream` je pregledan: gre za sinhronizirano začasno kopijo starega APK; ne nove pacientove podatke.
+
+## Predhodni kandidat 1024 in odložena Soča
 
 Podpisana 1024 / 11212, CI [49170050269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49170050269), je nameščena samo na SM-X306B. APK SHA-256 `17f17e41cff69cef2fa5208232d6c09ee422a640af6ddcec3d4bd21eafb0805c`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Prvi poskus je ustavil Maven HTTP 429; ponovljeno neuspešno opravilo uspe.
 
@@ -53,3 +53,7 @@ Uporabnik je nato zahteval **čakanje na URI_SOCA 0.4 TRANSPARENT**. Sedanjih 41
 5. BETA-04: po varnostnih pogojih združljiv telefon z ohranjeno vlogo/seznanitvijo; preveriti klice in jezike. Prva tablica šele po celoviti preverjeni kopiji, načrtu povrnitve in dodatni uporabnikovi potrditvi namestitve. Trenutno prvi tablici in telefonu APK nista spremenjena.
 6. BETA-05: vseh 12 uporabnikovih sprejemnih pogojev (zagon, pomoč, kopija/obnova, zapis, položaji, fotografije, Soča, lokalni govor, klici, UI, urejanje, nadgradnja/povrnitev) mora imeti dokaz ali izrecno preostalo omejitev. BETA 1 ni produkcijska izdaja.
 7. BETA-06: združiti uporabnikov pregled, BETA 2, nato preostanek P0–P14. Javnega OTA ne spreminjati brez novega dovoljenja.
+
+## Fizični rezultat 1026
+
+Samo SM-X306B je nadgrajena na 1026 / 11214 iz podpisane gradnje 49174204619. Certifikat je isti; SHA-256 APK `f2c83a72d93ef9468532da415898486c05c978d6eee7293ae4769ebedbc42515`. Izolirani test dejanskih razredov APK uspe z 229 preverjanji, vključno s 100 spremembami statistike uporabe in nespremenjenim vrstnim redom. To niso fizični pacientovi dotiki. Prvi test se je ustavil pri napačnem sintetičnem ID-ju `milk`; z dejanskim `milk_drinks` uspe. Noben pacientov ID ni spremenjen. 1051 zunanjih datotek pred/po nadgradnji ostane enakih; nič izginulih, spremenjenih ali novih. Zasebna baza ni s tem dokazana kot celovito kopirana.

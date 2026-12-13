@@ -13,7 +13,7 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. URI_SOCA 0.4 TRANSPARENT še ni dostavljena; neodvisno delo S0 se nadaljuje.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; pomenske preslikave brez aktivacije starih Sočinih slik.
-TEST_RESULTS: VERIFIED 1024 podpisana, SM-X306B 36 izoliranih preverjanj + emulator SUCCESS; 1051 zunanjih datotek in DOM nespremenjeni (ni celovita kopija). Kandidat 1026: 30 JVM preverjanj in debug prevod PASS, Android test še čaka. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED 1026 / 11214: podpisana CI 49174204619, SM-X306B 229 izoliranih preverjanj + 30 JVM; vseh 1051 zunanjih datotek nespremenjenih (ni celovita kopija). Kandidat 1028 / 11216: OTA varnostni popravek, lokalni prevod PASS; podpisani CI in Android OTA test v teku. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-13T23:36:21+01:00
 ```
 
