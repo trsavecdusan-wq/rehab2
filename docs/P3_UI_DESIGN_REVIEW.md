@@ -157,3 +157,16 @@ Zaščiteni vstop prek obstoječih nastavitev v obnovitveni zaslon uspe; SL pri 
 
 
 [Glasba 49099093883](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49099093883) uspe na istem podpisanem APK 998 brez produkcijskih sprememb. SL/UK pri 1,0/1,3/1,45/2,0, dolg sintetični naslov v obeh pisavah, nameren začetek/premor, dostopne kontrole in izhod, nespremenjeni UUID/izvirna testna datoteka. Vizualno pregledana SL knjižnica in UK predvajalnik pri 2,0: celoten naslov, brez odrezanih besed ali prekrivanja. V pregledanem 800 dp profilu so kontrole dosegljive brez pomika; pomočnik bi pomikal le, če bi bilo potrebno. Zato to ni dokaz izvedenega pomika ali majhnega zaslona. Tiha WAV-datoteka ni test zaznane zvočne kakovosti. Besedila/status/ozadje glasbe še niso vsa vezana na centralne barve, čeprav tipke so; P3 ostaja IN_PROGRESS.
+
+
+## 1000 – dejanske aktivnosti in centralni slog
+
+Podpisana 49139019046 (vir 75914369) in fizična nadgradnja SM-X306B uspeta. APK SHA-256 d38c9e9aa8c05b86d797a567a653ce2eb113d04fefe9d2b0a190639320e6c47d, certifikat isti; 1051 zunanjih datotek in DOM ohranjeni. Prvi zajem po namestitvi ni uspel, ponovitev instrumentacije uspe. Brez javnega OTA ali nadgradnje drugih naprav.
+
+- Igre 49139064422 / 49139067699: spomin, kocke, mehurčki, metulj, razvrščanje, vrt in kava; nameren začetek, pomoč, premor/nadaljevanje/izhod; SL/UK × 1,0/1,3/1,45/2,0. Fotografska igra in končni rezultati niso pokriti.
+- Glasba 49139070984: centralna besedila/ozadje, dolg naslov in kontrole pri vseh štirih povečavah SL/UK. Tiha WAV ne dokazuje kakovosti zvoka.
+- Učenje 49139813082 / 49139816581: SL/UK × štiri povečave, predmeti/ista slika, tri namerne izbire, pomoč, premor/nadaljevanje in končni rezultat. Jezik navodil ostaja SL po ločeni nastavitvi učnega profila; to ni samodejen prevod navodil ob menjavi menija.
+- Vizualno pregledani UK pri 2,0: dolg glasbeni naslov, aktivno učenje in rezultat ter pomoč razvrščanja; cele kontrole brez vidnega prekrivanja. Drugi načini učenja/rezultati terapevta ostajajo odprti.
+- Nova ozka NAV sled: izbirnik odprt 18:35:41, preklican/zaprt 18:36:03 brez spremembe konfiguracije. Poznejše 90-sekundno opazovanje dotika/peresa brez dogodkov ne pojasni preklica. Vzrok ni potrjen; brez naključne spremembe navigacije.
+
+P3 IN_PROGRESS; zadnji zapis dopolnjuje zgornjo zgodovinsko matriko, ne pomeni zaključka vseh zaslonov.

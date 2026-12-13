@@ -5,22 +5,30 @@ CURRENT_PACKAGE: P3
 CURRENT_STATUS: IN_PROGRESS
 CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-USER_DECLARED_EFFORT: HIGH
-REQUESTED_EFFORT: HIGH
+USER_DECLARED_EFFORT: EXTRA HIGH
+REQUESTED_EFFORT: EXTRA HIGH
 NEXT_PACKAGE: P5 (URI Soča), then P6
 RECOMMENDED_EFFORT: HIGH
 EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HIGH.
+EFFORT_CHANGE_REASON: Uporabnik je 13. 12. potrdil EXTRA HIGH pred usklajeno obnovitvijo 58 zgodovinskih poti.
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Ni potreben; P3, nato P5 in P6 pri uporabniško potrjeni zahtevnosti HIGH. Zbirka Soča je prejeta, aktivacija še ni dovoljena brez izpolnjenih sprejemnih kriterijev.
+USER_ACTION: Trenutno ni potreben. Kompleksna obnova poti pri potrjeni EXTRA HIGH; pred aktivacijo ostanejo varnostna kopija, zaščita osebnih izbir in pregled.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
 TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T11:44:10+01:00
+UPDATED_AT: 2026-12-13T18:45:00+01:00
 ```
 
-## P3 – nadaljevanje po 998
+## P3 – preverjena in nameščena 1.2.1000 / 11188
 
-Naslednji kandidat 1.2.1000 / 11188 usklajuje splošna besedila in ozadja glasbe, iger in učenja s centralnim RehabDesign. Dodaja ozko navigacijsko sled v obstoječi omejeni diagnostični shrambi: izvor odpiranja glasbe, življenjski cikel izbire jezika in tehnična sprememba konfiguracije. Brez imen, vsebine, ikon, URI-jev ali žetonov. 2037 ciljnih regresijskih kontrol uspe, vključno z zavrnitvijo zasebnih dodatkov k dovoljenemu diagnostičnemu dogodku. To še ni ugotovljen vzrok nepričakovane navigacije. P3 IN_PROGRESS; 1000 še ni nameščena ali objavljena. Nadaljujejo se manjkajoči vizualni preizkusi dejanskih aktivnosti.
+**VERIFIED:** podpisana gradnja [49139019046](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49139019046), vir `75914369`. Isti certifikat; APK SHA-256 `d38c9e9aa8c05b86d797a567a653ce2eb113d04fefe9d2b0a190639320e6c47d`. Nameščena samo na SM-X306B. Vseh 1051 pregledanih zunanjih datotek je bajtno enakih, ID-ji/napisi/opisi/meje DOM enaki. Zasebna baza ni v celoti primerjana; prva tablica, telefon in skupni OTA so nespremenjeni.
+
+**VERIFIED emulator:** dejanske aktivnosti sedmih nefotografskih iger in pomoč pri vseh štirih povečavah SL/UK (49139064422, 49139067699); glasba z dolgim sintetičnim naslovom (49139070984); učenje s tremi izbirami, pomočjo, premorom in rezultatom (49139813082, 49139816581). To ni preverjanje vseh iger ali zaznane kakovosti zvoka. Jezik učnega navodila ostaja ločena nastavitev od jezika menijev. Lokalna kompilacija in 2037 ciljnih regresijskih kontrol uspeta.
+
+**Odprta navigacijska diagnoza:** nova omejena sled ne vsebuje osebnih vsebin. Fizično 13. 12. ob 18:36:03 zabeleži preklic in zaprtje izbirnika jezika brez sočasne spremembe konfiguracije. Bounded 90-sekundni poznejši zajem dotika in peresa ne zazna dogodkov; ni zajel samega preklica in ni dokaz vzroka. Prvi zajem po namestitvi se začasno ni zagnal; ponovitev instrumentacije uspe. V pregledanem dnevniku ni novega sesutja 1000. P3 ostaja IN_PROGRESS.
+
+## Priprava obnove 58 zgodovinskih poti – EXTRA HIGH potrjen
+
+`LegacyRoutePlan` pripravi dodajanje povezav brez pisanja kataloga ali aktivacije. Strukturni predogled 537 efektivnih zapisov predlaga 19 povezav do 19 odklopljenih poddreves in njihovih 39 potomcev. To ni dokaz dejanske vidnosti ali pregled vseh osebnih nastavitev. Zaščiteni/skriti/neaktivni vnosi, cikli in že dosegljive alternative so obravnavani brez prepisovanja. Dodaten pregled je našel napačne stare samodejne ukrajinske prevode; aktivacija jih ne sme nekritično znova izpostaviti. Potrebni ostajajo celoten posnetek z nastavitvami vidnosti, preverjena povrnitev, slike/prevodi in fizične poti. Ni sprememb pacientovih podatkov ali aktivacije Soče.
 
 ## P3 – nameščena 998 / 11186, skupni slog risanja
 

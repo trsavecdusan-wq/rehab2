@@ -80,3 +80,14 @@ Stari `AacGuidedPromptEngine` še navaja `wc_now`, `wc_soon`, `wc_help`, vendar 
 Fizični lokalni pregled 978 na SM-X306B: 492 shranjenih zapisov, 537 predstavitvenih zapisov in 68 zasebnih slikovnih vezav. Ni zaznal `SOURCE_UNAVAILABLE`, `PERSONAL_SOURCE_UNAVAILABLE`, `PERSONAL_INDEX_UNAVAILABLE` ali `IMAGE_UNREADABLE`. To potrjuje obstoj in dekodiranje pregledanih slik, ne vseh uporabniških poti ali pravilnosti govora.
 
 117 opozoril v starem strukturnem pregledu pomeni 104 opozorila o surovih poteh in 13 shranjenih praznih slikovnih polj. Med njimi so zapisi s privzetim oziroma besedilnim prikazom. To ni 117 izgubljenih ikon. Celotno lokalno poročilo ima 24.760 znakov; osebna vsebina se ne objavlja.
+
+
+## Priprava obnove po 1000 – brez aktivacije
+
+Uporabnik je 13. 12. potrdil EXTRA HIGH. `LegacyRoutePlan` predlaga 19 dodatnih povezav do 19 odklopljenih poddreves in 39 obstoječih potomcev. Predlog ne ustvarja novih ikon in ne premika DOM. KAJ je predlagan pod VEČ, ker bi neposredni POGOVOR → KAJ ustvaril krog prek obstoječega KAJ → DEJAVNOSTI → POGOVOR. To ostaja predogled do preveritve v dejanskem predstavitvenem sloju.
+
+`LegacyRoutePatch` pripravi spremenjeni JSON v pomnilniku. Ohrani neznana polja, obliko ovojnice, osebne slike, govor in vse druge zapise. Le pregledanim staršem pripne povezave in omogoči odpiranje podikon. Zahteva enak pregledani SHA-256 kataloga, identiteto profila in prstni odtis celotnega posnetka; vrnitev podatkov za zapis zahteva tudi enako prebrano varnostno kopijo. Pogojna povrnitev vrne izvirne bajte, vendar zavrne poznejše spremembe in drug profil. Razred sam ne piše datotek in ni povezan z zagonom ali aktivacijo na tablici.
+
+**VERIFIED lokalno:** 16 kontrol načrtovalnika in 31 kontrol priprave/povrnitve. Vključen je CI. Pregled izvirnega lokalnega kataloga 994 potrdi vseh 58 zapisov, brez izrecno skritih/neaktivnih ali ročno zaščitenih članov te skupine. Drugih 12 osebno urejenih zapisov se ne spreminja. To ne nadomesti novega celovitega posnetka pred aktivacijo.
+
+**Še zahtevano:** preverjen diskovni zapis kopije, ponovno branje pred aktivacijo, dejanska stranitev in dostopnost 58 poti, pregled slik ter starih ukrajinskih samodejnih prevodov, nato fizični preizkus/povrnitev. Ne gre za uspešno končano migracijo. Skupni OTA in drugi napravi ostajajo nespremenjeni.

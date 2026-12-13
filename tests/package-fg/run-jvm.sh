@@ -11,6 +11,9 @@ echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $json" |
 stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24" -name '*.jar' -print -quit)
 test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
+javac -encoding UTF-8 -cp "$json" -d build/package-fg-jvm app/src/main/java/com/rehab2/aac/LegacyRoutePlan.java app/src/main/java/com/rehab2/aac/LegacyRoutePatch.java tests/aac-recovery/LegacyRoutePlanTest.java tests/aac-recovery/LegacyRoutePatchTest.java
+java -cp "build/package-fg-jvm:$json" LegacyRoutePlanTest
+java -cp "build/package-fg-jvm:$json" LegacyRoutePatchTest
 javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/AacCatalogMergeTest.java
 java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" AacCatalogMergeTest app/src/main/assets/localization
 javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/incident-938/ContactsTest.java

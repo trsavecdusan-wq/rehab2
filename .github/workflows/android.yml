@@ -54,6 +54,8 @@ jobs:
           javac -encoding UTF-8 -d build/aac-recovery app/src/main/java/com/rehab2/aac/SystemIconUpgrade.java app/src/main/java/com/rehab2/aac/VerifiedSystemIconRecovery.java tests/patient-images/SystemIconUpgradeTest.java tests/patient-images/VerifiedSystemIconRecoveryTest.java
           java -cp build/aac-recovery SystemIconUpgradeTest
           java -cp build/aac-recovery VerifiedSystemIconRecoveryTest
+          javac -encoding UTF-8 -d build/aac-recovery app/src/main/java/com/rehab2/aac/LegacyRoutePlan.java tests/aac-recovery/LegacyRoutePlanTest.java
+          java -cp build/aac-recovery LegacyRoutePlanTest
 
       - name: Test package C D camera, backup and content policies
         run: |
