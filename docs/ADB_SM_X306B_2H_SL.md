@@ -1,5 +1,16 @@
 # SM-X306B — dvourni pregled po popravku Auto Blockerja
 
+## Zaključeno 24-urno opazovanje — 13. 12. 2026
+
+Spremljevalnik v5 je zaključil obdobje 12. 12. 01.36 → 13. 12. 01.36 CET. Vzorčenje na 30 sekund je teklo med razvojem: **2885 vzorcev, 2243 `device`, 642 `unavailable`, 35 izgub in 35 naslednjih obnovitev, 0 vrzeli vzorčenja**. Ob koncu je naprava spet dosegljiva.
+
+Pri 604 nedosegljivih vzorcih pregled ni zaznal USB-vmesnika, pri 38 pa je bil prisoten. To obdobje vključuje fizične odklape in namestitve, zato ni mogoče vseh prekinitev pripisati enemu vzroku. Zgolj vrnitev ADB tudi ne dokazuje ponovne vključitve ali izključitve Auto Blockerja.
+
+**VERIFIED:** 24-urno beleženje in navedeni rezultati. **NOT_VERIFIED:** 24 ur neprekinjene povezave. Lokalna dokazila: `build/adb-stability/watch-v5/final.json`, `review-24h.json` in izvirni vzorci. Spodnje dvourne meritve ostajajo veljavne za svoje krajše obdobje.
+
+Novi bralni spremljevalnik v6 nadaljuje 13. 12. od 04.54 CET. Prvi zagon z Windows PowerShell je preprečila politika izvajanja; uspešen zagon uporablja že nameščeni PowerShell 7 z obstoječo politiko. Politike, USB-varnost, drugi priključeni napravi in skupni ADB-strežnik niso bili spreminjani. Razvoj zaradi opazovanja ne čaka.
+
+
 ## Dopolnilna meritev odziva — 04.17 CET
 
 Po končanih lokalnih kompilacijah, ob tekočem spremljevalniku v5 in obeh priklopljenih napravah, je bilo na SM-X306B izvedenih deset `get-state` ter deset neposrednih `shell echo` odgovorov. Meritev zajema zagon lastnega odjemalca do njegovega izhoda, meja je šest sekund; skupnega ADB strežnika ne spreminja.
@@ -31,4 +42,4 @@ To **ni popolnoma brezhiben rezultat ADB**. Zabeležen je iztek odjemalca, ne do
 
 Noben iztek ni sprožil spremembe varnostnih nastavitev, ponovnega zagona skupnega strežnika ADB, brezžičnega ADB ali posega v druge naprave. Spremljevalnik po izteku ustavi samo svoj odjemalski proces in ob naslednjem intervalu ponovi branje. Pacientovi podatki se ne beležijo.
 
-**24 ur: IN_PROGRESS**, ne VERIFIED. Postopek nadaljuje v ozadju; računalnik mora ostati vključen in uporabniška seja aktivna. Končno dokazilo nastane šele po dejanskem zaključku. Lokalna, ignorirana dokazila: `build/adb-stability/watch-v5/checkpoint-2h.json`, `sample-*.json`, `status.json`. Prvotni pomožni seštevek sistemskih dogodkov je štel tudi prazen rezultat kot en element; pregled posameznih devetih zapisov potrdi prazne sezname dogodkov. Izvirni vzorci niso bili spreminjani.
+**Zgodovinsko stanje ob dvourni kontrolni točki: 24 ur IN_PROGRESS.** Končni rezultat je zgoraj. Postopek nadaljuje v ozadju; računalnik mora ostati vključen in uporabniška seja aktivna. Končno dokazilo nastane šele po dejanskem zaključku. Lokalna, ignorirana dokazila: `build/adb-stability/watch-v5/checkpoint-2h.json`, `sample-*.json`, `status.json`. Prvotni pomožni seštevek sistemskih dogodkov je štel tudi prazen rezultat kot en element; pregled posameznih devetih zapisov potrdi prazne sezname dogodkov. Izvirni vzorci niso bili spreminjani.

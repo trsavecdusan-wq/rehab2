@@ -1,5 +1,44 @@
 # P1 – AAC Recovery
 
+## Zaključek obravnave P1, 978 in razvojni dostop — 13. 12. 2026
+
+Uporabnik je izrecno dovolil nadaljevanje brez njegovega ponavljajočega vnosa PIN-a. Na SM-X306B sta preverjena obstoječi programerski vstop v napredni način ter glavna mreža → obstoječa prijava → katalog. Lokalno orodje `tools/rehab_development_access.py` zahteva izbrano napravo/model in sveže vidne elemente; pred vnosom preveri pravi lokalizirani naslov in geselsko polje. Izvede največ en poskus. Če uporabnik spremeni privzeti skrbniški PIN, se ustavi. V APK ne dodaja novega obvoda, trajnega dostopa ali spremembe PIN-a. Sistemski zaklenjeni zaslon ostane zaščiten. Geselsko besedilo je odstranjeno iz zajemov razvojnega pregledovalnika.
+
+Primer lokalnega ukaza z izrecno izbrano napravo: `python tools/rehab_development_access.py --serial SERIAL --model SM-X306B --target catalog`; možnosti so `settings`, `catalog`, `advanced`. Negativni testi vključujejo napačen model, drugo aplikacijo, neviden/neomogočen element, napačne koordinate, podvojeno vozlišče in napačen prijavni dialog. Orodje se ne zažene samodejno na drugi napravi.
+
+Dejanski bralni pregled 976 je pokazal omejitev 12.000 znakov in napačno diagnozo manjkajočega vira pri starem zapisu brez slike. Kandidat 978:
+
+- uporablja isti `AacCatalogMerge` za dopolnitev manjkajočih sistemskih vrednosti v diagnostičnem prikazu;
+- pregleda vse predstavitvene zapise in osebne vezave, tudi zunaj starega kataloga;
+- loči nameren besedilni zapis od nedosegljive datoteke in označi nepopoln zasebni indeks;
+- ohrani celotno poročilo in njegovo sestavo prestavi v delovno nit; navede obseg pregleda;
+- ohrani izvirnike, shranjeno drevo, produkcijsko navigacijo in PIN-mehanizme.
+
+**READY_FOR_NEXT_PACKAGE z izrecnimi omejitvami spodaj.** Zahteve za PIN in različica 976 spodaj so zgodovina, ne trenutna blokada. Za P2 je zahtevana sprememba zahtevnosti na HIGH; orodje nastavitve modela ne zna preveriti ali spremeniti.
+
+Končni vir 978: `fd2bf37286df00aa05b1b843c35631284f9872dc`. [Podpisana gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49066023011) in [nadgradnja/UI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49066055532) uspeta. Certifikat ostane isti. APK SHA-256 `2e1c5b11af811bdee90fc0e4beb2343d0433f3342e7a20872f491c2a20f8b96d`; nameščen samo na SM-X306B, **1.2.978 / 11166**.
+
+| Končno preverjanje 978 | Rezultat |
+|---|---|
+| Lokalna Kotlin/Java kompilacija in celotni JVM | VERIFIED; med drugim 47 kontrol ohranitve kataloga |
+| Lokalizacija in varni razvojni vstop | VERIFIED; 53 jezikovnih testov in 5 pozitivnih/negativnih kontrol dostopa |
+| Podpisana nadgradnja sintetičnega profila v emulatorju | VERIFIED; vseh 495 zapisov/polj/povezav, zunanje kontrolne vsote, zasebni slikovni indeks in izvirnik, UUID/kontakti, DOM in osebna pot ČAJ |
+| Celotni bralni pregled na fizični SM-X306B | VERIFIED; 492 shranjenih, 537 predstavitvenih zapisov, 68 osebnih vezav. Ni zaznane manjkajoče/neberljive slike ali nepopolnega zasebnega indeksa |
+| Celotno diagnostično besedilo | VERIFIED; 24.760 znakov in zadnji korak 8; prej odrezano pri 12.000. To ne potrjuje uporabnosti vseh kontrol dialoga |
+| Negativni obnovitveni primeri v testnem UID Androida 16 | VERIFIED; 490 začetnih slik, 778 zgodovinskih/spolnih preslikav; osebna prednost in nespremenjeni izvirniki, poškodovana/manjkajoča slika, besedilni zapis in nepopoln indeks. Brez INTERNET in pacientove zasebne baze |
+| Ohranitev fizične zunanje shrambe in DOM | VERIFIED; 1051 enakih SHA-256, nič dodano/odstranjeno; vseh 25 oznak/ID/pozicij enakih 976. To ni celovita primerjava zasebne baze P8 |
+| Razvojni vstop po nadgradnji | VERIFIED; obstoječa prijava → pravi katalog brez uporabnikovega vnosa; PIN in Android zaščita nespremenjena |
+| Stanje ob zaključku | Glavna mreža je odprta; STREAM_MUSIC 0/15 ostane po uporabnikovi zahtevi. Prva tablica, Huawei in skupni OTA so nespremenjeni |
+
+**Meje:** [58 starih ohranjenih poti](P1_UNRESTORED_LEGACY_ROUTES.md) nima dokazane ponovne umestitve in ostaja NOT_RESTORED, ne izbrisanih. Nobena nima shranjenega korenskega položaja ali razmestitve. Ne spreminjamo dogovorjenih 25 mest ali ugibamo, kam sodijo stare kategorije. Njihovo morebitno ponovno vključitev je treba razrešiti pred uvozom URI Soča. 104 opozorila starega strukturnega pregleda in 13 praznih slikovnih polj niso število izgubljenih slik.
+
+Prvotni preskok na MP3 ostaja brez potrjenega vzroka; po zamenjavi testnega pomočnika in uporabi svežih koordinat se v opisanih kontrolah ni ponovil. To ni razglasitev odpravljene produktne napake. Pri dolgem fizičnem diagnostičnem dialogu sta pomožna gumba OZNAČI TEST/PONASTAVI TEST odrezana; ZAPRI je dosegljiv in vsebina se pomika. Napaka je konkretno prenesena v P3, brez trditve, da so vsi gumbi preverjeni. Slušno preverjanje P6 in celovita obnova P8 ostajata odprta.
+
+Dokazila 978: `build/device-tests/20261213-053222/POROCILO.md`, `build/p1-ci-978/checks.json`, `build/p1-recovery-private/physical-audit-978-summary.json`, `physical-978-probe.txt`, `external-978-result.json`, `home-978-result.json`. Pacientova podrobna poročila in zajemi ostajajo lokalni in ignorirani.
+
+
+### Zgodovinska kontrolna točka 976
+
 12. 12. 2026. **WAITING_FOR_USER_ACTION**, EXTRA_HIGH potrjen z uporabnikovim sporočilom. P1 ni zaključen in F + G ni razglašen za dokončan. Na drugi tablici SM-X306B je **1.2.976 / 11164**.
 
 ## Ugotovljeni vzroki

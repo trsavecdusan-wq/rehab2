@@ -66,6 +66,8 @@ Skupne komponente določijo tipografijo, barve, kontrast, razmike, robove, zaobl
 
 Sprejem vključuje radio (tudi celotno ime postaje), zgornji status, komunikator/podikone, ogledalo, galerijo, igre, klice, učenje, poročila in obnovo v SL/UK. Pripravi primerjavo pred/po, različne gostote in povečave pisave, vključno z dejansko opaženimi 1,3/1,45/2,0. Vsi pacientovi tablični zasloni morajo delovati pokončno na vozičku; obračanje naprave ni rešitev. Vizualni pregled je del sprejema, ne le uspešen UI skript.
 
+Dopolnitev iz fizičnega P1/978: v dolgem dialogu PREVERI KOMUNIKATOR se pomožna gumba OZNAČI TEST/PONASTAVI TEST odrežeta. ZAPRI in pomik delujeta. V P3 preveri vse tri kontrole pri dejanski povečavi SM-X306B in ozkem zaslonu; tega ne šteje uspešen test samega besedila poročila.
+
 ## P4 in P5 – URI Soča
 
 P4 je **WAITING_FOR_CONTENT**: uporabnik posreduje pripravljen ZIP s PNG, pravilno orientacijo, odstranjenimi okvirji/zunanjim ozadjem, SL/UK poimenovanji, kategorijami, katalogom in manifestom. PDF-jev ne izrezuj ponovno in ne označi paketa kot zaključenega pred prejemom.

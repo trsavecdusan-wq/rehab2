@@ -2,27 +2,32 @@
 
 ```text
 CURRENT_PACKAGE: P1
-CURRENT_STATUS: IN_PROGRESS
+CURRENT_STATUS: READY_FOR_NEXT_PACKAGE
 CURRENT_EFFORT: EXTRA_HIGH
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 REQUESTED_EFFORT: EXTRA_HIGH
 NEXT_PACKAGE: P2
 RECOMMENDED_EFFORT: HIGH
-EFFORT_CHANGE_REQUIRED: NO
-EFFORT_CHANGE_REASON: Uporabnik je potrdil EXTRA HIGH za P1; HIGH za P2 zahtevamo šele po zaključku P1.
-USER_ACTION_REQUIRED: NO
-USER_ACTION: Noben ponovni vnos PIN-a trenutno ni potreben. Uporabnik je dovolil razvojni dostop; obstoječa prijava je na SM-X306B preverjena.
-SAFE_WORK_WHILE_WAITING: Pregled katalogov in povezav, regresijski testi in varna lokalna obnova; brez spreminjanja osebnih izvirnikov.
-TEST_RESULTS: VERIFIED obstoječi razvojni vstop in katalog na SM-X306B, 5 testov varnega upravljanja in 53 jezikovnih testov. Kandidat 978 v gradnji; P1 IN_PROGRESS.
-UPDATED_AT: 2026-12-13T05:18:31+01:00
+EFFORT_CHANGE_REQUIRED: YES
+EFFORT_CHANGE_REASON: P1 je zaključen z izrecnim seznamom neobnovljenih poti in omejitvami; pred P2 zahtevamo HIGH.
+USER_ACTION_REQUIRED: YES
+USER_ACTION: Nastavite zahtevnost HIGH za P2 in sporočite. Ponovni vnos PIN-a trenutno ni potreben.
+SAFE_WORK_WHILE_WAITING: Bralni pregled obstoječega ogledala/kamere in dokazov P2; brez ponavljanja že uspešnih testov ali novih migracij.
+TEST_RESULTS: VERIFIED podpisana 978, emulatorjeva nadgradnja, fizični pregled 537 zapisov/68 osebnih vezav, ohranjenih 1051 datotek/25 mest, sintetični resolver Android 16. Omejitve so izrecno navedene.
+UPDATED_AT: 2026-12-13T05:47:13+01:00
 ```
 
-## P1 – razvojni dostop preverjen; kandidat 978 / 11166
+## P1 – preverjena obnova in razvojni dostop, 978 / 11166
 
-- **VERIFIED:** po uporabnikovi izrecni zahtevi 13. 12. je z obstoječo prijavo preverjena pot glavna mreža → nastavitve → katalog ter programerski vstop v napredni način na SM-X306B. `tools/rehab_development_access.py` zahteva izbrano serijsko številko/model, sveže vozlišče in pravi lokalizirani PIN-dialog. Vrednosti se ne izpisujejo ali shranjujejo. Ob neskladju se ustavi, brez ugibanja ali ponavljanja prijav. Ne spreminja PIN-a, zaklepa Android, podatkov ali produkcijskih dostopnih poti. Pet negativnih/pozitivnih kontrol uspe. Ob prihodnji spremembi administratorjevega PIN-a orodje ne zagotavlja dostopa.
-- **VERIFIED napaka diagnostike 976:** celoten pregled je dosegljiv, vendar je sporočilo odrezano pri 12.000 znakih. Manjkajoče poti starega besedilnega zapisa so lahko napačno prikazane kot nedosegljiva slika. To ni dokaz izbrisa pacientovih fotografij. Kandidat 978 uporablja obstoječe združevanje privzetih virov, loči besedilne zapise, preveri tudi izvirnike zasebnih vezav zunaj starega kataloga ter izpiše celotno poročilo in obseg. Pregled in sestava poročila tečeta v delovni niti.
-- **IN_PROGRESS 978:** podpisana gradnja, preizkus dolgega poročila in fizični rezultat še sledijo. 976 je še nameščena. Spremembe delujočega govora, glavne mreže, PIN-ov, podpisovanja ali OTA niso vključene. Izpis drevesa razvojnega pomočnika zdaj odstrani vsebino gesel in vključuje podatka `password`/`selected`; zajem sam ne izvaja dotikov.
-- **ADB 24-urno obdobje zaključeno, ne neprekinjena stabilnost:** 2885 vzorcev, 2243 dosegljivih, 642 nedosegljivih, 35 izgub in 35 naslednjih obnovitev, brez vrzeli vzorčenja. Pri 604 nedosegljivih vzorcih ni zaznanega USB-vmesnika, pri 38 je prisoten. Opazovanje vključuje odklapljanje in testiranje, zato vzroka vseh prekinitev ni mogoče pripisati Auto Blockerju. Nov bralni monitor v6 nadaljuje brez ustavitve razvoja.
+- **VERIFIED:** podpisana [gradnja 49066023011](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49066023011) in [nadgradnja/UI 49066055532](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49066055532) uspeta iz `fd2bf37286df00aa05b1b843c35631284f9872dc`. Samo SM-X306B je nadgrajena na 978 z istim certifikatom. SHA-256 APK `2e1c5b11af811bdee90fc0e4beb2343d0433f3342e7a20872f491c2a20f8b96d`; obnovitveni manifest se ujema z Gitovim virom. Produkcijska OTA ostaja 938.
+- **VERIFIED fizični celotni pregled:** 492 shranjenih in 537 predstavitvenih zapisov ter 68 osebnih vezav; nobena pregledana slika ni označena kot manjkajoča/neberljiva. Poročilo ima 24.760 znakov, vključno z zadnjo vrstico testa; omejitev 12.000 je odstranjena. Pregled in sestava poročila tečeta v delovni niti. 117 opozoril se razdeli na 104 surove poti in 13 praznih slikovnih polj, ne 117 izbrisanih ikon.
+- **VERIFIED ohranitev:** vseh 1051 zunanjih datotek ima enako SHA-256 pred/po; vseh 25 glavnih ikon ohrani ID, napise in meje. Zasebne osebne vezave so bralno pregledane v aplikaciji; na fizični napravi ne trdimo celovite primerjave zasebne baze. Emulator ločeno potrdi vse 495 sintetične zapise/polja/povezave, zasebni indeks/izvirnik, UUID/kontakte in vrstni red DOM.
+- **VERIFIED testi:** lokalni Kotlin/Java in celotni JVM, 47 kontrol ohranitve kataloga, 5 kontrol razvojnega dostopa ter 53 jezikovnih testov. Na fizičnem Androidu 16 test v lastnem UID uspe z dejanskim resolverjem APK: 490 začetnih slik, 778 zgodovinskih/spolnih preslikav, osebna prednost, nespremenjeni izvirniki, poškodovana/manjkajoča slika, nameren besedilni zapis in nepopoln zasebni indeks. Pomočnik nima INTERNET in ne uporablja pacientove zasebne baze.
+- **VERIFIED razvojni dostop:** glavna mreža → obstoječa prijava → katalog deluje brez uporabnikovega ponovnega vnosa tudi po 978. Napredni način je preverjen z obstoječim programerskim vstopom. Lokalno orodje zahteva pravo napravo/model, svež vidni element, naslov dialoga in geselsko polje; en poskus, brez izpisa PIN-a. Ne dodaja dostopa v APK, ne spreminja PIN-a ali zaklepa Android. Spremenjeni skrbniški PIN lahko zahteva nov uporabnikov vnos.
+- **Meja zaključka P1:** dokazano napačne preslikave OKO/UHO in sorodnih slik so popravljene; v razpoložljivem katalogu ni dokaza izbrisa zapisov. [58 ohranjenih starih poti brez dokazane ponovne umestitve](docs/P1_UNRESTORED_LEGACY_ROUTES.md) ostaja izrecno NOT_RESTORED; ne dodajamo kategorij ali prepisujemo uporabnikovih izbir. To ni trditev, da je vsaka stara kategorija dostopna v dejanskem UI. Njihova umestitev mora biti razrešena pred vsebinskim uvozom URI Soča.
+- **Odprte ločene omejitve:** prvotni preskok na MP3 nima dokazanega vzroka in se v poznejših preverjenih kratkih dotikih ni ponovil; ne označujemo ga za odpravljeno produktno napako. V fizičnem dolgem diagnostičnem dialogu sta pomožna gumba za označevanje/ponastavitev testa odrezana; ZAPRI in pomik poročila delujeta. To ostaja konkretna vizualna napaka za P3, ne uspešen pregled vseh gumbov. Govor je v P1 NOT_TESTED slušno; glasnost druge tablice je 0/15 po uporabnikovi zahtevi. P6 in celovita obnova P8 ostajata odprta.
+- **P1 READY_FOR_NEXT_PACKAGE z navedenimi omejitvami; zahtevana sprememba na HIGH za P2.** Med čakanjem so dovoljeni bralni pregled obstoječega ogledala in urejanje dokazov, brez novih migracij ali sprememb drugih naprav. Celoten F + G in P0–P14 nista zaključena. Podrobnosti: [pregled P1](docs/P1_AAC_RECOVERY_REVIEW.md).
+- ADB: zaključenih 24 ur spremljanja v5 vsebuje 2885 vzorcev, 2243 uspehov, 642 nedosegljivih, 35 izgub/obnovitev in nič vrzeli. To ni neprekinjena stabilnost. Bralni v6 nadaljuje v ozadju; ne spreminja varnostnih nastavitev ali skupnega ADB strežnika.
 
 ## P1 – nameščena 976 / 11164, potreben zaščiteni pregled kataloga
 
