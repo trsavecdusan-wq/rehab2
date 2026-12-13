@@ -30,8 +30,8 @@ def design_modules_ui(active):
    if language=='uk':
     tap(save('p3-module-language'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-module-language-options'),'UA')
    t=save('p3-radio-'+scale+'-'+language)
-   assert node(t,'Radio Antena (105.2 MHz)') is not None
-   assert node(t,'MOJ RADIO') is not None
+   assert node(t,'com.rehab2:id/txtRadioTile1').get('text','').casefold()=='radio antena (105.2 mhz)'
+   assert node(t,'com.rehab2:id/txtRadioTile2').get('text','').casefold()=='moj radio'
    open_module(pack,'learning');t=save('p3-learning-'+scale+'-'+language)
    exit_label=pack['screen.learning.15bfae2ab3fa'];assert node(t,exit_label) is not None
    tap(t,exit_label)
