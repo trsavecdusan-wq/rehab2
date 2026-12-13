@@ -208,6 +208,11 @@ try:
   design_learning_ui(active,('1.0','1.3') if os.environ['VIDEO_UI_SCENARIO']=='design_learning_small' else ('1.45','2.0'))
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'actual learning/help/completion presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
+ if os.environ.get('VIDEO_UI_SCENARIO')=='design_learning_variants':
+  exec(Path('tests/package-fg/design_learning_variants.py').read_text())
+  design_learning_variants(active)
+  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'remaining learning presentation; synthetic emulator only'},indent=2))
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='legacy_routes':
   exec(Path('tests/aac-recovery/legacy_routes_ui.py').read_text())
   legacy_routes_ui(active)
