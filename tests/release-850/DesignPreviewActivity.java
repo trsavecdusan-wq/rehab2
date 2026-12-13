@@ -30,6 +30,19 @@ public class DesignPreviewActivity extends Activity {
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");
         }
     }
+    private JSONObject viewBounds(android.view.View view)throws Exception {
+        int[] location=new int[2];view.getLocationOnScreen(location);
+        JSONObject value=new JSONObject().put("x",location[0]).put("y",location[1]).put("w",view.getWidth()).put("h",view.getHeight());
+        if(view instanceof TextView){
+            TextView label=(TextView)view;android.text.Layout layout=label.getLayout();boolean complete=layout!=null;
+            if(layout!=null){
+                complete=layout.getHeight()<=label.getHeight()-label.getCompoundPaddingTop()-label.getCompoundPaddingBottom();
+                for(int line=0;line<layout.getLineCount();line++)complete &= layout.getEllipsisCount(line)==0 && layout.getLineWidth(line)<=label.getWidth()-label.getCompoundPaddingLeft()-label.getCompoundPaddingRight()+1;
+            }
+            value.put("text",label.getText()).put("enabled",label.isEnabled()).put("complete",complete);
+        }
+        return value;
+    }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         kind=getIntent().getStringExtra("kind");state=getIntent().getStringExtra("state");language=getIntent().getStringExtra("language");
@@ -48,8 +61,16 @@ public class DesignPreviewActivity extends Activity {
                 accept.setEnabled("ready".equals(state));
                 android.view.View.OnClickListener close=new android.view.View.OnClickListener(){public void onClick(android.view.View v){finish();}};
                 accept.setOnClickListener(close);decline.setOnClickListener(close);
-                setContentView((android.view.View)p.getMethod("getRoot").invoke(panel));
-                evidence(new JSONObject().put("ready",true));
+                final android.view.ViewGroup root=(android.view.ViewGroup)p.getMethod("getRoot").invoke(panel);
+                final Button acceptView=accept,declineView=decline;
+                root.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
+                    public void onGlobalLayout(){try {
+                        evidence(new JSONObject().put("ready",true).put("viewport",viewBounds(root))
+                            .put("accept",viewBounds(acceptView)).put("decline",viewBounds(declineView))
+                            .put("scroll",viewBounds(root.getChildAt(0))));
+                    }catch(Exception e){failure(e);}}
+                });
+                setContentView(root);
             } else if("web".equals(kind)) {
                 web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);
                 web.getSettings().setMediaPlaybackRequiresUserGesture(false);
