@@ -13,15 +13,17 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED 1028 / 11216: podpisana CI 49175283717; SM-X306B 229 izoliranih preverjanj kataloga + 20 OTA (tudi napačni certifikat); emulator 49176033196 SUCCESS z 229 + 19. Vseh 1051 zunanjih datotek nespremenjenih; ni celovita kopija. URI_SOCA 0.5: 413 prosojnih PNG, tehnični pregled PASS, brez aktivacije. S0 NOT_COMPLETED.
-UPDATED_AT: 2026-12-14T00:09:56+01:00
+TEST_RESULTS: VERIFIED kandidat 1030 / 11218: podpisana CI 49178663741; emulator 49178767216 SUCCESS z 248 S0 + 20 OTA in sintetično nadgradnjo iz 1028. JVM 38 AI zapis + 38 slog + 21 večjezični predlogi; 53 lokalizacijskih testov. Na fizični SM-X306B ostaja 1028 (229 S0 + 20 OTA, 1051 zunanjih datotek nespremenjenih; ni celovita kopija). Grafiki A/B sta v pripravi zunaj Codexa; 0.5 samo referenca. S0 NOT_COMPLETED.
+UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
 
 ### Kandidat 1030 / 11218 – varen zapis AI in priprava slogov
 
-`AiJsonStore` uporablja centralni `RecoverableFileStore`: preverjena vsebina in UTF-8, sinhroniziran atomski zapis, ohranjena prejšnja generacija ter zavrnitev zastarelega urejanja. Poškodovana ali dvoumna stara `.bak` transakcija ne izbriše nobene različice. Edina veljavna stara kopija se prenese preverjeno in ostane v `.legacy-preserved`. 38 JVM preverjanj dejansko prevedenega razreda uspe; fizično Androidovo izvajanje novega zapisovalnika še ni opravljeno. Osnovni Kotlin/Java prevod uspe; končna CI kandidata še čaka.
+`AiJsonStore` uporablja centralni `RecoverableFileStore`: preverjena vsebina in UTF-8, sinhroniziran atomski zapis, ohranjena prejšnja generacija ter zavrnitev zastarelega urejanja. Poškodovana ali dvoumna stara `.bak` transakcija ne izbriše nobene različice. Edina veljavna stara kopija se prenese preverjeno in ostane v `.legacy-preserved`. 38 JVM preverjanj dejansko prevedenega razreda uspe; fizično Androidovo izvajanje novega zapisovalnika še ni opravljeno. Lokalni Kotlin/Java prevod in [podpisana CI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49178663741) uspeta. Prvi zaključni lokalni poskus se je ustavil pri Gradlovem poročilu s TimeoutException; ponovitev z dvema delavcema uspe.
+
+[Emulator 49178767216](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49178767216) potrdi 248 S0 preverjanj dejanskih razredov APK (vključno z AI-zapisom in 100 ponovitvami stalnega reda), 20 OTA preverjanj ter nadgradnjo iz 1028 z ohranjenim sintetičnim UUID, zasebno datoteko in kontakti. HTTP del OTA je simuliran, podpis in parser sta dejanska. APK SHA-256 `de2271a3a9d76cbd6d8d4cc222cecb8c4087aeebcd2364b5220b5ec59b4cbbb0`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`, isti kot prej. Produkcijski vir `7bec2641`. Brez objave izdaje.
 
 [Pravila slogov A/B](docs/P5_GRAPHIC_STYLES.md): implementirana skupna politika, 38 JVM preverjanj uspe. Izbirnik in shranjevanje izbir še nista integrirana v nameščeno aplikacijo. Osebne slike imajo prednost; besedila, govor, 25 položajev in poti ostanejo skupni. URI_SOCA_05 ostane lokalna referenca; A/B nista prejeta. Nobenih slik ne izdelujemo. Uporabniški vmesnik/import se dokončata v BETA-01, S0 ostaja prednosten. Za prihodnje PNG v podprtem formatu ni predviden ločen APK; podpora mora biti najprej vključena in preverjena v BETA 1.
 
