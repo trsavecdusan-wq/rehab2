@@ -18,7 +18,9 @@ TEST_RESULTS: VERIFIED podpisana 980, emulator SL/UK 1,0/2,0, fizično ogledalo 
 UPDATED_AT: 2026-12-13T06:45:00+01:00
 ```
 
-## P3 – aktivno delo, kandidat 982 / 11170
+## P3 – aktivno delo, kandidat 984 / 11172
+
+Dopolnitev govora: pregled glavne mreže je pokazal, da je dotlej ignorirala parameter premora. Privzeti 250/700 ms zato nista dokazan vzrok uporabnikove počasne glavne mreže. Obstoječe nastavitve so zdaj povezane z glavno potjo; 0 zahtevo izvede takoj, pozitivna vrednost uporabi preklicljivo zahtevo z veljavnim dotikom in pacientom. Trinajst determinističnih testov dejanskih metod uspe; akustični čas do zvoka ni izmerjen. Zadnja lokalna kompilacija uspe. Radio uporablja skupno merjenje celotnih napisov; dolga diagnostika ima ločeno navpično območje akcij. Nova vizualna preverjanja še sledijo. Prvi UI 49075205530 je odpovedal pri kompilaciji testnega pomočnika (LambdaMetafactory); uporaba Runnable odpravi napako in lokalna gradnja pomočnika uspe. To ni uspešen UI preizkus.
 
 Prvi sklop uvaja skupno tipografijo in merjenje skupin napisov, ločene slikovne površine ter enovrstično spodnjo navigacijo. Uporablja obstoječa drevesa in slike. Lokalna prva kompilacija uspe; končna gradnja in vizualni sprejem še čakata. Po dopolnitvi uporabnika imajo obstoječe nastavitve premora glavnih ikon/podikon privzeto 0 ms; shranjene izbire ostanejo. Odpravljena je napačna označitev 700 ms v izbirniku podikon, kadar je dejansko izbran 0. Novi regresijski scenarij preverja skupno merjenje in ohranitev starih govornih nastavitev. Celoten P3 ostaja IN_PROGRESS; na napravah še vedno 980/932 in OTA 938.
 

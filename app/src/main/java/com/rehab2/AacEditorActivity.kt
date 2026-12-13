@@ -210,17 +210,15 @@ class AacEditorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showCommunicatorAuditResult(problems: List<AacEditorAudit.Problem>, message: String) {
-        AlertDialog.Builder(this)
-            .setTitle(t("screen.editor.a804a17cf796", "p0" to (problems.size)))
-            .setMessage(message)
-            .setNeutralButton(t("screen.editor.04ff836faae2")) { _, _ ->
+        com.rehab2.ui.RehabDesign.report(this,
+            t("screen.editor.a804a17cf796", "p0" to problems.size), message, listOf(
+            com.rehab2.ui.RehabDesign.ReportAction(t("screen.editor.e9f0f9850b98"), android.R.id.button1) {},
+            com.rehab2.ui.RehabDesign.ReportAction(t("screen.editor.10a7436c2ce3"), android.R.id.button2) { showImageWorkflowTestPicker() },
+            com.rehab2.ui.RehabDesign.ReportAction(t("screen.editor.04ff836faae2"), android.R.id.button3) {
                 resetImageWorkflowTestResults()
                 Toast.makeText(this, t("screen.editor.37fb1991edd6"), Toast.LENGTH_SHORT).show()
                 showCommunicatorAuditDialog()
-            }
-            .setNegativeButton(t("screen.editor.10a7436c2ce3")) { _, _ -> showImageWorkflowTestPicker() }
-            .setPositiveButton(t("screen.editor.e9f0f9850b98"), null)
-            .show()
+            }))
     }
 
     private fun buildImageCleanupAuditText(): String {

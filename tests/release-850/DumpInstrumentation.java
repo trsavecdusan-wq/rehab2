@@ -76,7 +76,7 @@ public class DumpInstrumentation extends Instrumentation {
         ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
         Object design=loader.loadClass("com.rehab2.ui.RehabDesign").getField("INSTANCE").get(null);
         java.util.concurrent.atomic.AtomicReference<Throwable> failed=new java.util.concurrent.atomic.AtomicReference<>();
-        runOnMainSync(()->{try{
+        runOnMainSync(new Runnable(){public void run(){try{
             for(float scale:new float[]{1f,1.3f,1.45f,2f})for(String[] labels:new String[][]{{"BOLI ME","NE RAZUMEM","HVALA"},{"БОЛИТЬ","НЕ РОЗУМІЮ","ДЯКУЮ"}}){
                 android.content.res.Configuration config=new android.content.res.Configuration(getContext().getResources().getConfiguration());config.fontScale=scale;
                 android.content.Context c=getContext().createConfigurationContext(config);
@@ -93,7 +93,7 @@ public class DumpInstrumentation extends Instrumentation {
                 android.widget.LinearLayout host=new android.widget.LinearLayout(c);
                 invoke(design,"bindGroup",host,views,14f);invoke(design,"bindGroup",host,views,14f);
             }
-        }catch(Throwable e){failed.set(e);}});
+        }catch(Throwable e){failed.set(e);}}});
         if(failed.get()!=null)throw new AssertionError(failed.get());
         android.content.SharedPreferences prefs=getContext().getSharedPreferences("rehab2_prefs",0);
         prefs.edit().clear().commit();

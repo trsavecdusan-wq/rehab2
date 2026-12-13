@@ -657,6 +657,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private var questionReplyPending = false
     private fun speakQuestionAnswer(item:AacItem, language:String) {
         mainAacTapId++
+        cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         cancelMainAacVoiceAssistantQuestion()
         cancelMainAacGuidedAutoComplete()
@@ -1059,7 +1060,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             if (callMedia != null) {
                 Toast.makeText(this, uiText("screen.main.finishCall"), Toast.LENGTH_SHORT).show()
             } else {
-                aacAudioPlayer.interruptCurrentSpeechForNewInput()
+                cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
                 startActivity(Intent(this, CallContactsActivity::class.java))
             }
         }
@@ -1122,6 +1124,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val hadMirror=mirrorPanel!=null
         if(hadMirror)closeMirror()
         resumeMirrorAfterCall=hadMirror
+        cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
         callLayoutPreview=true
@@ -1131,7 +1134,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         header.layoutParams=header.layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()}
         findViewById<View>(R.id.radioAndStatusHeader).visibility=View.GONE
         callMedia=com.rehab2.calls.CallMediaView(this,active,{
-            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
             cancelMainAacVoiceAssistantQuestion();cancelMainAacGuidedAutoComplete()
             mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
             configureMainAacTiles();refreshStatusModule()
@@ -1265,6 +1269,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         cancelMainAacGuidedAutoComplete()
         mainAacQuestionRevealRunnable?.let(mainHandler::removeCallbacks)
         mainAacQuestionRevealRunnable = null
+        cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
         mainHandler.removeCallbacks(mainAacSentenceClearRunnable)
@@ -1857,7 +1862,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 mainAacQuestionRevealRunnable = null
                 mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
                 mainHandler.removeCallbacks(mainAacSentenceClearRunnable)
-                aacAudioPlayer.interruptCurrentSpeechForNewInput()
+                cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
                 shouldResetMainAacRootAfterSpeech = false
                 isMainAacTerminalSelectionAccepted = false
                 pendingMainAacHelpShortcuts = false
@@ -2015,19 +2021,22 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun handleMainAacItemAction(item: AacItem) {
         if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.actionType=="call_contacts") {
-            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
             val destination=Intent(this,CallContactsActivity::class.java)
             if(item.targetPageId in setOf("family","friends")) destination.putExtra("group",item.targetPageId)
             startActivity(destination)
             return
         }
-        if(questionReplyPending){questionReplyPending=false;aacAudioPlayer.interruptCurrentSpeechForNewInput();unlockMainAacInput()}
+        if(questionReplyPending){questionReplyPending=false;cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput();unlockMainAacInput()}
         // Monitoring evidence must survive manual navigation; there is no answer panel.
         if (item.id == "no") {
             shouldResetMainAacRootAfterSpeech = false
             isMainAacTerminalSelectionAccepted = false
             pendingMainAacHelpShortcuts = false
-            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
             cancelMainAacVoiceAssistantQuestion()
             clearMainAacSentenceState()
             unlockMainAacInput()
@@ -2046,7 +2055,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
         cancelMainAacVoiceAssistantQuestion()
         if (mainAacHistory.isNotEmpty() && normalizeMainAacKey(item.id) in setOf("back_to_main", "no")) {
-            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
             showPreviousMainAacItems()
             return
         }
@@ -2064,7 +2074,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             item.id !in com.rehab2.aac.AacGridV4.home(this)
         (com.rehab2.aac.AacGridV4.mode(this,item.id) ?: "speak_label".takeIf { v4PersonChoice }
             ?: "speak".takeIf { item.id == "dont_understand" || com.rehab2.aac.AacGridV4.enabled(this) })?.let { mode ->
-            aacAudioPlayer.interruptCurrentSpeechForNewInput()
+            cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
             clearMainAacConversationContext()
             clearMainAacSentenceState()
             val children=if (item.id == "dont_understand") emptyList() else mainAacChildrenFor(item)
@@ -2151,6 +2162,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun speakMainAacHelp(item: AacItem) {
+        cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         clearMainAacSentenceState(clearConversationContext = false)
         val languageCode = getActiveSpeechLanguage()
@@ -2531,12 +2543,38 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         languageCode: String,
         delayMs: Long = 0L
     ) {
+        cancelPendingMainIconSpeech()
+        val settings = AacSpeechTimingSettings.read(this)
+        val item = mainAacItemsById[itemId]
+        val configuredDelay = when {
+            !settings.delayedSingleIconSpeakEnabled -> 0L
+            item?.fixedTopRowPosition != null -> settings.fixedTopRowSpeakDelayMs
+            mainAacHistory.isNotEmpty() -> settings.subIconSpeakDelayMs
+            else -> settings.mainIconSpeakDelayMs
+        }
         mainAacSpeakCallNumberForTap += 1
         recordLastAudioEvent(
-            "AAC speakCall #$mainAacSpeakCallNumberForTap tapId=$mainAacTapId source=$source itemId=$itemId delayMs=$delayMs resolvedSpeechText='${text.take(80)}' language=$languageCode"
+            "AAC speakCall #$mainAacSpeakCallNumberForTap tapId=$mainAacTapId source=$source itemId=$itemId delayMs=$configuredDelay resolvedSpeechText='${text.take(80)}' language=$languageCode"
         )
-        // A selected utterance starts immediately; do not retain anonymous delayed requests.
-        aacAudioPlayer.speakPatientText(text, languageCode, mainAacItemsById[itemId])
+        val tap = mainAacTapId
+        val owner = com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val request = Runnable {
+            pendingMainIconSpeech = null
+            if (!isFinishing && !isDestroyed && tap == mainAacTapId &&
+                owner == com.rehab2.aac.AacPatientImages.store(this).currentPatientId()) {
+                aacAudioPlayer.speakPatientText(text, languageCode, item)
+            }
+        }
+        if (configuredDelay == 0L) request.run() else {
+            pendingMainIconSpeech = request
+            mainHandler.postDelayed(request, configuredDelay)
+        }
+    }
+
+    private var pendingMainIconSpeech: Runnable? = null
+    private fun cancelPendingMainIconSpeech() {
+        pendingMainIconSpeech?.let(mainHandler::removeCallbacks)
+        pendingMainIconSpeech = null
     }
 
     private fun recordMainAacSpeechDiagnostics(
@@ -4505,7 +4543,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 L10n.setUi(this,languageCode)
                 prefs.edit().putString(PREF_ACTIVE_SPEECH_LANGUAGE, languageCode).apply()
                 // Invalidate queued utterances, not the radio, call/session or current AAC page.
-                aacAudioPlayer.interruptCurrentSpeechForNewInput()
+                cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
                 cancelMainAacVoiceAssistantQuestion();cancelMainAacGuidedAutoComplete()
                 mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
                 statusOrientationRequestSerial += 1
@@ -5089,7 +5128,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 val station=visibleRadioStations[index]
                 textView.text=station?.buttonLabel?.ifBlank { station.name } ?: uiText("android.radio_empty_label")
             }
+            com.rehab2.ui.RehabDesign.label(textView, 3)
         }
+        com.rehab2.ui.RehabDesign.bindGroup(findViewById(R.id.radioAndStatusHeader), radioTiles, 18f)
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {
         when (event.actionMasked) {

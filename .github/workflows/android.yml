@@ -105,6 +105,9 @@ jobs:
       - name: Test compiled profile languages and unchanged OTA selection
         run: bash tests/package-fg/run-jvm.sh
 
+      - name: Test cancellable icon speech delay
+        run: python3 tests/status-speech/icon_delay.py
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

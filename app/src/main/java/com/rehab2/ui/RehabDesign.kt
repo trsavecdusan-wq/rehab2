@@ -20,6 +20,36 @@ object RehabDesign {
     const val SPACE_DP = 4
     const val LABEL_FRACTION = .36f
 
+    data class ReportAction(val label: String, val id: Int, val run: () -> Unit)
+
+    /** Bounded scrollable report with a separate vertical action area. */
+    fun report(activity: android.app.Activity, title: String, message: String, actions: List<ReportAction>) {
+        val density = activity.resources.displayMetrics.density
+        val body = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val padding = (16 * density).toInt();setPadding(padding,padding,padding,padding)
+        }
+        val text = TextView(activity).apply {
+            this.text = message; textSize = 16f; setTextIsSelectable(true)
+            com.rehab2.settings.SettingsAppearance.text(this)
+        }
+        body.addView(android.widget.ScrollView(activity).apply { addView(text) }, android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        val dialog = android.app.AlertDialog.Builder(activity).setTitle(title).setView(body).create()
+        actions.forEach { action ->
+            body.addView(android.widget.Button(activity).apply {
+                id = action.id; this.text = action.label
+                com.rehab2.settings.SettingsAppearance.button(this)
+                setOnClickListener { dialog.dismiss(); action.run() }
+            })
+        }
+        dialog.setOnShowListener {
+            val metrics = activity.resources.displayMetrics
+            dialog.window?.setLayout((metrics.widthPixels*.94f).toInt(),(metrics.heightPixels*.88f).toInt())
+            body.layoutParams = body.layoutParams.apply { height = android.view.ViewGroup.LayoutParams.MATCH_PARENT }
+        }
+        dialog.show()
+    }
+
     fun bindGroup(host: View, views: List<TextView>, maximumSp: Float) {
         (host.getTag(groupTag) as? View.OnLayoutChangeListener)?.let(host::removeOnLayoutChangeListener)
         val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitGroup(views, maximumSp) }
