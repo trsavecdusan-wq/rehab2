@@ -92,6 +92,25 @@ public class DumpInstrumentation extends Instrumentation {
                     check(v.getLayout().getLineCount()<=2&&v.getLayout().getHeight()<=90,"Text overflow");
                     for(String word:v.getText().toString().split(" "))check(v.getPaint().measureText(word)<=220,"Word split");
                 }
+                // Reproduced on SM-X306B: a valid three-word label lost the final word at 2x.
+                for(String longCaption:new String[]{"POKLIČI MEDICINSKO SESTRO","ПОКЛИЧТЕ МЕДИЧНУ СЕСТРУ"}) {
+                    java.util.List<android.widget.TextView> gridLabels=new java.util.ArrayList<>();
+                    for(String caption:new String[]{longCaption,labels[0]}) {
+                        android.widget.TextView v=new android.widget.TextView(c);v.setText(caption);
+                        invoke(design,"label",v,2);v.layout(0,0,208,84);gridLabels.add(v);
+                    }
+                    float fraction=((Number)invoke(design,"gridLabelFraction",gridLabels)).floatValue();
+                    int band=(int)(234*fraction);
+                    for(android.widget.TextView v:gridLabels)v.layout(0,0,208,band);
+                    invoke(design,"fitGroup",gridLabels,14f);
+                    float common=gridLabels.get(0).getTextSize();
+                    for(android.widget.TextView v:gridLabels) {
+                        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(208,1073741824),android.view.View.MeasureSpec.makeMeasureSpec(band,1073741824));v.layout(0,0,208,band);
+                        android.text.StaticLayout complete=new android.text.StaticLayout(v.getText(),v.getPaint(),208,android.text.Layout.Alignment.ALIGN_CENTER,1f,0f,false);
+                        check(complete.getLineCount()<=v.getMaxLines()&&complete.getHeight()<=band,"Long AAC caption truncated");
+                        check(v.getLayout().getLineEnd(v.getLayout().getLineCount()-1)==v.getText().length()&&v.getTextSize()==common,"Incomplete or unequal grid text");
+                    }
+                }
                 android.widget.LinearLayout host=new android.widget.LinearLayout(c);
                 invoke(design,"bindGroup",host,views,14f);invoke(design,"bindGroup",host,views,14f);
                 android.widget.Button action=new android.widget.Button(c);action.setText(labels[0]);
@@ -222,6 +241,9 @@ public class DumpInstrumentation extends Instrumentation {
         return "baseAsset="+baseAsset+" activityAsset="+activityAsset+" externalSame="+sandbox.equals(activity[0].getExternalFilesDir(null))+" privateSame="+isolated.getNoBackupFilesDir().equals(activity[0].getNoBackupFilesDir());
     }
     private String testLegacyRoutes()throws Exception {
+        return testLegacyRoutes(false)+"\n"+testLegacyRoutes(true);
+    }
+    private String testLegacyRoutes(boolean gridV4)throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test UID required");
         final File sandbox=new File(getContext().getExternalFilesDir(null),"legacy-routes-"+java.util.UUID.randomUUID());
         check(sandbox.mkdirs(),"Fixture directory");
@@ -248,6 +270,9 @@ public class DumpInstrumentation extends Instrumentation {
         try(FileOutputStream out=new FileOutputStream(original)){out.write(new byte[]{1,2,3,4});}
         File index=new File(original.getParentFile().getParentFile(),"images.properties");
         try(FileOutputStream out=new FileOutputStream(index)){out.write("_version=1\nthank_you=00000000-0000-4000-8000-000000000001.png\n".getBytes("UTF-8"));}
+        File gridFile=new File(index.getParentFile(),"grid-v4.properties");
+        byte[] gridBytes=("enabled="+gridV4+"\n").getBytes("UTF-8");
+        try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(gridBytes);}
         byte[] originalHash=digest(original),indexBytes=readAll(index);
         Object recovery=loader.loadClass("com.rehab2.aac.AacLegacyRouteRecovery").getField("INSTANCE").get(null);
         Object review=invoke(recovery,"prepare",isolated),plan=invoke(review,"getPlan");
@@ -295,6 +320,11 @@ public class DumpInstrumentation extends Instrumentation {
         check(java.util.Arrays.equals(source,readAll(new File(backup,"0-aac_items.json"))),"Backup is not byte exact");
         boolean imageSaved=false;for(File f:backup.listFiles())if(f.getName().endsWith(original.getName()))imageSaved=java.util.Arrays.equals(digest(f),originalHash);
         check(imageSaved&&java.util.Arrays.equals(originalHash,digest(original))&&java.util.Arrays.equals(indexBytes,readAll(index)),"Personal source not backed up/preserved");
+        // A changed layout mode must not inherit approval from another presentation graph.
+        try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(("enabled="+(!gridV4)+"\n").getBytes("UTF-8"));}
+        check(base.equals(invoke(recovery,"apply",isolated,base)),"Changed grid accepted old approval");
+        try(FileOutputStream out=new FileOutputStream(gridFile)){out.write(gridBytes);}
+        check(applied.equals(invoke(recovery,"apply",isolated,base)),"Original grid approval did not recover");
         // A later edit invalidates approval instead of being overwritten.
         try(FileOutputStream out=new FileOutputStream(catalog)){out.write((new String(source,"UTF-8")+" ").getBytes("UTF-8"));}
         check(base.equals(invoke(recovery,"apply",isolated,base)),"Changed source accepted");
@@ -311,7 +341,7 @@ public class DumpInstrumentation extends Instrumentation {
         check(applied.equals(invoke(recovery,"apply",isolated,base)),"Approval not retained after return to patient");
         invoke(recovery,"disable",isolated);check(base.equals(invoke(recovery,"apply",isolated,base))&&!state.exists(),"Disable did not restore original routes");
         check(java.util.Arrays.equals(source,readAll(catalog))&&java.util.Arrays.equals(indexBytes,readAll(index))&&java.util.Arrays.equals(originalHash,digest(original)),"Rollback changed personal data");
-        return "PASS installed APK: 58 routes, "+linkCount+" missing links, real main fallback graph, verified private copies, immutable catalogue/images, stale source, corrupt backup, patient switch and disable; isolated synthetic UID only";
+        return "PASS installed APK: 58 routes, "+linkCount+" missing links, gridV4="+gridV4+", real main fallback graph and audit, verified private copies, immutable catalogue/images, stale source, corrupt backup, grid/patient switch and disable; isolated synthetic UID only";
     }
     private String testAacRecovery()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test sandbox required");

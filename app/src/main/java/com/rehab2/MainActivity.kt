@@ -1593,7 +1593,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     /** Equal text and image areas; presentation only, including all submenu pages. */
     private fun layoutMainAacPresentation() {
         if (!::mainAacTileBindings.isInitialized) return
-        val band = ((mainAacTileBindings.firstOrNull()?.view?.height ?: 0) * com.rehab2.ui.RehabDesign.LABEL_FRACTION).toInt()
+        val fraction = com.rehab2.ui.RehabDesign.gridLabelFraction(mainAacTileBindings.map { it.label })
+        val band = ((mainAacTileBindings.firstOrNull()?.view?.height ?: 0) * fraction).toInt()
         if (band <= 0) return
         mainAacTileBindings.forEach { binding ->
             val onlyText = binding.item?.let { fixedMainAacAnswerDisplayMode(it) == "text" } == true
