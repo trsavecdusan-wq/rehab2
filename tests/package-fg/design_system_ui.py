@@ -22,8 +22,8 @@ def design_system_ui(active):
  stored_catalogue=shell('cat '+catalogue)
  grid_file=data+'/shared_prefs/aac_grid_settings.xml'
  v4_file=f'{root}/{owner}/grid-v4.properties'
- original_grid=shell('cat '+grid_file) if shell('test -f '+grid_file+' && echo yes').strip()=='yes' else None
- original_v4=shell('cat '+v4_file) if shell('test -f '+v4_file+' && echo yes').strip()=='yes' else None
+ original_grid=shell('cat '+grid_file) if shell('if test -f '+grid_file+'; then echo yes; fi').strip()=='yes' else None
+ original_v4=shell('cat '+v4_file) if shell('if test -f '+v4_file+'; then echo yes; fi').strip()=='yes' else None
  try:
   for grid in (3,4,5,6):
    for scale in ('1.0','2.0'):
