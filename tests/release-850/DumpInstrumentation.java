@@ -205,6 +205,9 @@ public class DumpInstrumentation extends Instrumentation {
             @Override public File getNoBackupFilesDir(){File f=new File(sandbox,"private");f.mkdirs();return f;}
             @Override public File getCacheDir(){File f=new File(sandbox,"cache");f.mkdirs();return f;}
             @Override public android.content.res.AssetManager getAssets(){return assets;}
+            // LocalizedActivity wraps its base for locale resources. Keep this graph-only
+            // test in the same private sandbox instead of falling back to the inspector UID's root.
+            @Override public android.content.Context createConfigurationContext(android.content.res.Configuration config){return this;}
         };
         ClassLoader loader=new dalvik.system.PathClassLoader(getContext().getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,getClass().getClassLoader());
         Object l10n=loader.loadClass("com.rehab2.settings.L10n").getField("INSTANCE").get(null);invoke(l10n,"init",isolated);
@@ -241,6 +244,7 @@ public class DumpInstrumentation extends Instrumentation {
             attach.setAccessible(true);attach.invoke(main[0],isolated);
         }catch(Throwable failure){mainFailure[0]=failure;}}});
         if(mainFailure[0]!=null)throw new Exception("Main recovery fixture",mainFailure[0]);
+        check(((android.content.Context)main[0]).getExternalFilesDir(null).equals(sandbox),"Main fixture escaped sandbox");
         java.lang.reflect.Method defaultsMethod=main[0].getClass().getDeclaredMethod("buildMainAacItems");defaultsMethod.setAccessible(true);
         java.util.List<?> defaults=(java.util.List<?>)defaultsMethod.invoke(main[0]);
         Object jsonLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
