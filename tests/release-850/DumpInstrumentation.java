@@ -124,7 +124,10 @@ public class DumpInstrumentation extends Instrumentation {
             }
             image.recycle();exif=new android.media.ExifInterface(saved.getPath());
             check(exif.getAttribute(android.media.ExifInterface.TAG_DATETIME)==null&&exif.getAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE)==null,"Photo metadata leaked");
-            check(exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1)==1,"Saved image still needs EXIF turn");
+            int remainingOrientation=exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,0);
+            // Android may expose undefined (0) for a JPEG without EXIF; both 0
+            // and normal (1) require no transform. Pixels above are the oracle.
+            check(remainingOrientation==0||remainingOrientation==1,"Saved image still needs EXIF turn: "+remainingOrientation);
         }
         check(folder.listFiles().length==8,"Unexpected pending photo");
         boolean rejected=false;try{invoke(gallery,"save",isolated,owner,new byte[]{1,2,3});}catch(Exception e){rejected=true;}
