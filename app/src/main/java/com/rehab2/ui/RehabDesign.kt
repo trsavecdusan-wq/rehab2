@@ -80,8 +80,6 @@ object RehabDesign {
         }
     }
 
-    /** One font size for the entire visible group, respecting real bounds and font scale.
-     * Whole words must fit independently, so Android never has to split a word. */
     /** Keep the usual image area until a whole-word caption needs a third line.
      * All cells keep equal image/text bands. This uses actual width and font scale,
      * never rewrites the caption or speech, and is recomputed for each page.
@@ -110,7 +108,18 @@ object RehabDesign {
         if (visible.isEmpty()) return
         val scale = visible.first().resources.displayMetrics.scaledDensity
         var size = maximumSp * scale
-        val floor = 6f * scale
+        // The normal minimum must never force an unbroken word outside its cell.
+        // Fit that word first (including explicit hyphens), then keep one size for
+        // the whole visible page. Persisted captions and accessibility text stay intact.
+        val floor = visible.fold(6f * scale) { limit, view ->
+            val width = view.width - view.compoundPaddingLeft - view.compoundPaddingRight
+            if (width <= 0) limit else {
+                val text = (view.transformationMethod?.getTransformation(view.text, view) ?: view.text).toString()
+                val paint = TextPaint(view.paint).apply { textSize = limit }
+                val longest = text.split(Regex("\\s+")).maxOfOrNull { paint.measureText(it) } ?: 0f
+                if (longest > width) (limit * width / longest - .5f).coerceAtLeast(1f) else limit
+            }
+        }
         while (size > floor && visible.any { !fits(it, size) }) size = (size - .5f).coerceAtLeast(floor)
         visible.forEach { if (kotlin.math.abs(it.textSize - size) > .1f) it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
     }

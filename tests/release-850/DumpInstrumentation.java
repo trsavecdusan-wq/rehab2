@@ -93,7 +93,7 @@ public class DumpInstrumentation extends Instrumentation {
                     for(String word:v.getText().toString().split(" "))check(v.getPaint().measureText(word)<=220,"Word split");
                 }
                 // Reproduced on SM-X306B: a valid three-word label lost the final word at 2x.
-                for(String longCaption:new String[]{"POKLIČI MEDICINSKO SESTRO","ПОКЛИЧТЕ МЕДИЧНУ СЕСТРУ"}) {
+                for(String longCaption:new String[]{"POKLIČI MEDICINSKO SESTRO","ПОКЛИЧТЕ МЕДИЧНУ СЕСТРУ","ПО-МАЛЕНЬКОМУ"}) {
                     java.util.List<android.widget.TextView> gridLabels=new java.util.ArrayList<>();
                     for(String caption:new String[]{longCaption,labels[0]}) {
                         android.widget.TextView v=new android.widget.TextView(c);v.setText(caption);
@@ -107,6 +107,7 @@ public class DumpInstrumentation extends Instrumentation {
                     for(android.widget.TextView v:gridLabels) {
                         v.measure(android.view.View.MeasureSpec.makeMeasureSpec(208,1073741824),android.view.View.MeasureSpec.makeMeasureSpec(band,1073741824));v.layout(0,0,208,band);
                         android.text.StaticLayout complete=new android.text.StaticLayout(v.getText(),v.getPaint(),208,android.text.Layout.Alignment.ALIGN_CENTER,1f,0f,false);
+                        for(String word:v.getText().toString().split(" "))check(v.getPaint().measureText(word)<=208,"Long grid word split");
                         check(complete.getLineCount()<=v.getMaxLines()&&complete.getHeight()<=band,"Long AAC caption truncated");
                         check(v.getLayout().getLineEnd(v.getLayout().getLineCount()-1)==v.getText().length()&&v.getTextSize()==common,"Incomplete or unequal grid text");
                     }
