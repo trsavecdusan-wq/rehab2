@@ -18,6 +18,10 @@ TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih 
 UPDATED_AT: 2026-12-13T20:29:36+01:00
 ```
 
+## P3 – preostala terapevtska grafika, kandidat 1012 / 11200
+
+1010 / 11198 je uspešno podpisano zgrajena (49153698694); ciljne UI ponovitve še tečejo. 1012 pripravlja skupni RehabDesign za naslov, status in tipke terapevtskega prostora ter stalni izhod zunaj pomičnega dela. PDF-predogled ohrani vse akcije, razporejene v dve vrstici, sorazmeren dokument in spodnjo navigacijo strani. Ni spremembe zapisa, izvoza ali vsebine poročila. Lokalna Kotlin kompilacija uspe. Dodan je sintetični preizkus zaščitenega terapevtskega pregleda in PDF v SL/UK pri največji pisavi, brez pošiljanja/izvoza ali sprememb pacientovih zapisov. Fizično ni nameščeno; P3 še IN_PROGRESS.
+
 ## 1010 – uskladitev dejanskega kataloga, IN_PROGRESS
 
 1008 / 11196: podpisana gradnja 49150596487 uspe; isti certifikat, SHA-256 d10fe018fa45030406f2f005e1d793ffe5949ab3c81111f4b65b496a3fa1bba1. Tablična klicna grafika 49150604471 in šest dodatnih učnih načinov 49151166597 uspeta. Pregledana datum/dnevi UK pri 2,0 nimata odrezanih napisov; učni jezik je ločena nastavitev in v tem vzorcu ostaja SL. Nadomestni sistemski portret je razmazan pri povečavi; 1010 uvede sorazmeren vektorski izris, osebne fotografije ostanejo prednostne.

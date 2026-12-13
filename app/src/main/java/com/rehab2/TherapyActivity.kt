@@ -72,9 +72,30 @@ class TherapyActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26){setContentView(TextView(this).apply{text=com.rehab2.settings.L10n.uiText(this@TherapyActivity, "clinical.androidMinimum")});return}
         db=RehabDatabase(this);selected=AacPatientImages.store(this).currentPatientId();renderPatient()
     }
-    private fun title(value:String){root.addView(TextView(this).apply{text=tr(value);textSize=22f;setPadding(8,12,8,12)})}
-    private fun button(value:String,action:()->Unit){root.addView(Button(this).apply{text=tr(value);contentDescription=tr(value);minHeight=64;setOnClickListener{if(!busy)action()}})}
-    private fun page(label:String){ageView=null;refreshCalendarView=null;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)};setContentView(ScrollView(this).apply{addView(root)});title(label);button(t("ui.back")){finish()};status=TextView(this).apply{textSize=18f};root.addView(status)}
+    private fun title(value:String){root.addView(TextView(this).apply{
+        text=tr(value);textSize=22f;com.rehab2.ui.RehabDesign.text(this,true)
+        val pad=com.rehab2.ui.RehabDesign.dp(context,8);setPadding(pad,pad,pad,pad)
+    })}
+    private fun button(value:String,action:()->Unit){root.addView(Button(this).apply{
+        text=tr(value);contentDescription=tr(value);com.rehab2.ui.RehabDesign.button(this)
+        setOnClickListener{if(!busy)action()}
+    })}
+    private fun page(label:String){
+        ageView=null;refreshCalendarView=null
+        val padding=com.rehab2.ui.RehabDesign.dp(this,12)
+        val frame=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(padding,padding,padding,padding)
+            setBackgroundColor(com.rehab2.ui.RehabDesign.background)
+        }
+        frame.addView(Button(this).apply{
+            text=t("ui.back");contentDescription=text;com.rehab2.ui.RehabDesign.button(this)
+            setOnClickListener{finish()}
+        })
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        frame.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f))
+        setContentView(frame);title(label)
+        status=TextView(this).apply{textSize=18f;com.rehab2.ui.RehabDesign.text(this)};root.addView(status)
+    }
     private fun <T> work(run:()->T,done:(T)->Unit) {
         if(busy||closed)return;busy=true;status.text=tr(t("screen.therapy.3cd3d804d60a"))
         worker.execute {val result=runCatching(run);runOnUiThread {

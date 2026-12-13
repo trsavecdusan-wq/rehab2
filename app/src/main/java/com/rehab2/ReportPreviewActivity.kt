@@ -28,14 +28,35 @@ class ReportPreviewActivity:com.rehab2.settings.LocalizedActivity() {
     private fun t(k:String)=L10n.text("ui.$k",displayLanguage)
     private val save=registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri,"wt")!!.use{it.write(bytes!!)}}.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show()}}
     override fun onCreate(state:Bundle?){super.onCreate(state);val document=consume()?:run{finish();return};bytes=document.bytes;displayLanguage=document.language;L10n.init(this)
-        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,16,16,16)};setContentView(root)
-        fun button(key:String,action:()->Unit){root.addView(Button(this).apply{text=t(key);minHeight=64;setOnClickListener{action()}})}
-        button("back"){finish()};button("savePdf"){save.launch("REHAB.pdf")};button("print"){printPdf()};button("sharePdf"){sharePdf()}
-        counter=TextView(this).apply{textSize=20f};root.addView(counter)
+        val padding=com.rehab2.ui.RehabDesign.dp(this,8)
+        val root=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(padding,padding,padding,padding)
+            setBackgroundColor(com.rehab2.ui.RehabDesign.background)
+        };setContentView(root)
+        fun row(first:String,firstAction:()->Unit,second:String,secondAction:()->Unit){
+            val line=LinearLayout(this);root.addView(line)
+            val buttons=listOf(first to firstAction,second to secondAction).mapIndexed { index,entry ->
+                Button(this).apply{
+                    text=t(entry.first);com.rehab2.ui.RehabDesign.button(this)
+                    gravity=android.view.Gravity.CENTER;maxLines=3
+                    setOnClickListener{entry.second()}
+                    line.addView(this,LinearLayout.LayoutParams(0,-2,1f).apply{
+                        if(index==0)marginEnd=padding
+                        bottomMargin=padding
+                    })
+                }
+            }
+            com.rehab2.ui.RehabDesign.bindGroup(line,buttons,18f)
+        }
+        row("back",{finish()},"savePdf",{save.launch("REHAB.pdf")})
+        row("print",{printPdf()},"sharePdf",{sharePdf()})
+        counter=TextView(this).apply{textSize=20f;gravity=android.view.Gravity.CENTER;com.rehab2.ui.RehabDesign.text(this)};root.addView(counter)
         image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER};root.addView(image,LinearLayout.LayoutParams(-1,0,1f))
         val controls=LinearLayout(this);root.addView(controls)
-        controls.addView(Button(this).apply{text="◀";contentDescription=t("previous");setOnClickListener{if(page>0){page--;showPage()}}},LinearLayout.LayoutParams(0,64,1f))
-        controls.addView(Button(this).apply{text="▶";contentDescription=t("next");setOnClickListener{if(page+1<(renderer?.pageCount?:0)){page++;showPage()}}},LinearLayout.LayoutParams(0,64,1f))
+        val previous=Button(this).apply{text="◀";contentDescription=t("previous");com.rehab2.ui.RehabDesign.button(this);gravity=android.view.Gravity.CENTER;setOnClickListener{if(page>0){page--;showPage()}}}
+        val next=Button(this).apply{text="▶";contentDescription=t("next");com.rehab2.ui.RehabDesign.button(this);gravity=android.view.Gravity.CENTER;setOnClickListener{if(page+1<(renderer?.pageCount?:0)){page++;showPage()}}}
+        controls.addView(previous,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=padding})
+        controls.addView(next,LinearLayout.LayoutParams(0,-2,1f))
         runCatching {file=java.io.File.createTempFile("settings-report-",".pdf",cacheDir).apply{writeBytes(bytes!!)};renderer=PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY));showPage()}.onFailure{Toast.makeText(this,t("error"),Toast.LENGTH_LONG).show();finish()}
     }
     private fun showPage(){val r=renderer?:return;r.openPage(page).use{p->val next=android.graphics.Bitmap.createBitmap(800,1132,android.graphics.Bitmap.Config.ARGB_8888);next.eraseColor(android.graphics.Color.WHITE);p.render(next,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);image.setImageBitmap(next);bitmap?.recycle();bitmap=next;counter.text=L10n.number(page+1,displayLanguage)+" / "+L10n.number(r.pageCount,displayLanguage)}}
