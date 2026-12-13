@@ -13,14 +13,15 @@ import java.io.FileOutputStream;
 
 /** Test-only APK: snapshots live accessibility without waiting for a ticking UI to idle. */
 public class DumpInstrumentation extends Instrumentation {
-    private boolean legacyRouteTest, aacRecoveryTest, mirrorGeometryTest, designSystemTest;
+    private boolean legacyContextTest, legacyRouteTest, aacRecoveryTest, mirrorGeometryTest, designSystemTest;
     private boolean mirrorSettingsTest, imageTest, databaseTest, mirrorCycles, learningTest, localizationTest, callSpeechTest, gamesTest, drawingTest, musicTest;
     private String documentTap;
     private boolean settingsReviewTest, selectedTemplateTest, orientationStorageTest;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); legacyRouteTest=args!=null&&args.containsKey("legacyRouteTest"); designSystemTest=args!=null&&args.containsKey("designSystemTest"); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
+    @Override public void onCreate(Bundle args) { super.onCreate(args); legacyContextTest=args!=null&&args.containsKey("legacyContextTest"); legacyRouteTest=args!=null&&args.containsKey("legacyRouteTest"); designSystemTest=args!=null&&args.containsKey("designSystemTest"); mirrorGeometryTest=args!=null&&args.containsKey("mirrorGeometryTest"); aacRecoveryTest=args!=null&&args.containsKey("aacRecoveryTest"); orientationStorageTest=args!=null&&args.containsKey("orientationStorageTest"); selectedTemplateTest=args!=null&&args.containsKey("selectedTemplateTest"); settingsReviewTest=args!=null&&args.containsKey("settingsReviewTest"); mirrorSettingsTest=args!=null&&args.containsKey("mirrorSettingsTest"); musicTest=args!=null&&args.containsKey("musicTest"); drawingTest=args!=null&&args.containsKey("drawingTest"); gamesTest=args!=null&&args.containsKey("gamesTest"); callSpeechTest=args!=null&&args.containsKey("callSpeechTest"); localizationTest=args!=null&&args.containsKey("localizationTest"); learningTest=args!=null&&args.containsKey("learningTest"); documentTap=args==null?null:args.getString("documentTap"); imageTest=args!=null && args.containsKey("imageTest"); databaseTest=args!=null && args.containsKey("databaseTest"); mirrorCycles=args!=null && args.containsKey("mirrorCycles"); if(args!=null && args.containsKey("clipboard")) { ((android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NovaRehab synthetic invitation",args.getString("clipboard"))); } start(); }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
+            if(legacyContextTest){result.putString("legacyContextTest",testLegacyContext());finish(-1,result);return;}
             if(legacyRouteTest){result.putString("legacyRouteTest",testLegacyRoutes());finish(-1,result);return;}
             if(designSystemTest){result.putString("designSystemTest",testDesignSystem());finish(-1,result);return;}
             if(mirrorGeometryTest){result.putString("mirrorGeometryTest",testMirrorGeometry());finish(-1,result);return;}
@@ -195,16 +196,43 @@ public class DumpInstrumentation extends Instrumentation {
         return "PASS installed APK: "+combinations+" real Android Matrix combinations; 8 saved JPEG EXIF orientations/corner colors, metadata removal, immutable source, corrupt and stale-profile rejection. Synthetic inspector UID only; no patient gallery writes.";
     }
     /** Same installed resolver and Android decoder, only synthetic fixtures in the inspector UID. */
+    /** Read-only fixture diagnosis; neither activity is started and app data is not accessed. */
+    private String testLegacyContext()throws Exception {
+        final android.content.Context owner=getContext();
+        final android.content.Context resources=owner.createPackageContext("com.rehab2",0);
+        final File sandbox=new File(owner.getExternalFilesDir(null),"context-probe");
+        android.content.Context isolated=new android.content.ContextWrapper(owner){
+            @Override public File getExternalFilesDir(String type){return sandbox;}
+            @Override public File getNoBackupFilesDir(){return new File(sandbox,"private");}
+            @Override public android.content.res.AssetManager getAssets(){return resources.getAssets();}
+            @Override public android.content.res.Resources getResources(){return resources.getResources();}
+            @Override public android.content.Context createConfigurationContext(android.content.res.Configuration config){return this;}
+        };
+        ClassLoader loader=new dalvik.system.PathClassLoader(resources.getApplicationInfo().sourceDir,getClass().getClassLoader());
+        final android.content.Context[] activity=new android.content.Context[1];final Throwable[] error=new Throwable[1];
+        runOnMainSync(new Runnable(){public void run(){try{
+            activity[0]=(android.content.Context)loader.loadClass("com.rehab2.MainActivity").getDeclaredConstructor().newInstance();
+            java.lang.reflect.Method attach=android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext",android.content.Context.class);
+            attach.setAccessible(true);attach.invoke(activity[0],isolated);
+        }catch(Throwable failure){error[0]=failure;}}});
+        if(error[0]!=null)throw new Exception("Context probe",error[0]);
+        boolean baseAsset=false,activityAsset=false;
+        try(java.io.InputStream in=isolated.getAssets().open("lana-grid-v4.json")){baseAsset=true;}
+        try(java.io.InputStream in=activity[0].getAssets().open("lana-grid-v4.json")){activityAsset=true;}catch(java.io.IOException missing){}
+        return "baseAsset="+baseAsset+" activityAsset="+activityAsset+" externalSame="+sandbox.equals(activity[0].getExternalFilesDir(null))+" privateSame="+isolated.getNoBackupFilesDir().equals(activity[0].getNoBackupFilesDir());
+    }
     private String testLegacyRoutes()throws Exception {
         check(getContext().getPackageName().equals("com.novarehab.ui850"),"Test UID required");
         final File sandbox=new File(getContext().getExternalFilesDir(null),"legacy-routes-"+java.util.UUID.randomUUID());
         check(sandbox.mkdirs(),"Fixture directory");
-        final android.content.res.AssetManager assets=getContext().createPackageContext("com.rehab2",0).getAssets();
+        final android.content.res.Resources resources=getContext().createPackageContext("com.rehab2",0).getResources();
+        final android.content.res.AssetManager assets=resources.getAssets();
         android.content.Context isolated=new android.content.ContextWrapper(getContext()) {
             @Override public File getExternalFilesDir(String type){return sandbox;}
             @Override public File getNoBackupFilesDir(){File f=new File(sandbox,"private");f.mkdirs();return f;}
             @Override public File getCacheDir(){File f=new File(sandbox,"cache");f.mkdirs();return f;}
             @Override public android.content.res.AssetManager getAssets(){return assets;}
+            @Override public android.content.res.Resources getResources(){return resources;}
             // LocalizedActivity wraps its base for locale resources. Keep this graph-only
             // test in the same private sandbox instead of falling back to the inspector UID's root.
             @Override public android.content.Context createConfigurationContext(android.content.res.Configuration config){return this;}
@@ -245,6 +273,8 @@ public class DumpInstrumentation extends Instrumentation {
         }catch(Throwable failure){mainFailure[0]=failure;}}});
         if(mainFailure[0]!=null)throw new Exception("Main recovery fixture",mainFailure[0]);
         check(((android.content.Context)main[0]).getExternalFilesDir(null).equals(sandbox),"Main fixture escaped sandbox");
+        check(((android.content.Context)main[0]).getNoBackupFilesDir().equals(isolated.getNoBackupFilesDir()),"Main private fixture escaped sandbox");
+        try(java.io.InputStream in=((android.content.Context)main[0]).getAssets().open("NovaRehab/data/legacy-route-review.json")){check(in.read()>=0,"Main fixture assets missing");}
         java.lang.reflect.Method defaultsMethod=main[0].getClass().getDeclaredMethod("buildMainAacItems");defaultsMethod.setAccessible(true);
         java.util.List<?> defaults=(java.util.List<?>)defaultsMethod.invoke(main[0]);
         Object jsonLoader=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader").getField("INSTANCE").get(null);
