@@ -1,6 +1,6 @@
 # P3 – skupni grafični sistem in premor pred govorom
 
-Stanje: **IN_PROGRESS**. Osnova je fizično preverjena 1.2.980 / 11168; nameščena razvojna različica je 1.2.992 / 11180. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena.
+Stanje: **IN_PROGRESS**. Osnova je fizično preverjena 1.2.980 / 11168; nameščena razvojna različica je 1.2.994 / 11182. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena.
 
 ## Izvedba
 
@@ -94,6 +94,16 @@ Vizualno pregledani zajemi 992: galerija UK 2,0, klicna diagnostika UK 2,0 in SL
 
 Fizična SM-X306B, 992, pisava 2,0: galerijski seznam SL/UK prikazuje celoten naslov, lokaliziran datum in NAZAJ. Obstoječa fotografija ni spreminjana ali ponovno posneta; po pregledu je obnovljena slovenščina. Prva tablica in telefon nista bila spremenjena. Prejšnji fizični rezultat fotografije P2 ostaja ločen dokaz.
 
-**994 / 11182 – pripravljena sprememba, preverjanje še poteka:** oba zaslona uporabljata skupne tipke, barve, razmike in pisavo RehabDesign. Diagnostika ostaja pokončna, njen NAZAJ je zunaj drsnega poročila; ostale akcije se pomikajo skupaj z vsebino. Pri obnovi je tehnični izpis ločen z manjšo enoprostorsko pisavo. Varnostni vstopi, izolacija modulov, ponovni zagon, OTA in kiosk logika so nespremenjeni. Emulator dodatno preveri diagnostiko pri širini 360 dp in pisavi 2,0. Rezultat nove gradnje še ni VERIFIED.
+**994 / 11182 – VERIFIED v navedenem obsegu:** oba zaslona uporabljata skupne tipke, barve, razmike in pisavo RehabDesign. Diagnostika ostaja pokončna, njen NAZAJ je zunaj drsnega poročila; ostale akcije se pomikajo skupaj z vsebino. Pri obnovi je tehnični izpis ločen z manjšo enoprostorsko pisavo. Varnostni vstopi, izolacija modulov, ponovni zagon, OTA in kiosk logika so nespremenjeni. Emulator dodatno preveri diagnostiko pri širini 360 dp in pisavi 2,0.
+
+- [Android 49089808364](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49089808364): SUCCESS, 177 strežniških in 53 centralnih jezikovnih testov. Prvo podpisano opravilo je odpovedalo pred kompilacijo zaradi nerazrešenih prenosov odvisnosti Maven; ponovitev samo neuspešnega opravila uspe. V tem zagonu ne trdimo dokazane HTTP 429 napake. Lokalna kompilacija Kotlin uspe; lokalni `testDebugUnitTest` vrne NO_SOURCE in ni dokaz izvedenega JVM nabora.
+- [UI površin 49089862792](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49089862792): SUCCESS, SL/UK pri 1,0/1,3/1,45/2,0, šest obnovitvenih akcij, štiri diagnostične kontrole, fiksni izhod na ozkem pokončnem zaslonu. Galerija uporablja nov sintetični vzorec 600×400; vizualni pregled SL 2,0 potrdi 3:2, šest kvadratnih polj in celotno sliko. Pregledani tudi obnova UK 2,0, kompaktna diagnostika SL/UK 2,0. Sintetična izvirna datoteka in UUID ostaneta.
+- [UI modulov 49090855478](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49090855478): SUCCESS, prej manjkajoči povečavi 1,3/1,45 v SL/UK za radio, učenje, izbiro igre in prazno glasbo. Vizualno pregledani UK učenje 1,45, SL izbira igre 1,3 ter UK prazna glasba 1,45; brez vidnih izrezov. To ni funkcionalni sprejem vseh iger.
+- Vir APK `a6cf49ae988ffcc80f005023b061e2b5fadb7c9f`; SHA-256 `b45ca2bc2689e3f071caf772904f7db60c7798e5bf53e0aa1b875db7f65ceba1`; certifikat SHA-256 `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Podpis preverjen, isti application ID, brez debug zastavice.
+- Fizična SM-X306B: namestitev 992 → 994, 1051 dostopnih zunanjih datotek bajtno enakih po SHA-256, glavna mreža enaka. Obstoječi zaščiteni poti do obnove in klicne diagnostike sta uspešno prehojeni; Obnova SL in diagnostika SL/UK pri 2,0 sta vizualno pregledani; NAZAJ diagnostike v obeh jezikih vrne klicne nastavitve. Prvi ukrajinski poskus orodja se ustavi na delno vidnem gumbu; po pravilnem pomiku uspe, brez spremembe prijave v APK. Na koncu je obnovljena slovenščina in odprta glavna mreža; pisava ostane 2,0, dejanska medijska glasnost prek AudioService je 0/15 (stari ključ settings volume_music ni zanesljiv prikaz aktivnega izhoda). Izvoz, kopiranje in obnovitvene spremembe niso izvedeni. To ni primerjava celotne zasebne baze. Prva tablica in telefon se ne nadgrajujeta, skupni OTA se ne spreminja.
+
+Tehnični dnevnik druge tablice ob 09:59:23.866 (13. 12. 2026, pred namestitvijo 994) zabeleži START MusicActivity iz UID aplikacije. Dokaz ostane lokalno v `build/p3-994-physical/navigation-before-install.log`. To loči zagon od neposrednega ADB ukaza, ne potrdi pa izvora dotika, poslušalca ali življenjskega cikla; napaka ostaja nepojasnjena.
 
 Med fizičnim pregledom se je znova zaprl izbirnik jezika; sveže preverjanje cilja je ustavilo dotik. Opaženi so tudi generični napisi RADIO, ki se po ponovnem zagonu vrnejo v shranjena imena. Vzrok teh pojavov ni ugotovljen in ni popravljen s to grafično spremembo.
+
+Bralni monitor v6 ob 10:27: 5,56 ure, 661 vzorcev, 643 dosegljivih, 18 izgub in 18 obnovitev ter ena vrzel. Nadaljuje se; 24-urno spremljanje še ni zaključeno. Na drugi tablici diagnostika kaže, da dovoljenje za mikrofon ni dano; dovoljenja nismo spreminjali, fizičnega videoklica s to gradnjo nismo izvajali.

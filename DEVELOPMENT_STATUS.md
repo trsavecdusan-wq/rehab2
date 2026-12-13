@@ -14,13 +14,13 @@ EFFORT_CHANGE_REASON: Uporabnik je potrdil HIGH za P2; tudi P3 ima predpisano HI
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Ni potreben; P3, nato P5 in P6 pri uporabniško potrjeni zahtevnosti HIGH. Zbirka Soča je prejeta, aktivacija še ni dovoljena brez izpolnjenih sprejemnih kriterijev.
 SAFE_WORK_WHILE_WAITING: P3: skupne tipke, tipografija in fizično dokazani izrezi; brez spremembe komunikacijskega drevesa, osebnih vsebin ali skupnega OTA.
-TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. Akustična zakasnitev NOT_TESTED.
-UPDATED_AT: 2026-12-13T09:58:00+01:00
+TEST_RESULTS: VERIFIED podpisana in fizična 990, UI 49082466522; 1051 zunanjih datotek in glavna mreža ohranjeni; vsi trije premori 0 ms. VERIFIED 992: podpisana gradnja 49083808258, UI 49083825867, fizična namestitev in vidne oznake/0 ms SL/UK pri 2,0. VERIFIED 994: Android 49089808364, UI 49089862792 in 49090855478; SM-X306B, isti certifikat, 1051 datotek in glavna mreža ohranjeni, zaščitena diagnostika SL/UK. Akustična zakasnitev NOT_TESTED.
+UPDATED_AT: 2026-12-13T10:30:00+01:00
 ```
 
-## P3 – nameščena 992 / 11180, oznake premorov preverjene
+## P3 – nameščena 994 / 11182, obnova in diagnostika
 
-**Nadaljevanje P3:** [dodatni UI 49088260567](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49088260567) uspe za galerijo, obnovo in klicno diagnostiko v SL/UK pri 1,0/1,3/1,45/2,0. Fizično je galerijski seznam pregledan v obeh jezikih pri 2,0. Vizualni pregled razkrije preostalo neenotno oblikovanje obnove/diagnostike; pripravljen je ozko omejen popravek **994 / 11182**, ki še ni označen za preverjeno gradnjo ali nameščen. P3 ostaja IN_PROGRESS. Podrobnosti in omejitve dokazov so v [pregledu P3](docs/P3_UI_DESIGN_REVIEW.md).
+**VERIFIED 994 / 11182:** [podpisana gradnja 49089808364](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49089808364), [obnova/diagnostika/galerija 49089862792](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49089862792) in [preostali vmesni povečavi modulov 49090855478](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49090855478) uspejo. Obnova in diagnostika uporabljata RehabDesign; diagnostika je pokončna, NAZAJ ostane zunaj drsnega poročila tudi pri 360 dp in pisavi 2,0. Samo SM-X306B je nadgrajena z istim certifikatom; vseh 1051 pregledanih zunanjih datotek in glavna mreža ostanejo enaki. Fizično sta pregledana zaščitena vstopa v obnovo in diagnostiko ter povratek iz diagnostike. Brez izvajanja obnovitvenih sprememb. P3 ostaja IN_PROGRESS; to ni zaključek vseh zaslonov. Podrobnosti in omejitve dokazov so v [pregledu P3](docs/P3_UI_DESIGN_REVIEW.md).
 
 **Dopolnitev P5, 13. 12. 2026:** vseh pet uporabnikovih ZIP-delov je lokalno združenih v `ContentPacks/URI_SOCA`. Neobjavljena zbirka vsebuje 413 simbolov, 413 referenc, 7 preglednih slik in 5 spremljevalnih datotek (838 datotek / 28.254.593 bajtov). Preverjene so kontrolne vsote vseh simbolov, dekodiranje slik, enoličnost poti/ID-jev ter skladnost kataloga, manifesta in preslikav. Ponovitev sestave je idempotentna; 12 sintetičnih regresijskih testov uspe. To ni vizualna ali jezikovna odobritev 377 predlaganih pomenov in 36 alternativ. Nobena slika ni izrezana na novo ali dodana v APK/Git. Na tablico zbirka še ni nameščena ali aktivirana. **Vrstni red: zaključek P3 → P5 HIGH → P6 HIGH**; pred aktivacijo ostanejo obvezni razrešitev 58 poti, pregled vseh slik/prevodov, preslikave dejanskih ID-jev ter zaščita osebnih izbir. [Poročilo prejema in kriteriji P5](docs/P5_SOCA_INTAKE.md).
 
@@ -32,7 +32,7 @@ UPDATED_AT: 2026-12-13T09:58:00+01:00
 
 **Meritev, omejeno:** na fizični 986 pet ponovitev lokalne HVALA: zahteva → start predvajalnika mediana 130 ms/P95 146 ms, prva pozitivna pozicija mediana 415/P95 442 ms. Prvo predvajanje 299/608 ms. To ni dotik → slišen zvok; P6 cilj in zaznana zakasnitev še nista potrjena. Radio in govor ostajata utišana po uporabnikovi zahtevi; ni novega poslušanja.
 
-**Odprta diagnoza:** uporabnik zanika fizične dotike ob nepričakovanem prehodu v Glasbo. Nadzorovano bralno opazovanje in opazovanje izbirnika ga ne ponovita; vzrok ni dokazan, navigacija ni naključno spremenjena.
+**Odprta diagnoza:** uporabnik zanika fizične dotike ob nepričakovanem prehodu v Glasbo. Nov tehnični dokaz 13. 12. ob 09:59:23.866 kaže zagon MusicActivity iz UID aplikacije; ne dokazuje, kateri dogodek ga je sprožil. Vzrok ni dokazan, navigacija ni naključno spremenjena. Prejšnja kratka bralna opazovanja brez ponovitve niso dokaz odprave.
 
 **P3 IN_PROGRESS:** celovit sprejem vseh zaslonov/polj in skrajno dolgih osebnih napisov še ni zaključen. Predhodni uspešni preizkusi P2 se niso ponavljali. [Pregled P3](docs/P3_UI_DESIGN_REVIEW.md) vsebuje preverjanja, neuspele zagone testnega postopka in meje dokazov. Pacientova zasebna baza ni bila v celoti izvožena ali primerjana.
 

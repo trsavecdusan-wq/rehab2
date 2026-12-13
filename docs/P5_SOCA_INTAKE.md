@@ -8,6 +8,7 @@ Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPack
 |---|---|
 | Število datotek | 838 / 28.254.593 bajtov |
 | Simboli in SHA-256 manifesta | 413 / vsi se ujemajo |
+| Istovetne slikovne datoteke / dekodirane slikovne pike | 0 skupin podvojitev; to ni potrditev pomena |
 | Izvorne reference | 413 / vse se dekodirajo |
 | Pregledne slike | 7 / ostanejo samo na računalniku |
 | Spremljevalni dokumenti | 5 / nespremenjeni |
@@ -20,6 +21,8 @@ Vseh pet delov `SOCA_del_1.zip` do `SOCA_del_5.zip` je združenih v `ContentPack
 | Namestitev/aktivacija na tablici | NOT_PERFORMED |
 
 Dokazila s SHA-256 vseh delov in vseh izhodnih datotek: lokalno `build/p5-soca/intake.json` in `intake-repeat.json`. Zbirka sama ne vsebuje dodanih tehničnih datotek.
+
+Dodatni bralni pregled `build/p5-soca/image-identity-check.json` primerja SHA-256 datotek in dekodirane RGBA pike skupaj z dimenzijami. Nobeni dve od 413 slik nista povsem isti. To ne nadomešča pregleda ustreznosti posameznega motiva ali razrešitve 36 predlaganih alternativ.
 
 Lokalni primerjalni pregled `build/p5-soca/pregled.html` vsebuje vseh 413 vrstic: referenca, predlagani simbol, napis/govor SL in UK ter predlagana pomenska pot. To je pregledovalnik dokazil, ne potrjen katalog. Začetno je pregledana preglednica `Review/01.jpg` in posamezna PNG-ja `soca_r1_p01_r1_c1` ter `soca_r1_p01_r4_c1` (slednji tudi z referenco). Pri prvem ostanejo delci starega napisa in robovi; pri drugem je v PNG še slovenska beseda »SOK«. To bi ostalo vidno tudi v ukrajinskem prikazu. Primeri so zabeleženi v lokalnem `review-notes.json`; izvirniki niso popravljani ali ponovno izrezovani. Celoten pregled vseh 413 parov še ni izveden.
 
