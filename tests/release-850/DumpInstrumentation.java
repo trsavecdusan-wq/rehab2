@@ -132,7 +132,8 @@ public class DumpInstrumentation extends Instrumentation {
         check(folder.listFiles().length==8,"Unexpected pending photo");
         boolean rejected=false;try{invoke(gallery,"save",isolated,owner,new byte[]{1,2,3});}catch(Exception e){rejected=true;}
         check(rejected&&folder.listFiles().length==8,"Corrupt photo retained");
-        invoke(store,"selectPatient",java.util.UUID.randomUUID().toString());rejected=false;
+        String otherOwner=(String)invoke(store,"createPatient");
+        invoke(store,"selectPatient",otherOwner);rejected=false;
         try{invoke(gallery,"save",isolated,owner,java.nio.file.Files.readAllBytes(source.toPath()));}catch(Exception e){rejected=true;}
         check(rejected&&folder.listFiles().length==8,"Stale patient capture retained");
         return "PASS installed APK: "+combinations+" real Android Matrix combinations; 8 saved JPEG EXIF orientations/corner colors, metadata removal, immutable source, corrupt and stale-profile rejection. Synthetic inspector UID only; no patient gallery writes.";
