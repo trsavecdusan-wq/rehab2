@@ -20,7 +20,8 @@ class GitHubUpdateClient {
         val versionCode: Long?,
         val versionCodeFromBody: Long?,
         val versionCodeSource: String,
-        val diagnostics: List<L10n.Message>
+        val diagnostics: List<L10n.Message>,
+        val expectedApk: ApkTrust.Expected? = null
     ) {
         fun diagnosticText(language: String) = diagnostics.joinToString("\n") { it.render(language) }
     }
@@ -206,6 +207,7 @@ class GitHubUpdateClient {
     private fun fetchReleases(): JSONArray {
         val releaseUrl = URL(RELEASES_URL)
         val connection = releaseUrl.openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
         connection.requestMethod = "GET"
         connection.connectTimeout = 15000
         connection.readTimeout = 15000
@@ -269,7 +271,16 @@ class GitHubUpdateClient {
             versionCode = parsedVersion.versionCode,
             versionCodeFromBody = parsedVersion.versionCodeFromBody,
             versionCodeSource = parsedVersion.source,
-            diagnostics = diagnostics
+            diagnostics = diagnostics,
+            expectedApk = run {
+                val asset = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+                    .firstOrNull { it.optString("browser_download_url") == apkUrl }
+                val digest = asset?.optString("digest").orEmpty().removePrefix("sha256:")
+                val name = Regex("(?m)^\\s*VERSION_NAME\\s*=\\s*(\\S+)\\s*$").find(body)?.groupValues?.get(1)
+                if (name != null && (tagName.startsWith(ROLLBACK_TAG_PREFIX) || name == tagName.removePrefix("v")) && parsedVersion.versionCodeFromBody != null && digest.matches(Regex("[a-fA-F0-9]{64}")))
+                    ApkTrust.Expected(name, parsedVersion.versionCodeFromBody, digest, tagName.startsWith(ROLLBACK_TAG_PREFIX))
+                else null
+            }
         )
     }
 

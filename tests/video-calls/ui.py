@@ -222,6 +222,10 @@ try:
   probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-android.txt').write_text(probe)
   assert 's0SafetyTest=PASS' in probe,probe
+  ota=adb('shell','am','instrument','-w','-e','otaSafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
+  (out/'beta-s0-ota.txt').write_text(ota)
+  assert 'otaSafetyTest=PASS' in ota,ota
+  checks.append(ota.strip())
   checks.append(probe.strip())
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'guarded editor and 100 fixed-order repetitions; synthetic inspector UID only'},indent=2))
   raise SystemExit(0)

@@ -20,93 +20,45 @@ class ApkDownloadManager(private val context: Context) {
 
     private fun message(key: String, vararg args: Pair<String, Any>) = L10n.message("update.download.$key", *args)
 
-    fun downloadLatestApk(apkUrl: String, onStatus: (L10n.Message) -> Unit): DownloadResult {
-        val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }
-        val targetFile = File(updatesDir, APK_FILE_NAME)
-        if (targetFile.exists()) {
-            targetFile.delete()
-        }
-
+    fun downloadLatestApk(release: GitHubUpdateClient.ReleaseInfo, onStatus: (L10n.Message) -> Unit): DownloadResult {
+        val expected = release.expectedApk ?: return DownloadResult(false, null, message("verification"))
+        val url = release.apkUrl ?: return DownloadResult(false, null, message("verification"))
+        val updatesDir = File(context.filesDir, "updates")
+        var pending: File? = null
         var connection: HttpURLConnection? = null
-
         return try {
-            onStatus(message("starting"))
+            check(updatesDir.isDirectory || updatesDir.mkdirs())
+            // Old completed download remains intact until a complete authenticated successor exists.
+            pending = File.createTempFile("rehab-download-", ".pending", updatesDir)
             onStatus(message("connecting"))
+            connection = openConnectionFollowingRedirects(url, onStatus)
+            check(connection.responseCode == 200) { "APK_HTTP" }
             onStatus(message("downloading"))
-            Log.i("NovaRehabUpdater", "Download target path: ${targetFile.absolutePath}")
-
-            connection = openConnectionFollowingRedirects(apkUrl, onStatus)
-            onStatus(message("http", "code" to connection.responseCode.toString()))
-
-            if (connection.responseCode !in 200..299) {
-                return DownloadResult(
-                    success = false,
-                    file = null,
-                    message = message("httpFailure", "code" to connection.responseCode.toString())
-                )
-            }
-
-            connection.inputStream.use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
+            connection.inputStream.use { input -> FileOutputStream(pending).use { output ->
+                val buffer = ByteArray(65536); var total = 0L; var n = input.read(buffer)
+                while (n >= 0) {
+                    total += n; check(total <= 536870912L) { "APK_SIZE" }
+                    if (n > 0) output.write(buffer, 0, n)
+                    n = input.read(buffer)
                 }
-            }
-
-            if (!targetFile.exists() || targetFile.length() <= 0L) {
-                targetFile.delete()
-                DownloadResult(
-                    success = false,
-                    file = null,
-                    message = message("empty")
-                )
-            } else {
-                onStatus(message("saved"))
-                onStatus(message("size", "bytes" to targetFile.length()))
-                Log.i("NovaRehabUpdater", "Downloaded APK path=${targetFile.absolutePath} size=${targetFile.length()}")
-                DownloadResult(
-                    success = true,
-                    file = targetFile,
-                    message = message("saved")
-                )
-            }
-        } catch (error: UnknownHostException) {
-            onStatus(message("error", "code" to error.javaClass.simpleName))
-            Log.e("NovaRehabUpdater", "APK download failed", error)
-            targetFile.delete()
-            DownloadResult(
-                success = false,
-                file = null,
-                message = message("offline")
-            )
-        } catch (error: SocketTimeoutException) {
-            onStatus(message("error", "code" to error.javaClass.simpleName))
-            Log.e("NovaRehabUpdater", "APK download timed out", error)
-            targetFile.delete()
-            DownloadResult(
-                success = false,
-                file = null,
-                message = message("timeout")
-            )
-        } catch (error: IOException) {
-            onStatus(message("error", "code" to error.javaClass.simpleName))
-            Log.e("NovaRehabUpdater", "APK download IO failure", error)
-            targetFile.delete()
-            DownloadResult(
-                success = false,
-                file = null,
-                message = message("io")
-            )
+                output.fd.sync()
+            } }
+            ApkTrust.verify(context, pending, expected)
+            val target = File(updatesDir, APK_FILE_NAME)
+            android.system.Os.rename(pending.absolutePath, target.absolutePath)
+            onStatus(message("saved"))
+            DownloadResult(true, target, message("saved"))
+        } catch (_: UnknownHostException) {
+            DownloadResult(false, null, message("offline"))
+        } catch (_: SocketTimeoutException) {
+            DownloadResult(false, null, message("timeout"))
         } catch (error: Exception) {
-            onStatus(message("error", "code" to error.javaClass.simpleName))
-            Log.e("NovaRehabUpdater", "APK download unexpected failure", error)
-            targetFile.delete()
-            DownloadResult(
-                success = false,
-                file = null,
-                message = message("unknown")
-            )
+            // Never log signed redirect URLs, response bodies or patient/device credentials.
+            Log.w("NovaRehabUpdater", "APK rejected: ${error.javaClass.simpleName}")
+            DownloadResult(false, null, message("verification"))
         } finally {
             connection?.disconnect()
+            pending?.delete()
         }
     }
 
@@ -118,7 +70,9 @@ class ApkDownloadManager(private val context: Context) {
         var redirectCount = 0
 
         while (redirectCount <= MAX_REDIRECTS) {
-            val currentConnection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val checkedUrl = URL(currentUrl)
+            require(checkedUrl.protocol == "https" && checkedUrl.userInfo == null && checkedUrl.host.isNotBlank()) { "APK_HTTPS_REQUIRED" }
+            val currentConnection = (checkedUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 15000
                 readTimeout = 30000
@@ -126,9 +80,9 @@ class ApkDownloadManager(private val context: Context) {
                 instanceFollowRedirects = false
             }
 
-            currentConnection.connect()
-            val responseCode = currentConnection.responseCode
-            Log.i("NovaRehabUpdater", "HTTP ${responseCode} for $currentUrl")
+            val responseCode = try { currentConnection.connect(); currentConnection.responseCode }
+                catch (error: Exception) { currentConnection.disconnect(); throw error }
+            Log.i("NovaRehabUpdater", "APK HTTP $responseCode")
 
             if (responseCode in REDIRECT_CODES) {
                 val location = currentConnection.getHeaderField("Location")
@@ -136,7 +90,6 @@ class ApkDownloadManager(private val context: Context) {
                     return currentConnection
                 }
                 val redirectedUrl = URL(URL(currentUrl), location).toString()
-                Log.i("NovaRehabUpdater", "Redirecting download to $redirectedUrl")
                 onStatus(message("http", "code" to responseCode.toString()))
                 currentConnection.disconnect()
                 currentUrl = redirectedUrl

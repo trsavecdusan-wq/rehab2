@@ -6881,5 +6881,6 @@
   "soca.import.choose": "IZBERI ZBIRKO ZIP",
   "soca.import.running": "Preverjam in shranjujem zbirko …",
   "soca.import.saved": "Zbirka je shranjena: {symbols} izvirnih simbolov in {corrections} pregledanih popravkov. Simboli še niso vključeni v komunikator. Osebne slike in nastavitve so ohranjene.",
-  "soca.import.failed": "Zbirke ni bilo mogoče varno uvoziti. Preverite, da ste izbrali pripravljeno zbirko URI SOČA. Obstoječe slike in nastavitve niso spremenjene."
+  "soca.import.failed": "Zbirke ni bilo mogoče varno uvoziti. Preverite, da ste izbrali pripravljeno zbirko URI SOČA. Obstoječe slike in nastavitve niso spremenjene.",
+  "update.download.verification": "APK ni prestal varnostnega preverjanja. Namestitev ni odprta; obstoječa aplikacija in podatki ostanejo nespremenjeni."
 }

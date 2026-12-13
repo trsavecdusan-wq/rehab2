@@ -18,6 +18,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import com.rehab2.update.ApkTrust
 import com.rehab2.update.ApkDownloadManager
 import com.rehab2.update.GitHubUpdateClient
 import com.rehab2.settings.L10n
@@ -73,6 +74,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var downloadManager: ApkDownloadManager
     private var latestRelease: GitHubUpdateClient.ReleaseInfo? = null
     private var pendingInstallApkPath: String? = null
+    private var pendingInstallExpected: ApkTrust.Expected? = null
+    private var installValidationRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,7 +157,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         pendingInstallApkPath = null
         txtUpdateStatus.text = t("permitted")
-        openInstallHandoff(pendingFile)
+        openInstallHandoff(pendingFile, pendingInstallExpected)
     }
     private fun checkForUpdate() {
         setPrimaryButtonChecking()
@@ -245,7 +248,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         txtUpdateStatus.text = t("downloading")
 
         Thread {
-            val result = downloadManager.downloadLatestApk(apkUrl) { status ->
+            val result = downloadManager.downloadLatestApk(release) { status ->
                 mainHandler.post {
                     diagnosticToast(status.render(this@BackupSettingsActivity))
                     if (status.key == "update.download.downloading") {
@@ -265,7 +268,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         t("downloadNotBackedUp")
                     }
                     refreshRestoreButtonState()
-                    openInstallHandoff(downloadedFile)
+                    openInstallHandoff(downloadedFile, release.expectedApk)
                 } else {
                     diagnosticToast(t("downloadFailed"))
                     txtUpdateStatus.text = result.message.render(this@BackupSettingsActivity)
@@ -328,7 +331,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     updateClient.fetchRollbackRelease(currentVersionCode)
                 val rollbackUrl = rollbackRelease.apkUrl
                     ?: throw IllegalStateException("Rollback APK manjka")
-                val result = downloadManager.downloadLatestApk(rollbackUrl) { status ->
+                val result = downloadManager.downloadLatestApk(rollbackRelease) { status ->
                     mainHandler.post {
                         if (status.key == "update.download.downloading") {
                             txtUpdateStatus.text = t("rollbackDownload")
@@ -341,7 +344,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     if (result.success && rollbackFile != null) {
                         if (isValidRollbackApk(rollbackFile)) {
                             txtUpdateStatus.text = t("rollbackOpen")
-                            openInstallHandoff(rollbackFile)
+                            openInstallHandoff(rollbackFile, rollbackRelease.expectedApk)
                         } else {
                             txtUpdateStatus.text = t("rollbackInvalid")
                             refreshPrimaryActionButtonState()
@@ -377,6 +380,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 return
             }
 
+            ApkTrust.verify(this, downloadedReleaseFile, installing = false)
             val downloadedReleaseInfo = readApkArchiveInfo(downloadedReleaseFile) ?: return
             if (downloadedReleaseInfo.packageName != packageName ||
                 downloadedReleaseInfo.versionCode != currentVersionCode
@@ -400,8 +404,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             )
         } catch (error: IOException) {
             Log.e("NovaRehabUpdater", "Current installed release sync failed", error)
-        } catch (error: SecurityException) {
-            Log.e("NovaRehabUpdater", "Current installed release sync blocked", error)
+        } catch (_: Exception) {
+            Log.w("NovaRehabUpdater", "Current installed release sync rejected")
         }
     }
 
@@ -526,9 +530,26 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         return parts.lastOrNull()?.toLongOrNull()
     }
 
-    private fun openInstallHandoff(apkFile: File) {
+    private fun openInstallHandoff(apkFile: File, expected: ApkTrust.Expected? = null) {
+        if (installValidationRunning) return
+        installValidationRunning = true
+        Thread {
+            val verified = runCatching { ApkTrust.verify(this, apkFile, expected) }.isSuccess
+            mainHandler.post {
+                installValidationRunning = false
+                if (isFinishing || isDestroyed) return@post
+                if (!verified) {
+                    txtUpdateStatus.text = L10n.uiText(this, "update.download.verification")
+                    refreshPrimaryActionButtonState()
+                } else openVerifiedInstallHandoff(apkFile, expected)
+            }
+        }.start()
+    }
+
+    private fun openVerifiedInstallHandoff(apkFile: File, expected: ApkTrust.Expected?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             pendingInstallApkPath = apkFile.absolutePath
+            pendingInstallExpected = expected
             diagnosticToast(t("allowInstall"))
             txtUpdateStatus.text = t("allowInstall")
             refreshPrimaryActionButtonState()
@@ -788,35 +809,21 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             return false
         }
 
-        val tempFile = File(parentDir, "${targetFile.name}.tmp")
+        if (runCatching { ApkTrust.verify(this, sourceFile, installing = false) }.isFailure) return false
+        val tempFile = File.createTempFile("rehab-backup-", ".pending", parentDir)
         if (tempFile.exists()) {
             tempFile.delete()
         }
 
-        sourceFile.inputStream().use { input ->
-            tempFile.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-
-        if (!tempFile.exists() || tempFile.length() <= 0L) {
-            tempFile.delete()
-            Log.e("NovaRehabUpdater", "$copyLabel temp file missing or empty")
-            return false
-        }
-
-        if (targetFile.exists() && !targetFile.delete()) {
-            tempFile.delete()
-            Log.e("NovaRehabUpdater", "$copyLabel could not replace existing file")
-            return false
-        }
-
-        if (!tempFile.renameTo(targetFile)) {
-            tempFile.copyTo(targetFile, overwrite = true)
-            tempFile.delete()
-        }
-
-        return targetFile.exists() && targetFile.length() > 0L
+        return try {
+            sourceFile.inputStream().use { input -> java.io.FileOutputStream(tempFile).use { output ->
+                input.copyTo(output); output.fd.sync()
+            } }
+            check(ApkTrust.sha256(sourceFile) == ApkTrust.sha256(tempFile))
+            ApkTrust.verify(this, tempFile, installing = false)
+            android.system.Os.rename(tempFile.absolutePath, targetFile.absolutePath)
+            true
+        } catch (_: Exception) { false } finally { tempFile.delete() }
     }
 
     private fun formatVersionLabel(info: ApkDiagnosticInfo): String {

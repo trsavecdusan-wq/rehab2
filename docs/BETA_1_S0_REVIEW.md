@@ -30,6 +30,14 @@ Nadaljnji bralni pregled OTA je potrdil še odprte vrzeli: prenosnik ne zavrača
 
 ## Predhodni kandidat 1024 in odložena Soča
 
+## Nadaljnji kandidat 1028 / 11216 – preverjanje APK
+
+1026 ima uspešno podpisano CI 49174204619. 1028 dodatno pripravi preverjanje paketa, trenutnega podpisnika, metapodatkov VERSION_NAME/VERSION_CODE, paritete in GitHubovega SHA-256 digest pred promocijo prenosa. Vsak skok prenosa zahteva HTTPS; prijavni podatki v URL so zavrnjeni, podpisanih URL ne beleži. Prejšnji preneseni APK ostane do preverjene atomske zamenjave. Kopija za povrnitev uporablja sinhroniziran tok in preverjeno zamenjavo brez predhodnega brisanja starega cilja. Namestitveni vhod preverjanje ponovi izven glavne niti, tudi po dovoljenju Androida za namestitev.
+
+Manjkajoči digest ali metapodatki pomenijo zavrnjen prenos, ne tihega preskoka preverjanja. Javni OTA ni dodatno spreminjan. Podpisni ključ, pravilo sodih rednih/lihih obnovitvenih izdaj in prepoved namestitve nižjega versionCode ostanejo. To še ni fizičen rollback z novejšimi pacientovimi podatki.
+
+Lokalni Kotlin/Java prevod in 53 lokalizacijskih testov uspejo. Novi izolirani Androidov preverjevalnik je pripravljen za pozitivni podpis/hash, napačne metapodatke/pariteto/paket, umaknjeno predizdajo, HTTP preusmeritev in ohranitev starega prenosa ob pokvarjenem APK. Izvajanje na podpisanem kandidatu še čaka. Inventar dodatnega `FileOutputStream` je pregledan: gre za sinhronizirano začasno kopijo starega APK; ne nove pacientove podatke.
+
 Podpisana 1024 / 11212, CI [49170050269](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49170050269), je nameščena samo na SM-X306B. APK SHA-256 `17f17e41cff69cef2fa5208232d6c09ee422a640af6ddcec3d4bd21eafb0805c`; certifikat `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Prvi poskus je ustavil Maven HTTP 429; ponovljeno neuspešno opravilo uspe.
 
 36 izoliranih Androidovih preverjanj uvoznika uspe na SM-X306B; emulator [49171428407](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49171428407) je SUCCESS. 1051 zunanjih datotek je enakih in DOM ima iste ID-je, napise ter meje. Zasebna baza ni v celoti neodvisno primerjana.

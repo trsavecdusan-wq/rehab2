@@ -169,6 +169,9 @@
     "app/src/main/java/com/rehab2/AllowedAppsActivity.kt": {
       "preferences_open": 1
     },
+    "app/src/main/java/com/rehab2/BackupSettingsActivity.kt": {
+      "file_write": 1
+    },
     "app/src/main/java/com/rehab2/CallPairActivity.kt": {
       "preferences_open": 1,
       "preferences_typed_write": 2
