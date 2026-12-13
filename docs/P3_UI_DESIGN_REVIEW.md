@@ -1,6 +1,6 @@
 # P3 – skupni grafični sistem in premor pred govorom
 
-Stanje: **IN_PROGRESS**. Osnova je fizično preverjena 1.2.980 / 11168; razvojni kandidat je 1.2.986 / 11174. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena.
+Stanje: **IN_PROGRESS**. Osnova je fizično preverjena 1.2.980 / 11168; nameščena razvojna različica je 1.2.992 / 11180. To poročilo ne pomeni objave v skupni OTA. F + G in P0–P14 ostajata delno izvedena.
 
 ## Izvedba
 
@@ -38,7 +38,7 @@ Prvi UI 49075205530 je odpovedal pri gradnji testnega pomočnika zaradi lambde i
 
 ## Sprejem in omejitve
 
-Fizična glavna mreža, podikone, nastavitve premora in dostopnost vseh treh akcij dolge diagnostike so pregledane na SM-X306B. Izveden je samo ZAPRI, ne spreminjanje/ponastavitev oznak testa. Pred zaključkom P3 ostanejo razširjeni emulator in vizualni sprejem drugih modulov iz načrta. Sintetična preverjanja morajo ohraniti katalog, povezave, profil in vrstni red. Pri nadgradnji fizične naprave se ločeno primerjajo dostopne zunanje datoteke in vidna mreža; to ni celovita primerjava zasebne baze.
+Fizična glavna mreža, podikone, nastavitve premora in dostopnost vseh treh akcij dolge diagnostike so pregledane na SM-X306B. Izveden je samo ZAPRI, ne spreminjanje/ponastavitev oznak testa. Razširjeni emulator 986 in pregled modulov 990 sta uspela v spodaj navedenem obsegu. Pred zaključkom P3 ostane celovit sprejem drugih zaslonov iz načrta. Sintetična preverjanja morajo ohraniti katalog, povezave, profil in vrstni red. Pri nadgradnji fizične naprave se ločeno primerjajo dostopne zunanje datoteke in vidna mreža; to ni celovita primerjava zasebne baze.
 
 Poljubno dolg osebni napis pri skrajni gostoti mreže ni dokazano čitljiv zgolj zato, ker program uporablja merjenje. Minimalna velikost merilnika in gostote 3–6 zahtevajo pregled z dejanskimi napisi. Vseh zaslonov drugih modulov ta začetni vizualni preizkus ne pokriva. Preostale ugotovitve se ne označijo kot zaključene brez dokazov.
 
@@ -52,8 +52,36 @@ Prva tablica in telefon ostajata na 932; skupna OTA ostaja 938. Radio ostaja uti
 
 ## Naslednji dokazani izrez: radio
 
-`RadioStationStore` je pred prikazom rezal vrstici na 12 znakov. Samodejni napis Radio Antena je zato izgubil konec imena že v podatkovni poti. Pripravljen popravek odstrani rezanje pri normalizaciji novih vnosov in za prikaz prepozna natančno staro izpeljavo iz še ohranjenega imena. Ostali osebni napisi ostanejo veljavni. Prikaz ne zapisuje datoteke in ne spreminja postaj/položajev/URL. Dvanajst testov dejanskega čistega razreda uspe za SL/UK, stare izpeljave in osebne napise. Sprememba še ni v nameščeni 986; zahteva naslednjo gradnjo in vizualni sprejem.
+`RadioStationStore` je pred prikazom rezal vrstici na 12 znakov. Samodejni napis Radio Antena je zato izgubil konec imena že v podatkovni poti. Pripravljen popravek odstrani rezanje pri normalizaciji novih vnosov in za prikaz prepozna natančno staro izpeljavo iz še ohranjenega imena. Ostali osebni napisi ostanejo veljavni. Prikaz ne zapisuje datoteke in ne spreminja postaj/položajev/URL. Dvanajst testov dejanskega čistega razreda uspe za SL/UK, stare izpeljave in osebne napise. Sprememba je vključena v 988/990; fizično in v emulatorju so celi napisi preverjeni.
 
 Razširjena UI zagona 49077243444 in 49078118477 nista uspela zaradi napak testnega postopka: manjkajoča neobvezna datoteka nastavitev ter napačna domneva, da nastavitev 3×3 spreminja zaščiteno glavno mrežo 25 ikon. Popravek uporablja obstoječi predogled klicne mreže za 3/4/6; osnovna mreža ostane 5×5. Zagon 49078793397 je uspel. Vizualno pregledana tudi UK mreža 6×6 pri 2,0 in vse tri akcije poročila; napisi so celi in ločeni od slik. Nobeden od neuspelih zagonov ni označen VERIFIED.
 
-Kandidat **1.2.988 / 11176** pripravlja cele radijske napise in skupne pacienteve tipke v učenju, igrah in glasbi (ohranjena velikost 21 sp in velikost črk pri učnih odgovorih). Lokalna kompilacija uspe; podpisana gradnja in vizualni sprejem novega kandidata še čakata. Ne spreminja podatkovnega modela ali izbire aktivnosti.
+## Zaključeni izrez 988/990 in nadaljevanje 992
+
+Podpisana 990 / 11178 iz `e6b2007cb29f63c63718bf5315c64cee84ce946d`: [gradnja 49082167139](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49082167139), [UI 49082466522](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49082466522), oba SUCCESS. APK SHA-256 `50f7e3ca1e562c5c13d83654bba0adb9b8320bcc27af94a7d5538fa114e05159`; certifikat SHA-256 `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`.
+
+- Emulator: nadgradnja sintetičnega profila ohrani UUID, zasebno datoteko in kontakt; VIDEO izbirnik ostane dostopen. Radio vsebuje celo izpeljano ime in nespremenjen osebni napis. Učenje, igre, izbira spomina in prazna glasba imajo delujoč izhod v SL/UK pri povečavi 1,0/2,0. Datoteka radia je nespremenjena. Aktivnost igre ni bila začeta; to ni ponovitev celotnih funkcionalnih testov.
+- Vizualno: pregledani UK učenje/radio/prazna glasba in SL izbira spomina pri 2,0. Tipke imajo vidne razmike, cele napise in dosegljiv izhod. Pri učnih odgovorih ostane velikost črk pomensko nespremenjena.
+- Fizično SM-X306B: namestitev 988 → 990 z istim podpisom; 1051 zunanjih datotek pred/po ima enake vsebine, nobena ni dodana ali odstranjena. Glavna mreža ima iste ID-je, napise, opise in meje. Učenje 990 ima vidne razmike med tipkami. Vsi trije premori so po nadgradnji 0 ms. SL je obnovljen, font 2,0 ohranjen, radio/medijska glasnost ostajata 0. Zasebna baza ni celovito primerjana.
+- Testni 988 UI 49081495811 je odpovedal, ker sintetični radio še ni imel mape za uvoz. Popravek ustvari mapo z lastništvom testne aplikacije; 990 UI uspe. 49081010461 je bil preklican pred testom, ker podpisana gradnja še ni bila končana. Nista uspešna testa aplikacije.
+
+Pri fizičnem pregledu 990 je bilo ugotovljeno, da trije polni izbirniki pokažejo le vrednosti, ker njihov opis obstaja samo kot hint. **992 / 11180** ohrani obstoječe prevedene opise vidne skupaj z vrednostjo in odstrani dvovrstično omejitev, da pri veliki pisavi opis ni odrezan. Isti dialogi, ključi in vrednosti ostanejo. Podpisana gradnja [49083808258](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49083808258) je uspela. Prvi poskus opravila build-debug je odpovedal pri prenosu knjižnic Maven (HTTP 429); ponovitev samo neuspešnega opravila je uspela. Podpisano opravilo je uspelo že prvič. UI 49083825867 še teče.
+
+992 je nameščena samo na SM-X306B z istim certifikatom; vseh 1051 pregledanih zunanjih datotek in dejanska glavna mreža ostanejo enaki. Fizično so vsi trije opisi in vrednosti 0 ms vidni v SL in UK pri povečavi pisave 2,0. Po preverjanju je obnovljena slovenščina in odprta glavna mreža. APK SHA-256 `139b0b1ef5fe1288867346787dd75bf87ca3b240b42f5bb83d55649449148969`.
+
+## Preostali sprejem P3
+
+- Pregled preostalih zaslonov galerije, klicev in obnove ter primerjava pred/po v obeh jezikih. Dokazov P2 za ogledalo ne nadomeščamo z novimi nepotrebnimi ponovitvami.
+- Skrajno dolgi osebni napisi, ozko diagnostično okno ter aktivna/neaktivna stanja vseh skupnih kontrol. Uspešen preizkus izbranih napisov ne zagotavlja čitljivosti poljubne vsebine.
+- Opaženo večkratno pripenjanje poslušalca glavne mreže ob spremembi gostote ostaja predmet ločenega pregleda; ni dokazan vzrok uporabnikove zvočne zakasnitve.
+- Dejanski čas od dotika do slišnega zvoka in slušni sprejem ostajata P6; vrednosti programske meritve zgoraj ne potrjujejo cilja P95 pod 300 ms.
+
+Bralni ADB monitor v6 se nadaljuje. Ob 09:02 je imel približno 4,15 ure, 492 vzorcev, 474 uspešnih, 18 izgub in 18 obnovitev ter eno vrzel. To ni dokaz 24-urne neprekinjene stabilnosti.
+
+## Nepričakovani prehod med fizičnim pregledom – odprta diagnoza
+
+Med fizičnim preverjanjem se je nekajkrat zaprl izbirnik jezika; po enem odpiranju MainActivity je bila v ospredju MusicActivity. Uporabnik je izrecno potrdil, da se tablice ne dotika. Vzrok ni dokazan in navigacija ni bila naključno spremenjena.
+
+Nadzorovano branje: 20 sekund `getevent` ni zaznalo vhodnih dogodkov; pet bralnih zajemov je ohranilo MainActivity. Pri dodatnem 30-sekundnem opazovanju je bil izbirnik jezika odprt v vseh šestih vzorcih, brez fizičnih vhodnih dogodkov. To ni dokaz odprave napake. Obnovljeni so slovenščina, glavni komunikator in prva stran shranjenih radijskih postaj. Postaje in glasnost niso spremenjene.
+
+Lokalna primerjava pred/po je `build/p3-visual-review/primerjava.html`. Vsebuje zasebne zajeme tablice in ostaja izključena iz Gita.
