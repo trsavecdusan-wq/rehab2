@@ -4,6 +4,16 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1040 / 11228 – skupni zapis in prenos baze (IN_PROGRESS)
+
+1038: podpisani APK je zgrajen (opravilo build-main-release-artifact v 49188897745), celoten CI pa je FAILED_TEST zaradi nepopolnega namiznega nadomestka android.system.OsConstants v testu AI-predlogov. Dodan je testni adapter imenikov; dejanski Androidov fsync ni nadomeščen v APK. Ciljnih 21 regresijskih preverjanj AI-predlogov po popravku uspe. Emulator 1038 ni sprejemno potrdil kandidata, ker čaka uspešen celotni CI.
+
+1040 uvaja trajni dnevnik za skupni zapis starega kataloga in DOM. Pred zapisom preveri obe izvorni generaciji, po prekinitvi dokonča samo pričakovane spremembe; konflikt/poškodba ne prepišeta osebnih podatkov. Bralni vhodi opravijo obnovitev pred uporabo. 29 JVM preverjanj vključuje prisilno končanje lastnega podprocesa po prvem dokumentu, napake objave/dnevnika, zastarele urejevalce in konflikt. To ni fizičen izklop napajanja. Dodan je test dejanskega Androidovega adapterja; še ni izveden.
+
+RehabDatabase izvozi vse tri tabele in vseh devet vrst zapisov v omejen prenosljiv tok. Ciljna prazna začasna baza ohrani UUID, številke pacientov, revizije, migracije in izvirno besedilo ter podatke ponovno šifrira s ciljnim ključem. Uvoz v neprazno bazo je zavrnjen; ne zamenja živega profila. Izvoz bralno ne ustvarja novega ključa ob izgubi starega. Androidovi negativni testi in preizkus drugega ključa so pripravljeni, ne še opravljeni. To še NI celovita varnostna kopija vseh pacientovih datotek in nastavitev.
+
+Pregledani inventarni odkloni: tri stare neposredne zapisovalnike nadomesti centralni zapis; novi večdatotečni dnevnik zapisuje prek istega preverjenega zapisovalnika. Podpis/OTA ostaneta, javna izdaja in naprave niso spremenjene. S0 ostaja PARTIAL, S0.8 NOT_TESTED. Naslednji koraki ostajajo celovit inventar/obnova, dostop POMOČ ob poškodovanem profilu in preverjena lastniška obnovitev dostopa.
+
 ### Kandidat 1036 / 11224 – centralni dostop in pretočno šifriranje (IN_PROGRESS)
 
 1034: podpisana CI 49184175829 uspe. Emulator 49184176768 potrdi vseh šest nujnih izbir SL pri 1,0 in po eno tehnično zahtevo, nato obstane pred ogledalom na Androidovem vprašanju za kamero. To ni dokazana napaka ogledala; test sedaj izrecno potrdi dovoljenje samo v začasnem emulatorju. Celotna matrika SL/UK in 2,0 še čaka ponovitev.

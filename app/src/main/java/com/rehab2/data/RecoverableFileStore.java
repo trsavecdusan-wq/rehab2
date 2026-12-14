@@ -11,12 +11,16 @@ public final class RecoverableFileStore {
     public interface Validator { void validate(byte[] bytes) throws Exception; }
     public interface AtomicReplace { void replace(File source, File target) throws Exception; }
     public interface SyncedWrite { void write(File target, byte[] bytes) throws Exception; }
+    public interface Operation<T> { T run() throws Exception; }
     private static final Object LOCK = new Object();
     private final File file, previous;
     private final int limit;
     private final Validator validator;
     private final AtomicReplace replace;
     private final SyncedWrite writer;
+
+    public static <T> T atomic(Operation<T> operation)throws Exception {synchronized(LOCK){return operation.run();}}
+    public void validate(byte[] bytes)throws Exception {validateSize(bytes);validator.validate(bytes);}
 
     public RecoverableFileStore(File file, int limit, Validator validator, AtomicReplace replace) {
         this(file,limit,validator,replace,RecoverableFileStore::writeSynced);

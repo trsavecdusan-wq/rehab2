@@ -202,7 +202,7 @@ object AacStoredTranslationCache {
         if(!store.ownsLegacyImages(owner))return null
         val file=AacStoragePaths.getAacItemsFile(context)?:return null
         if(file.exists()&&(!file.isFile||file.length()>MAX_ITEMS_BYTES))return null
-        val before=if(file.isFile)file.readText(Charsets.UTF_8) else ""
+        val before=AacDocumentStore.store(file).read()?.toString(Charsets.UTF_8) ?: ""
         val current=AacLocalJsonLoader.loadItems(context,emptyList()).firstOrNull{it.id==sourceItem.id}
         if(current!=null) {
             if(current.locked||current.translationManualOverride||AacTranslationSource.from(current)!=AacTranslationSource.from(sourceItem))return null
@@ -228,7 +228,9 @@ object AacStoredTranslationCache {
         if (itemsFile.exists() && (!itemsFile.isFile || itemsFile.length() > MAX_ITEMS_BYTES)) return false
         return try {
             itemsFile.parentFile?.mkdirs()
-            val itemsText = if (itemsFile.isFile) itemsFile.readText(Charsets.UTF_8) else ""
+            val document = AacDocumentStore.store(itemsFile)
+            val expected = document.read()
+            val itemsText = expected?.toString(Charsets.UTF_8) ?: ""
             if(itemsText!=snapshot.content)return false // Do not overwrite an edit made while the provider was working.
             val trimmed = itemsText.trimStart()
             val rootObject = when {
@@ -267,9 +269,7 @@ object AacStoredTranslationCache {
             item.put("translationSource", "ai")
             val output = rootObject?.toString(2) ?: itemsArray.toString(2)
             if(store.currentPatientId()!=snapshot.owner || (if(itemsFile.isFile)itemsFile.readText(Charsets.UTF_8) else "")!=snapshot.content)return false
-            val atomic=AtomicFile(itemsFile);val out=atomic.startWrite()
-            try { out.write(output.toByteArray(Charsets.UTF_8));atomic.finishWrite(out) }
-            catch(error:Exception){atomic.failWrite(out);throw error}
+            document.commit(expected,output.toByteArray(Charsets.UTF_8))
             true
         } catch (error: Exception) {
             Log.w(TAG, "AAC translation save failed: ${error.javaClass.simpleName}")

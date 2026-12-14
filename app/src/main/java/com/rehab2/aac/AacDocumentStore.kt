@@ -9,7 +9,11 @@ import org.json.JSONTokener
 /** Shared guarded JSON writes. Personal fields are kept as supplied; no fallback is persisted. */
 internal object AacDocumentStore {
     private const val LIMIT = 16 * 1024 * 1024
-    fun store(file: File, catalogue: Boolean = true) = RecoverableFileStore(file, LIMIT,
+    fun store(file: File, catalogue: Boolean = true):RecoverableFileStore {
+        AacHomeTransaction.recover(file)
+        return rawStore(file,catalogue)
+    }
+    internal fun rawStore(file: File, catalogue: Boolean = true) = RecoverableFileStore(file, LIMIT,
         { bytes -> validate(bytes, catalogue) },
         { source, target -> com.rehab2.data.PlatformAtomicFiles.replace(source, target) })
 

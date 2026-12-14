@@ -18,7 +18,7 @@
     "app/src/main/java/com/rehab2/aac/AacCoreV2HomeRepair.kt": {
       "preferences_open": 4,
       "preferences_typed_write": 5,
-      "file_write": 4
+      "file_write": 2
     },
     "app/src/main/java/com/rehab2/aac/AacCoreV2Settings.kt": {
       "preferences_open": 1
@@ -61,9 +61,6 @@
     "app/src/main/java/com/rehab2/aac/AacRuntimeCatalog.kt": {
       "preferences_open": 1
     },
-    "app/src/main/java/com/rehab2/aac/AacSampleContentCreator.kt": {
-      "file_write": 2
-    },
     "app/src/main/java/com/rehab2/aac/AacSpeechApiConfig.kt": {
       "file_write": 1
     },
@@ -81,8 +78,7 @@
     },
     "app/src/main/java/com/rehab2/aac/AacStoredTranslationCache.kt": {
       "preferences_open": 2,
-      "preferences_typed_write": 4,
-      "file_write": 1
+      "preferences_typed_write": 4
     },
     "app/src/main/java/com/rehab2/aac/AacUsageStats.kt": {
       "preferences_open": 1,
@@ -389,6 +385,9 @@
     },
     "app/src/main/java/com/rehab2/security/AdminPinStore.kt": {
       "preferences_open": 1
+    },
+    "app/src/main/java/com/rehab2/data/RecoverableFileSet.java": {
+      "file_write": 3
     }
   }
 }

@@ -18,7 +18,7 @@ for test in PatientImageStoreTest PatientProfileSwitcherTest SeedImportTest Migr
   java -cp "build/s0-images-jvm:$cp" "$test"
 done
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/beta-s0/AiJsonStoreTest.java
-javac -encoding UTF-8 -d build/package-fg-jvm tests/package-fg/stubs/android/system/Os.java
+javac -encoding UTF-8 -d build/package-fg-jvm tests/package-fg/stubs/android/system/Os.java tests/package-fg/stubs/android/system/OsConstants.java
 java -cp "build/package-fg-jvm:$cp" AiJsonStoreTest
 javac -encoding UTF-8 -cp "$json" -d build/package-fg-jvm app/src/main/java/com/rehab2/aac/LegacyRoutePlan.java app/src/main/java/com/rehab2/aac/LegacyRoutePatch.java tests/aac-recovery/LegacyRoutePlanTest.java tests/aac-recovery/LegacyRoutePatchTest.java
 java -cp "build/package-fg-jvm:$json" LegacyRoutePlanTest

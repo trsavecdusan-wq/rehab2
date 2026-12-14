@@ -26,7 +26,7 @@ object AacStoragePaths {
 
     fun getAacItemsFile(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, AAC_ITEMS_FILE)
+        return File(externalFilesDir, AAC_ITEMS_FILE).also { AacHomeTransaction.recover(it) }
     }
 
     fun getPatientProfileFile(context: Context): File? {
@@ -36,7 +36,7 @@ object AacStoragePaths {
 
     fun getProfilesDataDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, PROFILES_DATA_DIR)
+        return File(externalFilesDir, PROFILES_DATA_DIR).also { AacHomeTransaction.recover(File(it,"dom.json")) }
     }
 
     fun getIconsSocaDir(context: Context): File? {

@@ -64,11 +64,94 @@ public final class S0AndroidTest {
             pinStore(loader, isolated, privateFiles);
             patientImages(loader, isolated, privateFiles);
             speechCredentials(loader, isolated, privateFiles);
+            databaseArchive(loader, isolated, sandbox);
+            homeTransaction(loader, sandbox);
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);
         }
+    }
+
+    static void homeTransaction(final ClassLoader loader,File root)throws Exception {
+        final File dir=new File(root,"home/data"),items=new File(dir,"aac_items.json"),dom=new File(dir,"profiles/dom.json");
+        byte[] beforeItems="{\"items\":[{\"id\":\"personal\",\"imagePath\":\"patient/original.png\",\"priority\":7}]}".getBytes("UTF-8");
+        byte[] afterItems="{\"items\":[{\"id\":\"personal\",\"imagePath\":\"patient/original.png\",\"priority\":7,\"labelSl\":\"MOJE\"}]}".getBytes("UTF-8");
+        byte[] beforeDom="{\"itemIds\":[\"personal\"],\"language\":\"uk\"}".getBytes("UTF-8"),afterDom="{\"itemIds\":[\"personal\"],\"language\":\"uk\",\"custom\":true}".getBytes("UTF-8");
+        write(items,new String(beforeItems,"UTF-8"));write(dom,new String(beforeDom,"UTF-8"));
+        Class<?> api=loader.loadClass("com.rehab2.aac.AacHomeTransaction");Object instance=api.getField("INSTANCE").get(null);
+        Method commit=api.getMethod("commit",File.class,File.class,byte[].class,byte[].class,byte[].class,byte[].class),recover=api.getMethod("recover",File.class);
+        Class<?> stores=loader.loadClass("com.rehab2.aac.AacDocumentStore");Object storeApi=stores.getField("INSTANCE").get(null);
+        Map<String,Object> docs=new HashMap<>();docs.put("items",stores.getMethod("store",File.class,boolean.class).invoke(storeApi,items,true));docs.put("dom",stores.getMethod("store",File.class,boolean.class).invoke(storeApi,dom,false));
+        // Replace the target stores' adapter too: failure occurs after DOM publication, before catalogue publication.
+        Class<?> storeType=loader.loadClass("com.rehab2.data.RecoverableFileStore"),moveType=loader.loadClass("com.rehab2.data.RecoverableFileStore$AtomicReplace");
+        final Method platform=loader.loadClass("com.rehab2.data.PlatformAtomicFiles").getMethod("replace",File.class,File.class);
+        Object fail=Proxy.newProxyInstance(loader,new Class[]{moveType},new InvocationHandler(){
+            public Object invoke(Object proxy,Method method,Object[] args)throws Throwable {
+                if(((File)args[1]).equals(items))throw new IOException("Synthetic catalogue publish failure");
+                try{return platform.invoke(null,args);}catch(InvocationTargetException e){throw e.getCause();}
+            }
+        });
+        Field adapter=storeType.getDeclaredField("replace");adapter.setAccessible(true);adapter.set(docs.get("items"),fail);
+        Class<?> setType=loader.loadClass("com.rehab2.data.RecoverableFileSet");
+        Object set=setType.getConstructor(File.class,Map.class,moveType).newInstance(new File(dir,".home-transaction-v1.bin"),docs,fail);
+        Map<String,byte[]> before=new HashMap<>(),after=new HashMap<>();before.put("items",beforeItems);before.put("dom",beforeDom);after.put("items",afterItems);after.put("dom",afterDom);
+        denied(setType.getMethod("commit",Map.class,Map.class),set,before,after);
+        check(Arrays.equals(read(items),beforeItems)&&Arrays.equals(read(dom),afterDom));
+        recover.invoke(instance,items);check(Arrays.equals(read(items),afterItems)&&Arrays.equals(read(dom),afterDom));
+        check(Arrays.equals(read(new File(items.getPath()+".rehab-previous")),beforeItems));
+        denied(commit,instance,items,dom,beforeItems,beforeDom,afterItems,afterDom);
+        check(Arrays.equals(read(items),afterItems)&&Arrays.equals(read(dom),afterDom));
+        write(new File(dir,".home-transaction-v1.bin"),"broken");denied(recover,instance,items);
+        check(Arrays.equals(read(items),afterItems)&&Arrays.equals(read(dom),afterDom));
+    }
+
+    static void databaseArchive(ClassLoader loader,Context owner,File sandbox)throws Exception {
+        final File sourceRoot=new File(sandbox,"database-source"),destinationRoot=new File(sandbox,"database-destination"),badRoot=new File(sandbox,"database-invalid");
+        check(sourceRoot.mkdir()&&destinationRoot.mkdir()&&badRoot.mkdir());
+        Context sourceContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return sourceRoot;}};
+        Context destinationContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return destinationRoot;}};
+        Context invalidContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return badRoot;}};
+        Class<?> type=loader.loadClass("com.rehab2.data.RehabDatabase");
+        Object source=type.getConstructor(Context.class).newInstance(sourceContext);
+        Method put=type.getMethod("put",String.class,String.class,String.class,long.class,JSONObject.class),export=type.getMethod("exportPortable",OutputStream.class),restore=type.getMethod("restorePortable",InputStream.class),close=type.getMethod("close");
+        String a=UUID.randomUUID().toString(),b=UUID.randomUUID().toString();
+        String[] kinds={"state","period","session","result","observation","report","content","sync","archive"};
+        for(String patient:new String[]{a,b})for(String kind:kinds) {
+            put.invoke(source,patient,kind,"example",0L,new JSONObject().put("text","Čšž / українська").put("source",patient));
+            put.invoke(source,patient,kind,"example",1L,new JSONObject().put("text","Čšž / українська").put("source",patient).put("changed",true));
+        }
+        android.database.sqlite.SQLiteDatabase raw=(android.database.sqlite.SQLiteDatabase)type.getMethod("getWritableDatabase").invoke(source);
+        raw.execSQL("INSERT INTO migrations(name,completed) VALUES('synthetic-completed',123)");
+        JSONObject snapshot=(JSONObject)type.getMethod("snapshot",String.class).invoke(source,a);
+        check(snapshot.getJSONArray("content").length()==1&&snapshot.getJSONArray("sync").length()==1);
+        ByteArrayOutputStream original=new ByteArrayOutputStream();export.invoke(source,original);close.invoke(source);
+        byte[] bytes=original.toByteArray();
+        java.security.KeyStore keys=java.security.KeyStore.getInstance("AndroidKeyStore");keys.load(null);
+        keys.deleteEntry("rehab-private-records-v1"); // Inspector-only key: simulate another device's independent Keystore.
+        Object destination=type.getConstructor(Context.class).newInstance(destinationContext);
+        try {
+            restore.invoke(destination,new ByteArrayInputStream(bytes));
+            ByteArrayOutputStream actual=new ByteArrayOutputStream();export.invoke(destination,actual);
+            check(Arrays.equals(bytes,actual.toByteArray()));
+            denied(restore,destination,new ByteArrayInputStream(bytes));
+            actual.reset();export.invoke(destination,actual);check(Arrays.equals(bytes,actual.toByteArray()));
+            for(String patient:new String[]{a,b})for(String kind:kinds) {
+                List<?> records=(List<?>)type.getMethod("list",String.class,String.class).invoke(destination,patient,kind);
+                check(records.size()==1);Object record=records.get(0);
+                check((Long)record.getClass().getMethod("getRevision").invoke(record)==2L);
+            }
+        }finally{close.invoke(destination);}
+        Object invalid=type.getConstructor(Context.class).newInstance(invalidContext);
+        try {
+            for(byte[] malformed:new byte[][]{Arrays.copyOf(bytes,bytes.length-1),Arrays.copyOf(bytes,bytes.length+1),new byte[]{0,0,0,0}}) {
+                denied(restore,invalid,new ByteArrayInputStream(malformed));
+                android.database.sqlite.SQLiteDatabase checkDb=(android.database.sqlite.SQLiteDatabase)type.getMethod("getReadableDatabase").invoke(invalid);
+                for(String table:new String[]{"patients","records","migrations"})try(android.database.Cursor cursor=checkDb.rawQuery("SELECT COUNT(*) FROM "+table,null)){check(cursor.moveToFirst()&&cursor.getInt(0)==0);}
+            }
+            restore.invoke(invalid,new ByteArrayInputStream(bytes));ByteArrayOutputStream recovered=new ByteArrayOutputStream();export.invoke(invalid,recovered);
+            check(Arrays.equals(bytes,recovered.toByteArray()));
+        }finally{close.invoke(invalid);}
     }
 
     static void patientImages(ClassLoader loader,Context context,File privateFiles)throws Exception {

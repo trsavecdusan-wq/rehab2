@@ -110,6 +110,8 @@ object AacCoreV2HomeRepair {
             return Result.Failure(L10n.message("screen.repair.itemsMissing"))
         }
 
+        val expectedItems=runCatching{AacDocumentStore.store(itemsFile).read()}.getOrNull()
+            ?: return Result.Failure(L10n.message("screen.repair.itemsInvalid"))
         val parsedItems = parseItemsFile(itemsFile)
             ?: return Result.Failure(L10n.message("screen.repair.itemsInvalid"))
         val restoredFixedItems = AacContentBootstrap.restoreMissingFixedTopRowItems(parsedItems.itemsArray)
@@ -124,6 +126,9 @@ object AacCoreV2HomeRepair {
         val profilesDir = AacStoragePaths.getProfilesDataDir(context)
             ?: return Result.Failure(L10n.message("screen.repair.noProfiles"))
         val domFile = File(profilesDir, DOM_PROFILE_FILE)
+        val expectedDom=try{AacDocumentStore.store(domFile,false).read()}catch(_:Exception){
+            return Result.Failure(L10n.message("screen.repair.homeInvalid"))
+        }
         val parsedDom = parseDomFile(domFile)
         if (domFile.exists() && parsedDom == null) {
             return Result.Failure(L10n.message("screen.repair.homeInvalid"))
@@ -187,8 +192,8 @@ object AacCoreV2HomeRepair {
             if (!profilesDir.exists() && !profilesDir.mkdirs()) {
                 return Result.Failure(L10n.message("screen.repair.profilesCreateFailed"))
             }
-            itemsFile.writeText(parsedItems.toJsonText(), Charsets.UTF_8)
-            domFile.writeText(outputDom.toString(2), Charsets.UTF_8)
+            AacHomeTransaction.commit(itemsFile,domFile,expectedItems,expectedDom,
+                parsedItems.toJsonText().toByteArray(Charsets.UTF_8),outputDom.toString(2).toByteArray(Charsets.UTF_8))
             writePatientPagePrefs(context)
             writeActiveDomProfile(context)
             writeCoreV2HomeRepairMarker(context)

@@ -50,7 +50,7 @@ object AacSampleContentCreator {
                 skipped += itemsFile.absolutePath
             } else {
                 val structure = context.assets.open("aac/sample_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                itemsFile.writeText(prepareItems(structure).toString(2), Charsets.UTF_8)
+                AacDocumentStore.store(itemsFile).commit(null,prepareItems(structure).toString(2).toByteArray(Charsets.UTF_8))
                 Log.d(TAG, "AAC_SAMPLE CREATED_ITEMS_JSON path=${itemsFile.absolutePath}")
                 created += itemsFile.absolutePath
             }
@@ -61,7 +61,7 @@ object AacSampleContentCreator {
                     skipped += profileFile.absolutePath
                 } else {
                     ensureParentExists(profileFile.parentFile)
-                    profileFile.writeText(profileJson.toString(2), Charsets.UTF_8)
+                    AacDocumentStore.store(profileFile,false).commit(null,profileJson.toString(2).toByteArray(Charsets.UTF_8))
                     Log.d(TAG, "AAC_SAMPLE CREATED_PROFILE_JSON path=${profileFile.absolutePath}")
                     created += profileFile.absolutePath
                 }

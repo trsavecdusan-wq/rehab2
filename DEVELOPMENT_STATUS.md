@@ -19,6 +19,16 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1040 / 11228 – skupni zapis in prenos baze (IN_PROGRESS)
+
+1038: podpisani APK je zgrajen (opravilo build-main-release-artifact v 49188897745), celoten CI pa je FAILED_TEST zaradi nepopolnega namiznega nadomestka android.system.OsConstants v testu AI-predlogov. Dodan je testni adapter imenikov; dejanski Androidov fsync ni nadomeščen v APK. Ciljnih 21 regresijskih preverjanj AI-predlogov po popravku uspe. Emulator 1038 ni sprejemno potrdil kandidata, ker čaka uspešen celotni CI.
+
+1040 uvaja trajni dnevnik za skupni zapis starega kataloga in DOM. Pred zapisom preveri obe izvorni generaciji, po prekinitvi dokonča samo pričakovane spremembe; konflikt/poškodba ne prepišeta osebnih podatkov. Bralni vhodi opravijo obnovitev pred uporabo. 29 JVM preverjanj vključuje prisilno končanje lastnega podprocesa po prvem dokumentu, napake objave/dnevnika, zastarele urejevalce in konflikt. To ni fizičen izklop napajanja. Dodan je test dejanskega Androidovega adapterja; še ni izveden.
+
+RehabDatabase izvozi vse tri tabele in vseh devet vrst zapisov v omejen prenosljiv tok. Ciljna prazna začasna baza ohrani UUID, številke pacientov, revizije, migracije in izvirno besedilo ter podatke ponovno šifrira s ciljnim ključem. Uvoz v neprazno bazo je zavrnjen; ne zamenja živega profila. Izvoz bralno ne ustvarja novega ključa ob izgubi starega. Androidovi negativni testi in preizkus drugega ključa so pripravljeni, ne še opravljeni. To še NI celovita varnostna kopija vseh pacientovih datotek in nastavitev.
+
+Pregledani inventarni odkloni: tri stare neposredne zapisovalnike nadomesti centralni zapis; novi večdatotečni dnevnik zapisuje prek istega preverjenega zapisovalnika. Podpis/OTA ostaneta, javna izdaja in naprave niso spremenjene. S0 ostaja PARTIAL, S0.8 NOT_TESTED. Naslednji koraki ostajajo celovit inventar/obnova, dostop POMOČ ob poškodovanem profilu in preverjena lastniška obnovitev dostopa.
+
 ### Kandidat 1038 / 11226 – osebne vezave in govorne poverilnice (IN_PROGRESS)
 
 1036: podpisana gradnja [49186421514](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49186421514) uspe. Emulator [49186421014](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49186421014) potrdi POMOČ: šest izbir v SL/UK pri pisavi 1,0/2,0, po eno lokalno govorno zahtevo, isti DOM po izhodu in dostop ob odprtem ogledalu. Vizualni pregled ukrajinskega zaslona pri 2,0 ne pokaže odrezanih nujnih izbir. Akustični rezultat ni izmerjen. Nadaljevanje PIN-testa je padlo na napačnem pričakovanju besede »success« v odzivu Androidovega `locksettings set-pin`; zdaj test preveri testno poverilnico z `verify`. Lastniški postopek še NI potrjen.

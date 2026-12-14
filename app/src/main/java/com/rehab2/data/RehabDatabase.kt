@@ -3,28 +3,18 @@ package com.rehab2.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import org.json.JSONObject
-import java.security.KeyStore
 import java.util.UUID
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 
 /** New clinical records live in private SQLite. Sensitive payloads are AES-GCM encrypted with a Keystore key.
  * Existing photos/profile documents are retained; this class does not claim their migration is complete. */
 class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDir,"rehab-private-v1.db").absolutePath,null,1) {
-    private val key:SecretKey by lazy {
-        check(android.os.Build.VERSION.SDK_INT>=23){"ANDROID_KEYSTORE_REQUIRED"}
-        synchronized(KEY_LOCK) {
-            val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-            (store.getKey(ALIAS,null) as? SecretKey) ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {
-                init(KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
-            }.generateKey()
-        }
+    private fun readKey()=com.rehab2.security.DeviceKey.get(ALIAS,false)
+    private fun writeKey()=com.rehab2.security.DeviceKey.get(ALIAS,true)
+    companion object {
+        private const val ALIAS="rehab-private-records-v1"
+        private val RECORD_KINDS=listOf("state","period","session","result","observation","report","content","sync","archive")
     }
-    companion object {private const val ALIAS="rehab-private-records-v1";private val KEY_LOCK=Any()}
     override fun onConfigure(db:SQLiteDatabase){db.setForeignKeyConstraintsEnabled(true)}
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE patients(number INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL UNIQUE)")
@@ -33,7 +23,7 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
     }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int){error("UNSUPPORTED_SCHEMA")}
     private fun patient(id:String){require(UUID.fromString(id).toString()==id)}
-    private fun type(kind:String){require(kind in setOf("state","period","session","result","observation","report","content","sync","archive"))}
+    private fun type(kind:String){require(kind in RECORD_KINDS)}
     private fun aad(patient:String,kind:String,id:String,revision:Long)="$patient:$kind:$id:$revision:v1".toByteArray(Charsets.UTF_8)
     @Synchronized fun <T> atomic(block:()->T):T {
         val db=writableDatabase;db.beginTransaction()
@@ -54,7 +44,7 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
     @Synchronized fun list(patient:String,kind:String):List<Record> {
         patient(patient);type(kind)
         return readableDatabase.rawQuery("SELECT id,revision,payload FROM records WHERE patient=? AND kind=? ORDER BY rowid",arrayOf(patient,kind)).use{q->buildList {
-            while(q.moveToNext()) {val id=q.getString(0);val rev=q.getLong(1);add(Record(id,rev,JSONObject(String(ProtectedEnvelope.open(key,aad(patient,kind,id,rev),q.getBlob(2)),Charsets.UTF_8))))}
+            while(q.moveToNext()) {val id=q.getString(0);val rev=q.getLong(1);add(Record(id,rev,JSONObject(String(ProtectedEnvelope.open(readKey(),aad(patient,kind,id,rev),q.getBlob(2)),Charsets.UTF_8))))}
         }}
     }
     /** Optimistic revision + transaction: never silently overwrites another edit or imported older event. */
@@ -65,14 +55,14 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
             number(patient)
             val actual=db.rawQuery("SELECT revision FROM records WHERE patient=? AND kind=? AND id=?",arrayOf(patient,kind,id)).use{if(it.moveToFirst())it.getLong(0) else 0L}
             check(actual==expected){"REVISION_CONFLICT"}
-            val rev=actual+1;val encrypted=ProtectedEnvelope.seal(key,aad(patient,kind,id,rev),value.toString().toByteArray(Charsets.UTF_8))
+            val rev=actual+1;val encrypted=ProtectedEnvelope.seal(writeKey(),aad(patient,kind,id,rev),value.toString().toByteArray(Charsets.UTF_8))
             db.execSQL("INSERT OR REPLACE INTO records(patient,kind,id,revision,payload) VALUES(?,?,?,?,?)",arrayOf(patient,kind,id,rev,encrypted))
             db.setTransactionSuccessful();return rev
         }finally{db.endTransaction()}
     }
     @Synchronized fun snapshot(patient:String):JSONObject = atomic {
         val root=JSONObject().put("schema",1).put("patient",patient).put("number",number(patient))
-        for(kind in listOf("state","period","session","result","observation","report","archive")) {
+        for(kind in RECORD_KINDS) {
             val array=org.json.JSONArray();list(patient,kind).forEach{array.put(JSONObject().put("id",it.id).put("revision",it.revision).put("value",it.value))};root.put(kind,array)
         }
         root
@@ -84,8 +74,10 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
         val db=writableDatabase;db.beginTransaction()
         try {
             number(patient)
-            for(kind in listOf("state","period","session","result","observation","report","archive")) {
-                val items=root.getJSONArray(kind);require(items.length()<=10000)
+            for(kind in RECORD_KINDS) {
+                // Older clinical exports predate learned content and sync records.
+                val items=if(kind in setOf("content","sync"))root.optJSONArray(kind)?:org.json.JSONArray() else root.getJSONArray(kind)
+                require(items.length()<=10000)
                 val seen=HashSet<String>()
                 val existing=list(patient,kind).associateBy {it.id}
                 for(i in 0 until items.length()) {
@@ -98,7 +90,7 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
                     else {
                         // Import is not a new edit. Retain the source revision so optimistic
                         // edits and its audit history still refer to the same committed value.
-                        val encrypted=ProtectedEnvelope.seal(key,aad(patient,kind,id,revision),value.toString().toByteArray(Charsets.UTF_8))
+                        val encrypted=ProtectedEnvelope.seal(writeKey(),aad(patient,kind,id,revision),value.toString().toByteArray(Charsets.UTF_8))
                         db.execSQL("INSERT INTO records(patient,kind,id,revision,payload) VALUES(?,?,?,?,?)",arrayOf(patient,kind,id,revision,encrypted))
                     }
                 }
@@ -106,4 +98,65 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
             db.setTransactionSuccessful()
         }finally{db.endTransaction()}
     }
+    /** Consistent logical export of EVERY table and record kind. Raw Keystore ciphertext is
+     * deliberately not portable. The caller must wrap this stream in the encrypted backup.
+     * Payloads are streamed one row at a time; no complete database-sized JSON in memory.
+     */
+    @Synchronized fun exportPortable(output:java.io.OutputStream)=atomic {
+        val db=readableDatabase;val out=java.io.DataOutputStream(output)
+        fun count(table:String,limit:Long)=db.rawQuery("SELECT COUNT(*) FROM $table",null).use{check(it.moveToFirst());it.getLong(0).also{n->require(n in 0..limit){"ARCHIVE_COUNT"}}}
+        fun text(value:String,max:Int){val bytes=value.toByteArray(Charsets.UTF_8);require(bytes.size<=max);out.writeInt(bytes.size);out.write(bytes)}
+        out.writeInt(0x52444231)
+        out.writeLong(count("patients",10000))
+        db.rawQuery("SELECT number,uuid FROM patients ORDER BY number",null).use{q->while(q.moveToNext()){
+            out.writeLong(q.getLong(0));text(q.getString(1),36)
+        }}
+        out.writeLong(count("records",1000000))
+        db.rawQuery("SELECT patient,kind,id,revision,payload FROM records ORDER BY patient,kind,id",null).use{q->while(q.moveToNext()){
+            val owner=q.getString(0);val kind=q.getString(1);val id=q.getString(2);val revision=q.getLong(3)
+            text(owner,36);text(kind,16);text(id,96);out.writeLong(revision)
+            val plain=ProtectedEnvelope.open(readKey(),aad(owner,kind,id,revision),q.getBlob(4))
+            try{out.writeInt(plain.size);out.write(plain)}finally{plain.fill(0)}
+        }}
+        out.writeLong(count("migrations",10000))
+        db.rawQuery("SELECT name,completed FROM migrations ORDER BY name",null).use{q->while(q.moveToNext()){
+            text(q.getString(0),1024);out.writeLong(q.getLong(1))
+        }}
+        out.writeInt(0x454E4431);out.flush()
+    }
+
+    /** Transactional import into an EMPTY staged database only. Never erases or merges a live
+     * profile. Caller still has to publish the complete files/database/preferences transaction.
+     */
+    @Synchronized fun restorePortable(input:java.io.InputStream)=atomic {
+        val db=writableDatabase;val data=java.io.DataInputStream(input)
+        fun count(limit:Long):Long=data.readLong().also{require(it in 0..limit){"ARCHIVE_COUNT"}}
+        fun bytes(max:Int):ByteArray {val size=data.readInt();require(size in 0..max){"ARCHIVE_FIELD_SIZE"};return ByteArray(size).also{data.readFully(it)}}
+        fun text(max:Int):String {val raw=bytes(max);val value=String(raw,Charsets.UTF_8);require(value.toByteArray(Charsets.UTF_8).contentEquals(raw)){"ARCHIVE_ENCODING"};return value}
+        for(table in listOf("patients","records","migrations"))db.rawQuery("SELECT COUNT(*) FROM $table",null).use{check(it.moveToFirst()&&it.getLong(0)==0L){"RESTORE_STAGE_NOT_EMPTY"}}
+        require(data.readInt()==0x52444231){"ARCHIVE_SCHEMA"}
+        repeat(count(10000).toInt()) {
+            val number=data.readLong();val id=text(36);patient(id);require(number>0)
+            db.execSQL("INSERT INTO patients(number,uuid) VALUES(?,?)",arrayOf(number,id))
+        }
+        val records=count(1000000);var index=0L
+        while(index++<records) {
+            val owner=text(36);patient(owner);val kind=text(16);type(kind);val id=text(96)
+            require(id.length in 1..96&&id.matches(Regex("[a-zA-Z0-9_-]+")))
+            val revision=data.readLong();require(revision in 1 until Long.MAX_VALUE)
+            val plain=bytes(ProtectedEnvelope.LIMIT)
+            try {
+                val decoded=String(plain,Charsets.UTF_8);require(decoded.toByteArray(Charsets.UTF_8).contentEquals(plain))
+                val parser=org.json.JSONTokener(decoded);require(parser.nextValue() is JSONObject&&parser.nextClean()=='\u0000')
+                val encrypted=ProtectedEnvelope.seal(writeKey(),aad(owner,kind,id,revision),plain)
+                db.execSQL("INSERT INTO records(patient,kind,id,revision,payload) VALUES(?,?,?,?,?)",arrayOf(owner,kind,id,revision,encrypted))
+            }finally{plain.fill(0)}
+        }
+        repeat(count(10000).toInt()) {
+            val name=text(1024);require(name.isNotEmpty());val completed=data.readLong()
+            db.execSQL("INSERT INTO migrations(name,completed) VALUES(?,?)",arrayOf(name,completed))
+        }
+        require(data.readInt()==0x454E4431&&data.read()==-1){"ARCHIVE_TRAILING_OR_TRUNCATED"}
+    }
+
 }
