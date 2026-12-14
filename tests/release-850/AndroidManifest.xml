@@ -2,6 +2,7 @@
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30" />
     <queries><package android:name="com.rehab2" /></queries>
     <application android:label="NovaRehab CI UI inspector">
+        <activity android:name=".SocaPreviewActivity" android:screenOrientation="portrait" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity android:name=".DesignPreviewActivity" android:screenOrientation="portrait" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
     <instrumentation android:name="com.novarehab.ui850.DumpInstrumentation" android:targetPackage="com.novarehab.ui850" />

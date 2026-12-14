@@ -30,6 +30,9 @@ def backup_reader_ui(active,owner,pref,marker):
  original_contacts=shell('cat '+pref)
  accepted=backup()
  (out/'cold-backup-result.txt').write_text(accepted)
+ # Disposable synthetic fixture only: never enable path inventories on a real profile.
+ (out/'synthetic-storage-roots.txt').write_text('\n'.join(name+'\n'+shell('ls -la '+path) for name,path in [
+  ('private',data+'/no_backup'),('files',data+'/files'),('external','/sdcard/Android/data/com.rehab2/files')]))
  assert 'status=VERIFIED_ENCRYPTED_BACKUP' in accepted,accepted
  values=dict(re.findall(r'^INSTRUMENTATION_RESULT: (\w+)=(.*)$',accepted,re.M))
  filename=values['file'];assert re.fullmatch(r'[a-f0-9-]{36}\.rhb',filename)
