@@ -19,6 +19,16 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1044 / 11232 – prenosljiv inventar (IN_PROGRESS)
+
+Celotni CI 1042 [49193247794](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49193247794) uspe po sinhronizaciji skupnih SL/UK katalogov (`05ce10cc`). Emulator 49193369262 je dosegel lastniško potrditev Androida in novi obrazec za PIN, nato FAILED_TEST pri iskanju SHRANI. Test je po premiku obrazca zaradi tipkovnice uporabljal stare koordinate drugega polja; ponovno zajemanje polj in dodatni dokazi so pripravljeni. Lastniški sprejem zato še NI potrjen. Neodvisni nativni testi se bodo izvedli pred tem UI-korakom.
+
+1044 pripravi `PatientArchive`, `PatientSnapshot` in `PortablePreferences`: pretočen šifriran arhiv z overjenimi potmi/velikostmi/kontrolnimi vsotami, ločena priprava zasebnih in zunanjih datotek, logični izvoz vseh tabel baze ter tipizirane nastavitve. Neznana shramba ali sprememba med zajemom ustavita pripravo. Napravi lastne poverilnice/PIN, registracija Firebase, začasne klicne seje in namestitveni APK niso prenosljivi. Javne nastavitve govora so izločene iz šifrirane storitvene konfiguracije brez ključa; izvirniki niso prepisani.
+
+VERIFIED: 46 namiznih regresijskih preverjanj arhiva, vključno z 48 MiB pod omejitvijo 64 MiB pomnilnika, napačnim geslom, okrnitvijo, napačno vsoto in zavrnjenimi potmi. Prevod nativnega preizkusa uspe. Pripravljeni so Androidovi testi sintetičnih profilskih datotek, kontaktov, vseh tipov nastavitev in devetih vrst zapisov v bazi. Njihovo izvajanje še sledi. Inventar treh novih zapisovalnikov je ročno pregledan; ostale osnovnice niso samodejno potrjene.
+
+**To še ni zaključen postopek celovite kopije/obnove.** Manjkajo preverjena aktivacija obnovljenega profila, obravnava starih absolutnih slikovnih/glasbenih poti, povezava z ročnim/dnevnim/prednadgradnim/predspremembnim postopkom ter celovit sprejem na dveh fizičnih napravah. Nova koda še nima uporabniškega vhoda, ki bi lahko delno kopijo označil kot popolno. Pripomoček pripravlja testiranje podpisanega kandidata v ločenem UID brez zamenjave nameščenega REHAB; pred nalaganjem preveri hash in isti podpis. Nobena pacientova aplikacija ali javna izdaja ni spremenjena.
+
 ### Kandidat 1042 / 11230 – obnovitvena pomoč in poverilnice (IN_PROGRESS)
 
 1040: podpisano opravilo je uspelo; celotni CI 49190934419 je FAILED_TEST zaradi starega besedilnega pričakovanja `atomic.finishWrite(out)` v lokalizacijskem testu prevodov, ki zdaj uporabljajo skupni `document.commit`. Test je usklajen s pregledanim centralnim zapisovalnikom; 53 lokalizacijskih preverjanj lokalno uspe. Izolirani nativni sprejem 1040 zaradi zahteve po uspešnem celotnem CI ni izveden.

@@ -220,20 +220,20 @@ try:
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'therapist and document presentation; synthetic emulator only'},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO') in ('beta_s0','s0_storage_access'):
-  auth_ui()
-  if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
-   exec(Path('tests/beta-s0/help_ui.py').read_text())
-   help_ui()
   probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-android.txt').write_text(probe)
   assert 's0SafetyTest=PASS' in probe,probe
-  exec(Path('tests/beta-s0/recovery_help_ui.py').read_text())
-  recovery_help_ui()
   ota=adb('shell','am','instrument','-w','-e','otaSafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-ota.txt').write_text(ota)
   assert 'otaSafetyTest=PASS' in ota,ota
   checks.append(ota.strip())
   checks.append(probe.strip())
+  auth_ui()
+  if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
+   exec(Path('tests/beta-s0/help_ui.py').read_text())
+   help_ui()
+  exec(Path('tests/beta-s0/recovery_help_ui.py').read_text())
+  recovery_help_ui()
   (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'guarded editor and 100 fixed-order repetitions; synthetic inspector UID only'},indent=2))
   raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='soca_collection':

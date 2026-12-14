@@ -15,6 +15,9 @@ public final class S0AndroidTest {
     static byte[] read(File f)throws Exception{try(InputStream s=new FileInputStream(f);ByteArrayOutputStream o=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1)o.write(b,0,n);return o.toByteArray();}}
     static void cleanup(File f){if(f.isDirectory()){File[] list=f.listFiles();if(list!=null)for(File c:list)cleanup(c);}f.delete();}
     public static String run(Context owner)throws Exception {
+        return run(owner,null);
+    }
+    public static String run(Context owner,String candidateHash)throws Exception {
         checks=0;final File sandbox=new File(owner.getCacheDir(),"beta-s0-"+UUID.randomUUID());check(sandbox.mkdirs());
         final File external=new File(sandbox,"external"),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
         final Context appResources=owner.createPackageContext("com.rehab2",0);
@@ -30,7 +33,7 @@ public final class S0AndroidTest {
             @Override public SharedPreferences getSharedPreferences(String name,int mode){preferences.add(prefix+name);return super.getSharedPreferences(prefix+name,mode);}
         };
         try {
-            ClassLoader loader=new dalvik.system.PathClassLoader(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,S0AndroidTest.class.getClassLoader());
+            ClassLoader loader=candidateHash==null?new dalvik.system.PathClassLoader(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,S0AndroidTest.class.getClassLoader()):VerifiedCandidate.load(owner,candidateHash,sandbox);
             Class<?> editorType=loader.loadClass("com.rehab2.aac.AacEditorStorage");Object editor=editorType.getField("INSTANCE").get(null);
             Method edit=editorType.getMethod("updateLabel",Context.class,String.class,String.class,String.class);
             File file=new File(external,"NovaRehab/data/aac_items.json"),previous=new File(file.getPath()+".rehab-previous");
@@ -68,7 +71,8 @@ public final class S0AndroidTest {
             personalizationCredentials(loader, isolated, privateFiles);
             databaseArchive(loader, isolated, sandbox);
             homeTransaction(loader, sandbox);
-            return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
+            String snapshot=SnapshotAndroidTest.run(owner,loader,new File(sandbox,"snapshot"));
+            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+snapshot;
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);

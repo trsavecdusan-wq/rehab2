@@ -77,6 +77,8 @@ jobs:
           java -cp build/package-cd-policy ProtectedEnvelopeTest
           javac -encoding UTF-8 -cp build/package-cd-policy -d build/package-cd-policy tests/beta-s0/ProtectedStreamTest.java
           java -Xmx64m -cp build/package-cd-policy ProtectedStreamTest
+          javac -encoding UTF-8 -cp build/package-cd-policy -d build/package-cd-policy app/src/main/java/com/rehab2/data/PlatformAtomicFiles.java app/src/main/java/com/rehab2/data/PatientArchive.java tests/beta-s0/PatientArchiveTest.java
+          java -Xmx64m -cp build/package-cd-policy PatientArchiveTest
           java -cp build/package-cd-policy ContentActivityTest
       - name: Test package E voluntary learning and explainable adaptation
         run: |

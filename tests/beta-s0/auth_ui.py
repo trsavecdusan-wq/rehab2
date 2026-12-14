@@ -25,12 +25,17 @@ def authenticate_new_access(tree, requested_value):
    if node(form,owner['security.pin.newTitle']) is not None:break
    assert time.monotonic()<deadline,'Owner confirmation did not reach enrollment'
    time.sleep(.5)
-  fields=[n for n in form.iter('node') if n.get('class')=='android.widget.EditText']
-  assert len(fields)==2
-  for field in fields:
+  for index in range(2):
+   # Numeric IME resizes/repositions the dialog after focusing the first field.
+   # Reusing its old second-field coordinates could press CANCEL instead.
+   form=save('s0-auth-enrollment-field-'+str(index))
+   assert node(form,owner['security.pin.newTitle']) is not None
+   fields=[n for n in form.iter('node') if n.get('class')=='android.widget.EditText']
+   assert len(fields)==2
+   field=fields[index]
    x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')))
    shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter('628491')
-  hide_keyboard();tap(hierarchy()[0],owner['security.pin.save']);time.sleep(3)
+  hide_keyboard();form=save('s0-auth-enrollment-complete');tap(form,owner['security.pin.save']);time.sleep(3)
   checks.append('New device access requires real Android owner confirmation and repeated personal PIN; emulator synthetic credentials only')
   return True
  # Central admin/advanced gate: both were enrolled above for this synthetic profile.
