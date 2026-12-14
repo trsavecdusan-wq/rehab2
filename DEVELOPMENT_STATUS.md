@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED 1046 signed CI 49197699767; SM-X306B + VOG-L29 isolated signed-code tests 431 S0 + 140 snapshot checks each. Emulator owner enrollment/reopen/admin/advanced verified; remaining recovery-help fixture FAILED_TEST, fix prepared. 1048 staging/image/signature tests pending. No patient REHAB install or public OTA changes. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1048 CI 49200480866; isolated SM-X306B 431+27+240 and VOG-L29 431+27+238; 22 OTA each; Samsung→Huawei encrypted synthetic stage restore 95 checks. Actual patient apps unchanged. 1050 backend/ZIP native tests pending; S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1050 / 11238 – varovano branje ZIP in povezava poverilnic (IN_PROGRESS)
+
+VERIFIED 1048: CI 49200480866 SUCCESS; APK SHA-256 `e7c27c4021b738c0b04b8145efd95b0ca742b44f71f26f4606ad25cbb77a9aaa`, isti certifikat. Podpisana koda v izoliranem UID uspe na SM-X306B (431 S0 + 27 slike + 240 arhiv/obnova) in VOG-L29 (431 + 27 + 238; brez dveh korakov izvoza). Obe napravi uspešno izvedeta 22 OTA preverjanj; brez zagona namestitvenega programa, HTTP je simuliran. Prenesen je isti šifrirani sintetični arhiv Samsung → Huawei (SHA-256 `57f7956f6bf87cadf80d25afccd247331437174b22c4e0fa55ca264f60355713`), kjer uspe 95 preverjanj pripravljene obnove, identitete, PNG, nastavitev in devetih vrst zapisov. To NI zamenjava živega profila ali dokaz slišnega govora. Bralni pregled slikovnih poti obeh tablic: 492 oziroma 500 kataloških zapisov; vse neprazne poti so relativne, zunanjih absolutnih poti v teh katalogih ni. Osebnih podatkov nismo prepisali.
+
+1050 zapira dokazano obvozno pot omejitve ZIP: preskočene, že obstoječe in nepodprte datoteke ter imeniki so zdaj vključeni v omejitve. Veljajo meje stisnjenih/razširjenih bajtov, števila, poti in podvojenih imen; napaka ostane trajna tudi, če jo predogled ujame. 26 namiznih regresijskih preizkusov uspe. To še NI celovit transakcijski uvoz paketa; starejša objava več datotek ostaja predmet S0.7.
+
+LiveBackend premakne celotno konfiguracijo (naslov in že šifriran žeton) v skupno overjeno šifrirano shrambo s prejšnjo generacijo. Obstoječi notranji ključ ostane. Posamezna zahteva uporabi naslov in žeton iz istega prebranega zapisa, zato sočasna sprememba nastavitev ne more zamenjati samo naslova. Pripravljeni so izolirani nativni testi migracije/poškodbe, brez HTTP ali branja dejanskih ključev. Iz inventarja je odstranjen samo pregledani stari neposredni AtomicFile zapis. Mapa files/backups je po pregledu BackupSettingsActivity izločena kot namenski predpomnilnik namestitvenih APK. Pacientove varnostne kopije so v ločeni private/backup-v1.
+
+Prevod in 53 lokalizacijskih preverjanj uspejo; novi nativni testi še čakajo podpisani kandidat. Javni OTA in nameščene aplikacije REHAB ostajajo nespremenjeni. S0 ni zaključen in A/B nista blokada.
 
 ### Kandidat 1048 / 11236 – priprava obnove in meje slik (IN_PROGRESS)
 

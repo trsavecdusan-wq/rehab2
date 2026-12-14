@@ -43,7 +43,7 @@ object PatientSnapshot {
             if(top in privateRoots||top=="call-diagnostics.jsonl")return true
             if(top.startsWith("com.google.")||top=="androidx.work.workdb")return false
         } else if(domain=="files") {
-            if(top in setOf("updates","aac_exports")||top.endsWith(".apk")||top.startsWith("PersistedInstallation.")||top.startsWith("firebase-"))return false
+            if(top in setOf("updates","backups","aac_exports")||top.endsWith(".apk")||top.startsWith("PersistedInstallation.")||top.startsWith("firebase-"))return false
             if(variant(path,"NovaRehab2/aac/config/speech_api.json")||variant(path,"NovaRehab2/aac/config/speech_api_example.json"))return false
             if(top in filesRoots)return true
         } else if(domain.matches(Regex("external-[0-9]+"))) {

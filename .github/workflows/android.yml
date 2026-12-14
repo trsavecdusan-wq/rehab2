@@ -48,6 +48,8 @@ jobs:
           java -cp build/beta-s0 GraphicStylePolicyTest
           javac -encoding UTF-8 -d build/beta-s0 app/src/main/java/com/rehab2/security/PinVerifier.java tests/beta-s0/PinVerifierTest.java
           java -cp build/beta-s0 PinVerifierTest
+          javac -encoding UTF-8 -d build/beta-s0 app/src/main/java/com/rehab2/data/BoundedZipInputStream.java tests/beta-s0/BoundedZipTest.java
+          java -cp build/beta-s0 BoundedZipTest
       - name: Test package A latest selection and diagnostic privacy
         run: |
           javac -encoding UTF-8 -d build/package-a-policy app/src/main/java/com/rehab2/aac/LatestSelectionRequests.java app/src/main/java/com/rehab2/aac/TechnicalAudioEvent.java app/src/main/java/com/rehab2/aac/AacSpeechRequestPolicy.java tests/package-a/PackageARegressionTest.java

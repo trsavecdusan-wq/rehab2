@@ -68,7 +68,7 @@ object AacIconZipImporter {
         var totalExtractedBytes = 0L
 
         context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            ZipInputStream(inputStream).use { zip ->
+            com.rehab2.data.BoundedZipInputStream(inputStream).use { zip ->
                 zipLoop@ while (true) {
                     val entry = zip.nextEntry ?: break
                     val entryName = entry.name

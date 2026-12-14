@@ -47,7 +47,7 @@ object AacPackImportPreflight {
     fun inspect(contentResolver: ContentResolver, uri: Uri): Result {
         return try {
             contentResolver.openInputStream(uri)?.use { inputStream ->
-                ZipInputStream(inputStream).use { zip ->
+                com.rehab2.data.BoundedZipInputStream(inputStream).use { zip ->
                     inspect(zip)
                 }
             } ?: Result.Failure(m("screen.zip.issue.8dc4780914cf"))

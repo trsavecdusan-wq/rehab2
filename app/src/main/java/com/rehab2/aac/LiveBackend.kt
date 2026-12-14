@@ -34,6 +34,8 @@ object LiveBackend {
     // Image drafts may take longer, without changing audio/signaling deadlines.
     private val reviewClient = client.newBuilder().readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).build()
     private fun file(c: Context) = java.io.File(c.noBackupFilesDir, "live-backend.json")
+    private fun settings(c:Context)=com.rehab2.security.EncryptedSettingsStore(c,
+        "rehab-live-config-v1","live-backend-v1",file(c))
     private fun key(create: Boolean = true): SecretKey {
         requireSetting(Build.VERSION.SDK_INT >= 23, "screen.monitor.167c7e904f5b")
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -45,37 +47,41 @@ object LiveBackend {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()); generateKey()
         }
     }
-    private fun configuration(c: Context): JSONObject = android.util.AtomicFile(file(c)).openRead().use {
-        JSONObject(it.readBytes().toString(Charsets.UTF_8))
-    }
-    fun url(c: Context): String = runCatching { configuration(c).getString("url") }.getOrDefault("")
-    fun save(c: Context, url: String, token: String) {
+    private fun configuration(c:Context)=settings(c).read()?:throw java.io.FileNotFoundException("BACKEND_NOT_CONFIGURED")
+    private fun endpoint(url:String):String {
         val uri = java.net.URI(url.trim().trimEnd('/'))
         requireSetting(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/"), "screen.monitor.c631197c6b19")
+        return uri.toString().trimEnd('/')
+    }
+    fun url(c: Context): String = runCatching { endpoint(configuration(c).getString("url")) }.getOrDefault("")
+    fun save(c: Context, url: String, token: String) {
+        val base=endpoint(url)
         requireSetting(token.length in 32..256 && !token.startsWith("sk-"), "screen.monitor.64ffe67c2461")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-        val target = file(c)
-        requireSetting(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true, "screen.monitor.434b42f90735")
-        val atomic = android.util.AtomicFile(target)
-        val output = atomic.startWrite()
-        try {
-            output.write(JSONObject().put("url", uri.toString().trimEnd('/')).put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-                .put("token", Base64.encodeToString(encrypted, Base64.NO_WRAP)).toString().toByteArray(Charsets.UTF_8))
-            atomic.finishWrite(output)
-        } catch (error: Exception) { atomic.failWrite(output); throw error }
+        // Bind endpoint and encrypted device token in one authenticated, recoverable record.
+        // The existing inner key/ciphertext format remains readable during migration.
+        settings(c).save(JSONObject().put("url",base).put("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
+            .put("token",Base64.encodeToString(encrypted,Base64.NO_WRAP)))
     }
     fun deviceToken(c: Context): String {
         val json = try { configuration(c) } catch (_: java.io.FileNotFoundException) {
             throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("screen.monitor.caa114206cf8"))
         }
+        return decryptToken(json)
+    }
+    private fun decryptToken(json:JSONObject):String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
     fun cancel() { current?.cancel() }
-    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String = deviceToken(c), track: Boolean = true, onCall: ((Call) -> Unit)? = null): JSONObject {
-        val base = url(c); requireSetting(base.startsWith("https://"), "screen.monitor.23838cb7318d")
-        val request = Request.Builder().url(base + path).header("Authorization", "Bearer $token")
+    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String? = null, track: Boolean = true, onCall: ((Call) -> Unit)? = null): JSONObject {
+        // One immutable read prevents a concurrent settings save pairing an old token
+        // with a new endpoint. An explicit peer token retains the existing call API.
+        val config=configuration(c);val base=endpoint(config.getString("url"))
+        require(path.startsWith("/")&&!path.startsWith("//")&&path.none{it.isISOControl()||it=='\\'}){"BACKEND_PATH"}
+        val credential=token?:decryptToken(config)
+        val request = Request.Builder().url(base + path).header("Authorization", "Bearer $credential")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
         val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client
         val call = selected.newCall(request.build()); if (track) current = call

@@ -196,9 +196,6 @@
     "app/src/main/java/com/rehab2/aac/EventVideo.kt": {
       "preferences_typed_write": 5
     },
-    "app/src/main/java/com/rehab2/aac/LiveBackend.kt": {
-      "file_write": 2
-    },
     "app/src/main/java/com/rehab2/aac/LiveCapture.kt": {
       "preferences_typed_write": 5
     },
