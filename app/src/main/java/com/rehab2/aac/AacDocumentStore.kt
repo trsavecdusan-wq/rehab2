@@ -11,7 +11,7 @@ internal object AacDocumentStore {
     private const val LIMIT = 16 * 1024 * 1024
     fun store(file: File, catalogue: Boolean = true) = RecoverableFileStore(file, LIMIT,
         { bytes -> validate(bytes, catalogue) },
-        { source, target -> android.system.Os.rename(source.absolutePath, target.absolutePath) })
+        { source, target -> com.rehab2.data.PlatformAtomicFiles.replace(source, target) })
 
     fun validate(bytes: ByteArray, catalogue: Boolean = true) {
         val text = bytes.toString(Charsets.UTF_8)

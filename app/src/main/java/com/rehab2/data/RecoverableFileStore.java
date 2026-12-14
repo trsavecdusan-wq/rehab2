@@ -35,6 +35,24 @@ public final class RecoverableFileStore {
             return bytes;
         }
     }
+    /** Compatibility with old AtomicFile stores: never discard a conflicting current file.
+     * A lone valid old backup is copied through the normal guarded path and retained.
+     */
+    public byte[] readWithLegacyBackup() throws Exception {
+        synchronized(LOCK) {
+            File legacy=new File(file.getPath()+".bak");
+            byte[] old=readBounded(legacy);
+            if(old==null)return read();
+            validator.validate(old);
+            byte[] current=read();
+            if(current!=null&&!Arrays.equals(current,old))throw new IOException("Conflicting legacy documents require review");
+            File retained=new File(file.getPath()+".legacy-preserved");rejectLeafLink(retained);
+            if(retained.exists())throw new IOException("Legacy recovery history requires review");
+            if(current==null)commit(null,old);
+            replace.replace(legacy,retained);
+            return read();
+        }
+    }
     /** Read-only recovery candidate. Restoration requires a separate explicit workflow. */
     public byte[] readPrevious() throws Exception {
         synchronized(LOCK) {byte[] bytes=readBounded(previous);if(bytes!=null)validator.validate(bytes);return bytes;}

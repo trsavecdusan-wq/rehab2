@@ -73,7 +73,13 @@ public final class PatientImageStoreTest {
         File journal = new File(index.getPath() + ".bak");
         check(index.renameTo(journal), "Simulate interrupted replacement");
         Files.write(index.toPath(), "incomplete new index".getBytes("UTF-8"));
-        check(store.resolve(first, "thank_you") == null && !journal.exists(), "Recover previous index");
+        byte[] incomplete=Files.readAllBytes(index.toPath()), legacy=Files.readAllBytes(journal.toPath());
+        rejects(() -> store.resolve(first, "thank_you"));
+        check(Arrays.equals(incomplete,Files.readAllBytes(index.toPath())) && Arrays.equals(legacy,Files.readAllBytes(journal.toPath())), "Ambiguous legacy generations retained, never silently overwritten");
+        // Separately model an old installation with only a valid legacy backup.
+        Files.delete(index.toPath());Files.deleteIfExists(Path.of(index.getPath()+".rehab-previous"));
+        check(store.resolve(first, "thank_you") == null && !journal.exists(), "Lone valid legacy backup copied safely");
+        check(Arrays.equals(legacy,Files.readAllBytes(Path.of(index.getPath()+".legacy-preserved"))), "Legacy bytes retained");
         Files.write(index.toPath(), "_version=999\n".getBytes("UTF-8"));
         rejects(() -> store.resolve(first, "thank_you"));
         check(Arrays.equals(oldProfile, Files.readAllBytes(profile.toPath())), "Profile byte-for-byte unchanged");

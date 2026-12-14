@@ -62,11 +62,65 @@ public final class S0AndroidTest {
             bundledPages(loader, isolated, external);
             protectedStreams(loader, sandbox);
             pinStore(loader, isolated, privateFiles);
+            patientImages(loader, isolated, privateFiles);
+            speechCredentials(loader, isolated, privateFiles);
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);
         }
+    }
+
+    static void patientImages(ClassLoader loader,Context context,File privateFiles)throws Exception {
+        Class<?> api=loader.loadClass("com.rehab2.aac.AacPatientImages");Object singleton=api.getField("INSTANCE").get(null);
+        Object store=api.getMethod("store",Context.class).invoke(singleton,context);
+        Class<?> type=store.getClass();String a=(String)type.getMethod("currentPatientId").invoke(store);
+        Class<?> validator=loader.loadClass("com.rehab2.patient.PatientImageStore$Validator");
+        Object valid=Proxy.newProxyInstance(loader,new Class[]{validator},new InvocationHandler(){
+            @Override public Object invoke(Object proxy,Method method,Object[] args){return true;}
+        });
+        byte[] source={12,23,34,45};
+        File original=(File)type.getMethod("importImage",String.class,String.class,String.class,InputStream.class,validator)
+            .invoke(store,a,"thank_you","png",new ByteArrayInputStream(source),valid);
+        check(Arrays.equals(source,read(original)));
+        Object profiles=api.getMethod("profiles",Context.class).invoke(singleton,context);Class<?> pt=profiles.getClass();
+        String b=(String)pt.getMethod("createPatient",byte[].class).invoke(profiles,(Object)"{\"name\":\"synthetic second\"}".getBytes("UTF-8"));
+        Method select=pt.getMethod("selectPatient",String.class);
+        select.invoke(profiles,b);check(b.equals(type.getMethod("currentPatientId").invoke(store)));
+        check(type.getMethod("resolve",String.class,String.class).invoke(store,b,"thank_you")==null);
+        select.invoke(profiles,a);check(a.equals(type.getMethod("currentPatientId").invoke(store)));
+        check(original.equals(type.getMethod("resolve",String.class,String.class).invoke(store,a,"thank_you")));
+        File index=new File(privateFiles,"aac-patients/"+a+"/images.properties");byte[] accepted=read(index);
+        write(new File(index.getPath()+".bak"),"_version=1\nthank_you=different.png\n");
+        denied(type.getMethod("resolve",String.class,String.class),store,a,"thank_you");
+        check(Arrays.equals(accepted,read(index)));check(Arrays.equals(source,read(original)));
+        // Both actual internal and external directory fsyncs ran through the app's Android adapter.
+    }
+
+    static void speechCredentials(ClassLoader loader,Context context,File privateFiles)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.security.SpeechCredentialStore");Object store=type.getConstructor(Context.class).newInstance(context);
+        Method load=type.getMethod("read"),save=type.getMethod("save",JSONObject.class);
+        check(load.invoke(store)==null);
+        String marker="synthetic-provider-secret-not-a-real-key";
+        File legacy=new File(privateFiles,"NovaRehab2/aac/config/speech_api.json");
+        JSONObject expected=new JSONObject().put("apiKey",marker).put("voiceId","echo").put("speed",0.75).put("enabled",true).put("customSetting","preserved");
+        write(legacy,expected.toString());write(new File(legacy.getPath()+".bak"),expected.toString());
+        JSONObject migrated=(JSONObject)load.invoke(store);
+        check(migrated.toString().equals(expected.toString()));check(!legacy.exists());check(!new File(legacy.getPath()+".bak").exists());
+        File encrypted=new File(privateFiles,"security/speech-provider-v1.bin");
+        check(encrypted.isFile());check(!new String(read(encrypted),"UTF-8").contains(marker));
+        Object reopened=type.getConstructor(Context.class).newInstance(context);
+        check(((JSONObject)load.invoke(reopened)).getDouble("speed")==0.75);
+        JSONObject next=new JSONObject(expected.toString()).put("voiceId","marin");save.invoke(reopened,next);
+        check(((JSONObject)load.invoke(store)).getString("voiceId").equals("marin"));
+        check(new File(encrypted.getPath()+".rehab-previous").isFile());
+        byte[] good=read(encrypted),bad=good.clone();bad[bad.length-1]^=1;
+        try(FileOutputStream output=new FileOutputStream(encrypted)){output.write(bad);output.getFD().sync();}
+        denied(load,reopened);denied(save,reopened,expected);check(Arrays.equals(bad,read(encrypted)));
+        try(FileOutputStream output=new FileOutputStream(encrypted)){output.write(good);output.getFD().sync();}
+        java.security.KeyStore keys=java.security.KeyStore.getInstance("AndroidKeyStore");keys.load(null);
+        keys.deleteEntry("rehab-speech-provider-v1"); // Inspector UID only; no key belonging to REHAB is accessible.
+        denied(load,reopened);check(!keys.containsAlias("rehab-speech-provider-v1"));check(Arrays.equals(good,read(encrypted)));
     }
 
     static void protectedStreams(ClassLoader loader,File root)throws Exception {

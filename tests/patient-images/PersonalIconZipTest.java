@@ -31,9 +31,12 @@ public class PersonalIconZipTest {
   hashes.put("understand",hash);File backup=store.importBatch(a,sources,hashes,true,f->true);ok(new File(backup,"before.properties").isFile());ok(original.exists());ok(PersonalIconZip.sha256(store.resolve(a,"thank_you")).equals(hash));ok(store.resolve(b,"thank_you")==null);
   PatientImageStore reopened=new PatientImageStore(new File(root,"profiles"));ok(reopened.resolve(a,"understand").isFile());
   store.selectPatient(b);reject(()->store.importBatch(a,sources,hashes,true,f->true));ok(store.resolve(b,"understand")==null);
-  // Simulate process death after index replacement but before backup deletion: recover all old bindings.
+  // Ambiguous old transaction after publication: retain both candidates for explicit recovery.
   File index=new File(root,"profiles/"+a+"/images.properties");Files.copy(new File(backup,"before.properties").toPath(),new File(index.getPath()+".bak").toPath());
-  ok(reopened.resolve(a,"thank_you").equals(original));ok(reopened.resolve(a,"understand")==null);
+  byte[] currentBytes=Files.readAllBytes(index.toPath()),oldBytes=Files.readAllBytes(Path.of(index.getPath()+".bak"));
+  reject(()->reopened.resolve(a,"thank_you"));
+  ok(Arrays.equals(currentBytes,Files.readAllBytes(index.toPath())));
+  ok(Arrays.equals(oldBytes,Files.readAllBytes(Path.of(index.getPath()+".bak"))));
   System.out.println("Personal ZIP/batch assertions: "+n);
  }
 }

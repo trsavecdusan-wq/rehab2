@@ -18,8 +18,10 @@ object AacPatientImages {
 
     fun profiles(context: Context) = com.rehab2.patient.PatientProfileSwitcher(
         File(context.noBackupFilesDir, "aac-patients"),
-        AacStoragePaths.getPatientProfileFile(context) ?: error("Shramba pacienta ni dosegljiva.")
-    ) { source, target -> android.system.Os.rename(source.absolutePath, target.absolutePath) }
+        AacStoragePaths.getPatientProfileFile(context) ?: error("Shramba pacienta ni dosegljiva."),
+        { source, target -> com.rehab2.data.PlatformAtomicFiles.replace(source,target) },
+        { bytes -> AacDocumentStore.validate(bytes,false) }
+    )
 
     fun personalFile(context: Context, itemId: String, includeAliases: Boolean = true): File? = try {
         val store = store(context)

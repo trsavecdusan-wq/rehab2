@@ -17,9 +17,15 @@ data class AacSpeechApiConfig(
     fun isOpenAiEnabled(): Boolean {
         return enabled &&
             provider.equals(PROVIDER_OPENAI, ignoreCase = true) &&
-            baseUrl.isNotBlank() &&
+            safeBaseUrl() &&
             apiKey.isNotBlank()
     }
+
+    fun safeBaseUrl(): Boolean = runCatching {
+        val uri = java.net.URI(baseUrl.trim())
+        uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null &&
+            uri.rawQuery == null && uri.rawFragment == null
+    }.getOrDefault(false)
 
     fun normalizedBaseUrl(): String = baseUrl.trim().trimEnd('/')
 
@@ -90,12 +96,6 @@ data class AacSpeechApiConfig(
             responseFormat: String = DEFAULT_RESPONSE_FORMAT,
             speed: Double = DEFAULT_SPEED
         ): Boolean {
-            val configFile = getConfigFile(context)
-            val parent = configFile.parentFile
-            if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                return false
-            }
-
             return try {
                 val json = JSONObject().apply {
                     put("enabled", enabled)
@@ -107,24 +107,17 @@ data class AacSpeechApiConfig(
                     put("responseFormat", responseFormat.trim().lowercase().ifBlank { DEFAULT_RESPONSE_FORMAT })
                     put("speed", speed.coerceIn(0.25, 4.0))
                 }
-                val atomic=android.util.AtomicFile(configFile)
-                val output=atomic.startWrite()
-                try { output.write(json.toString(2).toByteArray(Charsets.UTF_8)); atomic.finishWrite(output) }
-                catch(error:Exception){atomic.failWrite(output);throw error}
-                configFile.exists() && configFile.length() > 0L
+                require(AacSpeechApiConfig(baseUrl=baseUrl).safeBaseUrl())
+                com.rehab2.security.SpeechCredentialStore(context).save(json)
+                true
             } catch (_: Exception) {
                 false
             }
         }
 
         fun read(context: Context): AacSpeechApiConfig {
-            val configFile = getConfigFile(context)
-            if (!configFile.exists() && !File(configFile.path+".bak").exists()) {
-                return AacSpeechApiConfig()
-            }
-
             return try {
-                val json = JSONObject(android.util.AtomicFile(configFile).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val json = com.rehab2.security.SpeechCredentialStore(context).read() ?: return AacSpeechApiConfig()
                 AacSpeechApiConfig(
                     enabled = json.optBoolean("enabled", false),
                     provider = json.optString("provider", PROVIDER_OPENAI),
@@ -141,7 +134,7 @@ data class AacSpeechApiConfig(
         }
 
         fun getConfigFile(context: Context): File {
-            return File(context.filesDir, "NovaRehab2/aac/config/speech_api.json")
+            return com.rehab2.security.SpeechCredentialStore.file(context)
         }
 
         fun getExampleConfigFile(context: Context): File {

@@ -415,7 +415,7 @@ object AacStoredTranslationCache {
 
     private fun languageName(languageCode: String): String = Locale.forLanguageTag(languageCode).getDisplayName(Locale.ENGLISH).ifBlank { languageCode }
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)

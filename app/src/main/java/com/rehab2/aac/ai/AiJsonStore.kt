@@ -10,7 +10,7 @@ import org.json.JSONTokener
 internal class AiJsonStore @JvmOverloads constructor(
     private val file: File,
     private val replace: RecoverableFileStore.AtomicReplace = RecoverableFileStore.AtomicReplace { from, to ->
-        android.system.Os.rename(from.absolutePath, to.absolutePath)
+        com.rehab2.data.PlatformAtomicFiles.replace(from, to)
     }
 ) {
     companion object { val lock = Any(); const val MAX_BYTES = 8 * 1024 * 1024 }
@@ -31,28 +31,9 @@ internal class AiJsonStore @JvmOverloads constructor(
         return rows
     }
 
-    private fun recoverLegacy() {
-        val backup = File(file.path + ".bak")
-        if (!backup.exists()) return
-        // Keep both versions if an old interrupted transaction left different documents.
-        val previous = RecoverableFileStore(backup, MAX_BYTES, { parse(it) }, replace).read()
-            ?: error("Legacy AI recovery required")
-        val current = store.read()
-        check(current == null || current.contentEquals(previous)) { "Legacy AI recovery required" }
-        val retained = File(file.path + ".legacy-preserved")
-        check(retained.canonicalFile == File(requireNotNull(retained.absoluteFile.parentFile).canonicalFile, retained.name)) {
-            "Linked legacy AI storage rejected"
-        }
-        check(!retained.exists()) { "Legacy AI recovery review required" }
-        if (current == null) store.commit(null, previous)
-        // Restart before this rename is safe: the two documents are identical on retry.
-        replace.replace(backup, retained)
-    }
-
     fun read(): JSONArray = synchronized(lock) {
         loaded = false
-        recoverLegacy()
-        val bytes = store.read()
+        val bytes = store.readWithLegacyBackup()
         val rows = bytes?.let(::parse) ?: JSONArray()
         observed = bytes
         loaded = true

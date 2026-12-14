@@ -17,9 +17,15 @@ public class GridTransactionTest {
   // Crash after both writes but before commit: journal must restore the complete old state.
   s.importGridV4(a,Map.of("yes",src),Map.of("yes",h),f->true);
   Properties undo=new Properties();undo.setProperty("enabled","false");undo.setProperty("image.yes",old.getName());save(new File(root,a+"/grid-pending.properties"),undo);
-  PatientImageStore reopened=new PatientImageStore(root);ok(!reopened.gridV4(a));ok(reopened.resolve(a,"yes").equals(old));ok(!new File(root,a+"/grid-pending.properties").exists());
+  PatientImageStore reopened=new PatientImageStore(root);ok(!reopened.gridV4(a));ok(reopened.resolve(a,"yes").equals(old));ok(new File(root,a+"/grid-pending.properties").isFile());
   // A preserved .bak journal must also recover on the next read.
-  save(new File(root,a+"/grid-pending.properties.bak"),undo);ok(!reopened.gridV4(a));ok(reopened.resolve(a,"yes").equals(old));
+  File legacy=new File(root,a+"/grid-pending.properties.bak");save(legacy,undo);
+  rejects(()->reopened.gridV4(a));ok(legacy.isFile());
+  // Old-format installation with a lone .bak (not a conflicting current transaction).
+  Files.delete(new File(root,a+"/grid-pending.properties").toPath());
+  Files.deleteIfExists(new File(root,a+"/grid-pending.properties.rehab-previous").toPath());
+  ok(!reopened.gridV4(a));ok(reopened.resolve(a,"yes").equals(old));
+  ok(new File(root,a+"/grid-pending.properties.legacy-preserved").isFile());
   rejects(()->s.restoreGrid(a,"../../other"));
   System.out.println("PASS: "+n+" transactional grid checks");
  }

@@ -24,18 +24,10 @@ internal class AdminPinStore(private val context:Context) {
         private const val ALIAS="rehab-admin-access-v1"
         private val AAD="rehab-admin-access-v1".toByteArray(Charsets.UTF_8)
     }
-    private fun key():SecretKey {
-        check(android.os.Build.VERSION.SDK_INT>=23){"KEYSTORE_REQUIRED"}
-        val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-        return (ks.getKey(ALIAS,null) as? SecretKey) ?: KeyGenerator.getInstance("AES","AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
-        }.generateKey()
-    }
     private fun store()=RecoverableFileStore(File(context.noBackupFilesDir,"security/admin-access-v1.bin"),16384,
-        { require(it.isNotEmpty()) },{a,b->android.system.Os.rename(a.absolutePath,b.absolutePath)})
+        { require(it.isNotEmpty()) },{a,b->com.rehab2.data.PlatformAtomicFiles.replace(a,b)})
     private fun decode(bytes:ByteArray):JSONObject {
-        val plain=ProtectedEnvelope.open(key(),AAD,bytes)
+        val plain=ProtectedEnvelope.open(DeviceKey.get(ALIAS,false),AAD,bytes)
         return try { JSONObject(String(plain,Charsets.UTF_8)).also {
             require(it.getInt("schema")==1)
             for(role in listOf("admin","advanced"))require(Base64.decode(it.getString(role),Base64.NO_WRAP).size==49)
@@ -44,7 +36,7 @@ internal class AdminPinStore(private val context:Context) {
     }
     private fun commit(store:RecoverableFileStore,old:ByteArray?,value:JSONObject) {
         val plain=value.toString().toByteArray(Charsets.UTF_8)
-        try {store.commit(old,ProtectedEnvelope.seal(key(),AAD,plain))} finally {plain.fill(0)}
+        try {store.commit(old,ProtectedEnvelope.seal(DeviceKey.get(ALIAS,true),AAD,plain))} finally {plain.fill(0)}
     }
     fun initialized():Boolean=synchronized(LOCK){val bytes=store().read()?:return@synchronized false;decode(bytes);true}
     /** Reserve the attempt durably BEFORE expensive comparison, including if the process dies. */

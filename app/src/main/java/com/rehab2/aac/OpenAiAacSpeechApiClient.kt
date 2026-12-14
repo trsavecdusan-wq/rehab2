@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 class OpenAiAacSpeechApiClient(context: Context, private val previewConfig: AacSpeechApiConfig? = null) : AacSpeechApiClient {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

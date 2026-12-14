@@ -5,6 +5,8 @@ import java.util.Properties;
 import java.util.UUID;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import com.rehab2.data.RecoverableFileStore;
+import com.rehab2.data.PlatformAtomicFiles;
 
 /** Private image overlay. Never reads or rewrites AAC/profile JSON or communication profiles.
  * All access in this single-process app is serialized, including separate store instances.
@@ -26,6 +28,11 @@ public final class PatientImageStore {
             String id = state.getProperty("patientId");
             if (id != null) { patientDir(id); return id; }
             if (new File(root, "active.properties").exists()) throw new IOException("Missing patient identity");
+            File[] existing=root.listFiles();
+            if(existing!=null)for(File file:existing)if(file.isDirectory()) {
+                try {if(UUID.fromString(file.getName()).toString().equals(file.getName()))throw new IOException("Patient identity recovery required");}
+                catch(IllegalArgumentException notPatient) { /* Non-patient resource directory. */ }
+            }
             id = createPatient();
             selectPatient(id);
             return id;
@@ -146,7 +153,7 @@ public final class PatientImageStore {
         write(new File(dir,"images.properties"),images);
         Properties grid = new Properties(); grid.setProperty("enabled",undo.getProperty("enabled","false"));
         write(new File(dir,"grid-v4.properties"),grid);
-        if(!journal.delete()) throw new IOException("Cannot finish grid recovery");
+        write(journal,new Properties());
     }
     public boolean gridV4(String patientId) throws IOException {
         synchronized(LOCK) { return "true".equals(read(new File(patientDir(patientId),"grid-v4.properties")).getProperty("enabled")); }
@@ -167,7 +174,7 @@ public final class PatientImageStore {
                 write(new File(backup,"grid-before.properties"),prior);
                 Properties grid=new Properties();grid.setProperty("enabled","true");
                 write(new File(dir,"grid-v4.properties"),grid);
-                if(!journal.delete())throw new IOException("Cannot commit grid");
+                write(journal,new Properties());
                 return backup;
             } finally { gridTransaction=false;recoverGrid(dir); }
         }
@@ -442,34 +449,38 @@ public final class PatientImageStore {
     }
 
     private static Properties read(File file) throws IOException {
-        File backup = new File(file.getPath() + ".bak");
-        if (backup.exists()) {
-            if (file.exists() && !file.delete()) throw new IOException("Cannot recover index");
-            if (!backup.renameTo(file)) throw new IOException("Cannot restore index");
-        }
-        Properties properties = new Properties();
-        if (!file.exists()) return properties;
-        try (InputStream input = new FileInputStream(file)) { properties.load(input); }
+        try {byte[] bytes=index(file).readWithLegacyBackup();return bytes==null?new Properties():parse(bytes);}
+        catch(IOException error){throw error;}
+        catch(Exception error){throw new IOException("Cannot read patient index",error);}
+    }
+
+    private static RecoverableFileStore index(File file) {
+        return new RecoverableFileStore(file,16*1024*1024,PatientImageStore::parse,PlatformAtomicFiles::replace);
+    }
+    private static Properties parse(byte[] bytes)throws IOException {
+        Properties properties = new Properties() {
+            @Override public Object put(Object key,Object value) {
+                if(containsKey(key))throw new IllegalArgumentException("Duplicate patient index key");
+                return super.put(key,value);
+            }
+        };
+        try(InputStream input=new ByteArrayInputStream(bytes)){properties.load(input);}
+        catch(IllegalArgumentException error){throw new IOException("Invalid patient index",error);}
         if (!"1".equals(properties.getProperty("_version"))) throw new IOException("Unsupported index version");
         properties.remove("_version");
-        return properties;
+        Properties result=new Properties();result.putAll(properties);return result;
     }
 
     /** Recoverable atomic replacement: old index remains available until the new one is durable. */
     private static void write(File file, Properties properties) throws IOException {
-        ensureDir(file.getParentFile());
-        read(file); // Recover any interrupted previous write before starting a new one.
-        File pending = new File(file.getPath() + ".new");
-        File backup = new File(file.getPath() + ".bak");
         Properties serialized = new Properties();
         serialized.putAll(properties);
         serialized.setProperty("_version", "1");
-        try (FileOutputStream output = new FileOutputStream(pending)) {
-            serialized.store(output, "NovaRehab private patient images");
-            output.getFD().sync();
-        }
-        if (file.exists() && !file.renameTo(backup)) throw new IOException("Cannot protect old index");
-        if (!pending.renameTo(file)) throw new IOException("Cannot publish index");
-        if (backup.exists() && !backup.delete()) throw new IOException("Cannot commit index");
+        try {
+            RecoverableFileStore store=index(file);byte[] before=store.readWithLegacyBackup();
+            ByteArrayOutputStream output=new ByteArrayOutputStream();serialized.store(output,"NovaRehab private patient images");
+            store.commit(before,output.toByteArray());
+        } catch(IOException error){throw error;}
+        catch(Exception error){throw new IOException("Cannot commit patient index",error);}
     }
 }

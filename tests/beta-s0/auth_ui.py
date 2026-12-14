@@ -6,8 +6,9 @@ def authenticate_new_access(tree, requested_value):
  if owner is None:return False
  if node(tree,owner['security.pin.setupTitle']) is not None:
   # This is the disposable VM's OS lock, not the physical tablets' lock or PIN.
-  result=shell('locksettings set-pin 954267')
-  assert 'success' in result.lower(), 'Could not configure synthetic emulator owner lock'
+  shell('locksettings set-pin 954267')
+  result=shell('locksettings verify --old 954267')
+  assert 'verified' in result.lower(), 'Synthetic emulator owner credential did not verify'
   tap(tree,owner['security.pin.owner'])
   deadline=time.monotonic()+25
   while True:

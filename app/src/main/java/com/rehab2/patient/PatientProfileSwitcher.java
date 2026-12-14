@@ -2,6 +2,7 @@ package com.rehab2.patient;
 
 import java.io.*;
 import java.util.*;
+import com.rehab2.data.RecoverableFileStore;
 
 /** Uses the image store's UUIDs; snapshots only the active patient's profile file. */
 public final class PatientProfileSwitcher {
@@ -10,8 +11,10 @@ public final class PatientProfileSwitcher {
     private final File root, profile;
     private final PatientImageStore images;
     private final AtomicReplace replace;
-    public PatientProfileSwitcher(File root, File profile, AtomicReplace replace) {
+    private final RecoverableFileStore.Validator validator;
+    public PatientProfileSwitcher(File root, File profile, AtomicReplace replace, RecoverableFileStore.Validator validator) {
         this.root=root; this.profile=profile; this.replace=replace;
+        this.validator=validator;
         this.images=new PatientImageStore(root);
     }
     private File snapshot(String id) throws IOException {
@@ -22,39 +25,27 @@ public final class PatientProfileSwitcher {
         return new File(dir,"profile-snapshot.json");
     }
     private File journal() { return new File(root,"profile-switch.pending"); }
-    private byte[] read(File file) throws IOException {
-        File backup=new File(file.getPath()+".bak");
-        if(backup.isFile()) { // Recover a legacy Android AtomicFile transaction before switching/updating.
-            try {replace.replace(backup,file);}catch(Exception e){throw new IOException("Cannot recover profile backup",e);}
-        }
-        if (!file.exists()) return "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        try (InputStream input=new FileInputStream(file); ByteArrayOutputStream output=new ByteArrayOutputStream()) {
-            byte[] buffer=new byte[8192]; int n;
-            while ((n=input.read(buffer))!=-1) {
-                if (output.size()+n>1024*1024) throw new IOException("Profile too large");
-                output.write(buffer,0,n);
-            }
-            return output.toByteArray();
-        }
+    private RecoverableFileStore store(File file) {
+        return new RecoverableFileStore(file,16*1024*1024,file.equals(journal())?bytes->{
+            if(bytes.length!=1||(bytes[0]!=0&&bytes[0]!=1))throw new IOException("Invalid profile transaction");
+        }:validator,replace::replace);
+    }
+    private byte[] read(File file) throws Exception {
+        byte[] bytes=store(file).readWithLegacyBackup();
+        return bytes==null?"{}".getBytes(java.nio.charset.StandardCharsets.UTF_8):bytes;
     }
     private void write(File file, byte[] bytes) throws Exception {
-        if (bytes.length>1024*1024) throw new IOException("Profile too large");
-        File parent=file.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create profile directory");
-        File pending=File.createTempFile("profile-", ".tmp",parent);
-        try {
-            try (FileOutputStream output=new FileOutputStream(pending)) { output.write(bytes); output.getFD().sync(); }
-            replace.replace(pending,file);
-        } finally { if (pending.exists()) pending.delete(); }
+        RecoverableFileStore store=store(file);byte[] before=store.readWithLegacyBackup();store.commit(before,bytes);
     }
     /** A crash before the identity commit restores old data; after it restores new data. */
     public void recover() throws Exception {
         synchronized (LOCK) {
-            if (!journal().exists()) return;
+            byte[] pending=store(journal()).readWithLegacyBackup();
+            if(pending==null||pending[0]==0)return;
             File saved=snapshot(images.currentPatientId());
             if (!saved.isFile()) throw new IOException("Missing recovery profile");
             write(profile,read(saved));
-            if (!journal().delete()) throw new IOException("Cannot finish profile recovery");
+            write(journal(),new byte[]{0});
         }
     }
     public List<String> listPatients() throws Exception {
@@ -92,12 +83,13 @@ public final class PatientProfileSwitcher {
         synchronized (LOCK) {
             recover(); String old=images.currentPatientId(); if (old.equals(id)) return;
             File next=snapshot(id);
+            if(!next.isFile()&&!new File(next.getPath()+".bak").isFile())throw new IOException("Missing selected patient profile");
             byte[] current=read(profile), target=read(next);
             write(snapshot(old),current); write(next,target);
             write(journal(),new byte[]{1});
             try {
                 write(profile,target); images.selectPatient(id);
-                if (!journal().delete()) throw new IOException("Cannot finish profile switch");
+                write(journal(),new byte[]{0});
             } catch (Exception error) {
                 try { recover(); } catch (Exception recovery) { error.addSuppressed(recovery); }
                 throw error;

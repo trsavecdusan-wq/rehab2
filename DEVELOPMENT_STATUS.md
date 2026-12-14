@@ -19,6 +19,16 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1038 / 11226 – osebne vezave in govorne poverilnice (IN_PROGRESS)
+
+1036: podpisana gradnja [49186421514](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49186421514) uspe. Emulator [49186421014](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49186421014) potrdi POMOČ: šest izbir v SL/UK pri pisavi 1,0/2,0, po eno lokalno govorno zahtevo, isti DOM po izhodu in dostop ob odprtem ogledalu. Vizualni pregled ukrajinskega zaslona pri 2,0 ne pokaže odrezanih nujnih izbir. Akustični rezultat ni izmerjen. Nadaljevanje PIN-testa je padlo na napačnem pričakovanju besede »success« v odzivu Androidovega `locksettings set-pin`; zdaj test preveri testno poverilnico z `verify`. Lastniški postopek še NI potrjen.
+
+1038 prenese osebne slikovne indekse in menjavo profilov na skupni `RecoverableFileStore`. Dvoumna stara `.bak` ne prepiše sedanje datoteke; obe ostaneta. Zaključek večdatotečne transakcije uporablja potrditveni zapis, da izbris dnevnika ni zamenjan z izgubo dokumenta. Manjkajoča identiteta ob obstoječih UUID-mapah in manjkajoč profil izbrane osebe ne ustvarita tovarniške zamenjave. Skupni Androidov adapter po atomskem preimenovanju sinhronizira tudi nadrejeni imenik. 418 lokalnih JVM preverjanj osebnih slik/profilov/ZIP/obnove in 38 preverjanj AI-zapisovalnika uspe; lokalni Kotlin/Java prevod in prevod nativnega testa uspeta; Androidovo fsync in lastniške poti preverja naslednji izolirani sprejem.
+
+Govorna konfiguracija se prenese v AES-GCM/Keystore brez spremembe jezika, glasu, hitrosti ali identitete predpomnilnika. Stare besedilne datoteke se odstranijo šele po overjenem zapisu in ponovnem branju; prekinjena čistitev se nadaljuje samo za datoteke z enako kontrolno vsoto. Ob konfliktu ali izgubi ključa ni tihe ponastavitve oziroma novega ključa pri branju. Lokalni posnetki ostanejo neodvisni od ponudnika. Govor/prevajanje zavrneta ne-HTTPS osnovo in preusmerjanje. Na API 21/22 zaščiten spletni ponudnik ni omogočen; dejanske ciljne naprave so Android 10/13/16. Namestitev/migracija na njih še NI izvedena.
+
+Pregledani inventarni odkloni: odstranjeni neposredni zapisi treh starih zapisovalnikov, nadomeščeni s skupnim varovanim zapisom; šifrirna migracija ne ustvarja besedilne kopije. Popolnost vseh zapisovalnikov s tem še ni dokazana. Celovita šifrirana kopija/obnova ostaja odprta, prav tako fizični zaključni sprejem. Naprave in javni OTA ostanejo nespremenjeni.
+
 ### Kandidat 1036 / 11224 – centralni dostop in pretočno šifriranje (IN_PROGRESS)
 
 1034: podpisana CI 49184175829 uspe. Emulator 49184176768 potrdi vseh šest nujnih izbir SL pri 1,0 in po eno tehnično zahtevo, nato obstane pred ogledalom na Androidovem vprašanju za kamero. To ni dokazana napaka ogledala; test sedaj izrecno potrdi dovoljenje samo v začasnem emulatorju. Celotna matrika SL/UK in 2,0 še čaka ponovitev.
