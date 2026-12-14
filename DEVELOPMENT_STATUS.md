@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1062; emulator and physical synthetic legacy-page restore FAILED_TEST. 1064 correction under acceptance; full Soča pair screening completed with 321 images withheld. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1064, emulator and physical synthetic restore on SM-X306B/VOG-L29. Actual SM-X306B backup FAILED_TEST PREFERENCES_UNREVIEWED, preserved source. 1066 adds name-only diagnosis and guarded graphic overlays; acceptance pending. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1066 / 11254 – bralni inventar in pregledane slikovne izbire (IN_PROGRESS)
+
+1064 je preverjen: podpisani CI 49282345284 in emulator 49282338884 SUCCESS. APK SHA-256 `dffd99624056e3b959ed4142e9c7488f62f3e57c1b2e91470420ac1bebdf5dc5`, isti podpisni certifikat. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 30 poverilnice + 570 kopija/obnova + 110 objava po prekinitvi PASS v ločeni aplikaciji s sintetičnimi podatki. Emulator potrdi bralno kopijo pred nadgradnjo ter ohranitev identitete, kontakta, osebne datoteke in starih govornih poverilnic.
+
+Dejanska kopija SM-X306B se je 14. 12. ob 13:20 varno ustavila: `PREFERENCES_UNREVIEWED`. Ni potrjenega arhiva, ni nadgradnje REHAB ali obnove pacientovega profila. Začasni bralnik je odstranjen, stara aplikacija ponovno odprta. 1066 dodaja podpisno zaščiten način, ki vrne samo imena neprepoznanih nastavitvenih datotek in števce, brez njihovih vrednosti. Politika kopije se ne razširi na slepo. Regresija inventarja uporablja samo sintetični emulator.
+
+Soča: `GraphicStyleStore` hrani UUID, pregledane slikovne hashe in vse tri ravni sloga v enem obnovljivem dokumentu. Androidov adapter preveri identiteto paketa, preslikavo, hash in PNG; ne spremeni besedil, poti ali položajev. Osebne/ročne slike ostanejo zaščitene. Pisanje pod identitetnim zaklepom zavrne zastarelega urejevalca ali menjavo pacienta. Centralni resolver in glavni prikaz sta pripravljena, skrbniški izbirnik ter podajanje kategorije iz preostalih modulov še nista zaključena. Nobene resnične vezave ali nove slike ne aktiviramo. Nativni sprejem novega adapterja še sledi.
+
+S0 ostaja IN_PROGRESS: dejanske preverjene kopije, uporabniški/dnevni postopki, živa obnova in zaključni fizični sprejem so odprti. PDF/CSV dejanskega drevesa še ni pripravljen. Javni OTA in nameščeni REHAB na vseh treh napravah ostajajo nespremenjeni.
 
 ### Kandidat 1064 / 11252 – ohranitev starih ločil strani (IN_PROGRESS)
 

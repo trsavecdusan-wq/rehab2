@@ -34,7 +34,9 @@ object AacPatientImages {
         null // Fail closed on a damaged private index; retain the existing system image.
     }
 
-    fun resolve(context: Context, item: AacItem): File? {
+    @JvmOverloads
+    fun resolve(context: Context, item: AacItem, nearestParents: List<String> = emptyList()): File? {
+        AacGraphicStyles.resolve(context,item,nearestParents)?.let { return it }
         val original=resolveOriginal(context,item)?:return null
         return AacAnatomy848.image(context,item,original)
     }

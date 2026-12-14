@@ -60,7 +60,8 @@ public final class SocaAndroidTest {
         checks=0;
         final File sandbox=new File(original.getCacheDir(),"soca-native-"+UUID.randomUUID());check(sandbox.mkdirs());
         final File external=new File(original.getExternalFilesDir(null),"soca-native-"+UUID.randomUUID());check(external.mkdirs());
-        Context context=new ContextWrapper(original){@Override public File getExternalFilesDir(String type){return external;}@Override public File getCacheDir(){return sandbox;}};
+        final File patientPrivate=new File(sandbox,"patient-private");check(patientPrivate.mkdir());
+        Context context=new ContextWrapper(original){@Override public File getExternalFilesDir(String type){return external;}@Override public File getCacheDir(){return sandbox;}@Override public File getNoBackupFilesDir(){return patientPrivate;}};
         try {
             ClassLoader loader=candidateHash==null?new dalvik.system.PathClassLoader(original.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,SocaAndroidTest.class.getClassLoader()):VerifiedCandidate.load(original,candidateHash,sandbox);
             Class<?> type=loader.loadClass("com.rehab2.aac.AacSocaCollection");Object api=type.getField("INSTANCE").get(null);
@@ -115,12 +116,12 @@ public final class SocaAndroidTest {
             File storedImage=new File(collectionRoot,id+"/Original/soca_synthetic_0.png");try(FileOutputStream out=new FileOutputStream(storedImage)){out.write(7);}
             try {importFile.invoke(api,context,input);throw new Exception("Corrupt local collection accepted");}catch(InvocationTargetException expected){checks++;}
             check(read(storedImage).length==1);check(Arrays.equals(read(personal),image));
-            modern(context,external,sandbox,api,importFile,image);
+            modern(context,external,sandbox,api,importFile,image,loader);
             return "PASS "+checks+" installed-APK checks: 413 PNG decode/import, SL/UK, idempotency, inactive-only, corrupt storage, no patient mutation; synthetic UID";
         } finally {cleanup(sandbox);cleanup(external);}
     }
 
-    static void modern(Context context,File external,File sandbox,Object api,Method importFile,byte[] image)throws Exception {
+    static void modern(Context context,File external,File sandbox,Object api,Method importFile,byte[] image,ClassLoader loader)throws Exception {
         Map<String,byte[]> files=new LinkedHashMap<>();JSONArray symbols=new JSONArray();
         for(int i=0;i<413;i++) {
             String id="soca_synthetic_"+i,shared="soca_synthetic_"+(i%378);
@@ -153,6 +154,48 @@ public final class SocaAndroidTest {
             check(root.listFiles().length==1);
         }
         check(!new File(external,"NovaRehab/data/aac_items.json").exists());
+        styles(context,loader,stored,id,image);
+    }
+
+    static void styles(Context context,ClassLoader loader,File collection,String collectionId,byte[] image)throws Exception {
+        Class<?> patientType=loader.loadClass("com.rehab2.patient.PatientImageStore");
+        Object patients=patientType.getConstructor(File.class).newInstance(new File(context.getNoBackupFilesDir(),"aac-patients"));
+        String patient=(String)patientType.getMethod("currentPatientId").invoke(patients);
+        Class<?> adapter=loader.loadClass("com.rehab2.aac.AacGraphicStyles");Object api=adapter.getField("INSTANCE").get(null);
+        Class<?> snapshot=loader.loadClass("com.rehab2.content.GraphicStyleStore$Snapshot"),state=loader.loadClass("com.rehab2.content.GraphicStyleStore$State"),
+            binding=loader.loadClass("com.rehab2.content.GraphicStyleStore$Binding"),style=loader.loadClass("com.rehab2.content.GraphicStylePolicy$Style"),
+            prefs=loader.loadClass("com.rehab2.content.GraphicStylePolicy$Preferences");
+        Object before=adapter.getMethod("snapshot",Context.class,String.class).invoke(api,context,patient);
+        File selectedFile=new File(context.getNoBackupFilesDir(),"aac-patients/"+patient+"/graphic-styles-v1.bin");check(!selectedFile.exists());
+        Object drawn=Enum.valueOf((Class)style,"SOCA_DRAWN_A"),photo=Enum.valueOf((Class)style,"SOCA_PHOTO_B");
+        Map<String,Object> category=new HashMap<>();category.put("food",photo);
+        Object preferences=prefs.getConstructor(style,Map.class,Map.class).newInstance(drawn,category,Collections.emptyMap());
+        Object mapping=binding.getConstructor(String.class,String.class,String.class,String.class,String.class)
+            .newInstance("water","soca_synthetic_0","soca_synthetic_0",hash(image),hash(image));
+        Object proposed=state.getConstructor(String.class,String.class,boolean.class,prefs,Collection.class)
+            .newInstance(patient,collectionId,true,preferences,Arrays.asList(mapping));
+        Method save=adapter.getMethod("saveReviewed",Context.class,String.class,snapshot,state);
+        Object current=save.invoke(api,context,patient,before,proposed);check(selectedFile.isFile());byte[] selectedBytes=read(selectedFile);
+        Method resolve=loader.loadClass("com.rehab2.content.GraphicStyleStore").getMethod("resolve",state,String.class,List.class,boolean.class,boolean.class,File.class);
+        Object selectedState=snapshot.getField("state").get(current);
+        File selected=(File)resolve.invoke(null,selectedState,"water",Collections.emptyList(),false,false,collection.getParentFile());
+        check(selected.getParentFile().getName().equals("ILLUSTRATED"));check(Arrays.equals(read(selected),image));
+        File categorized=(File)resolve.invoke(null,selectedState,"water",Arrays.asList("food"),false,false,collection.getParentFile());
+        check(categorized.getParentFile().getName().equals("REALISTIC"));
+        check(resolve.invoke(null,selectedState,"water",Collections.emptyList(),true,false,collection.getParentFile())==null);
+        try{save.invoke(api,context,patient,before,proposed);throw new Exception("Stale style accepted");}catch(InvocationTargetException expected){checks++;}
+        check(Arrays.equals(read(selectedFile),selectedBytes));
+        Object disabled=state.getConstructor(String.class,String.class,boolean.class,prefs,Collection.class)
+            .newInstance(patient,collectionId,false,preferences,Arrays.asList(mapping));
+        Object off=save.invoke(api,context,patient,current,disabled);
+        check(resolve.invoke(null,snapshot.getField("state").get(off),"water",Collections.emptyList(),false,false,collection.getParentFile())==null);
+        Object restored=adapter.getMethod("restorePrevious",Context.class,String.class,snapshot).invoke(api,context,patient,off);
+        check(state.getField("enabled").getBoolean(snapshot.getField("state").get(restored)));
+        String other=(String)patientType.getMethod("createPatient").invoke(patients);patientType.getMethod("selectPatient",String.class).invoke(patients,other);
+        try{save.invoke(api,context,patient,restored,disabled);throw new Exception("Wrong patient style accepted");}catch(InvocationTargetException expected){checks++;}
+        check(Arrays.equals(read(selectedFile),selectedBytes));
+        check(!new File(context.getNoBackupFilesDir(),"aac-patients/"+other+"/graphic-styles-v1.bin").exists());
+        check(!new File(context.getExternalFilesDir(null),"NovaRehab/data/aac_items.json").exists());
     }
     static byte[] read(File file)throws Exception {try(InputStream input=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=input.read(b))!=-1)out.write(b,0,n);return out.toByteArray();}}
 }

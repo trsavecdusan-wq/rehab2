@@ -39,11 +39,38 @@ public final class BackupReader extends Instrumentation {
         if(!target.createNewFile())throw new IOException("BACKUP_NEW_FILE_REQUIRED");
         try(FileOutputStream output=new FileOutputStream(target)){byte[] buffer=new byte[65536];long count=0;int n;while((n=input.read(buffer))!=-1){count+=n;if(count>limit)throw new IOException("BACKUP_SIZE");output.write(buffer,0,n);}output.getFD().sync();}
     }
+    /** File names and classification only: never open preference values or device secrets.
+     * The same Android signature gate applies as for backup. Unknown names remain
+     * refused; this mode cannot change the candidate's portability policy. */
+    static void preferenceInventory(Context c,ClassLoader loader,Bundle result)throws Exception {
+        File directory=new File(c.getFilesDir().getParentFile(),"shared_prefs");
+        if(!directory.isDirectory())throw new IOException("PREFERENCES_DIRECTORY");
+        File[] files=directory.listFiles();if(files==null||files.length>2000)throw new IOException("PREFERENCES_COUNT");
+        Class<?> type=loader.loadClass("com.rehab2.data.PortablePreferences");Object api=type.getField("INSTANCE").get(null);
+        Method portable=type.getMethod("portable",String.class);ArrayList<String> unknown=new ArrayList<>();int accepted=0,local=0;
+        for(File file:files) {
+            if(!file.isFile()||!file.getCanonicalFile().equals(new File(directory.getCanonicalFile(),file.getName())))throw new IOException("PREFERENCES_LINK");
+            String name=file.getName();
+            if(!name.endsWith(".xml"))throw new IOException("PREFERENCES_RECOVERY_PENDING");
+            name=name.substring(0,name.length()-4);
+            try {if((Boolean)portable.invoke(api,name))accepted++;else local++;}
+            catch(InvocationTargetException refused) {
+                if(!name.matches("[A-Za-z0-9_.+\\-]{1,240}"))throw new IOException("PREFERENCES_NAME");
+                unknown.add(name.replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}","{patient}"));
+            }
+        }
+        Collections.sort(unknown);result.putString("status","PREFERENCE_NAMES_ONLY");
+        result.putStringArrayList("unreviewedNames",unknown);result.putInt("portableCount",accepted);result.putInt("deviceLocalCount",local);
+    }
     @Override public void onStart() {
         Bundle result=new Bundle();File session=null;char[] password=null;String phase="request";
         try {
-            if(!"backup".equals(mode)||expected==null||!expected.matches("[a-f0-9]{64}")||key==null||!key.matches("[A-Za-z0-9_-]{64}"))throw new IOException("BACKUP_REQUEST");
-            password=key.toCharArray();key=null;
+            if(!("backup".equals(mode)||"inventory".equals(mode))||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException("BACKUP_REQUEST");
+            if("backup".equals(mode)) {
+                if(key==null||!key.matches("[A-Za-z0-9_-]{64}"))throw new IOException("BACKUP_REQUEST");
+                password=key.toCharArray();
+            }
+            key=null;
             phase="storage";Context c=getTargetContext();if(!c.getPackageName().equals("com.rehab2"))throw new IOException("BACKUP_TARGET");
             File base=new File(c.getNoBackupFilesDir(),"backup-v1");if(!base.isDirectory()&&!base.mkdirs())throw new IOException("BACKUP_STORAGE");
             if(!base.getCanonicalFile().equals(new File(c.getNoBackupFilesDir().getCanonicalFile(),"backup-v1")))throw new IOException("BACKUP_BOUNDARY");
@@ -57,6 +84,9 @@ public final class BackupReader extends Instrumentation {
             if(!candidate.setReadOnly())throw new IOException("BACKUP_READER_READONLY");
             // Parent is the Android boot loader, so old target classes cannot shadow the verified reader.
             phase="load";ClassLoader loader=new dalvik.system.PathClassLoader(candidate.getPath(),ClassLoader.getSystemClassLoader().getParent());
+            if("inventory".equals(mode)) {
+                phase="preference-names";preferenceInventory(c,loader,result);
+            } else {
             Class<?> type=loader.loadClass("com.rehab2.data.PatientBackups");Object api=type.getField("INSTANCE").get(null);
             phase="snapshot";Object backup=type.getMethod("create",Context.class,char[].class).invoke(api,c,password);
             File archive=(File)backup.getClass().getMethod("getArchive").invoke(backup);
@@ -70,6 +100,7 @@ public final class BackupReader extends Instrumentation {
             result.putInt("sourceVersionCode",installed.versionCode);
             result.putInt("files",(Integer)backup.getClass().getMethod("getFiles").invoke(backup));
             result.putLong("bytes",(Long)backup.getClass().getMethod("getBytes").invoke(backup));
+            }
         }catch(Throwable failure) {
             Throwable cause=failure;while(cause.getCause()!=null&&cause.getCause()!=cause)cause=cause.getCause();
             String code=cause.getMessage();if(code==null||!code.matches("[A-Z_]{1,100}"))code="BACKUP_FAILED_"+cause.getClass().getSimpleName().replaceAll("[^A-Za-z]","");

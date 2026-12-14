@@ -3488,6 +3488,16 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
+    private fun mainAacImageRoute(): List<String> =
+        (mainAacHistory.map { it.pageDebugId } + currentMainAacPageDebugId).asReversed().mapNotNull { page ->
+            when {
+                page.startsWith("children:") -> page.removePrefix("children:")
+                page.startsWith("guided:") -> page.removePrefix("guided:")
+                page == "help_shortcuts" -> "help"
+                else -> null
+            }
+        }.distinct()
+
     private fun bindMainAacIcon(binding: MainAacTileBinding, item: AacItem) {
         val iconView = binding.icon ?: return
         binding.iconRequest?.cancel(true)
@@ -3508,8 +3518,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         iconView.setTextColor(mainAacIconTextColorFor(item))
         iconView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mainAacFallbackIconTextSizeSp())
         restoreMainAacFallbackIcon(binding, item)
+        val imageRoute = mainAacImageRoute() // Capture on UI thread before the asynchronous image request.
         binding.iconRequest = mainAacIconLoader.load(
-            { com.rehab2.aac.AacPatientImages.resolve(this, item) }
+            { com.rehab2.aac.AacPatientImages.resolve(this, item, imageRoute) }
         ) { bitmap ->
             if (binding.iconToken !== token || binding.item !== item || isDestroyed || bitmap == null) return@load
             if (frame != null) {

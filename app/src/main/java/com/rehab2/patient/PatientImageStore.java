@@ -18,6 +18,14 @@ public final class PatientImageStore {
     private static boolean gridTransaction = false;
     public interface Validator { boolean valid(File file); }
     public interface Source { InputStream open() throws IOException; }
+    /** Image-only overlays share the identity lock with selection. Lock order stays
+     * patient identity -> guarded document, never guarded document -> identity. */
+    public <T> T forCurrentPatient(String patientId, RecoverableFileStore.Operation<T> operation) throws Exception {
+        synchronized (LOCK) {
+            if (!patientId.equals(currentPatientId())) throw new IOException("Patient changed");
+            return operation.run();
+        }
+    }
     public enum SeedResult { IMPORTED, RECOVERED, SKIPPED_EXISTING }
 
     public PatientImageStore(File root) { this.root = root; }

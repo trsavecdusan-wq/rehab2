@@ -13,6 +13,15 @@ def backup_reader_ui(active,owner,pref,marker):
  shell(f'chown -R {uid}:{uid} {data}/files/NovaRehab2 {data}/no_backup/s0-unreviewed')
  shell(f'restorecon -R {data}/files/NovaRehab2 {data}/no_backup/s0-unreviewed')
  adb('install','-r','build/ui850/backup-reader/backup-reader.apk')
+ # Read-only inventory must expose the unknown file name without its contents.
+ inventory_name=data+'/shared_prefs/s0_unreviewed_fixture.xml'
+ push_text(inventory_name,'<?xml version="1.0"?><map><string name="secret">DO_NOT_EXPORT_THIS_VALUE</string></map>')
+ shell(f'chown {uid}:{uid} {inventory_name}');shell('restorecon '+inventory_name)
+ inventory=adb('shell','am','instrument','-w','-e','mode','inventory','-e','candidateHash',candidate_hash,reader)
+ (out/'cold-preference-inventory.txt').write_text(inventory)
+ assert 'status=PREFERENCE_NAMES_ONLY' in inventory and 's0_unreviewed_fixture' in inventory,inventory
+ assert 'DO_NOT_EXPORT_THIS_VALUE' not in inventory and shell('cat '+legacy)==config
+ shell('rm '+inventory_name)
  # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
  def backup():
   return adb('shell','am','instrument','-w','-e','mode','backup','-e','candidateHash',candidate_hash,

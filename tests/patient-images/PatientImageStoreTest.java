@@ -57,6 +57,25 @@ public final class PatientImageStoreTest {
         store.clearBinding(first, "thank_you");
         check(!store.hasBinding(first, "thank_you"), "Explicit reset removes only personal overlay");
         check(original.exists() && store.resolve(first, "thank_you") == null, "Unbind preserves originals");
+        // A patient-private choice and profile switch cannot interleave. This is the
+        // lock used by graphic style commits, independent of the file-store CAS.
+        var entered=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var switched=new java.util.concurrent.CountDownLatch(1);
+        var failure=new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Thread edit=new Thread(()->{try{store.forCurrentPatient(first,()->{
+            entered.countDown();if(!release.await(5,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("timeout");return null;
+        });}catch(Throwable e){failure.set(e);}});
+        Thread change=new Thread(()->{try{store.selectPatient(second);switched.countDown();}catch(Throwable e){failure.set(e);}});
+        edit.start();check(entered.await(5,java.util.concurrent.TimeUnit.SECONDS),"Entered patient transaction");change.start();
+        try{check(!switched.await(100,java.util.concurrent.TimeUnit.MILLISECONDS),"Switch waits for edit");}finally{release.countDown();}
+        edit.join(5000);change.join(5000);
+        check(!edit.isAlive()&&!change.isAlive()&&failure.get()==null,"Both operations complete");
+        check(switched.getCount()==0&&store.currentPatientId().equals(second),"Switch runs after edit");
+        var invoked=new java.util.concurrent.atomic.AtomicBoolean();
+        rejects(()->store.forCurrentPatient(first,()->{invoked.set(true);return null;}));
+        check(!invoked.get(),"Stale patient callback is never invoked");
+        store.selectPatient(first);
         rejects(() -> store.selectPatient("../other"));
         rejects(() -> store.selectPatient(UUID.randomUUID().toString()));
         rejects(() -> store.importImage(first, "_version", "png", bytes("bad"), f -> true));

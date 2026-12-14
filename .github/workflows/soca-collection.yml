@@ -28,3 +28,8 @@ jobs:
           javac -encoding UTF-8 -d build/soca-native app/src/main/java/com/rehab2/content/ContentPackageStage.java app/src/main/java/com/rehab2/content/SocaCollectionStore.java app/src/main/java/com/rehab2/rehabilitation/ActivitySession.java tests/package-cd/ContentActivityTest.java tests/content/SocaCollectionTest.java
           java -cp build/soca-native SocaCollectionTest
           java -cp build/soca-native ContentActivityTest
+      - name: Patient graphic style preservation
+        run: |
+          javac -encoding UTF-8 -d build/soca-style app/src/main/java/com/rehab2/data/RecoverableFileStore.java app/src/main/java/com/rehab2/content/GraphicStylePolicy.java app/src/main/java/com/rehab2/content/GraphicStyleStore.java tests/content/GraphicStylePolicyTest.java tests/content/GraphicStyleStoreTest.java
+          java -cp build/soca-style GraphicStylePolicyTest
+          java -cp build/soca-style GraphicStyleStoreTest
