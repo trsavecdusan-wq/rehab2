@@ -20,13 +20,14 @@ public final class SnapshotAndroidTest {
     static void denied(Object object,String method,Class<?>[] signature,Object... args)throws Exception {
         try{call(object,method,signature,args);}catch(InvocationTargetException expected){checks++;return;}throw new IOException("Expected snapshot refusal");
     }
-    static Context sandbox(final Context owner,final File root,final String prefix,final Set<String> preferences)throws Exception {
-        for(String path:Arrays.asList("files","private","external"))check(new File(root,path).mkdirs());
+    static Context sandbox(final Context owner,final File root,final String prefix,final Set<String> preferences,final List<File> externalRoots)throws Exception {
+        for(String path:Arrays.asList("files","private"))check(new File(root,path).mkdirs());
+        final File external=new File(owner.getExternalFilesDir(null),"s0-snapshot-"+UUID.randomUUID());check(external.mkdir());externalRoots.add(external);
         return new ContextWrapper(owner){
             @Override public Context getApplicationContext(){return this;}
             @Override public File getFilesDir(){return new File(root,"files");}
             @Override public File getNoBackupFilesDir(){return new File(root,"private");}
-            @Override public File getExternalFilesDir(String ignored){return new File(root,"external");}
+            @Override public File getExternalFilesDir(String ignored){return external;}
             @Override public File[] getExternalFilesDirs(String ignored){return new File[]{getExternalFilesDir(ignored)};}
             @Override public SharedPreferences getSharedPreferences(String name,int mode){preferences.add(prefix+name);return super.getSharedPreferences(prefix+name,mode);}
         };
@@ -62,12 +63,48 @@ public final class SnapshotAndroidTest {
         check(injected.delete());check(injected.getParentFile().delete());
         call(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);
         same(new File(tree,"external-0"),new File(stage,"external-0"));same(new File(tree,"files"),new File(stage,"files"));
+        // Publish the entire prepared synthetic profile, then open its NEW active stores.
+        // The real REHAB process/profile is never used as a destination.
+        File preparedStage=stage;final File active=new File(root,"activated");check(active.mkdir());
+        final File activeExternal=new File(owner.getExternalFilesDir(null),"s0-activated-"+UUID.randomUUID());check(activeExternal.mkdir());
+        try {
+        Map<String,File> targets=new TreeMap<>(),proposals=new TreeMap<>();
+        for(String key:Arrays.asList("private","files","shared_prefs","external-0")) {
+            File target=key.equals("external-0")?new File(activeExternal,"external-0"):new File(active,key);
+            targets.put(key,target);proposals.put(key,new File(stage,key));
+        }
+        final Method rename=loader.loadClass("com.rehab2.data.PlatformAtomicFiles").getMethod("replace",File.class,File.class);
+        Class<?> moveType=loader.loadClass("com.rehab2.data.RecoverableFileStore$AtomicReplace");
+        Object move=Proxy.newProxyInstance(loader,new Class[]{moveType},new InvocationHandler(){
+            public Object invoke(Object proxy,Method method,Object[] args)throws Throwable {
+                if(method.getName().equals("replace"))try{return rename.invoke(null,args);}catch(InvocationTargetException e){throw e.getCause();}
+                return null;
+            }
+        });
+        Object publication=loader.loadClass("com.rehab2.data.RestorePublication").getConstructor(File.class,Map.class,moveType)
+            .newInstance(new File(root,"synthetic-restore-journal"),targets,move);
+        Map<?,?> before=(Map<?,?>)call(publication,"inventory",new Class[]{});
+        call(publication,"publish",new Class[]{Map.class,Map.class},before,proposals);
+        check(!(Boolean)call(publication,"pending",new Class[]{}));
+        for(String key:targets.keySet())same(proposals.get(key),targets.get(key));
+        stage=active;
         Class<?> imageStore=loader.loadClass("com.rehab2.patient.PatientImageStore");Object images=imageStore.getConstructor(File.class).newInstance(new File(stage,"private/aac-patients"));
         check(imageStore.getMethod("currentPatientId").invoke(images).equals(PATIENT));
         File original=(File)imageStore.getMethod("resolve",String.class,String.class).invoke(images,PATIENT,"water");
         check(original!=null);android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(original.getPath());check(bitmap!=null&&bitmap.getWidth()==8&&bitmap.getHeight()==4);bitmap.recycle();
         File prefs=new File(stage,"shared_prefs/rehab2_prefs.xml");check(prefs.isFile());
         String xml=new String(S0AndroidTest.read(prefs),"UTF-8");check(!xml.contains("synthetic-not-an-actual-pin")&&xml.contains(Long.toString(Long.MAX_VALUE)));
+        // A new name ensures Android reads the restored XML from disk, with no cached map.
+        String restoredName="s0_restored_xml_"+UUID.randomUUID();
+        File restoredXml=new File(owner.getFilesDir().getParentFile(),"shared_prefs/"+restoredName+".xml");
+        copy(prefs,restoredXml);
+        try {
+            SharedPreferences androidRead=owner.getSharedPreferences(restoredName,0);
+            check(androidRead.getLong("exact",0)==Long.MAX_VALUE);check(androidRead.getBoolean("keep",false));
+            check(androidRead.getInt("grid",0)==5);check(androidRead.getFloat("speed",0)==.88f);
+            check(androidRead.getStringSet("languages",Collections.<String>emptySet()).equals(new HashSet<String>(Arrays.asList("sl","uk"))));
+            check(!androidRead.contains("admin_pin"));
+        } finally {owner.deleteSharedPreferences(restoredName);}
         final File privateFiles=new File(stage,"private");Context readContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return privateFiles;}};
         Class<?> dbType=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=dbType.getConstructor(Context.class).newInstance(readContext);
         for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
@@ -75,8 +112,9 @@ public final class SnapshotAndroidTest {
             JSONObject value=(JSONObject)records.get(0).getClass().getMethod("getValue").invoke(records.get(0));check(value.getString("original").equals("Їжак / čšž"));
         }
         dbType.getMethod("close").invoke(db);
-        denied(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);
-        check(original.isFile());return "staged identity, personal photo decode, exact preferences and all 9 DB kinds verified";
+        denied(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,preparedStage);
+        check(original.isFile());return "cold synthetic publication, active identity, photo decode, Android preferences and all 9 DB kinds verified";
+        } finally {S0AndroidTest.cleanup(activeExternal);}
     }
     public static String imported(Context owner,String candidateHash)throws Exception {
         checks=0;File root=new File(owner.getCacheDir(),"s0-transfer-"+UUID.randomUUID());check(root.mkdir());
@@ -91,10 +129,10 @@ public final class SnapshotAndroidTest {
         }finally{S0AndroidTest.cleanup(root);}
     }
     public static String run(Context owner,ClassLoader loader,File root)throws Exception {
-        checks=0;Set<String> preferences=new HashSet<>();String prefix="snapshot_"+UUID.randomUUID()+"_";
+        checks=0;Set<String> preferences=new HashSet<>();String prefix="snapshot_"+UUID.randomUUID()+"_";List<File> externalRoots=new ArrayList<>();
         try {
-            Context source=sandbox(owner,new File(root,"source"),prefix+"s_",preferences);
-            Context destination=sandbox(owner,new File(root,"destination"),prefix+"d_",preferences);
+            Context source=sandbox(owner,new File(root,"source"),prefix+"s_",preferences,externalRoots);
+            Context destination=sandbox(owner,new File(root,"destination"),prefix+"d_",preferences,externalRoots);
             String patient=PATIENT;
             write(source.getNoBackupFilesDir(),"aac-patients/active.properties","_version=1\npatientId="+patient+"\nlegacyPatientId="+patient);
             write(source.getNoBackupFilesDir(),"aac-patients/"+patient+"/images.properties","_version=1\nwater="+PHOTO+"\n");
@@ -109,6 +147,7 @@ public final class SnapshotAndroidTest {
             write(source.getNoBackupFilesDir(),"live-backend.json","synthetic-device-secret-excluded");
             write(source.getNoBackupFilesDir(),"security/admin-access-v1.bin","synthetic-nonportable-pin-store");
             write(source.getFilesDir(),"updates/rehab-release.apk","synthetic-installer-excluded");
+            write(source.getFilesDir(),"backups/NovaRehab_current_installed_release.apk","synthetic-installer-cache-excluded");
             source.getSharedPreferences("rehab2_prefs",0).edit().putString("admin_pin","synthetic-not-an-actual-pin").putBoolean("keep",true).putLong("exact",Long.MAX_VALUE).putFloat("speed",.88f).putInt("grid",5).putStringSet("languages",new HashSet<String>(Arrays.asList("sl","uk"))).commit();
             source.getSharedPreferences("aac_calls_v1_"+patient,0).edit().putString("contacts","[{\"name\":\"Synthetic contact\"}]").commit();
             List<String> names=Arrays.asList("rehab2_prefs","aac_calls_v1_"+patient);
@@ -131,7 +170,7 @@ public final class SnapshotAndroidTest {
             database.getMethod("close").invoke(db);
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
-            check(new File(stage,"clinical.rdb").isFile());check(!new File(stage,"private/security").exists());check(!new File(stage,"private/live-backend.json").exists());check(!new File(stage,"files/updates").exists());
+            check(new File(stage,"clinical.rdb").isFile());check(!new File(stage,"private/security").exists());check(!new File(stage,"private/live-backend.json").exists());check(!new File(stage,"files/updates").exists());check(!new File(stage,"files/backups").exists());
             Class<?> archive=loader.loadClass("com.rehab2.data.PatientArchive");File encrypted=new File(root,"profile.rhb"),restored=new File(root,"restored");char[] password="synthetic-archive-passphrase".toCharArray();
             archive.getMethod("create",File.class,File.class,char[].class).invoke(null,stage,encrypted,password);
             archive.getMethod("restore",File.class,File.class,char[].class).invoke(null,encrypted,restored,password);
@@ -153,6 +192,6 @@ public final class SnapshotAndroidTest {
             File refused=new File(source.getNoBackupFilesDir(),"backup-v1/refused");
             denied(snapshot,"prepare",new Class[]{Context.class,File.class,List.class},source,refused,names);check(!refused.exists());check(new File(stage,"snapshot.json").exists());
             return "PASS "+checks+" isolated snapshot/archive/preferences/9-kind DB and prepared restore checks; live activation not claimed"+export;
-        } finally {for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();}
+        } finally {for(String name:preferences)owner.deleteSharedPreferences(name);for(File external:externalRoots)S0AndroidTest.cleanup(external);}
     }
 }

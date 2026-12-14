@@ -4,6 +4,14 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1052 / 11240 – obnovitev po prekinitvi (IN_PROGRESS)
+
+VERIFIED 1050: celotni CI [49202108805](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49202108805) SUCCESS. APK SHA-256 `51b2ef6b3cd096fc9070df350ffffa5b2679b5574c4205fe0ef7fc8da25115b3`, isti podpisni certifikat. SM-X306B in VOG-L29 uspešno izvedeta vsaka 431 S0 + 27 slikovnih + 23 poverilniških + 247 obnovitvenih preverjanj. Tokrat sta tako komunikacijsko drevo kot sintetični arhiv preverjena na dejanskem aplikacijskem zunanjem pomnilniku. Android sam ponovno prebere pripravljeni XML z vsemi tipi nastavitev. Preverjeni so šifrirana migracija endpointa/žetona, prejšnja generacija in zavrnitev poškodovanega zapisa; omrežne zahteve niso izvedene. Dejanski pacientovi profili/aplikacije niso nadgrajeni.
+
+1052 pripravi dnevnik objave obnovljenih map in datotek: omejeni prstni odtisi, celotna priprava pred premiki, ponovna preverba ciljev proti predogledu, ohranjene prejšnje mape, nadaljevanje po prekinitvi in zavrnitev konfliktov brez prepisovanja. Dnevnik vsebuje samo logične ključe; poti določa koda klicatelja. 269 JVM preverjanj uspe, vključno z 12 napakami pred/po premiku in štirimi prisilno končanimi podprocesi. Dodan je nativni preizkus osmih prekinitev med zasebnim/zunanjim pomnilnikom, še NOT_TESTED. Knjižnica še nima klicatelja za živi profil; takšno aktiviranje zahteva ustavitev vseh zapisovalnikov in obnovitev pred odpiranjem shramb. To NI končan uporabniški postopek obnove ali uspeh S0.
+
+Pregledani inventarni odklon: en pretočni zapis kopije v novo začasno mapo; ne spreminja starega vira. Zadnje uporabniško navodilo potrjuje namestitev na vse tri naprave po izpolnitvi varnostnih pogojev. Pred namestitvijo ostajata obvezna preverjena celovita kopija in sprejem druge tablice; javni OTA ostane nespremenjen.
+
 ### Kandidat 1050 / 11238 – varovano branje ZIP in povezava poverilnic (IN_PROGRESS)
 
 VERIFIED 1048: CI 49200480866 SUCCESS; APK SHA-256 `e7c27c4021b738c0b04b8145efd95b0ca742b44f71f26f4606ad25cbb77a9aaa`, isti certifikat. Podpisana koda v izoliranem UID uspe na SM-X306B (431 S0 + 27 slike + 240 arhiv/obnova) in VOG-L29 (431 + 27 + 238; brez dveh korakov izvoza). Obe napravi uspešno izvedeta 22 OTA preverjanj; brez zagona namestitvenega programa, HTTP je simuliran. Prenesen je isti šifrirani sintetični arhiv Samsung → Huawei (SHA-256 `57f7956f6bf87cadf80d25afccd247331437174b22c4e0fa55ca264f60355713`), kjer uspe 95 preverjanj pripravljene obnove, identitete, PNG, nastavitev in devetih vrst zapisov. To NI zamenjava živega profila ali dokaz slišnega govora. Bralni pregled slikovnih poti obeh tablic: 492 oziroma 500 kataloških zapisov; vse neprazne poti so relativne, zunanjih absolutnih poti v teh katalogih ni. Osebnih podatkov nismo prepisali.

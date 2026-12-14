@@ -45,10 +45,27 @@ public final class PatientArchive {
         if(total!=size)throw new IOException("SNAPSHOT_CHANGED");return digest.digest();
     }
     private static SortedMap<String,Entry> inventory(File root)throws IOException {
+        return inventory(root,false);
+    }
+    private static SortedMap<String,Entry> inventory(File root,boolean allowEmpty)throws IOException {
         if(!root.isDirectory())throw new IOException("SNAPSHOT_MISSING");
         TreeMap<String,Entry> entries=new TreeMap<>();Set<String> names=new HashSet<>();long[] bounds={0,0};
         walk(root.getCanonicalFile(),root.getCanonicalFile(),"",entries,names,bounds);
-        if(entries.isEmpty())throw new IOException("EMPTY_SNAPSHOT");return entries;
+        if(entries.isEmpty()&&!allowEmpty)throw new IOException("EMPTY_SNAPSHOT");return entries;
+    }
+    /** Bounded structural checksum shared with the cold-start publication journal. */
+    public static String fingerprint(File file)throws IOException {
+        File parent=file.getAbsoluteFile().getParentFile();local(parent,file);
+        if(!file.exists())return "absent";
+        MessageDigest digest=sha();
+        if(file.isFile()) {
+            long size=file.length();if(size<0||size>MAX_FILE)throw new IOException("ARCHIVE_SIZE_LIMIT");
+            digest.update(header(new Entry("root",false,size,hash(file,size),file)));
+        }else if(file.isDirectory()) {
+            digest.update((byte)0);
+            for(Entry entry:inventory(file,true).values())digest.update(header(entry));
+        }else throw new IOException("SNAPSHOT_SPECIAL_FILE");
+        StringBuilder text=new StringBuilder();for(byte b:digest.digest())text.append(String.format(Locale.ROOT,"%02x",b));return text.toString();
     }
     private static void walk(File root,File dir,String prefix,SortedMap<String,Entry> entries,Set<String> names,long[] bounds)throws IOException {
         File[] children=dir.listFiles();if(children==null)throw new IOException("SNAPSHOT_UNREADABLE");

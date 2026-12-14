@@ -382,6 +382,9 @@
     },
     "app/src/main/java/com/rehab2/update/ApkDownloadManager.kt": {
       "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/data/RestorePublication.java": {
+      "file_write": 1
     }
   }
 }

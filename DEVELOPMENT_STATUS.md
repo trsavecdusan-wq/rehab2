@@ -13,11 +13,19 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1048 CI 49200480866; isolated SM-X306B 431+27+240 and VOG-L29 431+27+238; 22 OTA each; Samsung→Huawei encrypted synthetic stage restore 95 checks. Actual patient apps unchanged. 1050 backend/ZIP native tests pending; S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1050 CI 49202108805; isolated real external storage SM-X306B/VOG-L29 each 431+27+23+247 PASS; 1052 cold publication native pending; S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1052 / 11240 – obnovitev po prekinitvi (IN_PROGRESS)
+
+VERIFIED 1050: celotni CI [49202108805](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49202108805) SUCCESS. APK SHA-256 `51b2ef6b3cd096fc9070df350ffffa5b2679b5574c4205fe0ef7fc8da25115b3`, isti podpisni certifikat. SM-X306B in VOG-L29 uspešno izvedeta vsaka 431 S0 + 27 slikovnih + 23 poverilniških + 247 obnovitvenih preverjanj. Tokrat sta tako komunikacijsko drevo kot sintetični arhiv preverjena na dejanskem aplikacijskem zunanjem pomnilniku. Android sam ponovno prebere pripravljeni XML z vsemi tipi nastavitev. Preverjeni so šifrirana migracija endpointa/žetona, prejšnja generacija in zavrnitev poškodovanega zapisa; omrežne zahteve niso izvedene. Dejanski pacientovi profili/aplikacije niso nadgrajeni.
+
+1052 pripravi dnevnik objave obnovljenih map in datotek: omejeni prstni odtisi, celotna priprava pred premiki, ponovna preverba ciljev proti predogledu, ohranjene prejšnje mape, nadaljevanje po prekinitvi in zavrnitev konfliktov brez prepisovanja. Dnevnik vsebuje samo logične ključe; poti določa koda klicatelja. 269 JVM preverjanj uspe, vključno z 12 napakami pred/po premiku in štirimi prisilno končanimi podprocesi. Dodan je nativni preizkus osmih prekinitev med zasebnim/zunanjim pomnilnikom, še NOT_TESTED. Knjižnica še nima klicatelja za živi profil; takšno aktiviranje zahteva ustavitev vseh zapisovalnikov in obnovitev pred odpiranjem shramb. To NI končan uporabniški postopek obnove ali uspeh S0.
+
+Pregledani inventarni odklon: en pretočni zapis kopije v novo začasno mapo; ne spreminja starega vira. Zadnje uporabniško navodilo potrjuje namestitev na vse tri naprave po izpolnitvi varnostnih pogojev. Pred namestitvijo ostajata obvezna preverjena celovita kopija in sprejem druge tablice; javni OTA ostane nespremenjen.
 
 ### Kandidat 1050 / 11238 – varovano branje ZIP in povezava poverilnic (IN_PROGRESS)
 

@@ -19,7 +19,8 @@ public final class S0AndroidTest {
     }
     public static String run(Context owner,String candidateHash)throws Exception {
         checks=0;final File sandbox=new File(owner.getCacheDir(),"beta-s0-"+UUID.randomUUID());check(sandbox.mkdirs());
-        final File external=new File(sandbox,"external"),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
+        // Exercise the emulated external filesystem too, not only a private-cache substitute.
+        final File external=new File(owner.getExternalFilesDir(null),"s0-storage-"+UUID.randomUUID()),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
         final Context appResources=owner.createPackageContext("com.rehab2",0);
         final String prefix="beta_s0_"+UUID.randomUUID()+"_";final Set<String> preferences=new HashSet<>();
         Context isolated=new ContextWrapper(owner){
@@ -82,10 +83,11 @@ public final class S0AndroidTest {
             String imagePaths=IconPathsAndroidTest.run(owner,loader,new File(sandbox,"icon-paths"));
             String backend=BackendCredentialsAndroidTest.run(owner,loader,new File(sandbox,"backend-credentials"));
             String snapshot=SnapshotAndroidTest.run(owner,loader,new File(sandbox,"snapshot"));
-            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+imagePaths+"; "+backend+"; "+snapshot;
+            String publication=PublicationAndroidTest.run(owner,loader,new File(sandbox,"publication"));
+            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+imagePaths+"; "+backend+"; "+snapshot+"; "+publication;
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
-            cleanup(sandbox);
+            cleanup(sandbox);cleanup(external);
         }
     }
 
