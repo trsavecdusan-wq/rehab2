@@ -8,11 +8,16 @@ import java.util.UUID
 
 /** New clinical records live in private SQLite. Sensitive payloads are AES-GCM encrypted with a Keystore key.
  * Existing photos/profile documents are retained; this class does not claim their migration is complete. */
-class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDir,"rehab-private-v1.db").absolutePath,null,1) {
+class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDir,"rehab-private-v1.db").absolutePath,null,1,PRESERVE_CORRUPTION) {
     private val sourceFile=java.io.File(c.noBackupFilesDir,"rehab-private-v1.db")
     private fun readKey()=com.rehab2.security.DeviceKey.get(ALIAS,false)
     private fun writeKey()=com.rehab2.security.DeviceKey.get(ALIAS,true)
     companion object {
+        // Android's default handler deletes a corrupt source, including OPEN_READONLY.
+        // Never allow a failed read or backup to erase the only clinical record.
+        private val PRESERVE_CORRUPTION=android.database.DatabaseErrorHandler {
+            throw android.database.sqlite.SQLiteDatabaseCorruptException("DATABASE_CORRUPT_PRESERVED")
+        }
         private const val ALIAS="rehab-private-records-v1"
         private val RECORD_KINDS=listOf("state","period","session","result","observation","report","content","sync","archive")
     }
@@ -108,7 +113,7 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
      * for a zero-byte/corrupt database. Opening is read-only and never creates a key. */
     @Synchronized fun exportSnapshot(output:java.io.OutputStream) {
         check(sourceFile.canonicalFile==java.io.File(sourceFile.parentFile!!.canonicalFile,sourceFile.name)&&sourceFile.isFile&&sourceFile.length()>=100){"SNAPSHOT_DATABASE_FILE"}
-        SQLiteDatabase.openDatabase(sourceFile.path,null,SQLiteDatabase.OPEN_READONLY).use { db->
+        SQLiteDatabase.openDatabase(sourceFile.path,null,SQLiteDatabase.OPEN_READONLY,PRESERVE_CORRUPTION).use { db->
             check(db.version==1){"SNAPSHOT_DATABASE_VERSION"}
             db.beginTransactionNonExclusive()
             try {

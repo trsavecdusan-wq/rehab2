@@ -19,6 +19,8 @@ def backup_reader_ui(active,owner,pref,marker):
              '-e','backupKey','a'*64,reader)
  rejected=backup()
  (out/'cold-backup-refused.txt').write_text(rejected)
+ # Synthetic emulator only: preference filenames help diagnose strict inventory refusals.
+ (out/'synthetic-preference-names.txt').write_text(shell('ls '+data+'/shared_prefs'))
  assert 'status=FAILED' in rejected and 'reason=SNAPSHOT_UNREVIEWED_STORAGE' in rejected,rejected
  assert shell('cat '+unknown)=='synthetic preservation sentinel'
  assert shell('cat '+legacy)==config

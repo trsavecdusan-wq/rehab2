@@ -11,13 +11,21 @@ NEXT_PACKAGE: BETA-01 HIGH (request after S0)
 RECOMMENDED_EFFORT: EXTRA HIGH
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
-USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
+USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1054 CI 49266826675; both devices 438+27+23+482+110 PASS; emulator 49266826897 fixture setup FAILED_TEST; fix and 1056 native acceptance pending; S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1056 CI 49269282418; native corrupt-database preservation FAILED_TEST on both devices; cold backup reader emulator FAILED_TEST. Candidate 1058 fixes destructive default handler; acceptance pending; S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1058 / 11246 – ohranitev poškodovane baze (IN_PROGRESS)
+
+1056: podpisana gradnja 49269282418 uspe, SHA-256 `a2b9df57110966bfea7569ffd853f7807ee3924a961928bcfd78b72bc9760a98`, certifikat nespremenjen. Izolirana fizična testa na SM-X306B in VOG-L29 oba FAILED_TEST: Androidov privzeti DatabaseErrorHandler odstrani namerno poškodovano sintetično bazo tudi ob OPEN_READONLY. Pacientova baza ni bila uporabljena. Novi eksplicitni obravnavalnik ohrani datoteko in zavrne odpiranje; velja za bralnik in običajni SQLiteOpenHelper. Regresija preveri nespremenjene bajte v obeh poteh. Sprejem 1058 še sledi.
+
+Emulator 49269292903 FAILED_TEST v prednadgradnem bralniku z IllegalArgumentException. Bralnik zdaj vrne samo fiksno fazo in mesta v kodi, brez vsebine nastavitev, poti ali skrivnosti; vzrok še ni potrjen. Do uspešne preverbe ni kopiranja živih podatkov ali nadgradnje REHAB. To ni zaključen S0.
+
+URI Soča 0.6: vseh 33 delov in skupni predogled so lokalno preverjeni/združeni, 413 zapisov, 378 parov / 756 novih PNG, 35 deljenih slikovnih zapisov. Ena dodatna oznaka duplicate_of je v neskladju z lastnim parom SMETANA in ostaja za pomenski pregled. Nobena slika ni aktivirana ali objavljena. Vizualni pregled je odkril odrezane motive in ostanke sosednjih slik; pred aktivacijo je obvezna karantena napačnih slik. S0 ostaja prednosten.
 
 ### Kandidat 1056 / 11244 – strogo bralna baza in izvor seje (IN_PROGRESS)
 

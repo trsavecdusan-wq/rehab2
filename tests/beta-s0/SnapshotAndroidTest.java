@@ -184,6 +184,11 @@ public final class SnapshotAndroidTest {
                 byte[] original=S0AndroidTest.read(path);Object reader=database.getConstructor(Context.class).newInstance(invalidDb);
                 denied(reader,"exportSnapshot",new Class[]{OutputStream.class},new ByteArrayOutputStream());
                 database.getMethod("close").invoke(reader);check(Arrays.equals(original,S0AndroidTest.read(path)));
+                if(variant.equals("corrupt")) {
+                    Object ordinary=database.getConstructor(Context.class).newInstance(invalidDb);
+                    denied(ordinary,"list",new Class[]{String.class,String.class},patient,"state");
+                    database.getMethod("close").invoke(ordinary);check(Arrays.equals(original,S0AndroidTest.read(path)));
+                }
             }
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);

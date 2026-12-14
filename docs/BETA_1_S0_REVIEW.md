@@ -4,6 +4,14 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1058 / 11246 – ohranitev poškodovane baze (IN_PROGRESS)
+
+1056: podpisana gradnja 49269282418 uspe, SHA-256 `a2b9df57110966bfea7569ffd853f7807ee3924a961928bcfd78b72bc9760a98`, certifikat nespremenjen. Izolirana fizična testa na SM-X306B in VOG-L29 oba FAILED_TEST: Androidov privzeti DatabaseErrorHandler odstrani namerno poškodovano sintetično bazo tudi ob OPEN_READONLY. Pacientova baza ni bila uporabljena. Novi eksplicitni obravnavalnik ohrani datoteko in zavrne odpiranje; velja za bralnik in običajni SQLiteOpenHelper. Regresija preveri nespremenjene bajte v obeh poteh. Sprejem 1058 še sledi.
+
+Emulator 49269292903 FAILED_TEST v prednadgradnem bralniku z IllegalArgumentException. Bralnik zdaj vrne samo fiksno fazo in mesta v kodi, brez vsebine nastavitev, poti ali skrivnosti; vzrok še ni potrjen. Do uspešne preverbe ni kopiranja živih podatkov ali nadgradnje REHAB. To ni zaključen S0.
+
+URI Soča 0.6: vseh 33 delov in skupni predogled so lokalno preverjeni/združeni, 413 zapisov, 378 parov / 756 novih PNG, 35 deljenih slikovnih zapisov. Ena dodatna oznaka duplicate_of je v neskladju z lastnim parom SMETANA in ostaja za pomenski pregled. Nobena slika ni aktivirana ali objavljena. Vizualni pregled je odkril odrezane motive in ostanke sosednjih slik; pred aktivacijo je obvezna karantena napačnih slik. S0 ostaja prednosten.
+
 ### Kandidat 1056 / 11244 – strogo bralna baza in izvor seje (IN_PROGRESS)
 
 VERIFIED 1054: podpisani CI 49266826675 SUCCESS; SHA-256 `57d602f65999c56ee7c82fb47247448b503c539dc54b00d0a0fdb675273c4dec`, certifikat nespremenjen. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 23 poverilnice + 482 celovita kopija/obnova + 110 objava po prekinitvi PASS. Celovit sintetični arhiv je ponovno overjeno razširjen, preverjena je rekonstrukcija nastavitev/baze ter ohranitev izvornih govornih nastavitev. Dejanski pacientovi profili niso uporabljeni. Emulator 49266826897 FAILED_TEST pred bralnikom: test je kopiral sintetično govorno konfiguracijo v neobstoječ imenik. Test ustvari in pravilno označi samo svoje emulatorjeve mape.
