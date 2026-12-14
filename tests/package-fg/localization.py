@@ -130,6 +130,8 @@ class LocalizationTest(unittest.TestCase):
                 if key.endswith('.') or key in ['content.json']:continue
                 # These are typed backup payload filenames, never user-facing message keys.
                 if path.name in ('PatientSnapshot.kt','PatientRestoreStage.kt') and key in ('clinical.rdb','clinical.verify'):continue
+                # Exact Samsung framework preference filename, not a UI translation key.
+                if path.name=='PortablePreferences.kt' and key=='android.app.ActivityThread.IDS':continue
                 self.assertTrue(key in self.packs['sl'],f'{path.name}: {key}')
     def test_diagnostics_dynamic_keys(self):
         source=(ROOT/'app/src/main/java/com/rehab2/calls/CallDiagnostics.kt').read_text(encoding='utf-8')
