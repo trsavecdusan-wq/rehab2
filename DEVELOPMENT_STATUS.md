@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1060, both-device isolated restore and actual isolated Soča import; emulator FAILED_TEST on exact runtime storage; 1062 correction compiled, signed acceptance pending. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1062; emulator and physical synthetic legacy-page restore FAILED_TEST. 1064 correction under acceptance; full Soča pair screening completed with 321 images withheld. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1064 / 11252 – ohranitev starih ločil strani (IN_PROGRESS)
+
+1062: podpisani CI 49279565060 SUCCESS; SHA-256 `70790a5f6ff7d9d2995304ef2c74f17b1f50d92e622f18c6398738eb89a84e9f`, isti certifikat tudi za začasni bralnik. Emulator 49279958054 FAILED_TEST med pripravo obnovljenih nastavitev. Izolirana regresija na SM-X306B ponovi `Illegal character (U+1f)` s sintetičnim zapisom, ki uporablja ista U+001E/U+001F kot AacContentBootstrap/MainActivity. To ni težava pacientovega profila, ampak razlika med zapisovalnikom SharedPreferences in javnim XML serializerjem.
+
+1064 ohrani ti dve pregledani ločili z numeričnima referencama, ostale znake še vedno preveri Androidov serializer. Pripravljeni XML se ponovno prebere in primerja z izvirnimi tipiziranimi vrednostmi. Regresija vključuje dve strani, cirilico, šumnike in emoji ter ponovno branje XML prek Androida po sintetični objavi. Nativni in emulatorski sprejem popravka še sledi; dejanske kopije/nadgradnje ostajajo zadržane do uspešnega preverjanja.
+
+URI Soča: pregledane vse 32 kontaktne strani / 378 različnih parov na svetli in temni podlagi. Zadržanih 321 posameznih slik zaradi fragmentov, odrezanih motivov, poškodovane beline ali ostankov šahovničastega ozadja. To je pregled predogledov, ne potrditev vseh 756 slik pri polni ločljivosti. Nobena pomenska vezava še ni aktivirana. Vse izvirne datoteke ostanejo nespremenjene in lokalne.
+
+S0 NI zaključen. Živa obnova, uporabniški in samodejni postopki kopiranja ter končni fizični sprejem so odprti. REHAB na vseh treh napravah in javni OTA ostajata nespremenjena.
 
 ### Kandidat 1062 / 11250 – točen inventar namestitvenih datotek (IN_PROGRESS)
 

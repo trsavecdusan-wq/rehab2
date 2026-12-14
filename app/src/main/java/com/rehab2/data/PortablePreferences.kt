@@ -147,6 +147,21 @@ object PortablePreferences {
         return result
     }
     fun validate(root:JSONObject){decoded(root)}
+    /** Legacy patient_pages uses record/field separators (U+001E/U+001F).
+     * SharedPreferences writes numeric references for these characters, but the
+     * public KXml serializer rejects them as text. Preserve just these reviewed
+     * separators using references; do not strip/replace data or accept other
+     * invalid XML characters. readPersisted below checks the exact round trip.
+     */
+    private fun preferenceText(xml:org.xmlpull.v1.XmlSerializer,value:String) {
+        var start=0
+        for(index in value.indices)if(value[index]=='\u001e'||value[index]=='\u001f') {
+            if(index>start)xml.text(value.substring(start,index))
+            xml.entityRef("#"+value[index].code)
+            start=index+1
+        }
+        if(start<value.length)xml.text(value.substring(start))
+    }
     /** Prepare Android's typed XML in a new private restore stage. No live preference
      * instance is cleared or edited; publication requires a cold-start transaction. */
     fun writeStaged(directory:File,root:JSONObject) {
@@ -158,9 +173,9 @@ object PortablePreferences {
                 val xml=android.util.Xml.newSerializer();xml.setOutput(output,"UTF-8");xml.startDocument("UTF-8",true);xml.startTag(null,"map")
                 for((key,value)in values) {
                     when(value) {
-                        is String->{xml.startTag(null,"string");xml.attribute(null,"name",key);xml.text(value);xml.endTag(null,"string")}
+                        is String->{xml.startTag(null,"string");xml.attribute(null,"name",key);preferenceText(xml,value);xml.endTag(null,"string")}
                         is Set<*>->{xml.startTag(null,"set");xml.attribute(null,"name",key)
-                            for(item in value){xml.startTag(null,"string");xml.text(item as String);xml.endTag(null,"string")};xml.endTag(null,"set")}
+                            for(item in value){xml.startTag(null,"string");preferenceText(xml,item as String);xml.endTag(null,"string")};xml.endTag(null,"set")}
                         else->{val type=when(value){is Int->"int";is Long->"long";is Float->"float";is Boolean->"boolean";else->error("PREFERENCES_TYPE")}
                             xml.startTag(null,type);xml.attribute(null,"name",key);xml.attribute(null,"value",value.toString());xml.endTag(null,type)}
                     }

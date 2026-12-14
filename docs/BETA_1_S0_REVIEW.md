@@ -4,6 +4,16 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1064 / 11252 – ohranitev starih ločil strani (IN_PROGRESS)
+
+1062: podpisani CI 49279565060 SUCCESS; SHA-256 `70790a5f6ff7d9d2995304ef2c74f17b1f50d92e622f18c6398738eb89a84e9f`, isti certifikat tudi za začasni bralnik. Emulator 49279958054 FAILED_TEST med pripravo obnovljenih nastavitev. Izolirana regresija na SM-X306B ponovi `Illegal character (U+1f)` s sintetičnim zapisom, ki uporablja ista U+001E/U+001F kot AacContentBootstrap/MainActivity. To ni težava pacientovega profila, ampak razlika med zapisovalnikom SharedPreferences in javnim XML serializerjem.
+
+1064 ohrani ti dve pregledani ločili z numeričnima referencama, ostale znake še vedno preveri Androidov serializer. Pripravljeni XML se ponovno prebere in primerja z izvirnimi tipiziranimi vrednostmi. Regresija vključuje dve strani, cirilico, šumnike in emoji ter ponovno branje XML prek Androida po sintetični objavi. Nativni in emulatorski sprejem popravka še sledi; dejanske kopije/nadgradnje ostajajo zadržane do uspešnega preverjanja.
+
+URI Soča: pregledane vse 32 kontaktne strani / 378 različnih parov na svetli in temni podlagi. Zadržanih 321 posameznih slik zaradi fragmentov, odrezanih motivov, poškodovane beline ali ostankov šahovničastega ozadja. To je pregled predogledov, ne potrditev vseh 756 slik pri polni ločljivosti. Nobena pomenska vezava še ni aktivirana. Vse izvirne datoteke ostanejo nespremenjene in lokalne.
+
+S0 NI zaključen. Živa obnova, uporabniški in samodejni postopki kopiranja ter končni fizični sprejem so odprti. REHAB na vseh treh napravah in javni OTA ostajata nespremenjena.
+
 ### Kandidat 1062 / 11250 – točen inventar namestitvenih datotek (IN_PROGRESS)
 
 VERIFIED 1060: podpisani CI 49275995601 SUCCESS; SHA-256 `f27fec4b43044878f60a9be8e403af2b80414afd987e6a296f0511cc238076a2`, isti certifikat. SM-X306B/Android 16 in VOG-L29/Android 10: vsaka 438 S0 + 27 slike + 30 poverilnice + 522 kopija/obnova + 110 prekinjena objava PASS v ločenem UID. Obe opravita tudi 52 preverjanj uvoznika Soče. Dejanski pacientovi profili niso uporabljeni.

@@ -105,6 +105,15 @@ public final class SnapshotAndroidTest {
             check(androidRead.getStringSet("languages",Collections.<String>emptySet()).equals(new HashSet<String>(Arrays.asList("sl","uk"))));
             check(!androidRead.contains("admin_pin"));
         } finally {owner.deleteSharedPreferences(restoredName);}
+        File restoredPages=new File(stage,"shared_prefs/aac_patient_pages.xml");
+        if(restoredPages.isFile()) {
+            String pageName="s0_restored_pages_"+UUID.randomUUID();
+            copy(restoredPages,new File(owner.getFilesDir().getParentFile(),"shared_prefs/"+pageName+".xml"));
+            try {
+                check(owner.getSharedPreferences(pageName,0).getString("patient_pages","").equals(
+                    "page_1\u001fSTRAN 1\u001fdom\u001epage_2\u001fЇжак čšž \ud83e\udd64\u001fsecond"));
+            }finally{owner.deleteSharedPreferences(pageName);}
+        }
         final File privateFiles=new File(stage,"private");Context readContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return privateFiles;}};
         Class<?> dbType=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=dbType.getConstructor(Context.class).newInstance(readContext);
         for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
@@ -152,7 +161,12 @@ public final class SnapshotAndroidTest {
             write(source.getFilesDir(),"backups/NovaRehab_current_installed_release.apk","synthetic-installer-cache-excluded");
             source.getSharedPreferences("rehab2_prefs",0).edit().putString("admin_pin","synthetic-not-an-actual-pin").putBoolean("keep",true).putLong("exact",Long.MAX_VALUE).putFloat("speed",.88f).putInt("grid",5).putStringSet("languages",new HashSet<String>(Arrays.asList("sl","uk"))).commit();
             source.getSharedPreferences("aac_calls_v1_"+patient,0).edit().putString("contacts","[{\"name\":\"Synthetic contact\"}]").commit();
-            List<String> names=Arrays.asList("rehab2_prefs","aac_calls_v1_"+patient);
+            // Same record/field separators used by AacContentBootstrap/MainActivity.
+            // Android SharedPreferences persists them as numeric character references;
+            // the public XML serializer rejects them as ordinary text.
+            String pages="page_1\u001fSTRAN 1\u001fdom\u001epage_2\u001fЇжак čšž \ud83e\udd64\u001fsecond";
+            check(source.getSharedPreferences("aac_patient_pages",0).edit().putString("patient_pages",pages).commit());
+            List<String> names=Arrays.asList("rehab2_prefs","aac_calls_v1_"+patient,"aac_patient_pages");
             for(String name:names)copy(new File(owner.getFilesDir().getParentFile(),"shared_prefs/"+prefix+"s_"+name+".xml"),new File(source.getFilesDir().getParentFile(),"shared_prefs/"+name+".xml"));
             Object pref=api(loader,"com.rehab2.data.PortablePreferences"),snapshot=api(loader,"com.rehab2.data.PatientSnapshot");
             for(String runtime:Arrays.asList("androidx.work.workdb","androidx.work.workdb-journal","androidx.work.workdb-shm","androidx.work.workdb-wal")) {
@@ -174,6 +188,7 @@ public final class SnapshotAndroidTest {
             call(pref,"restoreIntoEmpty",new Class[]{Context.class,JSONObject.class},destination,captured);
             check(destination.getSharedPreferences("rehab2_prefs",0).getLong("exact",0)==Long.MAX_VALUE);
             check(destination.getSharedPreferences("rehab2_prefs",0).getStringSet("languages",Collections.<String>emptySet()).size()==2);
+            check(destination.getSharedPreferences("aac_patient_pages",0).getString("patient_pages","").equals(pages));
             denied(pref,"restoreIntoEmpty",new Class[]{Context.class,JSONObject.class},destination,captured);
             denied(pref,"portable",new Class[]{String.class},"new_module_unreviewed");
             check(!(Boolean)call(pref,"portable",new Class[]{String.class},"call_push"));
@@ -184,7 +199,7 @@ public final class SnapshotAndroidTest {
             File heartbeatFile=new File(source.getFilesDir().getParentFile(),"shared_prefs/"+heartbeat+".xml");
             S0AndroidTest.write(heartbeatFile,"<map><long name=\"synthetic-heartbeat\" value=\"1\"/></map>");
             List<?> inventoried=(List<?>)call(pref,"names",new Class[]{Context.class},source);
-            check(inventoried.size()==2&&inventoried.containsAll(names));
+            check(inventoried.size()==names.size()&&inventoried.containsAll(names));
             check(heartbeatFile.isFile());
             // Every clinical record type and revision is preserved by the same portable DB path.
             Class<?> database=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=database.getConstructor(Context.class).newInstance(source);

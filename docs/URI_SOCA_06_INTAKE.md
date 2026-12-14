@@ -91,3 +91,9 @@ SM-X306B: dejanski paket (413 pomenov/378 A/378 B/413 referenc) je lokalno hash 
 Delni slikovni pregled 01–12 zajema 144 različnih parov ter predhodno pregledane robne vzorce. Lokalna evidenca `build/soca06-review/visual-review.json` ima 149 zadržanih slik s SHA in razlogom; zgornji seznam 48 je samo prvi sklop. Potrjenih za aktivacijo je 0. Pregled preostalih slik in polne ločljivosti še sledi.
 
 `build/soca06-review/mapping-candidates-smx1028.json`: vseh 413 pomenov obravnavanih, 87 s kandidati obstoječih ID-jev, 17 med njimi večpomenskih, 326 brez kandidata, 0 potrjenih/aktiviranih. Podlaga je shranjeni katalog s 492 zapisi; ni enaka dejanskemu prikazanemu drevesu V4. PDF/CSV dejanske navigacije ostajata odprta.
+
+## Celoten pregled kontaktnih strani – 14. 12. 2026
+
+Pregled vseh 32 strani / 378 različnih parov na svetli in temni podlagi je končan. Skupaj 321 posameznih A/B datotek je zadržanih; podrobnosti in SHA-256 so lokalno v `build/soca06-review/visual-review.json`. Poleg odrezanih motivov in tujih fragmentov so vidni ostanki šahovničastega ozadja, pri realistični MELONI potrjeni tudi pri polni ločljivosti. Nobene izvirne slike nismo spreminjali. Ostale slike še potrebujejo pregled pri polni ločljivosti, potrjeno pomensko vezavo in prevod; niso samodejno odobrene.
+
+Izolirani pregledovalnik SM-X306B fizično preklaplja A/B/reference, svetlo/temno in SL/UK. Nima dovoljenja INTERNET ali sprožanja govora. To še ni praktični sprejem v komunikatorju ali dovoljenje za aktivacijo na pacientovem profilu.
