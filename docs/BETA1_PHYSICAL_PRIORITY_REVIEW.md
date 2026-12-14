@@ -1,5 +1,39 @@
 # BETA 1 – dejanska uporabnost, 14. 12. 2026
 
+## Aktualno: 1076 in izbirni rezervni pas
+
+SM-X306B je nadgrajena na **1.2.1076 / 11264**, iz preverjene 1074, z istim
+certifikatom in brez brisanja podatkov. CI 49319376517 SUCCESS, izvor
+`fa2a2394027e39c1a78e9397b5350799afff70b3`; SHA-256 APK
+`438099fcf4bacfd81a9194dd2049aba5b143e67336f568dbbb1bb7bcd3e9096a`.
+
+Na uporabnikovo izrecno zahtevo je zgornji rdeči POMOČ / NUJNO izbiren,
+privzeto skrit. Nastavitev je po pacientovem UUID, ne zamenjava prve vrste ikon.
+V zaščitenem prikazu osebnih slik je stikalo »PRIKAŽI ZGORNJI PAS POMOČ / NUJNO«.
+Poškodovana nastavitev vrne viden pas. Preostali dostopi do pomoči so nespremenjeni.
+
+VERIFIED na fizični SM-X306B: glavna mreža brez pasu, primerjava vseh 25
+napisov in vrstnega reda pred/po, osebne fotografije v zajemu, BOLI ME odpre
+telesne podikone z OKO/UHO, NE vrne DOM, ponovni zagon procesa ohrani skriti
+pas in vseh 25 položajev. Prvi zajem med zagonom še ni imel dostopnega drevesa
+pogledov; preverjanje je ponovljeno po prikazu mreže. Lokalni dokazi
+`1076-home.png`, `1076-pain.png`, `1076-return.xml`, `1076-restart.png` in XML
+so v `build/priority-device-review/`, brez javne objave osebnih slik.
+
+Po 15 ciljnih regresij PASS na SM-X306B in VOG-L29, točno podpisani razredi
+kandidata v izoliranem testnem UID. Obravnavajo predlog slik ter privzeti prikaz,
+vklop/izklop, ločenost profilov, zavrnitev napačnega profila in poškodovano
+nastavitev. Fizična uporaba stikala še NOT_TESTED: skrbniška inicializacija
+zahteva uporabnikovo Androidovo potrditev lastništva, zaščita ni obita.
+
+Govorna pot BOLI ME zabeleži `playerStartMs=1200` in napredovanje posnetka
+(`firstPositionMs=1468`, položaj 188 ms). To je ena tehnična meritev med UI
+preizkusom, ne akustična meritev ali P95. Kakovost govora ostaja NOT_TESTED.
+Po testiranju je glavna mreža odprta. Soča v pravem komunikatorju še ni
+aktivirana; telefon/prva tablica in javni OTA niso nadgrajeni.
+
+Spodaj ostaja zgodovina diagnoze in preverjenih kopij.
+
 ## SM-X306B: GLASBA in vhodni dogodki
 
 Dejansko nameščeno: **1.2.1028 / 11216**, ne 1072. Prvi zajem pokaže

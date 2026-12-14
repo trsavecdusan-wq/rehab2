@@ -4,6 +4,17 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### 1076 – izbirni rezervni pas, fizični sprejem prikaza
+
+Podpisani CI 49319376517 SUCCESS; 1076 / 11264 je nameščena na SM-X306B.
+Zgornji POMOČ / NUJNO je po uporabnikovem navodilu privzeto skrit, s trajno
+možnostjo ponovnega vklopa po pacientovem profilu. Dejanski zajemi potrdijo
+glavno mrežo, vseh 25 nespremenjenih mest, BOLI ME/OKO/UHO, NE in ponovni
+zagon. Po 15 ciljnih regresij uspe na SM-X306B in VOG-L29 v izolirani hrambi.
+Stikalo v zaščitenem zaslonu še zahteva fizičen sprejem po skrbniški
+inicializaciji. Živa obnova, aktivacija Soče in ostali odprti sprejemi niso
+razglašeni za zaključene. Podrobnosti so v fizičnem poročilu; javni OTA je enak.
+
 ### Fizična prioriteta 14. 12. – 1074 / priprava 1076
 
 Aktualni sprejem je opisan v [fizičnem poročilu](BETA1_PHYSICAL_PRIORITY_REVIEW.md).
@@ -168,7 +179,7 @@ Preostale obveznosti S0 ostajajo: stalna POMOČ, celovita šifrirana kopija/obno
 | S0.5 PIN-i in poverilnice | PARTIAL | Keystore, izključene sistemske kopije, centralni soljeni PIN brez univerzalnega obvoda, trajno omejevanje poskusov in Androidova lastniška pot. Enoten šifriran zapis govornih/slikovnih poverilnic ter varen pending zahtevek seznanjanja; prejšnje generacije ostanejo. Emulator 1042 doseže lastniški obrazec, končni sprejem ustavi test koordinat po tipkovnici. Emulator 1046 potrdi lastniško vzpostavitev in ponovni dostop; fizična migracija in zagotovilo dostopa lastnika še nista potrjena. |
 | S0.6 varen OTA / rollback | PARTIAL | Odobren umik 938 izveden; 20 dejanskih Androidovih preverjanj podpisa/hash/metapodatkov/paritete/HTTPS/pokvarjenega prenosa uspe. Negativni prenosi ohranijo prejšnji APK. HTTP transport je simuliran. Fizičen rollback z novejšimi podatki in pokritost vseh vstopov v installer še NOT_TESTED. Javni OTA ostaja nespremenjen. |
 | S0.7 preostala kritična tveganja | PARTIAL | Uvoz Soče ima meje, hash, validacijo slik, staging in zaščito poti. Potrebni še pregled vseh drugih ZIP, slikovnih, klicnih/poverilniških in DB migracijskih poti ter potrditev seznanjanja in HTTPS. Ni blokade zaradi grafik A/B ali zunanjih revizij. |
-| S0.8 zaključni varnostni sprejem | PARTIAL | Kopije vseh treh naprav so preverjene; ohranjeni rList in XML nista izpuščena. SM-X306B je nadgrajena na 1074 z ohranjenimi podatki, glavno mrežo, telesnimi podikonami in fizično potrjenim prebujanjem. Živa obnova, celoten sprejem in skrbniška inicializacija brez stare tovarniške kode še niso zaključeni. Telefon in prva tablica še nista nadgrajena. Prehoda na HIGH ne zahtevamo. |
+| S0.8 zaključni varnostni sprejem | PARTIAL | Kopije vseh treh naprav so preverjene; ohranjeni rList in XML nista izpuščena. SM-X306B je nadgrajena na 1076; sprejem 1074 ohrani podatke in potrdi prebujanje, 1076 potrdi izbirni pas, glavno mrežo in telesne podikone. Živa obnova, celoten sprejem in skrbniška inicializacija brez stare tovarniške kode še niso zaključeni. Telefon in prva tablica še nista nadgrajena. Prehoda na HIGH ne zahtevamo. |
 
 **58 zgodovinskih poti: COMPLETED v dokumentiranem obsegu** – 58 pomenov dosegljivih, dejanski profil potrebuje 18 obnovljenih povezav, sintetični 11; preverjeni zaščita osebnih sprememb, kopija, povrnitev in ponovni zagon. Dokazi v [P1_UNRESTORED_LEGACY_ROUTES.md](P1_UNRESTORED_LEGACY_ROUTES.md). To ni trditev o potrjenih vseh Sočinih preslikavah ali celoviti kopiji.
 

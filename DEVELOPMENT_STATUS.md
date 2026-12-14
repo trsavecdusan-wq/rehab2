@@ -10,16 +10,39 @@ REQUESTED_EFFORT: EXTRA HIGH
 NEXT_PACKAGE: BETA-01 HIGH (request after S0)
 RECOMMENDED_EFFORT: EXTRA HIGH
 EFFORT_CHANGE_REQUIRED: NO
-USER_ACTION_REQUIRED: NO
-USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
+USER_ACTION_REQUIRED: YES
+USER_ACTION: Enkratna Androidova potrditev lastništva in nastavitev osebnega skrbniškega PIN-a za zaščitene nastavitve SM-X306B. Komunikator in skriti rezervni pas delujeta brez tega posega. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1074 and targeted emulator 49313474160; actual encrypted backups of all three devices. SM-X306B upgraded to 1074 with same signature; authenticated before/after comparison preserves all patient files. User physically confirms USB wake to communicator. 1076 prepares reviewed graphic settings and optional main urgent bar; not installed. No public OTA change. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1076 / 11264, CI 49319376517; installed on SM-X306B with same signature. Optional urgent bar hidden, 25 ordered main labels preserved, BOLI ME/OKO/UHO and NE return verified physically, hidden bar persists after process restart. 15 targeted regressions pass on each of SM-X306B and VOG-L29 in isolated test storage. All three actual encrypted backups remain available; 1074 before/after data comparison and user-confirmed USB wake retained. No public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
 
-### Nujna fizična prioriteta / nameščena 1074, kandidat 1076 – IN_PROGRESS
+### Izbirni zgornji pas / nameščena 1076 – VERIFIED v navedenem obsegu
+
+**1.2.1076 / 11264 je nameščena na SM-X306B.** Podpisani CI
+[49319376517](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49319376517)
+je SUCCESS; certifikat je nespremenjen. Zgornji rdeči pas POMOČ / NUJNO je
+po uporabnikovem navodilu privzeto skrit in ostaja izbirna rezerva. Nastavitev
+je ločena po UUID profila; izrecna izbira se shrani, napaka branja pokaže pas.
+Glavne ikone se ne odstranijo ali preuredijo.
+
+Na fizični tablici sta pred/po primerjana vseh 25 napisov in njihov vrstni red;
+zajem pokaže ohranjene osebne slike. Preverjeni so podmeni BOLI ME z OKO/UHO,
+vrnitev prek NE ter ponovni zagon procesa: pas ostane skrit, glavna mreža odprta.
+Podpisane razrede preizkusi tudi 15 ciljnih regresij na vsaki napravi SM-X306B
+in VOG-L29, v ločenem testnem UID: vklop/izklop, napačen profil, vrnitev na profil,
+poškodovana nastavitev ter varno preverjanje slikovnega predloga. Niso ponovljene
+že uspešne celotne matrike kopiranja. Fizični klik novega stikala v zaščitenih
+nastavitvah še NOT_TESTED zaradi nedokončane skrbniške inicializacije.
+
+Lokalni dokaz: `build/priority-device-review/1076-restart.png`; vsebuje osebne
+slike in ni objavljen v Gitu. Govorni predvajalnik pri BOLI ME zabeleži začetek
+in napredovanje; poslušalna kakovost ni potrjena. Nova Soča še ni aktivirana,
+telefon/prva tablica in javni OTA ostajajo nespremenjeni. S0 ni zaključen.
+
+### Predhodni fizični sprejem 1074 in priprava 1076
 
 **1074 / 11262 je nameščena samo na SM-X306B.** Certifikat se ujema s starim APK.
 Dejanska glavna mreža in podikone BOLI ME (OKO/UHO) so zajete na fizični tablici.
@@ -56,7 +79,7 @@ Spodnji zapis 1074 opisuje stanje pred dokončanjem kopij in nadgradnjo:
 
 1074 ohrani dejansko opaženi `files/rList` (SM-X306B: 149 bajtov, serializirani zapis) in `external-0/check852-ui.xml` v šifriranem arhivu. Neznane vsebine ne deserializira ali izpusti; priprava obnove jo ohrani pod `NovaRehab2/recovery-retained`, izven aktivne runtime poti. Točne poti, vrsta in velikost so omejene, ostale nepoznane poti ostajajo zavrnjene. Kopiji tablic še nista potrjeni. Lokalni Kotlin/Java prevod in 17 ciljnih testov prebujanja/diagnostike ter 53 lokalizacijskih preverjanj uspejo; podpisani CI in nativno preverjanje novih sprememb še sledita. Inventarna sprememba je samo dodano branje obstoječe nastavitve polnjenja.
 
-S0.1–S0.7 ostajajo PARTIAL; S0.8 NOT_TESTED. Znane odprte točke: celoten fizični sprejem POMOČ/NUJNO, preostali zapisovalniki/večdatotečni uvozi, živa obnova/samodejne kopije, celotno drevo položajev, dejanska migracija poverilnic, fizični rollback, vključitev nove zbirke v komunikator in nadgradnja vseh treh naprav. 58 zgodovinskih poti ostaja preverjenih iz prejšnjega sklopa. Novi grafik A/B ne aktiviramo na slepo; javni OTA ostane nespremenjen.
+S0.1–S0.8 ostajajo PARTIAL. Znane odprte točke: celoten fizični sprejem POMOČ/NUJNO, preostali zapisovalniki/večdatotečni uvozi, živa obnova/samodejne kopije, celotno drevo položajev, dejanska migracija poverilnic, fizični rollback, vključitev nove zbirke v komunikator in nadgradnja vseh treh naprav. 58 zgodovinskih poti ostaja preverjenih iz prejšnjega sklopa. Novi grafik A/B ne aktiviramo na slepo; javni OTA ostane nespremenjen.
 
 ### Kandidat 1072 / 11260 – ohranitev statistik in sistemski inventar (IN_PROGRESS)
 
