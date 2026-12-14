@@ -75,10 +75,13 @@ object LiveBackend {
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
     fun cancel() { current?.cancel() }
-    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String? = null, track: Boolean = true, onCall: ((Call) -> Unit)? = null): JSONObject {
+    fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String? = null, track: Boolean = true, onCall: ((Call) -> Unit)? = null, boundOrigin: String? = null): JSONObject {
         // One immutable read prevents a concurrent settings save pairing an old token
-        // with a new endpoint. An explicit peer token retains the existing call API.
+        // with a new endpoint. A session token must remain bound to its issuing origin,
+        // including deletion after a concurrent settings change.
         val config=configuration(c);val base=endpoint(config.getString("url"))
+        require(token==null || boundOrigin!=null){"BACKEND_SESSION_ORIGIN"}
+        require(boundOrigin==null || endpoint(boundOrigin)==base){"BACKEND_SESSION_ORIGIN"}
         require(path.startsWith("/")&&!path.startsWith("//")&&path.none{it.isISOControl()||it=='\\'}){"BACKEND_PATH"}
         val credential=token?:decryptToken(config)
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $credential")

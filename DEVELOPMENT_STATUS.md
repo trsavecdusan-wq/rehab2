@@ -13,11 +13,19 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1052 CI 49263791594; SM-X306B/VOG-L29 each 431+27+23+353+110 PASS, actual external storage and cold synthetic publication; 1054 backup reader native/emulator pending; S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1054 CI 49266826675; both devices 438+27+23+482+110 PASS; emulator 49266826897 fixture setup FAILED_TEST; fix and 1056 native acceptance pending; S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1056 / 11244 – strogo bralna baza in izvor seje (IN_PROGRESS)
+
+VERIFIED 1054: podpisani CI 49266826675 SUCCESS; SHA-256 `57d602f65999c56ee7c82fb47247448b503c539dc54b00d0a0fdb675273c4dec`, certifikat nespremenjen. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 23 poverilnice + 482 celovita kopija/obnova + 110 objava po prekinitvi PASS. Celovit sintetični arhiv je ponovno overjeno razširjen, preverjena je rekonstrukcija nastavitev/baze ter ohranitev izvornih govornih nastavitev. Dejanski pacientovi profili niso uporabljeni. Emulator 49266826897 FAILED_TEST pred bralnikom: test je kopiral sintetično govorno konfiguracijo v neobstoječ imenik. Test ustvari in pravilno označi samo svoje emulatorjeve mape.
+
+1056: izvoz baze za varnostno kopijo odpre obstoječi SQLite izrecno OPEN_READONLY, preveri različico, celovitost in celotni seznam tabel. Ne kliče ustvarjanja/migracije SQLiteOpenHelper. Prazna, poškodovana, prihodnja ali razširjena neobravnavana baza se zavrne; pripravljeni nativni testi primerjajo izvirne bajte. Nastavitveni API veže sejni žeton zajema na izvorni HTTPS naslov; menjava strežnika ne sme preusmeriti starega žetona ali vsebine. Celotna identiteta seje je en nespremenljiv objekt. Novi testi zavrnitve ne izvedejo omrežne zahteve. Lokalni Kotlin/Java prevod uspe; nativni sprejem 1056 še sledi.
+
+S0 ostaja IN_PROGRESS. Pred dejanskim kopiranjem in namestitvijo ostajata obvezna preverjen bralnik in zadnji nativni sprejem. Uporabnik je dovolil nadgradnjo vseh treh naprav; vrstni red ostaja druga tablica, nato telefon in prva tablica, z ohranjenimi podatki. Javnega OTA ne spreminjamo.
 
 ### Kandidat 1054 / 11242 – preverjena kopija pred nadgradnjo (IN_PROGRESS)
 

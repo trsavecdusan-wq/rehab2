@@ -4,10 +4,14 @@ def backup_reader_ui(active,owner,pref,marker):
  candidate_hash=hashlib.sha256(Path('build/ui850/candidate/rehab-release.apk').read_bytes()).hexdigest()
  reader='com.novarehab.s0backup/com.novarehab.s0backup.BackupReader'
  legacy=data+'/files/NovaRehab2/aac/config/speech_api.json'
+ shell('mkdir -p '+data+'/files/NovaRehab2/aac/config '+data+'/no_backup/s0-unreviewed')
  config=json.dumps(dict(apiKey='SYNTHETIC_NOT_AN_ACTUAL_KEY',voiceId='echo',speed=0.75,baseUrl='https://example.invalid/v1'))
  push_text(legacy,config)
  unknown=data+'/no_backup/s0-unreviewed/fixture.txt'
  push_text(unknown,'synthetic preservation sentinel')
+ # Match application ownership/SELinux labeling of freshly prepared emulator fixtures.
+ shell(f'chown -R {uid}:{uid} {data}/files/NovaRehab2 {data}/no_backup/s0-unreviewed')
+ shell(f'restorecon -R {data}/files/NovaRehab2 {data}/no_backup/s0-unreviewed')
  adb('install','-r','build/ui850/backup-reader/backup-reader.apk')
  # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
  def backup():

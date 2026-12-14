@@ -43,8 +43,9 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     @Volatile private var generation = 0
     private val resources=CaptureResourceGate()
     private val captureGeneration get()=resources.generation
-    @Volatile private var remoteId = ""
-    @Volatile private var remoteToken = ""
+    private data class RemoteSession(val id:String,val token:String,val origin:String)
+    @Volatile private var remote:RemoteSession?=null
+    private val remoteId get()=remote?.id.orEmpty()
     @Volatile private var mic = false
     @Volatile private var camera = false
     @Volatile private var recording: AudioRecord? = null
@@ -91,8 +92,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             if(!s.camera)camera=false
             if(!s.sendAi){
                 sendAi=false
-                val id=remoteId;val token=remoteToken;remoteId="";remoteToken=""
-                if(id.isNotEmpty())deleteRemote(c,id,token)
+                val old=remote;remote=null
+                old?.let{deleteRemote(c,it)}
             }
             keepRaw=s.keepRaw
             stopCapture();LiveBackend.cancel()
@@ -124,20 +125,24 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         if ((!mic && !camera) || !sendAi) { sessionReady=true;status = com.rehab2.settings.L10n.message("screen.monitor.11b53f4b30ce");resumeCapture();done(true);return }
         status = com.rehab2.settings.L10n.message("screen.monitor.3d410154af64")
         io.execute {
-            var createdId = ""; var createdToken = ""
+            var created:RemoteSession?=null
             val result = runCatching {
-                val health=LiveBackend.request(activity,"/v1/health",JSONObject().put("camera",useCamera))
+                val origin=LiveBackend.url(activity)
+                check(origin.isNotEmpty()){"BACKEND_NOT_CONFIGURED"}
+                val health=LiveBackend.request(activity,"/v1/health",JSONObject().put("camera",useCamera),boundOrigin=origin)
                 check(health.optBoolean("ready") && health.optInt("protocol")==1)
                 check(epoch == generation)
                 val response=LiveBackend.request(activity,"/v1/sessions",JSONObject().put("consent",true).put("replace",true)
-                    .put("microphone",microphone).put("camera",useCamera).put("language",AacLanguageResolver.readSelectedLanguageCode(activity)))
-                createdId=response.getString("id");createdToken=response.getString("token")
+                    .put("microphone",microphone).put("camera",useCamera).put("language",AacLanguageResolver.readSelectedLanguageCode(activity)),boundOrigin=origin)
+                val id=response.getString("id");val token=response.getString("token")
+                check(id.matches(Regex("[a-f0-9]{32}"))&&token.matches(Regex("[a-f0-9]{64}"))){"BACKEND_SESSION_RESPONSE"}
+                created=RemoteSession(id,token,origin)
             }
             main.post {
                 if (epoch != generation || !LiveTestSession.active) {
-                    if(createdId.isNotEmpty()) deleteRemote(activity,createdId,createdToken)
+                    created?.let{deleteRemote(activity,it)}
                 } else if (result.isSuccess) {
-                    remoteId=createdId;remoteToken=createdToken
+                    remote=created
                     sessionReady=true
                     LiveTestSession.recordSystem("external_consent", L10n.message("monitor.system.consent", "mic" to mic, "camera" to camera))
                     status=com.rehab2.settings.L10n.message("screen.monitor.109c31bee059"); resumeCapture(); done(true)
@@ -149,13 +154,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         EventClips.forget()
         generation++; stopCapture(); LiveBackend.cancel(); LiveQuestionChoices.stop()
         sessionReady=false
-        val id=remoteId;val token=remoteToken;remoteId="";remoteToken=""
-        app?.let { if(id.isNotEmpty())deleteRemote(it,id,token) }
+        val old=remote;remote=null
+        app?.let { c->old?.let{deleteRemote(c,it)} }
         mic=false;camera=false;status=com.rehab2.settings.L10n.message("screen.monitor.f7271914c3a9")
     }
-    private fun deleteRemote(c: Context,id: String,token: String) {
+    private fun deleteRemote(c: Context,session:RemoteSession) {
         // Separate worker allows deletion to abort an in-flight provider request immediately.
-        Thread { runCatching { LiveBackend.request(c,"/v1/sessions/$id",null,token,false) }.onFailure {
+        Thread { runCatching { LiveBackend.request(c,"/v1/sessions/${session.id}",null,session.token,false,boundOrigin=session.origin) }.onFailure {
             main.post { if(remoteId.isEmpty() && !sessionReady)status=com.rehab2.settings.L10n.message("screen.monitor.939e8ed03b3f") }
         } }.start()
     }
@@ -328,12 +333,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             else for(i in 0 until body.getJSONArray("frames").length()) LivePatientNotes.saveRaw(c,sessionPatient,"jpg",Base64.decode(body.getJSONArray("frames").getString(i),Base64.NO_WRAP))
         } }
         if(!sendAi){status=com.rehab2.settings.L10n.message("screen.monitor.3e3ad9c0fc2b", "p0" to (audioVerified), "p1" to (cameraVerified));return}
+        val session=remote?:return
         if(!busy.compareAndSet(false,true)){LiveTestSession.recordSystem("capture_skipped",L10n.message("monitor.system.busy"));return}
-        val id=remoteId;val token=remoteToken;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
+        val id=session.id;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
         io.execute {
             try {
                 if(!valid(epoch))return@execute
-                val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,token)
+                val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,session.token,boundOrigin=session.origin)
                 if(!valid(epoch) || id!=remoteId){LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleCapture"));return@execute}
                 if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.recordSystem("audio_excluded",L10n.message("monitor.system.speechOverlap"));return@execute}
                 check(!result.optBoolean("simulated",true))

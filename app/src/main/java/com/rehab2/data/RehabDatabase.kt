@@ -9,6 +9,7 @@ import java.util.UUID
 /** New clinical records live in private SQLite. Sensitive payloads are AES-GCM encrypted with a Keystore key.
  * Existing photos/profile documents are retained; this class does not claim their migration is complete. */
 class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDir,"rehab-private-v1.db").absolutePath,null,1) {
+    private val sourceFile=java.io.File(c.noBackupFilesDir,"rehab-private-v1.db")
     private fun readKey()=com.rehab2.security.DeviceKey.get(ALIAS,false)
     private fun writeKey()=com.rehab2.security.DeviceKey.get(ALIAS,true)
     companion object {
@@ -102,8 +103,24 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
      * deliberately not portable. The caller must wrap this stream in the encrypted backup.
      * Payloads are streamed one row at a time; no complete database-sized JSON in memory.
      */
-    @Synchronized fun exportPortable(output:java.io.OutputStream)=atomic {
-        val db=readableDatabase;val out=java.io.DataOutputStream(output)
+    @Synchronized fun exportPortable(output:java.io.OutputStream)=atomic { exportRecords(readableDatabase,output) }
+    /** A pre-upgrade backup must not invoke SQLiteOpenHelper creation/migrations, even
+     * for a zero-byte/corrupt database. Opening is read-only and never creates a key. */
+    @Synchronized fun exportSnapshot(output:java.io.OutputStream) {
+        check(sourceFile.canonicalFile==java.io.File(sourceFile.parentFile!!.canonicalFile,sourceFile.name)&&sourceFile.isFile&&sourceFile.length()>=100){"SNAPSHOT_DATABASE_FILE"}
+        SQLiteDatabase.openDatabase(sourceFile.path,null,SQLiteDatabase.OPEN_READONLY).use { db->
+            check(db.version==1){"SNAPSHOT_DATABASE_VERSION"}
+            db.beginTransactionNonExclusive()
+            try {
+                db.rawQuery("PRAGMA quick_check",null).use{q->check(q.moveToFirst()&&q.getString(0)=="ok"&&!q.moveToNext()){"SNAPSHOT_DATABASE_INTEGRITY"}}
+                val tables=db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='android_metadata'",null).use{q->buildSet{while(q.moveToNext())add(q.getString(0))}}
+                check(tables==setOf("patients","records","migrations")){"SNAPSHOT_DATABASE_SCHEMA"}
+                exportRecords(db,output)
+            }finally{db.endTransaction()}
+        }
+    }
+    private fun exportRecords(db:SQLiteDatabase,output:java.io.OutputStream) {
+        val out=java.io.DataOutputStream(output)
         fun count(table:String,limit:Long)=db.rawQuery("SELECT COUNT(*) FROM $table",null).use{check(it.moveToFirst());it.getLong(0).also{n->require(n in 0..limit){"ARCHIVE_COUNT"}}}
         fun text(value:String,max:Int){val bytes=value.toByteArray(Charsets.UTF_8);require(bytes.size<=max);out.writeInt(bytes.size);out.write(bytes)}
         out.writeInt(0x52444231)

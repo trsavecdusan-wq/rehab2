@@ -170,8 +170,24 @@ public final class SnapshotAndroidTest {
                 database.getMethod("put",String.class,String.class,String.class,long.class,JSONObject.class).invoke(db,patient,kind,"test",0L,new JSONObject().put("original","Їжак / čšž").put("kind",kind));
             }
             database.getMethod("close").invoke(db);
+            File sourceDb=new File(source.getNoBackupFilesDir(),"rehab-private-v1.db");byte[] originalDb=S0AndroidTest.read(sourceDb);
+            for(String variant:Arrays.asList("empty","corrupt","future","extra_table")) {
+                Context invalidDb=sandbox(owner,new File(root,"invalid-db-"+variant),prefix+variant,preferences,externalRoots);
+                File path=new File(invalidDb.getNoBackupFilesDir(),"rehab-private-v1.db");
+                if(variant.equals("empty")){check(path.createNewFile());}
+                else if(variant.equals("corrupt")){try(FileOutputStream output=new FileOutputStream(path)){output.write(new byte[512]);}}
+                else {
+                    copy(sourceDb,path);
+                    android.database.sqlite.SQLiteDatabase alter=android.database.sqlite.SQLiteDatabase.openDatabase(path.getPath(),null,0);
+                    try{if(variant.equals("future"))alter.setVersion(2);else alter.execSQL("CREATE TABLE unreviewed(value TEXT)");}finally{alter.close();}
+                }
+                byte[] original=S0AndroidTest.read(path);Object reader=database.getConstructor(Context.class).newInstance(invalidDb);
+                denied(reader,"exportSnapshot",new Class[]{OutputStream.class},new ByteArrayOutputStream());
+                database.getMethod("close").invoke(reader);check(Arrays.equals(original,S0AndroidTest.read(path)));
+            }
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
+            check(Arrays.equals(originalDb,S0AndroidTest.read(sourceDb)));
             check(new String(S0AndroidTest.read(sourceSpeech),"UTF-8").equals(legacySpeech));
             check(!new File(source.getNoBackupFilesDir(),"security/speech-provider-v1.bin").exists());
             check(!new String(S0AndroidTest.read(new File(stage,"speech-settings.json")),"UTF-8").contains("synthetic-private-key-not-exported"));

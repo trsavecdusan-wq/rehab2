@@ -120,7 +120,7 @@ object PatientSnapshot {
     private fun database(c:Context,target:File) {
         check(target.createNewFile())
         FileOutputStream(target).use{output->
-            if(File(c.noBackupFilesDir,"rehab-private-v1.db").exists())RehabDatabase(c).use{it.exportPortable(output)}
+            if(File(c.noBackupFilesDir,"rehab-private-v1.db").exists())RehabDatabase(c).use{it.exportSnapshot(output)}
             else java.io.DataOutputStream(output).apply{writeInt(0x52444231);repeat(3){writeLong(0)};writeInt(0x454E4431);flush()}
             output.fd.sync()
         }

@@ -4,6 +4,14 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1056 / 11244 – strogo bralna baza in izvor seje (IN_PROGRESS)
+
+VERIFIED 1054: podpisani CI 49266826675 SUCCESS; SHA-256 `57d602f65999c56ee7c82fb47247448b503c539dc54b00d0a0fdb675273c4dec`, certifikat nespremenjen. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 23 poverilnice + 482 celovita kopija/obnova + 110 objava po prekinitvi PASS. Celovit sintetični arhiv je ponovno overjeno razširjen, preverjena je rekonstrukcija nastavitev/baze ter ohranitev izvornih govornih nastavitev. Dejanski pacientovi profili niso uporabljeni. Emulator 49266826897 FAILED_TEST pred bralnikom: test je kopiral sintetično govorno konfiguracijo v neobstoječ imenik. Test ustvari in pravilno označi samo svoje emulatorjeve mape.
+
+1056: izvoz baze za varnostno kopijo odpre obstoječi SQLite izrecno OPEN_READONLY, preveri različico, celovitost in celotni seznam tabel. Ne kliče ustvarjanja/migracije SQLiteOpenHelper. Prazna, poškodovana, prihodnja ali razširjena neobravnavana baza se zavrne; pripravljeni nativni testi primerjajo izvirne bajte. Nastavitveni API veže sejni žeton zajema na izvorni HTTPS naslov; menjava strežnika ne sme preusmeriti starega žetona ali vsebine. Celotna identiteta seje je en nespremenljiv objekt. Novi testi zavrnitve ne izvedejo omrežne zahteve. Lokalni Kotlin/Java prevod uspe; nativni sprejem 1056 še sledi.
+
+S0 ostaja IN_PROGRESS. Pred dejanskim kopiranjem in namestitvijo ostajata obvezna preverjen bralnik in zadnji nativni sprejem. Uporabnik je dovolil nadgradnjo vseh treh naprav; vrstni red ostaja druga tablica, nato telefon in prva tablica, z ohranjenimi podatki. Javnega OTA ne spreminjamo.
+
 ### Kandidat 1054 / 11242 – preverjena kopija pred nadgradnjo (IN_PROGRESS)
 
 VERIFIED 1052: podpisani CI [49263791594](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49263791594) SUCCESS; APK SHA-256 `b092401f099e7d2f41969af245c8d76a2e5c9fde7ed01cab8394878be112a977`, isti certifikat. SM-X306B in VOG-L29: vsaka 431 S0 + 27 slike + 23 poverilnice + 353 kopija/obnova + 110 objava po prekinitvi PASS. Celoten sintetični profil je objavljen v nove aktivne testne mape, nato so ponovno prebrani identiteta, fotografija, Androidove nastavitve in vseh devet vrst zapisov. Osem nativnih napak pred/po premiku preživi nadaljevanje; originali ostanejo ohranjeni. To ni zamenjava dejanskega profila. Vse izvirne pacientove aplikacije ostajajo nespremenjene.

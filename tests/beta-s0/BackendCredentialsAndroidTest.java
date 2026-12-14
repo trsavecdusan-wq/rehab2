@@ -30,6 +30,20 @@ public final class BackendCredentialsAndroidTest {
         check(Arrays.equals(before,S0AndroidTest.read(protectedFile)));
         save.invoke(api,c,"https://second.invalid",second);check(token.invoke(api,c).equals(second));check(url.invoke(api,c).equals("https://second.invalid"));
         File previous=new File(protectedFile.getPath()+".rehab-previous");check(Arrays.equals(before,S0AndroidTest.read(previous)));
+        Method request=null;for(Method m:type.getDeclaredMethods())if(m.getName().equals("request")&&m.getParameterTypes().length==7)request=m;
+        check(request!=null);
+        // A session obtained at the old origin must never be sent to a replacement
+        // endpoint. All refusals occur before constructing/executing a network call.
+        for(Object[] attempt:new Object[][]{
+            {c,"/v1/sessions/synthetic/audio",new JSONObject(),first,false,null,"https://example.invalid"},
+            {c,"/v1/sessions/synthetic",null,first,false,null,"https://example.invalid"},
+            {c,"/v1/sessions/synthetic/audio",new JSONObject(),first,false,null,null},
+            {c,"/v1/sessions",new JSONObject(),null,false,null,"https://example.invalid"}
+        }) {
+            try{request.invoke(api,attempt);throw new IOException("Session origin accepted");}
+            catch(InvocationTargetException refusal){check("BACKEND_SESSION_ORIGIN".equals(refusal.getCause().getMessage()));}
+        }
+        check(token.invoke(api,c).equals(second));check(url.invoke(api,c).equals("https://second.invalid"));
         File migration=new File(root,"migration");check(migration.mkdir());Context old=sandbox(owner,migration);
         S0AndroidTest.write(new File(migration,"live-backend.json"),legacy.toString());
         check(token.invoke(api,old).equals(first));check(url.invoke(api,old).equals("https://example.invalid"));
