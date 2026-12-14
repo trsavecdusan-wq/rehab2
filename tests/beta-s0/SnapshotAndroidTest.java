@@ -155,6 +155,19 @@ public final class SnapshotAndroidTest {
             List<String> names=Arrays.asList("rehab2_prefs","aac_calls_v1_"+patient);
             for(String name:names)copy(new File(owner.getFilesDir().getParentFile(),"shared_prefs/"+prefix+"s_"+name+".xml"),new File(source.getFilesDir().getParentFile(),"shared_prefs/"+name+".xml"));
             Object pref=api(loader,"com.rehab2.data.PortablePreferences"),snapshot=api(loader,"com.rehab2.data.PatientSnapshot");
+            for(String runtime:Arrays.asList("androidx.work.workdb","androidx.work.workdb-journal","androidx.work.workdb-shm","androidx.work.workdb-wal")) {
+                check(!(Boolean)call(snapshot,"included",new Class[]{String.class,String.class},"private",runtime));
+                write(source.getNoBackupFilesDir(),runtime,"synthetic-runtime-only");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"private",runtime+".unreviewed");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"private",runtime+"/patient.json");
+            }
+            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")) {
+                check(!(Boolean)call(snapshot,"included",new Class[]{String.class,String.class},"files",runtime));
+                write(source.getFilesDir(),runtime,"synthetic-runtime-only");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"files",runtime+".unreviewed");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"files",runtime+"/patient.json");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"external-0",runtime);
+            }
             Class<?>[] captureSignature={Context.class,List.class};
             JSONObject captured=(JSONObject)call(pref,"capture",captureSignature,source,names);
             check(!captured.toString().contains("synthetic-not-an-actual-pin"));
@@ -200,7 +213,18 @@ public final class SnapshotAndroidTest {
                 }
             }
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
+            File runtimeFile=new File(source.getFilesDir(),"generatefid.lock");check(runtimeFile.delete());check(runtimeFile.mkdir());
+            write(runtimeFile,"patient.json","synthetic-must-not-be-omitted");
+            denied(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);check(!stage.exists());
+            check(new File(runtimeFile,"patient.json").isFile());check(new File(runtimeFile,"patient.json").delete());check(runtimeFile.delete());
+            write(source.getFilesDir(),"generatefid.lock","synthetic-runtime-only");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
+            for(String runtime:Arrays.asList("androidx.work.workdb","androidx.work.workdb-journal","androidx.work.workdb-shm","androidx.work.workdb-wal")) {
+                check(new File(source.getNoBackupFilesDir(),runtime).isFile());check(!new File(stage,"private/"+runtime).exists());
+            }
+            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")) {
+                check(new File(source.getFilesDir(),runtime).isFile());check(!new File(stage,"files/"+runtime).exists());
+            }
             check(Arrays.equals(originalDb,S0AndroidTest.read(sourceDb)));
             check(new String(S0AndroidTest.read(sourceSpeech),"UTF-8").equals(legacySpeech));
             check(!new File(source.getNoBackupFilesDir(),"security/speech-provider-v1.bin").exists());

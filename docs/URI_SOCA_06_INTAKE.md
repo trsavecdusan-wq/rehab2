@@ -83,3 +83,11 @@ Potrebni so še celovit vizualni/pomenski/prevodni pregled, preslikava v dejansk
 ## Nativni prenos – kandidat 1060
 
 Obstoječi uvoznik je razširjen s shemo 2 (ne ločen sistem). Nespremenjene izvorne PNG / skupni pari se v ZIP vključijo samo enkrat; 1171 datotek, identiteta `921fe84711e5eb270e004324ef9b2ff0cc52c76211f0a37cccaf4918f982a90b`. Trajna lokacija je aplikacijski `NovaRehab/ContentPacks/URI_SOCA_06/<hash>/`; nova različica nikoli ne prepiše stare. Vsebina je zajeta z obstoječim celovitim inventarjem zunanjega pomnilnika. Uvoz ostaja PREVIEW_ONLY brez pomenske aktivacije, pacientovih sprememb ali zamenjave fotografij. 38 Python, 43 JVM zbirke in 17 splošnih vsebinskih preverjanj PASS; nativni testi obeh shem še čakajo kandidat.
+
+## Fizični izolirani sprejem 1060 in nadaljnji pregled
+
+SM-X306B: dejanski paket (413 pomenov/378 A/378 B/413 referenc) je lokalno hash preverjen, dekodiran in uvožen v lastni UID pregledovalnika. Ni aktiviran v REHAB. Ločeni pregledovalnik nima INTERNET dovoljenja ali govora; slike so prikazane z diska. Po posodobitvi testnega pregledovalnika ostanejo na mestu. Obe fizični napravi SM-X306B in VOG-L29 opravita 52 sintetičnih nativnih preverjanj uvoznika; na telefon dejanska zbirka še ni prenesena.
+
+Delni slikovni pregled 01–12 zajema 144 različnih parov ter predhodno pregledane robne vzorce. Lokalna evidenca `build/soca06-review/visual-review.json` ima 149 zadržanih slik s SHA in razlogom; zgornji seznam 48 je samo prvi sklop. Potrjenih za aktivacijo je 0. Pregled preostalih slik in polne ločljivosti še sledi.
+
+`build/soca06-review/mapping-candidates-smx1028.json`: vseh 413 pomenov obravnavanih, 87 s kandidati obstoječih ID-jev, 17 med njimi večpomenskih, 326 brez kandidata, 0 potrjenih/aktiviranih. Podlaga je shranjeni katalog s 492 zapisi; ni enaka dejanskemu prikazanemu drevesu V4. PDF/CSV dejanske navigacije ostajata odprta.

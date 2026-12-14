@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1058 and SM-X306B native acceptance; VOG-L29 readonly transaction FAILED_TEST; emulator Firebase heartbeat inventory FAILED_TEST; 1060 corrections and native Soča 0.6 acceptance pending. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1060, both-device isolated restore and actual isolated Soča import; emulator FAILED_TEST on exact runtime storage; 1062 correction compiled, signed acceptance pending. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1062 / 11250 – točen inventar namestitvenih datotek (IN_PROGRESS)
+
+VERIFIED 1060: podpisani CI 49275995601 SUCCESS; SHA-256 `f27fec4b43044878f60a9be8e403af2b80414afd987e6a296f0511cc238076a2`, isti certifikat. SM-X306B/Android 16 in VOG-L29/Android 10: vsaka 438 S0 + 27 slike + 30 poverilnice + 522 kopija/obnova + 110 prekinjena objava PASS v ločenem UID. Obe opravita tudi 52 preverjanj uvoznika Soče. Dejanski pacientovi profili niso uporabljeni.
+
+Emulator 49277904812 FAILED_TEST: po odstranitvi namernega neznanega sintetičnega imenika se kopija še ustavi pri datotekah `androidx.work.workdb-shm/-wal`, `generatefid.lock` in `profileinstaller_profileWrittenFor_lastUpdateTime.dat`. To potrdi samo inventar sintetičnega emulatorja. [WorkManager](https://android.googlesource.com/platform/frameworks/support/+/615884e3af29db7176f2ef4fb29896738b20846e/work/work-runtime/src/main/java/androidx/work/impl/WorkDatabasePathHelper.java), [Firebase](https://raw.githubusercontent.com/firebase/firebase-android-sdk/master/firebase-installations/src/main/java/com/google/firebase/installations/FirebaseInstallations.java) in [ProfileInstaller](https://android.googlesource.com/platform/frameworks/support/+/a98093d7c731d6d3481309742355934f25f28e10/profileinstaller/profileinstaller/src/main/java/androidx/profileinstaller/ProfileInstaller.java) opredeljujejo te namestitvene datoteke. 1062 izloči samo točna imena/pravilne domene in preveri, da gre za datoteke. Podobna imena, neznani imeniki in poskus skrivanja podatkov pod takim imenom ostanejo zavrnjeni. Viri ostanejo na mestu. Lokalni Kotlin/Java prevod in gradnja izoliranega preizkuševalnika uspeta; novi nativni/emulatorski sprejem še sledi.
+
+URI Soča: dejanski lokalni paket se na SM-X306B uspešno uvozi v ločeno testno aplikacijo: 413 pomenov, 378 A, 378 B, 413 referenc, vse PNG dekodirane in hash preverjen. Nima pacientovih vezav ali aktivacije. Predogled se fizično odpre in ohrani zbirko po nadgradnji lastnega testnega APK; prilagojen je povečani pisavi. Vizualni pregled je delni (144 različnih parov in prej pregledani robni vzorci); 149 posameznih slik je zadržanih, nobena še potrjena za aktivacijo. Pomenski inventar obravnava vseh 413 zapisov: 87 ima predloge obstoječih ID-jev, od tega 17 večpomenskih; 326 potrebuje nadaljnjo umestitev. To ni potrjena preslikava ali dejanski navigacijski katalog.
+
+S0 NI zaključen. Pred dejanskimi kopijami mora uspeti podpisani bralnik. Uporabniški/dnevni postopki in aktivacija žive obnove ostajajo odprti. REHAB na vseh treh napravah in javni OTA ostajata nespremenjena.
 
 ### Kandidat 1060 / 11248 – bralna kopija in Soča 0.6 (IN_PROGRESS)
 

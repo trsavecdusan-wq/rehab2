@@ -22,6 +22,13 @@ object PatientSnapshot {
     private val externalRoots=setOf("NovaRehab","NovaRehab2","music")
     private val credentialFiles=setOf("live-backend.json","call-pair-pending.json","personalization-service.json")
     private val speechFields=setOf("provider","baseUrl","model","voiceId","responseFormat","speed")
+    // Exact install-local files observed in the signed emulator and checked against the
+    // Firebase/AndroidX sources. Never exclude an arbitrary prefix or a directory here.
+    private val workFiles=setOf("androidx.work.workdb","androidx.work.workdb-journal",
+        "androidx.work.workdb-shm","androidx.work.workdb-wal")
+    private val installFiles=setOf("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")
+    private fun installationFile(domain:String,path:String)=
+        (domain=="private"&&path in workFiles)||(domain=="files"&&path in installFiles)
     data class Source(val key:String,val directory:File)
     data class Stamp(val size:Long,val digest:String,val directory:Boolean)
     data class Prepared(val directory:File,val files:Int,val bytes:Long)
@@ -37,11 +44,12 @@ object PatientSnapshot {
      * Unknown roots stop the operation, so a new module cannot silently fall out of backups. */
     fun included(domain:String,path:String):Boolean {
         val top=path.substringBefore('/')
+        if(installationFile(domain,path))return false
         if(domain=="private") {
             if(top in setOf("security","backup-v1")||credentialFiles.any{variant(top,it)}||
                 top=="rehab-private-v1.db"||top.startsWith("rehab-private-v1.db-"))return false
             if(top in privateRoots||top=="call-diagnostics.jsonl")return true
-            if(top.startsWith("com.google.")||top=="androidx.work.workdb")return false
+            if(top.startsWith("com.google."))return false
         } else if(domain=="files") {
             if(top in setOf("updates","backups","aac_exports")||top.endsWith(".apk")||top.startsWith("PersistedInstallation.")||top.startsWith("firebase-"))return false
             if(variant(path,"NovaRehab2/aac/config/speech_api.json")||variant(path,"NovaRehab2/aac/config/speech_api_example.json"))return false
@@ -70,7 +78,10 @@ object PatientSnapshot {
                     val relative=prefix+file.name
                     check(relative.length<=1024&&relative.count{it=='/'}<32&&file.name !in setOf(".","..")&&file.name.none{it.isISOControl()||it=='\\'||it==':'}){"SNAPSHOT_PATH"}
                     check(file.canonicalFile==File(directory.canonicalFile,file.name)&&file.canonicalPath.startsWith(root.path+File.separator)){"SNAPSHOT_LINK"}
-                    if(!included(source.key,relative)){check(!rejectExcluded){"RESTORE_EXCLUDED_DATA"};continue}
+                    if(!included(source.key,relative)){
+                        check(!installationFile(source.key,relative)||file.isFile){"SNAPSHOT_RUNTIME_NOT_FILE"}
+                        check(!rejectExcluded){"RESTORE_EXCLUDED_DATA"};continue
+                    }
                     check(rows.size<MAX_FILES){"SNAPSHOT_COUNT"}
                     val stamp=if(file.isDirectory)Stamp(0,"",true) else digest(file)
                     bytes+=stamp.size;check(bytes<=ProtectedEnvelope.STREAM_LIMIT-16*1024*1024){"SNAPSHOT_SIZE"}
