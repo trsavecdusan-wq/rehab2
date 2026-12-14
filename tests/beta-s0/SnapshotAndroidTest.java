@@ -139,10 +139,13 @@ public final class SnapshotAndroidTest {
     }
     /** Focused backup regression: do not repeat unrelated UI, PIN or sorting tests. */
     public static String candidate(Context owner,String candidateHash)throws Exception {
+        return candidate(owner,candidateHash,false);
+    }
+    public static String candidate(Context owner,String candidateHash,boolean installed)throws Exception {
         if(!owner.getPackageName().equals("com.novarehab.ui850"))throw new IOException("Isolated UID required");
         File root=new File(owner.getCacheDir(),"snapshot-focused-"+UUID.randomUUID());
         if(!root.mkdir())throw new IOException("Snapshot fixture directory");
-        try {return run(owner,VerifiedCandidate.load(owner,candidateHash,root),new File(root,"fixture"));}
+        try {return run(owner,installed?VerifiedCandidate.loadInstalled(owner,candidateHash,root):VerifiedCandidate.load(owner,candidateHash,root),new File(root,"fixture"));}
         finally {S0AndroidTest.cleanup(root);}
     }
     public static String run(Context owner,ClassLoader loader,File root)throws Exception {

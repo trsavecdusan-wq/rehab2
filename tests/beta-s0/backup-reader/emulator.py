@@ -78,9 +78,7 @@ def backup_reader_ui(active,owner,pref,marker):
  assert 'synthetic personal file' in shell('cat '+marker)
  assert 'CI Contact' in shell('cat '+pref)
  # Target only backup changes here. Full S0 remains a separate checkpoint scenario.
- shell('mkdir -p /sdcard/Android/data/com.novarehab.ui850/files')
- adb('push','build/ui850/candidate/rehab-release.apk','/sdcard/Android/data/com.novarehab.ui850/files/s0-candidate.apk')
- probe=adb('shell','am','instrument','-w','-e','snapshotOnly','true','-e','s0CandidateHash',candidate_hash,'com.novarehab.ui850/.DumpInstrumentation')
+ probe=adb('shell','am','instrument','-w','-e','snapshotOnly','true','-e','snapshotInstalled','true','-e','s0CandidateHash',candidate_hash,'com.novarehab.ui850/.DumpInstrumentation')
  (out/'beta-s0-android.txt').write_text(probe);assert 'snapshotOnly=PASS' in probe,probe
  checks.append(probe.strip())
  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'disposable signed emulator cold backup before upgrade; no real patient, no physical acceptance'},indent=2))

@@ -18,6 +18,12 @@ public final class S0AndroidTest {
         return run(owner,null);
     }
     public static String run(Context owner,String candidateHash)throws Exception {
+        return run(owner,candidateHash,false);
+    }
+    public static String statisticsOnly(Context owner,String candidateHash)throws Exception {
+        return run(owner,candidateHash,true);
+    }
+    private static String run(Context owner,String candidateHash,boolean statisticsOnly)throws Exception {
         checks=0;final File sandbox=new File(owner.getCacheDir(),"beta-s0-"+UUID.randomUUID());check(sandbox.mkdirs());
         // Exercise the emulated external filesystem too, not only a private-cache substitute.
         final File external=new File(owner.getExternalFilesDir(null),"s0-storage-"+UUID.randomUUID()),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
@@ -35,6 +41,10 @@ public final class S0AndroidTest {
         };
         try {
             ClassLoader loader=candidateHash==null?new dalvik.system.PathClassLoader(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,S0AndroidTest.class.getClassLoader()):VerifiedCandidate.load(owner,candidateHash,sandbox);
+            if(statisticsOnly) {
+                learnedStatistics(loader,isolated,external);
+                return "PASS "+checks+" isolated learned-statistics concurrency, corruption and patient-switch checks";
+            }
             Class<?> editorType=loader.loadClass("com.rehab2.aac.AacEditorStorage");Object editor=editorType.getField("INSTANCE").get(null);
             Method edit=editorType.getMethod("updateLabel",Context.class,String.class,String.class,String.class);
             File file=new File(external,"NovaRehab/data/aac_items.json"),previous=new File(file.getPath()+".rehab-previous");

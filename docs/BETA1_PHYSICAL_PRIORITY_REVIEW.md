@@ -65,11 +65,43 @@ Novi fizični preverjanji in kopiji obeh tablic še sledita.
 
 ## Sprejemni kriteriji odprtih težav
 
+### Dopolnitev 1074, 14. december
+
+Podpisani Android CI 49307813405 SUCCESS po ponovitvi samo debug opravila,
+ki ni moglo prenesti Maven odvisnosti. APK 1.2.1074 / 11262 ima SHA-256
+`09b3ec6759c80847eed721a72bcd2fad9b6b2122160c09440ce98d6d5f82b21e`;
+APK in bralnik imata obstoječi certifikat. SM-X306B in VOG-L29 uspešno
+izvedeta vsaka 636 ciljnih preverjanj kopije/priprave obnove in 62 ločenih
+preverjanj učnih statistik (sočasni vpisi, poškodba, menjava pacienta).
+
+Emulator 49307950139: dejanski bralnik vrne VERIFIED_ENCRYPTED_BACKUP,
+neodvisni hash in ohranitev sintetične identitete/kontakta/datoteke/govornih
+poverilnic uspejo; nadgradnja doseže glavno mrežo. Celotni tek je FAILED_TEST:
+zaključni izolirani test ne more brati dodatne kopije APK na zunanjem pomnilniku
+(`CANDIDATE_PATH`, SELinux `getattr` denied). Testni popravek uporabi dejansko
+nameščeni APK z istim obveznim SHA-256 in certifikatom; ne znižuje dovoljenj.
+Podpisanega izdelka zaradi tega ne gradimo ponovno.
+
+**SM-X306B: VERIFIED dejanska šifrirana kopija** iz kode 11216, 2.060 datotek,
+628.497.619 bajtov. Overjeno razširjanje, primerjava celotnega drevesa in priprava
+obnove uspejo; preneseni arhiv se ujema po hashu. Ključ ostaja DPAPI-zaščiten
+v zasebni lokalni mapi. Izvirni profil ni obnovljen.
+
+**SM-T575: VERIFIED dejanska šifrirana kopija** iz kode 11120, 2.281 datotek,
+539.379.885 bajtov. Isti bralni postopek preveri arhiv in pripravo obnove;
+prenesenih 539.770.636 bajtov se ujema po hashu. Ključ je zaščiten z DPAPI.
+S tem so preverjene kopije vseh treh naprav. To ni potrditev žive obnove
+na napravi ali dokončanja vseh meril S0.
+
+Po priklopu je bila GLASBA ponovno opažena. Dejanski pritisk KOMUNIKATOR jo
+vrne na glavno mrežo (`main-rechecked-2.png`); sam `am start` v prejšnjem
+poskusu ni zadoščal. Tega ne označujemo kot odpravljeno napako vhodnih dogodkov.
+
 | Težava | Sprejemni kriterij | Trenutno |
 |---|---|---|
 | Neželen vstop v GLASBO | Mreža ostane brez dotikov v ospredju, primerjava USB/baterija in vhodov | PARTIAL |
 | Prebujanje | Dejansko prižiganje ob priklopu; izklop po nastavljenem času po odklopu | NOT_TESTED po popravku |
-| Kopije | Preverjen šifriran arhiv vsake naprave; ohranitev nepoznanih izvirnikov | Telefon VERIFIED, tablici PARTIAL |
+| Kopije | Preverjen šifriran arhiv vsake naprave; ohranitev nepoznanih izvirnikov | Vse tri naprave VERIFIED; živa obnova še NOT_TESTED |
 | Glavna mreža | Fizični zajem, 25 nespremenjenih položajev, podikone, govor in vrnitev | Glavna mreža, BOLI ME/OKO/UHO in NE VERIFIED; kakovost govora NOT_TESTED |
 | Nova zbirka v komunikatorju | Pregledane A/B slike v nadzorovanem profilu, osebne slike prednostno, povrnitev | NOT_TESTED; ločeni pregledovalnik ne zadostuje |
 | Nadgradnja treh naprav | Kopija, podpis, ohranitev profila in fizični sprejem na drugi tablici pred ostalima | NOT_TESTED |
