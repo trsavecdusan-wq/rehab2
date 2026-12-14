@@ -34,12 +34,12 @@ def safe_path(name):
     reserved = re.compile(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", re.I)
     if any(p in ("", ".", "..") or p.endswith(".") or reserved.match(p.split('.')[0]) for p in parts):
         raise ValueError(f"Unsafe path: {name!r}")
-    if PurePosixPath(name).suffix.lower() not in (".png", ".jpg", ".json", ".csv", ".md"):
+    if PurePosixPath(name).suffix.lower() not in (".png", ".jpg", ".json", ".csv", ".md", ".txt"):
         raise ValueError(f"Unexpected file type: {name}")
     return name
 
 
-def read_parts(parts):
+def read_parts(parts, total_limit=TOTAL_LIMIT):
     payload, folded, sources = {}, set(), []
     total = entries = 0
     for path in parts:
@@ -63,7 +63,7 @@ def read_parts(parts):
                 if not 0 < entry.file_size <= FILE_LIMIT:
                     raise ValueError(f"Invalid expanded file size: {name}")
                 total += entry.file_size
-                if total > TOTAL_LIMIT:
+                if total > total_limit:
                     raise ValueError("Expanded package too large")
                 with archive.open(entry) as stream:
                     data = stream.read(FILE_LIMIT + 1)
@@ -151,6 +151,13 @@ def verify(payload):
 def stage(parts, destination):
     payload, sources = read_parts(parts)
     receipt = verify(payload)
+    receipt['operation'] = publish(payload, destination)
+    receipt.update(source_parts=sources, file_sha256={name: sha(data) for name, data in sorted(payload.items())})
+    return receipt
+
+
+def publish(payload, destination):
+    """Publish an already validated local payload atomically; preserve any existing variant."""
     hashes = {name: sha(data) for name, data in sorted(payload.items())}
     destination = destination.absolute()
     if any(p.is_symlink() or os.path.isjunction(p) for p in (destination, *destination.parents)):
@@ -164,7 +171,7 @@ def stage(parts, destination):
                 existing[path.relative_to(destination).as_posix()] = sha(path.read_bytes())
         if existing != hashes:
             raise ValueError("Existing collection differs; no files replaced")
-        receipt['operation'] = 'ALREADY_IDENTICAL'
+        return 'ALREADY_IDENTICAL'
     else:
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix='.URI_SOCA-staging-', dir=destination.parent))
@@ -179,9 +186,7 @@ def stage(parts, destination):
                 if temporary.resolve().parent != destination.parent.resolve() or not temporary.name.startswith('.URI_SOCA-staging-'):
                     raise ValueError('Unexpected cleanup destination')
                 shutil.rmtree(temporary)  # Only this newly created staging directory.
-        receipt['operation'] = 'CREATED'
-    receipt.update(source_parts=sources, file_sha256=hashes)
-    return receipt
+        return 'CREATED'
 
 
 def main():

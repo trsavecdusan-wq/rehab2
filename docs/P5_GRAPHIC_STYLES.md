@@ -1,5 +1,7 @@
 # P5 / BETA-01 – zamenljiva grafika A in B
 
+**Posodobitev 14. 12. 2026:** [preverjen prevzem 0.6](URI_SOCA_06_INTAKE.md): 413 zapisov, 378 parov (756 novih PNG), 35 deljenih parov in eno neskladje duplicate_of. Zbirka je prejeta lokalno, še ni aktivirana. Spodnja napoved 826 slik je zgodovinska. Pri nadzorovani aktivaciji je po novem naročilu privzeta risana zbirka; prejem/uvoz ohrani obstoječi profil. Napačne izreze je treba zadržati, osebne fotografije ostanejo prednostne.
+
 Uporabnikovo dopolnilo z dne 14. 12. 2026 ima prednost pred aktivacijo stare grafike. URI_SOCA_05 ostane nespremenjena lokalna referenca in rezervni vir. Uporabnik kakovosti slik iz PDF ni sprejel za končno grafiko. ChatGPT pripravi A (profesionalne risbe, podobne znanim simbolom) in B (fotorealistične slike), predvidoma 413 PNG s prosojnostjo na zbirko. Codex ne ustvarja ali obdeluje slik. Potrjeni prvi vzorec A ni samodejna odobritev preostalih 412 slik.
 
 ## Enotna izbira in nespremenljiva vsebina
