@@ -1,21 +1,38 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / S0
-CURRENT_STATUS: IN_PROGRESS
+CURRENT_PACKAGE: BETA 1 / FIZIČNI PREGLED
+CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
 USER_DECLARED_EFFORT: EXTRA HIGH
-REQUESTED_EFFORT: EXTRA HIGH
-NEXT_PACKAGE: BETA-01 HIGH (request after S0)
-RECOMMENDED_EFFORT: EXTRA HIGH
+REQUESTED_EFFORT: HIGH za pregled, EXTRA HIGH za varnostne spremembe
+NEXT_PACKAGE: Brez novega paketa. Počakaj na ugotovitve uporabnika.
+RECOMMENDED_EFFORT: HIGH za funkcionalni pregled, MEDIUM za rutinske vsebinske popravke
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Enkratna Androidova potrditev lastništva in nastavitev osebnega skrbniškega PIN-a za zaščitene nastavitve SM-X306B. Komunikator in skriti rezervni pas delujeta brez tega posega. Manjkajoči zunanji reviziji ne blokirata S0.
-SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1076 / 11264, CI 49319376517; installed on SM-X306B with same signature. Optional urgent bar hidden, 25 ordered main labels preserved, BOLI ME/OKO/UHO and NE return verified physically, hidden bar persists after process restart. 15 targeted regressions pass on each of SM-X306B and VOG-L29 in isolated test storage. All three actual encrypted backups remain available; 1074 before/after data comparison and user-confirmed USB wake retained. No public OTA change. S0 NOT_COMPLETED.
+USER_ACTION: Pregled ikon na SM-X306B in pripombe po številkah iz zasebnega kataloga. Uporabnik ne želi Androidovega zaklepa. Ne vključuj ga.
+SAFE_WORK_WHILE_WAITING: Brez novih paketov in brez sprememb javnega OTA.
+TEST_RESULTS: VERIFIED signed 1078 / 11266 on SM-X306B and VOG-L29. See physical findings below. SM-T575 blocked on 932. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
+
+## BETA 1 – fizični pregled 1.2.1078
+
+Razvojna gradnja [49372528290](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49372528290) iz 94ece66e ima isti certifikat. SHA-256 APK je `d496d10c8e7fc9468aa268df0d09e86360826fcdb930c9be8cd7a7bbb31b9344`. Podpis, pravila OTA in javne izdaje ostanejo nespremenjeni.
+
+| Obseg | Stanje | Rezultat |
+|---|---|---|
+| SM-X306B | VERIFIED v navedenem obsegu | 1076 → 1078. Enakih 25 napisov in koordinat, enakih 1.022 preverjenih zunanjih datotek data/icons. HRANA → SADJE → BRESKEV vrne glavno mrežo. BOLI ME pokaže OKO in UHO. NE od tam vrne DOM. Prvi NE pri sadju ni zamenjal strani, ponovitev je vrnila HRANO. |
+| VOG-L29 | VERIFIED v navedenem obsegu | 932 → 1078. POKLIČI je omogočen. Enakih 1.013 preverjenih zunanjih datotek data/icons. Videoklic s to gradnjo ni preizkušen. |
+| SM-T575 | BLOCKED | Ostane 932 / 11120. Uporabnik ne želi sistemskega zaklepa. Brez preverjanja lastnika ni mogoče zagotoviti začetne nastavitve zaščitenega PIN po nadgradnji. Najprej zagotoviti varen način potrditve lastništva brez zaklepanja in ga preveriti na testni napravi. |
+| Varnost | PARTIAL | Preverjeni šifrirani arhivi in priprava obnovitve za vse tri naprave. Ločeni podpisani obnovitveni gradnji s kodo 1076 (11267, CI 49373734432) ter 932 (11269, CI 49374184686). Namestitev obnovitvenega APK in obnova živih podatkov nista preizkušeni. |
+| Govor | PARTIAL | Slovenski predvajalnik pri BRESKEV začne po 3667 ms in ob ponovitvi po 238 ms. To sta dve meritvi aplikacije. Vidno je tudi opozorilo o nadomestnem glasu sl-SI. Slišnost, naglasi, ukrajinski glas in delovanje govora brez omrežja so nepreverjeni. |
+| Radio | PARTIAL | Ko je bila Antena označena zeleno, je bila ustavljena. Vhod sec_touchscreen je vrnil šest novih stikov v približno 0,3 s. Natančen vzrok prejšnjih vklopov ni dokazan. Filtriranje velja samo za radijske in MP3 poteze. Končni posnetek pokaže nespremenjen drsnik, nič aktivnih postaj in enako mrežo. |
+
+Na drugi tablici je lokalno aktiviran preverjeni dodatek za konkretni profil. 33 paketov, 413 vrstic, 377 različnih pomenov, 7 naslovov dodatnih skupin in 812 preverjenih slikovnih datotek z rezervami. Indeks in slike so lokalni. Samostojen APK ne vsebuje zasebne zbirke. Preklop izbir profila, kategorije in ikone uporablja obstoječe zaščitene nastavitve. 44 preverjanj shrambe uspe, fizičen preklop je blokiran zaradi začetne potrditve lastnika. Brez spremembe PIN ali obvoda.
+
+Model iz dejanske kopije kataloga, mreže V4 in povezav doseže vseh 377 pomenov. Predvideni viri obsegajo 196 realističnih, 134 izvirnih, 35 obstoječih sistemskih in 12 slik profila. Štetje je iz modela. Posamična fizična potrditev vseh pomenov še manjka. Pri pregledu označiti robove rezervnih slik in ločeni izbiri JAGODE ter JAGODA. Lokalni PDF ima 824 številk in kazalo, 17 starejših slik ima oznako PREVERI. Posnetki, PDF, arhivi in podatki profilov ostanejo izven Gita.
 
 ## Prednostni cilj BETA 1 – S0
 
