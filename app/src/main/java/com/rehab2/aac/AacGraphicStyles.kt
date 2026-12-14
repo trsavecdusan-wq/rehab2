@@ -3,6 +3,7 @@ package com.rehab2.aac
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.rehab2.content.GraphicStyleStore
+import com.rehab2.content.GraphicStylePolicy
 import com.rehab2.content.SocaCollectionStore
 import com.rehab2.data.PlatformAtomicFiles
 import org.json.JSONObject
@@ -85,7 +86,11 @@ object AacGraphicStyles {
      * confirmation. A changed patient or stale document cannot receive the old choice. */
     fun snapshot(c:Context,patient:String):GraphicStyleStore.Snapshot {
         check(AacPatientImages.store(c).currentPatientId()==patient){"GRAPHIC_PATIENT_CHANGED"}
-        return checked(c,patient).read()
+        val initial=if(SocaBeta.count(c,patient)>0)
+            GraphicStyleStore.State(patient,SocaBeta.INDEX,true,
+                GraphicStylePolicy.Preferences(GraphicStylePolicy.Style.SOCA_PHOTO_B,emptyMap(),emptyMap()),emptyList())
+            else GraphicStyleStore.State.unchanged(patient)
+        return checked(c,patient).read(initial)
     }
     fun saveReviewed(c:Context,patient:String,expected:GraphicStyleStore.Snapshot,proposed:GraphicStyleStore.State)=AacPatientImages.store(c).forCurrentPatient(patient) {
         checked(c,patient).save(expected,proposed)
@@ -105,10 +110,20 @@ object AacGraphicStyles {
         // A generic limb image is not approval for both left/right anatomical contexts.
         if(AacAnatomy848.contextual(item))return null
         val store=AacPatientImages.store(c);val patient=store.currentPatientId()
-        if(!document(c,patient).exists())return null
+        val active=SocaBeta.count(c,patient)>0
+        val hasDocument=document(c,patient).exists()
+        if(!hasDocument&&!active)return null
         if(AacContactImageAliases.candidates(item.id,true).any{store.hasBinding(patient,it)})return null
-        val snapshot=checked(c,patient).read()
-        val file=GraphicStyleStore.resolve(snapshot.state,item.id,nearestParents,false,false,library(c))?:return null
+        val state=if(hasDocument)checked(c,patient).read().state else null
+        val file=if(active && (state==null || state.collection==SocaBeta.INDEX || item.id.startsWith("soca_"))) {
+            val style=when {
+                state==null -> GraphicStylePolicy.Style.SOCA_PHOTO_B
+                !state.enabled -> GraphicStylePolicy.Style.EXISTING
+                else -> GraphicStylePolicy.selected(state.preferences,item.id,nearestParents)
+            }
+            SocaBeta.image(c,patient,item,style)
+        } else state?.let { GraphicStyleStore.resolve(it,item.id,nearestParents,false,false,library(c)) }
+        if(file==null)return null
         check(readable(file));if(store.currentPatientId()==patient)file else null
     }.getOrNull()
 }

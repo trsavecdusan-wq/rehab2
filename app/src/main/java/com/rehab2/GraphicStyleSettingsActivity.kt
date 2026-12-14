@@ -55,30 +55,32 @@ class GraphicStyleSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         button(t("back")){finish()}
         work({
             val items=AacHomeLayout.catalog(applicationContext,AacEditorStorage.loadItems(applicationContext))
-            Pair(items,AacGraphicStyles.snapshot(applicationContext,owner))
+            Pair(SocaBeta.catalog(applicationContext,items),AacGraphicStyles.snapshot(applicationContext,owner))
         }){catalog=it.first;snapshot=it.second;showState()}
     }
     private fun showState() {
         val value=snapshot?.state?:return
-        status.text=t("state","count" to value.bindings.size.toString(),"style" to styleLabel(value.preferences.profile))
+        val count=if(value.collection==SocaBeta.INDEX)SocaBeta.count(this,owner) else value.bindings.size
+        status.text=t("state","count" to count.toString(),"style" to styleLabel(value.preferences.profile))
     }
     private fun styleLabel(style:Style)=t(when(style){Style.EXISTING->"existing";Style.SOCA_DRAWN_A->"drawn";Style.SOCA_PHOTO_B->"photo"})
     private fun chooseTarget(category:Boolean) {
         val parents=catalog.flatMap{listOfNotNull(it.parentId)+it.visibleUnderIds}.toSet()
-        val items=catalog.filter{!category||it.id in parents}.sortedBy{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(this))}
+        val items=catalog.filter{!category||it.id in parents||it.children.isNotEmpty()}.sortedBy{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(this))}
         AlertDialog.Builder(this).setTitle(t(if(category)"category" else "icon"))
             .setItems(items.map{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(this))}.toTypedArray()){_,index->chooseStyle(items[index].id,category)}
             .setNegativeButton(t("back"),null).show()
     }
     private fun chooseStyle(id:String?,category:Boolean) {
         val expected=snapshot?:return
-        val choices=Style.values().map{styleLabel(it)}+if(id!=null)listOf(t("inherit"))else emptyList()
+        val styles=listOf(Style.SOCA_PHOTO_B,Style.SOCA_DRAWN_A,Style.EXISTING)
+        val choices=styles.map{styleLabel(it)}+if(id!=null)listOf(t("inherit"))else emptyList()
         AlertDialog.Builder(this).setTitle(t("style")).setItems(choices.toTypedArray()){_,index->
             val old=expected.state;val cats=old.preferences.categories.toMutableMap();val icons=old.preferences.icons.toMutableMap()
             var profile=old.preferences.profile
-            if(id==null)profile=Style.values()[index]
-            else {val target=if(category)cats else icons;if(index==Style.values().size)target.remove(id)else target[id]=Style.values()[index]}
-            if(old.bindings.isEmpty()){status.text=t("needReview");return@setItems}
+            if(id==null)profile=styles[index]
+            else {val target=if(category)cats else icons;if(index==styles.size)target.remove(id)else target[id]=styles[index]}
+            if(old.bindings.isEmpty()&&(old.collection!=SocaBeta.INDEX||SocaBeta.count(this,owner)==0)){status.text=t("needReview");return@setItems}
             val proposed=GraphicStyleStore.State(owner,old.collection,true,Preferences(profile,cats,icons),old.bindings.values)
             save(expected,proposed)
         }.setNegativeButton(t("back"),null).show()
@@ -88,8 +90,8 @@ class GraphicStyleSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val expected=snapshot?:return
             AlertDialog.Builder(this).setTitle(t("applyTitle"))
                 .setMessage(t("applyHelp","count" to proposal.bindings.size.toString()))
-                .setPositiveButton(t("drawn")){_,_->save(expected,GraphicStyleStore.State(owner,proposal.collection,true,
-                    Preferences(Style.SOCA_DRAWN_A,emptyMap(),emptyMap()),proposal.bindings))}
+                .setPositiveButton(t("photo")){_,_->save(expected,GraphicStyleStore.State(owner,proposal.collection,true,
+                    Preferences(Style.SOCA_PHOTO_B,emptyMap(),emptyMap()),proposal.bindings))}
                 .setNegativeButton(t("back"),null).show()
             return
         }
@@ -104,15 +106,21 @@ class GraphicStyleSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
             val item=catalog.single{it.id==binding.concept}
             panel.addView(TextView(this).apply{text=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(this@GraphicStyleSettingsActivity));textSize=22f})
-            val row=LinearLayout(this)
+            val row=ViewFlipper(this)
             images.forEachIndexed{i,bitmap->
                 val cell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
                 cell.addView(TextView(this).apply{text=t(if(i==0)"drawn" else "photo")})
                 if(bitmap!=null)cell.addView(ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(RehabDesign.SURFACE);setImageBitmap(bitmap)},LinearLayout.LayoutParams(-1,dp(210)))
                 else cell.addView(TextView(this).apply{text=t("fallback")})
-                row.addView(cell,LinearLayout.LayoutParams(0,-2,1f))
+                row.addView(cell)
             }
-            panel.addView(row);panel.addView(TextView(this).apply{text=t("protected")})
+            row.displayedChild=1
+            panel.addView(row)
+            panel.addView(Button(this).apply {
+                text=t("drawn")
+                setOnClickListener { row.showNext();text=t(if(row.displayedChild==0)"photo" else "drawn") }
+            })
+            panel.addView(TextView(this).apply{text=t("protected")})
             val dialog=AlertDialog.Builder(this).setTitle(t("reviewPosition","index" to (index+1).toString(),"count" to proposal.bindings.size.toString()))
                 .setView(ScrollView(this).apply{addView(panel)})
                 .setPositiveButton(t("next")){_,_->review(proposal,index+1)}.setNegativeButton(t("back"),null).create()

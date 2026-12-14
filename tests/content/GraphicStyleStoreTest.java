@@ -27,6 +27,14 @@ public final class GraphicStyleStoreTest {
             File file=root.resolve("graphic-styles.bin").toFile();GraphicStyleStore store=new GraphicStyleStore(file,PATIENT,MOVE,reviewed);
             Snapshot empty=store.read();check(!empty.state.enabled);check(!file.exists());
             Preferences drawn=new Preferences(Style.SOCA_DRAWN_A,Map.of(),Map.of());
+            GraphicStyleStore beta=new GraphicStyleStore(root.resolve("beta.bin").toFile(),PATIENT,MOVE,reviewed);
+            State initial=state(true,new Preferences(Style.SOCA_PHOTO_B,Map.of(),Map.of()));
+            Snapshot defaults=beta.read(initial);
+            check(defaults.state.preferences.profile==Style.SOCA_PHOTO_B);
+            denied(()->beta.read(State.unchanged(OTHER)));
+            Snapshot manual=beta.save(defaults,state(true,drawn));
+            check(beta.read(initial).state.preferences.profile==Style.SOCA_DRAWN_A);
+            check(beta.restorePrevious(manual).state.preferences.profile==Style.SOCA_PHOTO_B);
             Snapshot active=store.save(empty,state(true,drawn,binding));check(file.isFile());
             Snapshot initialUndo=store.restorePrevious(active);check(!initialUndo.state.enabled&&initialUndo.state.bindings.isEmpty());
             check(initialUndo.state.preferences.profile==Style.EXISTING);

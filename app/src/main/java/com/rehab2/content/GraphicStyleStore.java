@@ -52,8 +52,10 @@ public final class GraphicStyleStore {
         uuid(patient);this.patient=patient;this.verifier=Objects.requireNonNull(verifier);
         storage=new RecoverableFileStore(file,512*1024,bytes->{State state=decode(bytes);if(!state.patient.equals(patient))throw new IOException("Graphic patient mismatch");},replace);
     }
-    public Snapshot read()throws Exception {
-        byte[] bytes=storage.read();return new Snapshot(bytes==null?State.unchanged(patient):decode(bytes),bytes);
+    public Snapshot read()throws Exception { return read(State.unchanged(patient)); }
+    public Snapshot read(State initial)throws Exception {
+        if(!initial.patient.equals(patient))throw new IOException("Graphic patient mismatch");
+        byte[] bytes=storage.read();return new Snapshot(bytes==null?initial:decode(bytes),bytes);
     }
     public Snapshot save(Snapshot expected,State proposed)throws Exception {
         if(!proposed.patient.equals(patient)||!expected.state.patient.equals(patient))throw new IOException("Graphic patient changed");
@@ -64,7 +66,7 @@ public final class GraphicStyleStore {
             if(before==null) {
                 // First activation also needs a real retained generation: undo must
                 // restore the pre-existing images without deleting the imported pack.
-                before=encode(State.unchanged(patient));storage.commit(null,before);
+                before=encode(expected.state);storage.commit(null,before);
             }
             storage.commit(before,next);return new Snapshot(proposed,next);
         });

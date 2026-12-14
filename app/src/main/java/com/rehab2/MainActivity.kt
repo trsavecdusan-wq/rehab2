@@ -2055,7 +2055,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val v4PersonChoice = com.rehab2.aac.AacGridV4.enabled(this) &&
             currentMainAacPageDebugId in setOf("children:family_group","children:friends_group") &&
             item.id !in com.rehab2.aac.AacGridV4.home(this)
-        (com.rehab2.aac.AacGridV4.mode(this,item.id) ?: "speak_label".takeIf { v4PersonChoice }
+        ("navigate_only".takeIf { item.id.startsWith("soca_group_") && !item.speaksImmediately }
+            ?: com.rehab2.aac.AacGridV4.mode(this,item.id) ?: "speak_label".takeIf { v4PersonChoice }
             ?: "speak".takeIf { item.id == "dont_understand" || com.rehab2.aac.AacGridV4.enabled(this) })?.let { mode ->
             cancelPendingMainIconSpeech()
             aacAudioPlayer.interruptCurrentSpeechForNewInput()
@@ -3304,7 +3305,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mergeMainAacFallbackItems(fallbackItems: List<AacItem>, loadedItems: List<AacItem>): List<AacItem> =
-        AacHomeLayout.catalog(this, com.rehab2.aac.AacRuntimeCatalog.merge(this, fallbackItems, loadedItems))
+        com.rehab2.aac.SocaBeta.catalog(this,
+            AacHomeLayout.catalog(this, com.rehab2.aac.AacRuntimeCatalog.merge(this, fallbackItems, loadedItems)))
 
     private fun isCoreV2HomeLayoutActive(items: List<AacItem>): Boolean =
         com.rehab2.aac.AacRuntimeCatalog.coreV2(this, items)
@@ -3733,7 +3735,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mainAacChildrenFor(item: AacItem): List<AacItem> {
-        val existing=com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item))
+        val existing=com.rehab2.aac.SocaBeta.children(this,item,mainAacItemsById,
+            com.rehab2.aac.AacAnatomy848.children(item,mainAacRawChildrenFor(item)))
         // Review-only entry: preserve the patient's stored catalogue and every existing ID.
         if((callLayoutPreview || com.rehab2.calls.CallNetwork.enabled(this)) && item.id in setOf("family_group","friends_group","i_want")) {
             val group=when(item.id) { "family_group"->"family"; "friends_group"->"friends"; else->"all" }
@@ -4029,8 +4032,24 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private var navigationInputAt=0L
     private var navigationInputKind="none"
     private var navigationPointers=0
+    // The test tablet sometimes reports overlapping contacts in quick succession.
+    // Reject only radio/MP3 gestures in that burst. AAC, accessibility clicks,
+    // volume controls and a deliberate single tap after the burst still work.
+    private var headerQuietAfter=0L
+    private var headerPreviousDown=0L
+    private var headerGestureRejected=false
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if(event.actionMasked==MotionEvent.ACTION_DOWN)navigationPointers=0
+        if(event.actionMasked==MotionEvent.ACTION_DOWN) {
+            if(headerPreviousDown!=0L && event.eventTime-headerPreviousDown in 0L..65L)
+                headerQuietAfter=event.eventTime+400L
+            headerPreviousDown=event.eventTime
+            headerGestureRejected=event.eventTime<headerQuietAfter
+        }
+        if(event.pointerCount>1) {
+            headerQuietAfter=event.eventTime+400L
+            headerGestureRejected=true
+        }
         navigationPointers=maxOf(navigationPointers,event.pointerCount).coerceAtMost(10)
         navigationInputAt=android.os.SystemClock.elapsedRealtime()
         navigationInputKind=if(event.device?.isVirtual==false)"device" else "injected"
@@ -4930,6 +4949,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         com.rehab2.ui.RehabDesign.bindGroup(findViewById(R.id.radioAndStatusHeader), radioTiles, 18f)
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {
+        if(headerGestureRejected) {
+            radioTiles.forEach { it.cancelLongPress(); it.isPressed=false }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 radioTouchStartX = event.x
