@@ -6,7 +6,7 @@ def recovery_help_ui():
  state=data+'/shared_prefs/startup_recovery_946.xml'
  locale=data+'/shared_prefs/rehab_ui_locale.xml'
  paths=[identity,state,locale]
- before={p:shell('cat '+p) if shell('test -f '+p+' && echo yes').strip()=='yes' else None for p in paths}
+ before={p:shell('cat '+p) if shell('if test -f '+p+'; then echo yes; else echo no; fi').strip()=='yes' else None for p in paths}
  code=re.search(r'versionCode=(\d+)',shell('dumpsys package '+pkg)).group(1)
  try:
   for language,pack in packs.items():

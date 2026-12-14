@@ -129,7 +129,7 @@ class LocalizationTest(unittest.TestCase):
             for key in re.findall(r'"((?:android|ui|screen|setting|content|value|editor|csv|unit|mail|clinical|guide|diagnostics|call|phone|web|audio|personal\.error|radio\.backup)\.[a-zA-Z0-9_.]+)"',path.read_text(encoding='utf-8')):
                 if key.endswith('.') or key in ['content.json']:continue
                 # These are typed backup payload filenames, never user-facing message keys.
-                if path.name=='PatientSnapshot.kt' and key in ('clinical.rdb','clinical.verify'):continue
+                if path.name in ('PatientSnapshot.kt','PatientRestoreStage.kt') and key in ('clinical.rdb','clinical.verify'):continue
                 self.assertTrue(key in self.packs['sl'],f'{path.name}: {key}')
     def test_diagnostics_dynamic_keys(self):
         source=(ROOT/'app/src/main/java/com/rehab2/calls/CallDiagnostics.kt').read_text(encoding='utf-8')

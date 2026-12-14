@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED kandidat 1030 / 11218: podpisana CI 49178663741; emulator 49178767216 SUCCESS z 248 S0 + 20 OTA in sintetično nadgradnjo iz 1028. JVM 38 AI zapis + 38 slog + 21 večjezični predlogi; 53 lokalizacijskih testov. Na fizični SM-X306B ostaja 1028 (229 S0 + 20 OTA, 1051 zunanjih datotek nespremenjenih; ni celovita kopija). Grafiki A/B sta v pripravi zunaj Codexa; 0.5 samo referenca. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED 1046 signed CI 49197699767; SM-X306B + VOG-L29 isolated signed-code tests 431 S0 + 140 snapshot checks each. Emulator owner enrollment/reopen/admin/advanced verified; remaining recovery-help fixture FAILED_TEST, fix prepared. 1048 staging/image/signature tests pending. No patient REHAB install or public OTA changes. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1048 / 11236 – priprava obnove in meje slik (IN_PROGRESS)
+
+VERIFIED 1046: podpisana CI 49197699767, APK SHA-256 `de4ea0010a572bf70569106d1624157612aa4d199d921073b6caee90962a9b0d`; certifikat nespremenjen. Na SM-X306B/Android 16 in VOG-L29/Android 10 uspe 431 izoliranih S0 ter 140 preverjanj inventarja/arhiva/nastavitev/baze. Preizkusi uporabljajo podpisano kodo v lastnem UID in sintetične podatke, brez nadgradnje REHAB ali dostopa do živega profila. Emulator 49199092793 potrdi lastniško potrditev Androida, vzpostavitev PIN-a, preklic in ponovni dostop admin/advanced po zagonu; nato test obnovitvene pomoči napačno obravnava manjkajočo privzeto jezikovno datoteko kot napako ukaza. Celoten UI zato FAILED_TEST, lastniški koraki imajo ločene dokaze. Test obstoja datoteke je popravljen.
+
+1048 pripravi obnovljene domene v NOVO zasebno mapo: tipizirane nastavitve ponovno prebere in primerja, klinično bazo ponovno šifrira s ciljnim ključem; zavrne tuje poverilnice in nevarne nastavitve govorne storitve. Staging ne zamenja živega profila. Izolirani preizkus pripravi pravi PNG, identiteto, povezave, kontakte, nastavitve in vse vrste zapisov, z možnostjo prenosa istega šifriranega sintetičnega arhiva na drugo napravo. Glasovne datoteke v tej kopiji so sintetični bajti; to NI dokaz predvajanja.
+
+Slikovni resolver omeji stare absolutne poti na aplikacijsko mapo ikon in ohrani varne relativne oblike; osebna shramba ostane ločena. Validator ne preskoči slik SYSTEM in zavrne manjkajočo, pokvarjeno ali preveliko sliko. Dve diagnostični vrstici govora ne zapisujeta več besedila ali slikovnih poti. Popravek preverjanja podpisov obravnava dokazano prazni SigningInfo na Huawei Android 10 z obstoječim podpisnim podatkom; prazni/napačni podpisi ostanejo zavrnjeni. Namenjena nativna preverjanja še sledijo.
+
+Ročno pregledan inventar: en nov zapis typed XML izključno v nov stage in ena uporaba šifrirane baze v stage. Nobene samodejne potrditve drugih inventarnih odklonov. S0 še NI zaključen: živa aktivacija obnove, preslikava starih absolutnih poti, samodejne kopije in zaključni fizični sprejem so odprti. Javni OTA in nameščene pacientove aplikacije ostajajo nespremenjeni.
 
 ### Kandidat 1046 / 11234 – popravek nativne sinhronizacije imenika (IN_PROGRESS)
 

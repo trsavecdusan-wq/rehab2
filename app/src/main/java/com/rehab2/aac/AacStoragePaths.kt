@@ -113,20 +113,21 @@ object AacStoragePaths {
             return null
         }
 
+        val externalFilesDir = context.getExternalFilesDir(null) ?: return null
+        val iconRoot = File(externalFilesDir,"NovaRehab/icons")
         val directFile = File(rawPath)
         if (directFile.isAbsolute) {
-            return directFile
+            return IconPathBoundary.resolve(iconRoot,directFile)
         }
 
-        val externalFilesDir = context.getExternalFilesDir(null) ?: return null
         val normalizedPath = rawPath.replace('\\', '/').removePrefix("/")
 
         if (normalizedPath.startsWith("NovaRehab/icons/", ignoreCase = true)) {
-            return File(externalFilesDir, normalizedPath)
+            return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, normalizedPath))
         }
 
         if (normalizedPath.startsWith("icons/", ignoreCase = true)) {
-            return File(externalFilesDir, "NovaRehab/$normalizedPath")
+            return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, "NovaRehab/$normalizedPath"))
         }
 
         val baseRelativeDir = when (iconSource) {
@@ -151,6 +152,6 @@ object AacStoragePaths {
             baseRelativeDir + normalizedPath
         }
 
-        return File(externalFilesDir, fullRelativePath)
+        return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, fullRelativePath))
     }
 }

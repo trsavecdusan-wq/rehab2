@@ -4,6 +4,16 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1048 / 11236 – priprava obnove in meje slik (IN_PROGRESS)
+
+VERIFIED 1046: podpisana CI 49197699767, APK SHA-256 `de4ea0010a572bf70569106d1624157612aa4d199d921073b6caee90962a9b0d`; certifikat nespremenjen. Na SM-X306B/Android 16 in VOG-L29/Android 10 uspe 431 izoliranih S0 ter 140 preverjanj inventarja/arhiva/nastavitev/baze. Preizkusi uporabljajo podpisano kodo v lastnem UID in sintetične podatke, brez nadgradnje REHAB ali dostopa do živega profila. Emulator 49199092793 potrdi lastniško potrditev Androida, vzpostavitev PIN-a, preklic in ponovni dostop admin/advanced po zagonu; nato test obnovitvene pomoči napačno obravnava manjkajočo privzeto jezikovno datoteko kot napako ukaza. Celoten UI zato FAILED_TEST, lastniški koraki imajo ločene dokaze. Test obstoja datoteke je popravljen.
+
+1048 pripravi obnovljene domene v NOVO zasebno mapo: tipizirane nastavitve ponovno prebere in primerja, klinično bazo ponovno šifrira s ciljnim ključem; zavrne tuje poverilnice in nevarne nastavitve govorne storitve. Staging ne zamenja živega profila. Izolirani preizkus pripravi pravi PNG, identiteto, povezave, kontakte, nastavitve in vse vrste zapisov, z možnostjo prenosa istega šifriranega sintetičnega arhiva na drugo napravo. Glasovne datoteke v tej kopiji so sintetični bajti; to NI dokaz predvajanja.
+
+Slikovni resolver omeji stare absolutne poti na aplikacijsko mapo ikon in ohrani varne relativne oblike; osebna shramba ostane ločena. Validator ne preskoči slik SYSTEM in zavrne manjkajočo, pokvarjeno ali preveliko sliko. Dve diagnostični vrstici govora ne zapisujeta več besedila ali slikovnih poti. Popravek preverjanja podpisov obravnava dokazano prazni SigningInfo na Huawei Android 10 z obstoječim podpisnim podatkom; prazni/napačni podpisi ostanejo zavrnjeni. Namenjena nativna preverjanja še sledijo.
+
+Ročno pregledan inventar: en nov zapis typed XML izključno v nov stage in ena uporaba šifrirane baze v stage. Nobene samodejne potrditve drugih inventarnih odklonov. S0 še NI zaključen: živa aktivacija obnove, preslikava starih absolutnih poti, samodejne kopije in zaključni fizični sprejem so odprti. Javni OTA in nameščene pacientove aplikacije ostajajo nespremenjeni.
+
 ### 1046: nativni test je odkril in omejil regresijo zapisovalnika
 
 1044 ima uspešen celotni podpisani CI 49195506017, vendar emulator 49195522973 zavrne prvi zapis. Ista koda je preverjena na SM-X306B v izoliranem testnem UID brez nadgradnje REHAB: vzrok je `NoSuchFieldException: O_DIRECTORY`. Namizni adapter je uporabljal neobstoječ javni API in zato ni zaznal regresije. 1046 odstrani ta člen; imenik odpre prek javnega O_RDONLY, preveri fstat/S_ISDIR in izvede fsync. To je popravek dejansko opažene napake, ne trditev o uspešnem fizičnem sprejemu. Nativna ponovitev je obvezna.

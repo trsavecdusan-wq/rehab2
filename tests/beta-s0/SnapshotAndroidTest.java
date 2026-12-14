@@ -11,6 +11,8 @@ import org.json.*;
  * Own inspector UID only. No live restore, credentials, patient reads, or replacement of REHAB. */
 public final class SnapshotAndroidTest {
     static int checks;
+    static boolean exportFixture;
+    static final String PATIENT="11111111-2222-4333-8444-555555555555",PHOTO="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png";
     static void check(boolean value)throws Exception {checks++;if(!value)throw new IOException("Snapshot check "+checks);}
     static void write(File root,String path,String value)throws Exception {S0AndroidTest.write(new File(root,path),value);}
     static Object api(ClassLoader loader,String name)throws Exception{return loader.loadClass(name).getField("INSTANCE").get(null);}
@@ -34,15 +36,69 @@ public final class SnapshotAndroidTest {
         if(before.isDirectory()) {String[] a=before.list(),b=after.list();check(a!=null&&b!=null);Arrays.sort(a);Arrays.sort(b);check(Arrays.equals(a,b));for(String name:a)same(new File(before,name),new File(after,name));}
         else check(Arrays.equals(S0AndroidTest.read(before),S0AndroidTest.read(after)));
     }
+    static void copy(File from,File to)throws Exception {
+        check(to.getParentFile().isDirectory()||to.getParentFile().mkdirs());check(to.createNewFile());
+        try(InputStream input=new FileInputStream(from);FileOutputStream output=new FileOutputStream(to)){byte[] buffer=new byte[8192];int n;while((n=input.read(buffer))!=-1)output.write(buffer,0,n);output.getFD().sync();}
+    }
+    static void photo(File target)throws Exception {
+        target.getParentFile().mkdirs();android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(8,4,android.graphics.Bitmap.Config.ARGB_8888);b.eraseColor(0xff4488cc);
+        try(FileOutputStream output=new FileOutputStream(target)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,output));output.getFD().sync();}finally{b.recycle();}
+    }
+    static String verifyStage(Context owner,ClassLoader loader,File tree,File root)throws Exception {
+        final File application=new File(root,"new-application");check(new File(application,"private").mkdirs());
+        Context destination=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return new File(application,"private");}};
+        Object restore=api(loader,"com.rehab2.data.PatientRestoreStage");
+        File stage=new File(destination.getNoBackupFilesDir(),"backup-v1/ready");
+        File speech=new File(tree,"speech-settings.json");byte[] speechOriginal=S0AndroidTest.read(speech);
+        for(String invalid:Arrays.asList("{\"present\":true,\"value\":{\"apiKey\":\"synthetic-rejected\"}}",
+                "{\"present\":true,\"value\":{\"baseUrl\":\"http://example.invalid\"}}",
+                "{\"present\":true,\"value\":{\"speed\":0}}","{\"present\":false,\"value\":{}}")) {
+            S0AndroidTest.write(speech,invalid);
+            denied(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);check(!stage.exists());
+        }
+        try(FileOutputStream output=new FileOutputStream(speech)){output.write(speechOriginal);output.getFD().sync();}
+        File injected=new File(tree,"private/security/injected.bin");S0AndroidTest.write(injected,"synthetic-untrusted-credential");
+        denied(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);check(!stage.exists());
+        check(injected.delete());check(injected.getParentFile().delete());
+        call(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);
+        same(new File(tree,"external-0"),new File(stage,"external-0"));same(new File(tree,"files"),new File(stage,"files"));
+        Class<?> imageStore=loader.loadClass("com.rehab2.patient.PatientImageStore");Object images=imageStore.getConstructor(File.class).newInstance(new File(stage,"private/aac-patients"));
+        check(imageStore.getMethod("currentPatientId").invoke(images).equals(PATIENT));
+        File original=(File)imageStore.getMethod("resolve",String.class,String.class).invoke(images,PATIENT,"water");
+        check(original!=null);android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(original.getPath());check(bitmap!=null&&bitmap.getWidth()==8&&bitmap.getHeight()==4);bitmap.recycle();
+        File prefs=new File(stage,"shared_prefs/rehab2_prefs.xml");check(prefs.isFile());
+        String xml=new String(S0AndroidTest.read(prefs),"UTF-8");check(!xml.contains("synthetic-not-an-actual-pin")&&xml.contains(Long.toString(Long.MAX_VALUE)));
+        final File privateFiles=new File(stage,"private");Context readContext=new ContextWrapper(owner){@Override public File getNoBackupFilesDir(){return privateFiles;}};
+        Class<?> dbType=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=dbType.getConstructor(Context.class).newInstance(readContext);
+        for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
+            List<?> records=(List<?>)dbType.getMethod("list",String.class,String.class).invoke(db,PATIENT,kind);check(records.size()==1);
+            JSONObject value=(JSONObject)records.get(0).getClass().getMethod("getValue").invoke(records.get(0));check(value.getString("original").equals("Їжак / čšž"));
+        }
+        dbType.getMethod("close").invoke(db);
+        denied(restore,"prepare",new Class[]{Context.class,File.class,File.class},destination,tree,stage);
+        check(original.isFile());return "staged identity, personal photo decode, exact preferences and all 9 DB kinds verified";
+    }
+    public static String imported(Context owner,String candidateHash)throws Exception {
+        checks=0;File root=new File(owner.getCacheDir(),"s0-transfer-"+UUID.randomUUID());check(root.mkdir());
+        try {
+            ClassLoader loader=VerifiedCandidate.load(owner,candidateHash,root);
+            File source=new File(owner.getExternalFilesDir(null),"s0-synthetic-transfer.rhb"),unpacked=new File(root,"unpacked");
+            check(source.isFile()&&source.length()<4*1024*1024);
+            loader.loadClass("com.rehab2.data.PatientArchive").getMethod("restore",File.class,File.class,char[].class)
+                .invoke(null,source,unpacked,"synthetic-archive-passphrase".toCharArray());
+            String verified=verifyStage(owner,loader,new File(unpacked,"tree"),root);
+            return "PASS "+checks+" transferred synthetic archive checks: "+verified+"; actual patient untouched; live publication not claimed";
+        }finally{S0AndroidTest.cleanup(root);}
+    }
     public static String run(Context owner,ClassLoader loader,File root)throws Exception {
         checks=0;Set<String> preferences=new HashSet<>();String prefix="snapshot_"+UUID.randomUUID()+"_";
         try {
             Context source=sandbox(owner,new File(root,"source"),prefix+"s_",preferences);
             Context destination=sandbox(owner,new File(root,"destination"),prefix+"d_",preferences);
-            String patient="11111111-2222-4333-8444-555555555555";
+            String patient=PATIENT;
             write(source.getNoBackupFilesDir(),"aac-patients/active.properties","_version=1\npatientId="+patient+"\nlegacyPatientId="+patient);
-            write(source.getNoBackupFilesDir(),"aac-patients/"+patient+"/images.properties","_version=1\nwater=personal.png\n");
-            write(source.getNoBackupFilesDir(),"aac-patients/"+patient+"/images/personal.png","synthetic-original-photo");
+            write(source.getNoBackupFilesDir(),"aac-patients/"+patient+"/images.properties","_version=1\nwater="+PHOTO+"\n");
+            photo(new File(source.getNoBackupFilesDir(),"aac-patients/"+patient+"/originals/"+PHOTO));
             write(source.getNoBackupFilesDir(),"learning/"+patient+"/personal.wav","synthetic-personal-voice");
             write(source.getNoBackupFilesDir(),"live-patients/"+patient+"/drafts/report.json","{\"original\":\"Мені добре.\"}");
             write(source.getExternalFilesDir(null),"NovaRehab/data/aac_items.json","{\"items\":[{\"id\":\"water\",\"children\":[\"own\"],\"placements\":[{\"position5x5\":8}]}]}");
@@ -56,6 +112,7 @@ public final class SnapshotAndroidTest {
             source.getSharedPreferences("rehab2_prefs",0).edit().putString("admin_pin","synthetic-not-an-actual-pin").putBoolean("keep",true).putLong("exact",Long.MAX_VALUE).putFloat("speed",.88f).putInt("grid",5).putStringSet("languages",new HashSet<String>(Arrays.asList("sl","uk"))).commit();
             source.getSharedPreferences("aac_calls_v1_"+patient,0).edit().putString("contacts","[{\"name\":\"Synthetic contact\"}]").commit();
             List<String> names=Arrays.asList("rehab2_prefs","aac_calls_v1_"+patient);
+            for(String name:names)copy(new File(owner.getFilesDir().getParentFile(),"shared_prefs/"+prefix+"s_"+name+".xml"),new File(source.getFilesDir().getParentFile(),"shared_prefs/"+name+".xml"));
             Object pref=api(loader,"com.rehab2.data.PortablePreferences"),snapshot=api(loader,"com.rehab2.data.PatientSnapshot");
             Class<?>[] captureSignature={Context.class,List.class};
             JSONObject captured=(JSONObject)call(pref,"capture",captureSignature,source,names);
@@ -73,12 +130,17 @@ public final class SnapshotAndroidTest {
             }
             database.getMethod("close").invoke(db);
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
-            call(snapshot,"prepare",new Class[]{Context.class,File.class,List.class},source,stage,names);
+            call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
             check(new File(stage,"clinical.rdb").isFile());check(!new File(stage,"private/security").exists());check(!new File(stage,"private/live-backend.json").exists());check(!new File(stage,"files/updates").exists());
             Class<?> archive=loader.loadClass("com.rehab2.data.PatientArchive");File encrypted=new File(root,"profile.rhb"),restored=new File(root,"restored");char[] password="synthetic-archive-passphrase".toCharArray();
             archive.getMethod("create",File.class,File.class,char[].class).invoke(null,stage,encrypted,password);
             archive.getMethod("restore",File.class,File.class,char[].class).invoke(null,encrypted,restored,password);
             same(stage,new File(restored,"tree"));
+            verifyStage(owner,loader,new File(restored,"tree"),root);
+            String export="";
+            if(exportFixture) {
+                File saved=new File(owner.getExternalFilesDir(null),"s0-synthetic-profile-"+UUID.randomUUID()+".rhb");copy(encrypted,saved);export="; synthetic export="+saved.getName();
+            }
             Object restoredDb=database.getConstructor(Context.class).newInstance(destination);
             try(InputStream input=new FileInputStream(new File(restored,"tree/clinical.rdb"))){database.getMethod("restorePortable",InputStream.class).invoke(restoredDb,input);}
             for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
@@ -90,7 +152,7 @@ public final class SnapshotAndroidTest {
             write(source.getNoBackupFilesDir(),"unknown-patient-data/new.json","{\"doNotLose\":true}");
             File refused=new File(source.getNoBackupFilesDir(),"backup-v1/refused");
             denied(snapshot,"prepare",new Class[]{Context.class,File.class,List.class},source,refused,names);check(!refused.exists());check(new File(stage,"snapshot.json").exists());
-            return "PASS "+checks+" isolated snapshot/archive/preferences/9-kind DB checks; live activation and cross-device acceptance not claimed";
+            return "PASS "+checks+" isolated snapshot/archive/preferences/9-kind DB and prepared restore checks; live activation not claimed"+export;
         } finally {for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();}
     }
 }

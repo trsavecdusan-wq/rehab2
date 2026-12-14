@@ -2580,10 +2580,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     ) {
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         recordLastAudioEvent(
-            "AAC speech diag phase=$phase itemId=${item.id} labelSl='${item.labelSl}' speechTextSl='${item.speakTextSl.orEmpty().take(70)}' speechText='${item.speechText.orEmpty().take(70)}' resolved='${resolvedSpeechText.take(70)}'"
+            "AAC speech diag phase=$phase language=$normalizedLanguage resolvedLength=${resolvedSpeechText.length}"
         )
         recordLastAudioEvent(
-            "AAC speech diag itemId=${item.id} final='${finalSpeechText.take(70)}' sourcePath=$sourcePath language=$normalizedLanguage labelResolved='${resolvedLabel.take(50)}' imagePath='${item.imagePath}' iconSource=${item.iconSource}"
+            "AAC speech diag finalLength=${finalSpeechText.length} labelLength=${resolvedLabel.length} iconSource=${item.iconSource}"
         )
     }
 

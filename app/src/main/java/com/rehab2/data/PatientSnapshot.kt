@@ -58,7 +58,7 @@ object PatientSnapshot {
         check(size==file.length()){"SNAPSHOT_CHANGED"}
         return Stamp(size,sha.digest().joinToString(""){"%02x".format(it)},false)
     }
-    private fun inventory(sources:List<Source>):Map<String,Stamp> {
+    private fun inventory(sources:List<Source>,rejectExcluded:Boolean=false):Map<String,Stamp> {
         val rows=sortedMapOf<String,Stamp>();var bytes=0L
         for(source in sources) {
             check(source.directory.isDirectory){"SNAPSHOT_SOURCE_UNAVAILABLE"}
@@ -69,7 +69,7 @@ object PatientSnapshot {
                     val relative=prefix+file.name
                     check(relative.length<=1024&&relative.count{it=='/'}<32&&file.name !in setOf(".","..")&&file.name.none{it.isISOControl()||it=='\\'||it==':'}){"SNAPSHOT_PATH"}
                     check(file.canonicalFile==File(directory.canonicalFile,file.name)&&file.canonicalPath.startsWith(root.path+File.separator)){"SNAPSHOT_LINK"}
-                    if(!included(source.key,relative))continue
+                    if(!included(source.key,relative)){check(!rejectExcluded){"RESTORE_EXCLUDED_DATA"};continue}
                     check(rows.size<MAX_FILES){"SNAPSHOT_COUNT"}
                     val stamp=if(file.isDirectory)Stamp(0,"",true) else digest(file)
                     bytes+=stamp.size;check(bytes<=ProtectedEnvelope.STREAM_LIMIT-16*1024*1024){"SNAPSHOT_SIZE"}
@@ -84,6 +84,31 @@ object PatientSnapshot {
     private fun write(file:File,bytes:ByteArray) {
         check(file.parentFile!!.isDirectory||file.parentFile!!.mkdirs());check(file.createNewFile())
         FileOutputStream(file).use{it.write(bytes);it.fd.sync()}
+    }
+    /** Only an already authenticated archive tree may enter this copy operation.
+     * Rejects injected device credentials instead of silently importing/dropping them. */
+    internal fun copyPortableDomains(sources:List<Source>,target:File) {
+        val before=inventory(sources,true)
+        copyInventory(sources,target,before)
+        check(before==inventory(sources,true)){"RESTORE_SOURCE_CHANGED"}
+    }
+    private fun copyInventory(sources:List<Source>,target:File,before:Map<String,Stamp>) {
+        for(source in sources)check(File(target,source.key).mkdir())
+        val sourceByKey=sources.associateBy{it.key}
+        for((path,stamp)in before) {
+            val destination=File(target,path)
+            if(stamp.directory){check(destination.mkdir());continue}
+            val source=File(sourceByKey.getValue(path.substringBefore('/')).directory,path.substringAfter('/'))
+            check(destination.createNewFile())
+            source.inputStream().use{input->FileOutputStream(destination).use{out->
+                val buffer=ByteArray(65536);var size=0L
+                while(true){val n=input.read(buffer);if(n<0)break;size+=n;check(size<=stamp.size){"SNAPSHOT_CHANGED"};out.write(buffer,0,n)}
+                check(size==stamp.size);out.fd.sync()
+            }}
+            check(digest(destination)==stamp){"SNAPSHOT_COPY_VERIFY"}
+        }
+        for(path in before.filterValues{it.directory}.keys.sortedByDescending{it.count{c->c=='/'}})PlatformAtomicFiles.syncDirectory(File(target,path))
+        for(source in sources)PlatformAtomicFiles.syncDirectory(File(target,source.key))
     }
     private fun publicSpeech(c:Context):JSONObject {
         // Direct strict store read: corruption must not turn a configured voice into defaults.
@@ -119,20 +144,7 @@ object PatientSnapshot {
             val speech=publicSpeech(c) // completes an already-defined legacy credential migration first
             val preferences=PortablePreferences.capture(c,preferenceNames)
             val before=inventory(roots)
-            for(source in roots)check(File(newStage,source.key).mkdir())
-            val sourceByKey=roots.associateBy{it.key}
-            for((path,stamp)in before) {
-                val target=File(newStage,path)
-                if(stamp.directory){check(target.mkdir());continue}
-                val source=File(sourceByKey.getValue(path.substringBefore('/')).directory,path.substringAfter('/'))
-                check(target.createNewFile())
-                source.inputStream().use{input->FileOutputStream(target).use{out->
-                    val buffer=ByteArray(65536);var size=0L
-                    while(true){val n=input.read(buffer);if(n<0)break;size+=n;check(size<=stamp.size){"SNAPSHOT_CHANGED"};out.write(buffer,0,n)}
-                    check(size==stamp.size);out.fd.sync()
-                }}
-                check(digest(target)==stamp){"SNAPSHOT_COPY_VERIFY"}
-            }
+            copyInventory(roots,newStage,before)
             val db=File(newStage,"clinical.rdb");database(c,db)
             write(File(newStage,"preferences.json"),preferences.toString().toByteArray(Charsets.UTF_8))
             write(File(newStage,"speech-settings.json"),speech.toString().toByteArray(Charsets.UTF_8))

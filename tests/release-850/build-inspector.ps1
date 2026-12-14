@@ -10,7 +10,7 @@ $classesDir=Join-Path $out ("classes-"+[guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $classesDir,"$out/dex","$out/assets" | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'tests/aac-recovery/legacy-route-fixture.json') -Destination "$out/assets/legacy-route-fixture.json"
 Copy-Item -LiteralPath (Join-Path $repo 'tests/beta-s0/foreign-signer.apk') -Destination "$out/assets/foreign-signer.apk"
-& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d $classesDir (Join-Path $PSScriptRoot 'DumpInstrumentation.java') (Join-Path $PSScriptRoot 'DesignPreviewActivity.java') (Join-Path $repo 'tests/content/SocaAndroidTest.java') (Join-Path $repo 'tests/beta-s0/S0AndroidTest.java') (Join-Path $repo 'tests/beta-s0/SnapshotAndroidTest.java') (Join-Path $repo 'tests/beta-s0/VerifiedCandidate.java') (Join-Path $repo 'tests/beta-s0/OtaAndroidTest.java')
+& javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $androidJar -d $classesDir (Join-Path $PSScriptRoot 'DumpInstrumentation.java') (Join-Path $PSScriptRoot 'DesignPreviewActivity.java') (Join-Path $repo 'tests/content/SocaAndroidTest.java') (Join-Path $repo 'tests/beta-s0/S0AndroidTest.java') (Join-Path $repo 'tests/beta-s0/SnapshotAndroidTest.java') (Join-Path $repo 'tests/beta-s0/IconPathsAndroidTest.java') (Join-Path $repo 'tests/beta-s0/VerifiedCandidate.java') (Join-Path $repo 'tests/beta-s0/OtaAndroidTest.java')
 if($LASTEXITCODE){throw 'Inspector javac failed'}
 & jar cf "$out/classes.jar" -C $classesDir .
 if($LASTEXITCODE){throw 'Inspector class packaging failed'}

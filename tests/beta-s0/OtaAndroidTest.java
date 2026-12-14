@@ -15,12 +15,25 @@ public final class OtaAndroidTest {
     interface Action {void run()throws Exception;}
     static void reject(Action a)throws Exception {try{a.run();}catch(InvocationTargetException e){if(e.getCause() instanceof IllegalArgumentException || e.getCause() instanceof IllegalStateException){checks++;return;}throw e;}throw new Exception("Expected OTA refusal");}
     public static String run(Context owner)throws Exception {
+        return run(owner,null);
+    }
+    public static String run(Context owner,String candidateHash)throws Exception {
+        File stage=new File(owner.getCacheDir(),"ota-candidate-"+UUID.randomUUID());if(!stage.mkdir())throw new IOException("OTA test stage");
+        try {
+            ClassLoader loader=candidateHash==null?new dalvik.system.PathClassLoader(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,OtaAndroidTest.class.getClassLoader()):VerifiedCandidate.load(owner,candidateHash,stage);
+            return execute(owner,loader);
+        } finally {S0AndroidTest.cleanup(stage);}
+    }
+    private static String execute(Context owner,ClassLoader loader)throws Exception {
         checks=0;
         Context rehab=owner.createPackageContext("com.rehab2",0);
         File apk=new File(owner.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir);
-        ClassLoader loader=new dalvik.system.PathClassLoader(apk.getPath(),OtaAndroidTest.class.getClassLoader());
         Class<?> trust=loader.loadClass("com.rehab2.update.ApkTrust"),expected=loader.loadClass("com.rehab2.update.ApkTrust$Expected");
         Object api=trust.getField("INSTANCE").get(null);
+        Method signers=trust.getDeclaredMethod("signatures",PackageInfo.class);signers.setAccessible(true);
+        PackageInfo absent=new PackageInfo();check(((Set<?>)signers.invoke(api,absent)).isEmpty());
+        PackageInfo legacy=owner.getPackageManager().getPackageInfo("com.rehab2",PackageManager.GET_SIGNATURES);
+        legacy.signingInfo=null;check(!((Set<?>)signers.invoke(api,legacy)).isEmpty());
         Method verify=trust.getMethod("verify",Context.class,File.class,expected,boolean.class);
         String hash=(String)trust.getMethod("sha256",File.class).invoke(api,apk);
         PackageInfo info=owner.getPackageManager().getPackageInfo("com.rehab2",0);

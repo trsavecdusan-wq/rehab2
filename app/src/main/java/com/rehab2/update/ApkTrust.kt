@@ -15,7 +15,7 @@ object ApkTrust {
         info.versionCode.toLong()
     }
     private fun signatures(info: PackageInfo): Set<String> {
-        val values = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else {
+        val values = if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) info.signingInfo!!.apkContentsSigners else {
             @Suppress("DEPRECATION")
             info.signatures
         }
@@ -32,7 +32,9 @@ object ApkTrust {
     @Suppress("DEPRECATION")
     fun verify(context: Context, file: File, expected: Expected? = null, installing: Boolean = true): PackageInfo {
         check(file.isFile && file.length() in 1..536870912L) { "APK_SIZE" }
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        // Some Android 10 vendor builds omit SigningInfo for an archive. Request both
+        // verified representations; an empty signer set still rejects the APK.
+        val flags = PackageManager.GET_SIGNATURES or if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
         val installed = context.packageManager.getPackageInfo(context.packageName, flags)
         val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: error("APK_PARSE")
         check(archive.packageName == installed.packageName) { "APK_PACKAGE" }

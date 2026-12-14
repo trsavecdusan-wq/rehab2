@@ -73,7 +73,7 @@ object AacContentPackValidator {
             missingPaths += AacStoragePaths.ARASAAC_ICONS_DIR
         }
 
-        val valid = missingPaths.isEmpty() && brokenProfileFiles.isEmpty() && unreadableFiles.isEmpty()
+        val valid = missingPaths.isEmpty() && brokenProfileFiles.isEmpty() && unreadableFiles.isEmpty() && missingIconReferences.isEmpty()
 
         return Result(
             valid = valid,
@@ -100,6 +100,7 @@ object AacContentPackValidator {
         }
         if (itemsArray.length() == 0) {
             warnings += "AAC items JSON contains no items."
+            unreadableFiles += file.name
             return
         }
 
@@ -108,6 +109,7 @@ object AacContentPackValidator {
             val itemId = item.optString("id").trim().ifBlank { "item_$index" }
             val imagePath = item.optString("imagePath").trim()
             val iconSource = parseIconSource(item.optString("iconSource"))
+            if(imagePath.isBlank()&&item.optBoolean("imageRequired",false))missingIconReferences += "item:$itemId missing required icon"
             collectMissingIconReference(
                 context = context,
                 ownerLabel = "item:$itemId",
@@ -182,12 +184,14 @@ object AacContentPackValidator {
         warnings: MutableList<String>,
         missingIconReferences: MutableSet<String>
     ) {
-        if (imagePath.isBlank() || iconSource == IconSource.SYSTEM) {
+        // Text-only entries can intentionally omit an image. Every declared reference,
+        // including SYSTEM, must resolve to a decodable local image to be called valid.
+        if (imagePath.isBlank()) {
             return
         }
 
         val resolved = AacStoragePaths.resolveIconFile(context, imagePath, iconSource)
-        val exists = resolved?.exists() == true && resolved.isFile
+        val exists = resolved?.isFile == true && readableImage(resolved)
         if (!exists) {
             val warning = "$ownerLabel missing icon: $imagePath"
             warnings += warning
@@ -195,17 +199,30 @@ object AacContentPackValidator {
         }
     }
 
+    private fun readableImage(file:File):Boolean = try {
+        if(file.length() !in 1..25L*1024*1024)false else {
+            val bounds=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            android.graphics.BitmapFactory.decodeFile(file.path,bounds)
+            if(bounds.outWidth<=0||bounds.outHeight<=0||bounds.outWidth.toLong()*bounds.outHeight>64L*1024*1024)false else {
+                var sample=1
+                while(bounds.outWidth/sample>256||bounds.outHeight/sample>256)sample*=2
+                val bitmap=android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})
+                (bitmap!=null).also{bitmap?.recycle()}
+            }
+        }
+    } catch(_:Exception){false}
+
     private fun readJsonRoot(file: File, unreadableFiles: MutableList<String>): Any? {
         return try {
-            val json = file.readText(Charsets.UTF_8).trim()
-            when {
-                json.startsWith("[") -> JSONArray(json)
-                json.startsWith("{") -> JSONObject(json)
-                else -> {
-                    unreadableFiles += file.name
-                    null
-                }
+            fun parse(bytes:ByteArray):Any {
+                val text=String(bytes,Charsets.UTF_8);check(text.toByteArray(Charsets.UTF_8).contentEquals(bytes))
+                val parser=org.json.JSONTokener(text);val value=parser.nextValue()
+                check((value is JSONArray||value is JSONObject)&&parser.nextClean()=='\u0000')
+                if(file.name=="aac_items.json")AacDocumentStore.validate(bytes,true)
+                return value
             }
+            val store=com.rehab2.data.RecoverableFileStore(file,16*1024*1024,{parse(it)},{a,b->com.rehab2.data.PlatformAtomicFiles.replace(a,b)})
+            parse(store.read()?:error("Missing content"))
         } catch (_: Exception) {
             unreadableFiles += file.name
             null

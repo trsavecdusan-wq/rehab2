@@ -79,8 +79,9 @@ public final class S0AndroidTest {
             personalizationCredentials(loader, isolated, privateFiles);
             databaseArchive(loader, isolated, sandbox);
             homeTransaction(loader, sandbox);
+            String imagePaths=IconPathsAndroidTest.run(owner,loader,new File(sandbox,"icon-paths"));
             String snapshot=SnapshotAndroidTest.run(owner,loader,new File(sandbox,"snapshot"));
-            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+snapshot;
+            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+imagePaths+"; "+snapshot;
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);

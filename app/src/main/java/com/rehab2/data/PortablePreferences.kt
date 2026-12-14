@@ -60,6 +60,10 @@ object PortablePreferences {
         val directory=File(c.filesDir.parentFile,"shared_prefs")
         for(name in names) {
             require(portable(name));val file=File(directory,"$name.xml")
+            check(readPersisted(file)==c.getSharedPreferences(name,0).all){"PREFERENCES_NOT_QUIESCENT"}
+        }
+    }
+    private fun readPersisted(file:File):Map<String,Any> {
             check(file.isFile&&file.length() in 1..16L*1024*1024){"PREFERENCES_XML_SIZE"}
             val bytes=file.inputStream().use{input->
                 val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
@@ -86,8 +90,7 @@ object PortablePreferences {
             }
             check(parser.eventType==org.xmlpull.v1.XmlPullParser.END_TAG&&parser.name=="map")
             while(parser.next()!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT)check(parser.eventType==org.xmlpull.v1.XmlPullParser.TEXT&&parser.isWhitespace)
-            check(values==c.getSharedPreferences(name,0).all){"PREFERENCES_NOT_QUIESCENT"}
-        }
+            return values
     }
     fun capture(c:Context,names:List<String>):JSONObject {
         require(names.size<=2000&&names.distinct().size==names.size)
@@ -138,6 +141,30 @@ object PortablePreferences {
         return result
     }
     fun validate(root:JSONObject){decoded(root)}
+    /** Prepare Android's typed XML in a new private restore stage. No live preference
+     * instance is cleared or edited; publication requires a cold-start transaction. */
+    fun writeStaged(directory:File,root:JSONObject) {
+        val documents=decoded(root)
+        check(!directory.exists()&&directory.mkdir()){"PREFERENCES_STAGE_EXISTS"}
+        for((name,values)in documents) {
+            val file=File(directory,"$name.xml");check(file.createNewFile())
+            java.io.FileOutputStream(file).use{output->
+                val xml=android.util.Xml.newSerializer();xml.setOutput(output,"UTF-8");xml.startDocument("UTF-8",true);xml.startTag(null,"map")
+                for((key,value)in values) {
+                    when(value) {
+                        is String->{xml.startTag(null,"string");xml.attribute(null,"name",key);xml.text(value);xml.endTag(null,"string")}
+                        is Set<*>->{xml.startTag(null,"set");xml.attribute(null,"name",key)
+                            for(item in value){xml.startTag(null,"string");xml.text(item as String);xml.endTag(null,"string")};xml.endTag(null,"set")}
+                        else->{val type=when(value){is Int->"int";is Long->"long";is Float->"float";is Boolean->"boolean";else->error("PREFERENCES_TYPE")}
+                            xml.startTag(null,type);xml.attribute(null,"name",key);xml.attribute(null,"value",value.toString());xml.endTag(null,type)}
+                    }
+                }
+                xml.endTag(null,"map");xml.endDocument();xml.flush();output.fd.sync()
+            }
+            check(readPersisted(file)==values){"PREFERENCES_STAGE_VERIFY"}
+        }
+        PlatformAtomicFiles.syncDirectory(directory)
+    }
     /** Caller owns a NEW stage. All documents validated and all destinations empty before any write. */
     fun restoreIntoEmpty(c:Context,root:JSONObject) {
         val values=decoded(root)
