@@ -13,6 +13,7 @@ public final class TechnicalAudioEvent {
         // Navigation diagnosis uses complete fixed tokens, never labels, URLs or IDs.
         // Reject even a valid prefix with an appended private payload.
         if (raw.startsWith("NAV ")) {
+            if (raw.matches("NAV input kind=(none|device|injected|key) ageMs=[0-9]{1,6} pointers=([0-9]|10)")) return raw;
             if (raw.matches("NAV (language_(opened|selected|cancelled|dismissed)|music_(radio|module)|config orientation=[0-2] font=[0-9]{1,3} call=[01])")) return raw;
             return "";
         }

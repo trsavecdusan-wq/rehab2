@@ -137,6 +137,14 @@ public final class SnapshotAndroidTest {
             return "PASS "+checks+" transferred synthetic archive checks: "+verified+"; actual patient untouched; live publication not claimed";
         }finally{S0AndroidTest.cleanup(root);}
     }
+    /** Focused backup regression: do not repeat unrelated UI, PIN or sorting tests. */
+    public static String candidate(Context owner,String candidateHash)throws Exception {
+        if(!owner.getPackageName().equals("com.novarehab.ui850"))throw new IOException("Isolated UID required");
+        File root=new File(owner.getCacheDir(),"snapshot-focused-"+UUID.randomUUID());
+        if(!root.mkdir())throw new IOException("Snapshot fixture directory");
+        try {return run(owner,VerifiedCandidate.load(owner,candidateHash,root),new File(root,"fixture"));}
+        finally {S0AndroidTest.cleanup(root);}
+    }
     public static String run(Context owner,ClassLoader loader,File root)throws Exception {
         checks=0;Set<String> preferences=new HashSet<>();String prefix="snapshot_"+UUID.randomUUID()+"_";List<File> externalRoots=new ArrayList<>();
         try {
@@ -324,6 +332,32 @@ public final class SnapshotAndroidTest {
             for(String name:new File(source.getNoBackupFilesDir(),"backup-v1").list())check(!name.startsWith("snapshot-")&&!name.startsWith("verify-")&&!name.startsWith("restore-check-"));
             File backupRead=new File(root,"complete-restored");archive.getMethod("restore",File.class,File.class,char[].class).invoke(null,completedArchive,backupRead,backupPassword);
             same(stage,new File(backupRead,"tree"));Arrays.fill(backupPassword,'\0');
+            // Retain the specifically observed opaque artifacts without interpreting or
+            // activating them. Unknown names still fail; directory/oversize impostors fail.
+            for(String[] artifact:new String[][]{{"files","rList"},{"external-0","check852-ui.xml"}}) {
+                File base=artifact[0].equals("files")?source.getFilesDir():source.getExternalFilesDir(null);
+                File value=new File(base,artifact[1]);
+                S0AndroidTest.write(value,"synthetic opaque original bytes");
+                denied(snapshot,"included",new Class[]{String.class,String.class},artifact[0],artifact[1]+".unknown");
+                check(value.delete());check(value.mkdir());
+                denied(snapshot,"prepare",new Class[]{Context.class,File.class},source,new File(source.getNoBackupFilesDir(),"backup-v1/retained-directory"));
+                check(value.delete());
+                try(RandomAccessFile huge=new RandomAccessFile(value,"rw")){huge.setLength(1024*1024+1);}
+                denied(snapshot,"prepare",new Class[]{Context.class,File.class},source,new File(source.getNoBackupFilesDir(),"backup-v1/retained-large"));
+                S0AndroidTest.write(value,"synthetic opaque original bytes");
+            }
+            Object retainedBackup=call(backups,"create",new Class[]{Context.class,char[].class},source,"synthetic-retained-backup".toCharArray());
+            File retainedTree=new File(root,"retained-archive");
+            archive.getMethod("restore",File.class,File.class,char[].class).invoke(null,call(retainedBackup,"getArchive",new Class[]{}),retainedTree,"synthetic-retained-backup".toCharArray());
+            File retainedStage=new File(destination.getNoBackupFilesDir(),"backup-v1/retained-ready");
+            call(api(loader,"com.rehab2.data.PatientRestoreStage"),"prepare",new Class[]{Context.class,File.class,File.class},destination,new File(retainedTree,"tree"),retainedStage);
+            for(String[] artifact:new String[][]{{"files","rList"},{"external-0","check852-ui.xml"}}) {
+                File original=new File(artifact[0].equals("files")?source.getFilesDir():source.getExternalFilesDir(null),artifact[1]);
+                same(original,new File(retainedTree,"tree/"+artifact[0]+"/"+artifact[1]));
+                check(!new File(retainedStage,artifact[0]+"/"+artifact[1]).exists());
+                File retainedDir=new File(retainedStage,"files/NovaRehab2/recovery-retained/"+artifact[0]);
+                File[] retained=retainedDir.listFiles();check(retained!=null&&retained.length==1);same(original,retained[0]);
+            }
             // Unreviewed material cannot disappear from an allegedly complete backup.
             write(source.getNoBackupFilesDir(),"unknown-patient-data/new.json","{\"doNotLose\":true}");
             File refused=new File(source.getNoBackupFilesDir(),"backup-v1/refused");

@@ -34,6 +34,10 @@ object PatientSnapshot {
     // Exact roots only. Never transfer browser runtime state to a different installation.
     private fun installationDirectory(domain:String,path:String)=
         (domain=="private"&&path==".webview")||(domain=="files"&&path=="phenotype_storage_info")
+    // Observed legacy artifacts whose original bytes must not be discarded. Their
+    // payload is never deserialized. Restore retains them outside active runtime paths.
+    internal fun retainedArtifact(domain:String,path:String)=
+        (domain=="files"&&path=="rList")||(domain=="external-0"&&path=="check852-ui.xml")
     data class Source(val key:String,val directory:File)
     data class Stamp(val size:Long,val digest:String,val directory:Boolean)
     data class Prepared(val directory:File,val files:Int,val bytes:Long)
@@ -49,6 +53,7 @@ object PatientSnapshot {
      * Unknown roots stop the operation, so a new module cannot silently fall out of backups. */
     fun included(domain:String,path:String):Boolean {
         val top=path.substringBefore('/')
+        if(retainedArtifact(domain,path))return true
         if(installationFile(domain,path)||installationDirectory(domain,path))return false
         if(domain=="private") {
             if(top in setOf("security","backup-v1")||credentialFiles.any{variant(top,it)}||
@@ -83,6 +88,7 @@ object PatientSnapshot {
                     val relative=prefix+file.name
                     check(relative.length<=1024&&relative.count{it=='/'}<32&&file.name !in setOf(".","..")&&file.name.none{it.isISOControl()||it=='\\'||it==':'}){"SNAPSHOT_PATH"}
                     check(file.canonicalFile==File(directory.canonicalFile,file.name)&&file.canonicalPath.startsWith(root.path+File.separator)){"SNAPSHOT_LINK"}
+                    if(retainedArtifact(source.key,relative))check(file.isFile&&file.length()<=1024*1024){"SNAPSHOT_RETAINED_ARTIFACT"}
                     if(!included(source.key,relative)){
                         check(!installationFile(source.key,relative)||file.isFile){"SNAPSHOT_RUNTIME_NOT_FILE"}
                         check(!installationDirectory(source.key,relative)||file.isDirectory){"SNAPSHOT_RUNTIME_NOT_DIRECTORY"}

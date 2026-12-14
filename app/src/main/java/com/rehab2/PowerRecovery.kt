@@ -60,7 +60,11 @@ object PowerRecovery {
                 val slept=prefs(c).getBoolean("slept",false)
                 record(c,true)
                 val power=c.getSystemService(Context.POWER_SERVICE) as PowerManager
-                if(!power.isInteractive&&(slept||KioskPolicy.home(c)||KioskPolicy.enabled(c)))wake(c)
+                val charging=c.getSharedPreferences("rehab2_prefs",Context.MODE_PRIVATE).getBoolean("keep_screen_on_while_charging",true)
+                val companion=com.rehab2.calls.CallNetwork.peer(c)
+                val requested=PowerWakePolicy.shouldWake(power.isInteractive,companion,charging,slept,KioskPolicy.home(c),KioskPolicy.enabled(c))
+                Log.i("NovaPower","connected interactive=${power.isInteractive} charging=$charging companion=$companion wake=$requested")
+                if(requested)wake(c)
                 prefs(c).edit().putBoolean("slept",false).apply()
             }
             Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED->{

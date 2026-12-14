@@ -47,7 +47,8 @@ def backup_reader_ui(active,owner,pref,marker):
  assert shell('cat '+legacy)==config
  # Remove only this disposable emulator's deliberate unknown fixture.
  shell('rm '+unknown);shell('rmdir '+data+'/no_backup/s0-unreviewed')
- shell('rm '+runtime)
+ # Keep the observed opaque file: backup preserves its bytes; staged restore
+ # retains it separately instead of activating an unclassified runtime payload.
  original_active=shell(f'cat {root}/active.properties')
  original_contacts=shell('cat '+pref)
  accepted=backup()
@@ -64,6 +65,7 @@ def backup_reader_ui(active,owner,pref,marker):
  assert hashlib.sha256(encrypted).hexdigest()==values['sha256']
  assert encrypted[:5]==b'RHBK\x02' and b'synthetic personal file' not in encrypted and b'SYNTHETIC_NOT_AN_ACTUAL_KEY' not in encrypted
  assert shell('cat '+legacy)==config
+ assert shell('cat '+runtime)=='SYNTHETIC_PRIVATE_TEXT_MUST_NOT_BE_PRINTED'
  assert shell(f'cat {root}/active.properties')==original_active
  assert shell('cat '+pref)==original_contacts
  assert 'synthetic personal file' in shell('cat '+marker)
@@ -75,7 +77,10 @@ def backup_reader_ui(active,owner,pref,marker):
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
  assert 'CI Contact' in shell('cat '+pref)
- probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
- (out/'beta-s0-android.txt').write_text(probe);assert 's0SafetyTest=PASS' in probe,probe
+ # Target only backup changes here. Full S0 remains a separate checkpoint scenario.
+ shell('mkdir -p /sdcard/Android/data/com.novarehab.ui850/files')
+ adb('push','build/ui850/candidate/rehab-release.apk','/sdcard/Android/data/com.novarehab.ui850/files/s0-candidate.apk')
+ probe=adb('shell','am','instrument','-w','-e','snapshotOnly','true','-e','s0CandidateHash',candidate_hash,'com.novarehab.ui850/.DumpInstrumentation')
+ (out/'beta-s0-android.txt').write_text(probe);assert 'snapshotOnly=PASS' in probe,probe
  checks.append(probe.strip())
  (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'disposable signed emulator cold backup before upgrade; no real patient, no physical acceptance'},indent=2))

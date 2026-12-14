@@ -4024,8 +4024,26 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun buildMainAacItems(): List<AacItem> = com.rehab2.aac.AacRuntimeDefaults.items()
 
+    private var navigationInputAt=0L
+    private var navigationInputKind="none"
+    private var navigationPointers=0
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)navigationPointers=0
+        navigationPointers=maxOf(navigationPointers,event.pointerCount).coerceAtMost(10)
+        navigationInputAt=android.os.SystemClock.elapsedRealtime()
+        navigationInputKind=if(event.device?.isVirtual==false)"device" else "injected"
+        return super.dispatchTouchEvent(event)
+    }
+    private fun traceNavigationInput() {
+        val age=(android.os.SystemClock.elapsedRealtime()-navigationInputAt).coerceIn(0L,999999L)
+        // No labels, coordinates, hardware identifiers or conversation content.
+        recordLastAudioEvent("NAV input kind=$navigationInputKind ageMs=$age pointers=$navigationPointers")
+    }
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            navigationInputAt=android.os.SystemClock.elapsedRealtime()
+            navigationInputKind="key"
+            navigationPointers=0
             when (event.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP,
                 KeyEvent.KEYCODE_VOLUME_DOWN,
@@ -4941,6 +4959,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         recordLastAudioEvent("RADIO tile click index=${index + 1}")
         if (index == MP3_TILE_INDEX) {
             recordLastAudioEvent("NAV music_radio")
+            traceNavigationInput()
             recordLastAudioEvent("RADIO MP3 tile opens local music")
             radioPlayerController.stop()
             activeStationKey = null
@@ -4971,7 +4990,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         radioPlayerController.play(station.streamUrl)
     }
 
-    internal fun traceMusicModuleEntry() = recordLastAudioEvent("NAV music_module")
+    internal fun traceMusicModuleEntry() {
+        recordLastAudioEvent("NAV music_module")
+        traceNavigationInput()
+    }
 
     private fun recordLastAudioEvent(event: String) {
         val safeEvent = com.rehab2.aac.TechnicalAudioEvent.redact(event)

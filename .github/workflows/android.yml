@@ -54,6 +54,8 @@ jobs:
           java -cp build/beta-s0 com.rehab2.data.VerifiedZipSourceTest
       - name: Test package A latest selection and diagnostic privacy
         run: |
+          javac -encoding UTF-8 -d build/power-navigation app/src/main/java/com/rehab2/PowerWakePolicy.java app/src/main/java/com/rehab2/aac/TechnicalAudioEvent.java tests/beta-s0/PowerNavigationTest.java
+          java -cp build/power-navigation PowerNavigationTest
           javac -encoding UTF-8 -d build/package-a-policy app/src/main/java/com/rehab2/aac/LatestSelectionRequests.java app/src/main/java/com/rehab2/aac/TechnicalAudioEvent.java app/src/main/java/com/rehab2/aac/AacSpeechRequestPolicy.java tests/package-a/PackageARegressionTest.java
           java -cp build/package-a-policy PackageARegressionTest
       - name: Test package B acknowledged speech start gate

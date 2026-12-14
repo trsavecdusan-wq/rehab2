@@ -59,6 +59,22 @@ object PatientRestoreStage {
         check(allowed.isDirectory||allowed.mkdirs());check(newStage.mkdir()){"RESTORE_STAGE_EXISTS"}
         try {
             PatientSnapshot.copyPortableDomains(sources,newStage)
+            // The archive keeps exact original paths and bytes. Opaque legacy artifacts
+            // are retained, but must not be loaded as live runtime state on another device.
+            for((domain,name) in listOf("files" to "rList","external-0" to "check852-ui.xml")) {
+                val original=File(newStage,"$domain/$name")
+                if(!original.exists())continue
+                val bytes=original.readBytes()
+                val digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
+                val retained=File(newStage,"files/NovaRehab2/recovery-retained/$domain/$name.$digest")
+                check(retained.parentFile!!.isDirectory||retained.parentFile!!.mkdirs())
+                if(retained.exists()) {
+                    check(retained.isFile&&retained.length()==bytes.size.toLong()&&retained.readBytes().contentEquals(bytes)){"RESTORE_RETAINED_CONFLICT"}
+                    check(original.delete())
+                } else check(original.renameTo(retained)){"RESTORE_RETAINED_MOVE"}
+                PlatformAtomicFiles.syncDirectory(retained.parentFile!!)
+                PlatformAtomicFiles.syncDirectory(original.parentFile!!)
+            }
             PortablePreferences.writeStaged(File(newStage,"shared_prefs"),preferences)
             val stageContext=object:ContextWrapper(c) {
                 override fun getApplicationContext():Context=this

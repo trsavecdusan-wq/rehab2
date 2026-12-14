@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1070, emulator backup reader and native S0 checks on SM-X306B/VOG-L29. Actual backups refuse unreviewed runtime storage/preferences; 1072 handles verified AndroidX/Chromium/Phenotype names and guards learned statistics. rList unresolved. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1072, focused backup/graphics tests on SM-X306B and VOG-L29, actual encrypted phone backup. Physical SM-X306B 1028 home/pain submenu/NE return observed. Unwanted raw touchscreen events observed; no user-touch attribution. Candidate 1074 preserves opaque artifacts and fixes charging-wake eligibility. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Nujna fizična prioriteta / kandidat 1074 – IN_PROGRESS
+
+[Dejanski pregled in sprejemni kriteriji](docs/BETA1_PHYSICAL_PRIORITY_REVIEW.md). SM-X306B ima še 1.2.1028 / 11216. GLASBO odpira pot `NAV music_radio`; med bralnim pregledom gonilnik zaslona oddaja veliko vhodnih dogodkov brez našega pošiljanja dotikov. Uporabnik potrjuje normalno delovanje brez USB, nato neuspešno prebujanje ob priklopu. Električni/mehanski vzrok vhodov NI dokazan; uporabnikovih dotikov ne predpostavljamo. Dejanski zajemi glavne mreže, podikon BOLI ME (OKO/UHO) in vrnitve prek NE so pregledani. Govorni predvajalnik začne in zaključi posnetek; poslušalna kakovost ni potrjena. Začasna glasnost 6/15 je vrnjena na začetnih 0/15.
+
+1072 Android 49302067009 in emulator 49302170637 SUCCESS. Na obeh napravah uspeta ciljni preverjanji kopije/obnove in zaščite slik; ostalih že uspešnih sklopov ne ponavljamo. **Dejanska šifrirana kopija VOG-L29 je preverjena**, 1.020 datotek / 179.624.636 bajtov, iz kode 11120, prenesena na računalnik s ponovnim preverjanjem hasha in DPAPI-zaščitenim ključem. Pravi profil ni obnovljen.
+
+1074 ohrani dejansko opaženi `files/rList` (SM-X306B: 149 bajtov, serializirani zapis) in `external-0/check852-ui.xml` v šifriranem arhivu. Neznane vsebine ne deserializira ali izpusti; priprava obnove jo ohrani pod `NovaRehab2/recovery-retained`, izven aktivne runtime poti. Točne poti, vrsta in velikost so omejene, ostale nepoznane poti ostajajo zavrnjene. Kopiji tablic še nista potrjeni. Lokalni Kotlin/Java prevod in 17 ciljnih testov prebujanja/diagnostike ter 53 lokalizacijskih preverjanj uspejo; podpisani CI in nativno preverjanje novih sprememb še sledita. Inventarna sprememba je samo dodano branje obstoječe nastavitve polnjenja.
+
+S0.1–S0.7 ostajajo PARTIAL; S0.8 NOT_TESTED. Znane odprte točke: celoten fizični sprejem POMOČ/NUJNO, preostali zapisovalniki/večdatotečni uvozi, živa obnova/samodejne kopije, celotno drevo položajev, dejanska migracija poverilnic, fizični rollback, vključitev nove zbirke v komunikator in nadgradnja vseh treh naprav. 58 zgodovinskih poti ostaja preverjenih iz prejšnjega sklopa. Novi grafik A/B ne aktiviramo na slepo; javni OTA ostane nespremenjen.
 
 ### Kandidat 1072 / 11260 – ohranitev statistik in sistemski inventar (IN_PROGRESS)
 
