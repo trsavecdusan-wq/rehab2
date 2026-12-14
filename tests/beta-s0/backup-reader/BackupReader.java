@@ -1,0 +1,84 @@
+package com.novarehab.s0backup;
+
+import android.app.Application;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.pm.*;
+import android.os.Bundle;
+import java.io.*;
+import java.lang.reflect.*;
+import java.security.*;
+import java.util.*;
+
+/** One-time pre-upgrade backup bridge. Android requires the installed app's signing
+ * certificate to run this instrumentation. No exported component, PIN reset, data
+ * restore, arbitrary path or network operation exists. Never shipped in REHAB/OTA.
+ * The old application's initialization is deliberately NOT run: its background
+ * patient writers and schema migrations must not start during a cold backup.
+ */
+public final class BackupReader extends Instrumentation {
+    private String mode,expected,key;
+    @Override public Application newApplication(ClassLoader ignored,String className,Context context)throws InstantiationException,IllegalAccessException,ClassNotFoundException {
+        return Instrumentation.newApplication(Application.class,context);
+    }
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        mode=args==null?null:args.getString("mode");expected=args==null?null:args.getString("candidateHash");key=args==null?null:args.getString("backupKey");
+        if(args!=null)args.remove("backupKey");start();
+    }
+    static String hex(byte[] value){StringBuilder s=new StringBuilder();for(byte b:value)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
+    static String digest(File file)throws Exception {
+        MessageDigest sha=MessageDigest.getInstance("SHA-256");try(InputStream input=new FileInputStream(file)){byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1)sha.update(buffer,0,n);}return hex(sha.digest());
+    }
+    static Set<String> signers(PackageInfo info)throws Exception {
+        android.content.pm.Signature[] signatures=android.os.Build.VERSION.SDK_INT>=28&&info.signingInfo!=null?info.signingInfo.getApkContentsSigners():info.signatures;
+        if(signatures==null||signatures.length==0)throw new IOException("BACKUP_SIGNER_REQUIRED");
+        Set<String> values=new HashSet<>();for(android.content.pm.Signature s:signatures)values.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));return values;
+    }
+    static void copy(InputStream input,File target,long limit)throws Exception {
+        if(!target.createNewFile())throw new IOException("BACKUP_NEW_FILE_REQUIRED");
+        try(FileOutputStream output=new FileOutputStream(target)){byte[] buffer=new byte[65536];long count=0;int n;while((n=input.read(buffer))!=-1){count+=n;if(count>limit)throw new IOException("BACKUP_SIZE");output.write(buffer,0,n);}output.getFD().sync();}
+    }
+    @Override public void onStart() {
+        Bundle result=new Bundle();File session=null;char[] password=null;
+        try {
+            if(!"backup".equals(mode)||expected==null||!expected.matches("[a-f0-9]{64}")||key==null||!key.matches("[A-Za-z0-9_-]{64}"))throw new IOException("BACKUP_REQUEST");
+            password=key.toCharArray();key=null;
+            Context c=getTargetContext();if(!c.getPackageName().equals("com.rehab2"))throw new IOException("BACKUP_TARGET");
+            File base=new File(c.getNoBackupFilesDir(),"backup-v1");if(!base.isDirectory()&&!base.mkdirs())throw new IOException("BACKUP_STORAGE");
+            if(!base.getCanonicalFile().equals(new File(c.getNoBackupFilesDir().getCanonicalFile(),"backup-v1")))throw new IOException("BACKUP_BOUNDARY");
+            session=new File(base,"reader-"+UUID.randomUUID());if(!session.mkdir())throw new IOException("BACKUP_STAGE");
+            File candidate=new File(session,"verified-reader.apk");
+            try(InputStream input=getContext().getAssets().open("candidate.apk")){copy(input,candidate,512L*1024*1024);}
+            if(!digest(candidate).equals(expected))throw new IOException("BACKUP_READER_HASH");
+            int flags=PackageManager.GET_SIGNATURES|(android.os.Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:0);
+            PackageInfo installed=c.getPackageManager().getPackageInfo("com.rehab2",flags),reader=c.getPackageManager().getPackageArchiveInfo(candidate.getPath(),flags);
+            if(reader==null||!reader.packageName.equals("com.rehab2")||!signers(installed).equals(signers(reader))||reader.versionCode<installed.versionCode)throw new IOException("BACKUP_READER_SIGNATURE");
+            if(!candidate.setReadOnly())throw new IOException("BACKUP_READER_READONLY");
+            // Parent is the Android boot loader, so old target classes cannot shadow the verified reader.
+            ClassLoader loader=new dalvik.system.PathClassLoader(candidate.getPath(),ClassLoader.getSystemClassLoader().getParent());
+            Class<?> type=loader.loadClass("com.rehab2.data.PatientBackups");Object api=type.getField("INSTANCE").get(null);
+            Object backup=type.getMethod("create",Context.class,char[].class).invoke(api,c,password);
+            File archive=(File)backup.getClass().getMethod("getArchive").invoke(backup);
+            String sha=(String)backup.getClass().getMethod("getSha256").invoke(backup);
+            File exportRoot=new File(c.getExternalFilesDir(null),"backup-exports");
+            if(!exportRoot.getCanonicalFile().equals(new File(c.getExternalFilesDir(null).getCanonicalFile(),"backup-exports")))throw new IOException("BACKUP_EXPORT_BOUNDARY");
+            if(!exportRoot.isDirectory()&&!exportRoot.mkdir())throw new IOException("BACKUP_EXPORT_STORAGE");
+            File exported=new File(exportRoot,archive.getName());try(InputStream input=new FileInputStream(archive)){copy(input,exported,64L*1024*1024*1024+64L*1024*1024);}
+            if(!digest(exported).equals(sha))throw new IOException("BACKUP_EXPORT_HASH");
+            result.putString("status","VERIFIED_ENCRYPTED_BACKUP");result.putString("file",exported.getName());result.putString("sha256",sha);
+            result.putInt("sourceVersionCode",installed.versionCode);
+            result.putInt("files",(Integer)backup.getClass().getMethod("getFiles").invoke(backup));
+            result.putLong("bytes",(Long)backup.getClass().getMethod("getBytes").invoke(backup));
+        }catch(Throwable failure) {
+            Throwable cause=failure;while(cause.getCause()!=null&&cause.getCause()!=cause)cause=cause.getCause();
+            String code=cause.getMessage();if(code==null||!code.matches("[A-Z_]{1,100}"))code="BACKUP_FAILED_"+cause.getClass().getSimpleName().replaceAll("[^A-Za-z]","");
+            result.putString("status","FAILED");result.putString("reason",code);
+        }finally {
+            key=null;if(password!=null)Arrays.fill(password,'\0');
+            // This session contains only the embedded signed APK, never patient content.
+            if(session!=null){File apk=new File(session,"verified-reader.apk");apk.delete();session.delete();}
+        }
+        finish(-1,result);
+    }
+}

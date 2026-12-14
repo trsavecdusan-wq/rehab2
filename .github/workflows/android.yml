@@ -205,6 +205,21 @@ jobs:
           name: rehab2-main-release-apk
           path: rehab-release.apk
 
+      # Internal one-time backup reader: never a release asset or production APK entry point.
+      - name: Build signature-authorized cold backup reader
+        if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/codex/development-package-f-g'
+        run: |
+          bash tests/beta-s0/backup-reader/build.sh rehab-release.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out build/s0-backup-reader/backup-reader.apk build/s0-backup-reader/aligned.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/s0-backup-reader/backup-reader.apk
+      - name: Upload internal backup reader
+        if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/codex/development-package-f-g'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehab2-s0-backup-reader
+          path: build/s0-backup-reader/backup-reader.apk
+          retention-days: 7
+
   build-release:
     needs: observation-contract
     if: startsWith(github.ref, 'refs/tags/v')

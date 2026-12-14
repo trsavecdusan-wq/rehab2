@@ -47,6 +47,7 @@ object PatientSnapshot {
             if(variant(path,"NovaRehab2/aac/config/speech_api.json")||variant(path,"NovaRehab2/aac/config/speech_api_example.json"))return false
             if(top in filesRoots)return true
         } else if(domain.matches(Regex("external-[0-9]+"))) {
+            if(top=="backup-exports")return false // verified encrypted copies, never the only archive
             if(top in externalRoots)return true
         } else error("SNAPSHOT_DOMAIN")
         error("SNAPSHOT_UNREVIEWED_STORAGE")
@@ -112,7 +113,7 @@ object PatientSnapshot {
     }
     private fun publicSpeech(c:Context):JSONObject {
         // Direct strict store read: corruption must not turn a configured voice into defaults.
-        val configured=SpeechCredentialStore(c).read()?:return JSONObject().put("present",false)
+        val configured=SpeechCredentialStore(c).readSnapshot()?:return JSONObject().put("present",false)
         val values=JSONObject();for(key in speechFields.sorted())if(configured.has(key))values.put(key,configured.get(key))
         return JSONObject().put("present",true).put("value",values)
     }
@@ -141,7 +142,7 @@ object PatientSnapshot {
         check(newStage.canonicalFile.parentFile==allowed){"SNAPSHOT_STAGE_BOUNDARY"}
         check(allowed.isDirectory||allowed.mkdirs());check(newStage.mkdir()){"SNAPSHOT_STAGE_EXISTS"}
         try {
-            val speech=publicSpeech(c) // completes an already-defined legacy credential migration first
+            val speech=publicSpeech(c) // strict read only, including an older app's legacy file
             val preferences=PortablePreferences.capture(c,preferenceNames)
             val before=inventory(roots)
             copyInventory(roots,newStage,before)
@@ -155,7 +156,8 @@ object PatientSnapshot {
             check(digest(db)==digest(dbAfter)){"SNAPSHOT_DATABASE_CHANGED"};check(dbAfter.delete())
             val domains=JSONArray();for(source in roots)domains.put(JSONObject().put("id",source.key).put("sourceRoot",source.directory.canonicalPath))
             val manifest=JSONObject().put("schema",1).put("format","rehab-patient-snapshot")
-                .put("versionCode",com.rehab2.BuildConfig.VERSION_CODE).put("domains",domains)
+                .put("versionCode",c.packageManager.getPackageInfo(c.packageName,0).versionCode)
+                .put("readerVersionCode",com.rehab2.BuildConfig.VERSION_CODE).put("domains",domains)
                 .put("excluded",JSONArray(listOf("device-credentials-and-pin","firebase-registration","transient-call-session",
                     "startup-ledger","apk-installers","derived-export-copies","rebuildable-cache")))
             write(File(newStage,"snapshot.json"),manifest.toString().toByteArray(Charsets.UTF_8))

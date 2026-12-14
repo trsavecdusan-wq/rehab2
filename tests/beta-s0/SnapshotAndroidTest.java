@@ -144,6 +144,8 @@ public final class SnapshotAndroidTest {
             write(source.getExternalFilesDir(null),"NovaRehab/ContentPacks/URI_SOCA/manifest.json","{\"fixture\":true}");
             write(source.getFilesDir(),"NovaRehab2/aac/patients/"+patient+"/audio/sl/cached.mp3","synthetic-cached-speech");
             write(source.getFilesDir(),"music/library/song.mp3","synthetic-music");
+            String legacySpeech="{\"apiKey\":\"synthetic-private-key-not-exported\",\"voiceId\":\"echo\",\"speed\":0.75,\"baseUrl\":\"https://example.invalid/v1\"}";
+            File sourceSpeech=new File(source.getFilesDir(),"NovaRehab2/aac/config/speech_api.json");S0AndroidTest.write(sourceSpeech,legacySpeech);
             write(source.getNoBackupFilesDir(),"live-backend.json","synthetic-device-secret-excluded");
             write(source.getNoBackupFilesDir(),"security/admin-access-v1.bin","synthetic-nonportable-pin-store");
             write(source.getFilesDir(),"updates/rehab-release.apk","synthetic-installer-excluded");
@@ -170,6 +172,9 @@ public final class SnapshotAndroidTest {
             database.getMethod("close").invoke(db);
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
+            check(new String(S0AndroidTest.read(sourceSpeech),"UTF-8").equals(legacySpeech));
+            check(!new File(source.getNoBackupFilesDir(),"security/speech-provider-v1.bin").exists());
+            check(!new String(S0AndroidTest.read(new File(stage,"speech-settings.json")),"UTF-8").contains("synthetic-private-key-not-exported"));
             check(new File(stage,"clinical.rdb").isFile());check(!new File(stage,"private/security").exists());check(!new File(stage,"private/live-backend.json").exists());check(!new File(stage,"files/updates").exists());check(!new File(stage,"files/backups").exists());
             Class<?> archive=loader.loadClass("com.rehab2.data.PatientArchive");File encrypted=new File(root,"profile.rhb"),restored=new File(root,"restored");char[] password="synthetic-archive-passphrase".toCharArray();
             archive.getMethod("create",File.class,File.class,char[].class).invoke(null,stage,encrypted,password);
@@ -187,6 +192,14 @@ public final class SnapshotAndroidTest {
                 JSONObject value=(JSONObject)records.get(0).getClass().getMethod("getValue").invoke(records.get(0));check(value.getString("original").equals("Їжак / čšž"));
             }
             database.getMethod("close").invoke(restoredDb);Arrays.fill(password,'\0');
+            Object backups=api(loader,"com.rehab2.data.PatientBackups");char[] backupPassword="synthetic-complete-backup-password".toCharArray();
+            Object complete=call(backups,"create",new Class[]{Context.class,char[].class},source,backupPassword);
+            File completedArchive=(File)call(complete,"getArchive",new Class[]{});check(completedArchive.isFile());
+            check((Integer)call(complete,"getFiles",new Class[]{})>6);check(((String)call(complete,"getSha256",new Class[]{})).matches("[a-f0-9]{64}"));
+            check(new String(S0AndroidTest.read(sourceSpeech),"UTF-8").equals(legacySpeech));
+            for(String name:new File(source.getNoBackupFilesDir(),"backup-v1").list())check(!name.startsWith("snapshot-")&&!name.startsWith("verify-")&&!name.startsWith("restore-check-"));
+            File backupRead=new File(root,"complete-restored");archive.getMethod("restore",File.class,File.class,char[].class).invoke(null,completedArchive,backupRead,backupPassword);
+            same(stage,new File(backupRead,"tree"));Arrays.fill(backupPassword,'\0');
             // Unreviewed material cannot disappear from an allegedly complete backup.
             write(source.getNoBackupFilesDir(),"unknown-patient-data/new.json","{\"doNotLose\":true}");
             File refused=new File(source.getNoBackupFilesDir(),"backup-v1/refused");

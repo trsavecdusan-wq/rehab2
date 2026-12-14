@@ -239,16 +239,21 @@ public final class S0AndroidTest {
 
     static void speechCredentials(ClassLoader loader,Context context,File privateFiles)throws Exception {
         Class<?> type=loader.loadClass("com.rehab2.security.SpeechCredentialStore");Object store=type.getConstructor(Context.class).newInstance(context);
-        Method load=type.getMethod("read"),save=type.getMethod("save",JSONObject.class);
+        Method load=type.getMethod("read"),save=type.getMethod("save",JSONObject.class),snapshotRead=type.getMethod("readSnapshot");
         check(load.invoke(store)==null);
         String marker="synthetic-provider-secret-not-a-real-key";
         File legacy=new File(privateFiles,"NovaRehab2/aac/config/speech_api.json");
         JSONObject expected=new JSONObject().put("apiKey",marker).put("voiceId","echo").put("speed",0.75).put("enabled",true).put("customSetting","preserved");
         write(legacy,expected.toString());write(new File(legacy.getPath()+".bak"),expected.toString());
+        byte[] oldSource=read(legacy);
+        for(int i=0;i<2;i++)check(((JSONObject)snapshotRead.invoke(store)).toString().equals(expected.toString()));
+        check(Arrays.equals(oldSource,read(legacy)));check(Arrays.equals(oldSource,read(new File(legacy.getPath()+".bak"))));
+        check(!new File(privateFiles,"security/speech-provider-v1.bin").exists());
         JSONObject migrated=(JSONObject)load.invoke(store);
         check(migrated.toString().equals(expected.toString()));check(!legacy.exists());check(!new File(legacy.getPath()+".bak").exists());
         File encrypted=new File(privateFiles,"security/speech-provider-v1.bin");
         check(encrypted.isFile());check(!new String(read(encrypted),"UTF-8").contains(marker));
+        byte[] sourceCipher=read(encrypted);check(((JSONObject)snapshotRead.invoke(store)).toString().equals(expected.toString()));check(Arrays.equals(sourceCipher,read(encrypted)));
         Object reopened=type.getConstructor(Context.class).newInstance(context);
         check(((JSONObject)load.invoke(reopened)).getDouble("speed")==0.75);
         JSONObject next=new JSONObject(expected.toString()).put("voiceId","marin");save.invoke(reopened,next);

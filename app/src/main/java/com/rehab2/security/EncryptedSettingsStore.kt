@@ -14,7 +14,6 @@ import org.json.JSONTokener
  */
 internal class EncryptedSettingsStore(private val context:Context, private val alias:String, private val name:String, private val legacyFile:File) {
     companion object {
-        private val LOCK=Any()
         private const val LIMIT=65536
     }
     init { require(name.matches(Regex("[a-z0-9-]+"))) }
@@ -55,7 +54,7 @@ internal class EncryptedSettingsStore(private val context:Context, private val a
             val verified=requireNotNull(store.read());check(verified.contentEquals(encrypted));decode(verified)
         } finally {plain.fill(0)}
     }
-    private fun cleanMigrated(state:JSONObject) {
+    private fun cleanMigrated(state:JSONObject,remove:Boolean=true) {
         val cleanup=state.optJSONObject("legacyCleanup")?:return
         var changed=false
         // Only exact artifacts recorded inside the verified encrypted migration may be removed.
@@ -63,20 +62,37 @@ internal class EncryptedSettingsStore(private val context:Context, private val a
             val file=legacy(suffix);val bytes=bounded(file)?:continue
             try {check(digest(bytes)==cleanup.getString(suffix)) {"CONFIG_CHANGED_DURING_MIGRATION"}}
             finally {bytes.fill(0)}
-            check(file.delete()) {"CONFIG_CLEANUP_FAILED"};changed=true
+            if(remove){check(file.delete()) {"CONFIG_CLEANUP_FAILED"};changed=true}
         }
         if(changed)PlatformAtomicFiles.syncDirectory(legacy("").parentFile!!)
     }
-    fun read():JSONObject?=synchronized(LOCK) {
+    /** A backup must never migrate/delete the source configuration, especially when it
+     * protects an older installed app before an upgrade. No key is created in this path. */
+    fun readSnapshot():JSONObject?=RecoverableFileStore.atomic {
         val protected=store().read()
         if(protected!=null) {
-            val state=decode(protected);cleanMigrated(state)
-            return@synchronized state.getJSONObject("value")
+            val state=decode(protected);cleanMigrated(state,false)
+            return@atomic state.getJSONObject("value")
         }
         val parts=linkedMapOf<String,ByteArray>()
         try {
             for(suffix in listOf("",".bak",".new"))bounded(legacy(suffix))?.let{parts[suffix]=it}
-            if(parts.isEmpty())return@synchronized null
+            if(parts.isEmpty())return@atomic null
+            val current=parts[""];val backup=parts[".bak"]
+            check(current==null||backup==null||current.contentEquals(backup)){"CONFIG_RECOVERY_REQUIRED"}
+            parse(current?:backup?:error("CONFIG_RECOVERY_REQUIRED"))
+        }finally{parts.values.forEach{it.fill(0)}}
+    }
+    fun read():JSONObject?=RecoverableFileStore.atomic {
+        val protected=store().read()
+        if(protected!=null) {
+            val state=decode(protected);cleanMigrated(state)
+            return@atomic state.getJSONObject("value")
+        }
+        val parts=linkedMapOf<String,ByteArray>()
+        try {
+            for(suffix in listOf("",".bak",".new"))bounded(legacy(suffix))?.let{parts[suffix]=it}
+            if(parts.isEmpty())return@atomic null
             val current=parts[""];val backup=parts[".bak"]
             check(current==null||backup==null||current.contentEquals(backup)) {"CONFIG_RECOVERY_REQUIRED"}
             val source=current?:backup?:error("CONFIG_RECOVERY_REQUIRED")
@@ -86,7 +102,7 @@ internal class EncryptedSettingsStore(private val context:Context, private val a
             commit(null,state);cleanMigrated(state);value
         } finally {parts.values.forEach{it.fill(0)}}
     }
-    fun save(value:JSONObject)=synchronized(LOCK) {
+    fun save(value:JSONObject)=RecoverableFileStore.atomic {
         read() // Validate/migrate any existing value before replacing it.
         val state=JSONObject().put("schema",1).put("value",parse(value.toString().toByteArray(Charsets.UTF_8)))
         commit(store().read(),state)

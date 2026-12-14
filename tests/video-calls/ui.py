@@ -132,6 +132,10 @@ try:
  pref=data+'/shared_prefs/aac_calls_v1_'+owner+'.xml'
  push_text(pref,'<map><string name="contacts">'+html.escape(json.dumps(contacts))+'</string></map>')
  marker=root+'/'+owner+'/ci-upgrade-marker.txt';push_text(marker,'synthetic personal file - preserve across update')
+ if os.environ.get('VIDEO_UI_SCENARIO')=='s0_backup_reader':
+  exec(Path('tests/beta-s0/backup-reader/emulator.py').read_text())
+  backup_reader_ui(active,owner,pref,marker)
+  raise SystemExit(0)
  if os.environ.get('VIDEO_UI_SCENARIO')=='incident938':
   exec(Path('tests/incident-938/upgrade_ui.py').read_text())
   incident938_upgrade(active,owner,pref,marker)

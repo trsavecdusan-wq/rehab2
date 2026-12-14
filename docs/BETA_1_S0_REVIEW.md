@@ -4,6 +4,16 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1054 / 11242 – preverjena kopija pred nadgradnjo (IN_PROGRESS)
+
+VERIFIED 1052: podpisani CI [49263791594](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49263791594) SUCCESS; APK SHA-256 `b092401f099e7d2f41969af245c8d76a2e5c9fde7ed01cab8394878be112a977`, isti certifikat. SM-X306B in VOG-L29: vsaka 431 S0 + 27 slike + 23 poverilnice + 353 kopija/obnova + 110 objava po prekinitvi PASS. Celoten sintetični profil je objavljen v nove aktivne testne mape, nato so ponovno prebrani identiteta, fotografija, Androidove nastavitve in vseh devet vrst zapisov. Osem nativnih napak pred/po premiku preživi nadaljevanje; originali ostanejo ohranjeni. To ni zamenjava dejanskega profila. Vse izvirne pacientove aplikacije ostajajo nespremenjene.
+
+1054 odpravlja opaženo stransko spremembo pri kopiranju: branje govorne konfiguracije za kopijo je prej sprožilo migracijo/brisanje stare datoteke. Nova strogo bralna pot je namenjena tudi kopiji pred nadgradnjo starega APK; ne ustvarja ključa in ne spreminja vira. Enoten vrstni red zaklepanja prepreči inverzijo centralnega datotečnega zaklepa in shrambe poverilnic. `PatientBackups` pripravi celovito kopijo, overjeno obnovi arhiv v novo zasebno mapo, primerja celotno drevo in preveri rekonstrukcijo tipiziranih nastavitev/baze. Izvirni in bralni versionCode sta ločena. Lokalni Kotlin/Java prevod uspe; nativna preverjanja 1054 še sledijo.
+
+Za stari APK brez celovitega izvoza je pripravljen začasen razvojni bralnik varnostne kopije. Android zahteva isti podpis kot cilj; nima izvoženega komponentnega vstopa, PIN-obvoda, obnove ali omrežnih zahtev. Ne zažene starih pacientovih modulov. Uporablja samo podpisano vgrajeno bralno kodo; na računalnik prenese samo šifrirani arhiv. Obstoječe podpisovanje APK ostane; bralnik je ločen kratkotrajen CI artefakt, nikoli OTA/release. Pred uporabo na dejanskih podatkih sta obvezna nativni sintetični sprejem na obeh napravah in emulatorjev preizkus bralnika. Razvojni ukaz hrani ključ kot DPAPI zaščiteno datoteko z omejenim Windows ACL, ne v repozitoriju ali izpisu. Naprav še ne nadgrajujemo.
+
+S0 ostaja IN_PROGRESS: uporabniški/dnevni/predspremembni postopki kopiranja, varovana aktivacija žive obnove, celovit pregled drugih zapisovalnikov in končni fizični sprejem niso zaključeni. Grafiki A/B in manjkajoči zunanji reviziji niso blokada; javni OTA ostane nespremenjen.
+
 ### Kandidat 1052 / 11240 – obnovitev po prekinitvi (IN_PROGRESS)
 
 VERIFIED 1050: celotni CI [49202108805](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49202108805) SUCCESS. APK SHA-256 `51b2ef6b3cd096fc9070df350ffffa5b2679b5574c4205fe0ef7fc8da25115b3`, isti podpisni certifikat. SM-X306B in VOG-L29 uspešno izvedeta vsaka 431 S0 + 27 slikovnih + 23 poverilniških + 247 obnovitvenih preverjanj. Tokrat sta tako komunikacijsko drevo kot sintetični arhiv preverjena na dejanskem aplikacijskem zunanjem pomnilniku. Android sam ponovno prebere pripravljeni XML z vsemi tipi nastavitev. Preverjeni so šifrirana migracija endpointa/žetona, prejšnja generacija in zavrnitev poškodovanega zapisa; omrežne zahteve niso izvedene. Dejanski pacientovi profili/aplikacije niso nadgrajeni.

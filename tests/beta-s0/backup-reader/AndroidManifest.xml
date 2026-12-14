@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.novarehab.s0backup">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <queries><package android:name="com.rehab2" /></queries>
+    <application android:label="REHAB isolated backup reader" android:allowBackup="false" android:usesCleartextTraffic="false" />
+    <instrumentation android:name="com.novarehab.s0backup.BackupReader" android:targetPackage="com.rehab2" />
+</manifest>

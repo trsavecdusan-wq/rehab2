@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena. Soča 0.5 ostane referenca; ChatGPT pripravlja grafiki A/B. Zunanji reviziji bosta dostavljeni pozneje; nič od tega ne blokira S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1050 CI 49202108805; isolated real external storage SM-X306B/VOG-L29 each 431+27+23+247 PASS; 1052 cold publication native pending; S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1052 CI 49263791594; SM-X306B/VOG-L29 each 431+27+23+353+110 PASS, actual external storage and cold synthetic publication; 1054 backup reader native/emulator pending; S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1054 / 11242 – preverjena kopija pred nadgradnjo (IN_PROGRESS)
+
+VERIFIED 1052: podpisani CI [49263791594](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49263791594) SUCCESS; APK SHA-256 `b092401f099e7d2f41969af245c8d76a2e5c9fde7ed01cab8394878be112a977`, isti certifikat. SM-X306B in VOG-L29: vsaka 431 S0 + 27 slike + 23 poverilnice + 353 kopija/obnova + 110 objava po prekinitvi PASS. Celoten sintetični profil je objavljen v nove aktivne testne mape, nato so ponovno prebrani identiteta, fotografija, Androidove nastavitve in vseh devet vrst zapisov. Osem nativnih napak pred/po premiku preživi nadaljevanje; originali ostanejo ohranjeni. To ni zamenjava dejanskega profila. Vse izvirne pacientove aplikacije ostajajo nespremenjene.
+
+1054 odpravlja opaženo stransko spremembo pri kopiranju: branje govorne konfiguracije za kopijo je prej sprožilo migracijo/brisanje stare datoteke. Nova strogo bralna pot je namenjena tudi kopiji pred nadgradnjo starega APK; ne ustvarja ključa in ne spreminja vira. Enoten vrstni red zaklepanja prepreči inverzijo centralnega datotečnega zaklepa in shrambe poverilnic. `PatientBackups` pripravi celovito kopijo, overjeno obnovi arhiv v novo zasebno mapo, primerja celotno drevo in preveri rekonstrukcijo tipiziranih nastavitev/baze. Izvirni in bralni versionCode sta ločena. Lokalni Kotlin/Java prevod uspe; nativna preverjanja 1054 še sledijo.
+
+Za stari APK brez celovitega izvoza je pripravljen začasen razvojni bralnik varnostne kopije. Android zahteva isti podpis kot cilj; nima izvoženega komponentnega vstopa, PIN-obvoda, obnove ali omrežnih zahtev. Ne zažene starih pacientovih modulov. Uporablja samo podpisano vgrajeno bralno kodo; na računalnik prenese samo šifrirani arhiv. Obstoječe podpisovanje APK ostane; bralnik je ločen kratkotrajen CI artefakt, nikoli OTA/release. Pred uporabo na dejanskih podatkih sta obvezna nativni sintetični sprejem na obeh napravah in emulatorjev preizkus bralnika. Razvojni ukaz hrani ključ kot DPAPI zaščiteno datoteko z omejenim Windows ACL, ne v repozitoriju ali izpisu. Naprav še ne nadgrajujemo.
+
+S0 ostaja IN_PROGRESS: uporabniški/dnevni/predspremembni postopki kopiranja, varovana aktivacija žive obnove, celovit pregled drugih zapisovalnikov in končni fizični sprejem niso zaključeni. Grafiki A/B in manjkajoči zunanji reviziji niso blokada; javni OTA ostane nespremenjen.
 
 ### Kandidat 1052 / 11240 – obnovitev po prekinitvi (IN_PROGRESS)
 

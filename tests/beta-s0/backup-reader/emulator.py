@@ -1,0 +1,50 @@
+# Loaded exclusively after the existing CI/qemu and network-block checks in ui.py.
+def backup_reader_ui(active,owner,pref,marker):
+ import hashlib
+ candidate_hash=hashlib.sha256(Path('build/ui850/candidate/rehab-release.apk').read_bytes()).hexdigest()
+ reader='com.novarehab.s0backup/com.novarehab.s0backup.BackupReader'
+ legacy=data+'/files/NovaRehab2/aac/config/speech_api.json'
+ config=json.dumps(dict(apiKey='SYNTHETIC_NOT_AN_ACTUAL_KEY',voiceId='echo',speed=0.75,baseUrl='https://example.invalid/v1'))
+ push_text(legacy,config)
+ unknown=data+'/no_backup/s0-unreviewed/fixture.txt'
+ push_text(unknown,'synthetic preservation sentinel')
+ adb('install','-r','build/ui850/backup-reader/backup-reader.apk')
+ # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
+ def backup():
+  return adb('shell','am','instrument','-w','-e','mode','backup','-e','candidateHash',candidate_hash,
+             '-e','backupKey','a'*64,reader)
+ rejected=backup()
+ (out/'cold-backup-refused.txt').write_text(rejected)
+ assert 'status=FAILED' in rejected and 'reason=SNAPSHOT_UNREVIEWED_STORAGE' in rejected,rejected
+ assert shell('cat '+unknown)=='synthetic preservation sentinel'
+ assert shell('cat '+legacy)==config
+ # Remove only this disposable emulator's deliberate unknown fixture.
+ shell('rm '+unknown);shell('rmdir '+data+'/no_backup/s0-unreviewed')
+ original_active=shell(f'cat {root}/active.properties')
+ original_contacts=shell('cat '+pref)
+ accepted=backup()
+ (out/'cold-backup-result.txt').write_text(accepted)
+ assert 'status=VERIFIED_ENCRYPTED_BACKUP' in accepted,accepted
+ values=dict(re.findall(r'^INSTRUMENTATION_RESULT: (\w+)=(.*)$',accepted,re.M))
+ filename=values['file'];assert re.fullmatch(r'[a-f0-9-]{36}\.rhb',filename)
+ local=out/'synthetic-cold-profile.rhb'
+ adb('pull','/sdcard/Android/data/com.rehab2/files/backup-exports/'+filename,str(local))
+ encrypted=local.read_bytes()
+ assert hashlib.sha256(encrypted).hexdigest()==values['sha256']
+ assert encrypted[:5]==b'RHBK\x02' and b'synthetic personal file' not in encrypted and b'SYNTHETIC_NOT_AN_ACTUAL_KEY' not in encrypted
+ assert shell('cat '+legacy)==config
+ assert shell(f'cat {root}/active.properties')==original_active
+ assert shell('cat '+pref)==original_contacts
+ assert 'synthetic personal file' in shell('cat '+marker)
+ assert not shell(f'find {data}/no_backup/backup-v1 -maxdepth 1 -type d -name "snapshot-*"').strip()
+ assert not shell(f'find {data}/no_backup/backup-v1 -maxdepth 1 -type d -name "verify-*"').strip()
+ adb('uninstall','com.novarehab.s0backup')
+ checks.append('Signed cold backup reader refuses unknown storage; complete encrypted export independently hashed; original identity/contact/personal file and legacy speech credentials unchanged; no network or patient-module startup')
+ adb('install','-r','build/ui850/candidate/rehab-release.apk');restart();save('after-verified-cold-backup-upgrade')
+ assert shell(f'cat {root}/active.properties')==active
+ assert 'synthetic personal file' in shell('cat '+marker)
+ assert 'CI Contact' in shell('cat '+pref)
+ probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
+ (out/'beta-s0-android.txt').write_text(probe);assert 's0SafetyTest=PASS' in probe,probe
+ checks.append(probe.strip())
+ (out/'checks.json').write_text(json.dumps({'passed':checks,'scope':'disposable signed emulator cold backup before upgrade; no real patient, no physical acceptance'},indent=2))
