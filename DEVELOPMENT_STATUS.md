@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1056 CI 49269282418; native corrupt-database preservation FAILED_TEST on both devices; cold backup reader emulator FAILED_TEST. Candidate 1058 fixes destructive default handler; acceptance pending; S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1058 and SM-X306B native acceptance; VOG-L29 readonly transaction FAILED_TEST; emulator Firebase heartbeat inventory FAILED_TEST; 1060 corrections and native Soča 0.6 acceptance pending. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1060 / 11248 – bralna kopija in Soča 0.6 (IN_PROGRESS)
+
+1058: podpisani CI 49272609497 SUCCESS, SHA-256 `a8bd67720d23918ab640179f22b1061dea4a7fce3f3cf580405019a6b664f7e0`, isti certifikat. SM-X306B: 438 S0 + 27 slike + 30 poverilnice + 510 kopija/obnova + 110 prekinjena objava PASS v ločeni testni aplikaciji. VOG-L29: FAILED_TEST pri strogo bralnem izvozu SQLite. Ohranitev poškodovanega vira je zdaj preverjena; nadaljnji izvoz na Androidu 10 zavrne transakcijo IMMEDIATE. `beginTransactionNonExclusive` zahteva zapisovalno transakcijo ([Android API](https://developer.android.com/reference/android/database/sqlite/SQLiteDatabase#beginTransactionNonExclusive())). 1060 ohrani OPEN_READONLY in namesto tega preveri data_version ter prstne odtise baze/WAL/dnevnika pred in po izvozu; sočasna sprememba zavrne celoten stage. Nova nativna regresija med izvozom izvede dejanski commit iz drugega ročaja.
+
+Emulator 1058 / 49272660586 FAILED_TEST na imenu Firebaseove pomožne nastavitvene datoteke. Pregledan je samo inventar sintetičnega emulatorja: FirebaseHeartBeat uporablja dva base64url dela, ločena z znakom plus. Ozko prepoznani napravi lasten zapis se ne prenaša; neznane datoteke, nepravilna imena in pacientovi podatki ostanejo strogo preverjeni. Novi testi preverijo tudi neveljavne sorodne zapise in ohranitev vira.
+
+URI Soča 0.6: obstoječi nespremenljivi uvoznik podpira različico sheme 2, deljene pare A/B, ločene reference, omejitev 256 MiB in preverbo vseh PNG. Stara shema ohrani 128 MiB mejo. Lokalno pripravljen paket ima 1171 datotek / identiteto `921fe84711e5eb270e004324ef9b2ff0cc52c76211f0a37cccaf4918f982a90b`; nobenih pacientovih vezav ali aktivacije. 38 Python + 43 JVM preverjanj zbirke + 17 preverjanj splošnega vsebinskega paketa uspe. Nativni sprejem nove sheme še NOT_TESTED. Javna objava slik ni dovoljena/preverjena; slike ostajajo izključno lokalne.
+
+S0 NI zaključen. Pred dejanskimi kopijami in nadgradnjo ostajata uspeh prednadgradnega bralnika in nativni sprejem na obeh napravah. Vse tri naprave so povezane; REHAB še ni nadgrajen. Javni OTA ostaja nespremenjen.
 
 ### Kandidat 1058 / 11246 – ohranitev poškodovane baze (IN_PROGRESS)
 

@@ -113,16 +113,24 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
      * for a zero-byte/corrupt database. Opening is read-only and never creates a key. */
     @Synchronized fun exportSnapshot(output:java.io.OutputStream) {
         check(sourceFile.canonicalFile==java.io.File(sourceFile.parentFile!!.canonicalFile,sourceFile.name)&&sourceFile.isFile&&sourceFile.length()>=100){"SNAPSHOT_DATABASE_FILE"}
+        // beginTransactionNonExclusive is IMMEDIATE (a writer) on older Android.
+        // A backup runs with writers quiescent; detect any concurrent commit instead
+        // of requesting a write lock or invoking helper creation/migration on the source.
+        fun sourceState()=listOf("","-wal","-journal").map{suffix->
+            PatientArchive.fingerprint(java.io.File(sourceFile.path+suffix))
+        }
+        val before=sourceState()
         SQLiteDatabase.openDatabase(sourceFile.path,null,SQLiteDatabase.OPEN_READONLY,PRESERVE_CORRUPTION).use { db->
             check(db.version==1){"SNAPSHOT_DATABASE_VERSION"}
-            db.beginTransactionNonExclusive()
-            try {
-                db.rawQuery("PRAGMA quick_check",null).use{q->check(q.moveToFirst()&&q.getString(0)=="ok"&&!q.moveToNext()){"SNAPSHOT_DATABASE_INTEGRITY"}}
-                val tables=db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='android_metadata'",null).use{q->buildSet{while(q.moveToNext())add(q.getString(0))}}
-                check(tables==setOf("patients","records","migrations")){"SNAPSHOT_DATABASE_SCHEMA"}
-                exportRecords(db,output)
-            }finally{db.endTransaction()}
+            fun dataVersion()=db.rawQuery("PRAGMA data_version",null).use{q->check(q.moveToFirst());q.getLong(0)}
+            val version=dataVersion()
+            db.rawQuery("PRAGMA quick_check",null).use{q->check(q.moveToFirst()&&q.getString(0)=="ok"&&!q.moveToNext()){"SNAPSHOT_DATABASE_INTEGRITY"}}
+            val tables=db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='android_metadata'",null).use{q->buildSet{while(q.moveToNext())add(q.getString(0))}}
+            check(tables==setOf("patients","records","migrations")){"SNAPSHOT_DATABASE_SCHEMA"}
+            exportRecords(db,output)
+            check(version==dataVersion()&&before==sourceState()){"SNAPSHOT_DATABASE_CHANGED"}
         }
+        check(before==sourceState()){"SNAPSHOT_DATABASE_CHANGED"}
     }
     private fun exportRecords(db:SQLiteDatabase,output:java.io.OutputStream) {
         val out=java.io.DataOutputStream(output)

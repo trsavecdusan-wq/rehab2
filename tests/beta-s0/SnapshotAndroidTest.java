@@ -164,6 +164,15 @@ public final class SnapshotAndroidTest {
             denied(pref,"restoreIntoEmpty",new Class[]{Context.class,JSONObject.class},destination,captured);
             denied(pref,"portable",new Class[]{String.class},"new_module_unreviewed");
             check(!(Boolean)call(pref,"portable",new Class[]{String.class},"call_push"));
+            String heartbeat="FirebaseHeartBeatW0RFRkFVTFRd+MToyMzQ1OmFuZHJvaWQ6c3ludGhldGlj";
+            check(!(Boolean)call(pref,"portable",new Class[]{String.class},heartbeat));
+            for(String invalid:Arrays.asList("FirebaseHeartBeat", "FirebaseHeartBeatgarbage", "FirebaseHeartBeatA+", "FirebaseHeartBeat+A", "FirebaseHeartBeatA+B+C", "FirebaseHeartBeatA+../B", "patient+notes"))
+                denied(pref,"portable",new Class[]{String.class},invalid);
+            File heartbeatFile=new File(source.getFilesDir().getParentFile(),"shared_prefs/"+heartbeat+".xml");
+            S0AndroidTest.write(heartbeatFile,"<map><long name=\"synthetic-heartbeat\" value=\"1\"/></map>");
+            List<?> inventoried=(List<?>)call(pref,"names",new Class[]{Context.class},source);
+            check(inventoried.size()==2&&inventoried.containsAll(names));
+            check(heartbeatFile.isFile());
             // Every clinical record type and revision is preserved by the same portable DB path.
             Class<?> database=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=database.getConstructor(Context.class).newInstance(source);
             for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
@@ -213,6 +222,24 @@ public final class SnapshotAndroidTest {
                 JSONObject value=(JSONObject)records.get(0).getClass().getMethod("getValue").invoke(records.get(0));check(value.getString("original").equals("Їжак / čšž"));
             }
             database.getMethod("close").invoke(restoredDb);Arrays.fill(password,'\0');
+            // A second DB handle commits while export is streaming. Never accept a
+            // mixed logical snapshot, even when the file is opened strictly read-only.
+            final Object concurrent=database.getConstructor(Context.class).newInstance(destination);
+            final Class<?> databaseType=database;
+            final boolean[] committed={false};
+            ByteArrayOutputStream changedOutput=new ByteArrayOutputStream(){boolean fired;
+                @Override public synchronized void write(int value){change();super.write(value);}
+                @Override public synchronized void write(byte[] b,int off,int len){change();super.write(b,off,len);}
+                void change(){if(fired)return;fired=true;try{
+                    databaseType.getMethod("put",String.class,String.class,String.class,long.class,JSONObject.class)
+                        .invoke(concurrent,PATIENT,"state","test",1L,new JSONObject().put("original","synthetic concurrent update"));
+                    committed[0]=true;
+                }catch(Exception e){throw new RuntimeException(e);}}
+            };
+            Object interrupted=database.getConstructor(Context.class).newInstance(destination);
+            denied(interrupted,"exportSnapshot",new Class[]{OutputStream.class},changedOutput);
+            check(committed[0]);
+            database.getMethod("close").invoke(interrupted);database.getMethod("close").invoke(concurrent);
             Object backups=api(loader,"com.rehab2.data.PatientBackups");char[] backupPassword="synthetic-complete-backup-password".toCharArray();
             Object complete=call(backups,"create",new Class[]{Context.class,char[].class},source,backupPassword);
             File completedArchive=(File)call(complete,"getArchive",new Class[]{});check(completedArchive.isFile());

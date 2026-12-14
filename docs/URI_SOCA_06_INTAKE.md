@@ -79,3 +79,7 @@ Zadržanih po tem pregledu: 48 slik. Ostale ostajajo REVIEW_REQUIRED; to ni potr
 ## Nadaljevanje in meje
 
 Potrebni so še celovit vizualni/pomenski/prevodni pregled, preslikava v dejanski katalog brez sprememb 25 položajev, preverjena kopija, razširitev obstoječega uvoznika in skupnega resolverja ter izolirani sprejem na SM-X306B. Predvidena privzeta risana zbirka velja šele ob nadzorovani aktivaciji pregledanih vezav; sam uvoz ne spremeni profila. Osebne fotografije imajo prednost. Izvoz PDF/CSV dejanskega komunikacijskega drevesa in namestitve še nista izvedena. S0 ostaja prednostni pogoj za delo na živih profilih.
+
+## Nativni prenos – kandidat 1060
+
+Obstoječi uvoznik je razširjen s shemo 2 (ne ločen sistem). Nespremenjene izvorne PNG / skupni pari se v ZIP vključijo samo enkrat; 1171 datotek, identiteta `921fe84711e5eb270e004324ef9b2ff0cc52c76211f0a37cccaf4918f982a90b`. Trajna lokacija je aplikacijski `NovaRehab/ContentPacks/URI_SOCA_06/<hash>/`; nova različica nikoli ne prepiše stare. Vsebina je zajeta z obstoječim celovitim inventarjem zunanjega pomnilnika. Uvoz ostaja PREVIEW_ONLY brez pomenske aktivacije, pacientovih sprememb ali zamenjave fotografij. 38 Python, 43 JVM zbirke in 17 splošnih vsebinskih preverjanj PASS; nativni testi obeh shem še čakajo kandidat.

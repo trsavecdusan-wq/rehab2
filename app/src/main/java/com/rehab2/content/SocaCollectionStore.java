@@ -62,17 +62,17 @@ public final class SocaCollectionStore {
             Iterator<Path> iterator=paths.iterator(); int visited=0;
             while(iterator.hasNext()) {
                 Path path=iterator.next();
-                if(++visited>831)throw new IOException("Collection entry limit");
+                if(++visited>(ContentPackageStage.styled(manifest)?1245:831))throw new IOException("Collection entry limit");
                 if(Files.isSymbolicLink(path))throw new IOException("Collection link");
                 if(path.equals(base))continue;
                 String name=base.relativize(path).toString().replace(File.separatorChar,'/');
                 if(Files.isDirectory(path,LinkOption.NOFOLLOW_LINKS)) {
-                    if(!name.equals("Original")&&!name.equals("Corrected"))throw new IOException("Unexpected collection directory");
+                    if(!ContentPackageStage.collectionDirectory(name,ContentPackageStage.styled(manifest)))throw new IOException("Unexpected collection directory");
                     continue;
                 }
                 if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||!manifest.containsKey(name)||!found.add(name))throw new IOException("Unexpected collection file");
                 long size=Files.size(path); total+=size;
-                if(size<=0||size>ContentPackageStage.FILE_LIMIT||total>ContentPackageStage.TOTAL_LIMIT)throw new IOException("Collection size limit");
+                if(size<=0||size>ContentPackageStage.FILE_LIMIT||total>ContentPackageStage.collectionLimit(manifest))throw new IOException("Collection size limit");
                 MessageDigest digest=MessageDigest.getInstance("SHA-256");long read=0;
                 try(InputStream input=Files.newInputStream(path)) {
                     byte[] buffer=new byte[8192];int n;

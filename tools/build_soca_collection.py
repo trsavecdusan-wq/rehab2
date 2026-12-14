@@ -24,6 +24,10 @@ def no_links(path):
 
 def read_source(root):
     root = Path(root).absolute(); no_links(root)
+    index=root/'manifest.json';no_links(index)
+    if not 0<index.stat().st_size<=2*1024*1024:raise ValueError('Manifest limit')
+    manifest=json.loads(index.read_bytes())
+    modern=manifest.get('schema')==2
     payload = {}; total = 0
     for path in root.rglob('*'):
         no_links(path)
@@ -32,17 +36,24 @@ def read_source(root):
         name = safe_path(path.relative_to(root).as_posix())
         size = path.stat().st_size
         total += size
-        if len(payload) >= ENTRY_LIMIT or not 0 < size <= FILE_LIMIT or total > TOTAL_LIMIT:
+        if len(payload) >= ENTRY_LIMIT or not 0 < size <= FILE_LIMIT or total > (256*1024*1024 if modern else TOTAL_LIMIT):
             raise ValueError('Source collection limit')
         data = path.read_bytes()
         if len(data) != size:
             raise ValueError('Source changed')
         payload[name] = data
-    verify(payload)  # Existing intake contract, including catalogue/manifest/mapping consistency.
+    if modern:
+        if manifest.get('id')!='URI_SOCA_06' or manifest.get('status')!='PREVIEW_ONLY':raise ValueError('Modern preview required')
+        expected=manifest['files']
+        if set(expected)!=set(payload)-{'manifest.json'} or any(sha(payload[n])!=h for n,h in expected.items()):raise ValueError('Modern source hash/index')
+    else:verify(payload)  # Existing intake contract, including catalogue/manifest/mapping consistency.
     return payload
 
 
 def adapt(source, correction_root=None, acceptance=None):
+    if json.loads(source['manifest.json']).get('schema')==2:
+        if correction_root or acceptance:raise ValueError('No generated/cropped replacements in modern intake')
+        return adapt_styles(source)
     originals = json.loads(source['manifest.json'])['icons']
     if not 1 <= len(originals) <= 413:
         raise ValueError('Collection symbol limit')
@@ -105,6 +116,41 @@ def adapt(source, correction_root=None, acceptance=None):
     hashes = {name:sha(data) for name,data in sorted(payload.items())}
     identity = sha(''.join(f'{name}\t{digest}\n' for name,digest in hashes.items()).encode('utf-8'))
     return payload, dict(schema=1,id=identity,files=hashes,activation='PREVIEW_ONLY')
+
+
+def adapt_styles(source):
+    """Versioned adapter for the SAME native immutable store; no patient bindings."""
+    from stage_soca06 import inspect_image
+    original=json.loads(source['manifest.json']); items=original['items']
+    if original.get('id')!='URI_SOCA_06' or original.get('status')!='PREVIEW_ONLY' or not 1<=len(items)<=413:
+        raise ValueError('Modern source schema/count')
+    by_id={r['id']:r for r in items}
+    if len(by_id)!=len(items):raise ValueError('Repeated semantic ID')
+    payload={};rows=[]
+    for r in items:
+        ident=r['id'];shared=r['shared_image_id']
+        if not re.fullmatch(r'soca_[a-z0-9_]+',ident) or shared not in by_id or by_id[shared]['shared_image_id']!=shared:
+            raise ValueError('Shared ID invalid')
+        if r.get('activation')!='PREVIEW_ONLY' or r.get('target_concept_id'):raise ValueError('Active source binding')
+        row=dict(id=ident,shared_image_id=shared,labels={lang:r[lang] for lang in ('sl','uk')},
+            speech={lang:r['speech_'+lang] for lang in ('sl','uk')},proposed_path=r['target_path'],
+            alternate_of=r.get('duplicate_of',''),target_concept_id=None,activation='PREVIEW_ONLY',semantic_acceptance='PENDING')
+        if any(not isinstance(v,str) or not v.strip() or len(v)>500 for field in ('labels','speech') for v in row[field].values()):
+            raise ValueError('SL/UK text invalid')
+        for field,folder,image_id in [('illustrated','ILLUSTRATED',shared),('realistic','REALISTIC',shared),('reference','REFERENCES',ident)]:
+            name=f'{folder}/{image_id}.png';actual=r['reference' if field=='reference' else field+'_path']
+            if actual!=name or sha(source[name])!=r[field+'_sha256']:raise ValueError('Modern image index/hash')
+            if name not in payload:inspect_image(source[name]);payload[name]=source[name]
+            row[field+'_path']=name;row[field+'_sha256']=sha(payload[name])
+        rows.append(row)
+    payload['catalog.json']=(json.dumps(dict(schema=2,collection='URI_SOCA_06',activation='PREVIEW_ONLY',
+        source_manifest_sha256=sha(source['manifest.json']),symbols=rows),ensure_ascii=False,indent=2)+'\n').encode('utf-8')
+    if len(payload)>1240 or sum(map(len,payload.values()))>256*1024*1024 or any(not 0<len(v)<=FILE_LIMIT for v in payload.values()):
+        raise ValueError('Modern native collection limit')
+    payload['manifest.json']=(json.dumps(dict(schema=2,files={n:sha(b) for n,b in sorted(payload.items())}),indent=2)+'\n').encode('utf-8')
+    hashes={n:sha(b) for n,b in sorted(payload.items())}
+    identity=sha(''.join(f'{name}\t{digest}\n' for name,digest in hashes.items()).encode('utf-8'))
+    return payload,dict(schema=2,id=identity,files=hashes,activation='PREVIEW_ONLY')
 
 
 def build(source_root, destination, correction_root=None, acceptance=None):

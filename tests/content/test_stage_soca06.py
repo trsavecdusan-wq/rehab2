@@ -11,6 +11,7 @@ import zipfile
 from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 import stage_soca06 as intake
+import build_soca_collection as adapter
 
 def png(color):
     image=Image.new('RGBA',(12,12),(0,0,0,0));image.putpixel((6,6),color)
@@ -75,5 +76,31 @@ class PreviewTests(unittest.TestCase):
         out=io.BytesIO();Image.new('RGB',(12,12),'white').save(out,format='PNG')
         self.assertIn('NO_FULL_TRANSPARENCY',intake.inspect_image(out.getvalue())['flags'])
         self.assertIn('EMPTY_IMAGE',intake.inspect_image(png((0,0,0,0)))['flags'])
+
+    def test_native_shared_styles_preserve_all_meanings_and_source_bytes(self):
+        source,_=intake.assemble(*self.inputs());root=self.root/'source';intake.publish(source,root)
+        destination=self.root/'transport';result=adapter.build(root,destination)
+        self.assertEqual(2,result['schema']);self.assertEqual(result,adapter.build(root,destination))
+        with zipfile.ZipFile(destination/'collection.zip') as archive:
+            self.assertEqual(6,len(archive.namelist()))
+            self.assertEqual(self.a,archive.read('ILLUSTRATED/soca_test.png'))
+            self.assertEqual(self.b,archive.read('REALISTIC/soca_test.png'))
+            rows=json.loads(archive.read('catalog.json'))['symbols']
+            self.assertEqual(2,len(rows));self.assertEqual('soca_test',rows[1]['shared_image_id'])
+            self.assertTrue(all(r['activation']=='PREVIEW_ONLY' and r['target_concept_id'] is None for r in rows))
+        self.assertEqual(source,{p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob('*') if p.is_file()})
+
+    def test_native_rejects_modified_modern_source(self):
+        source,_=intake.assemble(*self.inputs());root=self.root/'source';intake.publish(source,root)
+        (root/'REALISTIC/soca_test.png').write_bytes(b'changed source')
+        with self.assertRaisesRegex(ValueError,'hash/index'):adapter.build(root,self.root/'transport')
+        self.assertFalse((self.root/'transport').exists())
+
+    def test_native_rejects_chained_or_active_binding(self):
+        source,_=intake.assemble(*self.inputs())
+        for field,value in [('shared_image_id','soca_alias'),('target_concept_id','water')]:
+            changed=dict(source);manifest=json.loads(source['manifest.json']);manifest['items'][0][field]=value
+            changed['manifest.json']=intake.json_bytes(manifest)
+            with self.assertRaises(ValueError):adapter.adapt_styles(changed)
 
 if __name__=='__main__':unittest.main()

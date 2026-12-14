@@ -22,8 +22,14 @@ object PortablePreferences {
         "call_install_handoff","call_push","call_updates","startup_recovery_946")
     private val removedPins=setOf("admin_pin","advanced_settings_pin","developer_pin","programmer_pin")
     private val roleFields=setOf("language","patient_name","show_received_symbols")
+    // Firebase's persistence key is two URL-safe base64 components separated by '+'.
+    // Heartbeats belong to this installation, not to the portable patient profile.
+    // Do not widen the patient filename grammar or omit arbitrary FirebaseHeartBeat* names.
+    private fun firebaseHeartbeat(name:String)=name.length<=240&&
+        name.matches(Regex("FirebaseHeartBeat[A-Za-z0-9_-]+\\+[A-Za-z0-9_-]+"))
     private fun validName(name:String)=name.length in 1..240&&name.matches(Regex("[A-Za-z0-9_.-]+"))
     fun portable(name:String):Boolean {
+        if(firebaseHeartbeat(name))return false
         require(validName(name)){"PREFERENCES_NAME"}
         if(name in transient||name.startsWith("com.google.android.gms.")||name.startsWith("com.google.firebase.")||
             name=="FirebaseAppHeartBeat"||name=="com.google.firebase.messaging")return false
@@ -50,7 +56,7 @@ object PortablePreferences {
             val name=when{file.name.endsWith(".xml.bak")->error("PREFERENCES_RECOVERY_PENDING")
                 file.name.endsWith(".xml")->file.name.removeSuffix(".xml")
                 else->error("PREFERENCES_UNREVIEWED_FILE")}
-            require(validName(name));name
+            require(validName(name)||firebaseHeartbeat(name)){"PREFERENCES_NAME"};name
         }.distinct().sorted()
         return names.filter{portable(it)}
     }

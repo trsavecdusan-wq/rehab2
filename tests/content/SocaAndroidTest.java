@@ -16,20 +16,53 @@ public final class SocaAndroidTest {
     static void check(boolean value)throws Exception{checks++;if(!value)throw new Exception("Soca check "+checks);}
     static String hash(byte[] bytes)throws Exception {StringBuilder s=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))s.append(String.format(Locale.ROOT,"%02x",b));return s.toString();}
     static File archive(File root,Map<String,byte[]> files)throws Exception {
+        return archive(root,files,1);
+    }
+    static File archive(File root,Map<String,byte[]> files,int schema)throws Exception {
         JSONObject hashes=new JSONObject();for(Map.Entry<String,byte[]> e:files.entrySet())hashes.put(e.getKey(),hash(e.getValue()));
-        Map<String,byte[]> all=new LinkedHashMap<>(files);all.put("manifest.json",new JSONObject().put("schema",1).put("files",hashes).toString().getBytes("UTF-8"));
+        Map<String,byte[]> all=new LinkedHashMap<>(files);all.put("manifest.json",new JSONObject().put("schema",schema).put("files",hashes).toString().getBytes("UTF-8"));
         File zip=new File(root,"input-"+UUID.randomUUID()+".zip");
         try(ZipOutputStream output=new ZipOutputStream(new FileOutputStream(zip))){for(Map.Entry<String,byte[]> e:all.entrySet()){output.putNextEntry(new ZipEntry(e.getKey()));output.write(e.getValue());output.closeEntry();}}
         return zip;
     }
     static void cleanup(File dir){if(dir.isDirectory()){File[] children=dir.listFiles();if(children!=null)for(File f:children)cleanup(f);}dir.delete();}
+    /** Real user-supplied data, but only within this inspector UID. Retained for an
+     * offline preview/restart check; never accesses REHAB's storage or active catalogue. */
+    public static String importPreview(Context owner,String candidateHash,String archiveHash)throws Exception {
+        check(archiveHash!=null&&archiveHash.matches("[a-f0-9]{64}"));
+        File input=new File(owner.getExternalFilesDir(null),"soca06-preview.zip");
+        check(input.isFile()&&input.length()>0&&input.length()<=256L*1024*1024);
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        try(InputStream stream=new FileInputStream(input)){byte[] buffer=new byte[65536];int n;while((n=stream.read(buffer))!=-1)digest.update(buffer,0,n);}
+        StringBuilder actual=new StringBuilder();for(byte b:digest.digest())actual.append(String.format(Locale.ROOT,"%02x",b));
+        check(actual.toString().equals(archiveHash));
+        final File external=new File(owner.getExternalFilesDir(null),"soca06-isolated-preview");check(external.isDirectory()||external.mkdir());
+        Context context=new ContextWrapper(owner){@Override public File getExternalFilesDir(String ignored){return external;}};
+        File cache=new File(owner.getCacheDir(),"soca06-reader-"+UUID.randomUUID());check(cache.mkdir());
+        try {
+            ClassLoader loader=VerifiedCandidate.load(owner,candidateHash,cache);
+            Class<?> type=loader.loadClass("com.rehab2.aac.AacSocaCollection");Object api=type.getField("INSTANCE").get(null);
+            Method importer=type.getMethod("importFile",Context.class,File.class);
+            Object result=importer.invoke(api,context,input);String id=(String)result.getClass().getMethod("getId").invoke(result);
+            check(((Integer)result.getClass().getMethod("getSymbols").invoke(result))==413);
+            File collection=new File(external,"NovaRehab/ContentPacks/URI_SOCA_06/"+id);
+            check(new File(collection,"ILLUSTRATED").list().length==378);
+            check(new File(collection,"REALISTIC").list().length==378);
+            check(new File(collection,"REFERENCES").list().length==413);
+            check(!new File(external,"NovaRehab/data/aac_items.json").exists());
+            return "PASS real collection 413 meanings / 378 A / 378 B / 413 references; decoded and hash-verified; inactive inspector-only; id="+id;
+        }finally{cleanup(cache);}
+    }
     public static String run(Context original)throws Exception {
+        return run(original,null);
+    }
+    public static String run(Context original,String candidateHash)throws Exception {
         checks=0;
         final File sandbox=new File(original.getCacheDir(),"soca-native-"+UUID.randomUUID());check(sandbox.mkdirs());
-        final File external=new File(sandbox,"external");check(external.mkdirs());
+        final File external=new File(original.getExternalFilesDir(null),"soca-native-"+UUID.randomUUID());check(external.mkdirs());
         Context context=new ContextWrapper(original){@Override public File getExternalFilesDir(String type){return external;}@Override public File getCacheDir(){return sandbox;}};
         try {
-            ClassLoader loader=new dalvik.system.PathClassLoader(original.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,SocaAndroidTest.class.getClassLoader());
+            ClassLoader loader=candidateHash==null?new dalvik.system.PathClassLoader(original.getPackageManager().getApplicationInfo("com.rehab2",0).sourceDir,SocaAndroidTest.class.getClassLoader()):VerifiedCandidate.load(original,candidateHash,sandbox);
             Class<?> type=loader.loadClass("com.rehab2.aac.AacSocaCollection");Object api=type.getField("INSTANCE").get(null);
             Method importFile=type.getMethod("importFile",Context.class,File.class);
             Bitmap bitmap=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888);bitmap.eraseColor(0xff00aaff);
@@ -82,8 +115,44 @@ public final class SocaAndroidTest {
             File storedImage=new File(collectionRoot,id+"/Original/soca_synthetic_0.png");try(FileOutputStream out=new FileOutputStream(storedImage)){out.write(7);}
             try {importFile.invoke(api,context,input);throw new Exception("Corrupt local collection accepted");}catch(InvocationTargetException expected){checks++;}
             check(read(storedImage).length==1);check(Arrays.equals(read(personal),image));
+            modern(context,external,sandbox,api,importFile,image);
             return "PASS "+checks+" installed-APK checks: 413 PNG decode/import, SL/UK, idempotency, inactive-only, corrupt storage, no patient mutation; synthetic UID";
-        } finally {cleanup(sandbox);}
+        } finally {cleanup(sandbox);cleanup(external);}
+    }
+
+    static void modern(Context context,File external,File sandbox,Object api,Method importFile,byte[] image)throws Exception {
+        Map<String,byte[]> files=new LinkedHashMap<>();JSONArray symbols=new JSONArray();
+        for(int i=0;i<413;i++) {
+            String id="soca_synthetic_"+i,shared="soca_synthetic_"+(i%378);
+            JSONObject row=new JSONObject().put("id",id).put("shared_image_id",shared).put("target_concept_id",JSONObject.NULL)
+                .put("activation","PREVIEW_ONLY").put("semantic_acceptance","PENDING")
+                .put("labels",new JSONObject().put("sl","ČŠŽ").put("uk","Її Єє Ґґ"))
+                .put("speech",new JSONObject().put("sl","Vodo, prosim.").put("uk","Води, будь ласка."));
+            for(String field:Arrays.asList("illustrated","realistic","reference")) {
+                String path=(field.equals("reference")?"REFERENCES/"+id:field.toUpperCase(Locale.ROOT)+"/"+shared)+".png";
+                files.put(path,image);row.put(field+"_path",path).put(field+"_sha256",hash(image));
+            }
+            symbols.put(row);
+        }
+        JSONObject catalog=new JSONObject().put("schema",2).put("collection","URI_SOCA_06").put("activation","PREVIEW_ONLY").put("symbols",symbols);
+        files.put("catalog.json",catalog.toString().getBytes("UTF-8"));File input=archive(sandbox,files,2);
+        Object result=importFile.invoke(api,context,input);check(((Integer)result.getClass().getMethod("getSymbols").invoke(result))==413);
+        String id=(String)result.getClass().getMethod("getId").invoke(result);File root=new File(external,"NovaRehab/ContentPacks/URI_SOCA_06"),stored=new File(root,id);
+        check(new File(stored,"ILLUSTRATED").listFiles().length==378);check(new File(stored,"REALISTIC").listFiles().length==378);check(new File(stored,"REFERENCES").listFiles().length==413);
+        Object repeated=importFile.invoke(api,context,input);check(id.equals(repeated.getClass().getMethod("getId").invoke(repeated)));
+        for(int variant=0;variant<5;variant++) {
+            JSONObject changed=new JSONObject(catalog.toString());JSONObject row=changed.getJSONArray("symbols").getJSONObject(0);
+            Map<String,byte[]> bad=new LinkedHashMap<>(files);
+            if(variant==0)row.put("target_concept_id","pain");
+            if(variant==1)row.put("shared_image_id","soca_missing");
+            if(variant==2)row.put("illustrated_path","ILLUSTRATED/soca_synthetic_1.png");
+            if(variant==3)row.getJSONObject("labels").put("uk","");
+            if(variant==4)bad.put("unindexed.png",image);
+            bad.put("catalog.json",changed.toString().getBytes("UTF-8"));
+            try{importFile.invoke(api,context,archive(sandbox,bad,2));throw new Exception("Invalid styles accepted "+variant);}catch(InvocationTargetException expected){checks++;}
+            check(root.listFiles().length==1);
+        }
+        check(!new File(external,"NovaRehab/data/aac_items.json").exists());
     }
     static byte[] read(File file)throws Exception {try(InputStream input=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=input.read(b))!=-1)out.write(b,0,n);return out.toByteArray();}}
 }

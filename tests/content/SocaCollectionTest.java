@@ -66,6 +66,28 @@ public class SocaCollectionTest {
             Map<String,byte[]> second=new LinkedHashMap<>(files);second.put("catalog.json","{\"revision\":2}".getBytes());
             File v2=SocaCollectionStore.importCollection(input(second),root,hashes(second));
             check(!v2.equals(result));check(Files.exists(original));check(root.listFiles().length==2);
+            // Version 0.6 keeps 413 meanings/references but only 378 shared A/B pairs.
+            Map<String,byte[]> styled=new LinkedHashMap<>();
+            for(int i=0;i<413;i++)styled.put("REFERENCES/soca_synthetic_"+i+".png",image);
+            for(int i=0;i<378;i++)for(String style:List.of("ILLUSTRATED","REALISTIC"))styled.put(style+"/soca_synthetic_"+i+".png",image);
+            styled.put("catalog.json","{\"schema\":2,\"activation\":\"PREVIEW_ONLY\"}".getBytes());
+            File modern=temp.resolve("modern").toFile();Map<String,String> modernManifest=hashes(styled);
+            File v06=SocaCollectionStore.importCollection(input(styled),modern,modernManifest);
+            check(new File(v06,"ILLUSTRATED/soca_synthetic_0.png").isFile());
+            check(SocaCollectionStore.importCollection(input(styled),modern,modernManifest).equals(v06));
+            check(Arrays.equals(Files.readAllBytes(patient),image));
+            for(String removed:List.of("REALISTIC/soca_synthetic_0.png","REFERENCES/soca_synthetic_0.png")) {
+                Map<String,byte[]> invalid=new LinkedHashMap<>(styled);invalid.remove(removed);
+                reject(()->SocaCollectionStore.importCollection(input(invalid),modern,hashes(invalid)));
+                check(modern.listFiles().length==1);
+            }
+            Map<String,byte[]> mixed=new LinkedHashMap<>(styled);mixed.put("Original/soca_synthetic_0.png",image);
+            reject(()->SocaCollectionStore.importCollection(input(mixed),modern,hashes(mixed)));
+            Map<String,byte[]> broken=new LinkedHashMap<>(styled);broken.put("REALISTIC/soca_synthetic_0.png",new byte[]{7});
+            // Different root forces streaming validation instead of trusting an existing identical version.
+            File interrupted=temp.resolve("styled-incomplete").toFile();
+            reject(()->SocaCollectionStore.importCollection(input(broken),interrupted,modernManifest));
+            check(interrupted.listFiles().length==0);check(modern.listFiles().length==1);
             System.out.println("VERIFIED: "+checks+" immutable collection checks; 413 originals, no activation, no patient mutation.");
         } finally {
             try(var paths=Files.walk(temp)){for(Path p:paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))Files.delete(p);}
