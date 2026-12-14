@@ -7,7 +7,10 @@ object AacIconPresentation {
     private fun prefs(c: Context) = c.getSharedPreferences("patient_icon_presentation",Context.MODE_PRIVATE)
     fun hidden(c: Context): Boolean = prefs(c).getBoolean("hidden_"+AacPatientImages.store(c).currentPatientId(),false)
     fun light(c: Context): Boolean = prefs(c).getBoolean("light_"+AacPatientImages.store(c).currentPatientId(),AacGridV4.enabled(c))
-    fun urgentBar(c:Context):Boolean=prefs(c).getBoolean("urgent_bar_"+AacPatientImages.store(c).currentPatientId(),true)
+    // A damaged profile/presentation preference must not remove the independent help surface.
+    fun urgentBar(c:Context):Boolean=runCatching {
+        prefs(c).getBoolean("urgent_bar_"+AacPatientImages.store(c).currentPatientId(),true)
+    }.getOrDefault(true)
     fun saveUrgentBar(c:Context,patient:String,visible:Boolean) {
         AacPatientImages.store(c).forCurrentPatient(patient) {
             check(prefs(c).edit().putBoolean("urgent_bar_$patient",visible).commit())

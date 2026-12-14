@@ -4,6 +4,19 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Fizična prioriteta 14. 12. – 1074 / priprava 1076
+
+Aktualni sprejem je opisan v [fizičnem poročilu](BETA1_PHYSICAL_PRIORITY_REVIEW.md).
+Podpisani 1074 in ciljni emulator 49313474160 sta uspešna. Celovite šifrirane
+kopije vseh treh dejanskih naprav so preverjene. Na SM-X306B je 1074 nameščena;
+pred/po primerjava overjenih arhivov ohrani vse pacientove datoteke in govorne
+nastavitve. Uporabnik potrdi samodejno prebujanje v komunikator ob priklopu USB.
+Android na tej tablici poroča `secure=false`; skrbniška inicializacija S0 zato
+zahteva uporabnikov enkratni sistemski zaklep in potrditev lastništva. To je
+dejanska ovira za spreminjanje zaščitenih nastavitev, ne za uporabo komunikatorja.
+Pripravljeni 1076 vsebuje izbirnik pregledanih slik in uporabnikovo zahtevano
+možnost skrivanja zgornjega pasu POMOČ / NUJNO. Brez javne OTA objave.
+
 ### 1066 – nadaljevanje po preverjenem 1064
 
 Podpisani 1064 (CI 49282345284) in emulator 49282338884 uspeta. Obe fizični napravi SM-X306B/Android 16 in VOG-L29/Android 10 opravita 438 + 27 + 30 + 570 + 110 izoliranih preverjanj; pacientov profil ni testna tarča. Dejanska bralna kopija SM-X306B nato FAILED_TEST `PREFERENCES_UNREVIEWED`. Ne trdimo, da je popolna kopija te naprave že zagotovljena. Bralnik je odstranjen, originalni REHAB ponovno odprt.
@@ -148,12 +161,12 @@ Preostale obveznosti S0 ostajajo: stalna POMOČ, celovita šifrirana kopija/obno
 |---|---|---|
 | S0.1 POMOČ / NUJNO | PARTIAL | Kandidat 1032 dodaja ločeno slikovno tipko na DOM, šest fiksnih izbir takoj po dotiku, lokalno govorno pot brez omrežnega čakanja in skupni dostop v pacientovih modulih/galeriji. Gradnja kode uspe. Emulator 1036 potrdi SL/UK pri 1,0/2,0, šest izbir in dostop ob ogledalu. Akustični offline in fizični sprejem še nista potrjena. Govor ne pomeni poslanega obvestila. |
 | S0.2 atomsko komunikacijsko drevo | PARTIAL | Centralni validirani zapis s fsync, atomsko zamenjavo, prejšnjo generacijo in CAS: urejevalnik, bootstrap, AI, osebne vezave, prevodi. Dodana skupna transakcija katalog/DOM z 29 JVM preverjanji, tudi prekinitev podprocesa in nadaljevanje. Androidov fsync in večdatotečni sprejem sta preverjena na obeh napravah v izoliranem UID; preostali zapisovalniki še niso vsi pregledani. |
-| S0.3 celovita šifrirana kopija/obnova | PARTIAL | Pretočna AES-GCM ovojnica, prenosljiv izvoz vseh tabel in devetih vrst zapisov, priprava večdomenskega inventarja/typed nastavitev ter šifriran arhiv. 46 namiznih preverjanj arhiva (48 MiB/64 MiB heap). Neznani podatki ali spremembe preprečijo pripravo. Aktivacija, stare absolutne poti, dnevni/ročni in predspremembni postopki ter obnova na dveh fizičnih napravah še NOT_TESTED oziroma nedokončani. Dejanske celovite kopije še ni. |
+| S0.3 celovita šifrirana kopija/obnova | PARTIAL | Preverjene dejanske šifrirane kopije SM-X306B, SM-T575 in VOG-L29, s pripravo obnove in ponovnim preverjanjem prenosa. Primerjava kopij SM-X306B pred/po nadgradnji ohrani vse pacientove datoteke. Sintetična mednapravna priprava in prekinitve objave so preverjene. Aktivacija žive obnove ter uporabniški/dnevni postopki ostajajo nedokončani; uspeh kopije ni uspeh celotne obnove. |
 | S0.4 stalni položaji vseh ravni | PARTIAL | Odstranjeno razvrščanje po uporabi; 100 ponovitev z menjavo statistike v dejanskem razredu APK uspe na SM-X306B in emulatorju. Glavnih 25 mest ohranjenih. Celoten pregled vseh drugih razvrščevalnikov/globljih ravni in 100 fizičnih izbir še ni zaključen. |
 | S0.5 PIN-i in poverilnice | PARTIAL | Keystore, izključene sistemske kopije, centralni soljeni PIN brez univerzalnega obvoda, trajno omejevanje poskusov in Androidova lastniška pot. Enoten šifriran zapis govornih/slikovnih poverilnic ter varen pending zahtevek seznanjanja; prejšnje generacije ostanejo. Emulator 1042 doseže lastniški obrazec, končni sprejem ustavi test koordinat po tipkovnici. Emulator 1046 potrdi lastniško vzpostavitev in ponovni dostop; fizična migracija in zagotovilo dostopa lastnika še nista potrjena. |
 | S0.6 varen OTA / rollback | PARTIAL | Odobren umik 938 izveden; 20 dejanskih Androidovih preverjanj podpisa/hash/metapodatkov/paritete/HTTPS/pokvarjenega prenosa uspe. Negativni prenosi ohranijo prejšnji APK. HTTP transport je simuliran. Fizičen rollback z novejšimi podatki in pokritost vseh vstopov v installer še NOT_TESTED. Javni OTA ostaja nespremenjen. |
 | S0.7 preostala kritična tveganja | PARTIAL | Uvoz Soče ima meje, hash, validacijo slik, staging in zaščito poti. Potrebni še pregled vseh drugih ZIP, slikovnih, klicnih/poverilniških in DB migracijskih poti ter potrditev seznanjanja in HTTPS. Ni blokade zaradi grafik A/B ali zunanjih revizij. |
-| S0.8 zaključni varnostni sprejem | NOT_TESTED | Podpisana 1070 / 11258, emulator in oba izolirana fizična obnovitvena testa uspejo. Dejanski kopiji SM-X306B/Huawei ostaneta zavrnjeni zaradi neobravnavanega inventarja; 1072 razvrsti preverjene sistemske zapise, rList ostaja odprt. Noben REHAB ni nadgrajen. Živa obnova, celovite dejanske kopije in zaključni fizični sprejem S0 še niso opravljeni; nadgradnje vseh treh so dovoljene šele po teh pogojih. Prehoda na HIGH še ne zahtevamo. |
+| S0.8 zaključni varnostni sprejem | PARTIAL | Kopije vseh treh naprav so preverjene; ohranjeni rList in XML nista izpuščena. SM-X306B je nadgrajena na 1074 z ohranjenimi podatki, glavno mrežo, telesnimi podikonami in fizično potrjenim prebujanjem. Živa obnova, celoten sprejem in skrbniška inicializacija brez stare tovarniške kode še niso zaključeni. Telefon in prva tablica še nista nadgrajena. Prehoda na HIGH ne zahtevamo. |
 
 **58 zgodovinskih poti: COMPLETED v dokumentiranem obsegu** – 58 pomenov dosegljivih, dejanski profil potrebuje 18 obnovljenih povezav, sintetični 11; preverjeni zaščita osebnih sprememb, kopija, povrnitev in ponovni zagon. Dokazi v [P1_UNRESTORED_LEGACY_ROUTES.md](P1_UNRESTORED_LEGACY_ROUTES.md). To ni trditev o potrjenih vseh Sočinih preslikavah ali celoviti kopiji.
 
