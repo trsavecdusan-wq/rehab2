@@ -17,6 +17,8 @@ javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/patient-images/Pati
 for test in PatientImageStoreTest PatientProfileSwitcherTest SeedImportTest MigrationBackupTest PersonalIconZipTest ImageRestoreTest GridTransactionTest; do
   java -cp "build/s0-images-jvm:$cp" "$test"
 done
+javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/beta-s0/GuardedSettingsDocumentTest.java
+java -cp "build/s0-images-jvm:$cp" GuardedSettingsDocumentTest
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/beta-s0/AiJsonStoreTest.java
 javac -encoding UTF-8 -d build/package-fg-jvm tests/package-fg/stubs/android/system/Os.java tests/package-fg/stubs/android/system/OsConstants.java
 java -cp "build/package-fg-jvm:$cp" AiJsonStoreTest

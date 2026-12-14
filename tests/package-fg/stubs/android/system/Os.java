@@ -11,6 +11,11 @@ public final class Os {
     public static synchronized void fsync(java.io.FileDescriptor descriptor)throws java.io.IOException {
         if(!descriptors.contains(descriptor))throw new java.io.IOException("Invalid test descriptor");
     }
+    public static final class Stat {public final int st_mode=16384;}
+    public static synchronized Stat fstat(java.io.FileDescriptor descriptor)throws java.io.IOException {
+        if(!descriptors.contains(descriptor))throw new java.io.IOException("Invalid test descriptor");
+        return new Stat();
+    }
     public static synchronized void close(java.io.FileDescriptor descriptor)throws java.io.IOException {
         if(!descriptors.remove(descriptor))throw new java.io.IOException("Invalid test descriptor");
     }

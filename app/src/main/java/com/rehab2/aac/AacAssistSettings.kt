@@ -35,13 +35,8 @@ object AacAssistSettings {
 
     fun load(context: Context): Settings {
         val file = settingsFile(context) ?: return Settings()
-        if (!file.exists()) {
-            val defaults = Settings()
-            save(context, defaults)
-            return defaults
-        }
         return try {
-            val json = JSONObject(file.readText(Charsets.UTF_8))
+            val json = com.rehab2.data.GuardedSettingsDocument.read(file)
             sanitize(
                 Settings(
                     enabled = json.optBoolean("enabled", false),
@@ -75,7 +70,7 @@ object AacAssistSettings {
                 .put("allowMicrophone", false)
                 .put("allowNetwork", false)
                 .put("lastUpdatedAt", safeSettings.lastUpdatedAt.coerceAtLeast(0L))
-            file.writeText(json.toString(2), Charsets.UTF_8)
+            com.rehab2.data.GuardedSettingsDocument.update(file,json)
             true
         } catch (_: Exception) {
             false

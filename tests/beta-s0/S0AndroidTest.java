@@ -38,7 +38,15 @@ public final class S0AndroidTest {
             Method edit=editorType.getMethod("updateLabel",Context.class,String.class,String.class,String.class);
             File file=new File(external,"NovaRehab/data/aac_items.json"),previous=new File(file.getPath()+".rehab-previous");
             String original="{\"customRoot\":\"keep\",\"items\":[{\"id\":\"water\",\"labelSl\":\"VODA\",\"imagePath\":\"patient/own.png\",\"children\":[\"milk\"],\"placements\":[{\"pageId\":\"page_1\",\"position5x5\":8}]},{\"id\":\"milk\",\"labelUk\":\"МОЛОКО\"}]}";
-            write(file,original);check((Boolean)edit.invoke(editor,isolated,"water","sl","MOJA VODA"));
+            write(file,original);
+            // Surface the guarded reader's root cause instead of a swallowed editor false.
+            Class<?> document=loader.loadClass("com.rehab2.aac.AacDocumentStore");
+            Object storage=document.getMethod("store",File.class,boolean.class).invoke(document.getField("INSTANCE").get(null),file,true);
+            storage.getClass().getMethod("readWithLegacyBackup").invoke(storage);
+            Method publish=storage.getClass().getMethod("commit",byte[].class,byte[].class);
+            publish.invoke(storage,original.getBytes("UTF-8"),(original+" ").getBytes("UTF-8"));
+            publish.invoke(storage,(original+" ").getBytes("UTF-8"),original.getBytes("UTF-8"));
+            check((Boolean)edit.invoke(editor,isolated,"water","sl","MOJA VODA"));
             check(previous.isFile());check(Arrays.equals(read(previous),original.getBytes("UTF-8")));
             JSONObject changed=new JSONObject(new String(read(file),"UTF-8"));JSONObject item=changed.getJSONArray("items").getJSONObject(0);
             check(changed.getString("customRoot").equals("keep"));check(item.getString("imagePath").equals("patient/own.png"));

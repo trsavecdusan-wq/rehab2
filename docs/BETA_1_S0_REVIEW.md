@@ -4,6 +4,12 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### 1046: nativni test je odkril in omejil regresijo zapisovalnika
+
+1044 ima uspešen celotni podpisani CI 49195506017, vendar emulator 49195522973 zavrne prvi zapis. Ista koda je preverjena na SM-X306B v izoliranem testnem UID brez nadgradnje REHAB: vzrok je `NoSuchFieldException: O_DIRECTORY`. Namizni adapter je uporabljal neobstoječ javni API in zato ni zaznal regresije. 1046 odstrani ta člen; imenik odpre prek javnega O_RDONLY, preveri fstat/S_ISDIR in izvede fsync. To je popravek dejansko opažene napake, ne trditev o uspešnem fizičnem sprejemu. Nativna ponovitev je obvezna.
+
+Štirje dodatni mali dokumenti uporabljajo centralni preverjeni zapis, obdržijo neznana polja in prejšnjo različico. 40 JVM preizkusov adapterja uspe; sprememba inventarja je omejena na pregledane štiri odstranjene neposredne zapisovalnike. 53 lokalizacijskih preverjanj uspe. Celovita kopija/obnova, fizični PIN in zaključni S0 ostajajo odprti; grafiki A/B nista blokada.
+
 ### Kandidat 1042 / 11230 – obnovitvena pomoč in poverilnice (IN_PROGRESS)
 
 1040: podpisano opravilo je uspelo; celotni CI 49190934419 je FAILED_TEST zaradi starega besedilnega pričakovanja `atomic.finishWrite(out)` v lokalizacijskem testu prevodov, ki zdaj uporabljajo skupni `document.commit`. Test je usklajen s pregledanim centralnim zapisovalnikom; 53 lokalizacijskih preverjanj lokalno uspe. Izolirani nativni sprejem 1040 zaradi zahteve po uspešnem celotnem CI ni izveden.

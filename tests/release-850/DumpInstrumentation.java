@@ -1237,10 +1237,12 @@ public class DumpInstrumentation extends Instrumentation {
         check(saved.getJSONObject("futureExtension").getInt("value")==42,"Save lost unknown legacy extension");
         check(saved.getString("selectedWeatherSourceName").equals("Особистий čšž")&&!saved.getBoolean("speakDate"),"Save changed requested values");
         byte[] complete=readAll(file);
-        android.util.AtomicFile atomic=new android.util.AtomicFile(file);
-        FileOutputStream interrupted=atomic.startWrite();interrupted.write("{\"partial\":".getBytes("UTF-8"));interrupted.close();
+        // A killed staged writer must not make readers choose its incomplete bytes.
+        File interruptedFile=new File(file+".rehab-pending");
+        try(FileOutputStream interrupted=new FileOutputStream(interruptedFile)){interrupted.write("{\"partial\":".getBytes("UTF-8"));}
         Object restored=invoke(api,"load",isolated);
         check(java.util.Arrays.equals(complete,readAll(file))&&Boolean.FALSE.equals(invoke(restored,"getSpeakDate")),"Interrupted save lost last completed settings");
+        check(interruptedFile.delete(),"Cannot remove synthetic pending write");
         byte[] oversized=new byte[131072];java.util.Arrays.fill(oversized,(byte)'x');
         try(FileOutputStream output=new FileOutputStream(file)){output.write(oversized);}
         invoke(api,"load",isolated);check(java.util.Arrays.equals(oversized,readAll(file)),"Oversized input overwritten");
@@ -1253,6 +1255,8 @@ public class DumpInstrumentation extends Instrumentation {
         invoke(api,"load",isolated);
         check(Boolean.FALSE.equals(invoke(api,"save",isolated,changed))&&java.util.Arrays.equals(invalidEncoding,readAll(file)),"Invalid UTF-8 was silently converted and overwritten");
         check(file.delete(),"Cannot remove own invalid fixture after rejection");
+        check(Boolean.FALSE.equals(invoke(api,"save",isolated,changed))&&!file.exists(),"Lost current file with recovery history was silently seeded");
+        check(new File(file+".rehab-previous").delete(),"Cannot remove synthetic previous generation before fresh-store test");
         check(Boolean.TRUE.equals(invoke(api,"save",isolated,changed))&&changed.equals(invoke(api,"load",isolated)),"Explicit fresh save or subsequent read failed");
         android.content.Context unavailable=new android.content.ContextWrapper(getContext()) {@Override public File getExternalFilesDir(String type){return null;}};
         check(invoke(api,"load",unavailable)!=null&&Boolean.FALSE.equals(invoke(api,"save",unavailable,changed)),"Unavailable storage did not fail safely");

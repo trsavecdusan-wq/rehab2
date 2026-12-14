@@ -110,5 +110,8 @@ for a in ['kotlin-compiler-embeddable','kotlin-stdlib','kotlin-script-runtime','
 jars+=list((cache/'org.jetbrains.intellij.deps/trove4j').rglob('*.jar'))+list((cache/'org.jetbrains/annotations').rglob('*.jar'))
 stdlib=next(p for p in jars if p.name.startswith('kotlin-stdlib-'))
 jsonjar=Path(os.environ['TEMP'])/'novarehab-json-20240303.jar';cp=str(stdlib)+os.pathsep+str(jsonjar)
+subprocess.run(['javac','-encoding','UTF-8','-d',str(out),str(R/'app/src/main/java/com/rehab2/data/RecoverableFileStore.java'),str(R/'app/src/main/java/com/rehab2/data/PlatformAtomicFiles.java')],check=True)
+cp=str(out)+os.pathsep+cp
+files.append(str(R/'app/src/main/java/com/rehab2/data/GuardedSettingsDocument.kt'))
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',cp,'-d',str(out),*files],check=True)
 subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'TestKt',str(out/'storage'),str(R/'app/src/main/assets/localization')],check=True)

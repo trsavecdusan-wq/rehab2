@@ -21,13 +21,8 @@ data class AudioDuckingSettings(
 
         fun load(context: Context): AudioDuckingSettings {
             val file = settingsFile(context) ?: return AudioDuckingSettings()
-            if (!file.exists() || !file.isFile) {
-                save(context, AudioDuckingSettings())
-                return AudioDuckingSettings()
-            }
-
             return try {
-                val json = JSONObject(file.readText(Charsets.UTF_8))
+                val json = com.rehab2.data.GuardedSettingsDocument.read(file)
                 AudioDuckingSettings(
                     enabled = json.optBoolean("enabled", true),
                     duckingPercent = normalizeDuckingPercent(json.optInt("duckingPercent", DEFAULT_DUCKING_PERCENT)),
@@ -47,7 +42,7 @@ data class AudioDuckingSettings(
                     .put("enabled", normalized.enabled)
                     .put("duckingPercent", normalized.duckingPercent)
                     .put("lastUpdatedAt", normalized.lastUpdatedAt)
-                file.writeText(json.toString(2), Charsets.UTF_8)
+                com.rehab2.data.GuardedSettingsDocument.update(file,json)
                 true
             } catch (_: Exception) {
                 false

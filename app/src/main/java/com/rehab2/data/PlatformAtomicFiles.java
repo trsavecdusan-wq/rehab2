@@ -21,12 +21,20 @@ public final class PlatformAtomicFiles {
         } catch(InvocationTargetException error) {throw new IOException("Atomic file publish failed",error.getCause());}
     }
     public static void syncDirectory(File directory)throws Exception {
+        if(!directory.isDirectory())throw new IOException("Directory sync requires a directory");
         Class<?> os;
         try {os=Class.forName("android.system.Os");}catch(ClassNotFoundException desktop){return;}
         Class<?> constants=Class.forName("android.system.OsConstants");
-        int flags=constants.getField("O_RDONLY").getInt(null)|constants.getField("O_DIRECTORY").getInt(null);
+        // O_DIRECTORY is not part of Android's public OsConstants API. Open read-only,
+        // then verify the descriptor with the public fstat/S_ISDIR API before syncing.
+        int flags=constants.getField("O_RDONLY").getInt(null);
         FileDescriptor descriptor=(FileDescriptor)os.getMethod("open",String.class,int.class,int.class).invoke(null,directory.getAbsolutePath(),flags,0);
-        try {os.getMethod("fsync",FileDescriptor.class).invoke(null,descriptor);}
+        try {
+            Object stat=os.getMethod("fstat",FileDescriptor.class).invoke(null,descriptor);
+            int mode=stat.getClass().getField("st_mode").getInt(stat);
+            if(!(Boolean)constants.getMethod("S_ISDIR",int.class).invoke(null,mode))throw new IOException("Directory descriptor required");
+            os.getMethod("fsync",FileDescriptor.class).invoke(null,descriptor);
+        }
         finally {os.getMethod("close",FileDescriptor.class).invoke(null,descriptor);}
     }
 }

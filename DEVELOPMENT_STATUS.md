@@ -19,6 +19,12 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1046 / 11234 – popravek nativne sinhronizacije imenika (IN_PROGRESS)
+
+1044: celotni podpisani CI 49195506017 SUCCESS, certifikat ostaja `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`, APK SHA-256 `e947d0c04f407d8459e336d2ba48dbf121f48d6a1b3f02a7c446ff85b478e3a4`. Emulator 49195522973 FAILED_TEST pri prvem varovanem zapisu. Izolirani test iste podpisane kode na SM-X306B potrdi `NoSuchFieldException: O_DIRECTORY`. Ta konstanta ni javni Androidov API; stari namizni nadomestek je napačno vseboval ta član. REHAB na tablici NI nadgrajen; test uporablja lastni UID in sintetične podatke.
+
+1046 uporablja javne `O_RDONLY`, `fstat`, `S_ISDIR` in `fsync`; deskriptor imenika se preveri pred sinhronizacijo in vedno zapre. Testni nadomestek ne vsebuje več izmišljene konstante. Štirje nastavitveni dokumenti (pomočnik, opazovanje, znižanje radia in orientacijski podatki) uporabljajo skupni varovani JSON zapis, ohranijo neznana polja/prejšnjo generacijo in ne zapisujejo privzetih vrednosti po poškodbi. VERIFIED: 40 namiznih preverjanj dejanskega adapterja, tudi sočasne spremembe in zavrnitev poškodovanega vira; 53 lokalizacijskih preverjanj. Androidova ponovitev popravka še sledi. Javni OTA in dejanske pacientove aplikacije ostajajo nespremenjeni.
+
 ### Kandidat 1044 / 11232 – prenosljiv inventar (IN_PROGRESS)
 
 Celotni CI 1042 [49193247794](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49193247794) uspe po sinhronizaciji skupnih SL/UK katalogov (`05ce10cc`). Emulator 49193369262 je dosegel lastniško potrditev Androida in novi obrazec za PIN, nato FAILED_TEST pri iskanju SHRANI. Test je po premiku obrazca zaradi tipkovnice uporabljal stare koordinate drugega polja; ponovno zajemanje polj in dodatni dokazi so pripravljeni. Lastniški sprejem zato še NI potrjen. Neodvisni nativni testi se bodo izvedli pred tem UI-korakom.
