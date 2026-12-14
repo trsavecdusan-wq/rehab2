@@ -6918,5 +6918,6 @@
   "security.pin.save": "SHRANI",
   "security.pin.expired": "Potrditev je potekla. Dostop potrdite znova.",
   "security.pin.format": "Vnesite enak PIN s 6–12 številkami v obe polji.",
-  "security.pin.saved": "Osebni PIN je varno shranjen."
+  "security.pin.saved": "Osebni PIN je varno shranjen.",
+  "help.urgent.voiceUnavailable": "Lokalni govor ni na voljo. Pokažite izbrano sliko osebi ob sebi."
 }
