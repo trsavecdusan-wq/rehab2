@@ -19,7 +19,10 @@ object PortablePreferences {
     private val scoped=listOf("aac_calls_v1_","aac_usage_","audio_diagnostics_v2_","call_history_",
         "call_mail_","event_clips_848_","live_capture_828_","live_reporting_848_","mirror_","modules_")
     private val transient=setOf("aac_editor_image_workflow_test","aac_pack_import_diagnostics",
-        "call_install_handoff","call_push","call_updates","startup_recovery_946")
+        "call_install_handoff","call_push","call_updates","startup_recovery_946",
+        // Samsung IdsController's UI training counter (IDSCount), not patient settings.
+        // Exact framework name only; preserve its source and reject unknown lookalikes.
+        "android.app.ActivityThread.IDS")
     private val removedPins=setOf("admin_pin","advanced_settings_pin","developer_pin","programmer_pin")
     private val roleFields=setOf("language","patient_name","show_received_symbols")
     // Firebase's persistence key is two URL-safe base64 components separated by '+'.

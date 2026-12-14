@@ -29,6 +29,8 @@ public final class SocaPreviewActivity extends Activity {
             JSONObject catalog=new JSONObject(new String(data.toByteArray(),"UTF-8"));
             if(catalog.getInt("schema")!=2||!catalog.getString("activation").equals("PREVIEW_ONLY"))throw new IOException();
             rows=catalog.getJSONArray("symbols");if(rows.length()!=413)throw new IOException();
+            if(state!=null){page=Math.max(0,Math.min(16,state.getInt("page",0)));uk=state.getBoolean("uk",false);dark=state.getBoolean("dark",false);
+                String saved=state.getString("style");if(Arrays.asList("illustrated","realistic","reference").contains(saved))style=saved;}
             render();
         }catch(Exception e){TextView message=new TextView(this);message.setText("Predogled ni na voljo / Перегляд недоступний");message.setTextSize(24);setContentView(message);}
     }
@@ -75,5 +77,6 @@ public final class SocaPreviewActivity extends Activity {
         TextView count=new TextView(this);count.setText((page+1)+" / "+((rows.length()+24)/25));count.setTextSize(22);count.setGravity(17);count.setTextColor(dark?Color.WHITE:Color.BLACK);navigation.addView(count,new LinearLayout.LayoutParams(0,-1,1));
         Button next=button("▶",new View.OnClickListener(){public void onClick(View v){if((page+1)*25<rows.length()){page++;render();}}});next.setEnabled((page+1)*25<rows.length());navigation.addView(next,new LinearLayout.LayoutParams(0,-2,1));
     }
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("page",page);state.putString("style",style);state.putBoolean("uk",uk);state.putBoolean("dark",dark);}
     @Override protected void onDestroy(){super.onDestroy();for(Bitmap b:bitmaps)b.recycle();bitmaps.clear();}
 }

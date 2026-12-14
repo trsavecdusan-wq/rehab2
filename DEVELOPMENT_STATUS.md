@@ -13,11 +13,19 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1064, emulator and physical synthetic restore on SM-X306B/VOG-L29. Actual SM-X306B backup FAILED_TEST PREFERENCES_UNREVIEWED, preserved source. 1066 adds name-only diagnosis and guarded graphic overlays; acceptance pending. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1066 and emulator backup reader; 75 native graphic checks each on SM-X306B/VOG-L29. Actual SM-X306B backup remains unverified; name-only inventory identifies Samsung IDS. 1068 exact runtime exclusion and native regression prepared; no REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1068 / 11256 – Samsungov sistemski zapis (IN_PROGRESS)
+
+1066: podpisana gradnja 49286428091, Soča 49286427927 in emulator bralnika 49286518227 SUCCESS. SHA-256 APK `b636a485625018f64b78241beb469c2be8969ddd93d70bdaccf4b92784378226`; certifikat nespremenjen. Na SM-X306B in VOG-L29 uspe po 75 izoliranih preizkusov zbirke in dejanskega Androidovega slikovnega adapterja: A/B, kategorija, prednost osebne slike tudi po izgubi datoteke, izključitev/povrnitev sloga, zavrnitev starega urejevalca in napačnega pacienta. Testne slike so sintetične; dejanske pacientove slike niso aktivirane. Prva izvedba novega testa se je ustavila zaradi neinicializiranega jezikovnega paketa testnega okolja; popravljeni test uporabi pravi razčlenjevalnik sintetičnega koncepta brez odvisnosti od starega nameščenega APK.
+
+Bralni inventar SM-X306B je vrnil eno nepoznano nastavitveno ime: `android.app.ActivityThread.IDS` (15 prenosljivih in 6 napravi lastnih zapisov). [Izvorna koda Samsung IdsController](https://github.com/488315/samsung_framework/blob/main/framework/sources/android/app/IdsController.java) uporablja točno to datoteko za števec opazovanja uporabniškega vmesnika `IDSCount`. 1068 izloči samo to ime iz prenosa; datoteka ostane na napravi. Regresija preverja ohranitev bajtov in zavrnitev podobnih neznanih imen. Lokalni Kotlin/Java prevod uspe; podpisani CI ter novi nativni/emulatorski sprejem še sledijo. Dejanske celovite kopije še ni, zato REHAB še ni nadgrajen.
+
+Uporabnik potrjuje, da se SM-X306B med predogledom nihče ne dotika. Koordinatni in dostopnostni test sta zaznala napačna nadaljnja stanja po zamenjavi celotnega drevesa pogledov; njun rezultat ni uspešen vizualni sprejem. Nov izolirani test izbira dejanske trenutne gumbe in preverja stanje po vsakem koraku. Predogled sedaj shrani izbrani jezik, stran, slog in temo tudi ob ponovni izdelavi aktivnosti. To ne spreminja pacientovih nastavitev.
 
 ### Kandidat 1066 / 11254 – bralni inventar in pregledane slikovne izbire (IN_PROGRESS)
 

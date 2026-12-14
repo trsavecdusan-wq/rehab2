@@ -171,24 +171,43 @@ public final class SocaAndroidTest {
         Map<String,Object> category=new HashMap<>();category.put("food",photo);
         Object preferences=prefs.getConstructor(style,Map.class,Map.class).newInstance(drawn,category,Collections.emptyMap());
         Object mapping=binding.getConstructor(String.class,String.class,String.class,String.class,String.class)
-            .newInstance("water","soca_synthetic_0","soca_synthetic_0",hash(image),hash(image));
+            .newInstance("yes","soca_synthetic_0","soca_synthetic_0",hash(image),hash(image));
         Object proposed=state.getConstructor(String.class,String.class,boolean.class,prefs,Collection.class)
             .newInstance(patient,collectionId,true,preferences,Arrays.asList(mapping));
         Method save=adapter.getMethod("saveReviewed",Context.class,String.class,snapshot,state);
         Object current=save.invoke(api,context,patient,before,proposed);check(selectedFile.isFile());byte[] selectedBytes=read(selectedFile);
         Method resolve=loader.loadClass("com.rehab2.content.GraphicStyleStore").getMethod("resolve",state,String.class,List.class,boolean.class,boolean.class,File.class);
         Object selectedState=snapshot.getField("state").get(current);
-        File selected=(File)resolve.invoke(null,selectedState,"water",Collections.emptyList(),false,false,collection.getParentFile());
+        File selected=(File)resolve.invoke(null,selectedState,"yes",Collections.emptyList(),false,false,collection.getParentFile());
         check(selected.getParentFile().getName().equals("ILLUSTRATED"));check(Arrays.equals(read(selected),image));
-        File categorized=(File)resolve.invoke(null,selectedState,"water",Arrays.asList("food"),false,false,collection.getParentFile());
+        File categorized=(File)resolve.invoke(null,selectedState,"yes",Arrays.asList("food"),false,false,collection.getParentFile());
         check(categorized.getParentFile().getName().equals("REALISTIC"));
-        check(resolve.invoke(null,selectedState,"water",Collections.emptyList(),true,false,collection.getParentFile())==null);
+        check(resolve.invoke(null,selectedState,"yes",Collections.emptyList(),true,false,collection.getParentFile())==null);
+        // Build a synthetic concept with the real catalogue parser, independent of the
+        // older installed APK's language assets. No patient catalogue is loaded/written.
+        Class<?> parser=loader.loadClass("com.rehab2.aac.AacLocalJsonLoader"),itemType=loader.loadClass("com.rehab2.aac.AacItem");
+        Method parse=parser.getDeclaredMethod("parseItem",JSONObject.class,int.class);parse.setAccessible(true);
+        Object item=parse.invoke(parser.getField("INSTANCE").get(null),new JSONObject().put("id","yes").put("labelSl","DA")
+            .put("imagePath","").put("iconSource","SYSTEM").put("actionType","SPEAK").put("targetPageId",""),0);
+        check(item!=null);String unchanged=item.toString();
+        Method androidResolve=adapter.getMethod("resolve",Context.class,itemType,List.class);
+        File nativeSelected=(File)androidResolve.invoke(api,context,item,Collections.emptyList());check(selected.equals(nativeSelected));
+        check(categorized.equals(androidResolve.invoke(api,context,item,Arrays.asList("food"))));
+        // A missing personal photo still protects its explicit binding from a new style.
+        Class<?> validator=loader.loadClass("com.rehab2.patient.PatientImageStore$Validator");
+        Object valid=Proxy.newProxyInstance(loader,new Class[]{validator},new InvocationHandler(){public Object invoke(Object proxy,Method method,Object[] args){return true;}});
+        File personal=(File)patientType.getMethod("importImage",String.class,String.class,String.class,InputStream.class,validator)
+            .invoke(patients,patient,"yes","png",new ByteArrayInputStream(image),valid);
+        check(androidResolve.invoke(api,context,item,Collections.emptyList())==null);check(personal.delete());
+        check(androidResolve.invoke(api,context,item,Collections.emptyList())==null);
+        patientType.getMethod("clearBinding",String.class,String.class).invoke(patients,patient,"yes");
+        check(selected.equals(androidResolve.invoke(api,context,item,Collections.emptyList())));check(unchanged.equals(item.toString()));
         try{save.invoke(api,context,patient,before,proposed);throw new Exception("Stale style accepted");}catch(InvocationTargetException expected){checks++;}
         check(Arrays.equals(read(selectedFile),selectedBytes));
         Object disabled=state.getConstructor(String.class,String.class,boolean.class,prefs,Collection.class)
             .newInstance(patient,collectionId,false,preferences,Arrays.asList(mapping));
         Object off=save.invoke(api,context,patient,current,disabled);
-        check(resolve.invoke(null,snapshot.getField("state").get(off),"water",Collections.emptyList(),false,false,collection.getParentFile())==null);
+        check(resolve.invoke(null,snapshot.getField("state").get(off),"yes",Collections.emptyList(),false,false,collection.getParentFile())==null);
         Object restored=adapter.getMethod("restorePrevious",Context.class,String.class,snapshot).invoke(api,context,patient,off);
         check(state.getField("enabled").getBoolean(snapshot.getField("state").get(restored)));
         String other=(String)patientType.getMethod("createPatient").invoke(patients);patientType.getMethod("selectPatient",String.class).invoke(patients,other);

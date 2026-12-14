@@ -201,6 +201,15 @@ public final class SnapshotAndroidTest {
             List<?> inventoried=(List<?>)call(pref,"names",new Class[]{Context.class},source);
             check(inventoried.size()==names.size()&&inventoried.containsAll(names));
             check(heartbeatFile.isFile());
+            String samsungIds="android.app.ActivityThread.IDS";
+            check(!(Boolean)call(pref,"portable",new Class[]{String.class},samsungIds));
+            for(String invalid:Arrays.asList(samsungIds+".patient",samsungIds+"Extra","android.app.ActivityThread.Other"))
+                denied(pref,"portable",new Class[]{String.class},invalid);
+            File idsFile=new File(source.getFilesDir().getParentFile(),"shared_prefs/"+samsungIds+".xml");
+            S0AndroidTest.write(idsFile,"<map><int name=\"IDSCount\" value=\"10\"/></map>");byte[] idsOriginal=S0AndroidTest.read(idsFile);
+            List<?> withoutIds=(List<?>)call(pref,"names",new Class[]{Context.class},source);
+            check(withoutIds.size()==names.size()&&withoutIds.containsAll(names));
+            check(Arrays.equals(idsOriginal,S0AndroidTest.read(idsFile)));
             // Every clinical record type and revision is preserved by the same portable DB path.
             Class<?> database=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=database.getConstructor(Context.class).newInstance(source);
             for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
