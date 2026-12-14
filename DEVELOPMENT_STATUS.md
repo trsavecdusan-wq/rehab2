@@ -13,13 +13,40 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1072, focused backup/graphics tests on SM-X306B and VOG-L29, actual encrypted phone backup. Physical SM-X306B 1028 home/pain submenu/NE return observed. Unwanted raw touchscreen events observed; no user-touch attribution. Candidate 1074 preserves opaque artifacts and fixes charging-wake eligibility. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1074 and targeted emulator 49313474160; actual encrypted backups of all three devices. SM-X306B upgraded to 1074 with same signature; authenticated before/after comparison preserves all patient files. User physically confirms USB wake to communicator. 1076 prepares reviewed graphic settings and optional main urgent bar; not installed. No public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
 
-### Nujna fizična prioriteta / kandidat 1074 – IN_PROGRESS
+### Nujna fizična prioriteta / nameščena 1074, kandidat 1076 – IN_PROGRESS
+
+**1074 / 11262 je nameščena samo na SM-X306B.** Certifikat se ujema s starim APK.
+Dejanska glavna mreža in podikone BOLI ME (OKO/UHO) so zajete na fizični tablici.
+Uporabnik po odklopu/priklopu USB potrdi: zaslon se sam prižge in pokaže komunikator.
+Čas ugašanja po odklopu še ni fizično potrjen; v izvornih nastavitvah ni shranjene
+izbire napajalnega načina/časa, uporablja se privzeti način. Skrbniški dostop je
+pokazal zahtevo S0 za potrditev lastništva in osebni PIN; zaščita ni obita.
+
+Preverjene šifrirane kopije: SM-X306B 2.060 datotek / 628.497.619 bajtov,
+SM-T575 2.281 / 539.379.885, VOG-L29 1.020 / 179.624.636. Ključi ostajajo
+DPAPI-zaščiteni, pacientovi arhivi niso v Gitu. Kopija SM-X306B po nadgradnji
+je ponovno overjena in primerjana v pomnilniku: 2.135 arhivskih vnosov pred/po,
+nič manjkajočih ali dodatnih; vse pacientove datoteke in govorne nastavitve enake.
+Spremembe: metapodatek različice ter šest nastavitev zvočne diagnostike/GPS.
+To ni potrditev žive obnove na napravi. Ciljni emulator 49313474160 SUCCESS;
+predhodna napaka `CANDIDATE_PATH` je bila v dodatnem prenosu testnega APK,
+ne v bralniku ali nadgradnji. Test zdaj preveri isti nameščeni podpisani APK.
+
+1076 pripravlja skrbniški uvoz nespremenljive zbirke in ločen pregled točnih
+slikovnih povezav, slog A/B na profilu/kategoriji/ikoni in povrnitev prejšnje
+izbire. Ne vključuje novih slik v APK. Na izrecno uporabnikovo zahtevo doda
+možnost prikaza zgornjega rdečega pasu POMOČ / NUJNO po UUID profila; prvih
+pet ikon ostane. Na drugi tablici bo pas skrit po nastavitvi. Aktivacija slik
+in nova možnost na fizični napravi še NOT_TESTED. Drugi dve napravi in javni
+OTA ostajajo nespremenjeni.
+
+Spodnji zapis 1074 opisuje stanje pred dokončanjem kopij in nadgradnjo:
 
 [Dejanski pregled in sprejemni kriteriji](docs/BETA1_PHYSICAL_PRIORITY_REVIEW.md). SM-X306B ima še 1.2.1028 / 11216. GLASBO odpira pot `NAV music_radio`; med bralnim pregledom gonilnik zaslona oddaja veliko vhodnih dogodkov brez našega pošiljanja dotikov. Uporabnik potrjuje normalno delovanje brez USB, nato neuspešno prebujanje ob priklopu. Električni/mehanski vzrok vhodov NI dokazan; uporabnikovih dotikov ne predpostavljamo. Dejanski zajemi glavne mreže, podikon BOLI ME (OKO/UHO) in vrnitve prek NE so pregledani. Govorni predvajalnik začne in zaključi posnetek; poslušalna kakovost ni potrjena. Začasna glasnost 6/15 je vrnjena na začetnih 0/15.
 

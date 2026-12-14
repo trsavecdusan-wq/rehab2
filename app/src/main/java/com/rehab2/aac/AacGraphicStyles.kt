@@ -45,7 +45,8 @@ object AacGraphicStyles {
         val bitmap=BitmapFactory.decodeFile(file.path)?:return false;bitmap.recycle();return true
     }
     private fun checked(c:Context,patient:String)=GraphicStyleStore(document(c,patient),patient,
-        {a,b->PlatformAtomicFiles.replace(a,b)}, {collection,binding->
+        {a,b->PlatformAtomicFiles.replace(a,b)}, {collection,binding->verify(c,collection,binding)})
+    private fun verify(c:Context,collection:String,binding:GraphicStyleStore.Binding) {
             val root=library(c);check(root.canonicalFile==root){"GRAPHIC_COLLECTION_PATH"}
             val pack=File(root,collection);check(pack.canonicalFile==pack){"GRAPHIC_COLLECTION_PATH"}
             val manifestFile=File(pack,"manifest.json");check(manifestFile.canonicalFile==manifestFile)
@@ -71,7 +72,14 @@ object AacGraphicStyles {
                 check(row.getString(field+"_path")==path&&row.getString(field+"_sha256")==reviewedHash&&expected[path]==reviewedHash){"GRAPHIC_REVIEW_MISMATCH"}
                 check(hash(bytes(file,16*1024*1024))==reviewedHash&&readable(file)){"GRAPHIC_IMAGE_INVALID"}
             }
-        })
+    }
+
+    /** Read-only preview uses the same checksum and meaning checks as the final commit. */
+    fun previewReviewed(c:Context,collection:String,binding:GraphicStyleStore.Binding,photo:Boolean):File? {
+        verify(c,collection,binding)
+        if((if(photo)binding.realisticHash else binding.illustratedHash).isEmpty())return null
+        return File(File(library(c),collection),(if(photo)"REALISTIC/" else "ILLUSTRATED/")+binding.image+".png")
+    }
 
     /** Worker-thread review/settings entry. The caller must retain this snapshot until
      * confirmation. A changed patient or stale document cannot receive the old choice. */

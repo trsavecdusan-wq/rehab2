@@ -100,11 +100,19 @@ poskusu ni zadoščal. Tega ne označujemo kot odpravljeno napako vhodnih dogodk
 | Težava | Sprejemni kriterij | Trenutno |
 |---|---|---|
 | Neželen vstop v GLASBO | Mreža ostane brez dotikov v ospredju, primerjava USB/baterija in vhodov | PARTIAL |
-| Prebujanje | Dejansko prižiganje ob priklopu; izklop po nastavljenem času po odklopu | NOT_TESTED po popravku |
+| Prebujanje | Dejansko prižiganje ob priklopu; izklop po nastavljenem času po odklopu | USB prebujanje VERIFIED na 1074, potrdil uporabnik; čas ugašanja še NOT_TESTED |
 | Kopije | Preverjen šifriran arhiv vsake naprave; ohranitev nepoznanih izvirnikov | Vse tri naprave VERIFIED; živa obnova še NOT_TESTED |
 | Glavna mreža | Fizični zajem, 25 nespremenjenih položajev, podikone, govor in vrnitev | Glavna mreža, BOLI ME/OKO/UHO in NE VERIFIED; kakovost govora NOT_TESTED |
 | Nova zbirka v komunikatorju | Pregledane A/B slike v nadzorovanem profilu, osebne slike prednostno, povrnitev | NOT_TESTED; ločeni pregledovalnik ne zadostuje |
-| Nadgradnja treh naprav | Kopija, podpis, ohranitev profila in fizični sprejem na drugi tablici pred ostalima | NOT_TESTED |
+| Nadgradnja treh naprav | Kopija, podpis, ohranitev profila in fizični sprejem na drugi tablici pred ostalima | SM-X306B 1074 VERIFIED; drugi dve še nista nadgrajeni |
+
+Po nadgradnji SM-X306B je ponovljena overjena šifrirana kopija. Lokalna bralna
+primerjava preveri AES-GCM zapise, končni prstni odtis in hash vsake datoteke;
+dešifrirane pacientove datoteke niso zapisane na računalnik. Oba arhiva vsebujeta
+2.135 vnosov, brez novih/manjkajočih. Vsi izvorni pacientovi in govorni podatki
+so bajtno enaki. Razlikujeta se `snapshot.json` (različica) in `preferences.json`:
+spremenjenih šest vrednosti zvočne diagnostike in trenutnega GPS, brez drugih
+sprememb nastavitev. Ciljni emulator 49313474160 je SUCCESS.
 
 Javni OTA ostaja nespremenjen. Vsak avtomatiziran test se mora končati z
 vrnitvijo na glavni zaslon in preverjanjem dejanske aktivnosti; sam ukaz

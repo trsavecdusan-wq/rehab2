@@ -29,10 +29,17 @@ class PersonalIconDisplayActivity : com.rehab2.settings.LocalizedActivity() {
         val hidden=CheckBox(this).apply { text=t("screen.patient.725339e95ca1");isChecked=AacIconPresentation.hidden(this@PersonalIconDisplayActivity);minHeight=64 }
         val light=CheckBox(this).apply { text=t("screen.patient.909d881afd21");isChecked=AacIconPresentation.light(this@PersonalIconDisplayActivity);minHeight=64 }
         content.addView(hidden);content.addView(light)
+        val urgent=CheckBox(this).apply { text=t("graphics.urgentBar");isChecked=AacIconPresentation.urgentBar(this@PersonalIconDisplayActivity);minHeight=64 }
+        content.addView(urgent)
+        urgent.setOnCheckedChangeListener{_,visible->
+            runCatching{AacIconPresentation.saveUrgentBar(this,patient,visible)}.fold(
+                {status.text=t("screen.patient.da21477af1eb")},{status.text=userError(it)})
+        }
         val save={ runCatching { AacIconPresentation.save(this,patient,hidden.isChecked,light.isChecked) }.fold({status.text=t("screen.patient.da21477af1eb")},{status.text=userError(it)}) }
         hidden.setOnCheckedChangeListener { _,_->save() };light.setOnCheckedChangeListener { _,_->save() }
         button(t("screen.patient.e0f14e01f207")) { if(!busy) backups() }
         button(t("screen.patient.92fefaf652f4")) { if(!busy) gridBackups() }
+        button(t("graphics.title")) { if(!busy) startActivity(Intent(this,GraphicStyleSettingsActivity::class.java)) }
         button(t("screen.patient.1baf330253cc")) { openMain() }
         button(t("screen.patient.0d434e303c42")) { if(!busy)finish() }
     }

@@ -12,6 +12,34 @@ import org.json.*;
 
 /** Runs installed app classes under the inspector UID; never the patient's storage. */
 public final class SocaAndroidTest {
+    /** Focused review parser regression. Exact signed classes, isolated UID, no patient writes. */
+    public static String reviewDocument(Context owner,String candidateHash)throws Exception {
+        File stage=new File(owner.getCacheDir(),"graphic-review-"+UUID.randomUUID());if(!stage.mkdir())throw new IOException("Stage");
+        try {
+            ClassLoader loader=VerifiedCandidate.load(owner,candidateHash,stage);
+            Class<?> type=loader.loadClass("com.rehab2.aac.AacGraphicReview");Object api=type.getField("INSTANCE").get(null);
+            Method parse=type.getMethod("parse",byte[].class,Set.class);
+            String sha=String.join("",Collections.nCopies(64,"a"));
+            JSONObject row=new JSONObject().put("concept","bread").put("source","soca_bread").put("image","soca_bread").put("illustratedHash",sha).put("realisticHash","");
+            JSONObject root=new JSONObject().put("schema",1).put("format","rehab-graphic-review").put("collection",sha).put("bindings",new JSONArray().put(row));
+            Set<String> known=Collections.singleton("bread");int passed=0;
+            Object proposal=parse.invoke(api,root.toString().getBytes("UTF-8"),known);
+            if(((List<?>)proposal.getClass().getMethod("getBindings").invoke(proposal)).size()!=1)throw new AssertionError("Review count");passed++;
+            List<byte[]> rejected=new ArrayList<>();
+            rejected.add(root.toString().replace("\"bread\"","\"unknown\"").getBytes("UTF-8"));
+            rejected.add(new JSONObject(root.toString()).put("bindings",new JSONArray().put(row).put(row)).toString().getBytes("UTF-8"));
+            rejected.add(root.toString().replace("soca_bread","../bad").getBytes("UTF-8"));
+            rejected.add(root.toString().replace(sha,"bad-hash").getBytes("UTF-8"));
+            rejected.add((root.toString()+" {}").getBytes("UTF-8"));
+            rejected.add(new byte[]{(byte)0xc3,(byte)0x28});
+            rejected.add(new byte[262145]);
+            for(byte[] bytes:rejected) {
+                try {parse.invoke(api,bytes,known);throw new AssertionError("Unsafe review accepted");}
+                catch(InvocationTargetException expected){passed++;}
+            }
+            return "PASS "+passed+" bounded graphic review parser cases; no real patient changes";
+        } finally {S0AndroidTest.cleanup(stage);}
+    }
     static int checks;
     static void check(boolean value)throws Exception{checks++;if(!value)throw new Exception("Soca check "+checks);}
     static String hash(byte[] bytes)throws Exception {StringBuilder s=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))s.append(String.format(Locale.ROOT,"%02x",b));return s.toString();}

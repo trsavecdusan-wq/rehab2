@@ -946,6 +946,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         seekVolume = findViewById(R.id.seekVolume)
         val urgentHost = findViewById<android.widget.LinearLayout>(R.id.urgentHelpHost)
         urgentHost.addView(com.rehab2.aac.PatientHelp.button(this),android.widget.LinearLayout.LayoutParams(-1,-1))
+        urgentHost.visibility=if(com.rehab2.aac.AacIconPresentation.urgentBar(this))View.VISIBLE else View.GONE
         txtStatusLanguageFlag = findViewById(R.id.txtStatusLanguageFlag)
         txtStatusBatteryNetwork = findViewById(R.id.txtStatusBatteryNetwork)
         txtStatusDay = findViewById(R.id.txtStatusDay)
@@ -1168,6 +1169,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     override fun onResume() {
         super.onResume()
         if(recoveryRouted)return
+        findViewById<View>(R.id.urgentHelpHost).visibility=if(com.rehab2.aac.AacIconPresentation.urgentBar(this))View.VISIBLE else View.GONE
         com.rehab2.recovery.StartupRecovery.begin("communicator")
         mirrorHostResumed=true
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}

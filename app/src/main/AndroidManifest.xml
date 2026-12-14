@@ -86,6 +86,7 @@
         <activity android:name=".PatientSetupWizardActivity" />
         <activity android:name=".LanaGridImportActivity" android:exported="false" />
         <activity android:name=".PersonalIconDisplayActivity" android:exported="false" />
+        <activity android:name=".GraphicStyleSettingsActivity" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".PatientPersonalizationActivity" android:exported="false" />
         <activity android:name=".PersonalIconImportActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize" />
         <activity android:name=".LocalMusicActivity" />
