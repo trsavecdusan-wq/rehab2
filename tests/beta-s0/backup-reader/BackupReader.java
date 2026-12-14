@@ -87,6 +87,29 @@ public final class BackupReader extends Instrumentation {
         }
         Collections.sort(unknown);result.putString("status","STORAGE_ROOT_NAMES_ONLY");
         result.putStringArrayList("unreviewedRoots",unknown);result.putInt("portableRootCount",accepted);result.putInt("deviceLocalRootCount",local);
+        // One specifically observed, unclassified OEM file. Return shape only, never bytes,
+        // strings, paths inside its payload, resource identifiers or deserialized objects.
+        File runtime=new File(c.getFilesDir(),"rList");
+        if(runtime.exists()) {
+            if(!runtime.getCanonicalFile().equals(new File(c.getFilesDir().getCanonicalFile(),"rList"))||!runtime.isFile())throw new IOException("RUNTIME_INVENTORY_FILE");
+            long size=runtime.length();result.putLong("unclassifiedRuntimeBytes",size);
+            String format=size==0?"EMPTY":"OVER_LIMIT";
+            if(size>0&&size<=1048576) {
+                ByteArrayOutputStream data=new ByteArrayOutputStream();
+                try(InputStream input=new FileInputStream(runtime)) {
+                    byte[] buffer=new byte[4096];int n;
+                    while((n=input.read(buffer))!=-1){if(data.size()+n>1048576)throw new IOException("RUNTIME_INVENTORY_SIZE");data.write(buffer,0,n);}
+                }
+                byte[] bytes=data.toByteArray();if(bytes.length!=size)throw new IOException("RUNTIME_INVENTORY_CHANGED");
+                String text=new String(bytes,java.nio.charset.StandardCharsets.UTF_8);
+                boolean utf8=Arrays.equals(bytes,text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                format=utf8&&text.matches("[0-9a-fA-FxX,; \\r\\n\\t]+")?"NUMERIC_TEXT":
+                    bytes.length>=4&&(bytes[0]&255)==172&&(bytes[1]&255)==237&&bytes[2]==0&&bytes[3]==5?"JAVA_SERIALIZED":
+                    utf8?"UTF8_OTHER":"BINARY_OTHER";
+                Arrays.fill(bytes,(byte)0);
+            }
+            result.putString("unclassifiedRuntimeShape",format);
+        }
     }
     @Override public void onStart() {
         Bundle result=new Bundle();File session=null;char[] password=null;String phase="request";

@@ -19,32 +19,42 @@ object AacMemoryEngine {
         rootId: String,
         nextItemId: String
     ): Boolean {
-        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return false
+        val owner = com.rehab2.aac.ai.AacObservation.enabledPatient(context) ?: return false
         val safeRootId = rootId.trim()
         val safeNextItemId = nextItemId.trim()
         if (safeRootId.isBlank() || safeNextItemId.isBlank()) {
             return false
         }
 
-        val file = memoryFile(context) ?: return false
         return try {
-            file.parentFile?.let { parent ->
-                if (!parent.exists() && !parent.mkdirs()) {
-                    return false
+            val store = AacPatientImages.store(context)
+            store.forCurrentPatient(owner) {
+                val file = memoryFile(context, store, owner) ?: return@forCurrentPatient false
+                com.rehab2.data.RecoverableFileStore.atomic {
+                    val document=AacDocumentStore.rawStore(file,false)
+                    val before=document.readWithLegacyBackup()
+                    val memory=before?.let{JSONObject(String(it,Charsets.UTF_8))}?:JSONObject()
+                    for(rootKey in memory.keys()) {
+                        val values=memory.getJSONObject(rootKey)
+                        for(nextKey in values.keys()) {
+                            val value=values.getJSONObject(nextKey)
+                            check(value.get("count") is Int&&value.getInt("count")>=0)
+                            val at=value.get("lastUsedAt");check((at is Int||at is Long)&&value.getLong("lastUsedAt")>=0)
+                        }
+                    }
+                    val root = memory.optJSONObject(safeRootId) ?: JSONObject().also { newRoot ->
+                        memory.put(safeRootId, newRoot)
+                    }
+                    val transition = root.optJSONObject(safeNextItemId) ?: JSONObject()
+                    val count = (transition.optLong("count", 0)+1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    transition
+                        .put("count", count)
+                        .put("lastUsedAt", System.currentTimeMillis().coerceAtLeast(transition.optLong("lastUsedAt",0)))
+                    root.put(safeNextItemId, transition)
+                    document.commit(before,memory.toString().toByteArray(Charsets.UTF_8))
+                    true
                 }
             }
-            val memory = readMemory(file)
-            val root = memory.optJSONObject(safeRootId) ?: JSONObject().also { newRoot ->
-                memory.put(safeRootId, newRoot)
-            }
-            val transition = root.optJSONObject(safeNextItemId) ?: JSONObject()
-            val count = transition.optInt("count", 0).coerceAtLeast(0) + 1
-            transition
-                .put("count", count)
-                .put("lastUsedAt", System.currentTimeMillis())
-            root.put(safeNextItemId, transition)
-            file.writeText(memory.toString(2), Charsets.UTF_8)
-            true
         } catch (_: Exception) {
             false
         }
@@ -93,6 +103,10 @@ object AacMemoryEngine {
     fun memoryFile(context: Context): File? {
         val store = AacPatientImages.store(context)
         val owner = store.currentPatientId()
+        return memoryFile(context, store, owner)
+    }
+
+    private fun memoryFile(context: Context, store: com.rehab2.patient.PatientImageStore, owner: String): File? {
         if (!store.ownsLegacyImages(owner)) return File(context.noBackupFilesDir, "aac-patients/$owner/aac_memory.json")
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
         return File(externalFilesDir, MEMORY_FILE)

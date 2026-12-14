@@ -20,21 +20,40 @@ object AacUsageStats {
         val lastUsedAt: Long
     )
 
+    fun recordUseLater(context: Context, itemId: String) {
+        val now = System.currentTimeMillis()
+        com.rehab2.aac.ai.AacObservation.submit(context) { recordUse(it, itemId, now) }
+    }
+
     fun recordUse(context: Context, itemId: String, now: Long = System.currentTimeMillis()): Boolean {
-        if (!com.rehab2.aac.ai.AacObservation.isEnabled(context)) return false
+        val owner = com.rehab2.aac.ai.AacObservation.enabledPatient(context) ?: return false
         val safeItemId = itemId.trim()
         if (safeItemId.isEmpty()) {
             return false
         }
-        val file = usageStatsFile(context) ?: return false
-        val entries = loadEntries(file).toMutableMap()
-        val existing = entries[safeItemId]
-        entries[safeItemId] = Entry(
-            itemId = safeItemId,
-            useCount = ((existing?.useCount ?: 0) + 1).coerceAtLeast(1),
-            lastUsedAt = now.coerceAtLeast(existing?.lastUsedAt ?: 0L)
-        )
-        return writeEntries(file, entries.values)
+        return try {
+            val store = AacPatientImages.store(context)
+            store.forCurrentPatient(owner) {
+                val file = usageStatsFile(context, store, owner) ?: return@forCurrentPatient false
+                com.rehab2.data.RecoverableFileStore.atomic {
+                    val document=AacDocumentStore.rawStore(file,false)
+                    val before=document.readWithLegacyBackup()
+                    val root=before?.let{JSONObject(String(it,Charsets.UTF_8))}?:JSONObject().put("items",JSONArray())
+                    val items=root.getJSONArray("items");val ids=HashSet<String>();var selected:JSONObject?=null
+                    for(i in 0 until items.length()) {
+                        val row=items.getJSONObject(i);val id=row.getString("itemId")
+                        check(id.isNotBlank()&&ids.add(id)&&row.get("useCount") is Int&&row.getInt("useCount")>=0)
+                        val at=row.get("lastUsedAt");check((at is Int||at is Long)&&row.getLong("lastUsedAt")>=0)
+                        if(id==safeItemId)selected=row
+                    }
+                    val row=selected?:JSONObject().put("itemId",safeItemId).also{items.put(it)}
+                    row.put("useCount",(row.optLong("useCount",0)+1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                        .put("lastUsedAt",now.coerceAtLeast(row.optLong("lastUsedAt",0)))
+                    // Preserve unknown fields; corrupt or missing-with-history never seeds defaults.
+                    document.commit(before,root.toString().toByteArray(Charsets.UTF_8));true
+                }
+            }
+        }catch(_:Exception){false}
     }
 
     /** Compatibility entry point: usage can suggest separately, never move learned AAC positions. */
@@ -108,6 +127,10 @@ object AacUsageStats {
     private fun usageStatsFile(context: Context): File? {
         val store = AacPatientImages.store(context)
         val owner = store.currentPatientId()
+        return usageStatsFile(context, store, owner)
+    }
+
+    private fun usageStatsFile(context: Context, store: com.rehab2.patient.PatientImageStore, owner: String): File? {
         if (!store.ownsLegacyImages(owner)) return File(context.noBackupFilesDir, "aac-patients/$owner/aac_usage_stats.json")
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
         return File(externalFilesDir, USAGE_STATS_FILE)
@@ -139,27 +162,4 @@ object AacUsageStats {
         }
     }
 
-    private fun writeEntries(file: File, entries: Collection<Entry>): Boolean {
-        return try {
-            file.parentFile?.let { parent ->
-                if (!parent.exists() && !parent.mkdirs()) {
-                    return false
-                }
-            }
-            val itemsArray = JSONArray()
-            entries.sortedBy { entry -> entry.itemId }.forEach { entry ->
-                itemsArray.put(
-                    JSONObject()
-                        .put("itemId", entry.itemId)
-                        .put("useCount", entry.useCount.coerceAtLeast(0))
-                        .put("lastUsedAt", entry.lastUsedAt.coerceAtLeast(0L))
-                )
-            }
-            val root = JSONObject().put("items", itemsArray)
-            file.writeText(root.toString(2), Charsets.UTF_8)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
 }

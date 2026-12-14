@@ -22,10 +22,17 @@ def backup_reader_ui(active,owner,pref,marker):
  assert 'status=PREFERENCE_NAMES_ONLY' in inventory and 's0_unreviewed_fixture' in inventory,inventory
  assert 'DO_NOT_EXPORT_THIS_VALUE' not in inventory and shell('cat '+legacy)==config
  shell('rm '+inventory_name)
+ runtime=data+'/files/rList'
+ assert shell('test -e '+runtime+' && echo PRESENT || echo ABSENT').strip()=='ABSENT'
+ push_text(runtime,'SYNTHETIC_PRIVATE_TEXT_MUST_NOT_BE_PRINTED')
+ shell(f'chown {uid}:{uid} {runtime}');shell('restorecon '+runtime)
  storage_inventory=adb('shell','am','instrument','-w','-e','mode','storage-inventory','-e','candidateHash',candidate_hash,reader)
  (out/'cold-storage-inventory.txt').write_text(storage_inventory)
  assert 'status=STORAGE_ROOT_NAMES_ONLY' in storage_inventory and 'private/s0-unreviewed/' in storage_inventory,storage_inventory
  assert 'synthetic preservation sentinel' not in storage_inventory and 'SYNTHETIC_NOT_AN_ACTUAL_KEY' not in storage_inventory
+ assert 'unclassifiedRuntimeShape=UTF8_OTHER' in storage_inventory and 'unclassifiedRuntimeBytes=42' in storage_inventory,storage_inventory
+ assert 'SYNTHETIC_PRIVATE_TEXT_MUST_NOT_BE_PRINTED' not in storage_inventory
+ assert shell('cat '+runtime)=='SYNTHETIC_PRIVATE_TEXT_MUST_NOT_BE_PRINTED'
  assert shell('cat '+unknown)=='synthetic preservation sentinel' and shell('cat '+legacy)==config
  # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
  def backup():
@@ -40,6 +47,7 @@ def backup_reader_ui(active,owner,pref,marker):
  assert shell('cat '+legacy)==config
  # Remove only this disposable emulator's deliberate unknown fixture.
  shell('rm '+unknown);shell('rmdir '+data+'/no_backup/s0-unreviewed')
+ shell('rm '+runtime)
  original_active=shell(f'cat {root}/active.properties')
  original_contacts=shell('cat '+pref)
  accepted=backup()

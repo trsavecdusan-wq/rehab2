@@ -175,7 +175,7 @@ public final class SnapshotAndroidTest {
                 denied(snapshot,"included",new Class[]{String.class,String.class},"private",runtime+".unreviewed");
                 denied(snapshot,"included",new Class[]{String.class,String.class},"private",runtime+"/patient.json");
             }
-            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")) {
+            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat","profileInstalled")) {
                 check(!(Boolean)call(snapshot,"included",new Class[]{String.class,String.class},"files",runtime));
                 write(source.getFilesDir(),runtime,"synthetic-runtime-only");
                 denied(snapshot,"included",new Class[]{String.class,String.class},"files",runtime+".unreviewed");
@@ -210,6 +210,21 @@ public final class SnapshotAndroidTest {
             List<?> withoutIds=(List<?>)call(pref,"names",new Class[]{Context.class},source);
             check(withoutIds.size()==names.size()&&withoutIds.containsAll(names));
             check(Arrays.equals(idsOriginal,S0AndroidTest.read(idsFile)));
+            for(String runtime:Arrays.asList("WebViewChromiumPrefs","AwOriginVisitLoggerPrefs")) {
+                check(!(Boolean)call(pref,"portable",new Class[]{String.class},runtime));
+                denied(pref,"portable",new Class[]{String.class},runtime+".patient");
+                File path=new File(source.getFilesDir().getParentFile(),"shared_prefs/"+runtime+".xml");
+                S0AndroidTest.write(path,"<map><long name=\"synthetic\" value=\"1\"/></map>");byte[] original=S0AndroidTest.read(path);
+                List<?> filtered=(List<?>)call(pref,"names",new Class[]{Context.class},source);
+                check(filtered.size()==names.size()&&filtered.containsAll(names));check(Arrays.equals(original,S0AndroidTest.read(path)));
+            }
+            for(String[] runtime:new String[][]{{"private",".webview"},{"files","phenotype_storage_info"}}) {
+                check(!(Boolean)call(snapshot,"included",new Class[]{String.class,String.class},runtime[0],runtime[1]));
+                denied(snapshot,"included",new Class[]{String.class,String.class},runtime[0],runtime[1]+"-patient");
+                denied(snapshot,"included",new Class[]{String.class,String.class},"external-0",runtime[1]);
+                File directory=new File(runtime[0].equals("private")?source.getNoBackupFilesDir():source.getFilesDir(),runtime[1]);
+                write(directory,"synthetic-runtime","unchanged");
+            }
             // Every clinical record type and revision is preserved by the same portable DB path.
             Class<?> database=loader.loadClass("com.rehab2.data.RehabDatabase");Object db=database.getConstructor(Context.class).newInstance(source);
             for(String kind:Arrays.asList("state","period","session","result","observation","report","content","sync","archive")) {
@@ -237,16 +252,29 @@ public final class SnapshotAndroidTest {
                 }
             }
             File stage=new File(source.getNoBackupFilesDir(),"backup-v1/prepared");
+            for(String[] runtime:new String[][]{{"private",".webview"},{"files","phenotype_storage_info"}}) {
+                File directory=new File(runtime[0].equals("private")?source.getNoBackupFilesDir():source.getFilesDir(),runtime[1]);
+                File sentinel=new File(directory,"synthetic-runtime");check(sentinel.delete());check(directory.delete());
+                S0AndroidTest.write(directory,"must-not-disappear-as-runtime-directory");
+                denied(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);check(!stage.exists());
+                check(new String(S0AndroidTest.read(directory),"UTF-8").equals("must-not-disappear-as-runtime-directory"));
+                check(directory.delete());write(directory,"synthetic-runtime","unchanged");
+            }
             File runtimeFile=new File(source.getFilesDir(),"generatefid.lock");check(runtimeFile.delete());check(runtimeFile.mkdir());
             write(runtimeFile,"patient.json","synthetic-must-not-be-omitted");
             denied(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);check(!stage.exists());
             check(new File(runtimeFile,"patient.json").isFile());check(new File(runtimeFile,"patient.json").delete());check(runtimeFile.delete());
             write(source.getFilesDir(),"generatefid.lock","synthetic-runtime-only");
             call(snapshot,"prepare",new Class[]{Context.class,File.class},source,stage);
+            for(String[] runtime:new String[][]{{"private",".webview"},{"files","phenotype_storage_info"}}) {
+                File directory=new File(runtime[0].equals("private")?source.getNoBackupFilesDir():source.getFilesDir(),runtime[1]);
+                check(new String(S0AndroidTest.read(new File(directory,"synthetic-runtime")),"UTF-8").equals("unchanged"));
+                check(!new File(stage,runtime[0]+"/"+runtime[1]).exists());
+            }
             for(String runtime:Arrays.asList("androidx.work.workdb","androidx.work.workdb-journal","androidx.work.workdb-shm","androidx.work.workdb-wal")) {
                 check(new File(source.getNoBackupFilesDir(),runtime).isFile());check(!new File(stage,"private/"+runtime).exists());
             }
-            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")) {
+            for(String runtime:Arrays.asList("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat","profileInstalled")) {
                 check(new File(source.getFilesDir(),runtime).isFile());check(!new File(stage,"files/"+runtime).exists());
             }
             check(Arrays.equals(originalDb,S0AndroidTest.read(sourceDb)));

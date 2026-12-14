@@ -193,6 +193,13 @@ public final class SocaAndroidTest {
         Method androidResolve=adapter.getMethod("resolve",Context.class,itemType,List.class);
         File nativeSelected=(File)androidResolve.invoke(api,context,item,Collections.emptyList());check(selected.equals(nativeSelected));
         check(categorized.equals(androidResolve.invoke(api,context,item,Arrays.asList("food"))));
+        // Legacy personal paths are protected even when the old catalogue omitted
+        // userEdited and still calls the source SYSTEM. Do not open those paths.
+        for(String path:Arrays.asList("custom/photo.png","/storage/emulated/0/photo.png","content://synthetic/photo","personal/photo.png")) {
+            Object legacy=parse.invoke(parser.getField("INSTANCE").get(null),new JSONObject().put("id","yes").put("labelSl","DA")
+                .put("imagePath",path).put("iconSource","SYSTEM").put("actionType","SPEAK").put("targetPageId",""),0);
+            check(legacy!=null);check(androidResolve.invoke(api,context,legacy,Collections.emptyList())==null);
+        }
         // A missing personal photo still protects its explicit binding from a new style.
         Class<?> validator=loader.loadClass("com.rehab2.patient.PatientImageStore$Validator");
         Object valid=Proxy.newProxyInstance(loader,new Class[]{validator},new InvocationHandler(){public Object invoke(Object proxy,Method method,Object[] args){return true;}});

@@ -60,7 +60,13 @@ public final class GraphicStyleStore {
         return RecoverableFileStore.atomic(()->{
             // A review is tied to exact source pixels. Unreviewed B cannot inherit A's approval.
             for(Binding binding:proposed.bindings.values())verifier.verify(proposed.collection,binding);
-            byte[] next=encode(proposed);storage.commit(expected.bytes,next);return new Snapshot(proposed,next);
+            byte[] next=encode(proposed), before=expected.bytes;
+            if(before==null) {
+                // First activation also needs a real retained generation: undo must
+                // restore the pre-existing images without deleting the imported pack.
+                before=encode(State.unchanged(patient));storage.commit(null,before);
+            }
+            storage.commit(before,next);return new Snapshot(proposed,next);
         });
     }
     /** Restore a retained generation as another checked commit; retain both collections. */

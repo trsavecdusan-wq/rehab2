@@ -28,6 +28,10 @@ public final class GraphicStyleStoreTest {
             Snapshot empty=store.read();check(!empty.state.enabled);check(!file.exists());
             Preferences drawn=new Preferences(Style.SOCA_DRAWN_A,Map.of(),Map.of());
             Snapshot active=store.save(empty,state(true,drawn,binding));check(file.isFile());
+            Snapshot initialUndo=store.restorePrevious(active);check(!initialUndo.state.enabled&&initialUndo.state.bindings.isEmpty());
+            check(initialUndo.state.preferences.profile==Style.EXISTING);
+            active=store.save(initialUndo,state(true,drawn,binding));
+            final Snapshot reviewedActive=active;
             State read=new GraphicStyleStore(file,PATIENT,MOVE,reviewed).read().state;
             check(read.enabled&&read.preferences.profile==Style.SOCA_DRAWN_A&&read.bindings.size()==1);
             check(GraphicStyleStore.resolve(read,"apple",List.of(),false,false,library.toFile()).equals(imageA.toFile().getCanonicalFile()));
@@ -36,8 +40,8 @@ public final class GraphicStyleStoreTest {
             check(GraphicStyleStore.resolve(read,"pear",List.of(),false,false,library.toFile())==null);
             denied(()->store.save(empty,state(false,drawn,binding)));check(store.read().state.enabled);
             denied(()->new GraphicStyleStore(file,OTHER,MOVE,reviewed).read());
-            denied(()->store.save(active,new State(OTHER,PACK,true,drawn,List.of(binding))));
-            Binding bad=new Binding("apple","soca_wrong","soca_apple",shaA,shaB);denied(()->store.save(active,state(true,drawn,bad)));
+            denied(()->store.save(reviewedActive,new State(OTHER,PACK,true,drawn,List.of(binding))));
+            Binding bad=new Binding("apple","soca_wrong","soca_apple",shaA,shaB);denied(()->store.save(reviewedActive,state(true,drawn,bad)));
             check(store.read().state.bindings.get("apple").source.equals("soca_reference"));
             Preferences category=new Preferences(Style.SOCA_DRAWN_A,Map.of("fruit",Style.SOCA_PHOTO_B),Map.of());
             Snapshot byCategory=store.save(active,state(true,category,binding));
@@ -50,6 +54,16 @@ public final class GraphicStyleStoreTest {
             Snapshot disabled=store.save(back,state(false,category,binding));check(!disabled.state.enabled&&disabled.state.bindings.size()==1);
             check(GraphicStyleStore.resolve(disabled.state,"apple",List.of("fruit"),false,false,library.toFile())==null);
             Snapshot enabled=store.restorePrevious(disabled);check(enabled.state.enabled);
+            // A fault between retaining the initial baseline and enabling the first
+            // style leaves existing graphics selected; retry uses the current snapshot.
+            File initialFile=root.resolve("first-interrupted.bin").toFile();int[] publishes={0};
+            GraphicStyleStore firstInterrupted=new GraphicStyleStore(initialFile,PATIENT,(from,to)->{
+                if(to.equals(initialFile)&&++publishes[0]==2)throw new IOException("Synthetic first activation interrupted");MOVE.replace(from,to);
+            },reviewed);
+            denied(()->firstInterrupted.save(firstInterrupted.read(),state(true,drawn,binding)));
+            GraphicStyleStore retry=new GraphicStyleStore(initialFile,PATIENT,MOVE,reviewed);
+            check(!retry.read().state.enabled);Snapshot retried=retry.save(retry.read(),state(true,drawn,binding));check(retried.state.enabled);
+            check(!retry.restorePrevious(retried).state.enabled);
             // A missing/unapproved B never silently substitutes A or changes the meaning.
             Binding onlyA=new Binding("apple","soca_reference","soca_apple",shaA,"");
             check(GraphicStyleStore.resolve(state(true,category,onlyA),"apple",List.of("fruit"),false,false,library.toFile())==null);

@@ -13,11 +13,23 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1068, emulator backup reader and native S0 checks on SM-X306B/VOG-L29. Actual SM-X306B backup refuses SNAPSHOT_UNREVIEWED_STORAGE; 1070 read-only root inventory and verified ZIP input prepared. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1070, emulator backup reader and native S0 checks on SM-X306B/VOG-L29. Actual backups refuse unreviewed runtime storage/preferences; 1072 handles verified AndroidX/Chromium/Phenotype names and guards learned statistics. rList unresolved. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1072 / 11260 – ohranitev statistik in sistemski inventar (IN_PROGRESS)
+
+1070: Android CI 49295080152, Soča 49295080401 in emulator 49295079760 SUCCESS. APK SHA-256 `5349c42a796f371fa5f3a0f5abdeaa04166d26a78e83ab9cc4e73ea1e5f96f17`; isti podpis APK in bralnika. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 30 poverilnice + 576 kopija/obnova + 110 prekinjena objava + 41 starejši ZIP-vhodi PASS, izključno sintetični podatki ločenega UID. Pravi ZIP-vhodi zavrnejo neveljaven pozni vnos pred prvo objavo; celotna večdatotečna objava še ni atomska.
+
+1072 nadomesti prepisovanje učnih statistik z validiranim atomskim zapisom in prejšnjo generacijo. Poškodovane datoteke in manjkajoč zapis z zgodovino se ne inicializirajo na novo. Neznana polja se ohranijo; sočasni vpisi ter menjava pacienta med branjem dovoljenja in zapisom imajo regresijski test. Slogi slik ohranijo tudi stare osebne poti brez pravilne oznake izvora; prva aktivacija dobi ohranjen izhodiščni zapis za razveljavitev. 40 JVM preizkusov slogov, 53 lokalizacijskih preverjanj in lokalni Kotlin/Java prevod PASS; novi nativni sprejem še sledi. Trije uporabniški vhodi za statistiko uporabljajo obstoječi omejeni delavec v ozadju; ne čakajo na fsync pred govorom. Inventarna sprememba sta samo dva odstranjena neposredna zapisovalnika statistik.
+
+Dejanski bralni pregled SM-X306B: neobravnavani datoteki `files/profileInstalled` in `files/rList`. Huawei: kopija varno zavrnjena z `PREFERENCES_UNREVIEWED`; inventar vrne WebView preference, `files/profileInstalled`, `files/phenotype_storage_info` ter `private/.webview`. Vsebina pacientovih nastavitev ni izpisana. Na SM-T575 se začasni bralnik ni namestil; kopija ni opravljena. Noben REHAB ni nadgrajen.
+
+Pregledani viri za ozke izjeme: [AndroidX ProfileVerifier](https://android.googlesource.com/platform/frameworks/support/+/b7d993590d1dce9dea5be0fa65f0d55024633d92/profileinstaller/profileinstaller/src/main/java/androidx/profileinstaller/ProfileVerifier.java), [Chromium preference](https://chromium.googlesource.com/chromium/src/+/31547ebc4d25e06829a47e65ebe913a2cd706123/android_webview/glue/java/src/com/android/webview/chromium/WebViewChromiumFactoryProvider.java), [statistika obiskov](https://chromium.googlesource.com/chromium/src/+/04fe0ef57042b914a885b84ecfac55810618ed7b/android_webview/java/src/org/chromium/android_webview/metrics/AwSiteVisitLogger.java), [metrike WebView](https://chromium.googlesource.com/chromium/src/+/main/android_webview/java/src/org/chromium/android_webview/metrics/AwMetricsServiceClient.java), [razčlenjena knjižnica Phenotype](https://github.com/leekonjk/reverse_engieering/blob/0a7140bc263138256359b0508a26b265d2682421/src/app/src/main/java/defpackage/bsf.java). Izjeme veljajo samo za točna imena/domene in pravilno vrsto datoteke/imenika, ne za podobna neznana imena. Izvirniki ostanejo. `rList` še NI razvrščen in se ne izpušča; bralnik doda samo omejeno informacijo o velikosti/obliki, brez izpisa vsebine ali deserializacije.
+
+Uporabnik potrjuje, da se predogleda nihče ne dotika. Preverjenih 122 predoglednih korakov ohrani jezik; prejšnjih neuspelih koordinatnih testov ne izbrišemo iz evidence in ne pripisujemo uporabniku. ADB monitor v7: 2,50 h, 302 vzorca, dve neuspešni meritvi/obnovitvi, brez vrzeli; to ni potrditev neprekinjene 24-urne povezave. S0, živa obnova, dejanske kopije in aktivacija Soče ostajajo nedokončani. Javni OTA je nespremenjen.
 
 ### Kandidat 1070 / 11258 – preverjena kopija ZIP pred uvozom (IN_PROGRESS)
 

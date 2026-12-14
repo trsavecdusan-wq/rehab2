@@ -22,7 +22,9 @@ object PortablePreferences {
         "call_install_handoff","call_push","call_updates","startup_recovery_946",
         // Samsung IdsController's UI training counter (IDSCount), not patient settings.
         // Exact framework name only; preserve its source and reject unknown lookalikes.
-        "android.app.ActivityThread.IDS")
+        "android.app.ActivityThread.IDS",
+        // Chromium WebView runtime version and visit metrics, not REHAB preferences.
+        "WebViewChromiumPrefs","AwOriginVisitLoggerPrefs")
     private val removedPins=setOf("admin_pin","advanced_settings_pin","developer_pin","programmer_pin")
     private val roleFields=setOf("language","patient_name","show_received_symbols")
     // Firebase's persistence key is two URL-safe base64 components separated by '+'.

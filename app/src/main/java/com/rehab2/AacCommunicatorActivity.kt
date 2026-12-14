@@ -544,7 +544,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             sentenceManager.clear()
             clearPromptText()
             val children = if (item.id == "dont_understand") emptyList() else resolveV2ChildItems(item)
-            AacUsageStats.recordUse(this,item.id)
+            AacUsageStats.recordUseLater(this,item.id)
             if(children.isNotEmpty()) { currentV2VisibleHistory.addLast(currentVisibleItems);showItems(children) }
             returnHomeAfterSelection = children.isEmpty()
             if (!speechTimingSettings.speakSingleIconEnabled || mode == "navigate_only") {
@@ -620,7 +620,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                     updateWaterTraceDebug("WATER CLICK CHILDREN=${childItems.size}")
                 }
             }
-            AacUsageStats.recordUse(this, item.id)
+            AacUsageStats.recordUseLater(this, item.id)
             if (handleVendingScenarioSelection(item)) {
                 return
             }

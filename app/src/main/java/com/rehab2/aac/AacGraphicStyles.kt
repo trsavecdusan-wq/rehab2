@@ -91,6 +91,9 @@ object AacGraphicStyles {
      */
     fun resolve(c:Context,item:AacItem,nearestParents:List<String>):File?=runCatching {
         if(item.userEdited||item.locked||item.iconSource !in setOf(IconSource.SYSTEM,IconSource.SOCA,IconSource.ARASAAC))return null
+        // Older catalogues may retain SYSTEM even for a manually selected personal
+        // path. Absence of the newer userEdited flag is not approval to replace it.
+        if(item.imagePath.isNotEmpty()&&!listOf("system/","soca/","arasaac/").any{item.imagePath.startsWith(it)})return null
         // A generic limb image is not approval for both left/right anatomical contexts.
         if(AacAnatomy848.contextual(item))return null
         val store=AacPatientImages.store(c);val patient=store.currentPatientId()

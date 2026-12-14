@@ -29,6 +29,21 @@ object AacObservation {
         owner = id; enabled = value
         return value
     }
+    /** Capture the profile with its observation choice before taking the identity lock.
+     * Writers must recheck this identity under PatientImageStore.forCurrentPatient. */
+    @Synchronized fun enabledPatient(context: Context): String? =
+        if (isEnabled(context)) owner else null
+    /** Best-effort learning writes share the bounded worker; speech never waits for fsync.
+     * A queued observation is dropped after a profile/permission change. */
+    @Synchronized fun submit(context: Context, action: (Context) -> Unit) {
+        if (!isEnabled(context)) return
+        val app = context.applicationContext
+        val expectedOwner = owner
+        val expectedRevision = revision
+        runCatching { worker.execute { runCatching { synchronized(this) {
+            if (isEnabled(app) && owner == expectedOwner && revision == expectedRevision) action(app)
+        } } } }
+    }
     private val sessionId = UUID.randomUUID().toString()
     fun directory(context: Context) = File(File(context.noBackupFilesDir, "aac_ai_v1"),
         com.rehab2.aac.AacPatientImages.store(context).currentPatientId())

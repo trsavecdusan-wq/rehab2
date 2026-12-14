@@ -26,9 +26,14 @@ object PatientSnapshot {
     // Firebase/AndroidX sources. Never exclude an arbitrary prefix or a directory here.
     private val workFiles=setOf("androidx.work.workdb","androidx.work.workdb-journal",
         "androidx.work.workdb-shm","androidx.work.workdb-wal")
-    private val installFiles=setOf("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat")
+    private val installFiles=setOf("generatefid.lock","profileinstaller_profileWrittenFor_lastUpdateTime.dat",
+        "profileInstalled") // AndroidX ProfileVerifier's install/update-time compilation cache.
     private fun installationFile(domain:String,path:String)=
         (domain=="private"&&path in workFiles)||(domain=="files"&&path in installFiles)
+    // Chromium persistent metrics and Google's Phenotype configuration storage info.
+    // Exact roots only. Never transfer browser runtime state to a different installation.
+    private fun installationDirectory(domain:String,path:String)=
+        (domain=="private"&&path==".webview")||(domain=="files"&&path=="phenotype_storage_info")
     data class Source(val key:String,val directory:File)
     data class Stamp(val size:Long,val digest:String,val directory:Boolean)
     data class Prepared(val directory:File,val files:Int,val bytes:Long)
@@ -44,7 +49,7 @@ object PatientSnapshot {
      * Unknown roots stop the operation, so a new module cannot silently fall out of backups. */
     fun included(domain:String,path:String):Boolean {
         val top=path.substringBefore('/')
-        if(installationFile(domain,path))return false
+        if(installationFile(domain,path)||installationDirectory(domain,path))return false
         if(domain=="private") {
             if(top in setOf("security","backup-v1")||credentialFiles.any{variant(top,it)}||
                 top=="rehab-private-v1.db"||top.startsWith("rehab-private-v1.db-"))return false
@@ -80,6 +85,7 @@ object PatientSnapshot {
                     check(file.canonicalFile==File(directory.canonicalFile,file.name)&&file.canonicalPath.startsWith(root.path+File.separator)){"SNAPSHOT_LINK"}
                     if(!included(source.key,relative)){
                         check(!installationFile(source.key,relative)||file.isFile){"SNAPSHOT_RUNTIME_NOT_FILE"}
+                        check(!installationDirectory(source.key,relative)||file.isDirectory){"SNAPSHOT_RUNTIME_NOT_DIRECTORY"}
                         check(!rejectExcluded){"RESTORE_EXCLUDED_DATA"};continue
                     }
                     check(rows.size<MAX_FILES){"SNAPSHOT_COUNT"}

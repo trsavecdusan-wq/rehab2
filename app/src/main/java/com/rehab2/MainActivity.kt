@@ -3896,7 +3896,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun recordMainAacUsage(item: AacItem) {
-        AacUsageStats.recordUse(this, item.id)
+        AacUsageStats.recordUseLater(this, item.id)
     }
 
     private fun sortMainAacGuidedItemsByUsage(items: List<AacItem>): List<AacItem> {

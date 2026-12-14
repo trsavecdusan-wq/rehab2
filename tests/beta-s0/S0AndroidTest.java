@@ -22,7 +22,7 @@ public final class S0AndroidTest {
         // Exercise the emulated external filesystem too, not only a private-cache substitute.
         final File external=new File(owner.getExternalFilesDir(null),"s0-storage-"+UUID.randomUUID()),privateFiles=new File(sandbox,"private");check(external.mkdir());check(privateFiles.mkdir());
         final Context appResources=owner.createPackageContext("com.rehab2",0);
-        final String prefix="beta_s0_"+UUID.randomUUID()+"_";final Set<String> preferences=new HashSet<>();
+        final String prefix="beta_s0_"+UUID.randomUUID()+"_";final Set<String> preferences=Collections.synchronizedSet(new HashSet<String>());
         Context isolated=new ContextWrapper(owner){
             @Override public Context getApplicationContext(){return this;}
             @Override public File getExternalFilesDir(String ignored){return external;}
@@ -70,6 +70,7 @@ public final class S0AndroidTest {
                 Object tea=observed.get("tea");check(tea!=null && ((Integer)tea.getClass().getMethod("getUseCount").invoke(tea))==i);
                 check(fixed.equals(sort.invoke(api,isolated,fixed)));
             }
+            learnedStatistics(loader,isolated,external);
             aiStorage(loader, new File(sandbox,"ai"));
             bundledPages(loader, isolated, external);
             protectedStreams(loader, sandbox);
@@ -92,6 +93,75 @@ public final class S0AndroidTest {
         }
     }
 
+    static void learnedStatistics(ClassLoader loader,final Context c,File external)throws Exception {
+        Class<?> patient=loader.loadClass("com.rehab2.patient.PatientImageStore");
+        Object patients=patient.getConstructor(File.class).newInstance(new File(c.getNoBackupFilesDir(),"aac-patients"));
+        String id=(String)patient.getMethod("currentPatientId").invoke(patients);
+        c.getSharedPreferences("aac_ai_v1",0).edit().putBoolean("usage_observation."+id,true).commit();
+        Class<?> usage=loader.loadClass("com.rehab2.aac.AacUsageStats"),memory=loader.loadClass("com.rehab2.aac.AacMemoryEngine");
+        final Object usageApi=usage.getField("INSTANCE").get(null),memoryApi=memory.getField("INSTANCE").get(null);
+        final Method recordUse=usage.getMethod("recordUse",Context.class,String.class,long.class),recordTransition=memory.getMethod("recordTransition",Context.class,String.class,String.class);
+        File usageFile=new File(external,"NovaRehab/data/aac_usage_stats.json"),memoryFile=(File)memory.getMethod("memoryFile",Context.class).invoke(memoryApi,c);
+        write(usageFile,"{\"custom\":\"keep\",\"items\":[{\"itemId\":\"tea\",\"useCount\":7,\"lastUsedAt\":1,\"custom\":\"keep\"}]}");
+        write(memoryFile,"{\"food\":{\"tea\":{\"count\":7,\"lastUsedAt\":1,\"custom\":\"keep\"}}}");
+        final java.util.concurrent.atomic.AtomicInteger failures=new java.util.concurrent.atomic.AtomicInteger();
+        List<Thread> workers=new ArrayList<>();
+        for(int i=0;i<4;i++){Thread worker=new Thread(new Runnable(){public void run(){try{for(int j=0;j<20;j++){
+            if(!(Boolean)recordUse.invoke(usageApi,c,"tea",2L))failures.incrementAndGet();
+            if(!(Boolean)recordTransition.invoke(memoryApi,c,"food","tea"))failures.incrementAndGet();
+        }}catch(Exception e){failures.incrementAndGet();}}});workers.add(worker);worker.start();}
+        for(Thread worker:workers){worker.join(30000);check(!worker.isAlive());}check(failures.get()==0);
+        JSONObject observed=new JSONObject(new String(read(usageFile),"UTF-8")),transition=new JSONObject(new String(read(memoryFile),"UTF-8")).getJSONObject("food").getJSONObject("tea");
+        check(observed.getString("custom").equals("keep"));check(observed.getJSONArray("items").getJSONObject(0).getInt("useCount")==87);
+        check(observed.getJSONArray("items").getJSONObject(0).getString("custom").equals("keep"));check(transition.getInt("count")==87&&transition.getString("custom").equals("keep"));
+        final Method later=usage.getMethod("recordUseLater",Context.class,String.class);
+        final java.util.concurrent.CountDownLatch returned=new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicReference<Throwable> asyncFailure=new java.util.concurrent.atomic.AtomicReference<>();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable(){public void run(){
+            try{later.invoke(usageApi,c,"tea");}catch(Throwable e){asyncFailure.set(e);}finally{returned.countDown();}
+        }});
+        check(returned.await(5,java.util.concurrent.TimeUnit.SECONDS)&&asyncFailure.get()==null);
+        long deadline=android.os.SystemClock.elapsedRealtime()+5000;int count=0;
+        do {count=new JSONObject(new String(read(usageFile),"UTF-8")).getJSONArray("items").getJSONObject(0).getInt("useCount");if(count==88)break;Thread.sleep(20);}while(android.os.SystemClock.elapsedRealtime()<deadline);
+        check(count==88);
+        // Deterministic profile switch after permission capture but before writer identity lock.
+        Class<?> images=loader.loadClass("com.rehab2.aac.AacPatientImages");
+        final Object profiles=images.getMethod("profiles",Context.class).invoke(images.getField("INSTANCE").get(null),c);
+        final Method select=profiles.getClass().getMethod("selectPatient",String.class);
+        final String other=(String)profiles.getClass().getMethod("createPatient",byte[].class).invoke(profiles,(Object)"{\"name\":\"synthetic stats target\"}".getBytes("UTF-8"));
+        final String capturedKey="usage_observation."+id;
+        c.getSharedPreferences("aac_ai_v1",0).edit().putBoolean("usage_observation."+other,false).commit();
+        final java.util.concurrent.atomic.AtomicBoolean switchNow=new java.util.concurrent.atomic.AtomicBoolean();
+        Context switching=new ContextWrapper(c){@Override public SharedPreferences getSharedPreferences(String name,int mode){
+            final SharedPreferences prefs=super.getSharedPreferences(name,mode);
+            if(!name.equals("aac_ai_v1"))return prefs;
+            return (SharedPreferences)Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),new Class[]{SharedPreferences.class},new InvocationHandler(){
+                public Object invoke(Object proxy,Method method,Object[] args)throws Throwable {
+                    Object value=method.invoke(prefs,args);
+                    if(method.getName().equals("getBoolean")&&args[0].equals(capturedKey)&&switchNow.compareAndSet(true,false))select.invoke(profiles,other);
+                    return value;
+                }
+            });
+        }};
+        byte[] originalUsage=read(usageFile),originalMemory=read(memoryFile);
+        for(boolean use:new boolean[]{true,false}) {
+            select.invoke(profiles,id);switchNow.set(true);
+            check(!(Boolean)(use?recordUse.invoke(usageApi,switching,"tea",3L):recordTransition.invoke(memoryApi,switching,"food","tea")));
+            check(!switchNow.get());check(Arrays.equals(originalUsage,read(usageFile))&&Arrays.equals(originalMemory,read(memoryFile)));
+            check(!new File(c.getNoBackupFilesDir(),"aac-patients/"+other+"/aac_usage_stats.json").exists());
+            check(!new File(c.getNoBackupFilesDir(),"aac-patients/"+other+"/aac_memory.json").exists());
+        }
+        select.invoke(profiles,id);
+        for(File file:Arrays.asList(usageFile,memoryFile)) {
+            File previous=new File(file+".rehab-previous");check(previous.isFile());byte[] retained=read(previous);
+            for(String corrupt:Arrays.asList("", "{broken", "[]", "{} trailing", file.equals(usageFile)?"{\"items\":[{\"itemId\":\"tea\"}]}":"{\"food\":{\"tea\":null}}")) {
+                write(file,corrupt);Object result=file.equals(usageFile)?recordUse.invoke(usageApi,c,"tea",3L):recordTransition.invoke(memoryApi,c,"food","tea");
+                check(!(Boolean)result);check(Arrays.equals(read(file),corrupt.getBytes("UTF-8")));check(Arrays.equals(read(previous),retained));
+            }
+            check(file.delete());Object result=file.equals(usageFile)?recordUse.invoke(usageApi,c,"tea",3L):recordTransition.invoke(memoryApi,c,"food","tea");
+            check(!(Boolean)result&&!file.exists());check(Arrays.equals(read(previous),retained));
+        }
+    }
     static void homeTransaction(final ClassLoader loader,File root)throws Exception {
         final File dir=new File(root,"home/data"),items=new File(dir,"aac_items.json"),dom=new File(dir,"profiles/dom.json");
         byte[] beforeItems="{\"items\":[{\"id\":\"personal\",\"imagePath\":\"patient/original.png\",\"priority\":7}]}".getBytes("UTF-8");

@@ -44,9 +44,6 @@
     "app/src/main/java/com/rehab2/aac/AacLegacyRouteRecovery.kt": {
       "file_write": 1
     },
-    "app/src/main/java/com/rehab2/aac/AacMemoryEngine.kt": {
-      "file_write": 1
-    },
     "app/src/main/java/com/rehab2/aac/AacPatientVoiceSettings.kt": {
       "preferences_open": 7,
       "preferences_typed_write": 6
@@ -79,8 +76,7 @@
     },
     "app/src/main/java/com/rehab2/aac/AacUsageStats.kt": {
       "preferences_open": 1,
-      "preferences_typed_write": 4,
-      "file_write": 1
+      "preferences_typed_write": 4
     },
     "app/src/main/java/com/rehab2/aac/AacVendingScenario.kt": {
       "file_write": 1
