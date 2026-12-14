@@ -33,6 +33,16 @@ public final class SocaPreviewUiTest {
     static void state(final int page,final boolean uk,final boolean dark,final String style)throws Exception{
         final boolean[] matches={false};probe.runOnMainSync(new Runnable(){public void run(){SocaPreviewActivity a=(SocaPreviewActivity)monitor.getLastActivity();matches[0]=a.page==page-1&&a.uk==uk&&a.dark==dark&&a.style.equals(style);}});check(matches[0]);
     }
+    static void touch(final String text)throws Exception {
+        waitFor(text);probe.waitForIdleSync();final int[] point={-1,-1};
+        probe.runOnMainSync(new Runnable(){public void run(){View v=find(monitor.getLastActivity().getWindow().getDecorView(),text);if(v!=null&&v.isEnabled()){
+            int[] location=new int[2];v.getLocationOnScreen(location);point[0]=location[0]+v.getWidth()/2;point[1]=location[1]+v.getHeight()/2;}}});
+        check(point[0]>=0&&point[1]>=0);long now=SystemClock.uptimeMillis();
+        MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,point[0],point[1],0);
+        MotionEvent up=MotionEvent.obtain(now,now+60,MotionEvent.ACTION_UP,point[0],point[1],0);
+        try{probe.sendPointerSync(down);probe.sendPointerSync(up);}finally{down.recycle();up.recycle();}
+        probe.waitForIdleSync();
+    }
     static void capture(UiAutomation ui,String name)throws Exception {
         Bitmap image=ui.takeScreenshot();check(image!=null);
         File directory=new File(probe.getContext().getExternalFilesDir(null),"soca-ui-evidence");check(directory.isDirectory()||directory.mkdir());
@@ -56,7 +66,14 @@ public final class SocaPreviewUiTest {
             click("МАЛЮНКИ");click("СВІТЛО");click("SL");waitFor("RISANE");
             for(int page=17;page>=1;page--){waitFor(page+" / 17");waitFor("TEMNO");state(page,false,false,"illustrated");if(page>1)click("◀");}
             check(!waitFor("◀").isEnabled());capture(ui,"sl-a-light-first.png");
-            return "PASS "+checks+" isolated preview UI checks: 17 pages in UK/B/dark and SL/A/light; live-view clicks; recreation preserves choices; no speech or patient activation";
+            // Also use Android's actual pointer dispatch, resolving new screen bounds
+            // only after layout settles. No reused accessibility node or old coordinates.
+            for(int cycle=0;cycle<3;cycle++){
+                touch("UK");state(1,true,false,"illustrated");touch("РЕАЛІСТИЧНІ");state(1,true,false,"realistic");
+                touch("ТЕМНО");state(1,true,true,"realistic");touch("SL");state(1,false,true,"realistic");
+                touch("RISANE");state(1,false,true,"illustrated");touch("SVETLO");state(1,false,false,"illustrated");
+            }
+            return "PASS "+checks+" isolated preview UI checks: 17 pages in UK/B/dark and SL/A/light; live-view clicks and 18 pointer taps; recreation preserves choices; no speech or patient activation";
         }finally{probe.removeMonitor(monitor);}
     }
 }

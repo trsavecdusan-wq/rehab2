@@ -30,7 +30,9 @@ object AacIconZipImporter {
 
     fun importNoOverwrite(context: Context, uri: Uri): Result {
         return try {
-            importZip(context, uri)
+            val input=context.contentResolver.openInputStream(uri)
+                ?:return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
+            com.rehab2.data.VerifiedZipSource.prepare(input,context.cacheDir).use { importZip(context,it) }
         } catch (error: IOException) {
             Result.Failure(m("screen.zip.issue.2f2c53d55be2"))
         } catch (error: SecurityException) {
@@ -40,7 +42,7 @@ object AacIconZipImporter {
         }
     }
 
-    private fun importZip(context: Context, uri: Uri): Result {
+    private fun importZip(context: Context, source: com.rehab2.data.VerifiedZipSource): Result {
         val socaDir = AacStoragePaths.getIconsSocaDir(context)
             ?: return Result.Failure(m("screen.zip.issue.487d5e03352e"))
         val customDir = AacStoragePaths.getIconsCustomDir(context)
@@ -67,7 +69,7 @@ object AacIconZipImporter {
         var importedArasaacCount = 0
         var totalExtractedBytes = 0L
 
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
+        source.open().use { inputStream ->
             com.rehab2.data.BoundedZipInputStream(inputStream).use { zip ->
                 zipLoop@ while (true) {
                     val entry = zip.nextEntry ?: break
@@ -149,7 +151,7 @@ object AacIconZipImporter {
                     zip.closeEntry()
                 }
             }
-        } ?: return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
+        }
 
         return Result.Success(
             importedCount = importedCount,

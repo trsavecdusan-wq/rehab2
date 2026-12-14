@@ -22,6 +22,11 @@ def backup_reader_ui(active,owner,pref,marker):
  assert 'status=PREFERENCE_NAMES_ONLY' in inventory and 's0_unreviewed_fixture' in inventory,inventory
  assert 'DO_NOT_EXPORT_THIS_VALUE' not in inventory and shell('cat '+legacy)==config
  shell('rm '+inventory_name)
+ storage_inventory=adb('shell','am','instrument','-w','-e','mode','storage-inventory','-e','candidateHash',candidate_hash,reader)
+ (out/'cold-storage-inventory.txt').write_text(storage_inventory)
+ assert 'status=STORAGE_ROOT_NAMES_ONLY' in storage_inventory and 'private/s0-unreviewed/' in storage_inventory,storage_inventory
+ assert 'synthetic preservation sentinel' not in storage_inventory and 'SYNTHETIC_NOT_AN_ACTUAL_KEY' not in storage_inventory
+ assert shell('cat '+unknown)=='synthetic preservation sentinel' and shell('cat '+legacy)==config
  # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
  def backup():
   return adb('shell','am','instrument','-w','-e','mode','backup','-e','candidateHash',candidate_hash,

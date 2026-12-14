@@ -62,10 +62,36 @@ public final class BackupReader extends Instrumentation {
         Collections.sort(unknown);result.putString("status","PREFERENCE_NAMES_ONLY");
         result.putStringArrayList("unreviewedNames",unknown);result.putInt("portableCount",accepted);result.putInt("deviceLocalCount",local);
     }
+    /** Top-level names only, never recurse into a patient directory or read a file.
+     * Unknown storage still prevents backup; this only explains that refusal. */
+    static void storageInventory(Context c,ClassLoader loader,Bundle result)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.data.PatientSnapshot");Object api=type.getField("INSTANCE").get(null);
+        Method included=type.getMethod("included",String.class,String.class);
+        List<?> sources=(List<?>)type.getMethod("sources",Context.class).invoke(api,c);
+        ArrayList<String> unknown=new ArrayList<>();int accepted=0,local=0;
+        for(Object source:sources) {
+            String domain=(String)source.getClass().getMethod("getKey").invoke(source);
+            File root=(File)source.getClass().getMethod("getDirectory").invoke(source);
+            File[] files=root.listFiles();if(files==null||files.length>2000)throw new IOException("STORAGE_INVENTORY_COUNT");
+            for(File file:files) {
+                if(!file.getCanonicalFile().equals(new File(root.getCanonicalFile(),file.getName())))throw new IOException("STORAGE_INVENTORY_LINK");
+                try {if((Boolean)included.invoke(api,domain,file.getName()))accepted++;else local++;}
+                catch(InvocationTargetException refused) {
+                    if(!"SNAPSHOT_UNREVIEWED_STORAGE".equals(refused.getCause().getMessage()))throw refused;
+                    String name=file.getName();
+                    if(!name.matches("[A-Za-z0-9_.+\\-]{1,240}"))name="{unclassified-name}";
+                    name=name.replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}","{patient}");
+                    unknown.add(domain+"/"+name+(file.isDirectory()?"/":""));
+                }
+            }
+        }
+        Collections.sort(unknown);result.putString("status","STORAGE_ROOT_NAMES_ONLY");
+        result.putStringArrayList("unreviewedRoots",unknown);result.putInt("portableRootCount",accepted);result.putInt("deviceLocalRootCount",local);
+    }
     @Override public void onStart() {
         Bundle result=new Bundle();File session=null;char[] password=null;String phase="request";
         try {
-            if(!("backup".equals(mode)||"inventory".equals(mode))||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException("BACKUP_REQUEST");
+            if(!("backup".equals(mode)||"inventory".equals(mode)||"storage-inventory".equals(mode))||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException("BACKUP_REQUEST");
             if("backup".equals(mode)) {
                 if(key==null||!key.matches("[A-Za-z0-9_-]{64}"))throw new IOException("BACKUP_REQUEST");
                 password=key.toCharArray();
@@ -86,6 +112,8 @@ public final class BackupReader extends Instrumentation {
             phase="load";ClassLoader loader=new dalvik.system.PathClassLoader(candidate.getPath(),ClassLoader.getSystemClassLoader().getParent());
             if("inventory".equals(mode)) {
                 phase="preference-names";preferenceInventory(c,loader,result);
+            } else if("storage-inventory".equals(mode)) {
+                phase="storage-names";storageInventory(c,loader,result);
             } else {
             Class<?> type=loader.loadClass("com.rehab2.data.PatientBackups");Object api=type.getField("INSTANCE").get(null);
             phase="snapshot";Object backup=type.getMethod("create",Context.class,char[].class).invoke(api,c,password);

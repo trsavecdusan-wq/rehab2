@@ -13,11 +13,21 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: EXTRA HIGH in umik 938 sta potrjena; URI Soča 0.6 je prejeta za nadzorovan pregled, ne splošno aktivacijo. Manjkajoči zunanji reviziji ne blokirata S0.
 SAFE_WORK_WHILE_WAITING: S0 varnost/zapis/kopije/stalni položaji; skupna pravila slogov in pomenske preslikave brez aktivacije ali izdelave slik.
-TEST_RESULTS: VERIFIED signed 1066 and emulator backup reader; 75 native graphic checks each on SM-X306B/VOG-L29. Actual SM-X306B backup remains unverified; name-only inventory identifies Samsung IDS. 1068 exact runtime exclusion and native regression prepared; no REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED signed 1068, emulator backup reader and native S0 checks on SM-X306B/VOG-L29. Actual SM-X306B backup refuses SNAPSHOT_UNREVIEWED_STORAGE; 1070 read-only root inventory and verified ZIP input prepared. No REHAB upgrade or public OTA change. S0 NOT_COMPLETED.
 UPDATED_AT: 2026-12-14
 ```
 
 ## Prednostni cilj BETA 1 – S0
+
+### Kandidat 1070 / 11258 – preverjena kopija ZIP pred uvozom (IN_PROGRESS)
+
+1068: podpisani CI 49291287763 SUCCESS; SHA-256 `7649341f03e7a023b5f153e5ff122371bc6d06b94837b356f136860209d82686`, certifikat APK in začasnega bralnika je nespremenjen. Prvi CI 49290672812 je ustavil lokalizacijski test: točno Samsungovo sistemsko ime je zmotno zahteval v jezikovnih paketih. Popravljen je samo ta testni lažni pozitivni zadetek; 53 lokalizacijskih preverjanj uspe. Emulator 49291306972 SUCCESS. SM-X306B in VOG-L29: vsaka 438 S0 + 27 slike + 30 poverilnice + 576 kopija/obnova + 110 objava po prekinitvi PASS v izoliranem UID. Dejanska kopija SM-X306B je nato varno zavrnjena z SNAPSHOT_UNREVIEWED_STORAGE; nadgradnje ni. 1070 dodaja podpisno zaščiten pregled samo imen neobravnavanih korenskih map, brez vsebin.
+
+Izolirani predogled SM-X306B: 122 preverjanj PASS, vključno s 17 stranmi UK/B/temno, 17 stranmi SL/A/svetlo, ponovnim ustvarjanjem aktivnosti in 18 dotiki prek Androidovega razpošiljanja dogodkov. Pri vsakem dotiku se položaj gumba pridobi na novo po postavitvi. Prejšnjih neuspelih koordinatnih/dostopnostnih testov ne štejemo za uspešne; sedanja izvedba ne zazna samodejne menjave jezika. Trije zajemi so vizualno pregledani. To je ločen pregledovalnik, ne pacientova mreža.
+
+1070: starejša uvoznika ikon in AAC-paketov sedaj enkrat prebereta ponudnika datotek v novo zasebno omejeno začasno kopijo. Celoten ZIP (tudi pozne/preskočene datoteke) mora prestati preverjanje meja, poti, dvojnikov, CRC in skladnosti centralnega imenika, preden se začne objava prve datoteke. Pregled in uvoz bereta isto kopijo. 22 JVM preizkusov ter lokalni Kotlin/Java prevod uspeta; dodan je nativni test obeh javnih vstopov, še NOT_TESTED. Pregled inventarja potrjuje samo nov zapis začasne datoteke v cache; ne pacientovih podatkov. To še NI transakcijska objava vseh ciljnih datotek pri napaki diska/prekinjenem procesu; ta del S0.7 ostaja odprt.
+
+REHAB in javni OTA ostajata nespremenjena. Preverjena dejanska kopija, živa obnova, uporabniški/samodejni postopki kopiranja in končni sprejem S0 še niso zaključeni.
 
 ### Kandidat 1068 / 11256 – Samsungov sistemski zapis (IN_PROGRESS)
 

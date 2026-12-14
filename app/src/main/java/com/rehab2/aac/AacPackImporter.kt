@@ -50,10 +50,14 @@ object AacPackImporter {
 
     fun importNoOverwrite(context: Context, uri: Uri): Result {
         return try {
-            when (val preflight = AacPackImportPreflight.inspect(context.contentResolver, uri)) {
-                is AacPackImportPreflight.Result.Success -> importCheckedZip(context, uri)
-                is AacPackImportPreflight.Result.Rejected -> Result.Rejected(preflight.reason)
-                is AacPackImportPreflight.Result.Failure -> Result.Failure(preflight.reason)
+            val input=context.contentResolver.openInputStream(uri)
+                ?:return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
+            com.rehab2.data.VerifiedZipSource.prepare(input,context.cacheDir).use { source ->
+                when (val preflight = AacPackImportPreflight.inspect(source.open())) {
+                    is AacPackImportPreflight.Result.Success -> importCheckedZip(context, source)
+                    is AacPackImportPreflight.Result.Rejected -> Result.Rejected(preflight.reason)
+                    is AacPackImportPreflight.Result.Failure -> Result.Failure(preflight.reason)
+                }
             }
         } catch (error: IOException) {
             Result.Failure(m("screen.zip.issue.2f2c53d55be2"))
@@ -64,7 +68,7 @@ object AacPackImporter {
         }
     }
 
-    private fun importCheckedZip(context: Context, uri: Uri): Result {
+    private fun importCheckedZip(context: Context, source: com.rehab2.data.VerifiedZipSource): Result {
         val externalFilesDir = context.getExternalFilesDir(null)
             ?: return Result.Failure(m("screen.zip.issue.7b57bd64a5a4"))
 
@@ -74,7 +78,7 @@ object AacPackImporter {
         var skippedExistingByCategory = CategoryCounts.empty()
         var totalExtractedBytes = 0L
 
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
+        source.open().use { inputStream ->
             com.rehab2.data.BoundedZipInputStream(inputStream).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -142,7 +146,7 @@ object AacPackImporter {
                     zip.closeEntry()
                 }
             }
-        } ?: return Result.Failure(m("screen.zip.issue.8dc4780914cf"))
+        }
 
         return Result.Success(
             importedCount = importedCount,

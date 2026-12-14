@@ -8,7 +8,7 @@ out=build/ui850/inspector
 mkdir -p "$out/classes" "$out/dex" "$out/assets"
 cp tests/aac-recovery/legacy-route-fixture.json "$out/assets/legacy-route-fixture.json"
 cp tests/beta-s0/foreign-signer.apk "$out/assets/foreign-signer.apk"
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-850/DumpInstrumentation.java tests/release-850/DesignPreviewActivity.java tests/content/SocaAndroidTest.java tests/content/SocaPreviewActivity.java tests/content/SocaPreviewUiTest.java tests/beta-s0/S0AndroidTest.java tests/beta-s0/SnapshotAndroidTest.java tests/beta-s0/PublicationAndroidTest.java tests/beta-s0/IconPathsAndroidTest.java tests/beta-s0/BackendCredentialsAndroidTest.java tests/beta-s0/VerifiedCandidate.java tests/beta-s0/OtaAndroidTest.java
+javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" tests/release-850/DumpInstrumentation.java tests/release-850/DesignPreviewActivity.java tests/content/SocaAndroidTest.java tests/content/SocaPreviewActivity.java tests/content/SocaPreviewUiTest.java tests/beta-s0/LegacyImportAndroidTest.java tests/beta-s0/S0AndroidTest.java tests/beta-s0/SnapshotAndroidTest.java tests/beta-s0/PublicationAndroidTest.java tests/beta-s0/IconPathsAndroidTest.java tests/beta-s0/BackendCredentialsAndroidTest.java tests/beta-s0/VerifiedCandidate.java tests/beta-s0/OtaAndroidTest.java
 mapfile -t classes < <(find "$out/classes" -name '*.class' -type f)
 "$bt/d8" --lib "$jar" --output "$out/dex" "${classes[@]}"
 "$bt/aapt" package -f -M tests/release-850/AndroidManifest.xml -A "$out/assets" -I "$jar" -F "$out/unsigned.apk"

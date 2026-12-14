@@ -46,11 +46,8 @@ object AacPackImportPreflight {
 
     fun inspect(contentResolver: ContentResolver, uri: Uri): Result {
         return try {
-            contentResolver.openInputStream(uri)?.use { inputStream ->
-                com.rehab2.data.BoundedZipInputStream(inputStream).use { zip ->
-                    inspect(zip)
-                }
-            } ?: Result.Failure(m("screen.zip.issue.8dc4780914cf"))
+            contentResolver.openInputStream(uri)?.let { inspect(it) }
+                ?: Result.Failure(m("screen.zip.issue.8dc4780914cf"))
         } catch (error: IOException) {
             Result.Failure(m("screen.zip.issue.ec955227add1"))
         } catch (error: SecurityException) {
@@ -58,6 +55,18 @@ object AacPackImportPreflight {
         } catch (error: Exception) {
             Result.Failure(m("screen.zip.issue.89c74e8d57f7"))
         }
+    }
+
+    /** Owns the supplied stream. Import callers pass their already verified private
+     * snapshot, so a provider cannot replace the package after this review. */
+    fun inspect(input: java.io.InputStream): Result = try {
+        com.rehab2.data.BoundedZipInputStream(input).use { inspect(it) }
+    } catch (error: IOException) {
+        Result.Failure(m("screen.zip.issue.ec955227add1"))
+    } catch (error: SecurityException) {
+        Result.Failure(m("screen.zip.issue.4c77d1a4ac76"))
+    } catch (error: Exception) {
+        Result.Failure(m("screen.zip.issue.89c74e8d57f7"))
     }
 
     private fun inspect(zip: ZipInputStream): Result {

@@ -1,5 +1,11 @@
 # URI Soča 0.6 – preverjen prevzem in začetni vizualni pregled
 
+## Zadnji sprejem predogleda – 14. 12. 2026
+
+SM-X306B: 122 izoliranih UI preverjanj PASS (17 strani v UK/B/temno in SL/A/svetlo, ohranitev stanja ob ponovni izdelavi aktivnosti, 18 dejansko razposlanih dotikov). Pregledani zajemi so lokalno v `build/soca06-review/ui-evidence/`. Testi z zastarelimi koordinatami/dostopnostnimi vozlišči niso bili uspešni in niso dokaz uporabniških dotikov; uporabnik potrjuje, da tablice ni uporabljal. Pacientove jezikovne nastavitve niso spremenjene.
+
+Kandidat 1066: po 75 nativnih sintetičnih preverjanj na SM-X306B in VOG-L29 potrdi dejanski adapter slikovnih slogov, osebno prednost tudi pri manjkajoči datoteki, izključitev/povrnitev, CAS in ločitev pacientov. Aktiviranih dejanskih vezav je še vedno **0**. Skupni pregled ima **321 zadržanih posameznih slik**; spodnji manjši števci so zgodovina posameznih sklopov. Dejanski navigacijski katalog PDF/CSV in aktivacija pregledanih vezav ostajata odprta.
+
 Prejeto 14. 12. 2026. Vsi izvirni ZIP in PNG ostanejo nespremenjeni. Paket je samo lokalno pripravljen v git-izključeni `ContentPacks/URI_SOCA_06`; ni v APK, javni izdaji ali na pacientovi napravi. Pravice javne distribucije niso potrjene.
 
 ## Dejansko preverjene količine

@@ -83,8 +83,9 @@ public final class S0AndroidTest {
             String imagePaths=IconPathsAndroidTest.run(owner,loader,new File(sandbox,"icon-paths"));
             String backend=BackendCredentialsAndroidTest.run(owner,loader,new File(sandbox,"backend-credentials"));
             String snapshot=SnapshotAndroidTest.run(owner,loader,new File(sandbox,"snapshot"));
+            String legacyZip=LegacyImportAndroidTest.run(owner,loader,new File(sandbox,"legacy-zip"));
             String publication=PublicationAndroidTest.run(owner,loader,new File(sandbox,"publication"));
-            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+imagePaths+"; "+backend+"; "+snapshot+"; "+publication;
+            return "PASS "+checks+" "+(candidateHash==null?"installed":"verified-candidate")+" APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID; "+imagePaths+"; "+backend+"; "+snapshot+"; "+publication+"; "+legacyZip;
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);cleanup(external);
