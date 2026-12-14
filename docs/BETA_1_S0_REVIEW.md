@@ -15,7 +15,9 @@ Android na tej tablici poroča `secure=false`; skrbniška inicializacija S0 zato
 zahteva uporabnikov enkratni sistemski zaklep in potrditev lastništva. To je
 dejanska ovira za spreminjanje zaščitenih nastavitev, ne za uporabo komunikatorja.
 Pripravljeni 1076 vsebuje izbirnik pregledanih slik in uporabnikovo zahtevano
-možnost skrivanja zgornjega pasu POMOČ / NUJNO. Brez javne OTA objave.
+možnost skrivanja zgornjega pasu POMOČ / NUJNO. Rezervni pas je po izrecnem
+zadnjem navodilu privzeto skrit; shranjena izbira velja po pacientovem UUID.
+Poškodovana nastavitev vrne viden pas, obnovitveni dostop ostane. Brez javne OTA objave.
 
 ### 1066 – nadaljevanje po preverjenem 1064
 

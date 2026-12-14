@@ -42,7 +42,9 @@ ne v bralniku ali nadgradnji. Test zdaj preveri isti nameščeni podpisani APK.
 slikovnih povezav, slog A/B na profilu/kategoriji/ikoni in povrnitev prejšnje
 izbire. Ne vključuje novih slik v APK. Na izrecno uporabnikovo zahtevo doda
 možnost prikaza zgornjega rdečega pasu POMOČ / NUJNO po UUID profila; prvih
-pet ikon ostane. Na drugi tablici bo pas skrit po nastavitvi. Aktivacija slik
+pet ikon ostane. Po zadnjem navodilu je novi rezervni pas privzeto skrit,
+izrecna shranjena izbira ima prednost; ob poškodovani nastavitvi ostane viden.
+Aktivacija slik
 in nova možnost na fizični napravi še NOT_TESTED. Drugi dve napravi in javni
 OTA ostajajo nespremenjeni.
 

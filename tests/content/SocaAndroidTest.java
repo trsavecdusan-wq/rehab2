@@ -37,7 +37,34 @@ public final class SocaAndroidTest {
                 try {parse.invoke(api,bytes,known);throw new AssertionError("Unsafe review accepted");}
                 catch(InvocationTargetException expected){passed++;}
             }
-            return "PASS "+passed+" bounded graphic review parser cases; no real patient changes";
+            final File privateRoot=new File(stage,"private");if(!privateRoot.mkdir())throw new IOException("Private fixture");
+            final android.content.SharedPreferences pref=owner.getSharedPreferences("graphic-review-"+stage.getName(),Context.MODE_PRIVATE);
+            Context isolated=new ContextWrapper(owner){
+                @Override public File getNoBackupFilesDir(){return privateRoot;}
+                @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode){return pref;}
+            };
+            try {
+                Class<?> presentation=loader.loadClass("com.rehab2.aac.AacIconPresentation");Object display=presentation.getField("INSTANCE").get(null);
+                Method visible=presentation.getMethod("urgentBar",Context.class),save=presentation.getMethod("saveUrgentBar",Context.class,String.class,boolean.class);
+                if(!Boolean.FALSE.equals(visible.invoke(display,isolated)))throw new AssertionError("Reserve bar default changed");passed++;
+                Class<?> images=loader.loadClass("com.rehab2.aac.AacPatientImages");Object store=images.getMethod("store",Context.class).invoke(images.getField("INSTANCE").get(null),isolated);
+                String patient=(String)store.getClass().getMethod("currentPatientId").invoke(store);
+                save.invoke(display,isolated,patient,true);
+                if(!Boolean.TRUE.equals(visible.invoke(display,isolated)))throw new AssertionError("Enabled bar not shown");passed++;
+                save.invoke(display,isolated,patient,false);
+                if(!Boolean.FALSE.equals(visible.invoke(display,isolated)))throw new AssertionError("Hidden help setting lost");passed++;
+                try {save.invoke(display,isolated,UUID.randomUUID().toString(),true);throw new AssertionError("Wrong patient accepted");}
+                catch(InvocationTargetException expected){passed++;}
+                save.invoke(display,isolated,patient,true);
+                String other=(String)store.getClass().getMethod("createPatient").invoke(store);
+                store.getClass().getMethod("selectPatient",String.class).invoke(store,other);
+                if(!Boolean.FALSE.equals(visible.invoke(display,isolated)))throw new AssertionError("Help leaked across patients");passed++;
+                store.getClass().getMethod("selectPatient",String.class).invoke(store,patient);
+                if(!Boolean.TRUE.equals(visible.invoke(display,isolated)))throw new AssertionError("Patient choice not retained");passed++;
+                pref.edit().putString("urgent_bar_"+patient,"wrong type").commit();
+                if(!Boolean.TRUE.equals(visible.invoke(display,isolated)))throw new AssertionError("Corrupt preference removed help");passed++;
+            } finally {pref.edit().clear().commit();}
+            return "PASS "+passed+" graphic review and optional help regressions; no real patient changes";
         } finally {S0AndroidTest.cleanup(stage);}
     }
     static int checks;

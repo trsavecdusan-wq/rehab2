@@ -9,7 +9,7 @@ object AacIconPresentation {
     fun light(c: Context): Boolean = prefs(c).getBoolean("light_"+AacPatientImages.store(c).currentPatientId(),AacGridV4.enabled(c))
     // A damaged profile/presentation preference must not remove the independent help surface.
     fun urgentBar(c:Context):Boolean=runCatching {
-        prefs(c).getBoolean("urgent_bar_"+AacPatientImages.store(c).currentPatientId(),true)
+        prefs(c).getBoolean("urgent_bar_"+AacPatientImages.store(c).currentPatientId(),false)
     }.getOrDefault(true)
     fun saveUrgentBar(c:Context,patient:String,visible:Boolean) {
         AacPatientImages.store(c).forCurrentPatient(patient) {
