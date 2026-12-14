@@ -138,15 +138,10 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         private const val PREF_GPS_LAST_SIGNAL = "gps_last_signal"
         private const val PREF_GPS_LAST_IGNORED_REASON = "gps_last_ignored_reason"
         private const val PREF_GPS_RESET_BASELINE_REQUESTED = "gps_reset_baseline_requested"
-        private const val PREF_ADMIN_PIN = "admin_pin"
-        private const val PREF_ADVANCED_SETTINGS_PIN = "advanced_settings_pin"
         private const val PREF_DISTANCE_WEEK_METERS = "distance_week_meters"
         private const val PREF_DISTANCE_MONTH_METERS = "distance_month_meters"
         private const val PREF_DISTANCE_YEAR_METERS = "distance_year_meters"
         // Internal legacy name; visible UI calls this therapist PIN.
-        private const val DEFAULT_ADMIN_PIN = "0416"
-        private const val DEFAULT_ADVANCED_SETTINGS_PIN = "1604"
-        private const val DEFAULT_PROGRAMMER_PIN = "1964"
 
         private const val POWER_MODE_ALWAYS_ON = "ALWAYS_ON"
         private const val POWER_MODE_BATTERY_SAVER = "BATTERY_SAVER"
@@ -1130,30 +1125,10 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun confirmAdvancedSettingsMode(onUnlocked: () -> Unit = {}) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            transformationMethod = PasswordTransformationMethod.getInstance()
-            hint = "PIN"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        com.rehab2.security.AdminAccess.require(this, advanced = true) {
+            unlockAdvancedSettingsMode()
+            onUnlocked()
         }
-        AlertDialog.Builder(this)
-            .setTitle(t("screen.settings.advancedPin"))
-            .setMessage(t("screen.settings.advancedPinHelp"))
-            .setView(input)
-            .setPositiveButton(t("screen.settings.continue")) { _, _ ->
-                val enteredPin = input.text?.toString().orEmpty()
-                if (enteredPin == currentAdvancedSettingsPin() || isProgrammerPin(enteredPin)) {
-                    unlockAdvancedSettingsMode()
-                    onUnlocked()
-                } else {
-                    setSettingsDisplayMode(SettingsDisplayMode.THERAPIST)
-                    Toast.makeText(this, t("screen.settings.wrongPin"), Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton(t("screen.settings.cancel")) { _, _ ->
-                setSettingsDisplayMode(SettingsDisplayMode.THERAPIST)
-            }
-            .show()
     }
 
     private fun unlockAdvancedSettingsMode() {
@@ -1163,122 +1138,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         Toast.makeText(this, t("screen.settings.advancedUnlocked"), Toast.LENGTH_SHORT).show()
     }
 
-    private fun currentAdvancedSettingsPin(): String {
-        return prefs.getString(PREF_ADVANCED_SETTINGS_PIN, DEFAULT_ADVANCED_SETTINGS_PIN)
-            .orEmpty()
-            .ifBlank { DEFAULT_ADVANCED_SETTINGS_PIN }
-    }
-
-    private fun currentAdminPin(): String {
-        return prefs.getString(PREF_ADMIN_PIN, DEFAULT_ADMIN_PIN)
-            .orEmpty()
-            .ifBlank { DEFAULT_ADMIN_PIN }
-    }
-
     private fun showChangeAdvancedSettingsPinDialog() {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.currentPin"),
-            message = t("screen.settings.currentPinHelp")
-        ) { currentPin ->
-            if (currentPin != currentAdvancedSettingsPin() && !isProgrammerPin(currentPin)) {
-                Toast.makeText(this, t("screen.settings.currentPinWrong"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            askNewAdvancedSettingsPin()
-        }
-    }
-
-    private fun askNewAdvancedSettingsPin() {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.newPin"),
-            message = t("screen.settings.newPinHelp")
-        ) { newPin ->
-            if (!isValidAdvancedSettingsPin(newPin)) {
-                Toast.makeText(this, t("screen.settings.pinLength"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            askRepeatAdvancedSettingsPin(newPin)
-        }
-    }
-
-    private fun askRepeatAdvancedSettingsPin(newPin: String) {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.repeatPin"),
-            message = t("screen.settings.repeatPinHelp")
-        ) { repeatedPin ->
-            if (newPin != repeatedPin) {
-                Toast.makeText(this, t("screen.settings.pinMismatch"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            prefs.edit().putString(PREF_ADVANCED_SETTINGS_PIN, newPin).apply()
-            Toast.makeText(this, t("screen.settings.advancedPinSaved"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showAdvancedPinInputDialog(title: String, message: String, onPinEntered: (String) -> Unit) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            transformationMethod = PasswordTransformationMethod.getInstance()
-            hint = "PIN"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setView(input)
-            .setPositiveButton(t("screen.settings.continue")) { _, _ ->
-                onPinEntered(input.text?.toString().orEmpty())
-            }
-            .setNegativeButton(t("screen.settings.cancel"), null)
-            .show()
-    }
-
-    private fun isValidAdvancedSettingsPin(pin: String): Boolean {
-        return pin.length in 4..8 && pin.all { it.isDigit() }
+        com.rehab2.security.AdminAccess.change(this, advanced = true)
     }
 
     private fun showChangeAdminPinDialog() {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.currentTherapyPin"),
-            message = t("screen.settings.currentTherapyPinHelp")
-        ) { currentPin ->
-            if (currentPin != currentAdminPin() && !isProgrammerPin(currentPin)) {
-                Toast.makeText(this, t("screen.settings.currentTherapyPinWrong"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            askNewAdminPin()
-        }
-    }
-
-    private fun askNewAdminPin() {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.newTherapyPin"),
-            message = t("screen.settings.newTherapyPinHelp")
-        ) { newPin ->
-            if (!isValidAdvancedSettingsPin(newPin)) {
-                Toast.makeText(this, t("screen.settings.therapyPinLength"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            askRepeatAdminPin(newPin)
-        }
-    }
-
-    private fun askRepeatAdminPin(newPin: String) {
-        showAdvancedPinInputDialog(
-            title = t("screen.settings.repeatTherapyPin"),
-            message = t("screen.settings.repeatTherapyPinHelp")
-        ) { repeatedPin ->
-            if (newPin != repeatedPin) {
-                Toast.makeText(this, t("screen.settings.therapyPinMismatch"), Toast.LENGTH_SHORT).show()
-                return@showAdvancedPinInputDialog
-            }
-            prefs.edit().putString(PREF_ADMIN_PIN, newPin).apply()
-            Toast.makeText(this, t("screen.settings.therapyPinSaved"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun isProgrammerPin(pin: String): Boolean {
-        return pin == DEFAULT_PROGRAMMER_PIN
+        com.rehab2.security.AdminAccess.change(this)
     }
 
     private fun updateSettingsModeButtons() {
@@ -3507,25 +3372,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showAdminPinDialog(onSuccess: () -> Unit) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            transformationMethod = PasswordTransformationMethod.getInstance()
-            hint = getString(R.string.admin_pin_hint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.admin_pin_title)
-            .setView(input)
-            .setPositiveButton(R.string.dialog_ok) { _, _ ->
-                val enteredPin = input.text?.toString().orEmpty()
-                val expectedPin = currentAdminPin()
-                if (enteredPin == expectedPin || isProgrammerPin(enteredPin)) {
-                    onSuccess()
-                } else {
-                    Toast.makeText(this, getString(R.string.wrong_pin), Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .show()
+        com.rehab2.security.AdminAccess.require(this, success = onSuccess)
     }
+
 }

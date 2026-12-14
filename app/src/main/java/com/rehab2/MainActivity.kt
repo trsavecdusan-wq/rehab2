@@ -116,8 +116,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         private const val PREF_PATIENT_LANGUAGE_2 = "patient_language_2"
         private const val PREF_PATIENT_LANGUAGE_3 = "patient_language_3"
         private const val PREF_ACTIVE_SPEECH_LANGUAGE = "active_speech_language"
-        private const val PREF_ADMIN_PIN = "admin_pin"
-        private const val DEFAULT_ADMIN_PIN = "0416"
         private const val MAIN_AAC_HOME_PAGE_ID = "home"
         private const val PREFS_AAC_PATIENT_PAGES = "aac_patient_pages"
         private const val KEY_PATIENT_PAGES = "patient_pages"
@@ -4452,39 +4450,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showAdminPinDialog(onSuccess: (() -> Unit)? = null) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            transformationMethod = PasswordTransformationMethod.getInstance()
-            hint = uiText("android.admin_pin_hint")
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        com.rehab2.security.AdminAccess.require(this) {
+            onSuccess?.invoke() ?: startActivity(Intent(this, SettingsActivity::class.java))
         }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(uiText("android.admin_pin_title"))
-            .setView(input)
-            .setPositiveButton(uiText("android.dialog_ok")) { _, _ ->
-                val enteredPin = input.text?.toString().orEmpty()
-                val expectedPin = prefs.getString(PREF_ADMIN_PIN, DEFAULT_ADMIN_PIN).orEmpty().ifBlank { DEFAULT_ADMIN_PIN }
-                if (enteredPin == expectedPin) {
-                    if (onSuccess != null) {
-                        onSuccess()
-                    } else {
-                        startActivity(Intent(this, SettingsActivity::class.java))
-                    }
-                } else {
-                    Toast.makeText(this, uiText("android.wrong_pin"), Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton(uiText("android.dialog_cancel"), null)
-            .create()
-        dialog.setOnShowListener {
-            input.requestFocus()
-            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            input.postDelayed({
-                val inputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                inputMethodManager?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-            }, 120L)
-        }
-        dialog.show()
     }
 
     private fun trackDistance(location: Location) {

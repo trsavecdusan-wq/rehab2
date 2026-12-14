@@ -60,11 +60,60 @@ public final class S0AndroidTest {
             }
             aiStorage(loader, new File(sandbox,"ai"));
             bundledPages(loader, isolated, external);
+            protectedStreams(loader, sandbox);
+            pinStore(loader, isolated, privateFiles);
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
             cleanup(sandbox);
         }
+    }
+
+    static void protectedStreams(ClassLoader loader,File root)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.data.ProtectedEnvelope");
+        Method export=type.getMethod("exportStream",char[].class,InputStream.class,OutputStream.class);
+        Method restore=type.getMethod("restoreStream",char[].class,InputStream.class,File.class);
+        Method verify=type.getMethod("verifyStream",char[].class,InputStream.class);
+        char[] password="synthetic-android-backup-password".toCharArray();
+        byte[] source=new byte[700000];new Random(17).nextBytes(source);
+        ByteArrayOutputStream encrypted=new ByteArrayOutputStream();
+        export.invoke(null,password,new ByteArrayInputStream(source),encrypted);byte[] bytes=encrypted.toByteArray();
+        check((Long)verify.invoke(null,password,new ByteArrayInputStream(bytes))==source.length);
+        File output=new File(root,"stream-restored");
+        check((Long)restore.invoke(null,password,new ByteArrayInputStream(bytes),output)==source.length);
+        check(Arrays.equals(source,read(output)));
+        File invalid=new File(root,"stream-invalid");
+        denied(restore,null,"synthetic-wrong-password".toCharArray(),new ByteArrayInputStream(bytes),invalid);check(!invalid.exists());
+        bytes[bytes.length-1]^=1;denied(restore,null,password,new ByteArrayInputStream(bytes),invalid);check(!invalid.exists());
+        check(Arrays.equals(source,read(output)));Arrays.fill(password,'\0');
+    }
+
+    static void pinStore(ClassLoader loader,Context context,File privateFiles)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.security.AdminPinStore");
+        Object store=type.getConstructor(Context.class).newInstance(context);
+        Method initialized=type.getMethod("initialized"),set=type.getMethod("setPin",String.class,char[].class),verify=type.getMethod("verify",String.class,char[].class);
+        char[] pin="628491".toCharArray(),next="372816".toCharArray();
+        check(!(Boolean)initialized.invoke(store));
+        context.getSharedPreferences("rehab2_prefs",0).edit().putString("admin_pin","synthetic-legacy-value").commit();
+        set.invoke(store,null,pin);check((Boolean)initialized.invoke(store));
+        check(!context.getSharedPreferences("rehab2_prefs",0).contains("admin_pin"));
+        File file=new File(privateFiles,"security/admin-access-v1.bin");byte[] before=read(file);
+        check(!new String(before,"UTF-8").contains("628491"));
+        Object result=verify.invoke(store,"admin",pin);check((Boolean)result.getClass().getMethod("getAccepted").invoke(result));
+        result=verify.invoke(store,"advanced",pin);check((Boolean)result.getClass().getMethod("getAccepted").invoke(result));
+        set.invoke(store,"advanced",next);
+        for(int i=0;i<3;i++){result=verify.invoke(store,"advanced",pin);check(!(Boolean)result.getClass().getMethod("getAccepted").invoke(result));}
+        Object reopened=type.getConstructor(Context.class).newInstance(context);
+        result=verify.invoke(reopened,"advanced",next);check(!(Boolean)result.getClass().getMethod("getAccepted").invoke(result));
+        check((Long)result.getClass().getMethod("getWaitMs").invoke(result)>0);
+        // Explicit owner-reset storage operation in this isolated UID only, not a bypass in the app UI.
+        set.invoke(reopened,null,next);
+        result=verify.invoke(reopened,"admin",next);check((Boolean)result.getClass().getMethod("getAccepted").invoke(result));
+        byte[] corrupted=read(file);corrupted[corrupted.length-1]^=1;
+        try(FileOutputStream out=new FileOutputStream(file)){out.write(corrupted);out.getFD().sync();}
+        denied(initialized,reopened);denied(verify,reopened,"admin",next);check(Arrays.equals(corrupted,read(file)));
+        set.invoke(reopened,null,pin);check((Boolean)initialized.invoke(reopened));
+        Arrays.fill(pin,'\0');Arrays.fill(next,'\0');
     }
 
     static void denied(Method method,Object instance,Object... args)throws Exception {

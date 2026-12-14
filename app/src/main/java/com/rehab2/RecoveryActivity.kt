@@ -13,8 +13,6 @@ import com.rehab2.ui.RehabDesign
 /** Native, non-exported emergency screen. Does not initialize the patient, calls, capture or speech. */
 class RecoveryActivity:Activity() {
     private lateinit var body:LinearLayout
-    private var pinFailures=0
-    private var pinRetryAt=0L
     private fun t(key:String):String=runCatching {
         L10n.init(this)
         val language=L10n.recoveryLanguage(this)
@@ -52,15 +50,7 @@ class RecoveryActivity:Activity() {
     private fun message(value:String)=Toast.makeText(this,value,Toast.LENGTH_LONG).show()
     private fun safe(action:()->Unit){try{action()}catch(_:Exception){StartupRecovery.suspendWatch();message(t("unavailable"))}}
     private fun pin(action:()->Unit) {
-        if(android.os.SystemClock.elapsedRealtime()<pinRetryAt){message(t("wait"));return}
-        val input=EditText(this).apply{inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD;setSingleLine()}
-        val dialog=AlertDialog.Builder(this).setTitle(R.string.admin_pin_title).setView(input)
-            .setPositiveButton(android.R.string.ok,null).setNegativeButton(t("cancel"),null).create()
-        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
-            val expected=runCatching{getSharedPreferences("rehab2_prefs",MODE_PRIVATE).getString("admin_pin","0416")?.trim()?.ifBlank{"0416"}}.getOrNull()
-            if(expected!=null&&input.text.toString()==expected){input.text.clear();dialog.dismiss();pinFailures=0;action()}
-            else {input.text.clear();pinFailures++;if(pinFailures>=3){pinRetryAt=android.os.SystemClock.elapsedRealtime()+30000;dialog.dismiss()};message(getString(R.string.wrong_pin))}
-        }};dialog.show()
+        com.rehab2.security.AdminAccess.require(this, success = action)
     }
     private fun retry(isolate:Boolean)=safe {
         if(isolate&&(application as LiveApplication).optionalModulesActive()){message(t("isolateUnavailable"));return@safe}

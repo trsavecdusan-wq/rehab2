@@ -78,7 +78,9 @@ def enter(text):adb('shell','input','text',text)
 def hide_keyboard():
  if 'mInputShown=true' in shell('dumpsys input_method'):shell('input keyevent KEYCODE_BACK')
 def pin(value):
- t=save('pin-entry');n=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText')
+ t=save('pin-entry')
+ if 'authenticate_new_access' in globals() and authenticate_new_access(t,value):return
+ n=next(n for n in t.iter('node') if n.get('class')=='android.widget.EditText')
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
  shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter(value)
  tap(save('pin-filled'),'android:id/button1')

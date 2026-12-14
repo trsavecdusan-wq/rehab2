@@ -166,9 +166,6 @@
       "preferences_typed_write": 15,
       "file_write": 3
     },
-    "app/src/main/java/com/rehab2/AllowedAppsActivity.kt": {
-      "preferences_open": 1
-    },
     "app/src/main/java/com/rehab2/BackupSettingsActivity.kt": {
       "file_write": 1
     },
@@ -346,9 +343,6 @@
       "preferences_open": 1,
       "preferences_typed_write": 10
     },
-    "app/src/main/java/com/rehab2/RecoveryActivity.kt": {
-      "preferences_open": 1
-    },
     "app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt": {
       "encrypted_database": 1,
       "catalog_store": 1
@@ -377,7 +371,7 @@
     },
     "app/src/main/java/com/rehab2/SettingsActivity.kt": {
       "preferences_open": 4,
-      "preferences_typed_write": 29
+      "preferences_typed_write": 27
     },
     "app/src/main/java/com/rehab2/SettingsCenterActivity.kt": {
       "encrypted_database": 1,
@@ -392,6 +386,12 @@
     },
     "app/src/main/java/com/rehab2/update/ApkDownloadManager.kt": {
       "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/data/ProtectedEnvelope.java": {
+      "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/security/AdminPinStore.kt": {
+      "preferences_open": 1
     }
   }
 }

@@ -29,12 +29,9 @@ class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
         setContentView(ScrollView(this).apply{addView(root)})
     }
     private fun caregiver() {
-        val input=EditText(this).apply{inputType=18;hint="PIN"}
-        AlertDialog.Builder(this).setTitle(t("screen.system.e396afb5d2a1")).setView(input).setNegativeButton(t("screen.system.0d434e303c42"),null)
-            .setPositiveButton(t("screen.system.a4d508c2c5f2")){_,_->
-                val pin=getSharedPreferences("rehab2_prefs",MODE_PRIVATE).getString("admin_pin","0416").orEmpty().ifBlank{"0416"}
-                if(input.text.toString()==pin)startActivity(Intent(this,KioskSettingsActivity::class.java))
-                else Toast.makeText(this,t("screen.system.d483d27a9466"),Toast.LENGTH_SHORT).show()
-            }.show()
+        com.rehab2.security.AdminAccess.require(this) {
+            startActivity(Intent(this,KioskSettingsActivity::class.java))
+        }
     }
+
 }

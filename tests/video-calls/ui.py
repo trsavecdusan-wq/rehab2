@@ -7,6 +7,7 @@ import os
 # Refuse a physical device even if someone invokes the script locally by mistake.
 assert os.environ.get('GITHUB_ACTIONS') == 'true', 'CI emulator only'
 assert shell('getprop ro.kernel.qemu').strip() == '1', 'Refusing physical device'
+exec(Path('tests/beta-s0/auth_ui.py').read_text())
 def call_settings(first=False):
  t=save('home-settings');n=node(t,'com.rehab2:id/txtStatusSpeed');assert n is not None
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
@@ -221,6 +222,7 @@ try:
  if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
   exec(Path('tests/beta-s0/help_ui.py').read_text())
   help_ui()
+  auth_ui()
   probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-android.txt').write_text(probe)
   assert 's0SafetyTest=PASS' in probe,probe

@@ -19,6 +19,16 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1036 / 11224 – centralni dostop in pretočno šifriranje (IN_PROGRESS)
+
+1034: podpisana CI 49184175829 uspe. Emulator 49184176768 potrdi vseh šest nujnih izbir SL pri 1,0 in po eno tehnično zahtevo, nato obstane pred ogledalom na Androidovem vprašanju za kamero. To ni dokazana napaka ogledala; test sedaj izrecno potrdi dovoljenje samo v začasnem emulatorju. Celotna matrika SL/UK in 2,0 še čaka ponovitev.
+
+1036 nadomesti štiri neodvisne preverbe PIN-a in odstrani tovarniške/programerske obvode. Centralni PIN je soljen PBKDF2-verifikator, dodatno šifriran z Android Keystore v zasebni mapi brez sistemske kopije. Poskus se trajno rezervira pred preverjanjem; časovna omejitev preživi nov objekt/proces. Vzpostavitev ali ponastavitev zahteva Androidovo potrditev lastnika in dvakratni vnos novega PIN-a. Stare besedilne vrednosti se odstranijo šele po preverjenem zapisu novega. Pacientov komunikator ostane dostopen ob preklicu. Pred fizično nadgradnjo je treba preveriti izvedljivost lastniškega postopka; brez varnega Androidovega zaklepa zaščitene nastavitve niso na voljo. Ni več univerzalnega PIN-a. 23 JVM preverjanj in lokalni prevod uspeta; dejanski Androidov postopek in fizična migracija še nista potrjena.
+
+`ProtectedEnvelope` ohrani stari format v1 in doda v2 za pretočne arhive: omejeni posamično overjeni bloki, vezani na glavo in zaporedje, ter obvezen zaključek z dolžino in SHA-256. Napačno geslo, okrnitev, preurejanje, izpustitev, podvojitev, presaditev bloka in dodani podatki so zavrnjeni. Obnova piše le v novo zasebno začasno datoteko; ob napaki jo odstrani, obstoječega cilja ne prepiše. 91 JVM preverjanj uspe, tudi 40 MiB pod omejitvijo 64 MiB pomnilnika. To je šifrirni temelj, **ne celovit pacientov inventar ali končan postopek obnove**. Androidovi testi so dodani, še ne izvedeni.
+
+Pregledani odkloni inventarja: odstranjene stare nastavitvene PIN-preverbe/zapisi, ena nova zasebna centralna shramba ter sinhroniziran tok nove obnovitvene začasne datoteke. Ostali vnosi inventarja niso avtomatsko potrjeni. 53 testov lokalizacije uspe. Naprave in javni OTA niso spremenjeni. S0 ostaja PARTIAL, S0.8 NOT_TESTED; A/B nista blokada.
+
 ### Kandidat 1034 / 11222 – nadaljevanje, še brez namestitve
 
 1032 ima uspešno podpisano gradnjo 49182577571. UI 49182623998 pokaže šest nujnih izbir, vendar odpove pri štetju zahtev: novi tehnični dogodek je izločil obstoječi filter dnevnika. 1034 dovoljuje samo natančno fiksno oznako brez vsebine prošnje; 2040 regresijskih preverjanj starih dogodkov/preklicev/zasebnosti uspe. Popravljena sta kontrast pojasnila in prevod stalne tipke ob menjavi zastave; ponovitev zajema SL/UK in pisavo 1,0/2,0.

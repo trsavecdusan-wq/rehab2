@@ -39,6 +39,9 @@ def help_ui():
     assert node(after,title) is not None
     assert grid_before==grid_snapshot(after),'Opening help changed grid nodes'
     tap(after,'com.rehab2:id/btnMirror');mirror=save('s0-help-mirror-'+tag)
+    permission='com.android.permissioncontroller:id/permission_allow_foreground_only_button'
+    if node(mirror,permission) is not None:
+     tap(mirror,permission);mirror=save('s0-help-mirror-permitted-'+tag)
     assert node(mirror,title) is not None
     marker='S0_HELP_MIRROR_'+tag;shell('log -t Ui850 '+marker);tap(mirror,title)
     one_request(marker);tap(save('s0-help-mirror-panel-'+tag),back)

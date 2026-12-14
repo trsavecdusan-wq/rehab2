@@ -1,0 +1,60 @@
+"""Local owner enrollment on a disposable emulator only. No production credential/bypass."""
+def authenticate_new_access(tree, requested_value):
+ assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+ packs=[json.loads(Path('app/src/main/assets/localization/'+lang+'.json').read_text()) for lang in ('sl','uk')]
+ owner=next((p for p in packs if node(tree,p['security.pin.owner']) is not None),None)
+ if owner is None:return False
+ if node(tree,owner['security.pin.setupTitle']) is not None:
+  # This is the disposable VM's OS lock, not the physical tablets' lock or PIN.
+  result=shell('locksettings set-pin 954267')
+  assert 'success' in result.lower(), 'Could not configure synthetic emulator owner lock'
+  tap(tree,owner['security.pin.owner'])
+  deadline=time.monotonic()+25
+  while True:
+   credential,_=hierarchy()
+   fields=[n for n in credential.iter('node') if n.get('class')=='android.widget.EditText' and n.get('package') in ('com.android.settings','com.android.systemui')]
+   if fields:break
+   assert time.monotonic()<deadline,'Missing Android owner credential prompt'
+   time.sleep(.5)
+  field=fields[0];x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')))
+  shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter('954267');shell('input keyevent KEYCODE_ENTER')
+  deadline=time.monotonic()+25
+  while True:
+   form,_=hierarchy()
+   if node(form,owner['security.pin.newTitle']) is not None:break
+   assert time.monotonic()<deadline,'Owner confirmation did not reach enrollment'
+   time.sleep(.5)
+  fields=[n for n in form.iter('node') if n.get('class')=='android.widget.EditText']
+  assert len(fields)==2
+  for field in fields:
+   x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')))
+   shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter('628491')
+  hide_keyboard();tap(hierarchy()[0],owner['security.pin.save']);time.sleep(3)
+  checks.append('New device access requires real Android owner confirmation and repeated personal PIN; emulator synthetic credentials only')
+  return True
+ # Central admin/advanced gate: both were enrolled above for this synthetic profile.
+ fields=[n for n in tree.iter('node') if n.get('class')=='android.widget.EditText']
+ assert len(fields)==1
+ field=fields[0];x1,y1,x2,y2=map(int,re.findall(r'\d+',field.get('bounds')))
+ shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter('628491');hide_keyboard()
+ tap(hierarchy()[0],'android:id/button1');time.sleep(3)
+ return True
+
+def auth_ui():
+ pack=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ def open_gate():
+  tree=save('s0-auth-home');n=node(tree,'com.rehab2:id/txtStatusSpeed');assert n is not None
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+  shell(f'input swipe {x} {y} {x} {y} 1300');return save('s0-auth-gate')
+ tree=open_gate();assert node(tree,pack['security.pin.setupTitle']) is not None
+ tap(tree,pack['security.pin.cancel']);assert node(save('s0-auth-cancelled'),'com.rehab2:id/txtStatusSpeed') is not None
+ tree=open_gate();assert authenticate_new_access(tree,None)
+ assert node(save('s0-auth-settings'),'com.rehab2:id/btnSettingsModeAdvanced') is not None
+ restart();tree=open_gate()
+ assert node(tree,pack['security.pin.setupTitle']) is None
+ assert authenticate_new_access(tree,None)
+ assert node(save('s0-auth-reopened'),'com.rehab2:id/btnSettingsModeAdvanced') is not None
+ tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('synthetic-role')
+ assert node(save('s0-auth-advanced'),'com.rehab2:id/btnSettingsHubAdvanced') is not None
+ restart()
+ checks.append('Cancelling owner enrollment preserves communicator; enrolled admin and advanced PIN persist across app restart')
