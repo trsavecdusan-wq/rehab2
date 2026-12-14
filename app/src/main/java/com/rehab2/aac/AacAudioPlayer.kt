@@ -73,6 +73,7 @@ class AacAudioPlayer(
     private var requestedVoice = "unknown"
     private var requestedSpeed = 1.0
     private var requestedLanguage = "sl"
+    private var requestedLocalOnly = false
     private data class PlaybackDetails(val source:String="review", val voice:String="unknown", val encodedSpeed:Double?=null, val rate:Float=1f)
     private fun currentRequest(serial:Int) = !released && serial==speechRequestSerial && requestSelection==AacPatientVoiceSettings.selectionToken(context)
     private fun playVerified(file:File?, voice:String=requestedVoice, source:String="cache_verified") =
@@ -254,6 +255,25 @@ class AacAudioPlayer(
         speakTextWithGenerationTimeout(text, languageCode, STATUS_SPEECH_GENERATION_TIMEOUT_MS, item = item)
     }
 
+    /** Urgent communication never waits for a server. Keeps the same call microphone gate,
+     * cancellation tokens, normalization and radio ducking as ordinary patient speech.
+     */
+    fun speakUrgentText(text: String, languageCode: String, item: AacItem? = null) {
+        val trimmed = AacPatientVoiceSettings.text(context,text,languageCode).trim()
+        if(trimmed.isEmpty())return
+        traceAudio("URGENT_SPEECH_REQUEST local_only=true")
+        beginSpeechRequest(false,languageCode)
+        requestedLocalOnly = true
+        speechListener?.onSpeechRequested(trimmed,languageCode,item,false)
+        val voice=AacPatientVoiceSettings.voice(context,false)
+        val speed=AacPatientVoiceSettings.speed(context)
+        if(playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,voice,speed),voice))return
+        for(previous in AacPatientVoiceSettings.previousVoices(context,false))
+            if(playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,previous,speed),previous,"previous_voice"))return
+        if(playRetained(speechCache.getLegacyGeneratedSpeechFile(trimmed,languageCode,voice,speed)))return
+        speakAndroidFallback(trimmed,languageCode)
+    }
+
     private fun speakTextWithGenerationTimeout(text: String, languageCode: String, timeoutMs: Long, guide: Boolean = false, item:AacItem? = null) {
         val trimmed = AacPatientVoiceSettings.text(context, text, languageCode).trim()
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode")
@@ -305,6 +325,7 @@ class AacAudioPlayer(
         requestedVoice = AacPatientVoiceSettings.voice(context,guide)
         requestedSpeed = AacPatientVoiceSettings.speed(context)
         requestedLanguage = AacLanguageResolver.normalize(language)
+        requestedLocalOnly = false
         requestStartedAt=android.os.SystemClock.elapsedRealtime()
         // Invalidate old callbacks before stopping TTS; keep only the newest pending text.
         val serial = nextSpeechRequestSerial()
@@ -531,6 +552,21 @@ class AacAudioPlayer(
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         val ttsLanguageTag = AacLanguageResolver.ttsLanguageTag(languageCode)
         val selectedResult = tts.setLanguage(Locale.forLanguageTag(ttsLanguageTag))
+        if (requestedLocalOnly) {
+            // setLanguage may select a network voice. A ready engine alone does not
+            // prove that this language can speak offline, including queued init.
+            val localVoice = tts.voices?.filter {
+                !it.isNetworkConnectionRequired &&
+                    it.locale.language == Locale.forLanguageTag(ttsLanguageTag).language
+            }?.maxByOrNull { it.quality }
+            if (!isLanguageUsable(selectedResult) || localVoice == null ||
+                tts.setVoice(localVoice) != TextToSpeech.SUCCESS) {
+                traceAudio("URGENT_LOCAL_VOICE_UNAVAILABLE language=$normalizedLanguage")
+                return false
+            }
+            tts.setPitch(1f)
+            return true
+        }
         if(isLanguageUsable(selectedResult)) {
             tts.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language==Locale.forLanguageTag(ttsLanguageTag).language }
                 ?.maxByOrNull { it.quality }?.let { tts.voice=it }

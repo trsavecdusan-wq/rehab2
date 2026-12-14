@@ -19,6 +19,9 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+Nadaljevanje 14. 12.: S0 ostaja pri EXTRA HIGH do dokončanja ali dejanske blokade, ne samo do uspešne gradnje. [Aktualna matrika S0.1–S0.8](docs/BETA_1_S0_REVIEW.md) uporablja zahtevane statuse COMPLETED/PARTIAL/NOT_TESTED/BLOCKED. Kandidat 1032 / 11220 pripravlja ločeno stalno POMOČ in nujne izbire; vizualni in fizični sprejem še tečeta. Grafiki A/B nista blokada; javni OTA je nespremenjen.
+
+
 ### Kandidat 1030 / 11218 – varen zapis AI in priprava slogov
 
 `AiJsonStore` uporablja centralni `RecoverableFileStore`: preverjena vsebina in UTF-8, sinhroniziran atomski zapis, ohranjena prejšnja generacija ter zavrnitev zastarelega urejanja. Poškodovana ali dvoumna stara `.bak` transakcija ne izbriše nobene različice. Edina veljavna stara kopija se prenese preverjeno in ostane v `.legacy-preserved`. 38 JVM preverjanj dejansko prevedenega razreda uspe; fizično Androidovo izvajanje novega zapisovalnika še ni opravljeno. Lokalni Kotlin/Java prevod in [podpisana CI](https://github.com/trsavecdusan-wq/rehab2/actions/runs/49178663741) uspeta. Prvi zaključni lokalni poskus se je ustavil pri Gradlovem poročilu s TimeoutException; ponovitev z dvema delavcema uspe.

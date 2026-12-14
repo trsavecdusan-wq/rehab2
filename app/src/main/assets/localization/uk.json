@@ -6882,5 +6882,20 @@
   "soca.import.running": "Перевірка та збереження колекції …",
   "soca.import.saved": "Колекцію збережено: {symbols} оригінальних символів і {corrections} перевірених виправлень. Символи ще не додано до комунікатора. Особисті зображення та налаштування збережено.",
   "soca.import.failed": "Не вдалося безпечно імпортувати колекцію. Перевірте, чи вибрано підготовлену колекцію URI SOČA. Наявні зображення та налаштування не змінено.",
-  "update.download.verification": "APK не пройшов перевірку безпеки. Встановлення не відкрито; поточний застосунок і дані залишаються без змін."
+  "update.download.verification": "APK не пройшов перевірку безпеки. Встановлення не відкрито; поточний застосунок і дані залишаються без змін.",
+  "help.urgent.title": "ДОПОМОГА / ТЕРМІНОВО",
+  "help.urgent.notice": "Прохання озвучується. Електронне сповіщення не надсилається.",
+  "help.urgent.back": "НАЗАД",
+  "help.urgent.urgent_help.label": "МЕНІ ПОТРІБНА ДОПОМОГА",
+  "help.urgent.urgent_help.speech": "Мені потрібна допомога.",
+  "help.urgent.call_nurse.label": "ПОКЛИЧ МЕДСЕСТРУ",
+  "help.urgent.call_nurse.speech": "Будь ласка, поклич медсестру.",
+  "help.urgent.cannot_breathe.label": "Я НЕ МОЖУ ДИХАТИ",
+  "help.urgent.cannot_breathe.speech": "Я не можу дихати.",
+  "help.urgent.chest_pain.label": "У МЕНЕ БОЛИТЬ У ГРУДЯХ",
+  "help.urgent.chest_pain.speech": "У мене болить у грудях.",
+  "help.urgent.call_doctor.label": "ПОКЛИЧ ЛІКАРЯ",
+  "help.urgent.call_doctor.speech": "Будь ласка, поклич лікаря.",
+  "help.urgent.emergency.label": "ІНШІ ТЕРМІНОВІ ПОТРЕБИ",
+  "help.urgent.emergency.speech": "Мені терміново потрібна інша допомога."
 }

@@ -54,13 +54,17 @@ object PatientGallery {
             .setItems(files.map {com.rehab2.settings.L10n.date(it.lastModified(),com.rehab2.settings.L10n.ui(a))}.toTypedArray()) {_,i->
                 if(owner!=AacPatientImages.store(a).currentPatientId())return@setItems
                 val image=ImageView(a).apply {adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER}
-                val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(t("screen.camera.0d434e303c42"),null).create()
+                val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(t("screen.camera.0d434e303c42"),null)
+                    .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null).create()
                 dialog.show()
+                com.rehab2.aac.PatientHelp.attachToDialog(a,dialog)
                 Thread {
                     val b=BitmapFactory.decodeFile(files[i].path,BitmapFactory.Options().apply{inSampleSize=2})
                     a.runOnUiThread {if(dialog.isShowing&&owner==AacPatientImages.store(a).currentPatientId())image.setImageBitmap(b) else b?.recycle()}
                 }.start()
             }.setNegativeButton(t("screen.camera.0d434e303c42"),null)
+            .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null)
             .apply {if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
+            .also {com.rehab2.aac.PatientHelp.attachToDialog(a,it)}
     }
 }

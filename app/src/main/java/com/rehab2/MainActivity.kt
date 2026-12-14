@@ -946,6 +946,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         })
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         seekVolume = findViewById(R.id.seekVolume)
+        val urgentHost = findViewById<android.widget.LinearLayout>(R.id.urgentHelpHost)
+        urgentHost.addView(com.rehab2.aac.PatientHelp.button(this),android.widget.LinearLayout.LayoutParams(-1,-1))
         txtStatusLanguageFlag = findViewById(R.id.txtStatusLanguageFlag)
         txtStatusBatteryNetwork = findViewById(R.id.txtStatusBatteryNetwork)
         txtStatusDay = findViewById(R.id.txtStatusDay)
@@ -2154,6 +2156,23 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         lockMainAacInput()
         if (text.isNotBlank()) speakMainAacTextOnce("direct_help", item.id, text, languageCode)
         else completeMainAacSpeechLock()
+    }
+
+    fun speakUrgentHelp(text: String, language: String, item: AacItem?) {
+        mainAacTapId++
+        cancelPendingMainIconSpeech()
+        aacAudioPlayer.interruptCurrentSpeechForNewInput()
+        cancelMainAacVoiceAssistantQuestion()
+        cancelMainAacGuidedAutoComplete()
+        mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
+        mainAacQuestionRevealRunnable?.let(mainHandler::removeCallbacks)
+        mainAacQuestionRevealRunnable=null
+        questionReplyPending=false
+        pendingMainAacHelpShortcuts=false
+        shouldResetMainAacRootAfterSpeech=false
+        shouldLockMainAacInputOnSpeechStart=false
+        unlockMainAacInput()
+        aacAudioPlayer.speakUrgentText(text,language,item)
     }
 
     private fun openMainAacHelpShortcuts() {
