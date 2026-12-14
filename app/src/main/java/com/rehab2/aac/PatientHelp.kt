@@ -17,8 +17,9 @@ import com.rehab2.ui.RehabDesign
 object PatientHelp {
     val ids = listOf("urgent_help", "call_nurse", "cannot_breathe", "chest_pain", "call_doctor", "emergency")
     private val dialogs = java.util.WeakHashMap<Activity, AlertDialog>()
-    private val modules = setOf("GamesActivity", "LearningActivity", "MusicActivity", "DrawingActivity", "AllowedAppsActivity")
-    private fun label(a: Activity, key: String) = L10n.text("help.urgent.$key", AacLanguageResolver.displayLanguage(a))
+    private val modules = setOf("GamesActivity", "LearningActivity", "MusicActivity", "LocalMusicActivity", "DrawingActivity", "AllowedAppsActivity", "CallContactsActivity", "AacCommunicatorActivity")
+    private fun language(a:Activity)=if(a is com.rehab2.RecoveryActivity)L10n.recoveryLanguage(a) else AacLanguageResolver.displayLanguage(a)
+    private fun label(a: Activity, key: String) = L10n.text("help.urgent.$key", language(a))
 
     fun button(a: Activity, action: () -> Unit = { show(a) }): Button = Button(a).apply {
         tag = "rehab-urgent-button"
@@ -45,21 +46,25 @@ object PatientHelp {
 
     fun show(a: Activity) {
         if (a.isFinishing || a.isDestroyed || dialogs[a]?.isShowing == true) return
-        val owner = AacPatientImages.store(a).currentPatientId()
+        val recovery=a is com.rehab2.RecoveryActivity
+        val owner = if(recovery)null else AacPatientImages.store(a).currentPatientId()
         val loader = AacIconLoader()
-        val speaker = if (a is com.rehab2.MainActivity) null else AacAudioPlayer(a)
+        val speaker = if (recovery || a is com.rehab2.MainActivity) null else AacAudioPlayer(a)
+        val notice=TextView(a).apply {text=label(a,"notice");RehabDesign.text(this);setTextColor(Color.WHITE);setPadding(8,4,8,4)}
+        val fallback=if(recovery)com.rehab2.recovery.RecoverySpeech(a){notice.text=label(a,"voiceUnavailable")} else null
         val items = AacStarterContentV1.items().associateBy { it.id }
         val localItems by lazy { AacEditorStorage.loadItems(a).associateBy { it.id } }
         fun say(id: String) {
-            if (owner != AacPatientImages.store(a).currentPatientId()) { dialogs[a]?.dismiss();return }
-            val language = AacLanguageResolver.readSelectedLanguageCode(a)
+            if (!recovery && owner != AacPatientImages.store(a).currentPatientId()) { dialogs[a]?.dismiss();return }
+            val language = if(recovery)language(a) else AacLanguageResolver.readSelectedLanguageCode(a)
             val text = L10n.text("help.urgent.$id.speech",language)
             val item = items[id]
-            if (a is com.rehab2.MainActivity) a.speakUrgentHelp(text,language,item)
+            if(recovery)fallback?.speak(text,language)
+            else if (a is com.rehab2.MainActivity) a.speakUrgentHelp(text,language,item)
             else speaker?.speakUrgentText(text,language,item)
         }
         val body = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL;setPadding(8,8,8,8);setBackgroundColor(RehabDesign.SURFACE)}
-        body.addView(TextView(a).apply {text=label(a,"notice");RehabDesign.text(this);setTextColor(Color.WHITE);setPadding(8,4,8,4)})
+        body.addView(notice)
         val grid = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
         val dialog = AlertDialog.Builder(a).setTitle(label(a,"title")).setView(body).create()
         ids.chunked(2).forEach { pair ->
@@ -75,17 +80,22 @@ object PatientHelp {
                 tile.addView(image,LinearLayout.LayoutParams(-1,0,1f))
                 tile.addView(text,LinearLayout.LayoutParams(-1,0,1f))
                 row.addView(tile,LinearLayout.LayoutParams(0,-1,1f).apply {setMargins(3,3,3,3)})
-                loader.load({
+                // Shipped symbols remain visible even if a patient catalogue cannot be read.
+                items[id]?.imagePath?.let { path ->
+                    runCatching {a.assets.open("NovaRehab/icons/$path").use{Drawable.createFromStream(it,null)}}
+                        .getOrNull()?.let{image.setImageDrawable(it)}
+                }
+                if(!recovery)loader.load({
                     // Private bindings and the existing verified recovery path remain authoritative.
                     val item = localItems[id] ?: items[id]
                     item?.let { AacPatientImages.resolve(a,it) }
-                }) { bitmap -> if(dialog.isShowing && owner==AacPatientImages.store(a).currentPatientId()) image.setImageBitmap(bitmap) }
+                }) { bitmap -> if(bitmap!=null && dialog.isShowing && owner==AacPatientImages.store(a).currentPatientId()) image.setImageBitmap(bitmap) }
             }
             grid.addView(row,LinearLayout.LayoutParams(-1,0,1f))
         }
         body.addView(grid,LinearLayout.LayoutParams(-1,0,1f))
         body.addView(Button(a).apply {text=label(a,"back");RehabDesign.button(this);setOnClickListener {dialog.dismiss()}})
-        dialog.setOnDismissListener {loader.close();speaker?.release();dialogs.remove(a)}
+        dialog.setOnDismissListener {loader.close();speaker?.release();fallback?.close();dialogs.remove(a)}
         dialogs[a]=dialog
         dialog.show()
         dialog.window?.setLayout((a.resources.displayMetrics.widthPixels*.94).toInt(),(a.resources.displayMetrics.heightPixels*.88).toInt())

@@ -3,16 +3,11 @@ package com.rehab2.security
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.rehab2.data.ProtectedEnvelope
 import com.rehab2.data.RecoverableFileStore
 import org.json.JSONObject
 import java.io.File
-import java.security.KeyStore
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 
 /** Device-only credentials, independent of patient data and excluded from portable backups.
  * Legacy plaintext values never authorize access. An Android owner confirmation provisions
@@ -24,7 +19,8 @@ internal class AdminPinStore(private val context:Context) {
         private const val ALIAS="rehab-admin-access-v1"
         private val AAD="rehab-admin-access-v1".toByteArray(Charsets.UTF_8)
     }
-    private fun store()=RecoverableFileStore(File(context.noBackupFilesDir,"security/admin-access-v1.bin"),16384,
+    private val file get()=File(context.noBackupFilesDir,"security/admin-access-v1.bin")
+    private fun store()=RecoverableFileStore(file,16384,
         { require(it.isNotEmpty()) },{a,b->com.rehab2.data.PlatformAtomicFiles.replace(a,b)})
     private fun decode(bytes:ByteArray):JSONObject {
         val plain=ProtectedEnvelope.open(DeviceKey.get(ALIAS,false),AAD,bytes)
@@ -58,15 +54,39 @@ internal class AdminPinStore(private val context:Context) {
     /** Invoked only after local Android owner confirmation, or a fresh successful role check. */
     fun setPin(role:String?,pin:CharArray)=synchronized(LOCK) {
         require(role==null||role in listOf("admin","advanced"))
-        val store=store();val old=store.read()
+        // A role change must read and validate the current credential. Owner reset is the
+        // sole path allowed to replace a damaged/missing credential, never patient data.
+        val store=store();val old=if(role==null)null else store.read()
         val state=if(role==null)JSONObject().put("schema",1) else decode(requireNotNull(old))
         val record=Base64.encodeToString(PinVerifier.create(pin),Base64.NO_WRAP)
         if(role==null)state.put("admin",record).put("advanced",record) else state.put(role,record)
         state.put("failures",0).put("wall",0).put("elapsed",0).put("boot",-2)
-        commit(store,old,state)
+        if(role==null)resetCredential(state) else commit(store,old,state)
         check(decode(requireNotNull(store.read())).getString(role?:"admin")==record)
         // Remove old reversible values only after the new encrypted record is durably verified.
         check(context.getSharedPreferences("rehab2_prefs",Context.MODE_PRIVATE).edit()
             .remove("admin_pin").remove("advanced_settings_pin").commit()) {"LEGACY_CREDENTIAL_CLEANUP"}
+    }
+
+    /** Caller already proved device ownership. Preserve every old artifact, even zero-byte
+     * or unreadable ciphertext, before publishing a freshly verified credential. An
+     * interruption requires another owner confirmation; it never grants access. */
+    private fun resetCredential(state:JSONObject) {
+        val parent=file.parentFile!!;check(parent.isDirectory||parent.mkdirs())
+        val stage=File(parent,"owner-reset-${java.util.UUID.randomUUID()}.bin")
+        val plain=state.toString().toByteArray(Charsets.UTF_8)
+        try {
+            val sealed=ProtectedEnvelope.seal(DeviceKey.get(ALIAS,true),AAD,plain)
+            val staging=RecoverableFileStore(stage,16384,{decode(it)},{a,b->com.rehab2.data.PlatformAtomicFiles.replace(a,b)})
+            staging.commit(null,sealed);decode(requireNotNull(staging.read()))
+            for(path in listOf(file,File(file.path+".rehab-previous"))) {
+                check(File(parent.canonicalFile,path.name)==path.canonicalFile){"LINKED_CREDENTIAL"}
+                if(path.exists()) {
+                    check(path.isFile){"INVALID_CREDENTIAL_PATH"}
+                    com.rehab2.data.PlatformAtomicFiles.replace(path,File(parent,"retained-${java.util.UUID.randomUUID()}.bin"))
+                }
+            }
+            com.rehab2.data.PlatformAtomicFiles.replace(stage,file)
+        } finally {plain.fill(0)}
     }
 }

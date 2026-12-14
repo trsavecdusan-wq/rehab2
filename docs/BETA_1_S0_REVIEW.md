@@ -4,6 +4,18 @@ Novo naročilo 13. 12. 2026 spremeni vrstni red, ne izbriše P0–P14. Uporabnik
 
 ## Trenutni dokazi
 
+### Kandidat 1042 / 11230 – obnovitvena pomoč in poverilnice (IN_PROGRESS)
+
+1040: podpisano opravilo je uspelo; celotni CI 49190934419 je FAILED_TEST zaradi starega besedilnega pričakovanja `atomic.finishWrite(out)` v lokalizacijskem testu prevodov, ki zdaj uporabljajo skupni `document.commit`. Test je usklajen s pregledanim centralnim zapisovalnikom; 53 lokalizacijskih preverjanj lokalno uspe. Izolirani nativni sprejem 1040 zaradi zahteve po uspešnem celotnem CI ni izveden.
+
+1042 doda stalno POMOČ na obnovitvenem zaslonu in v izbiri klicnih kontaktov. Obnovitvena pot uporablja isto šestmestno površino/vgrajene simbole in centralne SL/UK napise, ne odpira pacientove identitete ali kataloga. Izrecna izbira sproži samo lokalni TTS; če glasu ni, to jasno pokaže. To še ni akustična potrditev offline SL/UK. Dodan je emulatorjev test poškodovane sintetične identitete brez prepisovanja izvirnika.
+
+Lastniška ponastavitev PIN-a zdaj lahko ohrani in zamenja tudi prazen/manjkajoč poškodovan zapis po uspešni Androidovi potrditvi lastnika. Ni univerzalnega obvoda. Prejšnje šifrirane datoteke ostanejo ločeno ohranjene, nova je preverjena pred objavo. Preverjanje normalnega PIN-a takšnih poškodb še vedno ne sprejme. Dodani so izolirani Androidovi preizkusi.
+
+Govorna in slikovna storitev uporabljata isti šifrirani nastavitveni zapisovalnik. Govorni format/alias sta ohranjena; stara slikovna konfiguracija se odstrani šele po overjeni migraciji. Klicni predhodni zahtevek migrira v overjeno ovojnico z vezanim identifikatorjem povabila; ponovljena zahteva ohrani isto skrivnost, izgubljen ključ ali poškodba ne ustvarita druge. Zaključek je trajni šifrirani zapis, ne brisanje. Mrežna pot, dejanski ključi in strežniška konfiguracija niso spremenjeni. Končni Androidov sprejem teh sprememb še sledi.
+
+ADB bralno: vse tri naprave dosegljive; 21,39 h monitorja, 2560 vzorcev, 34 izgub/34 obnovitev in ena vrzel. To ni 24 ur neprekinjene stabilnosti. Naprave/javni OTA ostajajo nespremenjeni. S0 še NI zaključen; celovita kopija in fizični sprejem ostajata prednostna.
+
 ### Kandidat 1040 / 11228 – skupni zapis in prenos baze (IN_PROGRESS)
 
 1038: podpisani APK je zgrajen (opravilo build-main-release-artifact v 49188897745), celoten CI pa je FAILED_TEST zaradi nepopolnega namiznega nadomestka android.system.OsConstants v testu AI-predlogov. Dodan je testni adapter imenikov; dejanski Androidov fsync ni nadomeščen v APK. Ciljnih 21 regresijskih preverjanj AI-predlogov po popravku uspe. Emulator 1038 ni sprejemno potrdil kandidata, ker čaka uspešen celotni CI.

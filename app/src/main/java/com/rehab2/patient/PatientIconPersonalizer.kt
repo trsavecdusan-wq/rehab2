@@ -83,20 +83,14 @@ class PatientIconPersonalizer(private val context: Context) {
             ?.takeIf { it.isFile } ?: fail("personal.error.systemMissing")
     }
     fun systemPreview(itemId: String): File = systemImage(itemId)
-    fun configuration(): JSONObject {
-        val file = File(context.noBackupFilesDir, "personalization-service.json")
-        return if (file.isFile) JSONObject(file.readText()) else JSONObject()
-    }
+    private fun serviceStore()=com.rehab2.security.EncryptedSettingsStore(context,
+        "rehab-personalization-service-v1","personalization-service-v1",File(context.noBackupFilesDir,"personalization-service.json"))
+    fun configuration(): JSONObject = serviceStore().read() ?: JSONObject()
     fun configure(endpoint: String, token: String) {
         val uri = java.net.URI(endpoint.trim())
         require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
         require(token.isNotBlank() && token.length <= 8192 && token.none { it == '\r' || it == '\n' })
-        val file = File(context.noBackupFilesDir, "personalization-service.json")
-        val pending = File.createTempFile("service-", ".tmp", context.noBackupFilesDir)
-        try {
-            pending.writeText(JSONObject().put("endpoint", endpoint.trim()).put("token", token.trim()).toString())
-            check(pending.renameTo(file))
-        } finally { pending.delete() }
+        serviceStore().save(JSONObject().put("endpoint",endpoint.trim()).put("token",token.trim()))
     }
     fun generate(patient: String, itemId: String, cancelled: () -> Boolean = { false }): File {
         check(!cancelled()) { fail("personal.error.cancelled") }

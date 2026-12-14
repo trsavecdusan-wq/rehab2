@@ -416,7 +416,7 @@ class LocalizationTest(unittest.TestCase):
         self.assertNotIn('normalizedLanguage == AacLanguageResolver.DEFAULT_LANGUAGE_CODE',source)
         self.assertIn('itemsText!=snapshot.content',source)
         self.assertIn('store.currentPatientId()!=snapshot.owner',source)
-        self.assertIn('atomic.finishWrite(out)',source)
+        self.assertIn('document.commit(expected,output.toByteArray(Charsets.UTF_8))',source)
     def test_composition_sentences_use_central_packs(self):
         import hashlib
         fixture=json.loads((ROOT/'tests/package-fg/composition-baseline.json').read_text(encoding='utf-8'))

@@ -10,7 +10,8 @@ import com.rehab2.recovery.StartupRecovery
 import com.rehab2.settings.L10n
 import com.rehab2.ui.RehabDesign
 
-/** Native, non-exported emergency screen. Does not initialize the patient, calls, capture or speech. */
+/** Native, non-exported emergency screen. Does not initialize the patient, calls or capture.
+ * Explicit POMOČ can start a separate local TTS engine without opening the patient store. */
 class RecoveryActivity:Activity() {
     private lateinit var body:LinearLayout
     private fun t(key:String):String=runCatching {
@@ -22,7 +23,11 @@ class RecoveryActivity:Activity() {
         super.onCreate(state);StartupRecovery.suspendWatch()
         val padding=RehabDesign.dp(this,16)
         body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(padding,padding,padding,padding);setBackgroundColor(RehabDesign.background)}
-        setContentView(ScrollView(this).apply{addView(body)})
+        setContentView(LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            addView(com.rehab2.aac.PatientHelp.button(this@RecoveryActivity),LinearLayout.LayoutParams(-1,RehabDesign.dp(this@RecoveryActivity,72)))
+            addView(ScrollView(this@RecoveryActivity).apply{addView(body)},LinearLayout.LayoutParams(-1,0,1f))
+        })
         text(t("title"),heading=true);text("REHAB ${BuildConfig.VERSION_NAME} / ${BuildConfig.VERSION_CODE}")
         text(t("explanation"));text(diagnostic(),technical=true)
         button(t("export")) { safe { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{
@@ -52,6 +57,8 @@ class RecoveryActivity:Activity() {
     private fun pin(action:()->Unit) {
         com.rehab2.security.AdminAccess.require(this, success = action)
     }
+    override fun onStop(){com.rehab2.aac.PatientHelp.close(this);super.onStop()}
+    override fun onDestroy(){com.rehab2.aac.PatientHelp.close(this);super.onDestroy()}
     private fun retry(isolate:Boolean)=safe {
         if(isolate&&(application as LiveApplication).optionalModulesActive()){message(t("isolateUnavailable"));return@safe}
         StartupRecovery.retry(this,isolate)

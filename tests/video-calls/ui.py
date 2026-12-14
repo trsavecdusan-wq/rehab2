@@ -227,6 +227,8 @@ try:
   probe=adb('shell','am','instrument','-w','-e','s0SafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-android.txt').write_text(probe)
   assert 's0SafetyTest=PASS' in probe,probe
+  exec(Path('tests/beta-s0/recovery_help_ui.py').read_text())
+  recovery_help_ui()
   ota=adb('shell','am','instrument','-w','-e','otaSafetyTest','true','com.novarehab.ui850/.DumpInstrumentation')
   (out/'beta-s0-ota.txt').write_text(ota)
   assert 'otaSafetyTest=PASS' in ota,ota

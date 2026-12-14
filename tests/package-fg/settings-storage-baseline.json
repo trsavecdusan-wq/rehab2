@@ -202,9 +202,6 @@
       "preferences_open": 3,
       "preferences_typed_write": 1
     },
-    "app/src/main/java/com/rehab2/calls/CallPairPending.kt": {
-      "file_write": 1
-    },
     "app/src/main/java/com/rehab2/calls/CallPortrait.kt": {
       "file_write": 1
     },
@@ -282,9 +279,6 @@
     "app/src/main/java/com/rehab2/patient/LanaIconOffer.kt": {
       "preferences_open": 1,
       "preferences_typed_write": 1
-    },
-    "app/src/main/java/com/rehab2/patient/PatientIconPersonalizer.kt": {
-      "file_write": 1
     },
     "app/src/main/java/com/rehab2/patient/PatientImageStore.java": {
       "file_write": 1

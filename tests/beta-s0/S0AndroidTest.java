@@ -64,6 +64,8 @@ public final class S0AndroidTest {
             pinStore(loader, isolated, privateFiles);
             patientImages(loader, isolated, privateFiles);
             speechCredentials(loader, isolated, privateFiles);
+            pairingCredentials(loader, isolated, privateFiles);
+            personalizationCredentials(loader, isolated, privateFiles);
             databaseArchive(loader, isolated, sandbox);
             homeTransaction(loader, sandbox);
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
@@ -104,6 +106,45 @@ public final class S0AndroidTest {
         check(Arrays.equals(read(items),afterItems)&&Arrays.equals(read(dom),afterDom));
         write(new File(dir,".home-transaction-v1.bin"),"broken");denied(recover,instance,items);
         check(Arrays.equals(read(items),afterItems)&&Arrays.equals(read(dom),afterDom));
+    }
+
+    static void pairingCredentials(ClassLoader loader,Context context,File root)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.calls.CallPairPending");Object api=type.getField("INSTANCE").get(null);
+        Method secret=type.getMethod("secret",Context.class,String.class),clear=type.getMethod("clear",Context.class);
+        String invite=String.format("%064d",0)+"."+String.format("%048d",1),other=String.format("%064d",2)+"."+String.format("%048d",3);
+        File file=new File(root,"call-pair-pending.json");
+        String first=(String)secret.invoke(api,context,invite);check(first.matches("[a-f0-9]{64}"));
+        byte[] before=read(file);check(!new String(before,"UTF-8").contains(first));
+        for(int i=0;i<5;i++)check(first.equals(secret.invoke(api,context,invite)));
+        check(Arrays.equals(before,read(file)));
+        // Upgrade a real synthetic v1 cipher without a service call or changing its claim.
+        java.security.KeyStore keys=java.security.KeyStore.getInstance("AndroidKeyStore");keys.load(null);
+        javax.crypto.SecretKey key=(javax.crypto.SecretKey)keys.getKey("novarehab_call_pair_pending",null);
+        javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,key);
+        byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(invite.getBytes("UTF-8"));StringBuilder hex=new StringBuilder();for(byte b:hash)hex.append(String.format("%02x",b));
+        JSONObject legacy=new JSONObject().put("inviteHash",hex.toString()).put("iv",android.util.Base64.encodeToString(cipher.getIV(),android.util.Base64.NO_WRAP))
+            .put("secret",android.util.Base64.encodeToString(cipher.doFinal(first.getBytes("UTF-8")),android.util.Base64.NO_WRAP));
+        write(file,legacy.toString());check(first.equals(secret.invoke(api,context,invite)));
+        check(new JSONObject(new String(read(file),"UTF-8")).getInt("schema")==2);
+        clear.invoke(api,context);check(file.isFile());String next=(String)secret.invoke(api,context,invite);check(!first.equals(next));
+        before=read(file);write(file,"broken");denied(secret,api,context,other);check(new String(read(file),"UTF-8").equals("broken"));
+        try(FileOutputStream output=new FileOutputStream(file)){output.write(before);output.getFD().sync();}
+        keys.deleteEntry("novarehab_call_pair_pending");denied(secret,api,context,invite);denied(secret,api,context,other);
+        check(!keys.containsAlias("novarehab_call_pair_pending"));check(Arrays.equals(before,read(file)));
+    }
+
+    static void personalizationCredentials(ClassLoader loader,Context context,File root)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.patient.PatientIconPersonalizer");Object instance=type.getConstructor(Context.class).newInstance(context);
+        Method read=type.getMethod("configuration"),save=type.getMethod("configure",String.class,String.class);
+        File old=new File(root,"personalization-service.json"),sealed=new File(root,"security/personalization-service-v1.bin");
+        String token="synthetic-local-token-do-not-use";
+        write(old,new JSONObject().put("endpoint","https://example.invalid").put("token",token).put("custom","keep").toString());
+        JSONObject value=(JSONObject)read.invoke(instance);check(value.getString("token").equals(token)&&value.getString("custom").equals("keep"));
+        check(!old.exists()&&sealed.isFile()&&!new String(S0AndroidTest.read(sealed),"UTF-8").contains(token));
+        save.invoke(instance,"https://example.invalid/new",token+"-new");check(((JSONObject)read.invoke(instance)).getString("endpoint").endsWith("/new"));
+        byte[] before=S0AndroidTest.read(sealed);denied(save,instance,"http://example.invalid",token);check(Arrays.equals(before,S0AndroidTest.read(sealed)));
+        before[before.length-1]^=1;try(FileOutputStream output=new FileOutputStream(sealed)){output.write(before);output.getFD().sync();}
+        denied(read,instance);denied(save,instance,"https://example.invalid",token);check(Arrays.equals(before,S0AndroidTest.read(sealed)));
     }
 
     static void databaseArchive(ClassLoader loader,Context owner,File sandbox)throws Exception {
@@ -250,6 +291,18 @@ public final class S0AndroidTest {
         try(FileOutputStream out=new FileOutputStream(file)){out.write(corrupted);out.getFD().sync();}
         denied(initialized,reopened);denied(verify,reopened,"admin",next);check(Arrays.equals(corrupted,read(file)));
         set.invoke(reopened,null,pin);check((Boolean)initialized.invoke(reopened));
+        // A proven owner can recover even when normal guarded reads correctly refuse
+        // an empty file, a missing current generation, or an oversized damaged record.
+        for(int variant=0;variant<3;variant++) {
+            byte[] retained=read(file);
+            if(variant==0)write(file,"");
+            else if(variant==1){try(FileOutputStream previous=new FileOutputStream(file.getPath()+".rehab-previous")){previous.write(retained);previous.getFD().sync();}check(file.delete());}
+            else {try(FileOutputStream output=new FileOutputStream(file)){output.write(new byte[16385]);output.getFD().sync();}}
+            denied(initialized,reopened);
+            set.invoke(reopened,null,next);check((Boolean)initialized.invoke(reopened));
+            Object verified=verify.invoke(reopened,"admin",next);check((Boolean)verified.getClass().getMethod("getAccepted").invoke(verified));
+            check(file.getParentFile().listFiles().length>=2);
+        }
         Arrays.fill(pin,'\0');Arrays.fill(next,'\0');
     }
 

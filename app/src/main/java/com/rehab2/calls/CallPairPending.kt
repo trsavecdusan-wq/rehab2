@@ -1,42 +1,68 @@
 package com.rehab2.calls
 
 import android.content.Context
-import android.util.AtomicFile
 import android.util.Base64
+import com.rehab2.data.PlatformAtomicFiles
+import com.rehab2.data.ProtectedEnvelope
+import com.rehab2.data.RecoverableFileStore
+import com.rehab2.security.DeviceKey
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
-import java.security.KeyStore
 import java.security.MessageDigest
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 
-/** Keep one encrypted claim secret so a lost response/restart cannot strand a consumed invitation. */
+/** Persist the claim before contacting the service. Missing keys/corrupt generations never
+ * create a different secret for an already consumed invitation. No network activity here. */
 object CallPairPending {
     private const val alias="novarehab_call_pair_pending"
-    private fun file(c:Context)=AtomicFile(File(c.noBackupFilesDir,"call-pair-pending.json"))
-    private fun key():SecretKey {
-        val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        return (store.getKey(alias,null) as? SecretKey)?:KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());generateKey()
+    private val aad="rehab-call-pair-pending-v2".toByteArray(Charsets.UTF_8)
+    private fun parse(bytes:ByteArray):JSONObject {
+        val text=String(bytes,Charsets.UTF_8);require(text.toByteArray(Charsets.UTF_8).contentEquals(bytes))
+        val parser=JSONTokener(text);val value=parser.nextValue();require(value is JSONObject&&parser.nextClean()=='\u0000');return value
+    }
+    private fun store(c:Context)=RecoverableFileStore(File(c.noBackupFilesDir,"call-pair-pending.json"),16384,
+        {parse(it)},{a,b->PlatformAtomicFiles.replace(a,b)})
+    private fun decode(bytes:ByteArray):JSONObject {
+        val row=parse(bytes)
+        if(row.optInt("schema")==2) {
+            val plain=ProtectedEnvelope.open(DeviceKey.get(alias,false),aad,Base64.decode(row.getString("payload"),Base64.NO_WRAP))
+            return try {parse(plain).also{value->
+                if(value.optBoolean("cleared",false))require(value.length()==1)
+                else require(value.getString("inviteHash").matches(Regex("[a-f0-9]{64}"))&&value.getString("secret").matches(Regex("[a-f0-9]{64}")))
+            }}finally{plain.fill(0)}
         }
+        // Existing v1 is read with the existing key; never generate a key while reading.
+        require(!row.has("schema"));val hash=row.getString("inviteHash");require(hash.matches(Regex("[a-f0-9]{64}")))
+        val iv=Base64.decode(row.getString("iv"),Base64.NO_WRAP);require(iv.size==12)
+        val encrypted=Base64.decode(row.getString("secret"),Base64.NO_WRAP);require(encrypted.size==80)
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply{init(Cipher.DECRYPT_MODE,DeviceKey.get(alias,false),GCMParameterSpec(128,iv))}
+        val plain=cipher.doFinal(encrypted)
+        return try{val secret=String(plain,Charsets.UTF_8);require(secret.matches(Regex("[a-f0-9]{64}")));JSONObject().put("inviteHash",hash).put("secret",secret)}finally{plain.fill(0)}
+    }
+    private fun write(store:RecoverableFileStore,old:ByteArray?,value:JSONObject) {
+        val plain=value.toString().toByteArray(Charsets.UTF_8)
+        try {
+            val sealed=ProtectedEnvelope.seal(DeviceKey.get(alias,true),aad,plain)
+            val bytes=JSONObject().put("schema",2).put("payload",Base64.encodeToString(sealed,Base64.NO_WRAP)).toString().toByteArray(Charsets.UTF_8)
+            store.commit(old,bytes);check(decode(requireNotNull(store.read())).toString()==value.toString())
+        }finally{plain.fill(0)}
     }
     @Synchronized fun secret(c:Context,invite:String):String {
-        val hash=MessageDigest.getInstance("SHA-256").digest(invite.toByteArray()).joinToString(""){"%02x".format(it)}
-        val old=runCatching { JSONObject(file(c).openRead().bufferedReader().use { it.readText() }) }.getOrNull()
+        require(invite.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}")))
+        val hash=MessageDigest.getInstance("SHA-256").digest(invite.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+        val target=store(c);val before=target.readWithLegacyBackup();val old=before?.let{decode(it)}
         if(old?.optString("inviteHash")==hash) {
-            val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(old.getString("iv"),Base64.NO_WRAP))) }
-            return String(cipher.doFinal(Base64.decode(old.getString("secret"),Base64.NO_WRAP)),Charsets.UTF_8)
+            if(parse(before!!).optInt("schema")!=2)write(target,before,old)
+            return old.getString("secret")
         }
         val secret=java.security.SecureRandom().let { r->ByteArray(32).also(r::nextBytes).joinToString(""){"%02x".format(it)} }
-        val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
-        val encrypted=cipher.doFinal(secret.toByteArray())
-        val row=JSONObject().put("inviteHash",hash).put("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP)).put("secret",Base64.encodeToString(encrypted,Base64.NO_WRAP))
-        val target=file(c);val out=target.startWrite();try { out.write(row.toString().toByteArray());target.finishWrite(out) }catch(e:Exception){target.failWrite(out);throw e}
-        return secret
+        write(target,before,JSONObject().put("inviteHash",hash).put("secret",secret));return secret
     }
-    fun clear(c:Context){file(c).delete()}
+    @Synchronized fun clear(c:Context) {
+        val target=store(c);val before=target.readWithLegacyBackup()?:return
+        decode(before) // Do not conceal a failed claim-state write or lost key.
+        write(target,before,JSONObject().put("cleared",true))
+    }
 }
