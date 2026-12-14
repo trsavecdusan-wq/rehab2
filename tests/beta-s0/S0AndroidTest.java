@@ -59,6 +59,7 @@ public final class S0AndroidTest {
                 check(fixed.equals(sort.invoke(api,isolated,fixed)));
             }
             aiStorage(loader, new File(sandbox,"ai"));
+            bundledPages(loader, isolated, external);
             return "PASS "+checks+" installed-APK S0 checks: guarded catalogue and AI edits, previous bytes, corrupt/empty/duplicate/trailing data refusal, missing-with-backup refusal, 100 stable ordering repetitions; isolated synthetic UID";
         } finally {
             for(String name:preferences)owner.getSharedPreferences(name,0).edit().clear().commit();
@@ -70,6 +71,22 @@ public final class S0AndroidTest {
         try { method.invoke(instance,args); }
         catch(InvocationTargetException expected) {check(expected.getCause() instanceof Exception);return;}
         throw new Exception("Expected AI storage refusal");
+    }
+
+    static void bundledPages(ClassLoader loader, Context context, File external)throws Exception {
+        Class<?> type=loader.loadClass("com.rehab2.aac.AacLocalStorage");Object api=type.getField("INSTANCE").get(null);
+        Method seed=type.getMethod("seedBundledDrinksV2Page",Context.class),rebuild=type.getMethod("rebuildBundledDrinksV2Page",Context.class);
+        File page=new File(external,"NovaRehab2/aac/pages/drinks_v2.json"),previous=new File(page.getPath()+".rehab-previous");
+        check((Boolean)seed.invoke(api,context));byte[] shipped=read(page);
+        JSONObject custom=new JSONObject(new String(shipped,"UTF-8"));custom.put("title","МОЯ ВОДА / osebna stran");
+        custom.getJSONArray("nodes").getJSONObject(0).put("personalField","keep-original");
+        write(page,custom.toString());byte[] edited=read(page);
+        for(int i=0;i<10;i++) {check((Boolean)rebuild.invoke(api,context));check(Arrays.equals(edited,read(page)));}
+        for(String bad:Arrays.asList("", "{broken", "{}", custom.toString()+" trailing", custom.toString().replace("drinks_v2","wrong_page"))) {
+            write(page,bad);check(!(Boolean)rebuild.invoke(api,context));check(Arrays.equals(bad.getBytes("UTF-8"),read(page)));
+        }
+        check(page.delete());write(previous,new String(shipped,"UTF-8"));
+        check(!(Boolean)seed.invoke(api,context));check(!page.exists());check(Arrays.equals(shipped,read(previous)));
     }
     static void aiStorage(ClassLoader loader, File root)throws Exception {
         Class<?> type=loader.loadClass("com.rehab2.aac.ai.AiJsonStore");

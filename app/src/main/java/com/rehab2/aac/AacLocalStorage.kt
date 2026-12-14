@@ -127,21 +127,9 @@ object AacLocalStorage {
     }
 
     fun rebuildBundledDrinksV2Page(context: Context): Boolean {
-        val pagesDir = getPagesDir(context)
-        if (pagesDir == null || (!pagesDir.exists() && !pagesDir.mkdirs())) {
-            refreshDebugStatus(context)
-            return false
-        }
-
-        return try {
-            copyAssetReplacing(
-                context = context,
-                assetPath = SEEDED_DRINKS_V2_PAGE_ASSET_PATH,
-                targetFile = File(pagesDir, SEEDED_DRINKS_V2_PAGE_FILE_NAME)
-            )
-        } catch (_: Exception) {
-            false
-        }
+        // This is invoked on ordinary navigation, not an approved reset. A bundled
+        // page must never replace a patient's edits merely because they opened it.
+        return seedBundledDrinksV2Page(context)
     }
 
     fun seedBundledTestAudio(context: Context): Boolean {
@@ -168,47 +156,48 @@ object AacLocalStorage {
     }
 
     private fun copyAssetIfMissingOrEmpty(context: Context, assetPath: String, targetFile: File): Boolean {
-        if (targetFile.exists() && targetFile.isFile && targetFile.length() > 0L) {
-            return true
-        }
-
-        val parentDir = targetFile.parentFile
-        if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
-            return false
-        }
-
         return try {
-            context.assets.open(assetPath).use { input ->
-                targetFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            targetFile.exists() && targetFile.length() > 0L
+            val store = bundledDocument(targetFile)
+            // A present-but-empty/corrupt document or a missing current generation
+            // with a previous copy requires recovery, never factory reseeding.
+            if (store.read() != null) return true
+            val bytes = context.assets.open(assetPath).use { it.readBytesBounded() }
+            store.commit(null, bytes)
+            true
         } catch (_: Exception) {
             false
         }
     }
 
-    private fun copyAssetReplacing(context: Context, assetPath: String, targetFile: File): Boolean {
-        val parentDir = targetFile.parentFile
-        if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
-            return false
-        }
-
-        if (targetFile.exists() && !targetFile.delete()) {
-            return false
-        }
-
-        return try {
-            context.assets.open(assetPath).use { input ->
-                targetFile.outputStream().use { output ->
-                    input.copyTo(output)
+    private const val DOCUMENT_LIMIT = 16 * 1024 * 1024
+    private fun bundledDocument(file: File) = com.rehab2.data.RecoverableFileStore(file, DOCUMENT_LIMIT,
+        { bytes ->
+            if (file.extension == "json") {
+                AacDocumentStore.validate(bytes, catalogue = false)
+                val json = org.json.JSONObject(bytes.toString(Charsets.UTF_8))
+                check(json.getString("pageId") == file.nameWithoutExtension) { "Page identity mismatch" }
+                val entries = if (json.optInt("version", 1) == 2) json.getJSONArray("nodes") else json.getJSONArray("items")
+                check(entries.length() > 0) { "Empty page requires recovery" }
+                val ids = HashSet<String>()
+                for (i in 0 until entries.length()) {
+                    val id = entries.getJSONObject(i).getString("id").trim()
+                    check(id.isNotEmpty() && ids.add(id)) { "Invalid page IDs" }
                 }
             }
-            targetFile.exists() && targetFile.length() > 0L
-        } catch (_: Exception) {
-            false
+        }, { source, target -> android.system.Os.rename(source.absolutePath, target.absolutePath) })
+
+    internal fun readPage(file: File): ByteArray = bundledDocument(file).read() ?: error("Missing page")
+
+    private fun java.io.InputStream.readBytesBounded(): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val size = read(buffer)
+            if (size < 0) break
+            check(output.size() + size <= DOCUMENT_LIMIT) { "Bundled document too large" }
+            output.write(buffer, 0, size)
         }
+        return output.toByteArray()
     }
 
     private fun refreshDebugStatus(context: Context) {

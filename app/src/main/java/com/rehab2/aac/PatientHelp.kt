@@ -21,6 +21,7 @@ object PatientHelp {
     private fun label(a: Activity, key: String) = L10n.text("help.urgent.$key", AacLanguageResolver.displayLanguage(a))
 
     fun button(a: Activity, action: () -> Unit = { show(a) }): Button = Button(a).apply {
+        tag = "rehab-urgent-button"
         text = label(a,"title"); contentDescription = text
         RehabDesign.button(this, primary = true)
         setBackgroundColor(0xff9e251f.toInt()); setTextColor(Color.WHITE)
@@ -58,7 +59,7 @@ object PatientHelp {
             else speaker?.speakUrgentText(text,language,item)
         }
         val body = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL;setPadding(8,8,8,8);setBackgroundColor(RehabDesign.SURFACE)}
-        body.addView(TextView(a).apply {text=label(a,"notice");RehabDesign.text(this);setPadding(8,4,8,4)})
+        body.addView(TextView(a).apply {text=label(a,"notice");RehabDesign.text(this);setTextColor(Color.WHITE);setPadding(8,4,8,4)})
         val grid = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
         val dialog = AlertDialog.Builder(a).setTitle(label(a,"title")).setView(body).create()
         ids.chunked(2).forEach { pair ->
@@ -93,6 +94,12 @@ object PatientHelp {
     }
 
     fun close(a: Activity) {dialogs[a]?.dismiss()}
+
+    fun refresh(a: Activity) {
+        a.findViewById<View>(android.R.id.content)?.findViewWithTag<Button>("rehab-urgent-button")?.apply {
+            text = label(a,"title");contentDescription = text
+        }
+    }
 
     fun title(a: Activity) = label(a,"title")
     fun attachToDialog(a: Activity, dialog: AlertDialog) {

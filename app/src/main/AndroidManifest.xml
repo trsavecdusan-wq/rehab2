@@ -21,7 +21,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:name=".LiveApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/private_backup_rules"
+        android:dataExtractionRules="@xml/private_data_extraction_rules"
         android:label="REHAB"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar"

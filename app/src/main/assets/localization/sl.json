@@ -6884,7 +6884,7 @@
   "soca.import.failed": "Zbirke ni bilo mogoče varno uvoziti. Preverite, da ste izbrali pripravljeno zbirko URI SOČA. Obstoječe slike in nastavitve niso spremenjene.",
   "update.download.verification": "APK ni prestal varnostnega preverjanja. Namestitev ni odprta; obstoječa aplikacija in podatki ostanejo nespremenjeni.",
   "help.urgent.title": "POMOČ / NUJNO",
-  "help.urgent.notice": "Izgovorjena prošnja. Elektronsko obvestilo ni poslano.",
+  "help.urgent.notice": "Pritisni sliko za izgovor prošnje. Sporočilo se ne pošlje.",
   "help.urgent.back": "NAZAJ",
   "help.urgent.urgent_help.label": "POTREBUJEM POMOČ",
   "help.urgent.urgent_help.speech": "Potrebujem pomoč.",

@@ -27,7 +27,7 @@ class AacRepository(private val context: Context) {
             buildProfileHomePage(loadMergedItems())?.let { return it }
         }
         val externalFilesDirPath = context.getExternalFilesDir(null)?.absolutePath.orEmpty()
-        if (normalizedPageId.isBlank()) {
+        if (!normalizedPageId.matches(Regex("[A-Za-z0-9_-]{1,96}"))) {
             updateDebugStatus(
                 code = "UNKNOWN_ERROR",
                 path = "",
@@ -78,7 +78,7 @@ class AacRepository(private val context: Context) {
         }
 
         return try {
-            val json = JSONObject(file.readText())
+            val json = JSONObject(AacLocalStorage.readPage(file).toString(Charsets.UTF_8))
             val page = parsePage(json)
             if (page == null) {
                 updateDebugStatus("JSON_ERROR", file.absolutePath, runtimePagesDir, externalFilesDirPath, exists, isFile, canRead, "Page has no items")

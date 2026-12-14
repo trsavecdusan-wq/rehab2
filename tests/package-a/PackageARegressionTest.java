@@ -27,7 +27,7 @@ public final class PackageARegressionTest {
             expect(!safe.contains("private")&&!safe.contains("secret")&&!safe.contains("medical")&&!safe.contains("hidden")&&!safe.contains("patient"));
         }
         expect(TechnicalAudioEvent.redact(privateEvents[3]).equals("SPEECH_TIMING playerStartMs=23"));
-        for (String event:new String[]{"NAV language_opened","NAV language_selected","NAV language_cancelled","NAV language_dismissed","NAV music_radio","NAV music_module","NAV config orientation=1 font=200 call=0"}) {
+        for (String event:new String[]{"URGENT_SPEECH_REQUEST local_only=true","NAV language_opened","NAV language_selected","NAV language_cancelled","NAV language_dismissed","NAV music_radio","NAV music_module","NAV config orientation=1 font=200 call=0"}) {
             expect(TechnicalAudioEvent.redact(event).equals(event));
             expect(TechnicalAudioEvent.redact(event+" patient=private").isEmpty());
             expect(TechnicalAudioEvent.redact(event+"\nprivate").isEmpty());

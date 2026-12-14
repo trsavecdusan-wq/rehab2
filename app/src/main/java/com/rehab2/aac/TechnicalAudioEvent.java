@@ -5,6 +5,11 @@ public final class TechnicalAudioEvent {
     private TechnicalAudioEvent() {}
     public static String redact(String raw) {
         if (raw == null) return "";
+        if (raw.startsWith("URGENT_")) {
+            if (raw.equals("URGENT_SPEECH_REQUEST local_only=true")) return raw;
+            if (raw.startsWith("URGENT_LOCAL_VOICE_UNAVAILABLE language=")) return "AUDIO_FAILURE";
+            return "";
+        }
         // Navigation diagnosis uses complete fixed tokens, never labels, URLs or IDs.
         // Reject even a valid prefix with an appended private payload.
         if (raw.startsWith("NAV ")) {

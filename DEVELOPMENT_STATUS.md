@@ -19,6 +19,16 @@ UPDATED_AT: 2026-12-14
 
 ## Prednostni cilj BETA 1 – S0
 
+### Kandidat 1034 / 11222 – nadaljevanje, še brez namestitve
+
+1032 ima uspešno podpisano gradnjo 49182577571. UI 49182623998 pokaže šest nujnih izbir, vendar odpove pri štetju zahtev: novi tehnični dogodek je izločil obstoječi filter dnevnika. 1034 dovoljuje samo natančno fiksno oznako brez vsebine prošnje; 2040 regresijskih preverjanj starih dogodkov/preklicev/zasebnosti uspe. Popravljena sta kontrast pojasnila in prevod stalne tipke ob menjavi zastave; ponovitev zajema SL/UK in pisavo 1,0/2,0.
+
+V starem komunikatorju je navigacija v PIJAČO pred vsakim odpiranjem izbrisala in nadomestila `drinks_v2.json`. Zdaj ohrani veljavno osebno stran. Začetno kopiranje uporablja centralni preverjeni atomski zapis; prazna/poškodovana stran ali manjkajoča trenutna datoteka z ohranjeno kopijo se ne prepiše s tovarniško. Branje strani preveri identiteto, velikost, enolične ID-je in omeji pot. Dodani so izolirani Androidovi testi, izvajanje na končnem APK še sledi.
+
+Androidova samodejna kopija in neposredni prenos naprava–naprava sta izrecno izključena za vse domene aplikacije, da se ne prenesejo PIN-i, poverilnice in nepreseljivi šifrirani podatki. Trije testi deklaracij uspejo; to **ni** lastna celovita šifrirana kopija/obnova. [Androidova pravila](https://developer.android.com/identity/data/autobackup) pojasnjujejo potrebo po ločenih pravilih za prenos na novejših napravah. S0.3 ostaja PARTIAL.
+
+ADB ob bralnem pregledu vidi SM-X306B, SM-T575 in VOG-L29. Nobena naprava ni nadgrajena. Monitor pri 20,2 h: 2419 vzorcev, 33 izgub/33 obnovitev, ena vrzel vzorčenja; 24-urna neprekinjena stabilnost ni potrjena. Javni OTA ni spremenjen.
+
 Nadaljevanje 14. 12.: S0 ostaja pri EXTRA HIGH do dokončanja ali dejanske blokade, ne samo do uspešne gradnje. [Aktualna matrika S0.1–S0.8](docs/BETA_1_S0_REVIEW.md) uporablja zahtevane statuse COMPLETED/PARTIAL/NOT_TESTED/BLOCKED. Kandidat 1032 / 11220 pripravlja ločeno stalno POMOČ in nujne izbire; vizualni in fizični sprejem še tečeta. Grafiki A/B nista blokada; javni OTA je nespremenjen.
 
 

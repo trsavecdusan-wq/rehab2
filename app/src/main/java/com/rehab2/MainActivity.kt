@@ -4371,6 +4371,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         ).forEach { (id,key) -> findViewById<TextView>(id).text=L10n.text(key,language) }
         findViewById<View>(android.R.id.content).findViewWithTag<TextView>("monitoring_state_848")?.text=uiText("screen.monitor.d1ad7a9f79e5")
         com.rehab2.camera.PatientModules.apply(this)
+        com.rehab2.aac.PatientHelp.refresh(this)
         refreshRadioLabels()
     }
 
