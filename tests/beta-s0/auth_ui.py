@@ -61,6 +61,7 @@ def auth_ui():
  assert authenticate_new_access(tree,None)
  assert node(save('s0-auth-reopened'),'com.rehab2:id/btnSettingsModeAdvanced') is not None
  tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('synthetic-role')
- assert node(save('s0-auth-advanced'),'com.rehab2:id/btnSettingsHubAdvanced') is not None
+ assert node(seek('com.rehab2:id/btnSettingsHubAdvanced'),'com.rehab2:id/btnSettingsHubAdvanced') is not None
+ save('s0-auth-advanced')
  restart()
  checks.append('Cancelling owner enrollment preserves communicator; enrolled admin and advanced PIN persist across app restart')

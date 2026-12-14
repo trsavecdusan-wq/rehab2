@@ -12,7 +12,7 @@ import java.util.*;
  * This is not an app installer, PIN bypass, or production entry point. */
 public final class VerifiedCandidate {
     private static Set<String> signers(PackageInfo info)throws Exception {
-        android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;
+        android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28&&info.signingInfo!=null?info.signingInfo.getApkContentsSigners():info.signatures;
         if(signatures==null||signatures.length==0)throw new IOException("NO_SIGNER");
         Set<String> values=new HashSet<>();for(android.content.pm.Signature s:signatures)values.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));return values;
     }
@@ -27,7 +27,7 @@ public final class VerifiedCandidate {
             byte[] bytes=new byte[65536];int n;while((n=input.read(bytes))!=-1){size+=n;if(size>512L*1024*1024)throw new IOException("CANDIDATE_SIZE");sha.update(bytes,0,n);output.write(bytes,0,n);}output.getFD().sync();
         }
         if(!hex(sha.digest()).equals(expected)||size!=source.length())throw new IOException("CANDIDATE_HASH");
-        int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        int flags=PackageManager.GET_SIGNATURES|(Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:0);
         PackageManager manager=context.getPackageManager();PackageInfo candidate=manager.getPackageArchiveInfo(copy.getPath(),flags),installed=manager.getPackageInfo("com.rehab2",flags);
         if(candidate==null||!candidate.packageName.equals("com.rehab2")||!signers(candidate).equals(signers(installed)))throw new IOException("CANDIDATE_SIGNATURE");
         if(!copy.setReadOnly())throw new IOException("CANDIDATE_READ_ONLY");
