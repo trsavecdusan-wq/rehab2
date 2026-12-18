@@ -101,7 +101,7 @@
     },
     "app/src/main/java/com/rehab2/aac/LiveCaptureSettings.kt": {
       "preferences_open": 1,
-      "preferences_typed_write": 4
+      "preferences_typed_write": 7
     },
     "app/src/main/java/com/rehab2/aac/LivePatientNotes.kt": {
       "file_write": 4
@@ -113,6 +113,9 @@
     },
     "app/src/main/java/com/rehab2/aac/PatientProfileSettings.kt": {
       "profile_document": 1
+    },
+    "app/src/main/java/com/rehab2/aac/ScheduledReports.kt": {
+      "preferences_typed_write": 1
     },
     "app/src/main/java/com/rehab2/aac/SpeechPlaybackDiagnostic.kt": {
       "preferences_typed_write": 1
@@ -267,7 +270,7 @@
       "catalog_store": 1
     },
     "app/src/main/java/com/rehab2/LiveCaptureActivity.kt": {
-      "preferences_typed_write": 14
+      "preferences_typed_write": 22
     },
     "app/src/main/java/com/rehab2/LiveTestActivity.kt": {
       "preferences_open": 1,
@@ -293,6 +296,9 @@
     "app/src/main/java/com/rehab2/patient/LanaIconOffer.kt": {
       "preferences_open": 1,
       "preferences_typed_write": 1
+    },
+    "app/src/main/java/com/rehab2/patient/PatientIconPersonalizer.kt": {
+      "file_write": 1
     },
     "app/src/main/java/com/rehab2/patient/PatientImageStore.java": {
       "file_write": 1
