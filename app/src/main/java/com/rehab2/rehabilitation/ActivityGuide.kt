@@ -9,11 +9,56 @@ object ActivityGuide {
             .sortedByDescending{it.optLong("at")}.take(16)
         fun score(k:String):Int{
             val rows=recent.filter{it.optString("category")==k||it.optString("exercise")==k}
-            return (if(k==previous)1000 else 0)+rows.size*2+
-                (if(rows.firstOrNull()?.optString("outcome") in listOf("STOPPED","DECLINED"))50 else 0)
+            val support=rows.count{it.optInt("help")>0||it.optInt("incorrect")>0}
+            val mastered=rows.count{it.optInt("correct")>0&&it.optInt("help")==0&&it.optInt("incorrect")==0}
+            return (if(k==previous)1000 else 0)+rows.size*2+mastered-
+                (if(support>=2)5 else 0)+(if(rows.firstOrNull()?.optString("outcome") in listOf("STOPPED","DECLINED"))50 else 0)
         }
         return choices.distinct().sortedBy(::score)
     }
+    /** Spaced retrieval. A repeat is offered after other items. No latency feature. */
+    fun item(ids:List<String>,history:List<JSONObject>,category:String,lang:String):Int{
+        val seen=history.filter{it.optString("category")==category&&it.optString("language")==lang&&
+            it.optString("outcome")=="COMPLETED"}.sortedByDescending{it.optLong("at")}.take(12).flatMap{v->
+            val a=v.optJSONArray("responses")
+            (0 until (a?.length()?:0)).reversed().mapNotNull{a?.optJSONObject(it)}
+        }
+        return ids.indices.minByOrNull{i->
+            val rows=seen.filter{it.optString("item")==ids[i]}
+            val spaced=if(seen.firstOrNull()?.optString("item")==ids[i])1000 else 0
+            val needsPractice=rows.take(4).count{it.optBoolean("help")||!it.optBoolean("correct")}
+            spaced+rows.size-(if(needsPractice>=2)5 else 0)
+        }?:0
+    }
+
+    /** Keep every allowed option visible, balancing recent sessions and prior choices. */
+    fun daily(choices:List<String>,log:List<JSONObject>,language:String,now:Long):List<String>{
+        val today=since("day",now)
+        val rows=log.filter{it.optLong("at") in (now-28L*86400000)..now&&
+            it.optString("language") in setOf("",language)&&it.optString("outcome") !in setOf("ACTIVE","PAUSED")}
+            .sortedByDescending{it.optLong("at")}
+        fun kind(v:JSONObject)=when(v.optString("module")){
+            "learning"->v.optString("category")
+            "games","practice"->if(v.optBoolean("shared"))"social" else if(v.optString("exercise")=="puzzle")"puzzle" else "games"
+            "drawing"->"drawing"
+            else->v.optString("exercise")
+        }
+        val rotated=choices.distinct().sortedBy{Math.floorMod(choices.indexOf(it)+(today/86400000).toInt(),choices.size)}
+        return rotated.sortedBy{k->
+            val r=rows.filter{kind(it)==k}
+            val fresh=r.firstOrNull()
+            val decline=r.firstOrNull{it.optString("outcome")!="OBSERVED"}?.optString("outcome") in listOf("STOPPED","DECLINED")
+            val help=r.take(5).count{it.optInt("help")>0}
+            // Smoothed choice frequency by day. A session with multiple segments counts once.
+            val days=r.filter{it.optString("outcome") in setOf("COMPLETED","WON","PLAYED","CHOSEN")}
+                .map{since("day",it.optLong("at"))}.distinct().size
+            val negative=r.filter{it.optString("outcome")=="DECLINED"}.map{since("day",it.optLong("at"))}.distinct().size
+            val preference=(days+1.0)/(days+negative+2.0)
+            (if(decline)100 else 0)+(if((fresh?.optLong("at")?:0)>=today)40 else 0)-
+                10*preference-(if(help>=2)2 else 0)
+        }
+    }
+
     fun since(period:String,now:Long):Long=java.util.Calendar.getInstance().run{
         timeInMillis=now;set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0)
         set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)
@@ -23,5 +68,27 @@ object ActivityGuide {
             else->Unit
         }
         timeInMillis
+    }
+    fun recommendations(events:List<JSONObject>,ids:List<String>,favorites:Set<String>):List<String>{
+        val history=events.filter{it.optString("module")=="music"}.takeLast(64)
+        val recent=history.lastOrNull()?.optString("track")
+        return ids.map{key->
+            val rows=history.filter{it.optString("track")==key}
+            key to ((if(key in favorites)5 else 0)+rows.size.coerceAtMost(5)+
+                rows.count{it.optString("outcome")=="COMPLETED"}*2-(if(key==recent)4 else 0))
+        }.filter{it.second>0}.sortedByDescending{it.second}.take(3).map{it.first}
+    }
+    fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
+        val log=events.filter{it.optString("language")==lang && it.optBoolean("shared")==shared}
+        val result=JSONObject()
+        for(kind in listOf("durak","easy","objects","shapes","sorting","routine","lesson","memory")){
+            val rows=log.filter{it.optString("exercise")==kind&&it.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")}.takeLast(5)
+            if(rows.size<3)continue
+            val wins=rows.count{(it.optString("outcome")=="WON"&&it.optInt("help")==0)||
+                (it.optString("outcome")=="COMPLETED"&&it.optInt("errors")==0&&it.optInt("help")==0&&kind in setOf("objects","shapes","routine","sorting","lesson"))}
+            val memory=kind=="memory"&&rows.all{it.optInt("errors",99)<=2}
+            if(memory||wins*4>=rows.size*3)result.put(kind,3)
+        }
+        return result
     }
 }

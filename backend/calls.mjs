@@ -9,7 +9,7 @@ const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-export function createCalls({store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),transcribe=createCallTranscriber(),review=createCallReviewer()}={}){
+export function createCalls({store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
   async function snapshot(id,v,c,h,ended=false){
     const previous=await reports.get(v.owner,id);
@@ -48,7 +48,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       limits.set(key,{until:now()+300000});
       return {deferred:async()=>{
         const rows=[{seq:1,text:'Could you bring me a crossword puzzle? I would like to do a crossword puzzle.',source:'synthetic_test'}];
-        const proposals=await review({rows,catalog:['VODA','ČAJ','KAVA','HRANA','ŽELIM','DRUŽINA'],signal:AbortSignal.timeout(145000)});
+        const proposals=await review({owner,rows,catalog:['VODA','ČAJ','KAVA','HRANA','ŽELIM','DRUŽINA'],signal:AbortSignal.timeout(145000)});
         return {synthetic:true,rows,proposals};
       }};
     }
@@ -118,7 +118,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       final.revision=await reports.put(owner,b.id,final);
       return {deferred:async()=>{
         let reviewUnavailable=false;
-        const proposals=final.rows.length?await review({rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];}):[];
+        const proposals=final.rows.length?await review({owner,rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];}):[];
         return enqueue(async()=>{
           const p=(await record(owner,true)).contacts?.[contact];
           if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming))fail(403,'Call permission changed');
@@ -224,7 +224,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       return {deferred:async()=>{
         try{
           let reviewUnavailable=false;
-          const value=wav?await transcribe({wav,language:v.language,signal:controller.signal}):await review({rows,catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
+          const value=wav?await transcribe({owner,wav,language:v.language,signal:controller.signal}):await review({owner,rows,catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
           return await enqueue(async()=>{
             const policy=(await record(owner,true)).contacts?.[contact];
             if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');

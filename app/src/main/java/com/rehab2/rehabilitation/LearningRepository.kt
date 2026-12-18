@@ -57,10 +57,14 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         db.put(owner,"result",id,old?.revision?:0,value);true
     }
     fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}.sortedBy{it.value.optLong("at")}
-    fun samples(owner:String)=results(owner).map {r->val v=r.value
+    fun samples(owner:String):List<LearningPolicy.Sample>{
+        val cut=PersonalGuide(db,owner).since()
+        return results(owner).filter{it.value.optLong("at")>cut}.map {r->val v=r.value
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
+    }
     fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
-        val last=if(s.optBoolean("manual"))s.getInt("level") else db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"}?.value?.optInt("level")?:s.getInt("level")
+        val cut=PersonalGuide(db,owner).since()
+        val last=if(s.optBoolean("manual"))s.getInt("level") else db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"&&it.value.optLong("at")>cut}?.value?.optInt("level")?:s.getInt("level")
         return LearningPolicy.propose(owner,kind,lang,last.coerceIn(2,6),s.getInt("maximum"),s.optBoolean("manual"),samples(owner))
     }
     fun acceptLevel(owner:String,kind:String,lang:String,proposal:LearningPolicy.Proposal) {

@@ -21,6 +21,22 @@ internal class CallActivities(
     private var closed=false
     private var enabled=false
     private var expanded=false
+    private var permission:com.rehab2.patient.UsageStore.Permission?=null
+    private val opened=System.currentTimeMillis()
+    private var instruction=""
+    private fun photoAllowed()=runCatching{LearningRepository(a).use{repo->
+        val s=SettingsStore(a,repo.db).read(call.patient).values
+        s.optBoolean("gamesEnabled")&&s.optBoolean("puzzlePhotosEnabled")
+    }}.getOrDefault(false)
+    fun practice(raw:String){
+        val p=permission?:return
+        if(!valid()||!enabled||!p.enabled||raw.length>512)return
+        val lang=instruction
+        io.execute{runCatching{LearningRepository(a).use{
+            if(CallContactStore.patient(a)==call.patient)
+                com.rehab2.rehabilitation.PersonalGuide(it.db,call.patient).practice(raw,lang,true,p,opened)
+        }}}
+    }
     private var tts:TextToSpeech?=null
     private var voice=0L
     private var answers:LinearLayout?=null
@@ -35,10 +51,21 @@ internal class CallActivities(
     fun init(){
         if(!valid())return
         io.execute {
-            val allow=runCatching { LearningRepository(a).use {
-                SettingsStore(a,it.db).read(call.patient).values.optBoolean("gamesEnabled")
-            }}.getOrDefault(false)
-            a.runOnUiThread { if(valid()&&allow){enabled=true;js("RehabPlay.allow()")} }
+            runCatching { LearningRepository(a).use {
+                val s=SettingsStore(a,it.db).read(call.patient).values
+                val games=s.optBoolean("gamesEnabled")
+                val lesson=s.optBoolean("enabled")&&s.optJSONArray("allowed")?.let{ids->
+                    (0 until ids.length()).any{i->ids.optString(i)=="objects"}
+                }==true
+                val photos=games&&s.optBoolean("puzzlePhotosEnabled")
+                val lang=s.optString("instructionLanguage").takeIf{l->l in L10n.supported()}?:L10n.ui(a)
+                val guide=com.rehab2.rehabilitation.PersonalGuide(it.db,call.patient)
+                val p=guide.permission()
+                val levels=if(s.optBoolean("manual")||s.optInt("maximum",2)<3)"{}" else guide.levels(lang,true).toString()
+                a.runOnUiThread { if(valid()&&(games||lesson)){
+                    permission=p;instruction=lang;enabled=true;js("RehabPlay.allow($games,$lesson,$photos,$levels)")
+                }}
+            }}
         }
     }
     fun area(on:Boolean){
@@ -60,12 +87,12 @@ internal class CallActivities(
         voice=0
     }
     fun invite(kind:String,token:Long){
-        if(!valid()||!enabled||token<=0||kind !in setOf("durak","easy","objects","shapes","sorting","routine","puzzle","memory")){
+        if(!valid()||!enabled||token<=0||(!kind.matches(Regex("item([0-9]|1[01])"))&&kind !in setOf("durak","easy","objects","shapes","sorting","routine","puzzle","memory","lesson"))){
             js("RehabPlay.voiceDone($token)");return
         }
         silence();voice=token
-        val lang=(CallNetwork.active?.language?:call.language).takeIf{it in L10n.supported()}?:L10n.ui(a)
-        val message=listOf("invite",kind,"explain").joinToString(". "){L10n.text("web.play."+it,lang)}
+        val lang=instruction.takeIf{it in L10n.supported()}?:L10n.ui(a)
+        val message=if(kind.startsWith("item"))textForLesson(kind,lang) else listOf("invite",kind,"explain").joinToString(". "){L10n.text("web.play."+it,lang)}
         fun done(){a.runOnUiThread{if(voice==token)silence()}}
         header()?.postDelayed({done()},12000L)
         runCatching {
@@ -84,10 +111,12 @@ internal class CallActivities(
             }}
         }.onFailure{done()}
     }
+    private fun textForLesson(kind:String,lang:String)=L10n.text("web.play."+kind,lang)
     fun photos(id:Int){
         if(!valid()||!enabled||!expanded||dialog!=null)return
         io.execute {
             val choices=runCatching{LearningRepository(a).use{repo->
+                check(photoAllowed())
                 repo.photos(call.patient).mapNotNull{row->
                     val label=row.value.optJSONObject("words")?.optString(L10n.ui(a)).orEmpty().ifBlank{row.value.optString(L10n.ui(a))}
                     repo.file(call.patient,row.value.optString("file"))?.takeIf{label.isNotBlank()&&it.isFile}?.let{label to it}
@@ -118,7 +147,11 @@ internal class CallActivities(
                                 dialog=android.app.AlertDialog.Builder(a).setTitle(text("share"))
                                     .setView(ImageView(a).apply{setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.size))})
                                     .setPositiveButton(text("send")){_,_->
-                                        if(valid()&&expanded)js("RehabPlay.setPhoto($id,'"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)+"')")
+                                        if(valid()&&expanded)io.execute{
+                                            if(photoAllowed())a.runOnUiThread{
+                                                if(valid()&&expanded)js("RehabPlay.setPhoto($id,'"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)+"')")
+                                            }
+                                        }
                                     }.setNegativeButton(text("no"),null).setOnDismissListener{dialog=null}.show()
                             }
                         }
@@ -134,7 +167,9 @@ internal class CallActivities(
             val items=runCatching{
                 val catalog=LiveSuggestions.catalog(a).filter{it.activeForPatient}.associateBy{it.id}
                 val ids=CallQuestionIds.find(raw,catalog.keys)
-                ids.mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
+                val pick=if(com.rehab2.aac.ai.AacObservation.enabledPatient(a)==call.patient)
+                    AacUsageStats.topSuggestion(a,ids.toList()) else null
+                ids.sortedByDescending{it==pick}.mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())
             a.runOnUiThread{
                 if(!valid()||revision!=token||!CallTranscription.enabled(a))return@runOnUiThread

@@ -5,8 +5,8 @@ import android.webkit.*
 import com.rehab2.settings.L10n
 import org.json.JSONObject
 
-/** The only writable bridge accepts a bounded, profile-local card position. */
-class SoloPlayView(a:Activity, saved:String, private val savePosition:(String)->Unit) {
+/** Only local assets can report bounded results or save a profile-local card position. */
+class SoloPlayView(a:Activity, saved:String, levels:JSONObject, private val record:(String)->Unit, private val savePosition:(String)->Unit) {
     val view=WebView(a)
     private val origin="https://novarehab.invalid/"
     @Volatile private var closed=false
@@ -28,10 +28,13 @@ class SoloPlayView(a:Activity, saved:String, private val savePosition:(String)->
                 return WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
             }
             override fun onPageFinished(v:WebView,url:String){
-                if(!closed&&url==origin+"solo.html")v.evaluateJavascript("RehabPlay.init("+JSONObject.quote(L10n.ui(a))+","+JSONObject.quote(saved)+")",null)
+                if(!closed&&url==origin+"solo.html")v.evaluateJavascript("RehabPlay.init("+JSONObject.quote(L10n.ui(a))+","+JSONObject.quote(saved)+","+levels+")",null)
             }
         }
         view.loadUrl(origin+"solo.html")
+    }
+    @JavascriptInterface fun practice(raw:String){
+        if(!closed&&raw.length<=512)view.post{if(!closed)record(raw)}
     }
     @JavascriptInterface fun save(raw:String){
         if(!closed&&raw.length<=4096&&(raw=="null"||runCatching{JSONObject(raw).optString("kind") in setOf("durak","easy")}.getOrDefault(false)))

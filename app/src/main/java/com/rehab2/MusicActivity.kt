@@ -39,6 +39,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var failed=false
     private var desiredPlay=false
     private var generation=0L
+    private var recommended=emptyList<String>()
     private var favoritesOnly=false
     private var shown=20
     private var rhythmEnabled=false
@@ -83,10 +84,13 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             val list=store.getAllTracks()
             require(list.size<=5000&&list.map{it.id}.distinct().size==list.size)
             list.forEach{require(UUID.fromString(it.id).toString()==it.id)}
-            Triple(list,record,UsageStore(db).permission(owner))
+            val guide=com.rehab2.rehabilitation.PersonalGuide(db,owner)
+            val allowed=guide.permission()
+            val picks=if(allowed.enabled)guide.recommendations(list.map{it.id},MusicPreferences.favorites(owner,record?.value)) else emptyList()
+            Triple(list,record,allowed to picks)
         };runOnUiThread{if(current())result.fold({(list,record,allowed)->
             runCatching{favorites=MusicPreferences.favorites(owner,record?.value)}.onFailure{status.text=t("storageError");return@fold}
-            revision=record?.revision?:0;tracks=list;permission=allowed;library()
+            revision=record?.revision?:0;tracks=list;permission=allowed.first;recommended=allowed.second;library()
         },{status.text=t("storageError")})}}
     }
     private fun page(){playButton=null;rhythmButton=null;cover=null
@@ -103,6 +107,10 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
         if(tracks.isEmpty())return
+        if(!favoritesOnly&&recommended.isNotEmpty())status.text=L10n.uiText(this,"web.play.musicPicks")
+        if(!favoritesOnly)recommended.forEach{id->tracks.firstOrNull{it.id==id}?.let{track->
+            button("✦ "+track.displayName){select(track)}
+        }}
         button(t(if(favoritesOnly)"all" else "favorites")){favoritesOnly=!favoritesOnly;shown=20;library()}
         val list=tracks.filter{!favoritesOnly||it.id in favorites}.sortedByDescending{it.id in favorites}
         if(list.isEmpty())status.text=t("noFavorites")
@@ -113,11 +121,19 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private fun select(track:LocalMusicTrack){
         releasePlayer();selected=track;failed=false;rhythm.reset();usage=null;picture=null;playable=null;prepared=false;detail()
         val token=generation
+        var heard=false
+        var completed=false
+        val selectedAt=System.currentTimeMillis()
         worker.execute{val result=runCatching{store.resolveTrack(track)}
             runOnUiThread{if(current()&&token==generation)result.fold({file->
                 val control=RadioPlayerController(this,{state->if(current()&&token==generation){
                     when(state){RadioPlayerController.Status.LOADING->status.text=t("loading");RadioPlayerController.Status.PLAYING->Unit;RadioPlayerController.Status.ERROR->{failed=true;pause();status.text=t("playError")}}
                 }},onPlaybackChanged={isPlaying,isEnded->if(current()&&token==generation){
+                    if(permission.enabled&&((isPlaying&&!heard)||(heard&&isEnded&&!completed))){
+                        heard=true;completed=isEnded
+                        val p=permission
+                        worker.execute{runCatching{if(current())com.rehab2.rehabilitation.PersonalGuide(db,owner).music(track.id,isEnded,p,selectedAt)}}
+                    }
                     playing=isPlaying;ended=isEnded
                     if(isEnded)desiredPlay=false
                     if(isPlaying)beginUsage()else saveUsage(false)

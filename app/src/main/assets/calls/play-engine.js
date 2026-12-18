@@ -2,7 +2,7 @@
 // Integer actions only. The tablet is authoritative; never send a deck, face-down
 // memory tile or another player's hand to the other endpoint.
 const PlayEngine = (() => {
- const kinds = ['durak','easy','memory','objects','sorting','shapes','routine','puzzle'];
+ const kinds = ['durak','easy','memory','objects','sorting','shapes','routine','puzzle','lesson'];
  const symbols = ['🍎','🍌','🍓','🥕','🍅','🥦','🚗','🚲','🚌','🐈','🐕','🐘'];
  const shapes = ['🟢','🔵','🟥','🟨','🔺','🔶'];
  const routines = [['🪥','🦷'],['🛏️','🌙'],['🥄','🍲'],['🧤','🖐️'],['☔','🌧️'],['🧼','🚿']];
@@ -31,6 +31,9 @@ const PlayEngine = (() => {
    const low=h=>Math.min(99,...h.filter(c=>suit(c)===suit(g.trump)));
    g.attack=g.turn=low(g.hands[1])<low(g.hands[0])?1:0;
    g.board=[];g.limit=kind==='easy'?1:6;g.taking=false;
+  }else if(kind==='lesson'){
+   g.turn=1;g.prompt='';g.options=symbols.map((s,i)=>[i,s]);
+   g.helped=false;g.assisted=0;g.errors=0;g.paused=false;
   }else if(kind==='memory'){
    const pairs=shuffle(symbols.slice()).slice(0,level*2);
    g.tiles=shuffle(pairs.concat(pairs));g.open=[];g.found=[];g.score=[0,0];
@@ -41,7 +44,7 @@ const PlayEngine = (() => {
   return g;
  }
  function legal(g){
-  if(g.done)return [];
+  if(g.done||g.paused)return [];
   if(!cards(g)){
    if(g.options)return g.options.map(x=>x[0]);
    return g.tiles.map((_,i)=>i).filter(i=>g.kind==='memory'?!g.found.includes(i)&&(g.open.length===2||!g.open.includes(i)):g.tiles[i]!==i);
@@ -74,13 +77,25 @@ const PlayEngine = (() => {
     if(!g.taking)g.turn=1-p;
    }
    if(!g.done&&g.turn===g.attack&&(g.board.length>=g.limit*2||!g.hands[g.attack].length))finishTrick(g);
+  }else if(g.kind==='lesson'){
+   if(p===1){
+    g.answer=x;g.prompt=symbols[x];g.correct=null;g.turn=0;g.helped=false;
+    const others=shuffle(symbols.map((s,i)=>i).filter(i=>i!==x)).slice(0,g.level-1);
+    g.options=shuffle([x,...others]).map(i=>[i,symbols[i]]);
+   }else if(x!==g.answer){
+    g.correct=false;g.helped=true;g.errors++;
+   }else{
+    if(g.helped)g.assisted++;
+    g.correct=true;g.round++;g.turn=1;g.done=g.round===6;
+    g.options=g.done?[]:symbols.map((s,i)=>[i,s]);
+   }
   }else if(g.kind==='memory'){
    if(g.open.length===2)g.open=[];
    g.open.push(x);
    if(g.open.length===2){
     g.round++;
     if(g.tiles[g.open[0]]===g.tiles[x]){g.found.push(...g.open);g.open=[];g.score[p]++;}
-    else g.turn=1-p;
+    else {if(p===0)g.errors=(g.errors||0)+1;g.turn=1-p;}
    }
    g.done=g.found.length===g.tiles.length;
   }else if(g.kind==='puzzle'){
@@ -89,6 +104,7 @@ const PlayEngine = (() => {
    g.done=g.tiles.every((v,i)=>v===i);
   }else{
    g.correct=g.answer===x;
+   if(!g.correct&&p===0)g.errors=(g.errors||0)+1;
    if(g.correct){g.round++;g.turn=1-p;g.done=g.round===6;if(!g.done)question(g);}
   }
   return true;
@@ -118,6 +134,10 @@ const PlayEngine = (() => {
     if(ended||m.id!==id||m.rev!==rev||![0,1].includes(p))return false;
     if(m.action==='exit')ended=true;
     else if(!g&&m.action==='accept'&&p!==inviter)g=start(kind,level);
+    else if(g?.kind==='lesson'&&!g.done&&m.action==='pause'&&(!g.paused||g.pausedBy===p)){
+     g.paused=!g.paused;g.pausedBy=p;
+    }
+    else if(g?.kind==='lesson'&&!g.done&&!g.paused&&g.turn===0&&m.action==='help'&&!g.helped)g.helped=true;
     else if(!g||m.action!=='move'||!move(g,p,m.x))return false;
     rev++;return true;
    }

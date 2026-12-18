@@ -4,13 +4,14 @@ import { pathToFileURL } from 'node:url';
 import {createDelivery} from './delivery.mjs';
 import {publicPaths,publicPage} from './public-pages.mjs';
 import {pageLanguage,supportedLanguages} from './localization.mjs';
+import {createUsage} from './ai-usage.mjs';
 import {createCalls} from './calls.mjs';
 import {callPageFor} from './call-page.mjs';
 
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
-  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), calls=createCalls()}={}) {
+  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), usage=createUsage({now}), calls=createCalls({usage})}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
@@ -55,6 +56,10 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         const chunks=[];let size=0;
         for await(const chunk of req){size+=chunk.length;if(size>3_000_000)return send(413,{error:'Request too large'});chunks.push(chunk);}
         try{body=JSON.parse(Buffer.concat(chunks).toString()||'{}');if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
+      }
+      if(req.method==='POST'&&req.url==='/v1/usage'){
+        if(!device)return send(403,{error:'Device credential required'});
+        return send(200,await usage.read(owner));
       }
       if((req.url||'').startsWith('/v1/delivery/')) {
         if(!device)return send(403,{error:'Device credential required'});
@@ -112,12 +117,14 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
           const form=new FormData();form.set('model',audioModel);form.set('file',new Blob([wav],{type:'audio/wav'}),'segment.wav');
           for(const language of new Set([session.language,...supportedLanguages]))form.append('languages[]',language);
           form.set('prompt','Transcribe speech in its original language. The conversation may contain long silence, isolated words and unclear vocalizations. Transcribe only audible words, never complete missing speech or infer speaker identity.');
+          await usage.reserve(session.owner,'audio');
           const result=await upstream('audio/transcriptions',{method:'POST',body:form,signal:captureSignal});
           observation={type:'transcript',text:String(result.text||'').slice(0,2000),uncertain:true,speaker:'unknown',confirmation:'pending'};
         }else{
           if(!Array.isArray(body.frames)||body.frames.length!==3)return send(400,{error:'Three timed frames required'});
           const frames=body.frames.map(f=>decode(f,400000));
           if(frames.some(b=>b[0]!==255||b[1]!==216))return send(400,{error:'JPEG required'});
+          await usage.reserve(session.owner,'vision');
           const response=await upstream('responses',{method:'POST',signal:captureSignal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
             model:visionModel,store:false,max_output_tokens:400,
             instructions:'Describe only visible head movement across these three chronological frames, about 0.5 seconds apart. Motor limitations may constrain movement. Do not identify people or infer emotion, pain, understanding, consent, agreement, intention, diagnosis or the meaning of gestures. No visible movement is not a negative answer. Select uncertain when not clearly observable. Output JSON with event (head_up_down, head_left_right, head_turn, gaze_away, no_clear_event) and uncertainty (always true). No other fields.',

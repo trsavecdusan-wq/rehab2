@@ -47,7 +47,7 @@ try{
   const [tablet,phone]=pages;
   await tablet.evaluate(()=>{
     NativeCall.invitation=(_,token)=>{window.spokenInvite=true;RehabPlay.voiceDone(token);};
-    RehabPlay.allow();
+    RehabPlay.allow(true,true,true);
   });
   for(const p of pages){
     await p.locator('#playToggle').waitFor({timeout:10000});
@@ -71,6 +71,17 @@ try{
   }
   if(!await tablet.evaluate(()=>window.spokenInvite))throw Error('Missing local invitation prompt');
   evidence.gameBothDirections=true;
+  for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
+    await sender.locator('#playToggle').click();
+    await sender.locator('#playBoard button').nth(8).click();
+    await recipient.locator('#playBoard .yes').click();
+    await phone.locator('.tiles .possible').first().click();
+    await tablet.locator('.tiles .possible').filter({hasText:'🍎'}).click();
+    await phone.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===12);
+    await tablet.locator('#playBoard .no').click();
+    await phone.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+  }
+  evidence.guidedLessonBothDirections=true;
   await tablet.locator('#playToggle').click();
   await tablet.locator('#playBoard button').nth(7).click();
   await phone.locator('#playBoard .no').click();

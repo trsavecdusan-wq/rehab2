@@ -57,3 +57,24 @@ test('200 seeded card games preserve deck and restart from JSON',()=>{
   }
  }finally{Math.random=old;}
 });
+
+test('lesson is guided, pause cannot be overridden, retry never answers for patient',()=>{
+ const r=E.session(8,'lesson',1,3);
+ const step=(p,action,x)=>r.act(p,{id:8,rev:r.state(0).rev,action,x});
+ assert.ok(step(0,'accept'));
+ for(let i=0;i<6;i++){
+  assert.ok(step(1,'move',i));
+  assert.equal(step(1,'move',i),false);
+  assert.ok(step(0,'pause'));
+  assert.equal(step(1,'pause'),false);
+  assert.equal(step(0,'move',i),false);
+  assert.ok(step(0,'pause'));
+  const opts=r.state(0).game.moves;
+  assert.equal(opts.length,3);
+  assert.ok(step(0,'move',opts.find(x=>x!==i)));
+  assert.equal(r.state(0).game.round,i);
+  assert.ok(step(0,'move',i));
+ }
+ const g=r.state(0).game;
+ assert.equal(g.done,true);assert.equal(g.assisted,6);assert.equal(g.errors,6);
+});

@@ -51,6 +51,14 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true;val token=screen;worker.execute{val r=runCatching(run);runOnUiThread{busy=false;if(!closed&&token==screen)r.fold(done){status.text=t("screen.learningsettings.26945c8afa1e")}}}}
     private fun menu(){page(t("screen.learningsettings.b611f532aa81"))
         button(t("web.play.overview")){overview("day")}
+        if(com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner)button(t("web.play.budget")){budget()}
+        button(t("web.play.reset")){
+            AlertDialog.Builder(this).setMessage(t("web.play.confirmReset"))
+                .setNegativeButton(t("web.play.no"),null)
+                .setPositiveButton(t("web.play.reset")){_,_->
+                    work({PersonalGuide(repo.db,owner).reset()}){menu()}
+                }.show()
+        }
         button(t("screen.learningsettings.a1cd79a51c77")){settings()}
         button(t("screen.learningsettings.e6cb3988ca94")){plan()}
         button(t("screen.learningsettings.68aaceefb1c9")){photos()}
@@ -141,35 +149,94 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         }
         label(t("screen.learningsettings.808f1c4dba88"))
     }
-    private fun overview(period:String){
+    private fun budget(){
+        page(t("web.play.budget"))
+        button(t("web.play.back")){menu()}
+        label(t("web.play.scope"))
+        work({runCatching{com.rehab2.aac.LiveBackend.request(this,"/v1/usage",track=false)}.getOrNull()}){v->
+            if(v==null){label(t("web.play.unavailable"));return@work}
+            fun fmt(n:Number)=com.rehab2.settings.L10n.number(n,userLanguage())
+            label(v.getString("month")+" · "+fmt(v.getLong("count"))+" / "+fmt(v.getLong("limit")))
+            for(key in listOf("audio","vision","review","image","unpriced"))label(t("web.play."+key)+"  "+fmt(v.optLong(key)))
+            if(v.optLong("unpriced")==0L){
+                val euros=java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(userLanguage())).apply{maximumFractionDigits=6}
+                label(t("web.play.estimate")+"  "+euros.format(v.getLong("micro")/1000000.0)+" €"+
+                    if(v.isNull("cap"))"" else " / "+euros.format(v.getLong("cap")/1000000.0)+" €")
+            }
+            if(!v.optBoolean("durable"))label(t("web.play.volatile"))
+        }
+    }
+    private fun overview(period:String,until:Long=System.currentTimeMillis()){
         page(t("web.play.overview"))
         button(t("screen.learningsettings.3801159ba416")){menu()}
         listOf("day","week","month").forEach{key->button((if(key==period)"✓ " else "")+t("web.play."+key)){overview(key)}}
-        val now=System.currentTimeMillis()
+        val now=until
         val from=ActivityGuide.since(period,now)
+        button("← "+t("web.play.previous")){overview(period,from-1)}
+        button(t("web.play.current")){overview(period)}
         val lang=userLanguage()
         work({
-            val rows=(repo.results(owner)+repo.gameResults(owner)).map{it.value}.filter{it.optLong("at") in from..now}
+            val guide=PersonalGuide(repo.db,owner)
+            val cut=guide.since()
+            val rows=(repo.db.list(owner,"result").map{it.value}.filter{it.optString("module") in setOf("learning","games","drawing")}+
+                guide.events(true).filter{it.optString("module")!="choice"}).filter{it.optLong("at") in from..now}
             val allowed=data.optJSONArray("allowed")
             val categories=LearningCatalog.categories.filter{key->(allowed==null||(0 until allowed.length()).any{allowed.optString(it)==key})&&
                 (key!="personal"||repo.photos(owner).size>=2)}
             val ideas=if(com.rehab2.patient.UsageStore(repo.db).permission(owner).enabled)
-                ActivityGuide.order(categories,"",rows,data.optString("wordLanguage")).take(3) else emptyList()
-            rows to ideas
-        }){(rows,ideas)->
+                ActivityGuide.order(categories,"",rows.filter{it.optString("module")=="learning"&&it.optLong("at")>cut},data.optString("wordLanguage")).take(3) else emptyList()
+            val measured=guide.intervals(from,now).mapValues{com.rehab2.patient.PatientDates.union(it.value)}
+            Triple(rows,ideas,measured) to cut
+        }){snapshot->
+            val (rows,ideas,measured)=snapshot.first
+            val cut=snapshot.second
             fun n(v:Number)=com.rehab2.settings.L10n.number(v,lang)
             label(com.rehab2.settings.L10n.date(from,lang)+" – "+com.rehab2.settings.L10n.date(now,lang))
-            if(rows.isEmpty())label(t("screen.learningsettings.ac41c5700878"))
+            if(measured.isNotEmpty()){
+                label(t("web.play.observed"))
+                for((id,ms) in measured){
+                    val key=when(id){"communication"->"web.play.communication";"game"->"games.title";"learning"->"screen.learning.071fcbfabca8";else->id+".title"}
+                    label(t(key)+"  "+n(ms/60000.0))
+                }
+            }
+            if(rows.isEmpty()&&measured.isEmpty())label(t("screen.learningsettings.ac41c5700878"))
             rows.groupBy{Triple(it.optString("module"),it.optString("exercise"),it.optString("language"))}.forEach{(kind,entries)->
-                val title=if(kind.first=="learning")LearningCatalog.exercise(kind.second,lang)
-                    else runCatching{t("games."+kind.second+".title")}.getOrDefault(kind.second)
-                val details=mutableListOf(title+" · "+kind.third.uppercase(),
-                    t("web.play.time")+"  "+n(entries.sumOf{it.optLong("durationMs")}/60000.0))
+                val title=when(kind.first){
+                    "learning"->LearningCatalog.exercise(kind.second,lang)
+                    "drawing","music"->t(kind.first+".title")
+                    "practice"->t("web.play."+kind.second)
+                    else->runCatching{t("games."+kind.second+".title")}.getOrDefault(kind.second)
+                }
+                val details=mutableListOf(title+" "+kind.third.uppercase())
+                if(kind.first!="music")details+=t("web.play.time")+"  "+n(entries.sumOf{it.optLong("durationMs")}/60000.0)
+                details+=t("web.play.finished")+"  "+n(entries.count{it.optString("outcome") in setOf("COMPLETED","WON","LOST","DRAW")})
+                details+=t("web.play.stops")+"  "+n(entries.count{it.optString("outcome")=="STOPPED"})
+                if(kind.first=="practice"){
+                    details+=t("web.play.shared")+"  "+n(entries.count{it.optBoolean("shared")})
+                    if(kind.second in listOf("easy","durak"))details+=t("web.play.wins")+"  "+n(entries.count{it.optString("outcome")=="WON"})
+                    if(kind.second=="lesson")details+=t("web.play.independent")+"  "+n(entries.sumOf{it.optInt("correct")-it.optInt("help")})
+                    details+=t("web.play.difficult")+"  "+n(entries.sumOf{it.optInt("errors")})
+                    details+=t("web.play.helped")+"  "+n(entries.sumOf{it.optInt("help")})
+                }
+                if(kind.first=="games"){
+                    details+=t("web.play.helped")+"  "+n(entries.sumOf{it.optInt("help")})
+                    if(kind.second in setOf("sorting","memory","bubbles","butterfly","puzzle"))
+                        details+=t("web.play.difficult")+"  "+n(entries.sumOf{it.optJSONObject("game")?.optInt("misses")?:0})
+                }
                 if(kind.first=="learning"){
                     val responses=entries.flatMap{val r=it.optJSONArray("responses")?:JSONArray()
                         (0 until r.length()).mapNotNull{r.optJSONObject(it)}}
                     details+=t("web.play.independent")+"  "+n(responses.count{it.optBoolean("correct")&&!it.optBoolean("help")})
-                    details+=t("web.play.helped")+"  "+n(responses.count{it.optBoolean("help")})
+                    details+=t("web.play.helped")+"  "+n(responses.count{it.optBoolean("help")&&it.optBoolean("correct")})
+                    details+=t("web.play.corrections")+"  "+n(entries.sumOf{it.optInt("corrections")})
+                    val times=responses.map{it.optLong("ms",-1)}.filter{it>=0}.sorted()
+                    if(times.isNotEmpty())details+=t("web.play.latency")+"  "+n(times[(times.size-1)/2])
+                    val last=entries.maxByOrNull{it.optLong("at")}
+                    if(last!=null)details+=reason(last.optString("reason"),lang)
+                    if(ideas.isNotEmpty()){
+                        if(entries.sumOf{it.optInt("corrections")}>=3)details+=t("web.play.reviewTouches")
+                        if(entries.count{it.optInt("help")>0}>=2)details+=t("web.play.reviewSupport")
+                    }
                     details+=t("web.play.difficult")+"  "+n(responses.count{!it.optBoolean("correct")})
                 }
                 details+=t("web.play.declined")+"  "+n(entries.count{it.optString("outcome")=="DECLINED"})
@@ -177,6 +244,15 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             }
             if(ideas.isNotEmpty()){
                 label(t("web.play.suggest")+" · "+ideas.joinToString(" → "){LearningCatalog.category(it,lang)})
+                for(k in ideas){
+                    val history=rows.filter{it.optLong("at")>cut&&it.optString("category")==k&&it.optString("language")==data.optString("wordLanguage")&&it.optString("outcome")=="COMPLETED"}
+                    val key=when{
+                        history.count{it.optInt("help")>0||it.optInt("incorrect")>0}>=2->"repeatPractice"
+                        history.count{it.optInt("correct")>0&&it.optInt("help")==0&&it.optInt("incorrect")==0}>=3->"confidence"
+                        else->"newChoice"
+                    }
+                    label(LearningCatalog.category(k,lang)+" · "+t("web.play."+key))
+                }
                 label(t("web.play.reason"))
             }
         }

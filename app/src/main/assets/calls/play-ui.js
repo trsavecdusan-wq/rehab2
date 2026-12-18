@@ -2,7 +2,25 @@
 globalThis.RehabPlay=(()=>{
  const E=PlayEngine, el=id=>document.getElementById(id);
  const board=el('playBoard'),toggle=el('playToggle'),video=el('videos');
- const icons=['🂡','🃏','🧠','🍎','🧺','🔷','🧼','🧩'];
+ const icons=['🂡','🃏','🧠','🍎','🧺','🔷','🧼','🧩','📚'];
+ let spent=0;
+ function clock(on){
+  if(started)spent+=performance.now()-started;
+  started=on?performance.now():0;
+ }
+ function measuring(){return visible&&ready&&!document.hidden&&!reported&&(local?solo:state?.game)&&!state?.game?.paused;}
+ document.addEventListener('visibilitychange',()=>clock(measuring()));
+ let modes={games:true,lesson:false,photos:false},remote={games:true},levels={},spoken='',started=0,reported=false;
+ const permitted=k=>k==='lesson'?(!local&&modes.lesson&&remote.lesson):modes.games&&remote.games;
+ const capability=()=>({games:modes.games,lesson:modes.lesson});
+ function report(g,declined=false){
+  if(!owner||reported||(!g&&!declined))return;
+  reported=true;clock(false);
+  const outcome=declined?'DECLINED':!g.done?'STOPPED':E.cards(g)?(g.hand.length?'LOST':g.other?'WON':'DRAW'):'COMPLETED';
+  const event={kind:g?.kind||state.kind,outcome,level:g?.level||2,ms:Math.round(spent),
+   correct:g?.round||0,help:g?.assisted||g?.tips||0,errors:g?.errors||0};
+  (local?SoloGame:NativeCall).practice?.(JSON.stringify(event));
+ }
  let local=false,owner=false,enabled=false,ready=false,visible=false,other=false;
  let photoSent=false,retryTimer;
  function retry(){
@@ -19,12 +37,13 @@ globalThis.RehabPlay=(()=>{
  }
  function opened(){
   if(!enabled)return;
-  photoSent=false;send({op:'hello'});
+  photoSent=false;send({op:'hello',...capability()});
   if(owner)sync();
  }
- function allow(){enabled=true;if(channel?.readyState==='open')opened();}
+ function allow(games=true,lesson=true,photos=false,policy={}){
+  modes={games,lesson,photos};levels=policy;enabled=games||lesson;if(channel?.readyState==='open')opened();}
  function connection(on){
-  ready=on;
+  ready=on;clock(measuring());
   toggle.hidden=!other&&!state;
   toggle.disabled=!on&&!state;
   if(visible)render();
@@ -32,8 +51,8 @@ globalThis.RehabPlay=(()=>{
  function receive(m){
   if(!enabled||stopped)return;
   if(m.op==='hello'||m.op==='ok'){
-   other=true;connection(true);
-   if(m.op==='hello'){send({op:'ok'});if(owner)sync();}
+   remote={games:m.games!==false,lesson:m.lesson===true};other=true;connection(true);
+   if(m.op==='hello'){send({op:'ok',...capability()});if(owner)sync();}
    return;
   }
   if(!other)return;
@@ -43,7 +62,7 @@ globalThis.RehabPlay=(()=>{
    else if(m.op==='sync'||m.op==='offer')sync();
   }else if(m.op==='state'&&Number.isSafeInteger(m.serial)&&m.serial>=serial){
    const s=m.s;
-   if(s&&(!E.kinds.includes(s.kind)||s.id!==m.serial||!Number.isSafeInteger(s.rev)))return;
+   if(s&&(!permitted(s.kind)||!E.kinds.includes(s.kind)||s.id!==m.serial||!Number.isSafeInteger(s.rev)))return;
    if(s&&state?.id===s.id&&s.rev<state.rev)return;
    serial=m.serial;
    receiveState(s);
@@ -61,7 +80,11 @@ globalThis.RehabPlay=(()=>{
  }
  function receiveState(s){
   const fresh=s&&state?.id!==s.id,had=!!state;
+  if(s?.ended&&state?.game)report(s.game);
+  if(fresh){reported=false;started=spent=0;spoken='';}
   state=s&&!s.ended?s:null;
+  clock(measuring());
+  if(state?.game?.done)report(state.game);
   if(!state){stopVoice();photoSent=false;photo=null;if(had)show(false);return;}
   if(fresh){
    show(true);
@@ -73,48 +96,63 @@ globalThis.RehabPlay=(()=>{
     }else microphoneGate.release('invite',token);
    }
   }else if(visible)render();
-  if(owner&&state.game)stopVoice();
+  if(owner&&state.game){
+   const g=state.game;
+   const key=g.kind==='lesson'&&!g.paused&&g.turn===0&&visible?state.id+'-'+g.round:'';
+   if(key!==spoken||!key){
+    stopVoice();spoken=key;
+    if(key){
+     const token=++voiceToken;
+     if(microphoneGate.hold('invite',token)){
+      try{NativeCall.invitation('item'+g.options.find(([i,s])=>s===g.prompt)[0],token);}catch{voiceDone(token);}
+     }else microphoneGate.release('invite',token);
+    }
+   }
+  }
  }
  function voiceDone(token){microphoneGate.releaseAfter('invite',token,SPEECH_OUTPUT_TAIL_MS);}
  function stopVoice(){if(!local&&voiceToken)NativeCall.cancelInvitation?.();}
  function create(kind,by){
-  if(!E.kinds.includes(kind))return;
+  if(!permitted(kind)||!E.kinds.includes(kind))return;
   photo=null;
-  if(local){solo=E.start(kind,kind==='durak'?3:2);save();render();return;}
+  if(local){reported=false;spent=0;started=performance.now();solo=E.start(kind,levels[kind]===3?3:2);save();render();return;}
   if(!owner){send({op:'offer',kind,serial});return;}
-  if(!host){host=E.session(++serial,kind,by,2);sync();}
+  if(!host){host=E.session(++serial,kind,by,levels[kind]===3?3:2);sync();}
  }
  function act(action,x){
   if(local){
-   if(action==='exit'){solo=null;clearTimeout(botTimer);}
+   if(action==='exit'){report(solo);solo=null;clearTimeout(botTimer);}
    else if(!E.move(solo,0,x))return;
    if(solo&&!E.cards(solo))solo.turn=0;
    save();render();return;
   }
   if(!state)return;
+  if(owner&&action==='exit'&&!state.game&&state.inviter===1)report(null,true);
   const m={op:'act',action,x,id:state.id,rev:state.rev};
   if(owner){if(host?.act(0,m))sync();}
   else if(!send(m)){connection(false);setTimeout(opened,800);}
  }
  function save(){
+  if(solo?.done)report(E.view(solo,0));
   if(solo&&E.cards(solo)){
    saved=solo.done?null:JSON.parse(JSON.stringify(solo));
    SoloGame.save(JSON.stringify(saved));
   }
  }
- function init(lang,json){
+ function init(lang,json,policy={}){
+  levels=policy;
   local=owner=visible=ready=true;soloLang=lang;
   try{const parsed=JSON.parse(json);if(parsed&&E.cards(parsed)&&!parsed.done&&E.legal(parsed).length)saved=parsed;}catch{}
   render();
  }
  function show(on){
-  visible=on;clearTimeout(tipTimer);board.hidden=!on;
+  visible=on;clock(measuring());clearTimeout(tipTimer);board.hidden=!on;
   toggle.textContent=on?'↩ '+name('back'):'🎮 '+name('menu');
   document.body.classList.toggle('playing',on);
   video.style.left=video.style.top='';
-  if(!on){stopVoice();video.classList.remove('mini');}
+  if(!on){spoken='';stopVoice();video.classList.remove('mini');}
   NativeCall.playArea?.(on);
-  if(on)render();
+  if(on){render();if(owner&&state?.game?.kind==='lesson'&&!spoken)receiveState(state);}
  }
  function line(text,cls=''){
   const n=document.createElement('div');n.textContent=text;n.className=cls;board.append(n);return n;
@@ -128,8 +166,8 @@ globalThis.RehabPlay=(()=>{
   const g=local?(solo?E.view(solo,0):null):state?.game;
   if(!g&&!state){
    line(name('menu'),'lead');
-   if(local&&saved)btn('▶ '+name('resume'),()=>{solo=saved;render();});
-   for(const k of E.kinds)btn(title(k),()=>create(k));
+   if(local&&saved)btn('▶ '+name('resume'),()=>{solo=saved;reported=false;spent=0;started=performance.now();render();});
+   for(const k of E.kinds.filter(permitted))btn(title(k),()=>create(k));
    return;
   }
   if(!g){
@@ -142,10 +180,16 @@ globalThis.RehabPlay=(()=>{
   const mine=g.turn===actor();
   const result=g.done&&E.cards(g)?(g.hand.length?'lost':g.other?'won':'draw'):'done';
   line(title(g.kind)+' · '+name(g.done?result:mine?'turn':'wait'),'lead');
+  if(g.kind==='lesson'&&!g.done){
+   if(!g.paused||g.pausedBy===actor())btn(g.paused?'▶ '+name('resume'):'Ⅱ '+name('pause'),()=>act('pause'));
+   if(g.paused){line(name('pause'));btn('✕ '+name('exit'),()=>act('exit'));return;}
+   if(g.turn===1)line((g.correct?'✓ ':'')+name('guide'));
+  }
   const area=line('','tiles');
   function option(x,label){
    const ok=g.moves.includes(x);
-   const b=btn(label,ok?()=>act('move',x):null,area);
+   const position=state?.rev;
+   const b=btn(label,ok?()=>{if(local||position===state?.rev)act('move',x);}:null,area);
    if(ok)b.className='possible';return b;
   }
   if(E.cards(g)){
@@ -167,14 +211,25 @@ globalThis.RehabPlay=(()=>{
     if(g.open.includes(i))b.classList.add('selected');
    });
    line(name('swap'));
-   if(!local&&owner&&!photo&&!g.done)btn('📷 '+name('choose'),()=>NativeCall.choosePhoto(state.id));
+   if(!local&&owner&&modes.photos&&!photo&&!g.done)btn('📷 '+name('choose'),()=>NativeCall.choosePhoto(state.id));
   }else{
    const q=line(g.prompt,'big');board.insertBefore(q,area);
-   for(const [x,pic] of g.options)option(x,pic);
+   for(const [x,pic] of g.options){
+    const b=option(x,pic);
+    if(g.kind==='lesson'&&g.turn===0&&g.helped&&pic===g.prompt)b.classList.add('selected');
+   }
+   if(g.kind==='lesson'&&g.turn===0&&!g.helped)btn('? '+name('help'),()=>act('help'));
    line((g.correct===false?name('again')+' ':'')+g.round+' / 6');
   }
-  const hint=()=>{area.classList.add('hint');if(E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
-  if(!g.done&&mine){btn('? '+name('help'),hint);tipTimer=setTimeout(hint,20000);}
+  const hint=()=>{
+   area.classList.add('hint');
+   if(E.cards(g)&&g.moves.length){
+    const cards=[...area.querySelectorAll('.possible')];
+    const suggested=cards.find(b=>b.textContent===E.card(g.moves.find(x=>x>=0)))||cards[0];
+    suggested?.classList.add('selected');
+   }
+   if(E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
+  if(!g.done&&mine&&g.kind!=='lesson'){btn('? '+name('help'),()=>{if(local)solo.tips=(solo.tips||0)+1;hint();});tipTimer=setTimeout(hint,20000);}
   btn('✕ '+name('exit'),()=>act('exit')).className='no';
   if(local&&!mine&&!g.done){
    const current=solo;
@@ -204,6 +259,6 @@ globalThis.RehabPlay=(()=>{
   video.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<8)video.classList.toggle('mini');drag=null;};
   video.onpointercancel=()=>{drag=null;};
  }
- function close(){clearTimeout(retryTimer);clearTimeout(tipTimer);clearTimeout(botTimer);photo=null;state=host=null;stopVoice();}
+ function close(){if(owner&&state?.game)report(state.game);clearTimeout(retryTimer);clearTimeout(tipTimer);clearTimeout(botTimer);photo=null;state=host=null;stopVoice();}
  return {boot,init,opened,receive,allow,close,voiceDone,setPhoto,connection};
 })();

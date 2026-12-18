@@ -74,7 +74,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(!stored)runOnUiThread{if(current()){usageUnavailable=true;usage=null;handler.removeCallbacks(heartbeat);usageNotice?.text=L10n.uiText(this,"usage.unavailable")}}
         }
     }
-    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission)
+    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission,val cut:Long)
     private val fall=object:Runnable {override fun run(){
         val g=blocks
         if(!active()||g==null||!settings.optBoolean("automaticFall")||g.level==1)return
@@ -110,11 +110,20 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private var solo:SoloPlayView?=null
     private fun openSolo(){
-        work({repo.db.list(owner,"state").firstOrNull{it.id=="solo_cards"}?.value?.optString("position")?:"null"}){saved->
+        val lang=L10n.ui(this)
+        val opened=System.currentTimeMillis()
+        val guide=PersonalGuide(repo.db,owner)
+        val permission=usagePermission
+        work({
+            val saved=repo.db.list(owner,"state").firstOrNull{it.id=="solo_cards"}?.value?.optString("position")?:"null"
+            saved to if(settings.optBoolean("manual"))JSONObject() else guide.levels(lang,false)
+        }){(saved,levels)->
             if(!foreground||CallNetwork.active!=null)return@work
             val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             layout.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{leaveSolo()}})
-            solo=SoloPlayView(this,saved){raw->
+            solo=SoloPlayView(this,saved,levels,{event->
+                if(current()&&permission.enabled)worker.execute{runCatching{if(current())guide.practice(event,lang,false,permission,opened)}}
+            }){raw->
                 if(current()&&foreground&&CallNetwork.active==null)worker.execute{
                     runCatching{repo.write(owner,"state","solo_cards",JSONObject().put("position",raw))}.onFailure{
                         runOnUiThread{if(current())Toast.makeText(this,t("storageError"),Toast.LENGTH_LONG).show()}
@@ -126,13 +135,19 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun leaveSolo(){solo?.close();solo=null;loadHome()}
     private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;memories=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
-        work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
-            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
-            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
+        work({repo.db.atomic{
+            val cut=PersonalGuide(repo.db,owner).since()
+            HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
+            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),cut)}}){data->
+            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=if(data.permission.enabled)records.filter{it.optLong("at")>data.cut} else emptyList();preferences=data.preferences;usagePermission=data.permission
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
+            if(intent.getBooleanExtra("suggestPuzzle",false)&&values.optBoolean("puzzlePhotosEnabled")){
+                intent.removeExtra("suggestPuzzle")
+                choosePhotos("puzzle",0);return@work
+            }
             message.text=t("homeHelp")
             if(usagePermission.enabled){
-                val ideas=ActivityGuide.order(listOf("memory","sorting","garden","coffee","butterfly","bubbles","blocks"),"",records,L10n.ui(this))
+                val ideas=ActivityGuide.order(listOf("memory","sorting","garden","coffee","butterfly","bubbles","blocks"),"",history,L10n.ui(this))
                 message.text=listOf(message.text,L10n.uiText(this,"web.play.suggest"),ideas.take(2).joinToString(" · "){t(it+".title")}).joinToString("\n")
             }
             records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
@@ -180,20 +195,29 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
         root.addView(select,LinearLayout.LayoutParams(-1,dp(64)))
-        if(kind=="memory"){
-            val suggested=GameRecord.memoryProposal(history,owner,L10n.ui(this),default)
-            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
-        }
-        if(kind in TargetGame.kinds){val suggested=GameRecord.targetProposal(history,owner,kind,L10n.ui(this),default)
-            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
-        if(kind=="sorting"){val suggested=GameRecord.sortingProposal(history,owner,L10n.ui(this),default)
-            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
-        if(kind=="garden"){val suggested=GameRecord.gardenProposal(history,owner,L10n.ui(this),default)
-            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}}
-        if(kind in listOf("puzzle","memories"))puzzlePhoto?.let{photo->
+        val lang=L10n.ui(this)
+        val photo=puzzlePhoto
+        if(kind in listOf("puzzle","memories")&&photo!=null){
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.reference")},LinearLayout.LayoutParams(-1,dp(160)))
-            val suggested=if(kind=="puzzle")GameRecord.puzzleProposal(history,owner,L10n.ui(this),default,photo.id,photo.fingerprint)else default
-            if(suggested!=default)button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
+        }
+        if(usagePermission.enabled){
+            val next=when(kind){
+                "memory"->GameRecord.memoryProposal(history,owner,lang,default)
+                "sorting"->GameRecord.sortingProposal(history,owner,lang,default)
+                "garden"->GameRecord.gardenProposal(history,owner,lang,default)
+                "puzzle"->if(photo!=null)GameRecord.puzzleProposal(history,owner,lang,default,photo.id,photo.fingerprint) else default
+                in TargetGame.kinds->GameRecord.targetProposal(history,owner,kind,lang,default)
+                else->default
+            }
+            val recent=history.filter{it.optString("exercise")==kind&&it.optString("language")==lang&&
+                it.optInt("level")==default&&it.optString("outcome")=="COMPLETED"&&
+                (kind!="puzzle"||it.optJSONObject("game")?.optString("photo")==photo?.id)}.takeLast(4)
+            val suggested=if(kind !in listOf("coffee","memories")&&recent.size==4&&recent.count{it.optInt("help")>0}>=3)
+                (default-1).coerceAtLeast(levels.first()) else next
+            if(suggested!=default&&suggested in levels){
+                if(!settings.optBoolean("manual"))select.setSelection(levels.indexOf(suggested))
+                button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
+            }
         }
         button(t("start")){start(kind,levels[select.selectedItemPosition])}
         button(t("notNow")){loadHome()}

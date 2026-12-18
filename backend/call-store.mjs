@@ -15,10 +15,10 @@ export function createCallStore({env=process.env,fetcher=fetch,now=Date.now}={})
     if(!r.ok)throw new Error('Pairing storage unavailable'); const d=await r.json();
     if(!d.access_token)throw new Error('Pairing storage unavailable'); token=d.access_token;expires=now()+3000000;return token;
   }
-  async function request(owner,method,body,revision){
+  async function request(owner,method,body,revision,collection=base){
     if(!/^[a-f0-9]{64}$/.test(owner))throw new Error('Invalid owner');
     const query=method==='PATCH'?(revision?'?currentDocument.updateTime='+encodeURIComponent(revision):'?currentDocument.exists=false'):'';
-    return fetcher(base+'/'+owner+query,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+    return fetcher(collection+'/'+owner+query,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   }
   const reportBase=base.replace('/novarehab_call_pairings','/novarehab_call_reports');
   let nextCleanup=0,cleaning;
@@ -28,6 +28,20 @@ export function createCallStore({env=process.env,fetcher=fetch,now=Date.now}={})
     return fetcher(reportBase+'/'+owner+'_'+id+query,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   }
   return {
+    usage:{
+      async get(key){
+        const r=await request(key,'GET',null,null,base.replace('novarehab_call_pairings','novarehab_ai_usage'));
+        if(r.status===404)return null;
+        if(!r.ok)throw Object.assign(new Error('Meter unavailable'),{status:503});
+        const d=await r.json();
+        return {revision:d.updateTime,record:JSON.parse(d.fields.record.stringValue)};
+      },
+      async put(key,record,revision){
+        const r=await request(key,'PATCH',{fields:{record:{stringValue:JSON.stringify(record)}}},revision,
+          base.replace('novarehab_call_pairings','novarehab_ai_usage'));
+        if(!r.ok)throw Object.assign(new Error('Meter unavailable'),{status:[409,412].includes(r.status)?409:503});
+      }
+    },
     reports:{
       async cleanup(){
         if(now()<nextCleanup)return;if(cleaning)return cleaning;
