@@ -109,8 +109,25 @@ class Tests(unittest.TestCase):
             service.generate(self.meta, png(), png(), "test", lambda *a, **k: self.response(png(), 403))
 
     def test_exif_removed(self):
-        with Image.open(io.BytesIO(service.pixels(png()))) as image:
+        source = io.BytesIO()
+        metadata = Image.Exif()
+        metadata[0x010f] = "SYNTHETIC_CAMERA"
+        metadata[274] = 6
+        Image.new("RGB", (16, 24)).save(source, "JPEG", exif=metadata,
+                                        icc_profile=b"SYNTHETIC_PROFILE")
+        data = source.getvalue()
+        with Image.open(io.BytesIO(service.pixels(data))) as image:
+            self.assertEqual(image.size, (24, 16))
             self.assertFalse(image.getexif())
+            self.assertNotIn("icc_profile", image.info)
+        self.assertIn(b"SYNTHETIC_PROFILE", data)
+
+    def test_png_drops_embedded_profiles(self):
+        source = io.BytesIO()
+        Image.new("RGBA", (16, 24)).save(source, "PNG", icc_profile=b"SYNTHETIC_PROFILE")
+        with Image.open(io.BytesIO(service.pixels(source.getvalue()))) as image:
+            self.assertNotIn("icc_profile", image.info)
+            self.assertEqual(image.mode, "RGBA")
 
     def http(self, token, path="/personalize", length=None):
         kind, body = self.multipart()

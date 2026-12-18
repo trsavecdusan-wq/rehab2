@@ -18,7 +18,7 @@ globalThis.RehabPlay=(()=>{
   reported=true;clock(false);
   const outcome=declined?'DECLINED':!g.done?'STOPPED':E.cards(g)?(g.hand.length?'LOST':g.other?'WON':'DRAW'):'COMPLETED';
   const event={kind:g?.kind||state.kind,outcome,level:g?.level||2,ms:Math.round(spent),
-   attempts:g?.attempts||0,correct:g?.round||0,help:g?.assisted||g?.tips||0,errors:g?.errors||0};
+   attempts:g?.attempts||0,correct:g?.kind==='memory'?(g.score?.[0]||0):(g?.round||0),help:g?.assisted||g?.tips||0,errors:g?.errors||0};
   (local?SoloGame:NativeCall).practice?.(JSON.stringify(event));
  }
  let local=false,owner=false,enabled=false,ready=false,visible=false,other=false;

@@ -34,6 +34,7 @@ def pixels(data):
         image = ImageOps.exif_transpose(source).convert("RGBA")
         image.thumbnail((1024, 1024))
         out = io.BytesIO()
+        image.info.clear()
         image.save(out, format="PNG")  # no original EXIF/filename/device metadata
         return out.getvalue()
 
@@ -55,6 +56,8 @@ def parts(content_type, body):
     if len(values["metadata"]) > 16_384:
         raise ValueError("METADATA_SIZE")
     metadata = json.loads(values["metadata"])
+    if not isinstance(metadata, dict):
+        raise ValueError("BAD_METADATA")
     if not re.fullmatch(r"[a-f0-9-]{36}", metadata.get("requestId", "")):
         raise ValueError("REQUEST_ID")
     if not re.fullmatch(r"[a-z0-9_]{1,100}", metadata.get("itemId", "")):
@@ -153,6 +156,7 @@ def generate(metadata, reference, system, key, post=None):
             raise ValueError("MISSING_OR_EMPTY_ALPHA")
         rgba.thumbnail((512, 512))
         out = io.BytesIO()
+        rgba.info.clear()
         rgba.save(out, format="PNG")
         return out.getvalue()
 

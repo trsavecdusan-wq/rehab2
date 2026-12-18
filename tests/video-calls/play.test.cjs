@@ -106,3 +106,18 @@ test('puzzle levels require two or five swaps and only count patient attempts',(
   assert.equal(g.errors||0,0);
  }
 });
+
+test('memory counts patient attempts independently of a partner finishing the board',()=>{
+ const g=E.start('memory',2);
+ g.tiles=['a','a','b','b','c','c','d','d'];
+ assert.equal(E.move(g,0,0),true);
+ assert.equal(g.attempts,0);
+ assert.equal(E.move(g,0,2),true);
+ for(let i=0;i<8;i++)assert.equal(E.move(g,1,i),true);
+ const v=E.view(g,0);
+ assert.ok(v.done);
+ assert.equal(v.attempts,1);
+ assert.equal(v.errors,1);
+ assert.deepEqual(v.score,[0,4]);
+ assert.equal(v.round,5);
+});

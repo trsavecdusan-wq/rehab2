@@ -86,9 +86,16 @@ object ActivityGuide {
             if(rows.size<3)continue
             val wins=rows.count{(it.optString("outcome")=="WON"&&it.optInt("help")==0)||
                 (it.optString("outcome")=="COMPLETED"&&it.optInt("errors")==0&&it.optInt("help")==0&&kind in setOf("objects","shapes","routine","sorting","lesson"))}
-            val memory=kind=="memory"&&rows.all{it.optInt("errors",99)<=2}
+            // A completed board can be entirely the partner's work. Legacy
+            // rows only tracked joint rounds and have zero personal attempts.
+            val memory=kind=="memory"&&rows.all{
+                val hits=it.optInt("correct")
+                val misses=it.optInt("errors",-1)
+                it.optString("outcome")=="COMPLETED" && it.optInt("help")==0 &&
+                    hits>=2 && misses in 0..2 && it.optInt("attempts")==hits+misses
+            }
             val puzzle=kind=="puzzle"&&rows.all{it.optInt("attempts")>0&&it.optInt("errors",99)==0&&it.optInt("help")==0}
-            if(memory||puzzle||wins*4>=rows.size*3)result.put(kind,3)
+            if(memory||puzzle||(kind !in setOf("memory","puzzle")&&wins*4>=rows.size*3))result.put(kind,3)
         }
         return result
     }

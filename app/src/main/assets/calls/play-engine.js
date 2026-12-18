@@ -39,7 +39,7 @@ const PlayEngine = (() => {
    g.helped=false;g.assisted=0;g.errors=0;g.paused=false;
   }else if(kind==='memory'){
    const pairs=shuffle(symbols.slice()).slice(0,level*2);
-   g.tiles=shuffle(pairs.concat(pairs));g.open=[];g.found=[];g.score=[0,0];
+   g.tiles=shuffle(pairs.concat(pairs));g.open=[];g.found=[];g.score=[0,0];g.attempts=0;
   }else if(kind==='puzzle'){
    // The simple puzzle needs two disjoint swaps. Advanced needs five.
    const order=shuffle([0,1,2,3,4,5]);g.tiles=[0,1,2,3,4,5];
@@ -102,6 +102,7 @@ const PlayEngine = (() => {
    g.open.push(x);
    if(g.open.length===2){
     g.round++;
+    if(p===0)g.attempts++;
     if(g.tiles[g.open[0]]===g.tiles[x]){g.found.push(...g.open);g.open=[];g.score[p]++;}
     else {if(p===0)g.errors=(g.errors||0)+1;g.turn=1-p;}
    }

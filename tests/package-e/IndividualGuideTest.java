@@ -21,6 +21,18 @@ public class IndividualGuideTest {
         check(g.levels(Collections.nCopies(3,lesson),"uk",true).getInt("lesson")==3);
         lesson.put("help",1);
         check(!g.levels(Collections.nCopies(3,lesson),"uk",true).has("lesson"));
+        JSONObject memory=game("memory","COMPLETED").put("shared",true).put("correct",4).put("attempts",0);
+        List<JSONObject> rounds=Collections.nCopies(3,memory);
+        check(!g.levels(rounds,"uk",true).has("memory"));
+        memory.put("attempts",1).put("correct",0).put("errors",1);
+        check(!g.levels(rounds,"uk",true).has("memory"));
+        memory.put("attempts",4).put("correct",3).put("help",1);
+        check(!g.levels(rounds,"uk",true).has("memory"));
+        memory.put("help",0);
+        check(g.levels(rounds,"uk",true).getInt("memory")==3);
+        check(!g.levels(rounds,"uk",false).has("memory"));
+        memory.put("attempts",9);
+        check(!g.levels(rounds,"uk",true).has("memory"));
         JSONObject puzzle=game("puzzle","COMPLETED").put("attempts",2).put("errors",0);
         check(g.levels(Collections.nCopies(3,puzzle),"uk",false).getInt("puzzle")==3);
         puzzle.put("attempts",0);
@@ -65,6 +77,6 @@ public class IndividualGuideTest {
         beta.clear();
         check(g.levels(alpha,"uk",false).getInt("durak")==3);
         check(!g.levels(beta,"uk",false).has("durak"));
-        System.out.println("PASS individual guide, separate histories and cost counters: 27 checks");
+        System.out.println("PASS individual guide, separate histories and cost counters: 33 checks");
     }
 }
