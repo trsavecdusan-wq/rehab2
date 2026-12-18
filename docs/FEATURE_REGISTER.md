@@ -1,12 +1,12 @@
 # Register zahtev BETA 1
 
-Pregled različice 1.2.1090 · razvoj · 18. 12. 2026
+Pregled različice 1.2.1090 · nameščeno · 18. 12. 2026
 
-Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
+Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1090](BETA_1_1090.md), [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
 
 | ID | Zahteva | NAROČENO | PROGRAMSKO IZVEDENO | STORITEV KONFIGURIRANA | TESTIRANO NA EMULATORJU | FIZIČNO PREVERJENO | POTRJENO ZA UPORABO | Dokaz ali naslednji pogoj |
 |---|---|---|---|---|---|---|---|---|
-| AAC01 | Mreža in NE | DA | DELNO | — | — | DELNO | — | Na obeh 1088 preizkušen vrh, prvih pet in HRANA. Primerjaj še globlje ravni. |
+| AAC01 | Mreža in NE | DA | DELNO | — | — | DELNO | — | Na obeh 1090 preizkušen vrh, prvih pet in HRANA. Primerjaj še globlje ravni. |
 | AAC02 | URI Soča in osebne slike | DA | DELNO | — | — | — | — | Preveri fizični izvoz ter preklop slogov za vsak obseg brez premikov. |
 | AAC03 | Obnovitev 58 poti | DA | DELNO | — | — | — | — | Po migraciji primerjaj vsako zgodovinsko pot tudi na kopiji profila. |
 | AAC04 | Zakasnitev, SL in UK govor | DA | DELNO | — | — | DELNO | — | Uporabnik preveril hitrosti in glasove v prejšnjih različicah. P95 in naravnost na 1088 ostajata odprta. |
@@ -33,9 +33,9 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1088](BETA
 | AI17 | Aktivni čas in statistika | DA | DELNO | — | — | — | — | Dopolni zajem podmenijev, pomoči, govora, izbire in zavrnitev brez štetja mirovanja. |
 | CALL01 | En profil, več naprav in en sprejem | DA | DELNO | — | — | DELNO | — | Dva uspešna fizična scenarija LAB. Potrebna produkcijska registracija in sočasen fizični sprejem. |
 | CALL02 | Wi-Fi, mobilno omrežje in TURN | DA | DELNO | — | — | DELNO | — | Wi-Fi v LAB. Mobilni test odložen na željo uporabnika. Preveri TURN na pravi povezavi. |
-| CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Odziv obvestila v LAB potrjen. Mediji po sprejemu iz Netflixa neuspešni. |
-| CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB. Preveri tudi produkcijo. |
-| CALL05 | Skupno učenje | DA | DA | — | — | DA | — | Dve dokončani dejavnosti 6/6 v LAB. Preveri tudi produkcijo. |
+| CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Na 1090 mediji v LAB po sprejemu iz Netflixa uspešni. Opozorilo LabActivity ovira vidnost. Potrebna dejanska FCM in vrnitev. |
+| CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB 1090. Preveri tudi produkcijo. |
+| CALL05 | Skupno učenje | DA | DA | — | — | DA | — | Dve dokončani dejavnosti 6/6 v LAB 1090. Preveri tudi produkcijo. |
 | CALL06 | Dnevnik klicev in dogodkov | DA | DELNO | — | — | — | — | Dopolni sprejemno napravo, neuspele klice, aktivnosti in prikaz vseh izidov. |
 | CALL07 | Povabilo, obvestila in posodobitve telefona | DA | DELNO | — | — | DELNO | — | Preveri ponovno povezavo in zamujene klice brez zamenjave stika. |
 | CALL08 | Govor ikon in odmev | DA | DELNO | — | — | DELNO | — | Potrditi poslušanje v ločenih prostorih in nadaljevanje mikrofona. |

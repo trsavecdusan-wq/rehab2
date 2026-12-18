@@ -10,9 +10,13 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
 USER_ACTION: Dostop do Render prek GitHub čaka na potrditev. Pripadnost naprav je potrjena.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED 1088 / 11276 na treh napravah. LAB dva celotna klica z igro in učenjem. FAILED_TEST sprejem iz Netflixa brez medijev. Produkcijska skupina BLOCKED. S0 PARTIAL.
+TEST_RESULTS: VERIFIED 1090 / 11278 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1090 na vseh treh napravah
+
+[Meritve, kopije, nastavitve in odprte omejitve](docs/BETA_1_1090.md) · [Register funkcij](docs/FEATURE_REGISTER.md). V laboratoriju je uspela ponovitev sprejema nad odprtim Netflixom. Vidnost obvestila na prvi tablici moti neodziven zagon preizkusne aplikacije. Obe običajni aplikaciji na tablicah sta na glavni mreži. Javni OTA je nespremenjen.
 
 ## BETA 1 · 1.2.1088 in razvoj 1090
 
