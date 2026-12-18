@@ -14,7 +14,7 @@ const synchronizedKinds = new Set([
   'callHistory','profile','learning','statistics','progress','aiMemory',
   'proposal','favorite','reporting'
 ]);
-const immutable = new Set(['statistics','learning','callHistory','imageChunk','speechChunk']);
+export const immutable = new Set(['statistics','learning','callHistory','imageChunk','speechChunk']);
 const exactKeys = (obj,keys) => obj && typeof obj==='object' && !Array.isArray(obj) &&
   Object.keys(obj).length===keys.length && keys.every(k=>Object.hasOwn(obj,k));
 const encoded = (v,min,max) => {
@@ -24,7 +24,7 @@ const encoded = (v,min,max) => {
 };
 // Caller seals content on the device. Bind patient, kind, id, eventId, expected and deleted
 // as authenticated metadata. A tombstone is authenticated too, and retains its revision.
-function normalize(event){
+export function normalize(event){
   const {kind,id,eventId,expected,value,deleted=false}=event;
   requireValue(synchronizedKinds.has(kind),'DEVICE_LOCAL_OR_UNSUPPORTED');
   requireValue(safeId(id)&&safeId(eventId),'INVALID_ID');

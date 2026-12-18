@@ -1,0 +1,115 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomBytes} from 'node:crypto';
+import {createProfileSync,firestoreProfileStore} from './profile-sync.mjs';
+import {createBackend} from './server.mjs';
+import {createDelivery} from './delivery.mjs';
+
+const hash=v=>createHash('sha256').update(v).digest('hex');
+const tokens=['a','b','c'].map(k=>k.repeat(40));
+const members=tokens.slice(0,2).map((token,i)=>({owner:hash(token),role:'tablet',profile:'local'+i}));
+const group={id:'shared',epoch:1,members};
+const body=(i,other={})=>({profile:members[i].profile,shared:'shared',epoch:1,...other});
+function row(id,expected=0,kind='aiMemory'){
+  return {id,eventId:randomBytes(16).toString('hex'),expected,kind,
+    value:{v:1,nonce:randomBytes(12).toString('base64url'),ciphertext:randomBytes(100).toString('base64url')}};
+}
+// Synthetic emulator of the exact document paths, preconditions and atomic commit.
+function fixture(){
+  const docs=new Map();let sequence=0,drop=false,offline=false;
+  async function fetcher(url,req){
+    if(offline)throw new Error('offline');
+    const path=url.split('/v1/')[1],data=req.body&&JSON.parse(req.body);
+    const ok=value=>({ok:true,status:200,json:async()=>structuredClone(value)});
+    if(req.method==='GET')return docs.has(path)?ok(docs.get(path)):{status:404};
+    if(path.endsWith(':runQuery')){
+      const q=data.structuredQuery,prefix=path.split(':')[0]+'/'+q.from[0].collectionId+'/';
+      const n=d=>Number(d.fields.sequence.integerValue);
+      return ok([...docs.values()].filter(d=>d.name.startsWith(prefix)&&n(d)>Number(q.where.fieldFilter.value.integerValue))
+        .sort((a,b)=>n(a)-n(b)).slice(0,q.limit).map(document=>({document})));
+    }
+    assert.ok(path.endsWith(':commit'));assert.equal(data.writes.length,3);
+    for(const {update,currentDocument:c} of data.writes){
+      const old=docs.get(update.name);
+      if(old?c.updateTime!==old.updateTime:c.exists!==false)return {status:409};
+    }
+    for(const {update} of data.writes)docs.set(update.name,{...update,updateTime:String(++sequence)});
+    if(drop){drop=false;throw Error('response lost');}
+    return ok({});
+  }
+  const restart=(groups=[group])=>createProfileSync({groups,store:firestoreProfileStore({
+    env:{FIRESTORE_MAIL_PROJECT:'synthetic'},fetcher,access:async()=>'test'})});
+  return {restart,lose:()=>{drop=true;},offline:v=>{offline=v;}};
+}
+function channel(api,i){
+  return {push:event=>api.handle(members[i].owner,'push',body(i,{event})),
+    changes:(after=0,limit=32)=>api.handle(members[i].owner,'changes',body(i,{after,limit}))};
+}
+test('A to B, B to A, offline retry, server restart, concurrent writes and replacement tablet',async()=>{
+  const f=fixture(),api=f.restart(),a=channel(api,0),b=channel(api,1);
+  const event=row('fav');
+  f.offline(true);await assert.rejects(a.push(event),/offline/);f.offline(false);
+  f.lose();await assert.rejects(a.push(event),/lost/);
+  const fresh=f.restart();
+  assert.equal((await channel(fresh,0).push(event)).repeated,true);
+  const page=await b.changes();
+  assert.equal(page.records.length,1);assert.deepEqual(page.records[0].value,event.value);
+  const fromB=row('fav',1);await b.push(fromB);
+  assert.deepEqual((await a.changes(page.next)).records[0].value,fromB.value);
+  const updates=await Promise.allSettled([a.push(row('fav',2)),b.push(row('fav',2))]);
+  assert.equal(updates.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(updates.find(r=>r.status==='rejected').reason.status,409);
+  const stats=row('activity',0,'statistics');
+  await Promise.all([a.push(stats),b.push(stats)]);
+  await assert.rejects(a.push(row('activity',1,'statistics')),{status:409});
+  await Promise.all([a.push(row('newA')),b.push(row('newB'))]);
+  const all=await channel(f.restart(),1).changes();
+  assert.equal(all.records.length,4);assert.equal(all.records.filter(x=>x.kind==='statistics').length,1);
+  assert.equal((await a.changes(0,1)).more,true);
+  assert.equal((await a.changes(all.next)).records.length,0);
+  await b.push({...row('fav',3),deleted:true});
+  await assert.rejects(a.push(row('fav',2)),{status:409});
+  assert.equal((await a.changes(all.next)).records[0].deleted,true);
+});
+test('HTTP checks membership independently from pairing and rejects revoked or mismatched profiles',async t=>{
+  const f=fixture(),profiles=f.restart(),server=createBackend({deviceHashes:tokens.map(hash),profiles});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const post=async(i,action,params)=>fetch('http://127.0.0.1:'+server.address().port+'/v1/profile/'+action,{
+    method:'POST',headers:{Authorization:'Bearer '+tokens[i]},body:JSON.stringify(params)});
+  assert.equal((await post(2,'binding',body(1))).status,403);
+  assert.equal((await post(1,'binding',body(0))).status,403);
+  assert.equal((await post(0,'push',body(0,{event:row('value'),epoch:2}))).status,403);
+  assert.equal((await post(0,'push',body(0,{event:row('value',0,'pin')}))).status,400);
+  assert.equal((await post(0,'push',body(0,{event:row('value')}))).status,200);
+  assert.equal((await (await post(1,'changes',body(1,{after:0,limit:10}))).json()).records.length,1);
+  const revoked=f.restart([{...group,members:members.slice(0,1)}]);
+  await assert.rejects(channel(revoked,1).changes(),{status:403});
+});
+test('one send per profile, recipient, time or call, including concurrent requests and restart',async()=>{
+  const f=fixture(),profiles=f.restart(),records=new Map();let sent=0;
+  const config={now:()=>180000,env:{MAIL_PROVIDER:'gmail',GMAIL_CLIENT_ID:'test',GMAIL_CLIENT_SECRET:'test',
+    GMAIL_REFRESH_TOKEN:'test',REPORT_FROM:'sender@example.invalid'},
+    storage:{async get(k){return records.get(k);},async put(k,v,onlyNew){if(onlyNew&&records.has(k))return false;records.set(k,v);return true;}},
+    fetcher:async url=>{
+      if(url.includes('oauth2'))return {ok:true,json:async()=>({access_token:'test',expires_in:3600})};
+      sent++;return {ok:true,json:async()=>({id:'accepted'})};
+    }};
+  const send=async(i,extra={},deliver=createDelivery(config))=>{
+    const report={patient:members[i].profile,sharedProfile:'shared',sharedEpoch:1,
+      kind:'events',summaryKind:'interim',closedAt:120000,id:'local-id-'+i,
+      to:['one@example.invalid'],language:'sl',text:'Povzetek',createdAt:180000,...extra};
+    const routed=profiles.report(members[i].owner,report);
+    return deliver('/v1/delivery/report','POST',routed.body,routed.owner);
+  };
+  const races=await Promise.allSettled([send(0),send(1)]);
+  assert.ok(races.some(x=>x.status==='fulfilled'));assert.equal(sent,1);
+  assert.equal((await send(1)).data.duplicate,true);
+  await assert.rejects(send(1,{text:'different'}),{status:409});assert.equal(sent,1);
+  await send(1,{to:['two@example.invalid']});await send(0,{closedAt:180000});assert.equal(sent,3);
+  const call={kind:'call',id:'call-final-'+'f'.repeat(48)+'-123456abcdef'};
+  await send(1,call);await send(0,call);assert.equal(sent,4);
+  await assert.rejects(send(1,{...call,id:call.id.replace('call-final-','missed-'),text:'missed'}),{status:409});
+  await assert.rejects(send(1,{sharedProfile:'another'}),{status:409});
+  assert.equal(sent,4);
+});

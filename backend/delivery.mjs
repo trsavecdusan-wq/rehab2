@@ -48,7 +48,16 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     return cachedStorage;
   }
   const pending=new Map();
-  async function once(key,action){if(pending.has(key))return pending.get(key);const task=action();pending.set(key,task);try{return await task;}finally{pending.delete(key);}}
+  async function once(key,body,action){
+    const fingerprint=digest(JSON.stringify([body.to,body.kind,body.text,body.attachments||[],body.language]));
+    const other=pending.get(key);
+    if(other){
+      if(other.fingerprint!==fingerprint)throw fail(409,'Concurrent report content differs');
+      return other.task;
+    }
+    const task=action();pending.set(key,{task,fingerprint});
+    try{return await task;}finally{pending.delete(key);}
+  }
   return async function handle(path,method,body,owner) {
     if(!path.startsWith('/v1/delivery/'))return null;
     if(method!=='POST')throw fail(405,'POST required');
@@ -60,7 +69,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     if(!validId(body.id)||!validId(body.patient))throw fail(400,'Invalid record identity');
     const root=`novarehab/${owner}/${body.patient}/${body.id}`;
     const s=await (path==='/v1/delivery/report'?mailStore():store());
-    if(path==='/v1/delivery/report')return once(root,async()=>{
+    if(path==='/v1/delivery/report')return once(root,body,async()=>{
       if(!mailConfigured())throw fail(503,'Mail service not configured');
       if(!Array.isArray(body.to)||body.to.length<1||body.to.length>3||body.to.some(a=>typeof a!=='string'||a.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))throw fail(400,'Invalid recipients');
       if(typeof body.text!=='string'||body.text.length>24000||typeof body.kind!=='string'||!['startup','events','test','call'].includes(body.kind))throw fail(400,'Invalid report');

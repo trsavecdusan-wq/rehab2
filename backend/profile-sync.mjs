@@ -1,0 +1,151 @@
+import {createHash} from 'node:crypto';
+import {normalize,immutable} from './patient-devices.mjs';
+import {firestoreAccess} from './call-store.mjs';
+
+const hash=v=>createHash('sha256').update(v).digest('hex');
+const ensure=(ok,status=400)=>{if(!ok)throw Object.assign(new Error('Profile sync rejected'),{status});};
+const id=v=>typeof v==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(v);
+const number=n=>Number.isSafeInteger(n)&&n>=0;
+const key=(owner,profile)=>JSON.stringify([owner,profile]);
+
+// Explicit data grants only. CALL_PATIENT_GROUPS and phone pairing grant no access.
+// The operator provisions one stable ID per patient and rotates the key epoch on revocation.
+export function createProfileSync({env=process.env,groups=JSON.parse(env.PROFILE_SYNC_GROUPS||'[]'),store}={}) {
+  const members=new Map(),seen=new Set();
+  ensure(Array.isArray(groups));
+  for(const g of groups){
+    ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=12);
+    seen.add(g.id);
+    for(const device of g.members){
+      ensure(device?.role==='tablet'&&id(device.profile)&&typeof device.owner==='string'&&/^[a-f0-9]{64}$/.test(device.owner));
+      const k=key(device.owner,device.profile);
+      ensure(!members.has(k));
+      members.set(k,{shared:g.id,epoch:g.epoch});
+    }
+  }
+  return {
+    report(owner,body){
+      const grant=members.get(key(owner,body.patient));
+      if(!grant){
+        ensure(!Object.hasOwn(body,'sharedProfile'),403);
+        return {owner,body};
+      }
+      const call=body.kind==='call'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
+      if(!call&&body.kind!=='events')return {owner,body};
+      // Never reroute a pre-enrollment outbox automatically. A grouped sender must
+      // name the same profile and have migrated old uncertain receipts first.
+      ensure(body.sharedProfile===grant.shared && body.sharedEpoch===grant.epoch,409);
+      if(!call&&body.summaryKind===undefined){
+        ensure(body.stream==='events',409);
+        return {owner,body};
+      }
+      ensure(Array.isArray(body.to)&&body.to.length===1&&typeof body.to[0]==='string');
+      const target=body.to[0].trim().toLowerCase();
+      if(!call)ensure(['interim','evening','weekly'].includes(body.summaryKind)&&
+        number(body.closedAt)&&body.closedAt>0&&body.closedAt%60000===0&&body.closedAt<=body.createdAt);
+      const identity=call?['call',call[2]]:['summary',body.summaryKind,body.closedAt];
+      // Epoch, device, creation time, language and text cannot create a second receipt.
+      return {owner:hash('profile-mail/'+grant.shared),body:{...body,patient:grant.shared,id:hash(JSON.stringify([...identity,target]))}};
+    },
+    async handle(owner,action,body){
+      ensure(id(body.profile),403);
+      const grant=members.get(key(owner,body.profile));
+      ensure(grant,403);
+      if(action==='binding')return {...grant};
+      ensure(body.shared===grant.shared&&body.epoch===grant.epoch,403);
+      store??=firestoreProfileStore({env});
+      const scope=hash(JSON.stringify([grant.shared,grant.epoch]));
+      if(action==='changes'){
+        ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
+        return store.changes(scope,body.after,body.limit);
+      }
+      ensure(action==='push',404);
+      let row;
+      try{row=normalize(body.event);}catch{ensure(false);}
+      return store.push(scope,row);
+    }
+  };
+}
+
+// A single preconditioned commit advances the cursor, latest value and immutable
+// receipt together. No profile-sized document, plaintext or Render filesystem.
+export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.now,access=firestoreAccess({env,fetcher,now})}={}){
+  const project=env.FIRESTORE_MAIL_PROJECT;
+  ensure(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||''),503);
+  const base='projects/'+project+'/databases/(default)/documents';
+  const root=scope=>base+'/novarehab_profiles/'+scope;
+  async function request(path,data){
+    const r=await fetcher('https://firestore.googleapis.com/v1/'+path,{
+      method:data?'POST':'GET',signal:AbortSignal.timeout(12000),
+      headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},
+      ...(data?{body:JSON.stringify(data)}:{})
+    });
+    if(!data&&r.status===404)return null;
+    if(path.endsWith(':commit')&&[409,412].includes(r.status))return false;
+    ensure(r.ok,503);
+    return r.json();
+  }
+  function write(name,record,old,sequence){
+    const fields={record:{bytesValue:Buffer.from(JSON.stringify(record)).toString('base64')}};
+    if(sequence!==undefined)fields.sequence={integerValue:String(sequence)};
+    return {update:{name,fields},currentDocument:old?{updateTime:old.updateTime}:{exists:false}};
+  }
+  function unpack(doc){
+    if(doc===null)return null;
+    ensure(doc?.updateTime&&doc.fields?.record?.bytesValue,503);
+    return JSON.parse(Buffer.from(doc.fields.record.bytesValue,'base64'));
+  }
+  async function head(path){
+    const doc=await request(path),sequence=doc===null?0:unpack(doc).sequence;
+    ensure(number(sequence),503);
+    return {doc,sequence};
+  }
+  return {
+    async push(scope,row){
+      const path=root(scope),item=path+'/items/'+hash(key(row.kind,row.id)),receipt=path+'/events/'+hash(row.eventId);
+      const fingerprint=hash(JSON.stringify(row));
+      for(let attempt=0;attempt<4;attempt++){
+        const {doc,sequence}=await head(path);
+        const old=await request(item);
+        // Read receipt after item, so a response lost after commit cannot be mistaken for a stale edit.
+        const existing=unpack(await request(receipt));
+        if(existing){
+          ensure(existing.fingerprint===fingerprint,409);
+          return {revision:existing.revision,repeated:true};
+        }
+        const previous=unpack(old);
+        ensure((previous?.revision??0)===row.expected,409);
+        ensure(!row.deleted||previous&&!previous.deleted,409);
+        ensure(!previous||row.deleted||!immutable.has(row.kind),409);
+        const revision=row.expected+1,next=sequence+1;
+        ensure(number(next),503);
+        const result=await request(base+':commit',{writes:[
+          write(path,{sequence:next},doc),
+          write(item,{...row,revision,sequence:next},old,next),
+          write(receipt,{fingerprint,revision},null)
+        ]});
+        if(result)return {revision,repeated:false};
+      }
+      ensure(false,503);
+    },
+    async changes(scope,after,limit){
+      const path=root(scope);
+      ensure(after<=(await head(path)).sequence,409);
+      const rows=await request(path+':runQuery',{structuredQuery:{
+        from:[{collectionId:'items'}],
+        where:{fieldFilter:{field:{fieldPath:'sequence'},op:'GREATER_THAN',value:{integerValue:String(after)}}},
+        orderBy:[{field:{fieldPath:'sequence'},direction:'ASCENDING'}],limit:Math.min(limit+1,5)
+      }});
+      const records=[];let next=after,size=0,more=false;
+      for(const entry of rows){
+        if(!entry.document)continue;
+        const row=unpack(entry.document);
+        ensure(number(row.sequence)&&row.sequence>next&&row.revision===row.expected+1,503);
+        size+=Buffer.byteLength(JSON.stringify(row));
+        if(records.length===limit||size>768*1024){more=true;break;}
+        records.push(row);next=row.sequence;
+      }
+      return {records,next,more:more||records.length===5};
+    }
+  };
+}

@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {createBackend} from './server.mjs';
 import './ai-usage.test.mjs';
 import './delivery.test.mjs';
+import './profile-sync.test.mjs';
 import './cleanup.test.mjs';
 import './gmail.test.mjs';
 import './mail-ledger.test.mjs';
