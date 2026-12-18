@@ -77,6 +77,42 @@ def backup_reader_ui(active,owner,pref,marker):
  assert shell(f'cat {root}/active.properties')==active
  assert 'synthetic personal file' in shell('cat '+marker)
  assert 'CI Contact' in shell('cat '+pref)
+ # No device screen-lock credential is configured in this disposable emulator.
+ pack=json.loads(Path('app/src/main/assets/localization/sl.json').read_text())
+ if 'security.pin.archiveKey' in pack:
+  def open_archive():
+   n=node(seek('com.rehab2:id/txtStatusSpeed'),'com.rehab2:id/txtStatusSpeed')
+   x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+   shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1)
+   return seek(pack['security.pin.setupTitle'])
+  def field(tree,index,value):
+   f=[v for v in tree.iter('node') if v.get('class')=='android.widget.EditText'][index]
+   x1,y1,x2,y2=map(int,re.findall(r'\d+',f.get('bounds')))
+   shell(f'input tap {(x1+x2)//2} {(y1+y2)//2}');enter(value)
+  gate=open_archive()
+  assert filename[:8] in ''.join(v.get('text','') for v in gate.iter('node'))
+  field(gate,0,'b'*64);hide_keyboard()
+  tap(hierarchy()[0],'android:id/button1');time.sleep(3)
+  assert node(hierarchy()[0],'com.rehab2:id/txtStatusSpeed') is not None
+  gate=open_archive();field(gate,0,'a'*64);hide_keyboard()
+  tap(hierarchy()[0],'android:id/button1');time.sleep(3)
+  for i in range(2):
+   form=seek(pack['security.pin.newTitle'])
+   field(form,i,'628491')
+  hide_keyboard();tap(hierarchy()[0],'android:id/button1');time.sleep(3)
+  assert node(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced') is not None
+  restart()
+  n=node(seek('com.rehab2:id/txtStatusSpeed'),'com.rehab2:id/txtStatusSpeed')
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));x=(x1+x2)//2;y=(y1+y2)//2
+  shell(f'input swipe {x} {y} {x} {y} 1300');time.sleep(1)
+  assert node(hierarchy()[0],pack['security.pin.setupTitle']) is None
+  assert authenticate_new_access(hierarchy()[0],None)
+  tap(seek('com.rehab2:id/btnSettingsHubVideoMessages'),'com.rehab2:id/btnSettingsHubVideoMessages')
+  time.sleep(1)
+  assert authenticate_new_access(hierarchy()[0],None)
+  assert node(seek(pack['call.addContact']),pack['call.addContact']) is not None
+  checks.append('Offline archive proof refused wrong key, enrolled PIN, reopened after restart, reused fresh admin authentication for contacts')
+  restart()
  # Target only backup changes here. Full S0 remains a separate checkpoint scenario.
  probe=adb('shell','am','instrument','-w','-e','snapshotOnly','true','-e','snapshotInstalled','true','-e','s0CandidateHash',candidate_hash,'com.novarehab.ui850/.DumpInstrumentation')
  (out/'beta-s0-android.txt').write_text(probe);assert 'snapshotOnly=PASS' in probe,probe
