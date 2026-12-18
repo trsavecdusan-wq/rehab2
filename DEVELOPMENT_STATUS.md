@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Za fizični preizkus sta potrebni povezani napravi z urejenim dostopom in ločenim testnim profilom. Ne vsiljuj zaklepa.
+USER_ACTION: Za klic mora biti potrjena identiteta testnega para. Ne zahtevaj osebnih PIN-ov in ne menjaj aktivne povezave.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED podpisani 1082 / 11270 na b037c94c in obnovitveni 11271 iz 1078. WAITING_FOR_DEVICE. S0 PARTIAL.
+TEST_RESULTS: VERIFIED 1084 / 11272 na vseh treh napravah, tri nove šifrirane kopije in primerjava zunanjih datotek. S0 PARTIAL. Klici in aktivacija obnovljenega profila niso potrjeni.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · fizični preizkus 1082 in prehod vseh naprav na 1084
+
+[Rezultati po napravah, stanje dostopa in meje dokazov](docs/BETA_1_1084.md). Na SM-T575 je po prehodu iz 932 oznaka prvega dostopa potrjena. Na obeh tablicah sta preverjena HRANA in vračanje z NE. Na telefonu je omogočeno klicanje. Prehoda iz 932 in 1082 sta pred namestitvijo uspela na izoliranem emulatorju. Oba prehoda iz 1078 sta bila preverjena z odčitkom paketa in kontrolnih vsot. Zaščitenega dostopa na prvi tablici ne nadomeščamo s sistemskim zaklepom. Pravila prihodnjih namestitev in preizkusov so v [AGENTS.md](AGENTS.md).
 
 ## BETA 1 · 1.2.1082
 

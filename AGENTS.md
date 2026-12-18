@@ -5,3 +5,7 @@
 - Zahtevaj veljaven obstoječi certifikat, preverjeno gradnjo, višji sod versionCode, svežo preverjeno šifrirano kopijo z dostopnim ključem, preverjeno pripravo obnove in ustrezno podpisano pot povrnitve za izvorno različico. Ob nejasnem lastniškem dostopu, nepopolni kopiji ali nevarni migraciji zadrži samo prizadeto napravo. Lihi APK je namenjen izključno ločeni odobreni obnovi.
 - Ohrani osebne fotografije, ikone, razporeditve, kontakte, nastavitve in statistiko. Uporabi nadgradnjo na mestu. Nikoli ne odstrani REHAB, ne izbriši podatkov, ne obidi zaščite, ne vključi sistemskega zaklepa in ne zaženi radia. Javnega OTA ne spreminjaj.
 - Po namestitvi ponovno preberi versionName in versionCode, primerjaj podatke in preveri zagon. Po preizkusu vrni komunikator na glavno mrežo. Poročaj po napravah v tabeli z različico, uspehom namestitve, fizično preverjenimi funkcijami in odprtimi napakami. Rezultate emulatorja navajaj ločeno. Osebnih podatkov, kopij in skrivnosti nikoli ne dodaj v Git.
+
+## Preizkušanje zaščitenih funkcij
+
+Med preizkušanjem ne prosi uporabnika za PIN ali za ponavljajoče potrditve PIN-a. Na fizični napravi uporabi le veljavno, že potrjeno sejo z ustreznimi pravicami. Če je ni, zaščiteni korak označi kot blokiran in preveri vedenje na ločenem sintetičnem profilu. Ne vpisuj, shranjuj, ugibaj ali izvažaj osebnih kod, ne spreminjaj zaklepa Androida in ne uvajaj trajnega obvoda. Ne nadomeščaj aktivne povezave telefona brez potrditve njegove identitete.
