@@ -71,6 +71,44 @@ try{
   }
   if(!await tablet.evaluate(()=>window.spokenInvite))throw Error('Missing local invitation prompt');
   evidence.gameBothDirections=true;
+  await tablet.locator('#playToggle').click();
+  await tablet.locator('#playBoard button').nth(7).click();
+  await phone.locator('#playBoard .no').click();
+  await tablet.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+  evidence.rejectedGame=true;
+  await phone.locator('#playToggle').click();
+  await phone.locator('#playBoard button').nth(7).click();
+  await tablet.locator('#playBoard .yes').click();
+  await phone.locator('.puzzle').waitFor();
+  await tablet.evaluate(()=>{
+    NativeCall.choosePhoto=id=>{
+      // Synthetic image, no real file or camera used. Real Android confirmation is a separate test.
+      const canvas=document.createElement('canvas');
+      canvas.width=120;canvas.height=80;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='yellow';ctx.fillRect(0,0,60,80);
+      RehabPlay.setPhoto(id,canvas.toDataURL('image/jpeg').split(',')[1]);
+    };
+  });
+  await tablet.locator('#playBoard button').filter({hasText:'📷'}).click();
+  await phone.waitForFunction(()=>[...document.querySelectorAll('.puzzle button')].every(b=>b.style.backgroundImage.includes('data:image/jpeg')));
+  await tablet.locator('.puzzle .possible').first().click();
+  await tablet.locator('.puzzle .possible').nth(1).click();
+  await phone.waitForFunction(()=>document.querySelectorAll('.puzzle .possible').length>0||document.querySelectorAll('.puzzle button:disabled').length===6);
+  await phone.locator('#playBoard .no').click();
+  await tablet.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+  evidence.syntheticPuzzle=true;
+  await phone.locator('#playToggle').click();
+  await phone.locator('#playBoard button').first().click();
+  await tablet.locator('#playBoard .yes').click();
+  for(const p of pages)await p.locator('.rowCards').waitFor();
+  const first=(await tablet.locator('.tiles .possible').count())?tablet:phone;
+  await first.locator('.tiles .possible').first().click();
+  for(const p of pages)await p.waitForFunction(()=>document.querySelector('.rowCards')?.textContent!=='—');
+  if(await tablet.locator('.rowCards').innerText()!==await phone.locator('.rowCards').innerText())throw Error('Different table');
+  await tablet.locator('#playBoard .no').click();
+  await phone.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+  evidence.cardsOnBothEnds=true;
   for(const page of pages)await page.evaluate(()=>{window.originalPeer=pc;window.originalVideo=stream.getVideoTracks()[0];});
   for(const page of pages)await page.waitForFunction(()=>speechProtocol===2,null,{timeout:10000});
   await pages[0].evaluate(()=>chooseLanguage('sl'));

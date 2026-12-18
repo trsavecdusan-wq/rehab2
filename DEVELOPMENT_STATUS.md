@@ -1,21 +1,22 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / FIZIČNI PREGLED
+CURRENT_PACKAGE: BETA 1 / IGRE MED KLICEM IN VODENO UČENJE
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
-EFFORT_SOURCE: USER_DECLARED; nastavitev ni preverjena z orodjem
-USER_DECLARED_EFFORT: EXTRA HIGH
-REQUESTED_EFFORT: HIGH za pregled, EXTRA HIGH za varnostne spremembe
-NEXT_PACKAGE: Brez novega paketa. Počakaj na ugotovitve uporabnika.
-RECOMMENDED_EFFORT: HIGH za funkcionalni pregled, MEDIUM za rutinske vsebinske popravke
+REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
+NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Pregled ikon na SM-X306B in pripombe po številkah iz zasebnega kataloga. Uporabnik ne želi Androidovega zaklepa. Ne vključuj ga.
-SAFE_WORK_WHILE_WAITING: Brez novih paketov in brez sprememb javnega OTA.
-TEST_RESULTS: VERIFIED signed 1078 / 11266 on SM-X306B and VOG-L29. See physical findings below. SM-T575 blocked on 932. S0 NOT_COMPLETED.
-UPDATED_AT: 2026-12-14
+USER_ACTION: Za fizični preizkus sta potrebni povezani napravi z urejenim dostopom in ločenim testnim profilom. Ne vsiljuj zaklepa.
+SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
+TEST_RESULTS: VERIFIED podpisani kandidat 1.2.1080 / 11268 na 67290650. WAITING_FOR_DEVICE. S0 NOT_COMPLETED.
+UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1080
+
+[Navodila, dokazila, omejitve in sprejemna merila](docs/BETA_1_1080.md). Podpisani razvojni APK je pripravljen za ločeno laboratorijsko preverjanje. Preizkusi WebRTC so potekali v lokalnih brskalnikih. Androidov preizkuševalnik deluje samo v ločeni razhroščevalni namestitvi na emulatorju. Nobena fizična naprava ni bila nadgrajena. Za predhodno potrjeno stanje naprav glej poročilo 1078.
 
 ## BETA 1 – fizični pregled 1.2.1078
 
