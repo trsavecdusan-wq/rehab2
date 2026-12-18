@@ -1,0 +1,57 @@
+# Register zahtev BETA 1
+
+Pregled različice 1.2.1090 · razvoj · 18. 12. 2026
+
+Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
+
+| ID | Zahteva | NAROČENO | PROGRAMSKO IZVEDENO | STORITEV KONFIGURIRANA | TESTIRANO NA EMULATORJU | FIZIČNO PREVERJENO | POTRJENO ZA UPORABO | Dokaz ali naslednji pogoj |
+|---|---|---|---|---|---|---|---|---|
+| AAC01 | Mreža in NE | DA | DELNO | — | — | DELNO | — | Na obeh 1088 preizkušen vrh, prvih pet in HRANA. Primerjaj še globlje ravni. |
+| AAC02 | URI Soča in osebne slike | DA | DELNO | — | — | — | — | Preveri fizični izvoz ter preklop slogov za vsak obseg brez premikov. |
+| AAC03 | Obnovitev 58 poti | DA | DELNO | — | — | — | — | Po migraciji primerjaj vsako zgodovinsko pot tudi na kopiji profila. |
+| AAC04 | Zakasnitev, SL in UK govor | DA | DELNO | — | — | DELNO | — | Uporabnik preveril hitrosti in glasove v prejšnjih različicah. P95 in naravnost na 1088 ostajata odprta. |
+| AAC05 | Lokalizacija in izvozi | DA | DELNO | — | — | — | — | Preveriti vsak zaslon, PDF, CSV in dvojezične izpise. |
+| AAC06 | Dostopen voden skrbniški pregled | DA | DELNO | — | — | — | — | Dopolniti pomoč in poenotiti vidnost nastavitev. |
+| AAC07 | Ogledalo in fotoaparat | DA | DA | — | — | DA | — | P2 uporabnik potrdil orientacijo in posnetek. Ponoviti ob spremembi kamere. |
+| AAC08 | Vklop na napajanje, radio in MP3 | DA | DELNO | — | — | DELNO | — | Na drugi tablici potrjen priklop. Ohrani samostojen izklop radia. |
+| AI01 | Vidno dovoljeno poslušanje in ustavitev | DA | DELNO | — | — | — | — | Dokazati takojšnji preklic in zaustavitev v ozadju. |
+| AI02 | Prepis videoklica in jezik | DA | DELNO | — | — | — | — | Primerjati SL in UK, dovoljenja in lokalne prevode brez zamenjave izvirnika. |
+| AI03 | Slikovni odgovori okolice do tri, dodatni odgovori | DA | DA | — | — | — | — | 1090 lokalni preizkus na umetnem prepisu. Preizkusi dejanski vklop in govor po izbiri. |
+| AI04 | Naravni stavki in kontekst klica | DA | DELNO | — | — | — | — | Preizkusi več vprašanj v pogovoru in ločen govorni jezik. |
+| AI05 | Manjkajoči pomeni in težko dosegljive ikone | DA | DELNO | — | — | — | — | Loči obstoječi ID od manjkajočega in preveri podvojitve ter prevode. |
+| AI06 | Pregled, urejanje, zavrnitev in izvoz predlogov | DA | DELNO | — | — | — | — | Preveri izvoz v SL in UK ter ohranitev zavrnitve. |
+| AI07 | Ločen spomin in povrnitev prilagoditev | DA | DELNO | — | — | — | — | Preizkusi dva profila, izbris samo naučenega in preklic dovoljenja. |
+| AI08 | Varna uskladitev potrjenih izbir med tablicama | DA | — | — | — | — | — | Najprej potrdi strežniški povezavi, nato preveri konflikte in neodvisne preklice. |
+| AI09 | Osebne realistične ikone | DA | DELNO | — | — | — | — | 1090 simulirana storitev za 1–3 slike. Brez zunanjega pošiljanja do posebnega dovoljenja. |
+| AI10 | Kamera v komunikatorju, igrah in učenju | DA | DELNO | — | — | — | — | 1090 dodatni izbirni obseg. Fizično preveri vidnost in ustavitev. |
+| AI11 | Kamera v klicu in galeriji | DA | — | — | — | — | — | Preveri dovoljenje za ločeno analizo brez drugega zajema kamere. |
+| AI12 | Vidni odziv kot nepotrjen namig | DA | DELNO | — | — | — | — | Preveri zanesljivost pred uporabo za prilagajanje. Nikoli ne izbira sam. |
+| AI13 | Nadzorna plošča AI | DA | DELNO | — | — | — | — | Dopolni neodvisna stikala za ostale dejavnosti in prepis. |
+| AI14 | Stroški AI | DA | DELNO | — | — | — | — | Primerjaj merjeno porabo, omejitve, predpomnilnik in ponovitve. |
+| AI15 | Interesi in dnevni program | DA | DELNO | — | — | — | — | Preveri dejansko izbiro fotografij, kart, glasbe, zavrnitev in kasnejšo ponudbo. |
+| AI16 | Težavnost in nasprotnik | DA | DELNO | — | — | — | — | Preveri vse igre in naloge z različnimi zgodovinami. Hitrost dotika ne ocenjuje razumevanja. |
+| AI17 | Aktivni čas in statistika | DA | DELNO | — | — | — | — | Dopolni zajem podmenijev, pomoči, govora, izbire in zavrnitev brez štetja mirovanja. |
+| CALL01 | En profil, več naprav in en sprejem | DA | DELNO | — | — | DELNO | — | Dva uspešna fizična scenarija LAB. Potrebna produkcijska registracija in sočasen fizični sprejem. |
+| CALL02 | Wi-Fi, mobilno omrežje in TURN | DA | DELNO | — | — | DELNO | — | Wi-Fi v LAB. Mobilni test odložen na željo uporabnika. Preveri TURN na pravi povezavi. |
+| CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Odziv obvestila v LAB potrjen. Mediji po sprejemu iz Netflixa neuspešni. |
+| CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB. Preveri tudi produkcijo. |
+| CALL05 | Skupno učenje | DA | DA | — | — | DA | — | Dve dokončani dejavnosti 6/6 v LAB. Preveri tudi produkcijo. |
+| CALL06 | Dnevnik klicev in dogodkov | DA | DELNO | — | — | — | — | Dopolni sprejemno napravo, neuspele klice, aktivnosti in prikaz vseh izidov. |
+| CALL07 | Povabilo, obvestila in posodobitve telefona | DA | DELNO | — | — | DELNO | — | Preveri ponovno povezavo in zamujene klice brez zamenjave stika. |
+| CALL08 | Govor ikon in odmev | DA | DELNO | — | — | DELNO | — | Potrditi poslušanje v ločenih prostorih in nadaljevanje mikrofona. |
+| CALL09 | Prenos fotografij in ikon | DA | DELNO | — | — | — | — | Preveri izvor, dovoljenja, zasebnost in galerijo brez prepisovanja. |
+| MAIL01 | Poročilo po klicu in zgrešeni klici | DA | DELNO | — | — | DELNO | — | Preveri naslove, jezik, preklic in idempotentnost po izpadu. |
+| MAIL02 | Vmesno poročilo | DA | DELNO | — | — | — | — | Preveriti aktivno aplikacijo, več terminov in dejansko dostavo. |
+| MAIL03 | Večerni povzetek | DA | DELNO | — | — | — | — | Potrditi prejem v jeziku posameznega naslova in prilogo predlogov. |
+| MAIL04 | Tedenski povzetek | DA | DELNO | — | — | — | — | Preveriti izpad, ponovni zagon in enkratno dostavo. |
+| TV01 | Netflix na obeh tablicah | DA | DA | — | — | DA | — | Odprtje in vrnitev preizkušena. Uporabnikova prijava in predvajanje še čakajo. |
+| TV02 | YouTube in programi SL ter UK | DA | DELNO | — | — | DELNO | — | Odpraviti nalaganje spletnih programov in preveriti dejansko predvajanje. |
+| TV03 | Urejanje virov in priporočila | DA | DELNO | — | — | — | — | Preizkusi na ločenih profilih. Izbira vira ni trajanje gledanja. |
+| S0.1 | POMOČ in NUJNO | DA | DELNO | — | — | — | — | Preizkusi vsa stanja. |
+| S0.2 | Atomsko drevo | DA | DELNO | — | — | — | — | Preizkusi vse zapisovalnike in prekinitve. |
+| S0.3 | Šifrirana kopija in obnova | DA | DELNO | — | DELNO | DELNO | — | Preizkusiti prekinjeno aktivacijo in ponovni zagon. |
+| S0.4 | Stalni položaji | DA | DELNO | — | — | DELNO | — | Dokazati vse globine in osebne fotografije. |
+| S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | Preveriti zaščitene prehode brez obvodov. |
+| S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | Preizkusiti dejansko povrnitev v izolaciji. |
+| S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | Preveriti preklic med obdelavo. |
+| S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Samo preizkušeni deli. Odprti pogoji v poročilu 1088. |

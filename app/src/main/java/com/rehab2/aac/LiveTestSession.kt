@@ -79,32 +79,22 @@ object LiveTestSession {
     }
     fun attach(activity: Activity) {
         validate(activity)
-        // Only communicator screens replace the old stop overlay with a passive badge.
-        // The caregiver screen must keep its fixed stop button and listener.
-        if (activity.javaClass.simpleName !in setOf("MainActivity", "AacCommunicatorActivity")) return
-        activity.findViewById<Button>(R.id.btnLiveTestStop)?.apply {
-            visibility = View.GONE
-            setOnClickListener(null)
-        }
-        val content = activity.findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
-        val badge = content.findViewWithTag<android.widget.TextView>("monitoring_state_848")
-            ?: android.widget.TextView(activity).apply {
-                tag = "monitoring_state_848"
-                textSize = 10f
-                setTextColor(android.graphics.Color.WHITE)
-                setBackgroundColor(0xE6203039.toInt())
-                setPadding(6, 2, 6, 2)
-                isClickable = false
-                // Reserve layout space instead of covering flags or communication tiles.
-                val host = content.getChildAt(0) as? android.widget.LinearLayout
-                if (host != null) host.addView(this, 2.coerceAtMost(host.childCount), android.widget.LinearLayout.LayoutParams(-1, -2))
-            }
-        val state = LiveCapture.indicator(activity)
-        badge.text = com.rehab2.settings.L10n.uiText(activity,"screen.monitor.d1ad7a9f79e5")
-        badge.visibility = if (active) View.VISIBLE else View.GONE
-        badge.setOnClickListener { stop(); attach(activity) }
-        badge.isClickable = true
-        badge.contentDescription = com.rehab2.settings.L10n.uiText(activity,"screen.monitor.a95638681e97","p0" to state)
+        val control=activity.findViewById<Button>(R.id.btnLiveTestStop) ?: return
+        if(activity.javaClass.simpleName=="LiveCaptureActivity")return
+        val extended=activity.javaClass.simpleName in setOf("LearningActivity","GamesActivity")
+        control.visibility=if(active && (!extended || LiveCapture.extendedCamera(activity))) View.VISIBLE else View.GONE
+        if(control.visibility!=View.VISIBLE)return
+        val label=L10n.uiText(activity,"screen.monitor.df6a3f63a65c")+" · "+LiveCapture.indicator(activity)
+        if(control.text!=label)control.text=label
+        control.setOnClickListener { stop(); attach(activity) }
+    }
+    fun cameraStop(activity:Activity)=Button(activity).apply {
+        id=R.id.btnLiveTestStop
+        visibility=View.GONE
+        minHeight=(52*resources.displayMetrics.density).toInt()
+        setBackgroundColor(0xFF992B17.toInt())
+        setTextColor(android.graphics.Color.WHITE)
+        setOnClickListener { stop(); attach(activity) }
     }
     fun report(c:Context,language:String=com.rehab2.settings.L10n.professional(c)): String {
         com.rehab2.settings.L10n.init(c)

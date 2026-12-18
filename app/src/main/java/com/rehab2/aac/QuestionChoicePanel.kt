@@ -14,7 +14,7 @@ import android.widget.TextView
 import java.util.concurrent.Future
 
 /** Fixed sibling of the existing grid. Never overlays/reorders patient tiles; no text-only answers. */
-class QuestionChoicePanel(private val activity:Activity, grid:View,
+class QuestionChoicePanel(private val activity:Activity, private val grid:View,
     private val select:(AacItem,String)->Unit) {
     private fun t(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(activity,key,*args)
     private val handler=Handler(Looper.getMainLooper())
@@ -22,6 +22,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
     private val requests=ArrayList<Future<*>>()
     private val panel=LinearLayout(activity)
     private val status=TextView(activity)
+    private val more=android.widget.Button(activity)
     private val cards=ArrayList<LinearLayout>()
     private val images=ArrayList<ImageView>()
     private val labels=ArrayList<TextView>()
@@ -39,9 +40,21 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
         wrapper.addView(grid,LinearLayout.LayoutParams(if(wide)0 else -1,if(wide)-1 else 0,1f))
         panel.orientation=LinearLayout.VERTICAL
         panel.setBackgroundColor(Color.rgb(20,43,56));panel.setPadding(dp(6),dp(4),dp(6),dp(4))
-        wrapper.addView(panel,LinearLayout.LayoutParams(if(wide)dp(200) else -1,if(wide)-1 else dp(144)).apply { if(wide)marginStart=dp(8) else topMargin=dp(8) })
+        wrapper.addView(panel,LinearLayout.LayoutParams(if(wide)dp(248) else -1,if(wide)-1 else dp(144)).apply { if(wide)marginStart=dp(8) else topMargin=dp(8) })
         status.setTextColor(Color.WHITE);status.textSize=13f;status.gravity=Gravity.CENTER;status.maxLines=3
-        panel.addView(status,LinearLayout.LayoutParams(-1,dp(52)))
+        val commands=LinearLayout(activity).apply { orientation=LinearLayout.HORIZONTAL }
+        status.setOnClickListener { LiveTestSession.stop() }
+        status.setBackgroundColor(Color.rgb(146,34,40))
+        commands.addView(status,LinearLayout.LayoutParams(0,-1,1f))
+        more.text="↻"
+        more.contentDescription=t("content.answer.more")
+        more.setOnClickListener { LiveQuestionChoices.state.more(rendered) }
+        commands.addView(more,LinearLayout.LayoutParams(dp(54),-1))
+        commands.addView(android.widget.Button(activity).apply{
+            text="×";contentDescription=t("content.answer.dismiss")
+            setOnClickListener { LiveQuestionChoices.clear("dismissed") }
+        },LinearLayout.LayoutParams(dp(54),-1))
+        panel.addView(commands,LinearLayout.LayoutParams(-1,dp(52)))
         val choices=LinearLayout(activity).apply { orientation=if(wide)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
         panel.addView(choices,LinearLayout.LayoutParams(-1,0,1f))
         repeat(3) {
@@ -59,15 +72,10 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
     }
     private val refresh=object:Runnable { override fun run() {
         if(!running)return
-        val settings=LiveCaptureSettings.load(activity)
-        // Reserve the same area even if the configured service is currently unavailable.
-        panel.visibility=if(settings.microphone && settings.sendAi || LiveCapture.questionsEnabled())View.VISIBLE else View.GONE
-        status.text=when {
-            !LiveTestSession.active -> t("screen.monitor.87e5d835f78e")
-            LiveCapture.status.failed -> t("screen.monitor.b7f394d1c925")
-            !LiveCapture.audioVerified -> t("screen.monitor.aa0c42f9a172")
-            else -> t("screen.monitor.c608c83a2917")
-        }
+        val active=LiveCapture.questionsEnabled() && grid.visibility==View.VISIBLE && LiveCaptureSettings.load(activity).showAnswers
+        panel.visibility=if(active)View.VISIBLE else View.GONE
+        if(!active){handler.postDelayed(this,450);return}
+        status.text=t(if(LiveCapture.status.failed)"content.answer.stopFailed" else "content.answer.stop")
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
         val selectedLanguage=AacLanguageResolver.displayLanguage(activity)
@@ -82,6 +90,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
         requests.forEach { it.cancel(true) };requests.clear()
         rendered=batch?.serial ?: -1L;language=lang
         cards.indices.forEach { i -> cards[i].visibility=View.INVISIBLE;cards[i].setOnTouchListener(null);images[i].setImageDrawable(null) }
+        more.visibility=if((batch?.options?.size?:0)>3)View.VISIBLE else View.GONE
         if(batch==null)return
         var displayRecorded=false
         batch.ids.forEachIndexed { index,id ->
@@ -105,7 +114,7 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
                         MotionEvent.ACTION_UP -> {
                             view.isPressed=false
                             val owner=AacPatientImages.store(activity).currentPatientId()
-                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
+                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
                                 LiveQuestionChoices.state.cancelTouch()
                             } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
                                 LiveQuestionChoices.selected(it,id)
@@ -120,6 +129,6 @@ class QuestionChoicePanel(private val activity:Activity, grid:View,
         }
     }
     fun resume(){running=true;handler.removeCallbacks(refresh);handler.post(refresh)}
-    fun pause(){running=false;handler.removeCallbacks(refresh);requests.forEach{it.cancel(true)};rendered=-2L;LiveQuestionChoices.state.cancelTouch()}
+    fun pause(){panel.visibility=View.GONE;running=false;handler.removeCallbacks(refresh);requests.forEach{it.cancel(true)};rendered=-2L;LiveQuestionChoices.state.cancelTouch()}
     fun close(){pause();loader.close()}
 }

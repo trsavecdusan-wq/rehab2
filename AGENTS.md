@@ -15,3 +15,7 @@
 ## Preizkušanje zaščitenih funkcij
 
 Med preizkušanjem ne prosi uporabnika za PIN ali za ponavljajoče potrditve PIN-a. Na fizični napravi uporabi le veljavno, že potrjeno sejo z ustreznimi pravicami. Če je ni, zaščiteni korak označi kot blokiran in preveri vedenje na ločenem sintetičnem profilu. Ne vpisuj, shranjuj, ugibaj ali izvažaj osebnih kod, ne spreminjaj zaklepa Androida in ne uvajaj trajnega obvoda. Ne nadomeščaj aktivne povezave telefona brez potrditve njegove identitete.
+
+## Trajni register zahtev
+
+Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, posodobi številko pregleda in zaženi python3 tools/check_feature_register.py. Ob novih zahtevah dodaj trajne ID tudi v preverjevalnik. Ohraniti je treba vse zahteve. Preizkus na emulatorju, fizični preizkus v laboratoriju, produkcijsko delovanje in potrditev uporabnika so ločeni dokazi.

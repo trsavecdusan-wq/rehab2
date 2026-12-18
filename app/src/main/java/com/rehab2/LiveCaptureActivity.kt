@@ -22,6 +22,11 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private lateinit var cam:Switch
     private lateinit var ai:Switch
     private lateinit var raw:Switch
+    private lateinit var answers:Switch
+    private lateinit var activityCamera:Switch
+    private lateinit var discover:Switch
+    private lateinit var callMail:Switch
+    private lateinit var callImages:Switch
     private var reportEvents:Switch?=null
     private var clips:Switch?=null
     private var clipSharing:Switch?=null
@@ -63,6 +68,24 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(sendAi=enabled));LiveCapture.settingsChanged(this);sync()
             }
         }
+        activityCamera=toggle(t("content.answer.camera")) { enabled ->
+            choice(enabled,t("content.answer.cameraConsent")){
+                LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(activityCamera=enabled))
+                LiveCapture.settingsChanged(this)
+                sync()
+            }
+        }
+        discover=toggle(t("summary.discover")) { enabled ->
+            choice(enabled,t("summary.discoverConsent")){
+                LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(discover=enabled))
+                sync()
+            }
+        }
+        answers=toggle(t("content.answer.enable")) { enabled ->
+            LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(showAnswers=enabled))
+            LiveQuestionChoices.clear("settings_changed")
+            sync()
+        }
         raw=toggle(t("screen.monitor.1bdb8225ec29")){enabled->
             choice(enabled,t("screen.monitor.b0e9792a40a4")){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(keepRaw=enabled));LiveCapture.settingsChanged(this);sync()
@@ -83,6 +106,35 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         button(t("screen.monitor.527e3161e8ec")){LiveCapture.check(this){toast(it)}}
         text(t("screen.monitor.6e3e8404a85d"))
         val reportPrefs=LiveReporting.prefs(this)
+        callMail=toggle(t("summary.call")){enabled->
+            choice(enabled,t("summary.callConsent")){
+                reportPrefs.edit().putBoolean("callMail",enabled).apply()
+                if(!enabled)reportPrefs.edit().putBoolean("callImages",false).apply()
+                sync()
+            }
+        }
+        callImages=toggle(t("summary.images")){enabled->
+            choice(enabled,t("summary.imageConsent")){
+                reportPrefs.edit().putBoolean("callImages",enabled).apply()
+                sync()
+            }
+        }
+        text(t("summary.help"))
+        for(kind in ScheduledReports.defaults.keys){
+            button(t("summary.$kind")){schedule(kind)}
+        }
+        button(t("summary.preview")) {
+            val owner=LiveReporting.owner(this)
+            val now=System.currentTimeMillis()
+            val lang=com.rehab2.settings.L10n.ui(this)
+            Thread{
+                val body=runCatching{ScheduledReports.digest(applicationContext,owner,"weekly",now-604800000,now)[lang]}.getOrNull()
+                runOnUiThread{
+                    if(!isFinishing && !isDestroyed && owner==LiveReporting.owner(this))
+                        show(t("summary.preview"),body?:t("screen.monitor.425532bfd936"))
+                }
+            }.start()
+        }
         toggle(t("screen.monitor.306153c41032")) { enabled ->
             reportPrefs.edit().putBoolean("startup",enabled).apply()
         }.isChecked=reportPrefs.getBoolean("startup",false)
@@ -137,6 +189,8 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         }
         button(t("screen.monitor.6d82c7c0c2f5")){
             LiveCaptureSettings.save(this,LiveCaptureSettings.Settings());LiveTestSession.stop();LiveTestSession.clear()
+            LiveReporting.prefs(this).edit().putBoolean("callMail",false).putBoolean("callImages",false).apply()
+            ScheduledReports.defaults.keys.forEach { LiveReporting.prefs(this).edit().remove("enabled.$it").remove("to.$it").apply() }
             LiveReporting.prefs(this).edit().putBoolean("events",false).putBoolean("startup",false).apply();LiveReporting.cancelPending(this)
             EventClips.prefs(this).edit().putBoolean("capture",false).putBoolean("share",false).putBoolean("video",false).apply();EventVideo.cancel();EventClips.delete(this)
             LivePatientNotes.deleteReports(this);LivePatientNotes.deleteRaw(this);sync();toast(t("screen.monitor.d73c54a7527b"))
@@ -152,7 +206,48 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         setContentView(outer)
         SettingsGuide.install(this, SettingsGuideTopics.capture)
     }
-    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
+    private fun schedule(kind:String) {
+        val owner=LiveReporting.owner(this)
+        val p=LiveReporting.prefs(this)
+        val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,12,32,12)}
+        val times=EditText(this).apply{
+            setText(p.getString("times.$kind",ScheduledReports.defaults.getValue(kind)))
+            hint=t("summary.help")
+            panel.addView(this)
+        }
+        val before=ScheduledReports.scope(this,kind)
+        val boxes=ScheduledReports.addresses(this).associateWith{address->
+            CheckBox(this).apply {
+                text=address+" · "+(com.rehab2.settings.L10n.recipient(this@LiveCaptureActivity,address)
+                    ?:com.rehab2.settings.L10n.professional(this@LiveCaptureActivity))
+                isChecked=address in before
+                panel.addView(this)
+            }
+        }
+        if(boxes.isEmpty())panel.addView(TextView(this).apply{text=t("screen.monitor.09e147cb0ca0")})
+        val dialog=AlertDialog.Builder(this).setTitle(t("summary.$kind")).setMessage(t("summary.help"))
+            .setView(ScrollView(this).apply{addView(panel)})
+            .setNegativeButton(t("screen.monitor.245fb6f29e34"),null)
+            .setNeutralButton(t("summary.off")){_,_->
+                if(owner==LiveReporting.owner(this))p.edit().remove("enabled.$kind").remove("to.$kind").apply()
+            }.setPositiveButton(t("summary.on"),null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(owner!=LiveReporting.owner(this)){dialog.dismiss();return@setOnClickListener}
+            val value=times.text.toString().trim()
+            val chosen=boxes.filterValues{it.isChecked}.keys
+            if(chosen.isEmpty() || !ScheduledReports.addresses(this).containsAll(chosen) ||
+                runCatching{ReportClock.parse(value,if(kind=="interim")6 else 1)}.isFailure){
+                times.error=t("summary.invalid");return@setOnClickListener
+            }
+            val changed=chosen!=before.toSet() || value!=p.getString("times.$kind",null)
+            if(changed || p.getLong("enabled.$kind",0)==0L) {
+                p.edit().putString("times.$kind",value).putLong("enabled.$kind",System.currentTimeMillis())
+                    .putStringSet("to.$kind",chosen.map{com.rehab2.settings.L10n.recipientKey(it)}.toSet()).apply()
+            }
+            dialog.dismiss()
+        }
+    }
+    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;answers.isChecked=s.showAnswers;activityCamera.isChecked=s.activityCamera;discover.isChecked=s.discover;callMail.isChecked=LiveReporting.callMail(this);callImages.isChecked=LiveReporting.callImages(this);callImages.isEnabled=callMail.isChecked;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
         AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${EventClips.questionLabel(this,it)}" }.toTypedArray()){_,i->

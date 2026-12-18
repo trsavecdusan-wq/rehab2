@@ -233,6 +233,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         btnSpeakSentence = findViewById(R.id.btnAacSpeakSentence)
         btnClearSentence = findViewById(R.id.btnAacClearSentence)
         recycler = findViewById(R.id.recyclerAacTiles)
+        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,recycler,::speakQuestionAnswer)
         findViewById<Button>(R.id.btnAacPreviousContentPage).setOnClickListener {
             if (contentPageIndex > 0) {
                 contentPageIndex--
@@ -350,6 +351,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     override fun onPause() {
+        questionChoicePanel?.pause()
         cancelPendingSpeech()
         audioPlayer.stopCurrentSpeech()
         cancelPendingPartialAutoReturn()

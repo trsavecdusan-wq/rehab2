@@ -47,10 +47,10 @@ def parts(content_type, body):
     values = {}
     for part in message.iter_parts():
         name = part.get_param("name", header="content-disposition")
-        if name not in {"metadata", "reference", "system"} or name in values:
+        if name not in {"metadata", "reference", "reference2", "reference3", "system"} or name in values:
             raise ValueError("BAD_PARTS")
         values[name] = part.get_payload(decode=True)
-    if set(values) != {"metadata", "reference", "system"}:
+    if not {"metadata", "reference", "system"}.issubset(values):
         raise ValueError("MISSING_PARTS")
     if len(values["metadata"]) > 16_384:
         raise ValueError("METADATA_SIZE")
@@ -61,17 +61,24 @@ def parts(content_type, body):
         raise ValueError("ITEM_ID")
     if not isinstance(metadata.get("meaning"), str) or len(metadata["meaning"]) > 1000:
         raise ValueError("MEANING")
-    return metadata, pixels(values["reference"]), pixels(values["system"])
+    count = metadata.get("referenceCount", 1)
+    if type(count) is not int or count not in (1, 2, 3) or metadata.get("style", "realistic") != "realistic":
+        raise ValueError("REFERENCE_SCOPE")
+    names = ["reference", "reference2", "reference3"][:count]
+    if set(values) != {"metadata", "system", *names}:
+        raise ValueError("REFERENCE_COUNT")
+    refs = [pixels(values[name]) for name in names]
+    return metadata, refs if count > 1 else refs[0], pixels(values["system"])
 
 
 def prompt(metadata):
     return (
         "Create ONE AAC communication icon. Image 1 is the identity reference of the patient. "
-        "Image 2 is the exact system icon and is the authoritative reference for the illustration style, "
+        "Image 2 is the exact system icon. It defines only the "
         "meaning, gesture, camera angle, body framing, objects, colors and layout. "
         "Replace ONLY its main person with the person from image 1: preserve recognizable face, "
-        "hair, skin tone and approximate age. Render them in exactly the illustration style of image 2; "
-        "do not paste a photographic face or redesign the icon. Preserve pose, essential objects, "
+        "hair, skin tone and approximate age. Use a realistic photographic style. If present, images 3 and 4 are additional views of the same person. "
+        "Never paste faces. Produce a clothed person, no nudity or intimate anatomy. Preserve pose, essential objects, "
         "anatomical laterality and any body highlights. Patient LEFT in a front view is viewer RIGHT. "
         "Do not change the person's apparent identity or infer medical history. "
         "Do not add relatives, text, captions, logos, watermarks, extra fingers or body parts. "
@@ -114,14 +121,17 @@ def provider_post(url, headers, data, files, timeout, allow_redirects):
 
 
 def generate(metadata, reference, system, key, post=None):
+    refs = reference if isinstance(reference, list) else [reference]
+    if len(refs) != metadata.get("referenceCount", 1) or not 1 <= len(refs) <= 3:
+        raise ValueError("REFERENCE_COUNT")
     response = (post or provider_post)(
         "https://api.openai.com/v1/images/edits",
         headers={"Authorization": "Bearer " + key},
         data={"model": os.environ.get("IMAGE_MODEL", "gpt-image-1.5"), "prompt": prompt(metadata),
               "n": "1", "size": "1024x1024", "quality": "medium", "background": "transparent",
               "output_format": "png", "input_fidelity": "high"},
-        files=[("image[]", ("reference.png", reference, "image/png")),
-               ("image[]", ("system.png", system, "image/png"))],
+        files=[("image[]", ("reference.png", refs[0], "image/png")),
+               ("image[]", ("system.png", system, "image/png"))] + [("image[]", (f"view{i}.png", data, "image/png")) for i, data in enumerate(refs[1:], 2)],
         timeout=(15, 170), allow_redirects=False,
     )
     if response.status_code != 200:

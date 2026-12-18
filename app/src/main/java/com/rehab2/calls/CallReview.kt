@@ -29,9 +29,9 @@ object CallReview {
         val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
         val rows=result.optJSONArray("rows")?:JSONArray()
         val proposals=result.optJSONArray("proposals")?:JSONArray()
-        for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
+        if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
         val attachments=JSONArray()
-        if(proposals.length()==0 && used.isNotEmpty())runCatching {
+        if(LiveReporting.callImages(c) && proposals.length()==0 && used.isNotEmpty())runCatching {
             val icons=used.distinctBy{it.file?.path?:it.label}.take(100)
             val bitmap=android.graphics.Bitmap.createBitmap(640,((icons.size+3)/4)*160,android.graphics.Bitmap.Config.ARGB_8888)
             val canvas=android.graphics.Canvas(bitmap);canvas.drawColor(android.graphics.Color.WHITE)
@@ -68,7 +68,7 @@ object CallReview {
         val fresh=(0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optInt("seq")>cursor(call.id) }
         if(fresh.isEmpty())return
         val proposals=result.optJSONArray("proposals")?:JSONArray()
-        for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
+        if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
         val last=fresh.maxOf { it.optInt("seq") }
         sendReport(c,call.patient,"call-"+call.id+"-"+last,fresh,proposals,result.optBoolean("reviewUnavailable"))
         cursors[call.id]=last;while(cursors.size>20)cursors.remove(cursors.keys.first())

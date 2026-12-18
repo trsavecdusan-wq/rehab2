@@ -1293,6 +1293,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         mainAacQuestionText = findViewById(R.id.txtMainAacQuestion)
         hideMainAacQuestion()
         mainAacGridContainer = findViewById(R.id.mainAacGridContainer)
+        if(questionChoicePanel==null)questionChoicePanel=com.rehab2.aac.QuestionChoicePanel(this,mainAacGridContainer,::speakQuestionAnswer)
         ensureMainAacGridBindings()
         val fallbackItems = buildMainAacItems()
         AacContentBootstrap.ensurePatientStartupContent(this, fallbackItems)

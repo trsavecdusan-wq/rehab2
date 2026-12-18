@@ -728,6 +728,10 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             showChangeAdminPinDialog()
         }
 
+        findViewById<Button>(R.id.btnAiControls).apply {
+            text=t("content.answer.ai")
+            setOnClickListener { showAdminPinDialog { startActivity(Intent(this@SettingsActivity,LiveCaptureActivity::class.java)) } }
+        }
         findViewById<Button>(R.id.btnVideoSources).apply {
             text=t("tv.edit")
             setOnClickListener { showAdminPinDialog {
@@ -1059,6 +1063,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 setSettingsRangeVisible(content, R.id.txtStatusOrientationTitle, R.id.editStatusOrientationInfo)
             }
             SettingsSection.ADVANCED -> {
+                setSettingsChildVisible(R.id.btnAiControls)
                 setSettingsChildVisible(R.id.btnVideoSources)
                 setSettingsChildVisible(R.id.btnLiveTestSettings)
                 setSettingsChildVisible(R.id.btnSettingsModuleVideoCalls)
@@ -1211,6 +1216,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             R.id.helperAdvancedTools,
             R.id.btnChangeAdvancedSettingsPin,
             R.id.btnChangeAdminPin,
+            R.id.btnAiControls,
             R.id.btnVideoSources,
             R.id.btnRadioSettings,
             R.id.btnAacPackSettings,

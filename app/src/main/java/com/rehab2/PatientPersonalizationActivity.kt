@@ -25,15 +25,18 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private var candidatePatient: String? = null
     private var queue = ArrayDeque<String>()
     private var batchPatient: String? = null
+    private var approvedEndpoint=""
+    private var approvedCount=0
     private var busy = false
     @Volatile private var generationSerial = 0
     @Volatile private var closed = false
-    private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    private val picker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         val patient = pickerPatient; pickerPatient = null
-        if (uri != null && patient != null) {
+        if (uris.isNotEmpty() && patient != null) {
+            if(uris.size>3){status.text=t("personal.maxPhotos");return@registerForActivityResult}
             busy = true; status.text = t("screen.personal.856a7058e4f6")
             Thread {
-                val result = runCatching { service.importReference(patient, uri) }
+                val result = runCatching { service.importReferences(patient, uris) }
                 runOnUiThread {
                     if (!closed) {
                         busy = false
@@ -151,7 +154,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
             com.rehab2.aac.SpeechPreferencesDialog.show(this, guide)
         }
     }
-    private fun showReference() { preview.setImageURI(android.net.Uri.fromFile(service.reference(patientId()))) }
+    private fun showReference() { preview.setImageDrawable(null);preview.setImageURI(android.net.Uri.fromFile(service.reference(patientId()))) }
     private fun useThankYouReference() {
         val patient = patientId()
         val source = AacPatientImages.personalFile(this, "thank_you", includeAliases = false)
@@ -194,10 +197,12 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private fun confirmGeneration(patient: String, ids: List<String>) {
         if (patient != patientId()) { status.text = t("screen.personal.93e6e7ae7381"); return }
         if (ids.isEmpty()) return
-        val host = java.net.URI(service.configuration().getString("endpoint")).host
+        val endpoint=service.configuration().getString("endpoint")
+        val host=java.net.URI(endpoint).host
+        val count=service.count(patient)
         AlertDialog.Builder(this).setTitle(t("screen.personal.0425f6b4424b", "p0" to (ids.size).toString()))
-            .setMessage(t("screen.personal.80574de5f808", "p0" to (host).toString()))
-            .setPositiveButton(t("screen.personal.5b18a1a5284c")) { _, _ -> batchPatient = patient; queue = ArrayDeque(ids); next() }
+            .setMessage(t("personal.photoConsent","count" to count.toString(),"host" to host))
+            .setPositiveButton(t("screen.personal.5b18a1a5284c")) { _, _ -> approvedEndpoint=endpoint;approvedCount=count;batchPatient = patient; queue = ArrayDeque(ids); next() }
             .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
     }
     private fun next() {
@@ -210,7 +215,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         val serial = ++generationSerial
         busy = true; status.text = t("screen.personal.cdfeffb575b8", "p0" to (item).toString(), "p1" to (queue.size).toString())
         Thread {
-            val result = runCatching { service.generate(patient, item) { closed || serial != generationSerial } }
+            val result = runCatching { service.generate(patient, item,approvedEndpoint,approvedCount) { closed || serial != generationSerial } }
             runOnUiThread {
                 if (closed || serial != generationSerial) { result.getOrNull()?.delete(); return@runOnUiThread }
                 if (patient != patientId()) {

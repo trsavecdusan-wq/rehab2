@@ -353,6 +353,13 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btnAiControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+        <Button
             android:id="@+id/btnVideoSources"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -40,7 +40,18 @@ object LiveQuestionChoices {
             val catalog=runCatching { LiveSuggestions.catalog(c).filter { it.activeForPatient } }.getOrDefault(emptyList())
             val names=catalog.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
                 .associate { it.id to listOf(it.labelSl,it.labelUk.orEmpty()) }
-            val decision=QuestionAnswerEngine.analyze(text,catalog.map { it.id }.toSet(),names)
+            val available=catalog.map { it.id }.toSet()
+            val choices=com.rehab2.calls.CallQuestionIds.options(text,available)
+            val decision=QuestionAnswerEngine.analyze(text,available,names)?.let {
+                if(choices.isNotEmpty() && it.reason=="open_question_needs_manual_choice")
+                    it.copy(ids=choices,reason="open_choices") else it
+            }
+            val ranked=decision?.ids.orEmpty().let { ids ->
+                if(decision?.reason=="open_choices" && com.rehab2.aac.ai.AacObservation.enabledPatient(c)==owner){
+                    val favorite=runCatching { AacUsageStats.topSuggestion(c,ids) }.getOrNull()
+                    ids.sortedByDescending{it==favorite}
+                }else ids
+            }
             main.post {
                 if(epoch!=revision || !LiveCapture.questionSessionValid(sessionId,owner) ||
                     runCatching { AacPatientImages.store(c).currentPatientId() }.getOrNull()!=owner) {
@@ -50,12 +61,16 @@ object LiveQuestionChoices {
                 LiveTestSession.observationWithContext("question_recognized",text,startMs,L10n.message("monitor.system.recognized","language" to decision.language))
                 LiveTestSession.observationWithContext("question_ended","",endMs,L10n.message("monitor.system.questionEnded","start" to startMs,"end" to endMs))
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())
-                if(decision.reason !in setOf("explicit_two_options","specific_question"))
+                if(decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
-                // Review evidence only. No panel, automatic choice or speech on the communicator.
+                // Suggestions only. Speech requires a validated down/up on the same batch.
+                if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt)){
+                    items=catalog.associateBy { it.id }
+                }
                 LiveTestSession.record("question_candidates", decision.ids.joinToString())
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
-                if(decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question")) io.execute {
+                if(LiveCaptureSettings.load(c).discover && (decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))) io.execute {
+                    if(!LiveCaptureSettings.load(c).discover || !LiveCapture.questionSessionValid(sessionId,owner))return@execute
                     runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs) }
                 }
             }
@@ -73,7 +88,13 @@ object LiveQuestionChoices {
         clear("answer_$kind")
     }
     fun speechText(item:AacItem,language:String):String? {
-        if(language !in L10n.supported() || item.id !in setOf("no","yes","not_this"))return null
+        if(language !in L10n.supported())return null
+        if(item.id in setOf("water","tea","coffee","juice","bread","soup","outside","home","room","shop")){
+            // Preserve personal sentences and hand-edited translations.
+            val speech=AacLocalizedTextResolver.resolveSpeakText(item,language).trim().trimEnd('.')
+            val label=AacLocalizedTextResolver.resolveLabel(item,language).trim()
+            if(item.translationManualOverride || !speech.equals(label,true) || language !in setOf("sl","uk"))return null
+        }else if(item.id !in setOf("no","yes","not_this"))return null
         return L10n.text("content.answer.${item.id}",language)
     }
 }

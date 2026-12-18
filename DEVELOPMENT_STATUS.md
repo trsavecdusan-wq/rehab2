@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Pred vključitvijo skupine na strežniku preveri pripadnost obeh profilov in potrjeni stik. Brez PIN-ov ali zamenjave povezav.
+USER_ACTION: Dostop do Render prek GitHub čaka na potrditev. Pripadnost naprav je potrjena.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED 1086 / 11274 na treh napravah. REHAB LAB je zazvonil na obeh tablicah v treh poskusih. Dva medijska klica sta uspela, eden ni uspel. Produkcijska skupina BLOCKED. S0 PARTIAL.
+TEST_RESULTS: VERIFIED 1088 / 11276 na treh napravah. LAB dva celotna klica z igro in učenjem. FAILED_TEST sprejem iz Netflixa brez medijev. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1088 in razvoj 1090
+
+[Rezultati po napravah in S0](docs/BETA_1_1088.md) · [Register funkcij](docs/FEATURE_REGISTER.md) · [Nove nastavitve in meje preverjanja 1090](docs/BETA_1_1090.md). Na obeh tablicah je nameščen Netflix. Uporabnik bo prijavo izvedel pozneje. Lokalno testiranje klicev še ne potrjuje delovanja produkcijske skupine.
 
 ## BETA 1 · 1.2.1086 · en pacient, en kontakt, več naprav
 

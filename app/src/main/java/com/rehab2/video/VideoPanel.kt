@@ -166,7 +166,7 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
                 if(!permitted(Uri.parse(url))){w.stopLoading();info.text=t("unavailable")}
             }
             override fun onPageFinished(w:WebView,url:String){
-                if(web===w&&url==v.target&&info.text==t("wait")){
+                if(web===w&&url==v.target&&(info.text==t("wait")||info.text==t("timeout"))){
                     info.visibility=View.GONE
                     runCatching{catalog.record(v)}
                 }
@@ -175,6 +175,11 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
             override fun onReceivedHttpError(w:WebView,r:WebResourceRequest,e:WebResourceResponse){if(r.isForMainFrame)info.text=t("unavailable")}
         }
         root.addView(view,LinearLayout.LayoutParams(-1,(a.resources.displayMetrics.heightPixels-dp(330)).coerceAtLeast(dp(280))))
+        view.postDelayed({
+            if(web===view && info.visibility==View.VISIBLE && info.text==t("wait")){
+                info.text=t("timeout")
+            }
+        },15000)
         view.loadUrl(v.target)
     }
     fun manage(){

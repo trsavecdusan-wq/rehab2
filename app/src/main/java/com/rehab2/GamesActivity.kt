@@ -94,7 +94,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
         shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
+        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(shell);com.rehab2.aac.LiveTestSession.attach(this)
         root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@GamesActivity,if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
@@ -130,7 +130,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                     }
                 }
             }
-            layout.addView(solo!!.view,LinearLayout.LayoutParams(-1,0,1f));setContentView(layout)
+            layout.addView(solo!!.view,LinearLayout.LayoutParams(-1,0,1f));layout.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(layout);com.rehab2.aac.LiveTestSession.attach(this)
         }
     }
     private fun leaveSolo(){solo?.close();solo=null;loadHome()}

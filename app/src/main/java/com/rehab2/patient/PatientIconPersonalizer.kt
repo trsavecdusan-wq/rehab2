@@ -8,6 +8,7 @@ import com.rehab2.aac.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -29,7 +30,31 @@ class PatientIconPersonalizer(private val context: Context) {
     private fun checkPatient(patient: String) { check(AacPatientImages.store(context).currentPatientId() == patient) }
 
     /** Decode, orient and re-encode; original gallery file and EXIF are never uploaded. */
-    fun importReference(patient: String, uri: Uri) {
+    private var additional:List<ByteArray> = emptyList()
+    private var referenceOwner=""
+    private fun clearAdditional(){
+        additional.forEach { it.fill(0) }
+        additional=emptyList()
+        referenceOwner=""
+    }
+    fun count(patient:String)=if(referenceOwner==patient)additional.size+1 else 1
+    fun importReference(patient:String,uri:Uri)=importReferences(patient,listOf(uri))
+    fun importReferences(patient:String,uris:List<Uri>){
+        require(uris.size in 1..3)
+        checkPatient(patient)
+        // Extra views belong only to this edit session, never the next patient.
+        val normalized=uris.distinct().map { normalizeReference(patient,it) }
+        require(normalized.sumOf{it.size}<=8*1024*1024)
+        checkPatient(patient)
+        val file=android.util.AtomicFile(reference(patient))
+        val out=file.startWrite()
+        try { out.write(normalized.first());file.finishWrite(out) }
+        catch(e:Exception){file.failWrite(out);throw e}
+        clearAdditional()
+        referenceOwner=patient
+        additional=normalized.drop(1)
+    }
+    private fun normalizeReference(patient: String, uri: Uri):ByteArray {
         checkPatient(patient)
         val source = File.createTempFile("reference-", ".tmp", directory(patient))
         val pending = File.createTempFile("normalized-", ".png", directory(patient))
@@ -65,7 +90,8 @@ class PatientIconPersonalizer(private val context: Context) {
                 pending.outputStream().use { check(oriented.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally { if (oriented !== bitmap) oriented.recycle(); bitmap.recycle() }
             checkPatient(patient)
-            check(pending.renameTo(reference(patient))) { fail("personal.error.photoSave") }
+            require(pending.length() in 1L..8L*1024*1024)
+            return pending.readBytes()
         } finally { source.delete(); pending.delete() }
     }
 
@@ -92,7 +118,7 @@ class PatientIconPersonalizer(private val context: Context) {
         require(token.isNotBlank() && token.length <= 8192 && token.none { it == '\r' || it == '\n' })
         serviceStore().save(JSONObject().put("endpoint",endpoint.trim()).put("token",token.trim()))
     }
-    fun generate(patient: String, itemId: String, cancelled: () -> Boolean = { false }): File {
+    fun generate(patient: String, itemId: String, approvedEndpoint:String,approvedCount:Int,cancelled: () -> Boolean = { false }): File {
         check(!cancelled()) { fail("personal.error.cancelled") }
         checkPatient(patient)
         val item = eligible().single { it.id == itemId }
@@ -100,6 +126,7 @@ class PatientIconPersonalizer(private val context: Context) {
         val config = configuration()
         val endpoint = config.optString("endpoint"); val token = config.optString("token")
         require(endpoint.isNotBlank() && token.isNotBlank()) { fail("personal.error.serviceMissing") }
+        check(endpoint==approvedEndpoint && count(patient)==approvedCount)
         val uri = java.net.URI(endpoint)
         require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
         require(token.length <= 8192 && token.none { it == '\r' || it == '\n' })
@@ -107,9 +134,16 @@ class PatientIconPersonalizer(private val context: Context) {
         val metadata = JSONObject().put("requestId", requestId).put("itemId", item.id)
             .put("meaning", AacLocalizedTextResolver.resolveSpeakText(item, "sl"))
             .put("label", item.labelSl)
+        metadata.put("referenceCount",approvedCount).put("style","realistic")
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("metadata", metadata.toString())
             .addFormDataPart("reference", "reference.png", reference.asRequestBody("image/png".toMediaType()))
+            .apply {
+                if(referenceOwner==patient)additional.forEachIndexed { index,bytes ->
+                    val name="reference"+(index+2)
+                    addFormDataPart(name,"$name.png",bytes.toRequestBody("image/png".toMediaType()))
+                }
+            }
             .addFormDataPart("system", "system.png", systemImage(item.id).asRequestBody("image/png".toMediaType())).build()
         val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $token")
             .header("Accept", "image/png").post(body).build()
@@ -142,7 +176,7 @@ class PatientIconPersonalizer(private val context: Context) {
                         val row = IntArray(bitmap.width)
                         for (y in 0 until bitmap.height) {
                             bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
-                            for (pixel in row) { val alpha = pixel ushr 24; if (alpha < 255) transparent = true; if (alpha > 0) nonempty = true }
+                            for (pixel in row) { val alpha = pixel ushr 24; if (alpha == 0) transparent = true; if (alpha >= 128) nonempty = true }
                         }
                         require(transparent && nonempty)
                     } finally { bitmap.recycle() }
@@ -168,7 +202,7 @@ class PatientIconPersonalizer(private val context: Context) {
     companion object {
         val priorityIds = listOf("thank_you", "understand", "dont_understand", "pain", "cold", "hot",
             "bad", "good", "tired", "sleepy", "angry")
-        val personIds = priorityIds.toSet() + setOf("tired", "walk", "rest", "sleepy", "need_rest", "sad", "happy", "afraid", "bad", "good",
+        val personIds = priorityIds.toSet() + setOf("wash","wash_hands","shower","brush_teeth","hair","wc","dress","undress","clothes","shoes","food","eat","drink","water","breakfast","lunch","dinner","sleep","sit","stand","go_outside","tired", "walk", "rest", "sleepy", "need_rest", "sad", "happy", "afraid", "bad", "good",
             "feeling", "love_you", "rada_te_imam", "choose_myself", "show_you", "not_this", "not_here", "i_want",
             "cannot", "cannot_speak", "cannot_eat", "cannot_drink", "cannot_stand", "cannot_move", "cannot_understand",
             "pain", "head", "arm", "leg", "belly", "back", "chest", "throat", "chest_pain", "cannot_breathe",

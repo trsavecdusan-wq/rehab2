@@ -164,7 +164,10 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             main.post { if(remoteId.isEmpty() && !sessionReady)status=com.rehab2.settings.L10n.message("screen.monitor.939e8ed03b3f") }
         } }.start()
     }
-    private fun allowed(a: Activity) = a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
+    private fun activityOnly(a:Activity)=a.javaClass.simpleName in setOf("LearningActivity","GamesActivity")
+    fun extendedCamera(a:Activity)=activityOnly(a) && LiveTestSession.active && camera && sendAi &&
+        LiveCaptureSettings.load(a).let{it.camera && it.activityCamera && it.sendAi}
+    private fun allowed(a: Activity) = extendedCamera(a) || a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
     private fun valid(epoch: Int) = epoch==captureGeneration && sessionReady && LiveTestSession.active
     private fun unlocked(c:Context):Boolean = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
         !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
@@ -175,7 +178,10 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         if (!unlocked(a) || !policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
         if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return}
         stopCapture(); val epoch=captureGeneration
-        if(mic) {
+        LiveTestSession.attach(a)
+        if(a.javaClass.simpleName!="LiveTestActivity" &&
+            a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)?.visibility!=android.view.View.VISIBLE)return
+        if(mic && !activityOnly(a)) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(epoch)
             else { mic=false; status=com.rehab2.settings.L10n.message("screen.monitor.cec80fc114ff") }
         }
@@ -186,7 +192,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         main.post(object:Runnable{override fun run(){
             if(!valid(epoch))return
             app?.let { LiveTestSession.validate(it) }
-            if(!unlocked(a)){stopCapture();LiveQuestionChoices.clear("screen_locked");return}
+            if(!unlocked(a) || !allowed(a) || (a.javaClass.simpleName!="LiveTestActivity" &&
+                a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)?.isShown!=true)){stopCapture();LiveQuestionChoices.clear("screen_locked");return}
             if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return }
             main.postDelayed(this,1000)
         }})
@@ -349,7 +356,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                     L10n.message("monitor.system.transcript","start" to body.optLong("startMs"),"end" to body.optLong("endMs"))
                 else {
                     val observation=if(kind=="audio")"noSpeech" else result.optString("text")
-                        .takeIf { it in setOf("head_up_down","head_left_right","head_turn","gaze_away") }?:"noObservation"
+                        .takeIf { it in setOf("head_up_down","head_left_right","head_turn","gaze_away","smile","expression_change") }?:"noObservation"
                     L10n.message("monitor.system.observation","start" to body.optLong("startMs"),"end" to body.optLong("endMs"),
                         "description" to L10n.message("monitor.system.$observation"))
                 }

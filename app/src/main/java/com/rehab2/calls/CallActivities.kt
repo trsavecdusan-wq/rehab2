@@ -166,7 +166,7 @@ internal class CallActivities(
         io.execute {
             val items=runCatching{
                 val catalog=LiveSuggestions.catalog(a).filter{it.activeForPatient}.associateBy{it.id}
-                val ids=CallQuestionIds.find(raw,catalog.keys)
+                val ids=CallQuestionIds.options(raw,catalog.keys)
                 val pick=if(com.rehab2.aac.ai.AacObservation.enabledPatient(a)==call.patient)
                     AacUsageStats.topSuggestion(a,ids.toList()) else null
                 ids.sortedByDescending{it==pick}.mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
@@ -178,13 +178,17 @@ internal class CallActivities(
                 val row=LinearLayout(a);answers=row
                 header()?.addView(row,LinearLayout.LayoutParams(-1,dp(88)))
                 layout()
-                items.forEach{item->
+                var start=0
+                val more=Button(a).apply{text="↻";contentDescription=L10n.uiText(a,"content.answer.more")}
+                fun renderOptions(){
+                row.removeAllViews()
+                items.drop(start).take(3).forEach{item->
                     val b=ImageButton(a).apply{
                         scaleType=ImageView.ScaleType.FIT_CENTER
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
                         isEnabled=false
                         setOnClickListener {
-                            if(valid()&&row===answers&&!expanded&&CallTranscription.enabled(a)){
+                            if(valid()&&row===answers&&parent===row&&!expanded&&CallTranscription.enabled(a)){
                                 clearAnswers();reply(item,CallNetwork.active?.language?:call.language)
                             }
                         }
@@ -194,7 +198,16 @@ internal class CallActivities(
                         if(valid()&&row===answers&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
                     }
                 }
-                row.addView(Button(a).apply{text="×";contentDescription=text("no");setOnClickListener{clearAnswers()}},LinearLayout.LayoutParams(dp(64),-1))
+                if(items.size>3)row.addView(more,LinearLayout.LayoutParams(dp(58),-1))
+                row.addView(Button(a).apply{text="×";contentDescription=L10n.uiText(a,"content.answer.dismiss");setOnClickListener{clearAnswers()}},LinearLayout.LayoutParams(dp(58),-1))
+                }
+                more.setOnClickListener {
+                    if(valid()&&row===answers&&!expanded&&CallTranscription.enabled(a)){
+                        start=if(start+3<items.size)start+3 else 0
+                        renderOptions()
+                    }
+                }
+                renderOptions()
             }
         }
     }

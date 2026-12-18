@@ -1,0 +1,76 @@
+package com.rehab2.aac
+
+import android.content.Context
+import com.rehab2.settings.L10n
+import com.rehab2.rehabilitation.LearningRepository
+import com.rehab2.rehabilitation.PersonalGuide
+import java.util.TimeZone
+
+internal object ScheduledReports {
+    val defaults=mapOf("interim" to "10:00,14:00,17:00","evening" to "20:00","weekly" to "20:30")
+    fun addresses(c:Context)=AacEmailRecipients.load(c).map{it.trim()}.filter{it.isNotBlank()}.distinctBy{L10n.recipientKey(it)}
+    fun scope(c:Context,kind:String):List<String>{
+        val allowed=LiveReporting.prefs(c).getStringSet("to.$kind",emptySet()).orEmpty()
+        return addresses(c).filter{L10n.recipientKey(it) in allowed}
+    }
+    fun allowed(c:Context,owner:String,kind:String,config:Long,targets:List<String>):Boolean {
+        if(kind !in defaults || config<=0 || owner!=LiveReporting.owner(c))return false
+        val p=LiveReporting.prefs(c)
+        return p.getLong("enabled.$kind",0)==config && targets.isNotEmpty() &&
+            scope(c,kind).containsAll(targets) && owner==LiveReporting.owner(c)
+    }
+
+    /** Counts only. Never copy a transcript, name, raw diagnostic or patient image into a digest. */
+    fun digest(c:Context,owner:String,kind:String,from:Long,to:Long):Map<String,String>{
+        require(owner==LiveReporting.owner(c) && kind in defaults)
+        val drafts=DevelopmentDrafts.rows(c,owner).filter{it.optLong("createdAt") in from until to}
+        return LearningRepository(c).use{repo->
+            val guide=PersonalGuide(repo.db,owner)
+            val events=guide.events().filter{it.optLong("at") in from until to}
+            val intervals=guide.intervals(from,to).values.flatten().sortedBy{it.start}
+            var last=from
+            var measured=0L
+            for(span in intervals){
+                measured+=(span.end-maxOf(last,span.start)).coerceAtLeast(0L)
+                last=maxOf(last,span.end)
+            }
+            val enabled=guide.permission().enabled
+            check(owner==LiveReporting.owner(c))
+            L10n.supported().associateWith{lang->
+                fun n(v:Number)=L10n.number(v,lang)
+                buildString{
+                    appendLine(L10n.text("summary.$kind",lang))
+                    appendLine(L10n.date(from,lang)+" – "+L10n.date(to,lang))
+                    appendLine(L10n.text("summary.drafts",lang,"all" to n(drafts.size),
+                        "pending" to n(drafts.count{it.optString("state")=="pending"})))
+                    if(enabled)append(L10n.text("summary.stats",lang,
+                        "seconds" to n(measured/1000),
+                        "practice" to n(events.count{it.optString("module")=="practice"}),
+                        "stops" to n(events.count{it.optString("outcome") in setOf("STOPPED","DECLINED")}),
+                        "music" to n(events.count{it.optString("module")=="music" && it.optString("outcome")=="PLAYED"}),
+                        "video" to n(events.count{it.optString("module")=="video"})))
+                }
+            }
+        }
+    }
+
+    fun tick(c:Context,owner:String,queue:(String,String,Long,List<String>,Map<String,String>)->Boolean) {
+        if(owner!=LiveReporting.owner(c))return
+        val p=LiveReporting.prefs(c)
+        val now=System.currentTimeMillis()
+        for((kind,default) in defaults){
+            val config=p.getLong("enabled.$kind",0)
+            if(config<=0)continue
+            val after=maxOf(config,p.getLong("last.$kind",0))
+            val at=ReportClock.next(after,now,p.getString("times.$kind",default)?:default,kind=="weekly",TimeZone.getDefault())
+            if(at==0L)continue
+            val targets=scope(c,kind)
+            if(!allowed(c,owner,kind,config,targets))continue
+            val body=digest(c,owner,kind,maxOf(after,now-7*86400000L),at)
+            val id=java.util.UUID.nameUUIDFromBytes("summary|$owner|$kind|$at".toByteArray()).toString()
+            if(allowed(c,owner,kind,config,targets) && queue(id,kind,config,targets,body)){
+                check(p.edit().putLong("last.$kind",at).commit())
+            }
+        }
+    }
+}

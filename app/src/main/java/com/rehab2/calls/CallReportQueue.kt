@@ -61,7 +61,7 @@ object CallReportQueue {
                     }
                     check(CallContactStore.patient(app)==patient)
                     check(CallNetwork.request(app,"ackReview",body).optBoolean("acknowledged"))
-                    file.delete();currentStatus=Status("queued")
+                    file.delete();currentStatus=Status(if(com.rehab2.aac.LiveReporting.callMail(app))"queued" else "mailOff")
                 }catch(_:Exception){
                     val attempts=row.optInt("attempts")+1;row.put("attempts",attempts).put("nextAt",now+minOf(3600000L,30000L*(1L shl minOf(attempts,6))));save(file,row)
                     currentStatus=Status("retry",attempts);CallDiagnostics.event(app,"FINAL_REPORT_PENDING",JSONObject().put("attempt",attempts))

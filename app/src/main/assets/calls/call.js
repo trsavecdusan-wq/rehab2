@@ -2,8 +2,16 @@
 let cfg,pc,stream,channel,after=0,stopped=false,busy=false,started=false,timer,seq=0,lastSeq=-1,failedAt=0,ice=[],assetQueue=Promise.resolve(),incoming=null,lastRestart=0;
 let booted=false,mediaPromise=null,epoch=0,retries=0,generation=0,negotiating=false,captureUpdating=false,watchdog,statsTimer,setupAt=0,lastStats=0;
 const MAX_RETRIES=3,SETUP_LIMIT=60000;
+let awaitingAnswerSince=0;
+function restartDue(now){
+ // Cold Android WebView startup after accepting a notification can take
+ // longer than 10s. Don't roll back a live offer as its answer is being polled.
+ if(!failedAt||!started||busy||negotiating||now-lastRestart<10000)return false;
+ return awaitingAnswerSince && pc?.signalingState==='have-local-offer'
+   ? now-awaitingAnswerSince>=25000 : now-failedAt>=10000;
+}
 function diag(event,details={}){try{NativeCall.diagnostic?.(event,JSON.stringify(details));}catch{}}
-function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|TimeoutError)$/.test(name)?name:/^(HTTP_[1-5][0-9]{2}|BACKEND_FAILURE)$/.test(e?.code)?e.code:'UNKNOWN';}
+function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|ReferenceError|SyntaxError|InvalidAccessError|RTCError|TimeoutError)$/.test(name)?name:/^(HTTP_[1-5][0-9]{2}|BACKEND_FAILURE)$/.test(e?.code)?e.code:'UNKNOWN';}
 function permanent(e){return ['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError','SecurityError','TypeError'].includes(e?.name)||/^HTTP_(400|401|403|404|409|410|422)$/.test(e?.code);}
 function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('web.failed',{code});}
 const pending=new Map(),assets=new Map(),acknowledgements=new Map();let ticket=0,transfer=0,speechGeneration=0,remoteGeneration=0,remoteSound=null;
@@ -95,7 +103,7 @@ async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
  if(pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'});}
  if(pc.signalingState!=='stable')return;
  generation++;await pc.setLocalDescription(await pc.createOffer({iceRestart:started}));
- await api('signal',{kind:'offer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});diag('SDP_SENT',{stage:'offer',generation});
+ await api('signal',{kind:'offer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});awaitingAnswerSince=Date.now();diag('SDP_SENT',{stage:'offer',generation});
  }finally{negotiating=false;}}
 async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestart<5000)return;
  if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
@@ -259,28 +267,38 @@ async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')re
  if(pair)diag('SELECTED_PAIR',{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType,bytesSent:pair.bytesSent,bytesReceived:pair.bytesReceived,rtt:Math.round((pair.currentRoundTripTime||0)*1000)});
  for(const r of stats.values())if(r.type==='inbound-rtp')diag('RECEIVED_MEDIA',{stage:r.kind,bytesReceived:r.bytesReceived,frames:r.framesDecoded||0,packetsLost:r.packetsLost,jitterMs:Math.round((r.jitter||0)*1000),concealedSamples:r.concealedSamples,totalSamplesReceived:r.totalSamplesReceived});
  }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
-async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
+async function poll(){if(stopped||busy)return;busy=true;let stage='poll';try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
  if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}
- if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();await media();if(stopped)return;
+ if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();stage='media';await media();if(stopped)return;
   for(const e of r.events||[]){if(e.seq<=after)continue;
+   stage=e.kind;
+   // A bad event must never poison the entire history. Transient transport
+   // errors are retried, but rejected SDP is superseded by a fresh offer.
+   try{
    if(e.kind==='restart'&&cfg.role===cfg.caller)await networkChanged();
    if(e.kind==='offer'){
     const g=e.payload.generation??0;
     if(Number.isSafeInteger(g)&&g>=generation){generation=g;if(pc.remoteDescription?.sdp!==e.payload.sdp){await pc.setRemoteDescription({type:'offer',sdp:e.payload.sdp});await flushIce();await pc.setLocalDescription(await pc.createAnswer());}
      await api('signal',{kind:'answer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});diag('SDP_SENT',{stage:'answer',generation});}
    }
-   if(e.kind==='answer'&&(e.payload.generation===undefined||e.payload.generation===generation)&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription({type:'answer',sdp:e.payload.sdp});await flushIce();diag('SDP_RECEIVED',{stage:'answer',generation});}
-   if(e.kind==='ice')await candidate(e.payload);after=e.seq;
+   if(e.kind==='answer'&&(e.payload.generation===undefined||e.payload.generation===generation)&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription({type:'answer',sdp:e.payload.sdp});awaitingAnswerSince=0;await flushIce();diag('SDP_RECEIVED',{stage:'answer',generation});}
+   if(e.kind==='ice')await candidate(e.payload);
+   }catch(error){
+    if(!['answer','offer','ice'].includes(e.kind)||error?.code==='BACKEND_FAILURE'||typeof error?.code==='string'&&error.code.startsWith('HTTP_')||error?.name==='TimeoutError')throw error;
+    diag('SIGNAL_REJECTED',{stage,error:errorCode(error),generation});
+    if(!failedAt)failedAt=Date.now();
+   }
+   after=e.seq;
   }
   // AI/consent is optional and never awaited by SDP, ICE or the polling loop.
   if(pc.connectionState==='connected'&&!captureUpdating){captureUpdating=true;Promise.resolve().then(()=>captureState(r)).catch(e=>diag('TRANSCRIPTION_ERROR',{error:errorCode(e)})).finally(()=>{captureUpdating=false;});}
  }else status(r.pushDelivery==='failed'?'web.notificationFailed':'web.calling');
- }catch(e){diag('CALL_ERROR',{error:errorCode(e),attempt:retries});if(permanent(e)){fatal(errorCode(e));return;}
+ }catch(e){diag('CALL_ERROR',{stage,error:errorCode(e),attempt:retries});if(permanent(e)){fatal(errorCode(e));return;}
   if(!started){stopCapture();stream?.getTracks().forEach(t=>t.stop());stream=null;pc?.close();pc=null;retries++;if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}}
   if(!failedAt)failedAt=Date.now();status('web.temporaryFailure');
  }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
 function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLanguage=config.recognitionLanguage||config.language;if(!globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage])throw Error('UNSUPPORTED_UI_LANGUAGE');for(const [id,key,attribute] of [['language','web.changeLanguage','aria-label'],['remote','web.peer','aria-label'],['local','web.camera','aria-label'],['symbol','web.receivedSymbol','alt']])$(id).setAttribute(attribute,t(key));$('capture').textContent=t('web.transcription');setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';globalThis.RehabPlay?.boot();showPortrait();applyLanguage(cfg.language||'sl');status('web.connecting');diag('BOOT',{state:cfg.role});
- watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(failedAt&&started&&Date.now()-failedAt>=10000&&Date.now()-lastRestart>=10000)networkChanged();},1000);
+ watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(restartDue(Date.now()))networkChanged();},1000);
  statsTimer=setInterval(mediaStats,10000);
  // Show the caller's preview while ringing; one shared acquisition promise.
  localPreview().catch(e=>{diag('PREVIEW_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));});poll();}

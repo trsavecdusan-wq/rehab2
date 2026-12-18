@@ -189,3 +189,23 @@ test('A rejected early candidate must not block an answer or keep replaying the 
  assert.equal(run("received.join()"),'working');
  assert.equal(events.filter(([e])=>e==='ICE_REJECTED').length,1);
 });
+
+test('cold launch: answer arriving on the 10s boundary still completes the original negotiation',async()=>{
+ const {run}=fixture();
+ run(`started=true;generation=1;failedAt=100000;awaitingAnswerSince=100000;
+ pc={signalingState:'have-local-offer',setRemoteDescription:async d=>{pc.remoteDescription=d;pc.signalingState='stable'}};
+ api=async()=>({id:'call',state:'accepted',events:[{seq:1,kind:'answer',payload:{sdp:'ok',generation:1}}]})`);
+ assert.equal(run("restartDue(110000)"),false);
+ assert.equal(run("restartDue(125000)"),true);
+ assert.equal(run("busy=true;restartDue(125000)"),false);
+ await run('busy=false;poll()');
+ assert.equal(run('awaitingAnswerSince'),0);assert.equal(run('after'),1);assert.equal(run('generation'),1);
+});
+test('a rejected SDP does not starve a valid later generation or leak private contents',async()=>{
+ const {run,events}=fixture();
+ run(`started=true;pc={signalingState:'stable',setRemoteDescription:async d=>{if(d.sdp==='bad')throw Error('private data');pc.remoteDescription=d},
+ createAnswer:async()=>({type:'answer',sdp:'safe'}),setLocalDescription:async d=>pc.localDescription=d};
+ api=async()=>({id:'call',state:'accepted',events:[{seq:1,kind:'offer',payload:{generation:1,sdp:'bad'}},{seq:2,kind:'offer',payload:{generation:2,sdp:'good'}}]})`);
+ await run('poll()');assert.equal(run('after'),2);assert.equal(run('generation'),2);
+ assert(events.some(([e])=>e==='SIGNAL_REJECTED'));assert(!JSON.stringify(events).includes('private data'));
+});

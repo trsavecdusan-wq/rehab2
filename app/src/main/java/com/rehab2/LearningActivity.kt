@@ -75,7 +75,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }
     }
     private fun page(title:String){screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(12));setBackgroundColor(RehabDesign.background)}
-        setContentView(ScrollView(this).apply{addView(root)})
+        setContentView(android.widget.LinearLayout(this).apply{
+            orientation=android.widget.LinearLayout.VERTICAL
+            addView(com.rehab2.aac.LiveTestSession.cameraStop(this@LearningActivity))
+            addView(ScrollView(this@LearningActivity).apply{addView(root)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        })
         // Full-width exit remains reachable with either hand, independent of right/left answer placement.
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
         root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})

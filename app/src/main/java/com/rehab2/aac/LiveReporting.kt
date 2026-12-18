@@ -59,10 +59,13 @@ object LiveReporting {
             flushAndSend(c)
         }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.b81c800c4ad1").copy(failed=true) } }
     }
+    fun callMail(c:Context)=prefs(c).getBoolean("callMail",true)
+    fun callImages(c:Context)=prefs(c).getBoolean("callImages",false)
     fun callReview(c: Context, patient: String, id: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
         worker.execute {
             val stored=runCatching {
                 check(owner(c)==patient)
+                if(!callMail(c))return@runCatching true
                 put(c, patient, id, "call", texts, attachments)
             }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.442f4dc1f3c8").copy(failed=true);false }
             onStored(stored)
@@ -72,7 +75,7 @@ object LiveReporting {
     /** Stable call ID plus a durable receipt prevents re-queuing after outbox cleanup/restart. */
     fun missedCall(c:Context,patient:String,id:String,texts:Map<String,String>) {
         worker.execute { runCatching {
-            if(owner(c)!=patient)return@runCatching
+            if(owner(c)!=patient || !callMail(c))return@runCatching
             val receipts=c.getSharedPreferences("call_mail_$patient",Context.MODE_PRIVATE)
             val stored=JSONArray(receipts.getString("queued_ids","[]"))
             val sent=(0 until stored.length()).map{stored.getString(it)}
@@ -83,9 +86,10 @@ object LiveReporting {
             }
         }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.ec95c81ae4b9") } }
     }
-    private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray()): Boolean {
+    private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(),
+                    optedIn:List<String>?=null, config:Long=0): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
-        val to = AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val to = optedIn ?: AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = com.rehab2.settings.L10n.message("screen.monitor.09e147cb0ca0"); return false }
         val folder = dir(c, patient)
         val file = File(folder, "mail-$id.json"); if (file.exists()) return true
@@ -94,7 +98,7 @@ object LiveReporting {
         val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
-        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("createdAt", System.currentTimeMillis())
+        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("createdAt", System.currentTimeMillis())
             .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = com.rehab2.settings.L10n.message("screen.monitor.df92313af302")
         return true
@@ -126,6 +130,11 @@ object LiveReporting {
             }
         }
         val patient = owner(c); val folder = dir(c, patient); val preferences = prefs(c)
+        runCatching {
+            ScheduledReports.tick(c,patient){id,type,stamp,targets,body->
+                put(c,patient,id,type,body,optedIn=targets,config=stamp)
+            }
+        }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
         val events = File(folder, "pending-events.json")
         if (!preferences.getBoolean("events", false)) events.delete()
         else if (events.exists()) {
@@ -152,12 +161,25 @@ object LiveReporting {
             val row = read(file); val age = System.currentTimeMillis() - row.getLong("createdAt")
             if (age > 7 * 86400000L) { file.delete(); return@forEach }
             if (row.optString("state") in setOf("accepted", "expired", "cancelled", "manual_review")) return@forEach
-            if ((row.getString("kind") == "startup" && !preferences.getBoolean("startup", false)) ||
+            val kind=row.getString("kind")
+            val summary=kind in ScheduledReports.defaults
+            fun approved():Boolean {
+                if(!summary && kind!="call")return true
+                val targets=row.getJSONArray("to").let{a->(0 until a.length()).map{a.getString(it)}}
+                if(summary)return ScheduledReports.allowed(c,patient,kind,row.optLong("config"),targets)
+                val files=row.optJSONArray("attachments")?:JSONArray()
+                val usesImages=(0 until files.length()).any{
+                    files.getJSONObject(it).optString("filename")=="uporabljene-ikone.jpg"
+                }
+                return ReportClock.permits(callMail(c),callImages(c),usesImages,targets,ScheduledReports.addresses(c))
+            }
+            if (!approved() || (row.getString("kind") == "startup" && !preferences.getBoolean("startup", false)) ||
                 (row.getString("kind") == "events" && !preferences.getBoolean("events", false))) {
                 row.put("state", "cancelled"); save(file, row); return@forEach
             }
             // Provider's idempotency window is 24h. Never auto-resend an uncertain old request.
-            if (age > 23 * 3600000L) { row.put("state", "expired"); save(file, row); status = com.rehab2.settings.L10n.message("screen.monitor.20ae72b0eb52"); return@forEach }
+            val untouchedSummary=summary && !row.has("firstAttempt")
+            if (ReportClock.expired(System.currentTimeMillis(),row.getLong("createdAt"),summary,row.optLong("firstAttempt"))) { row.put("state", "expired"); save(file, row); status = com.rehab2.settings.L10n.message("screen.monitor.20ae72b0eb52"); return@forEach }
             if (row.optLong("nextAt") > System.currentTimeMillis()) return@forEach
             if(networkAttempts>=1)return@forEach
             val deliveries=row.optJSONArray("deliveries")
@@ -167,15 +189,28 @@ object LiveReporting {
             try {
                 val capability = LiveBackend.request(c, "/v1/delivery/status", JSONObject(), track = false)
                 if(!capability.optBoolean("mail"))throw LiveBackend.HttpFailure(503)
-                check(owner(c)==patient && when(row.getString("kind")) {
+                check(owner(c)==patient && approved() && when(row.getString("kind")) {
                     "startup" -> preferences.getBoolean("startup",false)
                     "events" -> preferences.getBoolean("events",false)
                     else -> true
                 }) { "Dovoljenje je preklicano ali pacient spremenjen." }
-                val request=if(delivery==null)row else JSONObject(row.toString()).apply{
+                val request=if(delivery==null)JSONObject(row.toString()) else JSONObject(row.toString()).apply{
                     if(capability.optInt("localizedMail")<1)throw LiveBackend.HttpFailure(503)
                     remove("deliveries");put("id",delivery.getString("id"));put("to",delivery.getJSONArray("to"));put("language",delivery.getString("language"));put("text",delivery.getString("text"))
                 }
+                // Compatible with deployed mail service. The translated body names the period.
+                request.remove("config")
+                request.remove("firstAttempt")
+                if(summary){
+                    // No delivery attempt before connectivity. Persist the first attempt
+                    // before sending, never restart an ambiguous idempotency window.
+                    if(untouchedSummary){
+                        row.put("firstAttempt",System.currentTimeMillis())
+                        save(file,row)
+                    }
+                    request.put("kind","events").put("createdAt",row.getLong("firstAttempt"))
+                }
+                check(owner(c)==patient && approved())
                 val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false)
                 check(result.optString("state") == "accepted")
                 if(delivery!=null)com.rehab2.settings.RecipientDelivery.accepted(row,delivery,result.optString("providerId"))

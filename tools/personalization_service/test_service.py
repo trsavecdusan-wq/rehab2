@@ -39,6 +39,26 @@ class Tests(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(reference)).size, (512, 512))
         self.assertEqual(Image.open(io.BytesIO(system)).format, "PNG")
 
+    def test_additional_views_require_matching_scope(self):
+        for count in (2, 3):
+            meta = dict(self.meta, referenceCount=count)
+            kind, body = self.multipart(meta)
+            with self.assertRaises(ValueError):
+                service.parts(kind, body)
+            for i in range(2, count + 1):
+                extra = f'--novarehab_test\r\nContent-Disposition: form-data; name="reference{i}"\r\n\r\n'.encode() + png() + b"\r\n"
+                body = extra + body
+            _, refs, system = service.parts(kind, body)
+            self.assertEqual(len(refs), count)
+            def post(url, **kwargs):
+                self.assertEqual(len(kwargs["files"]), count + 1)
+                self.assertEqual(kwargs["files"][1][1][0], "system.png")
+                self.assertIn("realistic photographic", kwargs["data"]["prompt"])
+                return self.response(png())
+            service.generate(meta, refs, system, "fixture", post)
+        with self.assertRaises(ValueError):
+            service.parts(kind, body.replace(b'"referenceCount": 3', b'"referenceCount": 1'))
+
     def test_duplicate_rejected(self):
         with self.assertRaises(ValueError):
             service.parts(*self.multipart(duplicate=True))

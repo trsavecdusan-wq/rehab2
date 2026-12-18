@@ -2,7 +2,7 @@ from pathlib import Path
 import shutil,re
 lab=Path('build/lab88')
 if lab.exists():
- raise SystemExit('Use a clean build/lab86 output directory to avoid stale Android sources.')
+ raise SystemExit('Use a clean build/lab88 output directory to avoid stale Android sources.')
 lab.mkdir(parents=True)
 for f in ('settings.gradle','build.gradle','gradle.properties','local.properties'):
   if Path(f).is_file():shutil.copyfile(f,lab/f)
@@ -19,12 +19,13 @@ s=Path('app/src/main/AndroidManifest.xml').read_text('utf8')
 s=s.replace('android:label="REHAB"','android:label="REHAB LAB"')
 s=re.sub(r'<receiver\b.*?</receiver>|<intent-filter\b.*?</intent-filter>','',s,flags=re.S)
 s=s.replace('android:exported="true"','android:exported="false"')
-s=s.replace('</application>','<activity android:name=".LabActivity" android:exported="true" android:screenOrientation="portrait" /></application>')
+s=s.replace('</application>','<receiver android:name=".LabTrigger" android:permission="android.permission.DUMP" android:exported="true" /><activity android:name=".LabActivity" android:exported="true" android:screenOrientation="portrait" /></application>')
 manifest.write_text(s,'utf8')
 def change(name,*pairs):
  p=src/(name+'.kt')
  shutil.copyfile(Path('app/src/main/java/com/rehab2')/(name+'.kt'),p)
  for old,new in pairs:replace(p,old,new)
+change('settings/L10n',('val c=if(context.packageName=="com.rehab2")context else context.createPackageContext("com.rehab2",0)','val c=context'))
 change('calls/CallUpdates',('if (checking ||','if (a.packageName=="org.novarehab.duallab" || checking ||'))
 change('calls/CallNetwork',('val result=LiveBackend.request(c,"/v1/calls/$action",payload,track=false,onCall=onCall)','val result=com.rehab2.LabActivity.local(c,action,payload,onCall)'))
 change('calls/CallActivities',('val games=s.optBoolean("gamesEnabled")','val games=true'),('val lesson=s.optBoolean("enabled")','val lesson=games||s.optBoolean("enabled")'))
@@ -42,6 +43,25 @@ import android.content.*
 import org.json.JSONObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+class LabTrigger: BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if(context.packageName!="org.novarehab.duallab" || LabActivity.device=="peer")return
+        val pending=goAsync()
+        val c=context.applicationContext
+        Thread {
+            try {
+                val r=LabActivity.local(c,"poll",JSONObject())
+                if (r.optString("state")=="ringing"){
+                    CallPush.receive(c,mapOf("type" to "novarehab_call","event" to "ring",
+                        "expires" to (System.currentTimeMillis()+30000).toString(),
+                        "id" to r.getString("id"),"contact" to r.optString("contact")))
+                    android.util.Log.i("DualCheck","LOCAL_RING_DISPATCHED")
+                }
+            } catch(_:Exception){android.util.Log.i("DualCheck","LOCAL_RING_FAILED")}
+            finally { pending.finish() }
+        }.start()
+    }
+}
 class LabActivity: android.app.Activity(){
  companion object {
     private val http=okhttp3.OkHttpClient.Builder().followRedirects(false).proxy(java.net.Proxy.NO_PROXY).build()

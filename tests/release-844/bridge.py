@@ -11,10 +11,21 @@ class Handler(l:Looper) {
  fun post(r:()->Unit){queue.add(r)}
 }
 ''')
+source('L10n.kt','''package com.rehab2.settings
+object L10n {fun supported()=setOf("sl","uk");fun message(key:String,vararg values:Pair<String,Any>)=key;fun text(key:String,lang:String)=key}
+''')
+source('Observe.kt','''package com.rehab2.aac.ai
+object AacObservation{fun enabledPatient(c:android.content.Context)="A"}
+''')
 source('Fixtures.kt','''package com.rehab2.aac
 import android.content.Context
 import android.os.SystemClock
+object LiveCaptureSettings {var discover=true;var showAnswers=false;fun load(c:Context)=this}
+object AacUsageStats {fun topSuggestion(c:Context,ids:List<String>)="coffee"}
+object AacLocalizedTextResolver{fun resolveSpeakText(i:AacItem,l:String)=i.id;fun resolveLabel(i:AacItem,l:String)=i.id}
 object LiveTestSession {
+ fun recordSystem(k:String,t:String){record(k,t)}
+ fun observationWithContext(k:String,t:String,ms:Long,s:String){record(k,t)}
  val events=java.util.concurrent.CopyOnWriteArrayList<Pair<String,String>>()
  fun elapsedMs()=SystemClock.now-10000
  fun record(kind:String,detail:String=""){events.add(kind to detail)}
@@ -24,11 +35,11 @@ object EventClips {fun capture(c:Context,owner:String,session:String,q:String,a:
 object DevelopmentDrafts {fun propose(c:Context,owner:String,q:String,m:String,r:String,n:String,s:String,t:Long){}}
 object LiveCapture {var valid=true;fun questionSessionValid(id:String,owner:String)=valid}
 object AacPatientImages {var patient="A";fun store(c:Context)=this;fun currentPatientId()=patient}
-data class AacItem(val id:String,val activeForPatient:Boolean=true,val labelSl:String=id,val labelUk:String?=null)
+data class AacItem(val id:String,val activeForPatient:Boolean=true,val labelSl:String=id,val labelUk:String?=null,val translationManualOverride:Boolean=false)
 object LiveSuggestions {
  @Volatile var entered:java.util.concurrent.CountDownLatch?=null
  @Volatile var release:java.util.concurrent.CountDownLatch?=null
- fun catalog(c:Context):List<AacItem>{entered?.countDown();release?.await();return listOf("yes","no","water","tea","not_this","repeat","dont_understand").map{AacItem(it)}}
+ fun catalog(c:Context):List<AacItem>{entered?.countDown();release?.await();return listOf("yes","no","water","tea","coffee","juice","not_this","repeat","dont_understand").map{AacItem(it)}}
 }
 ''')
 source('Test.kt','''import com.rehab2.aac.*
@@ -48,6 +59,14 @@ fun main(){
  val recognized=LiveTestSession.events.count { it.first=="question_recognized" }
  LiveQuestionChoices.transcript(c,"Danes sem pil čaj.",100,1000,"A","session");drain()
  verify(LiveTestSession.events.count { it.first=="question_recognized" }==recognized)
+ verify(LiveTestSession.events.none { it.first=="tap" || it.first=="sound_start" || it.first=="question_selected" })
+ LiveCaptureSettings.showAnswers=true
+ LiveQuestionChoices.transcript(c,"Kaj želiš piti?",2000,3600,"A","session");drain()
+ val batch=LiveQuestionChoices.state.current!!
+ verify(batch.ids==listOf("coffee","water","tea"))
+ verify(LiveQuestionChoices.state.more(batch.serial))
+ verify(LiveQuestionChoices.state.current!!.ids==listOf("juice"))
+ verify(!LiveQuestionChoices.state.down(batch.serial,"tea"))
  verify(LiveTestSession.events.none { it.first=="tap" || it.first=="sound_start" || it.first=="question_selected" })
  LiveQuestionChoices.clear("manual_navigation")
  SystemClock.now=21000
@@ -77,6 +96,7 @@ fun main(){
  }catch(t:Throwable){t.printStackTrace();kotlin.system.exitProcess(1)}
 }
 ''')
+files.append(str(a.parent/'calls/CallQuestionIds.kt'))
 files += [str(a/n) for n in ['LiveQuestionChoices.kt','QuestionChoiceState.kt','QuestionAnswerEngine.kt']]
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',str(stdlib),'-d',str(out),*files],check=True)
 subprocess.run(['java','-cp',os.pathsep.join([str(out),str(stdlib)]),'TestKt'],check=True)

@@ -27,7 +27,11 @@ jobs:
         run: node --test backend/test.mjs backend/*.test.mjs
       - name: Test central SL and UK localization and safe CSV
         run: |
+          python3 tools/check_feature_register.py
           python3 tools/sync-localization.py --check
+          mkdir -p build/clock
+          javac -encoding UTF-8 -d build/clock app/src/main/java/com/rehab2/aac/ReportClock.java tests/package-fg/ReportClockTest.java
+          java -cp build/clock ReportClockTest
           python3 tests/package-fg/localization.py
           python3 tests/package-fg/test_storage_inventory.py
           python3 tests/beta-s0/test_backup_rules.py
