@@ -14,6 +14,11 @@ import org.json.JSONObject
 /** Push wakes only the ringing UI. It never grants access or starts capture. */
 object CallPush {
     @Volatile var presentedId:String?=null
+    // A canceled notification alone does not stop the separate full-screen ringtone.
+    private val main=android.os.Handler(android.os.Looper.getMainLooper())
+    private var screen=java.lang.ref.WeakReference<com.rehab2.CallIncomingActivity>(null)
+    fun watch(a:com.rehab2.CallIncomingActivity){screen=java.lang.ref.WeakReference(a)}
+    fun unwatch(a:com.rehab2.CallIncomingActivity){if(screen.get()===a)screen.clear()}
     const val CHANNEL="novarehab_incoming_calls"
     fun initialize(c:Context){
         if(Build.VERSION.SDK_INT>=26){
@@ -46,7 +51,7 @@ object CallPush {
         CallDiagnostics.event(c,"PUSH_RECEIVED")
         val id=data["id"]?:return
         if(!id.matches(Regex("[a-f0-9]{48}")))return
-        if(data["event"]=="end"){cancel(c,id);CallPushWork.schedule(c,"history",id);return}
+        if(data["event"]=="end"){cancel(c,id);main.post{screen.get()?.dismissRemote(id)};CallPushWork.schedule(c,"history",id);return}
         if(presentedId==id){CallDiagnostics.event(c,"PUSH_ALREADY_PRESENTED");return}
         val ignored=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
         if(ignored.getString("ignored","")==id && ignored.getLong("ignoredUntil",0)>System.currentTimeMillis())return

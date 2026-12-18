@@ -30,7 +30,13 @@ object CallNetwork {
         check(!com.rehab2.recovery.StartupRecovery.needed(c)&&!com.rehab2.recovery.StartupRecovery.isolated(c)){throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message("recovery.isolated"))}
         val start=android.os.SystemClock.elapsedRealtime()
         try {
-            val result=LiveBackend.request(c,"/v1/calls/$action",body,track=false,onCall=onCall)
+            // Bind every tablet request, including background poll/accept, to this profile.
+            val payload=if(peer(c))body else {
+                val patient=CallContactStore.patient(c)
+                check(!body.has("profile")||body.optString("profile")==patient)
+                JSONObject(body.toString()).put("profile",patient)
+            }
+            val result=LiveBackend.request(c,"/v1/calls/$action",payload,track=false,onCall=onCall)
             if(peer(c))CallIdentity.remember(c,result)
             if(action=="poll") { val state=result.optString("state");if(state!=lastPollState){lastPollState=state;CallDiagnostics.event(c,"CALL_STATE",JSONObject().put("state",state))} }
             else if(action !in setOf("transcribe","selection","review","finishReview"))CallDiagnostics.event(c,"REQUEST_OK",JSONObject().put("stage",action).put("ms",android.os.SystemClock.elapsedRealtime()-start))

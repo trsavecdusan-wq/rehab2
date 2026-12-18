@@ -1,4 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto';
+import {callProfiles} from './call-profiles.mjs';
 import {callIce} from './call-ice.mjs';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
@@ -9,7 +10,20 @@ const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-export function createCalls({store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
+export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
+  const profiles=callProfiles(groups);
+  // Never wait on an offline device or a provider retry inside the signaling queue.
+  function notify(targets,key,event,expires,contact,session){
+    if(session)session.pushDelivery=targets.length?'pending':'unregistered';
+    let remaining=targets.length;
+    for(const target of targets)Promise.resolve().then(()=>push(target,key,event,expires,contact)).then(
+      result=>result?.sent?'submitted':'unavailable',()=> 'failed'
+    ).then(state=>{
+      if(!session||calls.get(key)!==session)return;
+      remaining--;
+      if(state==='submitted'||(!remaining&&session.pushDelivery==='pending'))session.pushDelivery=state;
+    });
+  }
   const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
   async function snapshot(id,v,c,h,ended=false){
     const previous=await reports.get(v.owner,id);
@@ -24,7 +38,9 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
   async function save(owner,r){await store.put(owner,r);cache.delete(owner);}
   function reap(){for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
   async function execute(action,b,token,device){
-    reap();const owner=device?hash(token):String(token).split('.')[0];
+    reap();const principal=device?hash(token):String(token).split('.')[0];
+    const route=profiles.route(device,principal,b,action);
+    const owner=route.owner;b=route.body;
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
     const bucket=limits.get(owner)||{count:0,until:now()+60000};if(++bucket.count>180)fail(429,'Slow down');limits.set(owner,bucket);
     const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush'].includes(action));
@@ -39,7 +55,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       if(device&&!valid(b.profile))fail(400,'Invalid profile');
       const rows=(r.history||[]).filter(h=>now()-h.startedAt<30*86400000 &&
         (device ? valid(b.profile)&&h.contact.startsWith(b.profile+'_') : h.contact===contact&&h.peerHash===entry[1].peerHash));
-      return {history:rows.map(({peerHash,...h})=>({...h,outcome:h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome}))};
+      return {history:rows.map(({peerHash,answeredBy,...h})=>({...h,contact:route.local(h.contact),outcome:h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome}))};
     }
     if(action==='testReview'){
       if(!device)fail(403,'Patient device required');
@@ -63,6 +79,12 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
     }
     if(action==='configure'){
       if(!device || !valid(contact))fail(403,'Caregiver required');
+      if(route.secondary){
+        // A secondary tablet may use an existing grant, never issue or broaden one.
+        const existing=r.contacts[contact];
+        if(!existing?.approved || (b.outgoing&&!existing.outgoing) || (b.incoming&&!existing.incoming))fail(403,'Primary approval required');
+        return {saved:true,managedByProfile:true};
+      }
       if(!r.contacts[contact]&&Object.keys(r.contacts).length>=50)fail(429,'Contact limit');
       if(b.language!==undefined && (typeof b.language!=='string'||! /^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(b.language)))fail(400,'Invalid language');
       if(b.patientName!==undefined && (typeof b.patientName!=='string'||b.patientName.length>100||/[\x00-\x1f\x7f]/.test(b.patientName)))fail(400,'Invalid name');
@@ -79,6 +101,11 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       if(device){
         if(!valid(b.profile))fail(400,'Invalid profile');
         for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_')){
+          if(profiles.grouped(owner)){
+            v.patientDevices??={};
+            v.patientDevices[principal]=b.token;
+          }
+          if(route.secondary)continue;
           v.patientPush=b.token;
           if(typeof b.patientName==='string'&&b.patientName.length<=100&&!/[\x00-\x1f\x7f]/.test(b.patientName))v.patientName=b.patientName.trim();
         }
@@ -88,6 +115,8 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
     if(action==='finishReview'||action==='ackReview'){
       if(!device)fail(403,'Patient device required');
       if(!/^[a-f0-9]{48}$/.test(b.id||''))fail(400,'Invalid call');
+      const participation=r.history?.find(h=>h.id===b.id&&h.contact===contact);
+      if(profiles.grouped(owner)&&(!participation||(participation.answeredBy||owner)!==principal))fail(403,'Not the handling device');
       let final=await reports.get(owner,b.id);
       if(!final){
         // Additive migration: pre-B history remains readable, but lost RAM text
@@ -128,7 +157,7 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       }};
     }
     const c=r.contacts[contact] || (device && action==='poll'?{}:null);
-    if(action==='status' && device)return {contacts:Object.entries(r.contacts).map(([contact,c])=>({contact,approved:c.approved===true,pending:!!c.peerHash&&!c.approved,confirmation:c.confirmation||'',outgoing:c.outgoing,incoming:c.incoming}))};
+    if(action==='status' && device)return {contacts:Object.entries(r.contacts).filter(([k])=>!route.prefix||k.startsWith(route.prefix)).map(([contact,c])=>({contact:route.local(contact),approved:c.approved===true,pending:!!c.peerHash&&!c.approved,confirmation:c.confirmation||'',outgoing:c.outgoing,incoming:c.incoming}))};
     if(!c)fail(404,'Contact missing');
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
@@ -152,35 +181,47 @@ export function createCalls({store=createCallStore(),reports=store.reports,now=D
       if([...calls.values()].some(x=>x.owner===owner))fail(409,'Busy');
       if(calls.size>=100)fail(429,'Capacity');
       const key=id(),expires=now()+45000;
-      r.history=[...(r.history||[]).filter(h=>now()-h.startedAt<30*86400000),{id:key,contact,caller:role,startedAt:now(),ringUntil:expires,outcome:'ringing',peerHash:c.peerHash}].slice(-100);
+      r.history=[...(r.history||[]).filter(h=>now()-h.startedAt<30*86400000),{id:key,contact,caller:role,...(device?{answeredBy:principal}:{}),startedAt:now(),ringUntil:expires,outcome:'ringing',peerHash:c.peerHash}].slice(-100);
       await save(owner,r);
-      const created={owner,contact,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0};
+      const created={owner,contact,handler:device?principal:null,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0};
       await snapshot(key,created,c,r.history.at(-1));calls.set(key,created);
-      const target=device?c.peerPush:c.patientPush;
+      const targets=device?[c.peerPush].filter(Boolean):profiles.targets(owner,contact,c);
       // Do not block signaling or other contacts on an external push provider.
-      if(target){calls.get(key).pushDelivery='pending';Promise.resolve().then(()=>push(target,key,'ring',expires,contact)).then(result=>{const call=calls.get(key);if(call)call.pushDelivery=result.sent?'submitted':'unavailable';}).catch(()=>{const call=calls.get(key);if(call)call.pushDelivery='failed';});}else calls.get(key).pushDelivery='unregistered';
-      return {id:key,caller:role,language:c.language||'sl',pushRegistered:!!target};
+      notify(targets,key,"ring",expires,contact,created);
+      return {id:key,caller:role,language:c.language||'sl',pushRegistered:targets.length>0};
     }
     if(action==='poll'){
       const found=b.id? [b.id,calls.get(b.id)]:[...calls].find(([,v])=>v.owner===owner && (device||v.contact===contact));
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
+      if(device&&((route.prefix&&!v.contact.startsWith(route.prefix))||(v.handler&&v.handler!==principal)))return {state:'idle'};
       const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:v.contact,state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      return {id:found[0],contact:route.local(v.contact),state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
+    if(device&&v.handler&&v.handler!==principal)fail(409,'Call handled on another device');
     if(action==='end'){
       const h=(r.history||[]).find(h=>h.id===b.id);
       await snapshot(b.id,v,c,h,true);
       if(h){h.endedAt=now();h.outcome=v.state==='accepted'?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
-      drop(b.id);const target=device?c.peerPush:c.patientPush;if(target)Promise.resolve().then(()=>push(target,b.id,'end',now(),contact)).catch(()=>{});return {state:'idle'};}
+      drop(b.id);
+      if(device)notify([c.peerPush].filter(Boolean),b.id,'end',now(),contact);
+      if(!device||v.state==='ringing')notify(profiles.targets(owner,contact,c,device?principal:null),b.id,'end',now(),contact);
+      return {state:'idle'};}
     if(action==='accept'){
       if(v.state==='accepted'&&v.caller!==role)return {accepted:true};
       if(v.state!=='ringing'||v.caller===role)fail(409,'Not an incoming call');
-      const h=(r.history||[]).find(h=>h.id===b.id);if(h){h.outcome='accepted';h.acceptedAt=now();await save(owner,r);}
+      // Serialized with poll, decline and signaling. Reserve before the first await.
+      if(device)v.handler=principal;
+      // Preserve the reservation across transient writes, including retries, but a
+      // delayed decline from another member must not close the winning session.
+      const h=(r.history||[]).find(h=>h.id===b.id);
+      if(h){h.outcome='accepted';h.acceptedAt=now();if(device)h.answeredBy=principal;await save(owner,r);}
       await snapshot(b.id,v,c,h);
-      v.state='accepted';v.expires=now()+7200000;return {accepted:true};
+      v.state='accepted';v.expires=now()+7200000;
+      if(device&&profiles.grouped(owner))notify(profiles.targets(owner,contact,c,principal),b.id,'end',now(),contact);
+      return {accepted:true};
     }
     if(action==='language'){
       if(!supportedLanguages.includes(b.language))fail(400,'Unsupported call language');

@@ -52,7 +52,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state);id=intent.getStringExtra("callId").orEmpty()
         if(!id.matches(Regex("[a-f0-9]{48}"))||!CallNetwork.enabled(this)){finish();return}
-        CallPush.presentedId=id
+        CallPush.presentedId=id;CallPush.watch(this)
         androidx.core.app.NotificationManagerCompat.from(this).cancel(id.hashCode())
         ringtone=runCatching{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)).also{
             if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
@@ -64,6 +64,9 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
         panel.decline.setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}
         setContentView(panel.root);handler.post(refresh);handler.postDelayed({close()},45000)
     }
+    fun dismissRemote(ended:String){
+        if(!done&&::id.isInitialized&&id==ended)close()
+    }
     private fun answer(){
         val r=offer?:return;if(done||accepting)return
         if(!CallNetwork.mediaPermissions(this))return
@@ -71,6 +74,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
         Thread{val result=runCatching{CallNetwork.request(this,"accept",JSONObject().put("id",id).put("contact",r.optString("contact")))}
             runOnUiThread{
                 if(done||isFinishing){if(result.getOrNull()?.optBoolean("accepted")==true)Thread{runCatching{CallNetwork.request(this,"end",JSONObject().put("id",id).put("contact",r.optString("contact")))}}.start();return@runOnUiThread}
+                if((result.exceptionOrNull() as? com.rehab2.aac.LiveBackend.HttpFailure)?.code==409){close();return@runOnUiThread}
                 if(result.getOrNull()?.optBoolean("accepted")!=true){status.text=t("call.unavailable");accepting=false;handler.post(refresh);return@runOnUiThread}
                 CallPush.cancel(this,id);ringtone?.stop();done=true;handler.removeCallbacksAndMessages(null)
                 val role=if(CallNetwork.peer(this))"peer" else "patient"
@@ -89,5 +93,5 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
             if(offer!=null){intent.removeExtra("accept");answer()}
         }
     }
-    override fun onDestroy(){handler.removeCallbacksAndMessages(null);ringtone?.stop();if(::id.isInitialized&&CallPush.presentedId==id)CallPush.presentedId=null;done=true;super.onDestroy()}
+    override fun onDestroy(){CallPush.unwatch(this);handler.removeCallbacksAndMessages(null);ringtone?.stop();if(::id.isInitialized&&CallPush.presentedId==id)CallPush.presentedId=null;done=true;super.onDestroy()}
 }

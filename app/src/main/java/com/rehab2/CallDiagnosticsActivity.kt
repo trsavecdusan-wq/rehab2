@@ -21,6 +21,9 @@ class CallDiagnosticsActivity:com.rehab2.settings.LocalizedActivity(){
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val report=TextView(this).apply{textSize=16f;setTextIsSelectable(true);text=CallDiagnostics.report(this@CallDiagnosticsActivity);RehabDesign.text(this)}
         body.addView(TextView(this).apply{text=t("diagnostics.title");textSize=22f;RehabDesign.text(this,true);setPadding(0,0,0,padding)})
+        // Human-readable local device label only. Never display or export a credential.
+        val device=android.os.Build.MODEL
+        body.addView(TextView(this).apply{text=device;textSize=18f;RehabDesign.text(this,true)})
         fun button(label:String,action:()->Unit){body.addView(Button(this).apply{text=label;RehabDesign.button(this);setOnClickListener{action()}})}
         button(t("diagnostics.copy")){(getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(t("diagnostics.title"),CallDiagnostics.report(this)));Toast.makeText(this,t("diagnostics.copied"),Toast.LENGTH_SHORT).show()}
         button(t("diagnostics.export")){export.launch("NovaRehab-klici-${System.currentTimeMillis()}.txt")}

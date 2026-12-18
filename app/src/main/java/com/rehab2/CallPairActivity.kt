@@ -9,6 +9,11 @@ import org.json.JSONObject
 class CallPairActivity:com.rehab2.settings.LocalizedActivity(){
     private fun t(key:String)=com.rehab2.settings.L10n.uiText(this,"call.pair.$key")
     override fun onCreate(b:Bundle?){super.onCreate(b)
+        // An external invitation must never replace a confirmed patient.
+        if(com.rehab2.calls.CallNetwork.peer(this)){
+            startActivity(Intent(this,CallPhoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finish();return
+        }
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)};setContentView(root)
         root.addView(TextView(this).apply{text=t("intro");textSize=20f})
         val input=EditText(this).apply{hint=t("invitation");setText(intent.data?.getQueryParameter("invite").orEmpty())};root.addView(input)
@@ -25,6 +30,7 @@ class CallPairActivity:com.rehab2.settings.LocalizedActivity(){
             Thread {
 
                 val result=runCatching {
+                    check(!com.rehab2.calls.CallNetwork.peer(this@CallPairActivity))
                     val secret=com.rehab2.calls.CallPairPending.secret(this@CallPairActivity,code)
                     val token=code.substringBefore('.')+"."+secret
                     val response=runCatching{com.rehab2.calls.CallNetwork.pairRequest(token,"claim",JSONObject().put("invite",code).put("secret",secret))}

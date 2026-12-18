@@ -51,6 +51,20 @@ public class IndividualGuideTest {
         check(again.getLong("requests")==2&&again.getLong("characters")==10);
         check(meter.add(again,"2027-01",2,4).getLong("requests")==1);
         check(meter.add(again,"2026-12",3,4).getLong("characters")==4);
-        System.out.println("PASS individual guide and cost counters: 21 checks");
+        // The real policy receives separate per-patient histories. Alternate them
+        // to expose leaked state, shared/local confusion and language contamination.
+        List<JSONObject> alpha=new ArrayList<>(), beta=new ArrayList<>();
+        for(int i=0;i<5;i++){
+            alpha.add(game("durak","WON"));
+            beta.add(game("durak","LOST").put("help",2));
+        }
+        check(g.levels(alpha,"uk",false).getInt("durak")==3);
+        check(!g.levels(beta,"uk",false).has("durak"));
+        check(!g.levels(alpha,"sl",false).has("durak"));
+        check(!g.levels(alpha,"uk",true).has("durak"));
+        beta.clear();
+        check(g.levels(alpha,"uk",false).getInt("durak")==3);
+        check(!g.levels(beta,"uk",false).has("durak"));
+        System.out.println("PASS individual guide, separate histories and cost counters: 27 checks");
     }
 }
