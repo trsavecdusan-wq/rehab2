@@ -1,12 +1,12 @@
 # Register zahtev BETA 1
 
-Pregled različice 1.2.1092 · razvojni kandidat, na napravah preverjena 1090 · 18. 12. 2026
+Pregled različice 1.2.1092 · na vseh treh napravah · 18. 12. 2026
 
-Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1090](BETA_1_1090.md), [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
+Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA_1_1092.md), [poročilu 1090](BETA_1_1090.md), [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
 
 | ID | Zahteva | NAROČENO | PROGRAMSKO IZVEDENO | STORITEV KONFIGURIRANA | TESTIRANO NA EMULATORJU | FIZIČNO PREVERJENO | POTRJENO ZA UPORABO | Dokaz ali naslednji pogoj |
 |---|---|---|---|---|---|---|---|---|
-| AAC01 | Mreža in NE | DA | DELNO | — | — | DELNO | — | Na obeh 1090 preizkušen vrh, prvih pet in HRANA. Primerjaj še globlje ravni. |
+| AAC01 | Mreža in NE | DA | DELNO | — | — | DELNO | — | Na obeh 1092 preizkušen vrh, prvih pet in HRANA. Primerjaj še globlje ravni. |
 | AAC02 | URI Soča in osebne slike | DA | DELNO | — | — | — | — | Preveri fizični izvoz ter preklop slogov za vsak obseg brez premikov. |
 | AAC03 | Obnovitev 58 poti | DA | DELNO | — | — | — | — | Po migraciji primerjaj vsako zgodovinsko pot tudi na kopiji profila. |
 | AAC04 | Zakasnitev, SL in UK govor | DA | DELNO | — | — | DELNO | — | Uporabnik preveril hitrosti in glasove v prejšnjih različicah. P95 in naravnost na 1088 ostajata odprta. |
@@ -22,16 +22,16 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1090](BETA
 | AI06 | Pregled, urejanje, zavrnitev in izvoz predlogov | DA | DELNO | — | — | — | — | Preveri izvoz v SL in UK ter ohranitev zavrnitve. |
 | AI07 | Ločen spomin in povrnitev prilagoditev | DA | DELNO | — | — | — | — | Preizkusi dva profila, izbris samo naučenega in preklic dovoljenja. |
 | AI08 | Varna uskladitev potrjenih izbir med tablicama | DA | — | — | — | — | — | Najprej potrdi strežniški povezavi, nato preveri konflikte in neodvisne preklice. |
-| AI09 | Osebne realistične ikone | DA | DELNO | — | — | — | — | 1090 simulirana storitev za 1–3 slike. Brez zunanjega pošiljanja do posebnega dovoljenja. |
+| AI09 | Osebne realistične ikone | DA | DELNO | — | — | — | — | 16 lokalnih preverjanj ločene storitve, vključno z odstranitvijo ICC in EXIF. Brez zunanjega pošiljanja do posebnega dovoljenja. |
 | AI10 | Kamera v komunikatorju, igrah in učenju | DA | DELNO | — | — | — | — | 1090 dodatni izbirni obseg. Fizično preveri vidnost in ustavitev. |
 | AI11 | Kamera v klicu in galeriji | DA | DELNO | — | — | — | — | 1092 dodan ločen izbirni obseg v galeriji, brez mikrofona in pošiljanja prikazane fotografije. Preizkus na napravi in analiza v klicu še odprta. |
 | AI12 | Vidni odziv kot nepotrjen namig | DA | DELNO | — | — | — | — | Preveri zanesljivost pred uporabo za prilagajanje. Nikoli ne izbira sam. |
 | AI13 | Nadzorna plošča AI | DA | DELNO | — | — | — | — | Dopolni neodvisna stikala za ostale dejavnosti in prepis. |
 | AI14 | Stroški AI | DA | DELNO | — | — | — | — | Primerjaj merjeno porabo, omejitve, predpomnilnik in ponovitve. |
 | AI15 | Interesi in dnevni program | DA | DELNO | — | — | — | — | Preveri dejansko izbiro fotografij, kart, glasbe, zavrnitev in kasnejšo ponudbo. |
-| AI16 | Težavnost in nasprotnik | DA | DELNO | — | — | — | — | Preveri vse igre in naloge z različnimi zgodovinami. Hitrost dotika ne ocenjuje razumevanja. |
+| AI16 | Težavnost in nasprotnik | DA | DELNO | — | — | — | — | Po 1092 je pri spominu ločen prispevek partnerja. Preveri v naslednji gradnji in pri ostalih igrah. Hitrost dotika ne ocenjuje razumevanja. |
 | AI17 | Aktivni čas in statistika | DA | DELNO | — | — | — | — | Dopolni zajem podmenijev, pomoči, govora, izbire in zavrnitev brez štetja mirovanja. |
-| CALL01 | En profil, več naprav in en sprejem | DA | DELNO | DELNO | — | DELNO | — | Na Renderju f60b274. Na 1090 potrjena ponudba in zavrnitev na prvi tablici. Druga brez istega stika in lastne potrjene identitete. Kandidat omejuje preslikave na izrecen seznam. |
+| CALL01 | En profil, več naprav in en sprejem | DA | DELNO | DELNO | — | DELNO | — | Na Renderju 8c5cf879, brez aktivne skupine. Na 1090 potrjena ponudba in zavrnitev na prvi tablici. Na 1092 dodan in po nadgradnji potrjen stik na drugi tablici. Manjka preverjena identiteta. Kandidat omejuje preslikave na izrecen seznam. |
 | CALL02 | Wi-Fi, mobilno omrežje in TURN | DA | DELNO | — | — | DELNO | — | Wi-Fi v LAB. Mobilni test odložen na željo uporabnika. Preveri TURN na pravi povezavi. |
 | CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Na 1090 mediji v LAB po sprejemu iz Netflixa uspešni. Opozorilo LabActivity ovira vidnost. Potrebna dejanska FCM in vrnitev. |
 | CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB 1090. Preveri tudi produkcijo. |
@@ -45,13 +45,13 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1090](BETA
 | MAIL03 | Večerni povzetek | DA | DELNO | — | — | — | — | Potrditi prejem v jeziku posameznega naslova in prilogo predlogov. |
 | MAIL04 | Tedenski povzetek | DA | DELNO | — | — | — | — | Preveriti izpad, ponovni zagon in enkratno dostavo. |
 | TV01 | Netflix na obeh tablicah | DA | DA | — | — | DA | — | Odprtje in vrnitev preizkušena. Uporabnikova prijava in predvajanje še čakajo. |
-| TV02 | YouTube in programi SL ter UK | DA | DELNO | — | — | DELNO | — | 1090 SM-T575 je prikazala stran Перший in vrnitev. TV SLO 1 ni prikazala vsebine. Predvajanje še ni potrjeno. |
+| TV02 | YouTube in programi SL ter UK | DA | DELNO | — | — | DELNO | — | Na 1092 SM-X306B stran Перший brez lažnega opozorila in vrnitev. Na 1090 SM-T575 TV SLO 1 ni prikazala vsebine. Predvajanje še ni potrjeno. |
 | TV03 | Urejanje virov in priporočila | DA | DELNO | — | — | — | — | Preizkusi na ločenih profilih. Izbira vira ni trajanje gledanja. |
-| S0.1 | POMOČ in NUJNO | DA | DELNO | — | — | — | — | 1090 test je pričakoval privzeto vidno vrstico. 1092 test jo najprej vključi v zaščitenih nastavitvah sintetičnega profila. |
-| S0.2 | Atomsko drevo | DA | DELNO | — | — | — | — | Preizkusi vse zapisovalnike in prekinitve. |
-| S0.3 | Šifrirana kopija in obnova | DA | DELNO | — | DELNO | DELNO | — | 1090 emulator je opravil 110 preizkusov objave z 8 napakami preimenovanja in ohranitvijo izvirnikov. Fizična prekinitev procesa še odprta. |
-| S0.4 | Stalni položaji | DA | DELNO | — | — | DELNO | — | Dokazati vse globine in osebne fotografije. |
+| S0.1 | POMOČ in NUJNO | DA | DELNO | — | DA | — | — | 1092 na emulatorju po vklopu v zaščitenih nastavitvah, SL in UK, obe velikosti pisave. Fizična slišnost odprta. |
+| S0.2 | Atomsko drevo | DA | DELNO | — | DELNO | — | — | 1092 preverjene zavrnitve poškodovanih vnosov in prejšnje veljavne vsebine. Odprti drugi zapisovalniki in prekinitve. |
+| S0.3 | Šifrirana kopija in obnova | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je opravil 110 preizkusov objave z 8 napakami preimenovanja in ohranitvijo izvirnikov. Fizična prekinitev procesa še odprta. |
+| S0.4 | Stalni položaji | DA | DELNO | — | DELNO | DELNO | — | Dokazati vse globine in osebne fotografije. |
 | S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | Preveriti zaščitene prehode brez obvodov. |
-| S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | 1090 emulator je prestal 22 preverjanj pravil OTA brez zagona namestitvenega programa. Fizična povrnitev še odprta. |
+| S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je prestal 22 preverjanj pravil OTA brez zagona namestitvenega programa. Fizična povrnitev še odprta. |
 | S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | Preveriti preklic med obdelavo. |
-| S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Samo preizkušeni deli. Odprti pogoji v poročilu 1088. |
+| S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Samo preizkušeni deli. Odprti pogoji v poročilu 1092. |

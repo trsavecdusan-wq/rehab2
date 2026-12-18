@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Dostop do Render prek GitHub čaka na potrditev. Pripadnost naprav je potrjena.
+USER_ACTION: Render je dostopen. Za povezavo sta potrebni odobreni seji klicnih nastavitev ter preverjen skupni stik.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED 1090 / 11278 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
+TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1092 in strežnik 8c5cf879
+
+[Dokazi in povrnitev](docs/BETA_1_1092.md) · [Register 49 zahtev](docs/FEATURE_REGISTER.md). Na strežniku je aktivna podpora za različno poimenovane lokalne stike. Druga naprava ima nov lokalni stik in še ni registrirana v skupino.
 
 ## BETA 1 · 1.2.1090 na vseh treh napravah
 
