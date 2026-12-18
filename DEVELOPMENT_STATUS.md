@@ -8,11 +8,19 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Render je dostopen. Na SM-T575 je prvi vstop nedokončan. Brez sprememb PIN-ov, brez zahteve po ključih in brez obvoda. Na SM-X306B je stik dodan.
+USER_ACTION: SM-X306B potrebuje dovoljenje Android za USB. SM-T575 potrebuje potrditev prvega lastništva na napravi. Osebnih kod ne pošiljaj.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
 TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
+
+## Obvezna uskladitev profila in dostava poročil · razvoj po 1092
+
+- Register ima 49 obstoječih zahtev in SYNC01–SYNC06. Preverjevalnik blokira končni sprejem S0.8 ob odprti sinhronizaciji. Fizično preverjanje na dveh tablicah in telefonu je obvezno. Nameščena različica 1092 novih sprememb še ne vsebuje.
+- Lokalno je uspelo sedem preizkusov PatientDevices in en medsebojni preizkus Java/Node z začasnim sintetičnim ključem, slovenskim in ukrajinskim besedilom ter obnovljenim stanjem modela. Androidova koda se prevede. ProfileJournal uporablja obstoječo šifrirano zbirko za čakajoče zapise, konflikte in položaj branja. Prevzem cele strani poteka v eni transakciji. Dejanski izpad in obnova na napravi še nista preverjena.
+- Implementacija strežniškega modela ni vključena v usmerjevalnik. Pred vklopom so obvezni preverjena dodelitev in menjava podatkovnega ključa ob preklicu, trajne strežniške transakcije, zaščita dostopa po vlogah, dovoljeni nabori polj za vsako vrsto, preverjanje starega formata, vezava sprememb na module in samodejno nadaljevanje. Pošiljanje celotnih kopij ni dovoljeno. Nobena skupina za klice ne pridobi samodejnega dovoljenja za profil.
+- Lokalno uspelo preverjanje ReportClock ter 23 strežniških testov poročil, dostave in Gmaila. Dodatno periodično preverjanje Android WorkManager za omogočene termine ob omrežju uporablja obstoječo čakalno vrsto. Prvi prikaz aplikacije je ločen od zagona v ozadju. Zagon lahko Android zamakne. Vsebinska dostava v nabiralnik, delovanje ob zaprti aplikaciji, izpadu in enkratnost na paru tablic ostajajo odprti.
+- Ob začetku preverjene tri naprave na 1.2.1092 / 11280. Po prekinitvi USB je SM-X306B prešla iz offline v unauthorized. Na SM-T575 je odprt prvi lastniški korak, ujemanje zasebne kopije je potrjeno. Noben PIN ni bil spremenjen. Produkcijska skupina še ni aktivna. Ni nove namestitve ali spremembe OTA.
 
 ## Dostop 19. 12. 2026
 

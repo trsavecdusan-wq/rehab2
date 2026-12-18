@@ -41,12 +41,18 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | CALL08 | Govor ikon in odmev | DA | DELNO | — | — | DELNO | — | Potrditi poslušanje v ločenih prostorih in nadaljevanje mikrofona. |
 | CALL09 | Prenos fotografij in ikon | DA | DELNO | — | — | — | — | Preveri izvor, dovoljenja, zasebnost in galerijo brez prepisovanja. |
 | MAIL01 | Poročilo po klicu in zgrešeni klici | DA | DELNO | — | — | DELNO | — | 1092 sekundarna tablica preskoči obvestilo o zgrešenem klicu, kadar je pošiljatelj osnovna tablica. Potrditi enkratno dostavo po izpadu. |
-| MAIL02 | Vmesno poročilo | DA | DELNO | — | — | — | — | Preveriti aktivno aplikacijo, več terminov in dejansko dostavo. |
-| MAIL03 | Večerni povzetek | DA | DELNO | — | — | — | — | Potrditi prejem v jeziku posameznega naslova in prilogo predlogov. |
-| MAIL04 | Tedenski povzetek | DA | DELNO | — | — | — | — | Preveriti izpad, ponovni zagon in enkratno dostavo. |
+| MAIL02 | Vmesno poročilo | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju za vključene termine. Preveri dejansko izvedbo, več terminov in prejem. |
+| MAIL03 | Večerni povzetek | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju. Potrditi prejem v jeziku posameznega naslova in prilogo. |
+| MAIL04 | Tedenski povzetek | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju. Preveriti izpad, ponovni zagon in enkratno dostavo. |
 | TV01 | Netflix na obeh tablicah | DA | DA | — | — | DA | — | Odprtje in vrnitev preizkušena. Uporabnikova prijava in predvajanje še čakajo. |
 | TV02 | YouTube in programi SL ter UK | DA | DELNO | — | — | DELNO | — | Na 1092 SM-X306B stran Перший brez lažnega opozorila in vrnitev. Na 1090 SM-T575 TV SLO 1 ni prikazala vsebine. Predvajanje še ni potrjeno. |
 | TV03 | Urejanje virov in priporočila | DA | DELNO | — | — | — | — | Preizkusi na ločenih profilih. Izbira vira ni trajanje gledanja. |
+| SYNC01 | Samodejna sinhronizacija in nova tablica | DA | DELNO | — | — | — | — | Lokalni dnevnik, revizije, prevzem po straneh in ponovitev v modelu. Odprta trajna storitev in samodejni prenos. |
+| SYNC02 | Šifriranje, pravice in preklic | DA | DELNO | — | — | — | — | Lokalno preverjena združljivost šifriranega zapisa, omejitev pravic in preklic v modelu. Odprta dodelitev ključev in pravice telefona v produkciji. |
+| SYNC03 | Mreža, podikone, slike in govor | DA | — | — | — | — | — | Preizkušeni le tipi zapisov. Manjkata prenos datotek in uporaba v komunikatorju. |
+| SYNC04 | Stiki, klici, profil in poročanje | DA | — | — | — | — | — | Preizkušeni le tipi zapisov. Odprti preslikava stikov in enkratna dostava poročil iz skupine. |
+| SYNC05 | Učenje, napredek in statistika | DA | DELNO | — | — | — | — | V modelu ponovljena operacija ohrani eno revizijo. Odprti stabilne oznake iz dejavnosti in združitev rezultatov. |
+| SYNC06 | Skupni spomin AI in priljubljeno | DA | — | — | — | — | — | Šifrirani vzorec AI je prenosljiv. AI08 ostaja odprt do varnega skupnega branja potrjenih izbir. |
 | S0.1 | POMOČ in NUJNO | DA | DELNO | — | DA | — | — | 1092 na emulatorju po vklopu v zaščitenih nastavitvah, SL in UK, obe velikosti pisave. Fizična slišnost odprta. |
 | S0.2 | Atomsko drevo | DA | DELNO | — | DELNO | — | — | 1092 preverjene zavrnitve poškodovanih vnosov in prejšnje veljavne vsebine. Odprti drugi zapisovalniki in prekinitve. |
 | S0.3 | Šifrirana kopija in obnova | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je opravil 110 preizkusov objave z 8 napakami preimenovanja in ohranitvijo izvirnikov. Fizična prekinitev procesa še odprta. |
@@ -54,4 +60,4 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | 1092 fizično potrjena vrsta poziva. Prva tablica zahteva prvo nastavitev, druga obstoječi PIN. Stara kopija 932 preverjena, brez prijave. |
 | S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je prestal 22 preverjanj pravil OTA brez zagona namestitvenega programa. Fizična povrnitev še odprta. |
 | S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | Preveriti preklic med obdelavo. |
-| S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Samo preizkušeni deli. Odprti pogoji v poročilu 1092. |
+| S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Pred BETA 1 obvezno fizično preveriti SYNC01–SYNC06 na obeh tablicah in telefonu. Odprti pogoji v poročilu 1092. |

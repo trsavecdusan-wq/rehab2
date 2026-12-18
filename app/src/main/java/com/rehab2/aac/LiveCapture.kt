@@ -423,6 +423,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         "error" to if(status.failed) " !" else "")
 
     override fun onActivityResumed(a:Activity){
+        if(a is com.rehab2.MainActivity || a is com.rehab2.CallPhoneActivity)
+            LiveReporting.foreground(a)
         visible=WeakReference(a)
         LiveTestSession.validate(a)
         if(!allowed(a))return

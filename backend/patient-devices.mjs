@@ -7,7 +7,35 @@ const equal = (a,b) => typeof a==='string' && typeof b==='string' && a.length===
 const requireValue = (ok, code) => {if(!ok) throw new Error(code);};
 const safeId = v => typeof v==='string' && !Object.hasOwn(Object.prototype,v) && /^(?!__|constructor$|prototype$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v);
 const allowedRoles = new Set(['patient','contact','caregiver','therapist']);
-const synchronizedKinds = new Set(['profile','contact','learning','statistics','progress','callHistory','contentManifest']);
+// Opaque record IDs. Files are immutable encrypted chunks referenced by a versioned manifest.
+// No invitation, PIN, access key, local OS preference or hardware settings namespace.
+const synchronizedKinds = new Set([
+  'layout','contentManifest','imageChunk','speechChunk','translation','contact',
+  'callHistory','profile','learning','statistics','progress','aiMemory',
+  'proposal','favorite','reporting'
+]);
+const immutable = new Set(['statistics','learning','callHistory','imageChunk','speechChunk']);
+const exactKeys = (obj,keys) => obj && typeof obj==='object' && !Array.isArray(obj) &&
+  Object.keys(obj).length===keys.length && keys.every(k=>Object.hasOwn(obj,k));
+const encoded = (v,min,max) => {
+  if(typeof v!=='string'||v.length>max*2)return false;
+  const bytes=Buffer.from(v,'base64url');
+  return bytes.length>=min && bytes.length<=max && bytes.toString('base64url')===v;
+};
+// Caller seals content on the device. Bind patient, kind, id, eventId, expected and deleted
+// as authenticated metadata. A tombstone is authenticated too, and retains its revision.
+function normalize(event){
+  const {kind,id,eventId,expected,value,deleted=false}=event;
+  requireValue(synchronizedKinds.has(kind),'DEVICE_LOCAL_OR_UNSUPPORTED');
+  requireValue(safeId(id)&&safeId(eventId),'INVALID_ID');
+  requireValue(Number.isSafeInteger(expected)&&expected>=0&&expected<Number.MAX_SAFE_INTEGER,'INVALID_REVISION');
+  requireValue(exactKeys(event,['kind','id','eventId','expected','value',...(Object.hasOwn(event,'deleted')?['deleted']:[])]) &&
+    typeof deleted==='boolean' && exactKeys(value,['v','nonce','ciphertext']) && value.v===1 &&
+    encoded(value.nonce,12,12) && encoded(value.ciphertext,17,192*1024),'SEALED_RECORD_REQUIRED');
+  const normalized={kind,id,eventId,expected,deleted,value:{v:1,nonce:value.nonce,ciphertext:value.ciphertext}};
+  requireValue(Buffer.byteLength(JSON.stringify(normalized))<=256*1024,'EVENT_TOO_LARGE');
+  return normalized;
+}
 export class PatientDevices {
   constructor(transaction,{now=()=>Date.now()}={}) { this.tx=transaction;this.now=now; }
   // Provisioning is an administrative server operation, never a request body containing its own role.
@@ -37,14 +65,62 @@ export class PatientDevices {
     return {accepted:true,stopRinging,reason:'handledElsewhere'};});}
   async end(patient,callId,credential){return this.tx(s=>{const p=this.patient(s,patient);this.device(p,credential);requireValue(safeId(callId),'INVALID_ID');const c=p.calls[callId];requireValue(c&&c.accepted===credential.id,'FORBIDDEN');c.state='ended';c.ringing=[];});}
   async grantRoles(patient,principal,target,roles){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['caregiver']);requireValue(safeId(target),'INVALID_ID');requireValue(roles.every(r=>allowedRoles.has(r)),'INVALID_ROLE');p.roles[target]=[...new Set(roles)];});}
-  async read(patient,principal,kind) {return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,kind==='contact'?['caregiver','patient']:['caregiver','therapist','patient']);requireValue(synchronizedKinds.has(kind),'UNSUPPORTED_KIND');return structuredClone(p.records[kind]??{});});}
-  async sync(patient,credential,event) {return this.tx(s=>{const p=this.patient(s,patient);this.device(p,credential);
-    requireValue(synchronizedKinds.has(event.kind),'DEVICE_LOCAL_OR_UNSUPPORTED');
-    requireValue(safeId(event.id)&&safeId(event.eventId),'INVALID_ID');
-    requireValue(Number.isSafeInteger(event.expected)&&event.expected>=0,'INVALID_REVISION');
-    const body=JSON.stringify(event);requireValue(Buffer.byteLength(body)<=256*1024,'EVENT_TOO_LARGE');
-    const hash=digest(body),prior=p.events[event.eventId];
-    if(prior){requireValue(prior.hash===hash,'EVENT_ID_CONFLICT');return {revision:prior.revision,repeated:true};}
-    const records=p.records[event.kind]??={};const old=records[event.id];requireValue((old?.revision??0)===event.expected,'REVISION_CONFLICT');
-    const revision=event.expected+1;records[event.id]={revision,value:structuredClone(event.value)};p.events[event.eventId]={hash,revision};return {revision,repeated:false};});}
+  async read(patient,principal,kind) {
+    return this.tx(s=>{
+      const p=this.patient(s,patient);
+      this.role(p,principal,['caregiver','patient']);
+      requireValue(synchronizedKinds.has(kind),'UNSUPPORTED_KIND');
+      return structuredClone(p.records[kind]??{});
+    });
+  }
+  async sync(patient,credential,event) {
+    return this.tx(s=>{
+      const p=this.patient(s,patient);
+      this.device(p,credential);
+      const row=normalize(event);
+      const {kind,id,eventId,expected,deleted}=row;
+      const hash=digest(JSON.stringify(row)),prior=p.events[eventId];
+      if(prior){
+        requireValue(prior.hash===hash,'EVENT_ID_CONFLICT');
+        return {revision:prior.revision,repeated:true};
+      }
+      const records=p.records[kind]??={},old=records[id];
+      requireValue((old?.revision??0)===expected,'REVISION_CONFLICT');
+      requireValue(!deleted||old&&!old.deleted,'INVALID_DELETE');
+      requireValue(!old||deleted||!immutable.has(kind),'IMMUTABLE_EVENT');
+      const revision=expected+1, sequence=(p.syncSequence??0)+1;
+      requireValue(Number.isSafeInteger(sequence),'SEQUENCE_EXHAUSTED');
+      p.syncSequence=sequence;
+      records[id]={...row,revision,sequence};
+      p.events[eventId]={hash,revision};
+      return {revision,repeated:false};
+    });
+  }
+  // Current records, not an unbounded history of each photo. If a record changes during
+  // pagination it acquires a new sequence and will arrive again. Keep the cursor local to
+  // this patient and apply a page atomically before persisting its next cursor.
+  async changes(patient,credential,after=0,limit=32){
+    return this.tx(s=>{
+      const p=this.patient(s,patient);
+      this.device(p,credential);
+      requireValue(Number.isSafeInteger(after)&&after>=0&&after<=(p.syncSequence??0),'INVALID_CURSOR');
+      requireValue(Number.isSafeInteger(limit)&&limit>0&&limit<=64,'INVALID_LIMIT');
+      const rows=[];
+      for(const kind of synchronizedKinds){
+        for(const row of Object.values(p.records[kind]??{})){
+          requireValue(Number.isSafeInteger(row.sequence),'REVIEW_LEGACY_RECORDS');
+          if(row.sequence>after)rows.push(row);
+        }
+      }
+      rows.sort((a,b)=>a.sequence-b.sequence);
+      const records=[];
+      let bytes=0;
+      for(const row of rows){
+        bytes+=Buffer.byteLength(JSON.stringify(row));
+        if(records.length===limit||bytes>768*1024)break;
+        records.push(structuredClone(row));
+      }
+      return {records,next:records.at(-1)?.sequence??after,more:records.length<rows.length};
+    });
+  }
 }

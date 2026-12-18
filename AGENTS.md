@@ -19,3 +19,11 @@ Med preizkušanjem ne prosi uporabnika za PIN ali za ponavljajoče potrditve PIN
 ## Trajni register zahtev
 
 Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, posodobi številko pregleda in zaženi python3 tools/check_feature_register.py. Ob novih zahtevah dodaj trajne ID tudi v preverjevalnik. Ohraniti je treba vse zahteve. Preizkus na emulatorju, fizični preizkus v laboratoriju, produkcijsko delovanje in potrditev uporabnika so ločeni dokazi.
+
+## Sinhronizacija istega pacientovega profila pred BETA 1
+
+- Sprememba na eni tablici se samodejno prenese na vse pooblaščene naprave istega profila. Nova tablica po preverjeni pridružitvi prevzame veljavno stanje in nato vse spremembe. Članstvo za zvonjenje ni dovoljenje za branje celotnega profila. Telefon prejema in spreminja le podatke, dovoljene njegovi vlogi.
+- Sinhroniziraj razpored ikon in podikon, osebne ter nove generirane slike, napise, prevode in govor, kontakte in zgodovino klicev, nastavitve pacientovega profila, učne rezultate in napredek, statistiko iger in uporabe, skupni individualni spomin AI, predloge novih ikon in odgovorov, priljubljeno glasbo in TV-programe ter nastavitve poročanja.
+- PIN-i, ključi, žetoni, strojne nastavitve in dodeljena dovoljenja ostanejo lokalni. Osebne slike in občutljive podatke šifriraj ter omeji dostop na preverjene naprave. Ne pošiljaj surovih kopij nastavitev. Preklic naprave mora ustaviti dostop. Podatki iz drugega profila se ne smejo pomešati.
+- Brez povezave trajno hrani lokalne spremembe. Po ponovni povezavi samodejno nadaljuj. Uporabi stabilne identifikatorje dogodkov in preverjanje revizij. Ponovitev ne sme podvojiti statistike, ob konfliktu ohrani obe različici za razrešitev. Starejši zapis ne sme prepisati novejšega ali oživiti izbrisa. AI na vseh napravah upošteva iste potrjene izbire.
+- Pred zaključkom BETA 1 fizično preveri obe smeri, izpad in ponovni zagon, sočasna urejanja, ponovitev dostave, pridružitev nove tablice, preklic in omejitve telefona na ločenem testnem profilu. V register zapiši dokaze za vsak sklop. Ohranitev uporabnikovih podatkov in obstoječih povezav je obvezna.

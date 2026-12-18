@@ -39,10 +39,10 @@ object LiveReporting {
     fun initialize(c: Context) {
         if(com.rehab2.recovery.StartupRecovery.isolated(c)||com.rehab2.recovery.StartupRecovery.needed(c))return
         if (initialized) return
-        val patient = runCatching { owner(c) }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.cf912f029c20");return }
+        runCatching { owner(c) }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.cf912f029c20");return }
         initialized = true; context = c.applicationContext
-        val startup = prefs(c).getBoolean("startup", false)
-        main.postDelayed({ if (startup && owner(c) == patient && prefs(c).getBoolean("startup", false)) enqueue(c, "startup", bootId) }, 10000)
+        // A WorkManager wake is not a launch by the patient.
+        ReportWakeWork.refresh(c)
         main.post(object : Runnable { override fun run() {
             if(flushing.compareAndSet(false,true))worker.execute { try { runCatching { flushAndSend(c.applicationContext) }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.425532bfd936").copy(failed=true) } }finally{flushing.set(false)} }
             EventClips.tick(c.applicationContext)
@@ -50,6 +50,28 @@ object LiveReporting {
             main.postDelayed(this, 30000)
         } })
     }
+    private val foregroundSeen = java.util.concurrent.atomic.AtomicBoolean(false)
+    internal fun foreground(c: Context) {
+        if (!initialized || !foregroundSeen.compareAndSet(false,true)) return
+        val app=c.applicationContext
+        val patient=runCatching { owner(app) }.getOrNull() ?: return
+        if(!prefs(app).getBoolean("startup",false))return
+        main.postDelayed({
+            runCatching {
+                if(owner(app)==patient && prefs(app).getBoolean("startup",false))
+                    enqueue(app,"startup",bootId)
+            }
+        },10000)
+    }
+
+    // Same executor and durable outbox as the foreground check. Do not copy any
+    // addresses, authorization data or report bodies into WorkManager's database.
+    internal fun scheduledPass(c:Context) = worker.submit<Boolean> {
+        if(!initialized || !ReportWakeWork.allowed(c))return@submit true
+        flushAndSend(c)
+        true
+    }
+
     private fun header(c:Context,patient:String,language:String)=MailReports.header(language,"${com.rehab2.BuildConfig.VERSION_NAME} / ${com.rehab2.BuildConfig.VERSION_CODE}",patient,System.currentTimeMillis(),LiveCapture.stateForReport())
     fun enqueue(c: Context, kind: String = "test", id: String = UUID.randomUUID().toString()) {
         val patient = owner(c); L10n.init(c); val texts = L10n.supported().associateWith{header(c,patient,it)}

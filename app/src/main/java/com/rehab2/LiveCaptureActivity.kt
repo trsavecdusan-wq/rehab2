@@ -199,6 +199,7 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             LiveCaptureSettings.save(this,LiveCaptureSettings.Settings());LiveTestSession.stop();LiveTestSession.clear()
             LiveReporting.prefs(this).edit().putBoolean("callMail",false).putBoolean("callImages",false).apply()
             ScheduledReports.defaults.keys.forEach { LiveReporting.prefs(this).edit().remove("enabled.$it").remove("to.$it").apply() }
+            ReportWakeWork.refresh(this)
             LiveReporting.prefs(this).edit().putBoolean("events",false).putBoolean("startup",false).apply();LiveReporting.cancelPending(this)
             EventClips.prefs(this).edit().putBoolean("capture",false).putBoolean("share",false).putBoolean("video",false).apply();EventVideo.cancel();EventClips.delete(this)
             LivePatientNotes.deleteReports(this);LivePatientNotes.deleteRaw(this);sync();toast(t("screen.monitor.d73c54a7527b"))
@@ -237,7 +238,10 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             .setView(ScrollView(this).apply{addView(panel)})
             .setNegativeButton(t("screen.monitor.245fb6f29e34"),null)
             .setNeutralButton(t("summary.off")){_,_->
-                if(owner==LiveReporting.owner(this))p.edit().remove("enabled.$kind").remove("to.$kind").apply()
+                if(owner==LiveReporting.owner(this)){
+                    p.edit().remove("enabled.$kind").remove("to.$kind").apply()
+                    ReportWakeWork.refresh(this)
+                }
             }.setPositiveButton(t("summary.on"),null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if(owner!=LiveReporting.owner(this)){dialog.dismiss();return@setOnClickListener}
@@ -252,6 +256,7 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
                 p.edit().putString("times.$kind",value).putLong("enabled.$kind",System.currentTimeMillis())
                     .putStringSet("to.$kind",chosen.map{com.rehab2.settings.L10n.recipientKey(it)}.toSet()).apply()
             }
+            ReportWakeWork.refresh(this)
             dialog.dismiss()
         }
     }
