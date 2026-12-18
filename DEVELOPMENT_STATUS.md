@@ -1,7 +1,7 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / IGRE MED KLICEM IN VODENO UČENJE
+CURRENT_PACKAGE: BETA 1 / INDIVIDUALNO PRILAGAJANJE IN SKUPNO UČENJE
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
@@ -10,9 +10,13 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
 USER_ACTION: Za fizični preizkus sta potrebni povezani napravi z urejenim dostopom in ločenim testnim profilom. Ne vsiljuj zaklepa.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED podpisani kandidat 1.2.1080 / 11268 na 67290650. WAITING_FOR_DEVICE. S0 NOT_COMPLETED.
+TEST_RESULTS: VERIFIED podpisani 1082 / 11270 na b037c94c in obnovitveni 11271 iz 1078. WAITING_FOR_DEVICE. S0 PARTIAL.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1082
+
+[Pregled vseh 14 zahtev, S0.1–S0.8, preizkusi in omejitve](docs/BETA_1_1082.md). Prilagajanje temelji na lokalnih izbirah, pomoči in rezultatih. V klicu je mogoče predlagati skupno učenje. Android 11 na izoliranem emulatorju je brez omrežja potrdil dnevni izbor, popravek dotika, nadaljevanje vaj in ločitev dveh profilov. Štetje porabe in omejitve so preverjene na ločenem preizkusnem zaledju s sintetičnimi cenami. Produkcijski strežnik in javni OTA ostajata nespremenjena. Fizični sprejem in obnova podatkov na drugi napravi ostajata odprta.
 
 ## BETA 1 · 1.2.1080
 

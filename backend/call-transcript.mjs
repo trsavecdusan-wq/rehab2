@@ -23,7 +23,7 @@ export function createCallTranscriber({usage,apiKey=process.env.OPENAI_API_KEY,m
   const form=new FormData();form.set('model',model);form.set('file',new Blob([wav],{type:'audio/wav'}),'call-segment.wav');
   for(const lang of new Set([language.split('-')[0],...supportedLanguages]))form.append('languages[]',lang);
   form.set('prompt','Transcribe only clearly audible words in their original language. Do not invent speech during silence. Unclear vocalizations are not words. Do not infer identity, understanding, emotion, diagnosis or intent.');
-  await usage?.reserve(owner,'audio');
+  await usage?.reserve(owner,'audio',wav.length-44);
   const r=await fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`},body:form,signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
   if(!r.ok)fail(502,'Transcription unavailable');const d=await r.json();return String(d.text||'').trim().slice(0,2000);
  };
@@ -83,7 +83,16 @@ export function createCallReviewer({usage,apiKey=process.env.OPENAI_API_KEY,mode
   }).map(p=>{const content=Object.fromEntries(supportedLanguages.map(lang=>[lang,Object.fromEntries(draftFields.map(k=>[k,p.content[lang][k].trim()]))]));return {question:p.question,content,...legacyDraft(content)};});
   // Bounded parallel illustration work is outside the signaling queue. Never let
   // a failed image discard recognized text or claim an illustration was made.
-  await Promise.all(proposals.map(async p=>{try{p.imageJpeg=await illustrate(p.content[supportedLanguages[0]].motif,signal,owner);}catch(e){p.imageUnavailable=true;p.imageStatus=Number.isInteger(e.providerStatus)?e.providerStatus:502;}}));
+  // Scope work to this one review; do not retain patient-derived content across calls.
+  const pending=new Map();
+  await Promise.all(proposals.map(async p=>{
+   try{
+    const motif=p.content[supportedLanguages[0]].motif;
+    const key=motif.normalize('NFC').trim().replace(/\s+/g,' ');
+    if(!pending.has(key))pending.set(key,Promise.resolve().then(()=>illustrate(motif,signal,owner)));
+    p.imageJpeg=await pending.get(key);
+   }catch(e){p.imageUnavailable=true;p.imageStatus=Number.isInteger(e.providerStatus)?e.providerStatus:502;}
+  }));
   return proposals;
  };
 }

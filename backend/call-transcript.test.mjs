@@ -134,3 +134,18 @@ test('call transcription includes the selected language and central packs withou
  await transcribe({wav:pcmWav(audio()),language:'uk',signal:new AbortController().signal});
  assert.deepEqual(form.getAll('languages[]'),['uk','sl']);
 });
+
+test('duplicate illustration is charged once inside a review, never shared across reviews',async()=>{
+ let illustrations=0;
+ const other=structuredClone(providerDraft);
+ other.content.sl.label='TOPLA ODEJA';other.content.uk.label='ТЕПЛА КОВДРА';
+ const output=[{content:[{type:'output_text',text:JSON.stringify({translations:[],proposals:[providerDraft,other]})}]}];
+ const review=createCallReviewer({apiKey:'synthetic',fetcher:async()=>({ok:true,json:async()=>({output})}),
+  illustrate:async()=>{illustrations++;return 'synthetic image';}});
+ for(const owner of ['a','b']){
+  const rows=await review({owner,rows:[{seq:1,text:draft.question}],catalog:[],signal:AbortSignal.timeout(1000)});
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].imageJpeg,rows[1].imageJpeg);
+ }
+ assert.equal(illustrations,2);
+});

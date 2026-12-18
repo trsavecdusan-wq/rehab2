@@ -49,3 +49,18 @@ test('usage endpoint requires device credential, returns only its aggregate',asy
   assert.equal(JSON.stringify(v).includes(owner),false);
  }finally{app.closeAllConnections();app.close();}
 });
+
+test('audio rate uses actual mono PCM bytes, rejects over budget before dispatch',async()=>{
+ const usage=createUsage({env:{AI_AUDIO_MINUTE_MICRO_EUR:'60000',AI_MONTHLY_MICRO_EUR:'2000'},store:store()});
+ const {createCallTranscriber}=await import('./call-transcript.mjs');
+ let sent=0;
+ const transcribe=createCallTranscriber({apiKey:'synthetic',usage,fetcher:async()=>{
+  sent++;return {ok:true,json:async()=>({text:'example'})};
+ }});
+ const segment={owner:a,wav:Buffer.alloc(48044),language:'uk',signal:AbortSignal.timeout(1000)};
+ await transcribe(segment);
+ await assert.rejects(transcribe(segment),{status:429});
+ const report=await usage.read(a);
+ assert.equal(sent,1);assert.equal(report.micro,1500);assert.equal(report.audioMs,1500);
+ assert.equal(report.audio,1);assert.equal(report.unpriced,0);
+});

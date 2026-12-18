@@ -11,7 +11,7 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
   if(!/^(0|[1-9][0-9]{0,8})$/.test(String(s)))fail(503);
   return Number(s);
  }
- async function use(owner,kind){
+ async function use(owner,kind,pcmBytes=0){
   if(!/^[a-f0-9]{64}$/.test(owner)||(kind&&!kinds.includes(kind)))fail(403);
   const month=new Date(now()).toISOString().slice(0,7);
   const key=createHash('sha256').update('usage/'+owner+'/'+month).digest('hex');
@@ -21,11 +21,21 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
   for(let retry=0;retry<6;retry++){
    const prev=store?await store.get(key):memory.get(key);
    const v=prev?{...prev.record}:{audio:0,vision:0,review:0,image:0,micro:0,unpriced:0};
-   for(const k of [...kinds,'micro','unpriced'])if(!Number.isSafeInteger(v[k])||v[k]<0)fail(503);
+   v.audioMs??=0;
+   for(const k of [...kinds,'micro','unpriced','audioMs'])if(!Number.isSafeInteger(v[k])||v[k]<0)fail(503);
    const count=kinds.reduce((s,k)=>s+v[k],0);
    if(!kind)return {...v,count,month,limit,cap,durable:!!store};
    const rate=env['AI_'+kind.toUpperCase()+'_MICRO_EUR'];
-   const price=rate==null?null:integer(rate);
+   let price=rate==null?null:integer(rate);
+   if(kind==='audio'){
+    if(!Number.isSafeInteger(pcmBytes)||pcmBytes<0||pcmBytes>480000)fail(400);
+    const ms=Math.ceil(pcmBytes/32);
+    v.audioMs+=ms;
+    if(env.AI_AUDIO_MINUTE_MICRO_EUR!=null){
+     if(!ms)fail(400);
+     price=Math.ceil(ms*integer(env.AI_AUDIO_MINUTE_MICRO_EUR)/60000);
+    }
+   }
    if(count>=limit||(cap!==null&&(v.unpriced||price===null||v.micro+price>cap)))fail(429);
    v[kind]++;
    if(price===null)v.unpriced++;else v.micro+=price;

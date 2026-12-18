@@ -117,7 +117,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
           const form=new FormData();form.set('model',audioModel);form.set('file',new Blob([wav],{type:'audio/wav'}),'segment.wav');
           for(const language of new Set([session.language,...supportedLanguages]))form.append('languages[]',language);
           form.set('prompt','Transcribe speech in its original language. The conversation may contain long silence, isolated words and unclear vocalizations. Transcribe only audible words, never complete missing speech or infer speaker identity.');
-          await usage.reserve(session.owner,'audio');
+          await usage.reserve(session.owner,'audio',wav.length-44);
           const result=await upstream('audio/transcriptions',{method:'POST',body:form,signal:captureSignal});
           observation={type:'transcript',text:String(result.text||'').slice(0,2000),uncertain:true,speaker:'unknown',confirmation:'pending'};
         }else{

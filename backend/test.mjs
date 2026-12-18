@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createBackend} from './server.mjs';
+import './ai-usage.test.mjs';
 import './delivery.test.mjs';
 import './cleanup.test.mjs';
 import './gmail.test.mjs';
