@@ -67,6 +67,16 @@ def auth_ui():
  # the same settings controls a caregiver uses. No real profile mutation.
  if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
   assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+  # seek(Advanced) moved down past Patient. The Android tree can retain
+  # clipped nodes with a negative bottom, which are not touch targets.
+  for _ in range(6):
+   t=save("s0-auth-scroll-up")
+   patient=node(t,"com.rehab2:id/btnSettingsHubPatient")
+   if patient is not None:
+    _,top,_,bottom=map(int,re.findall(r'-?\d+',patient.get("bounds")))
+    if bottom-top>=80:break
+   scroll_page(t,down=False);time.sleep(.6)
+  else:raise AssertionError("Patient hub did not scroll into view")
   for label in ('com.rehab2:id/btnSettingsHubPatient','com.rehab2:id/btnPatientPersonalization',pack['screen.personal.38aea7b0f2a5']):
    tap(seek(label),label)
   label=pack['graphics.urgentBar']
