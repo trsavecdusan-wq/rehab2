@@ -3,7 +3,7 @@ let cfg,pc,stream,channel,after=0,stopped=false,busy=false,started=false,timer,s
 let booted=false,mediaPromise=null,epoch=0,retries=0,generation=0,negotiating=false,captureUpdating=false,watchdog,statsTimer,setupAt=0,lastStats=0;
 const MAX_RETRIES=3,SETUP_LIMIT=60000;
 function diag(event,details={}){try{NativeCall.diagnostic?.(event,JSON.stringify(details));}catch{}}
-function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|TimeoutError)$/.test(name)?name:/^HTTP_[1-5][0-9]{2}$/.test(e?.code)?e.code:'UNKNOWN';}
+function errorCode(e){const name=e?.name;return /^(NotAllowedError|NotReadableError|NotFoundError|OverconstrainedError|SecurityError|AbortError|InvalidStateError|OperationError|TypeError|TimeoutError)$/.test(name)?name:/^(HTTP_[1-5][0-9]{2}|BACKEND_FAILURE)$/.test(e?.code)?e.code:'UNKNOWN';}
 function permanent(e){return ['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError','SecurityError','TypeError'].includes(e?.name)||/^HTTP_(400|401|403|404|409|410|422)$/.test(e?.code);}
 function fatal(code){if(stopped)return;diag('TERMINAL_ERROR',{error:code,attempt:retries,ms:Date.now()-setupAt});api('end').catch(()=>{});shutdown();status('web.failed',{code});}
 const pending=new Map(),assets=new Map(),acknowledgements=new Map();let ticket=0,transfer=0,speechGeneration=0,remoteGeneration=0,remoteSound=null;
@@ -243,12 +243,15 @@ async function media(){if(started)return;if(mediaPromise)return mediaPromise;con
  })();try{await mediaPromise;}finally{mediaPromise=null;}
 }
 async function candidate(c){if(c.generation!==undefined&&(!Number.isSafeInteger(c.generation)||c.generation<generation))return;
- if(!pc.remoteDescription||(c.generation!==undefined&&c.generation>generation)){if(ice.length<256)ice.push(c);return;}
+ if(!pc.remoteDescription||pc.signalingState==='have-local-offer'||(c.generation!==undefined&&c.generation>generation)){if(ice.length<256)ice.push(c);return;}
  // Candidates may be delivered after a restart. Never feed an old ICE ufrag
  // into the new remote SDP, even if a legacy sender omitted its generation.
  const ufrags=[...String(pc.remoteDescription.sdp||'').matchAll(/^a=ice-ufrag:([^\r\n]+)/gm)].map(x=>x[1]);
  if(c.usernameFragment&&ufrags.length&&!ufrags.includes(c.usernameFragment)){diag('STALE_ICE');return;}
- await pc.addIceCandidate(c);
+ // A rejected path is not a rejected call. Consume it once, so later
+ // candidates and the next SDP generation cannot get stuck behind it.
+ try{await pc.addIceCandidate(c);}
+ catch(e){if(stopped)return;diag('ICE_REJECTED',{error:errorCode(e),generation});}
 }
 async function flushIce(){const queued=ice;ice=[];for(const c of queued)await candidate(c);}
 async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')return;try{

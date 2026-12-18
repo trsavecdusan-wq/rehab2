@@ -1,6 +1,6 @@
 from pathlib import Path
 import shutil,re
-lab=Path('build/lab86')
+lab=Path('build/lab88')
 if lab.exists():
  raise SystemExit('Use a clean build/lab86 output directory to avoid stale Android sources.')
 lab.mkdir(parents=True)
@@ -77,4 +77,7 @@ class LabActivity: android.app.Activity(){
 }
 ''','utf8')
 assets=app/'src/main/assets/calls'
+# Observe the rendered turn, never mutate the game. Both endpoints still click normal controls.
+replace(assets/'play-ui.js','  const mine=g.turn===actor();',"""  globalThis.testTurn={rev:state.rev,done:g.done,kind:g.kind,mine:g.turn===actor(),round:g.round,prompt:g.prompt};
+  const mine=g.turn===actor();""")
 (assets/'call.js').write_text(Path('app/src/main/assets/calls/call.js').read_text('utf8')+'\n'+Path('tests/video-calls/lab/driver.js').read_text('utf8'),'utf8')

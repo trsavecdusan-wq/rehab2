@@ -25,7 +25,8 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
         if(done||accepting)return
         Thread{val r=runCatching{CallNetwork.request(this@CallIncomingActivity,"poll",JSONObject().put("id",id))}.getOrNull()
             runOnUiThread{
-                if(done||isFinishing)return@runOnUiThread
+                // A poll started before the tap may now report our own acceptance.
+                if(done||isFinishing||accepting)return@runOnUiThread
                 val role=if(CallNetwork.peer(this@CallIncomingActivity))"peer" else "patient"
                 if(r==null){status.text=t("call.checkConnection");accept.isEnabled=false}
                 else if(r.optString("id")!=id||r.optString("state")!="ringing"||r.optString("caller")==role){close();return@runOnUiThread}

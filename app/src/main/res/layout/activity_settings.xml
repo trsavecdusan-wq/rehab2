@@ -353,6 +353,17 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btnVideoSources"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
+            android:layout_marginBottom="12dp"
+            android:backgroundTint="#006863"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <Button
             android:id="@+id/btnRadioSettings"
             android:layout_width="match_parent"
             android:layout_height="64dp"

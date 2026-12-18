@@ -185,6 +185,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         private const val POWER_BYPASS_DURATION_MS = 15 * 60 * 1000L
         private const val POWER_CHECK_INTERVAL_MS = 1000L
         private const val RADIO_STATION_TILE_COUNT = 5
+        private const val VIDEO_TILE_INDEX = 4
         private const val MP3_TILE_INDEX = 5
         private const val RADIO_SWIPE_THRESHOLD_PX = 80f
         private const val MAIN_AAC_AUTO_SENTENCE_DELAY_MS = 4_000L
@@ -1085,6 +1086,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private var callLayoutPreview = false
     private var callMedia:com.rehab2.calls.CallMediaView?=null
+    private var videoPanel:com.rehab2.video.VideoPanel?=null
     private var callLobby:com.rehab2.calls.CallLobby?=null
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
         recordLastAudioEvent("NAV config orientation=${newConfig.orientation} font=${(newConfig.fontScale*100).toInt()} call=${if(callMedia==null)0 else 1}")
@@ -1097,6 +1099,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(callMedia!=null)return
         if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
+        videoPanel?.callStarted()
         val hadMirror=mirrorPanel!=null
         if(hadMirror)closeMirror()
         resumeMirrorAfterCall=hadMirror
@@ -1125,6 +1128,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(media!=null){findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader).removeView(media.view);media.close()}
         com.rehab2.calls.CallNetwork.stop(this)
         updateCallPreviewLayout(false);resetMainAacRootOnResume()
+        if(mirrorHostResumed&&!isFinishing)videoPanel?.resume()
         if(resumeMirrorAfterCall && mirrorHostResumed && !isFinishing) {resumeMirrorAfterCall=false;openMirror()}
     }
     private fun updateCallPreviewLayout(enabled: Boolean) {
@@ -1222,6 +1226,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(resumeMirrorAfterCall && com.rehab2.calls.CallNetwork.active==null){resumeMirrorAfterCall=false;openMirror()}
         mirrorPanel?.resume()
         attachVideoCall()
+        if(com.rehab2.calls.CallNetwork.active==null)videoPanel?.resume()
         if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
         com.rehab2.recovery.StartupRecovery.healthy(this)
     }
@@ -1236,6 +1241,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         com.rehab2.recovery.StartupRecovery.suspendWatch()
         if(recoveryRouted){super.onPause();return}
         mirrorHostResumed=false
+        videoPanel?.pause()
         mirrorPanel?.pause()
         callLobby?.close();callLobby=null
         // A lock-screen handoff can briefly pause without hiding this Activity.
@@ -1264,6 +1270,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onDestroy() {
         if(recoveryRouted){super.onDestroy();return}
+        videoPanel?.close();videoPanel=null
         mirrorPanel?.destroy();mirrorPanel=null
         questionChoicePanel?.close()
         mainAacIconLoader.close()
@@ -4939,7 +4946,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun refreshRadioLabels() {
         radioTiles.forEachIndexed { index, textView ->
-            if (index == MP3_TILE_INDEX) textView.text = uiText("android.mp3_tile_label")
+            if (index == VIDEO_TILE_INDEX) textView.text = patientText("tv.title",patientDisplayLanguage())
+            else if (index == MP3_TILE_INDEX) textView.text = uiText("android.mp3_tile_label")
             else {
                 val station=visibleRadioStations[index]
                 textView.text=station?.let { com.rehab2.radio.RadioStationLabels.display(it.name, it.buttonLabel) } ?: uiText("android.radio_empty_label")
@@ -4981,6 +4989,17 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
 
     private fun handleRadioTileClick(index: Int) {
+        if(index==VIDEO_TILE_INDEX){
+            if(com.rehab2.calls.CallNetwork.active!=null)return
+            radioPlayerController.stop();activeStationKey=null;updateRadioTileColors()
+            videoPanel?.close()
+            videoPanel=com.rehab2.video.VideoPanel(this,patientDisplayLanguage()){ station->
+                currentRadioPage=station.page
+                refreshRadioTiles()
+                playStation(station)
+            }.also{it.show()}
+            return
+        }
         recordLastAudioEvent("RADIO tile click index=${index + 1}")
         if (index == MP3_TILE_INDEX) {
             recordLastAudioEvent("NAV music_radio")
@@ -5000,6 +5019,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
 
+        playStation(station)
+    }
+
+    private fun playStation(station:SavedRadioStation) {
         val key = stationKey(station)
         if (activeStationKey == key) {
             recordLastAudioEvent("RADIO stop active station=${station.buttonLabel.ifBlank { station.name }}")
@@ -5051,6 +5074,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun updateRadioTileColors() {
         radioTiles.forEachIndexed { index, textView ->
+            if(index==VIDEO_TILE_INDEX){
+                textView.setBackgroundColor(if(activeStationKey!=null&&visibleRadioStations[index]?.let(::stationKey)==activeStationKey)RADIO_TILE_GREEN else RADIO_TILE_MP3)
+                return@forEachIndexed
+            }
             if (index == MP3_TILE_INDEX) {
                 textView.setBackgroundColor(RADIO_TILE_MP3)
                 return@forEachIndexed

@@ -728,6 +728,12 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             showChangeAdminPinDialog()
         }
 
+        findViewById<Button>(R.id.btnVideoSources).apply {
+            text=t("tv.edit")
+            setOnClickListener { showAdminPinDialog {
+                videoSettings=com.rehab2.video.VideoPanel(this@SettingsActivity,com.rehab2.settings.L10n.ui(this@SettingsActivity)).also{it.manage()}
+            } }
+        }
         findViewById<Button>(R.id.btnRadioSettings).setOnClickListener {
             startActivity(Intent(this, RadioSettingsActivity::class.java))
         }
@@ -1053,6 +1059,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 setSettingsRangeVisible(content, R.id.txtStatusOrientationTitle, R.id.editStatusOrientationInfo)
             }
             SettingsSection.ADVANCED -> {
+                setSettingsChildVisible(R.id.btnVideoSources)
                 setSettingsChildVisible(R.id.btnLiveTestSettings)
                 setSettingsChildVisible(R.id.btnSettingsModuleVideoCalls)
                 setSettingsRangeVisible(content, R.id.sectionAdvancedSettings, R.id.btnCheckAacFiles)
@@ -1204,6 +1211,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
             R.id.helperAdvancedTools,
             R.id.btnChangeAdvancedSettingsPin,
             R.id.btnChangeAdminPin,
+            R.id.btnVideoSources,
             R.id.btnRadioSettings,
             R.id.btnAacPackSettings,
             R.id.btnCreateSampleAacPack,
@@ -1319,7 +1327,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         ageRefresh.run()
     }
 
+    private var videoSettings:com.rehab2.video.VideoPanel?=null
     override fun onPause() {
+        videoSettings?.close();videoSettings=null
         contactsEntry=null
         ageRefreshHandler.removeCallbacks(ageRefresh)
         stopGpsDiagnosticsRefresh()

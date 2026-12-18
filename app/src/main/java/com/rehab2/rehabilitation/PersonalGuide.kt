@@ -54,6 +54,11 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
         append(JSONObject().put("module","choice").put("exercise",kind).put("language",lang).put("outcome","CHOSEN"),p,started)
     }
+    fun video(id:String,lang:String){
+        require(id.matches(Regex("[0-9a-f]{64}")))
+        val started=System.currentTimeMillis()
+        append(JSONObject().put("module","video").put("source",id).put("language",lang),permission(),started)
+    }
     fun music(id:String,done:Boolean,p:UsageStore.Permission,started:Long){
         require(id.length in 1..96)
         append(JSONObject().put("module","music").put("exercise","music").put("track",id)

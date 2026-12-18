@@ -173,3 +173,19 @@ test('old data channel cannot submit a late language preference to the current c
  const {run}=fixture();run("cfg.role='patient';let changes=0;NativeCall.peerLanguage=()=>changes++;let first={send(){}},second={send(){}};bind(first);bind(second);first.onmessage({data:JSON.stringify({call:'call',type:'heardLanguage',version:2,language:'uk',heardEpoch:99})})");
  assert.equal(run('changes'),0);assert.equal(run('peerHeardEpoch'),0);
 });
+
+test('A rejected early candidate must not block an answer or keep replaying the same poll',async()=>{
+ const {run,events}=fixture();
+ run(`started=true;generation=1;let received=[];pc={remoteDescription:{sdp:'previous'},connectionState:'checking',
+    signalingState:'have-local-offer',addIceCandidate:async c=>{if(c.candidate==='bad')throw Object.assign(Error(),{name:'OperationError'});received.push(c.candidate)},
+    setRemoteDescription:async d=>{pc.remoteDescription=d;pc.signalingState='stable'}};
+    api=async()=>({id:'call',state:'accepted',events:[
+      {seq:1,kind:'ice',payload:{generation:1,candidate:'bad'}},
+      {seq:2,kind:'answer',payload:{generation:1,sdp:'fresh'}},
+      {seq:3,kind:'ice',payload:{generation:1,candidate:'working'}}]})`);
+ await run('poll()');await run('poll()');
+ assert.equal(run('after'),3);
+ assert.equal(run('pc.remoteDescription.sdp'),'fresh');
+ assert.equal(run("received.join()"),'working');
+ assert.equal(events.filter(([e])=>e==='ICE_REJECTED').length,1);
+});

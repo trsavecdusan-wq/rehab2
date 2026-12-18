@@ -21,20 +21,37 @@
       q('#playBoard').querySelectorAll('button')[i].click();
     }else await click('#playBoard .yes','INVITATION');
   }
-  await begin(0);
-  await until(()=>q('.rowCards'),'CARDS');
-  await sleep(900);
-  if(q('.tiles .possible')&&q('.rowCards').textContent==='—')q('.tiles .possible').click();
-  await until(()=>q('.rowCards')&&q('.rowCards').textContent!=='—','MOVE');
-  note('DURAK_OK');
-  if(!phone){await sleep(2500);await click('#playBoard .no','EXIT')}
-  await until(()=>q('#playBoard').hidden,'CLOSE');
-  await sleep(1500);await begin(8);
-  if(phone)await click('.tiles .possible','TEACH');
-  else {await until(()=>[...document.querySelectorAll('.tiles .possible')].some(b=>b.textContent.includes('🍎')),'APPLE');
-    [...document.querySelectorAll('.tiles .possible')].find(b=>b.textContent.includes('🍎')).click();note('ANSWER')}
-  if(phone){await until(()=>document.querySelectorAll('.tiles .possible').length===12,'LESSON');note('LESSON_OK')}
+  async function complete(i,kind){
+    globalThis.testTurn=null;
+    await begin(i);
+    await until(()=>globalThis.testTurn?.kind===kind,'START_'+kind.toUpperCase());
+    let last=-1, moves=0;
+    step='PLAY_'+kind.toUpperCase();
+    for(let n=0;n<2000;n++){
+      const g=globalThis.testTurn;
+      if(stopped||pc!==first)throw Error();
+      if(g?.done){
+        if(!moves||kind==='lesson'&&g.round!==6)throw Error();
+        note(kind==='lesson'?'LESSON_COMPLETE':'DURAK_COMPLETE');
+        note('MOVES_'+moves);
+        await sleep(1800);
+        if(!phone)await click('#playBoard .no','EXIT');
+        await until(()=>q('#playBoard').hidden,'CLOSE');
+        return;
+      }
+      if(g?.mine&&g.rev!==last){
+        const choices=[...document.querySelectorAll('.tiles .possible')];
+        // Hand cards precede the take/pass button. A guide chooses six different items.
+        const b=kind==='durak'?choices[0]:phone?choices[g.round]:choices.find(b=>b.textContent===g.prompt);
+        if(b){last=g.rev;moves++;b.click();}
+      }
+      await sleep(110);
+    }
+    throw Error();
+  }
+  await complete(0,'durak');
+  await sleep(1300);
+  await complete(8,'lesson');
   if(first===pc&&pc.connectionState==='connected')note('CONTINUOUS');
-  if(phone){await sleep(2500);await click('#playBoard .no','END_LESSON')}
  }catch(e){note('FAILED_'+step)}
 })()
