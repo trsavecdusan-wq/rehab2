@@ -8,14 +8,14 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const a='A'.repeat(48),b='B'.repeat(48),peerKey='c'.repeat(64),phone=hash(a)+'.'+peerKey;
 const group=[{owner:hash(a),profile:'first'},{owner:hash(b),profile:'second'}];
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup(offline=false,configured=group){
+async function setup(offline=false,configured=group,secondaryId='friend'){
  const records=new Map(),reports=new Map(),sent=[];
  const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v)),
  reports:{get:async(k,id)=>reports.get(k+id),put:async(k,id,v)=>reports.set(k+id,v)}};
  const api=createCalls({groups:[configured],store,push:async(token,id,event,expires,contact)=>{
     sent.push([token,id,event,contact]);if(offline&&token==='a'.repeat(32))return new Promise(()=>{});return {sent:true}
  }});
- const tablet=(i)=>(action,params={})=>api(action,{profile:group[i].profile,contact:group[i].profile+'_friend',...params},i?b:a,true);
+ const tablet=(i)=>(action,params={})=>api(action,{profile:group[i].profile,contact:group[i].profile+'_'+(i?secondaryId:'friend'),...params},i?b:a,true);
  const first=tablet(0),second=tablet(1),peer=(action,p={})=>api(action,p,phone,false);
  await first('configure',{incoming:true,outgoing:true});
  const {invite}=await first('invite');await peer('claim',{invite,secret:peerKey});
@@ -144,4 +144,33 @@ test('After restart, accepted calls are marked interrupted without a fabricated 
  const restarted=createCalls({groups:[group],store});
  const h=(await restarted('history',{profile:'first'},a,true)).history[0];
  assert.equal(h.interrupted,true);assert.equal(h.endedAt,undefined);assert.equal(h.handledHere,true);
+});
+
+test('Different contact IDs retain the original phone pair across two incoming and one outgoing call',async()=>{
+ const {peer,second,first,sent,api}=await setup(false,limited,'local_friend');
+ const status=await second('configure',{incoming:true,outgoing:true});
+ assert.equal(status.managedByProfile,true);
+ for(const picked of [second,first]){
+  sent.length=0;
+  const {id}=await peer('start');await tick();
+  assert.deepEqual(sent.map(r=>r[3]),['first_friend','second_local_friend']);
+  const waiting=await api('poll',{profile:'second'},b,true);
+  assert.equal(waiting.contact,'second_local_friend');assert.equal(waiting.id,id);
+  const other=picked===first?second:first;
+  await picked('accept',{id});
+  await assert.rejects(other('accept',{id}),{status:409});
+  await picked('signal',{id,kind:'answer',payload:{sdp:'synthetic'}});
+  assert.equal((await peer('poll',{id})).events.length,1);
+  await peer('end',{id});
+ }
+ const {id}=await second('start');
+ await peer('accept',{id});
+ assert.deepEqual(await first('poll',{id}),{state:'idle'});
+ await second('end',{id});
+ const history=(await api('history',{profile:'second'},b,true)).history;
+ assert.equal(history.length,3);
+ assert.equal(new Set(history.map(h=>h.id)).size,3);
+ assert.ok(history.every(h=>h.contact==='second_local_friend'&&h.missedMailOwner===false));
+ assert.ok((await first('history')).history.every(h=>h.contact==='first_friend'));
+ assert.equal((await peer('history')).history.length,3);
 });

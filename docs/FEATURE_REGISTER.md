@@ -1,6 +1,6 @@
 # Register zahtev BETA 1
 
-Pregled različice 1.2.1092 · na vseh treh napravah · 18. 12. 2026
+Pregled različice 1.2.1092 · na vseh treh napravah · 19. 12. 2026
 
 Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA_1_1092.md), [poročilu 1090](BETA_1_1090.md), [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
 
@@ -31,7 +31,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | AI15 | Interesi in dnevni program | DA | DELNO | — | — | — | — | Preveri dejansko izbiro fotografij, kart, glasbe, zavrnitev in kasnejšo ponudbo. |
 | AI16 | Težavnost in nasprotnik | DA | DELNO | — | — | — | — | Po 1092 je pri spominu ločen prispevek partnerja. Preveri v naslednji gradnji in pri ostalih igrah. Hitrost dotika ne ocenjuje razumevanja. |
 | AI17 | Aktivni čas in statistika | DA | DELNO | — | — | — | — | Dopolni zajem podmenijev, pomoči, govora, izbire in zavrnitev brez štetja mirovanja. |
-| CALL01 | En profil, več naprav in en sprejem | DA | DELNO | DELNO | — | DELNO | — | Na Renderju 8c5cf879, brez aktivne skupine. Na 1090 potrjena ponudba in zavrnitev na prvi tablici. Na 1092 dodan in po nadgradnji potrjen stik na drugi tablici. Manjka preverjena identiteta. Kandidat omejuje preslikave na izrecen seznam. |
+| CALL01 | En profil, več naprav in en sprejem | DA | DELNO | DELNO | — | DELNO | — | Na Renderju 8c5cf879, brez aktivne skupine. Na 1090 potrjena ponudba in zavrnitev na prvi tablici. Na 1092 dodan in po nadgradnji potrjen stik na drugi tablici. Manjka preverjena identiteta. 11 lokalnih testov vključuje tri klice z različnimi oznakami stikov. |
 | CALL02 | Wi-Fi, mobilno omrežje in TURN | DA | DELNO | — | — | DELNO | — | Wi-Fi v LAB. Mobilni test odložen na željo uporabnika. Preveri TURN na pravi povezavi. |
 | CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Na 1090 mediji v LAB po sprejemu iz Netflixa uspešni. Opozorilo LabActivity ovira vidnost. Potrebna dejanska FCM in vrnitev. |
 | CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB 1090. Preveri tudi produkcijo. |
@@ -51,7 +51,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | S0.2 | Atomsko drevo | DA | DELNO | — | DELNO | — | — | 1092 preverjene zavrnitve poškodovanih vnosov in prejšnje veljavne vsebine. Odprti drugi zapisovalniki in prekinitve. |
 | S0.3 | Šifrirana kopija in obnova | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je opravil 110 preizkusov objave z 8 napakami preimenovanja in ohranitvijo izvirnikov. Fizična prekinitev procesa še odprta. |
 | S0.4 | Stalni položaji | DA | DELNO | — | DELNO | DELNO | — | Dokazati vse globine in osebne fotografije. |
-| S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | Preveriti zaščitene prehode brez obvodov. |
+| S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | 1092 fizično potrjena vrsta poziva. Prva tablica zahteva prvo nastavitev, druga obstoječi PIN. Stara kopija 932 preverjena, brez prijave. |
 | S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je prestal 22 preverjanj pravil OTA brez zagona namestitvenega programa. Fizična povrnitev še odprta. |
 | S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | Preveriti preklic med obdelavo. |
 | S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Samo preizkušeni deli. Odprti pogoji v poročilu 1092. |

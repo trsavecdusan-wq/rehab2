@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Render je dostopen. Za povezavo sta potrebni odobreni seji klicnih nastavitev ter preverjen skupni stik.
+USER_ACTION: Render je dostopen. Na SM-T575 je prvi vstop nedokončan. Brez sprememb PIN-ov, brez zahteve po ključih in brez obvoda. Na SM-X306B je stik dodan.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
 TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
-UPDATED_AT: 2026-12-18
+UPDATED_AT: 2026-12-19
 ```
+
+## Dostop 19. 12. 2026
+
+[Preverjanje dostopa](docs/BETA_1_1092.md). Na SM-T575 je potrjen samo začetni zaslon in ujemanje prve šifrirane kopije 932. Vstop v zaščitene nastavitve na tej napravi ni bil dokončan že pri 1084. Na SM-X306B je bil prepoznan obstoječi skrbniški poziv. Obe tablici vrnjeni na glavno mrežo brez vnosa ali sprememb PIN-ov. Strežniške preslikave stikov dodatno preverjene na sintetičnem primeru. Aktivacija za pravi profil ostaja blokirana.
 
 ## BETA 1 · 1.2.1092 in strežnik 8c5cf879
 
