@@ -235,7 +235,7 @@ async function media(){if(started)return;if(mediaPromise)return mediaPromise;con
    if(e.track.kind==='video'){awaitRemoteFrame(owner);e.track.onunmute=()=>{if(owner===pc&&!stopped)awaitRemoteFrame(owner);};}
   };
   pc.ondatachannel=e=>bind(e.channel);
-  pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){showPortrait();if(!failedAt)failedAt=Date.now();networkChanged();}};
+  pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){globalThis.RehabPlay?.connection(false);showPortrait();if(!failedAt)failedAt=Date.now();networkChanged();}};
   stream?.getTracks().forEach(t=>pc.addTrack(t,stream));
   if(!stream?.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
   if(!stream?.getVideoTracks().length)pc.addTransceiver('video',{direction:'recvonly'});

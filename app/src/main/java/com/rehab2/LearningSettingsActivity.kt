@@ -70,6 +70,10 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         val level=choice(t("screen.learningsettings.e7331f46229f"),(2..6).map{"$it"},data.getInt("level")-2)
         val maximum=choice(t("screen.learningsettings.0293a2981f41"),(2..6).map{"$it"},data.getInt("maximum")-2)
         val manual=CheckBox(this).apply{text=t("screen.learningsettings.fc49c259e49f");isChecked=data.optBoolean("manual");root.addView(this)}
+        if("uk" in languages)button(t("web.play.ukProgram")){
+            instructions.setSelection(languages.indexOf("uk"));words.setSelection(languages.indexOf("uk"))
+            level.setSelection(0);maximum.setSelection(1);manual.isChecked=false
+        }
         val rounds=choice(t("screen.learningsettings.98e5af662100"),(1..10).map{"$it"},data.getInt("rounds")-1)
         val minutes=choice(t("screen.learningsettings.57e630533d53"),(1..60).map{"$it"},data.getInt("minutes")-1)
         val delayValues=listOf(0,300,600,1000,2000,3000)

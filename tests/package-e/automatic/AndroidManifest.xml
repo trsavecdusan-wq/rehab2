@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehab2.autotest">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+    <instrumentation android:name=".Flow" android:targetPackage="com.rehab2"/>
+    <application android:label="REHAB test"/>
+</manifest>

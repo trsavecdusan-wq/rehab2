@@ -131,6 +131,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=records;preferences=data.preferences;usagePermission=data.permission
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
             message.text=t("homeHelp")
+            if(usagePermission.enabled){
+                val ideas=ActivityGuide.order(listOf("memory","sorting","garden","coffee","butterfly","bubbles","blocks"),"",records,L10n.ui(this))
+                message.text=listOf(message.text,L10n.uiText(this,"web.play.suggest"),ideas.take(2).joinToString(" · "){t(it+".title")}).joinToString("\n")
+            }
             records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
                 button(t("resumeSaved")){restore(value)}
             }

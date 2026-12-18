@@ -4,6 +4,11 @@ globalThis.RehabPlay=(()=>{
  const board=el('playBoard'),toggle=el('playToggle'),video=el('videos');
  const icons=['🂡','🃏','🧠','🍎','🧺','🔷','🧼','🧩'];
  let local=false,owner=false,enabled=false,ready=false,visible=false,other=false;
+ let photoSent=false,retryTimer;
+ function retry(){
+  if(!owner||retryTimer||stopped)return;
+  retryTimer=setTimeout(()=>{retryTimer=null;if(!stopped&&channel?.readyState==='open')sync();},600);
+ }
  let host,state,solo,saved,photo=null,serial=0,soloLang,tipTimer,botTimer,invited,voiceToken=0;
  const name=k=>globalThis.REHAB_CALL_I18N.packs[local?soloLang:cfg.uiLanguage]['web.play.'+k];
  const actor=()=>owner?0:1;
@@ -14,7 +19,7 @@ globalThis.RehabPlay=(()=>{
  }
  function opened(){
   if(!enabled)return;
-  send({op:'hello'});
+  photoSent=false;send({op:'hello'});
   if(owner)sync();
  }
  function allow(){enabled=true;if(channel?.readyState==='open')opened();}
@@ -49,15 +54,15 @@ globalThis.RehabPlay=(()=>{
  }
  function sync(){
   const s=host?.state(0);
-  send({op:'state',serial,s:host?.state(1)??null});
-  if(photo&&s?.game?.kind==='puzzle')send({op:'photo',id:s.id,jpeg:photo});
+  if(!send({op:'state',serial,s:host?.state(1)??null}))retry();
+  if(!photoSent&&photo&&s?.game?.kind==='puzzle'){photoSent=send({op:'photo',id:s.id,jpeg:photo});if(!photoSent)retry();}
   if(s?.ended)host=null;
   receiveState(s);
  }
  function receiveState(s){
   const fresh=s&&state?.id!==s.id,had=!!state;
   state=s&&!s.ended?s:null;
-  if(!state){stopVoice();photo=null;if(had)show(false);return;}
+  if(!state){stopVoice();photoSent=false;photo=null;if(had)show(false);return;}
   if(fresh){
    show(true);
    if(owner&&s.inviter===1&&!s.game&&invited!==s.id){
@@ -89,7 +94,7 @@ globalThis.RehabPlay=(()=>{
   if(!state)return;
   const m={op:'act',action,x,id:state.id,rev:state.rev};
   if(owner){if(host?.act(0,m))sync();}
-  else send(m);
+  else if(!send(m)){connection(false);setTimeout(opened,800);}
  }
  function save(){
   if(solo&&E.cards(solo)){
@@ -199,6 +204,6 @@ globalThis.RehabPlay=(()=>{
   video.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<8)video.classList.toggle('mini');drag=null;};
   video.onpointercancel=()=>{drag=null;};
  }
- function close(){clearTimeout(tipTimer);clearTimeout(botTimer);photo=null;state=host=null;stopVoice();}
+ function close(){clearTimeout(retryTimer);clearTimeout(tipTimer);clearTimeout(botTimer);photo=null;state=host=null;stopVoice();}
  return {boot,init,opened,receive,allow,close,voiceDone,setPhoto,connection};
 })();
