@@ -13,7 +13,7 @@ await patient('approve',{contact:'synthetic',confirmation:claim.confirmation});
 const caller=process.env.TEST_CALLER==='peer'?'peer':'patient',transcription=process.env.TEST_TRANSCRIPTION!=='0';
 const call=caller==='patient'?await patient('start',{contact:'synthetic'}):await api('start',{},peer,false);
 if(caller==='patient')await api('accept',{id:call.id},peer,false);else await patient('accept',{id:call.id,contact:'synthetic'});
-const server=http.createServer(async(req,res)=>{const file=['/call.js','/call-l10n.js'].includes(req.url)?req.url.slice(1):'call.html';res.setHeader('Content-Type',(file.endsWith('.js')?'application/javascript':'text/html')+'; charset=utf-8');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
+const server=http.createServer(async(req,res)=>{const file=['/call.js','/call-l10n.js','/play-engine.js','/play-ui.js','/play.css'].includes(req.url)?req.url.slice(1):'call.html';res.setHeader('Content-Type',(file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html')+'; charset=utf-8');res.end(await readFile(new URL('../../app/src/main/assets/calls/'+file,import.meta.url)));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const relay=process.env.TEST_RELAY==='1';const browser=await chromium.launch({...(process.env.TEST_BROWSER_PATH?{executablePath:process.env.TEST_BROWSER_PATH}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
 if(relay&&!process.env.CALL_TURN_URLS)throw Error('Private TURN configuration is required for a relay test');
@@ -44,6 +44,33 @@ try{
   evidence.bidirectionalAudioAndVideoFrames=true;
   for(const page of pages)await page.waitForFunction(()=>document.getElementById('portrait').hidden,null,{timeout:10000});
   evidence.portraitWaitsForDecodedFrame=true;
+  const [tablet,phone]=pages;
+  await tablet.evaluate(()=>{
+    NativeCall.invitation=(_,token)=>{window.spokenInvite=true;RehabPlay.voiceDone(token);};
+    RehabPlay.allow();
+  });
+  for(const p of pages){
+    await p.locator('#playToggle').waitFor({timeout:10000});
+    await p.evaluate(()=>{window.playPC=pc;window.playStream=stream;});
+  }
+  for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
+    await sender.locator('#playToggle').click();
+    await sender.locator('#playBoard button').nth(2).click();
+    await recipient.locator('#playBoard .yes').click();
+    await tablet.locator('.tiles .possible').first().click();
+    await tablet.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===7);
+    await tablet.locator('.tiles .possible').first().click();
+    await phone.waitForFunction(()=>[...document.querySelectorAll('.tiles button')].filter(n=>n.textContent!=='？').length===2);
+    await phone.locator('#playToggle').click();
+    await phone.locator('#playToggle').click();
+    await phone.locator('#playBoard .no').click();
+    for(const p of pages){
+      await p.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+      if(!await p.evaluate(()=>pc===playPC&&stream===playStream&&pc.connectionState==='connected'&&stream.getTracks().every(t=>t.readyState==='live')))throw Error('Game interrupted media');
+    }
+  }
+  if(!await tablet.evaluate(()=>window.spokenInvite))throw Error('Missing local invitation prompt');
+  evidence.gameBothDirections=true;
   for(const page of pages)await page.evaluate(()=>{window.originalPeer=pc;window.originalVideo=stream.getVideoTracks()[0];});
   for(const page of pages)await page.waitForFunction(()=>speechProtocol===2,null,{timeout:10000});
   await pages[0].evaluate(()=>chooseLanguage('sl'));
@@ -94,6 +121,12 @@ try{
   if(level.sampleRate!==16000||level.samples!==32000||level.clippedSamples!==0||Math.abs(level.peakPpm-122070)>2)throw Error('Received PCM diagnostic measurement failed');
   evidence.receivedPcmDiagnostics=true;
   evidence.aacOutputIsolationAndOverlayCleanup=true;
+  await tablet.locator('#playToggle').click();
+  await tablet.locator('#playBoard button').nth(2).click();
+  await phone.locator('#playBoard .yes').click();
+  await tablet.locator('.tiles .possible').first().click();
+  await phone.waitForFunction(()=>[...document.querySelectorAll('.tiles button')].filter(n=>n.textContent!=='？').length===1);
+  const known=await phone.locator('.tiles').innerText();
   // Lose the first handover notification: the periodic recovery must retry it.
   const callerPage=pages[caller==='patient'?0:1],calleePage=pages[caller==='patient'?1:0];
   await calleePage.evaluate(()=>{const original=NativeCall.request;let dropped=false;NativeCall.request=(n,a,b)=>{if(a==='signal'&&JSON.parse(b).kind==='restart'&&!dropped){dropped=true;reply(n,null,true);return;}original(n,a,b);};});
@@ -101,6 +134,12 @@ try{
   await calleePage.evaluate(()=>networkChanged());
   await callerPage.waitForFunction(old=>pc.localDescription.sdp!==old&&pc.signalingState==='stable',oldSdp,{timeout:30000});
   for(const page of pages)await page.waitForFunction(()=>pc.connectionState==='connected'&&pc.signalingState==='stable',null,{timeout:30000});
+  if(await phone.locator('.tiles').innerText()!==known)throw Error('Game lost after ICE restart');
+  await tablet.locator('.tiles .possible').first().click();
+  await phone.waitForFunction(()=>[...document.querySelectorAll('.tiles button')].filter(n=>n.textContent!=='？').length===2);
+  await tablet.locator('#playBoard .no').click();
+  await phone.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+  evidence.gameAfterIceRestart=true;
   evidence.iceRestart=true; evidence.retriesLostHandoverNotification=true;
   if(await pages[0].evaluate(()=>cfg.language)!=='uk'||await pages[1].evaluate(()=>cfg.language)!=='uk')throw Error('Reconnection reset local heard preferences');
   evidence.reconnectionPreservesHeardPreferences=true;

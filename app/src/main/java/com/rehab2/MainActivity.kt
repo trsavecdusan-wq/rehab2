@@ -1115,8 +1115,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             cancelMainAacVoiceAssistantQuestion();cancelMainAacGuidedAutoComplete()
             mainHandler.removeCallbacks(mainAacAutoSentenceSpeakRunnable)
             configureMainAacTiles();refreshStatusModule()
-        }){closeVideoCall()}
-        header.addView(callMedia!!.view,android.widget.LinearLayout.LayoutParams(-1,-1))
+        },::speakQuestionAnswer){closeVideoCall()}
+        header.addView(callMedia!!.view,android.widget.LinearLayout.LayoutParams(-1,0,1f))
         configureMainAacTiles();resetMainAacRootOnResume()
     }
     private fun closeVideoCall(){

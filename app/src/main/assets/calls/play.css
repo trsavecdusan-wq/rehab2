@@ -1,0 +1,13 @@
+.play button,#playToggle{border:2px solid #6f9cae;border-radius:14px;min-height:50px;font: bold 18px sans-serif;background:#204566;color:white;padding:10px 14px;margin:4px}
+.play{overflow:auto;flex:1;min-height:0;padding:12px;text-align:center;line-height:1.55}
+.play .lead{text-align:left;min-height:115px;padding-right:32%;font-size:21px;font-weight:bold}
+.solo .lead{min-height:0;padding:12px}
+.play .big{font-size:36px}.play .rowCards{font-size:23px;background:#284646}
+.play button.yes{background:#09633d}.play button.no{background:#922735}
+.play .tiles button{min-width:66px;min-height:70px;font-size:28px;background:#fff;color:#10243a}
+.play button:disabled{opacity:.68}.play .hint .possible,.play .tiles button.selected{outline:4px solid #ffd658}
+.play .puzzle,.play .memory{display:grid;grid-template-columns:repeat(3,1fr);margin:10px auto;max-width:470px}
+.play .puzzle button{background-size:300% 200%;margin:2px;aspect-ratio:1;opacity:1;border-radius:3px}
+.playing #videos{position:fixed;right:4px;top:56px;width:28vw;height:min(105px,22vh);touch-action:none;z-index:5;border-radius:12px;overflow:hidden}
+.playing #videos.mini{width:64px;height:60px}.playing #local{display:none}
+#playToggle{padding:5px;font-size:16px}

@@ -1,0 +1,128 @@
+'use strict';
+// Integer actions only. The tablet is authoritative; never send a deck, face-down
+// memory tile or another player's hand to the other endpoint.
+const PlayEngine = (() => {
+ const kinds = ['durak','easy','memory','objects','sorting','shapes','routine','puzzle'];
+ const symbols = ['🍎','🍌','🍓','🥕','🍅','🥦','🚗','🚲','🚌','🐈','🐕','🐘'];
+ const shapes = ['🟢','🔵','🟥','🟨','🔺','🔶'];
+ const routines = [['🪥','🦷'],['🛏️','🌙'],['🥄','🍲'],['🧤','🖐️'],['☔','🌧️'],['🧼','🚿']];
+ const faces = ['6','7','8','9','10','J','Q','K','A'];
+ const suit = c => Math.floor(c / 9);
+ const card = c => faces[c % 9] + '♣♦♥♠'[suit(c)];
+ const cards = g => g.kind==='durak'||g.kind==='easy';
+ function shuffle(a) {
+  for(let i=a.length-1;i>0;i--) {const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+ }
+ function question(g) {
+  const size=g.kind==='objects'?12:g.kind==='sorting'?4:6;
+  const set=shuffle(Array.from({length:size},(_,i)=>i)).slice(0,g.level);
+  g.answer=set[0];
+  const pic=i=>g.kind==='sorting'?symbols[i*3+1]:g.kind==='routine'?routines[i][1]:g.kind==='shapes'?shapes[i]:symbols[i];
+  g.prompt=g.kind==='sorting'?symbols[set[0]*3]:g.kind==='routine'?routines[set[0]][0]:pic(set[0]);
+  g.options=shuffle(set).map(i=>[i,pic(i)]);
+ }
+ function start(kind,level=2) {
+  if(!kinds.includes(kind))throw Error('game');
+  const g={kind,level:level===3?3:2,turn:0,round:0,done:false};
+  if(cards(g)){
+   const deck=shuffle(Array.from({length:36},(_,i)=>i));
+   g.hands=[deck.splice(0,6),deck.splice(0,6)];g.deck=deck;g.trump=deck[deck.length-1];
+   const low=h=>Math.min(99,...h.filter(c=>suit(c)===suit(g.trump)));
+   g.attack=g.turn=low(g.hands[1])<low(g.hands[0])?1:0;
+   g.board=[];g.limit=kind==='easy'?1:6;g.taking=false;
+  }else if(kind==='memory'){
+   const pairs=shuffle(symbols.slice()).slice(0,level*2);
+   g.tiles=shuffle(pairs.concat(pairs));g.open=[];g.found=[];g.score=[0,0];
+  }else if(kind==='puzzle'){
+   g.tiles=shuffle([0,1,2,3,4,5]);if(g.tiles.every((x,i)=>x===i))g.tiles.reverse();
+   g.open=[];
+  }else question(g);
+  return g;
+ }
+ function legal(g){
+  if(g.done)return [];
+  if(!cards(g)){
+   if(g.options)return g.options.map(x=>x[0]);
+   return g.tiles.map((_,i)=>i).filter(i=>g.kind==='memory'?!g.found.includes(i)&&(g.open.length===2||!g.open.includes(i)):g.tiles[i]!==i);
+  }
+  const h=g.hands[g.turn], b=g.board;
+  if(g.turn===g.attack){
+   if(!b.length)return h.slice();
+   const ranks=b.map(c=>c%9);
+   return [-1,...(b.length<2*g.limit?h.filter(c=>ranks.includes(c%9)):[])];
+  }
+  const c=b[b.length-1];
+  return [-2,...h.filter(x=>suit(x)===suit(c)?x>c:suit(x)===suit(g.trump))];
+ }
+ function finishTrick(g){
+  const a=g.attack,d=1-a;
+  if(g.taking)g.hands[d].push(...g.board);
+  for(const p of [a,d])while(g.deck.length&&g.hands[p].length<6)g.hands[p].push(g.deck.shift());
+  if(!g.taking)g.attack=d;
+  g.turn=g.attack;g.taking=false;g.board=[];g.round++;
+  g.limit=Math.min(g.kind==='easy'?1:6,g.hands[1-g.attack].length);
+  g.done=g.hands.some(h=>!h.length);
+ }
+ function move(g,p,x){
+  if(p!==g.turn||!Number.isInteger(x)||!legal(g).includes(x))return false;
+  if(cards(g)){
+   if(x===-1)finishTrick(g);
+   else if(x===-2){g.taking=true;g.turn=g.attack;}
+   else {
+    g.hands[p].splice(g.hands[p].indexOf(x),1);g.board.push(x);
+    if(!g.taking)g.turn=1-p;
+   }
+   if(!g.done&&g.turn===g.attack&&(g.board.length>=g.limit*2||!g.hands[g.attack].length))finishTrick(g);
+  }else if(g.kind==='memory'){
+   if(g.open.length===2)g.open=[];
+   g.open.push(x);
+   if(g.open.length===2){
+    g.round++;
+    if(g.tiles[g.open[0]]===g.tiles[x]){g.found.push(...g.open);g.open=[];g.score[p]++;}
+    else g.turn=1-p;
+   }
+   g.done=g.found.length===g.tiles.length;
+  }else if(g.kind==='puzzle'){
+   if(!g.open.length)g.open=[x];
+   else {const i=g.open.pop();if(i!==x){[g.tiles[x],g.tiles[i]]=[g.tiles[i],g.tiles[x]];g.turn=1-p;g.round++;}}
+   g.done=g.tiles.every((v,i)=>v===i);
+  }else{
+   g.correct=g.answer===x;
+   if(g.correct){g.round++;g.turn=1-p;g.done=g.round===6;if(!g.done)question(g);}
+  }
+  return true;
+ }
+ function view(g,p){
+  const {hands,deck,answer,...v}=g;
+  if(hands)Object.assign(v,{hand:hands[p],other:hands[1-p].length,stock:deck.length});
+  if(g.kind==='memory')v.tiles=g.tiles.map((x,i)=>g.open.includes(i)||g.found.includes(i)?x:null);
+  v.moves=g.turn===p?legal(g):[];
+  return JSON.parse(JSON.stringify(v));
+ }
+ function bot(g){
+  const moves=legal(g);
+  if(!cards(g))return g.answer??moves[0];
+  const cost=x=>x%9+(suit(x)===suit(g.trump)?10:0);
+  const choices=moves.filter(c=>c>=0).sort((a,b)=>cost(a)-cost(b));
+  if(!choices.length)return moves[0];
+  if(g.level===3&&moves.includes(-1)&&g.deck.length&&cost(choices[0])>=10)return -1;
+  return g.level===3?choices[0]:choices[Math.floor(Math.random()*choices.length)];
+ }
+ // Full views are inexpensive; an old action cannot apply to a new turn or a new game.
+ function session(id,kind,inviter,level){
+  let g=null,rev=0,ended=false;
+  return {
+   state:p=>({id,kind,inviter,rev,ended,game:g?view(g,p):null}),
+   act(p,m){
+    if(ended||m.id!==id||m.rev!==rev||![0,1].includes(p))return false;
+    if(m.action==='exit')ended=true;
+    else if(!g&&m.action==='accept'&&p!==inviter)g=start(kind,level);
+    else if(!g||m.action!=='move'||!move(g,p,m.x))return false;
+    rev++;return true;
+   }
+  };
+ }
+ return {start,move,legal,view,bot,session,kinds,card,cards};
+})();
+if(typeof module!=='undefined')module.exports=PlayEngine;

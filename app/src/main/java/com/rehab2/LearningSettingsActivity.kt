@@ -50,6 +50,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun button(label:String,action:()->Unit){root.addView(Button(this).apply{text=label;minHeight=64;setOnClickListener{if(!busy)action()}})}
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true;val token=screen;worker.execute{val r=runCatching(run);runOnUiThread{busy=false;if(!closed&&token==screen)r.fold(done){status.text=t("screen.learningsettings.26945c8afa1e")}}}}
     private fun menu(){page(t("screen.learningsettings.b611f532aa81"))
+        button(t("web.play.overview")){overview("day")}
         button(t("screen.learningsettings.a1cd79a51c77")){settings()}
         button(t("screen.learningsettings.e6cb3988ca94")){plan()}
         button(t("screen.learningsettings.68aaceefb1c9")){photos()}
@@ -135,6 +136,46 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             }}
         }
         label(t("screen.learningsettings.808f1c4dba88"))
+    }
+    private fun overview(period:String){
+        page(t("web.play.overview"))
+        button(t("screen.learningsettings.3801159ba416")){menu()}
+        listOf("day","week","month").forEach{key->button((if(key==period)"✓ " else "")+t("web.play."+key)){overview(key)}}
+        val now=System.currentTimeMillis()
+        val from=ActivityGuide.since(period,now)
+        val lang=userLanguage()
+        work({
+            val rows=(repo.results(owner)+repo.gameResults(owner)).map{it.value}.filter{it.optLong("at") in from..now}
+            val allowed=data.optJSONArray("allowed")
+            val categories=LearningCatalog.categories.filter{key->(allowed==null||(0 until allowed.length()).any{allowed.optString(it)==key})&&
+                (key!="personal"||repo.photos(owner).size>=2)}
+            val ideas=if(com.rehab2.patient.UsageStore(repo.db).permission(owner).enabled)
+                ActivityGuide.order(categories,"",rows,data.optString("wordLanguage")).take(3) else emptyList()
+            rows to ideas
+        }){(rows,ideas)->
+            fun n(v:Number)=com.rehab2.settings.L10n.number(v,lang)
+            label(com.rehab2.settings.L10n.date(from,lang)+" – "+com.rehab2.settings.L10n.date(now,lang))
+            if(rows.isEmpty())label(t("screen.learningsettings.ac41c5700878"))
+            rows.groupBy{Triple(it.optString("module"),it.optString("exercise"),it.optString("language"))}.forEach{(kind,entries)->
+                val title=if(kind.first=="learning")LearningCatalog.exercise(kind.second,lang)
+                    else runCatching{t("games."+kind.second+".title")}.getOrDefault(kind.second)
+                val details=mutableListOf(title+" · "+kind.third.uppercase(),
+                    t("web.play.time")+"  "+n(entries.sumOf{it.optLong("durationMs")}/60000.0))
+                if(kind.first=="learning"){
+                    val responses=entries.flatMap{val r=it.optJSONArray("responses")?:JSONArray()
+                        (0 until r.length()).mapNotNull{r.optJSONObject(it)}}
+                    details+=t("web.play.independent")+"  "+n(responses.count{it.optBoolean("correct")&&!it.optBoolean("help")})
+                    details+=t("web.play.helped")+"  "+n(responses.count{it.optBoolean("help")})
+                    details+=t("web.play.difficult")+"  "+n(responses.count{!it.optBoolean("correct")})
+                }
+                details+=t("web.play.declined")+"  "+n(entries.count{it.optString("outcome")=="DECLINED"})
+                label(details.joinToString("\n"))
+            }
+            if(ideas.isNotEmpty()){
+                label(t("web.play.suggest")+" · "+ideas.joinToString(" → "){LearningCatalog.category(it,lang)})
+                label(t("web.play.reason"))
+            }
+        }
     }
     private fun results(){page(t("screen.learningsettings.42f80eb3b1ab"));button(t("screen.learningsettings.3801159ba416")){menu()}
         work({repo.results(owner) to repo.db.list(owner,"observation").filter{it.value.optString("module")=="learning"}}){(records,observations)->

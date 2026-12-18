@@ -89,7 +89,7 @@ function sendHeardPreference(){if(cfg.role==='peer'&&channel?.readyState==='open
  channel.send(JSON.stringify({call:cfg.id,type:'heardLanguage',version:2,language:cfg.language,heardEpoch}));}
 function validHeard(m){return speechProtocol!==2||(Number.isSafeInteger(m.heardEpoch)&&m.heardEpoch===heardEpoch);}
 if($('language'))$('language').onclick=chooseLanguage;
-function shutdown(){stopped=true;epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
+function shutdown(){stopped=true;globalThis.RehabPlay?.close();epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
 async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
  if(pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'});}
@@ -149,8 +149,8 @@ async function displayAsset(hash,b,kind,g=remoteGeneration,playbackRate=1){if(!N
 }
 async function digest(b){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');}
 function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
- const opened=()=>{if(stopped||dc!==channel)return;if(cfg.role==='patient')send({type:'speechHello',version:2}).catch(()=>{});else sendHeardPreference();};
- dc.onopen=opened;if(dc.readyState==='open')opened();
+ const opened=()=>{if(stopped||dc!==channel)return;globalThis.RehabPlay?.opened();if(cfg.role==='patient')send({type:'speechHello',version:2}).catch(()=>{});else sendHeardPreference();};
+ dc.onclose=()=>{if(dc===channel&&!stopped)globalThis.RehabPlay?.connection(false);};dc.onopen=opened;if(dc.readyState==='open')opened();
  async function receive(m){try{
   if(stopped||dc!==channel||!validHeard(m))return;
   if(m.generation<remoteGeneration)return;
@@ -178,6 +178,7 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
  }catch{incoming=null;}}
  dc.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>25000||stopped||dc!==channel)return;try{
   const m=JSON.parse(e.data);if(m.call!==cfg.id)return;
+  if(m.type==='playV1'){globalThis.RehabPlay?.receive(m);return;}
   // The phone may acknowledge cache availability, but may never send an icon or speech.
   if(cfg.role==='patient'){
    if(m.type==='heardLanguage'&&m.version===2&&Number.isSafeInteger(m.heardEpoch)&&m.heardEpoch>peerHeardEpoch&&m.heardEpoch<=2147483647&&callLanguages().includes(m.language)){
@@ -206,7 +207,7 @@ function queueAsset(kind,data,version=peerHeardEpoch,playbackRate=1){if(cfg.role
  if(await ack==='have'||stopped||generation!==speechGeneration)return;
  for(let i=0;i<data.length;i+=16000)if(!await send({type:'chunk',data:data.slice(i,i+16000),request,generation,heardEpoch:version}))return;
  await send({type:'finish',request,generation,heardEpoch:version});}).catch(()=>{diag('ASSET_SEND_FAILED');});}
-function connected(){if(pc?.connectionState!=='connected')return;status('web.connected');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;if($('portrait')&&!$('portrait').hidden)awaitRemoteFrame(pc);}
+function connected(){if(pc?.connectionState!=='connected')return;globalThis.RehabPlay?.opened();status('web.connected');if(failedAt)diag('CONNECTED',{ms:Date.now()-setupAt,attempt:retries});failedAt=0;retries=0;if($('portrait')&&!$('portrait').hidden)awaitRemoteFrame(pc);}
 let capturePromise=null;
 async function localPreview(){if(stream||stopped)return;if(capturePromise)return capturePromise;const token=epoch;
  capturePromise=(async()=>{diag('MEDIA_REQUEST',{audio:cfg.microphone,video:cfg.camera});
@@ -275,7 +276,7 @@ async function poll(){if(stopped||busy)return;busy=true;try{const r=await api('p
   if(!started){stopCapture();stream?.getTracks().forEach(t=>t.stop());stream=null;pc?.close();pc=null;retries++;if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}}
   if(!failedAt)failedAt=Date.now();status('web.temporaryFailure');
  }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
-function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLanguage=config.recognitionLanguage||config.language;if(!globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage])throw Error('UNSUPPORTED_UI_LANGUAGE');for(const [id,key,attribute] of [['language','web.changeLanguage','aria-label'],['remote','web.peer','aria-label'],['local','web.camera','aria-label'],['symbol','web.receivedSymbol','alt']])$(id).setAttribute(attribute,t(key));$('capture').textContent=t('web.transcription');setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';showPortrait();applyLanguage(cfg.language||'sl');status('web.connecting');diag('BOOT',{state:cfg.role});
+function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLanguage=config.recognitionLanguage||config.language;if(!globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage])throw Error('UNSUPPORTED_UI_LANGUAGE');for(const [id,key,attribute] of [['language','web.changeLanguage','aria-label'],['remote','web.peer','aria-label'],['local','web.camera','aria-label'],['symbol','web.receivedSymbol','alt']])$(id).setAttribute(attribute,t(key));$('capture').textContent=t('web.transcription');setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';globalThis.RehabPlay?.boot();showPortrait();applyLanguage(cfg.language||'sl');status('web.connecting');diag('BOOT',{state:cfg.role});
  watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(failedAt&&started&&Date.now()-failedAt>=10000&&Date.now()-lastRestart>=10000)networkChanged();},1000);
  statsTimer=setInterval(mediaStats,10000);
  // Show the caller's preview while ringing; one shared acquisition promise.
@@ -322,7 +323,12 @@ async function captureState(r){
  if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent=t('web.transcriptionUnavailable');}}
  else if(!enabled&&captureEnabled)stopCapture();
  if(!enabled)$('captureStatus').textContent=t(myConsent?'web.transcriptionPeerOff':'web.transcriptionOff');
- for(const row of r.transcripts||[])transcriptAfter=Math.max(transcriptAfter,row.seq);
+ if(cfg.role==='patient'&&!enabled)NativeCall.question?.('');
+ for(const row of r.transcripts||[]){
+  if(enabled&&cfg.role==='patient'&&row.source==='peer_microphone'&&row.seq>transcriptAfter&&typeof row.text==='string')
+   NativeCall.question?.(row.text.length<=512?row.text:'');
+  transcriptAfter=Math.max(transcriptAfter,row.seq);
+ }
  if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent=t('web.reviewReady');}).catch(()=>{if(captureEnabled)$('captureStatus').textContent=t('web.reviewRetry');}).finally(()=>{reviewSending=false;});}
 }
 

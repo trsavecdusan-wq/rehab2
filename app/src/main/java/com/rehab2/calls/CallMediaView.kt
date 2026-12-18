@@ -11,7 +11,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /** Only bundled, fixed-origin content can invoke this bridge. No device credential enters JS. */
-class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val languageChanged:()->Unit={}, private val ended:()->Unit) {
+class CallMediaView(private val activity:Activity, private val call:CallNetwork.Active, private val languageChanged:()->Unit={}, private val answer:(com.rehab2.aac.AacItem,String)->Unit={_,_->}, private val ended:()->Unit) {
     private var cameraLease:com.rehab2.camera.CameraArbiter.Ticket?=null
     val view=WebView(activity)
     private val worker=Executors.newSingleThreadExecutor()
@@ -37,6 +37,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         override fun prepare(token:Long) { js("window.prepareNativeSpeech ? prepareNativeSpeech($token) : NativeCall.speechGateReady($token,false)") }
         override fun release(token:Long) { js("window.releaseNativeSpeech&&releaseNativeSpeech($token)") }
     })
+    private val activities=CallActivities(activity,call,imageWorker,::js,answer)
     private val origin="https://novarehab.invalid"
     private val connectivity=activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var lastNetwork:Network?=if(Build.VERSION.SDK_INT>=23)connectivity.activeNetwork else null
@@ -66,8 +67,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                     val input=runCatching{file?.takeIf{it.isFile&&it.length()<=8*1024*1024}?.inputStream()}.getOrNull()
                     return WebResourceResponse("application/octet-stream",null,input?:java.io.ByteArrayInputStream(byteArrayOf()))
                 }
-                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js" || r.url.toString()=="$origin/call-l10n.js")
-                    WebResourceResponse(if(path!!.endsWith(".js"))"application/javascript" else "text/html","UTF-8",activity.assets.open("calls/"+path.substringAfterLast('/')))
+                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js" || r.url.toString() in setOf("$origin/call-l10n.js","$origin/play-engine.js","$origin/play-ui.js","$origin/play.css"))
+                    WebResourceResponse(when(path!!.substringAfterLast('.')){"js"->"application/javascript";"css"->"text/css";else->"text/html"},"UTF-8",activity.assets.open("calls/"+path.substringAfterLast('/')))
                 else WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
             }
             override fun onPageFinished(v:WebView,url:String){if(url=="$origin/call.html") {
@@ -76,6 +77,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
                 js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                activities.init()
                 imageWorker.execute {
                     fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
                         activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
@@ -106,6 +108,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
+        @JavascriptInterface fun playArea(on:Boolean){ui.post{if(!closed)activities.area(on)}}
+        @JavascriptInterface fun invitation(kind:String,token:Long){ui.post{if(!closed)activities.invite(kind,token)}}
+        @JavascriptInterface fun cancelInvitation(){ui.post{if(!closed)activities.silence()}}
+        @JavascriptInterface fun choosePhoto(id:Int){ui.post{if(!closed)activities.photos(id)}}
+        @JavascriptInterface fun question(text:String){if(text.length<=512)ui.post{if(!closed)activities.question(text)}}
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {
             if(!closed&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
                 CallNetwork.active=CallNetwork.active?.copy(language=value)
@@ -159,6 +166,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         @JavascriptInterface fun ended(){activity.runOnUiThread { if(!closed)ended.invoke() }}
     }
     fun beforeSpeech(ready:(Boolean)->Unit){
+        activities.silence()
         if(closed){ready(false);return}
         val started=android.os.SystemClock.elapsedRealtime()
         val token=speechGate.begin { allowed ->
@@ -213,7 +221,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             }
         }
     }
-    fun close(){if(closed)return;speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
+    fun close(){if(closed)return;activities.close();speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
         try { view.removeJavascriptInterface("NativeCall");view.destroy() }
         finally { com.rehab2.camera.CameraOwnership.cancel(cameraLease);cameraLease=null;CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
     }

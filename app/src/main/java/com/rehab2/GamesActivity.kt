@@ -108,6 +108,23 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
     }
+    private var solo:SoloPlayView?=null
+    private fun openSolo(){
+        work({repo.db.list(owner,"state").firstOrNull{it.id=="solo_cards"}?.value?.optString("position")?:"null"}){saved->
+            if(!foreground||CallNetwork.active!=null)return@work
+            val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+            layout.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{leaveSolo()}})
+            solo=SoloPlayView(this,saved){raw->
+                if(current()&&foreground&&CallNetwork.active==null)worker.execute{
+                    runCatching{repo.write(owner,"state","solo_cards",JSONObject().put("position",raw))}.onFailure{
+                        runOnUiThread{if(current())Toast.makeText(this,t("storageError"),Toast.LENGTH_LONG).show()}
+                    }
+                }
+            }
+            layout.addView(solo!!.view,LinearLayout.LayoutParams(-1,0,1f));setContentView(layout)
+        }
+    }
+    private fun leaveSolo(){solo?.close();solo=null;loadHome()}
     private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;memories=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         work({repo.db.atomic{HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner))}}){data->
@@ -117,6 +134,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
                 button(t("resumeSaved")){restore(value)}
             }
+            button(L10n.uiText(this,"web.play.solo")){openSolo()}
             button(t("memory.title")){choose("memory")}
             button(t("blocks.title")){choose("blocks")}
             button(t("bubbles.title")){choose("bubbles")}
@@ -412,13 +430,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     })}
     private fun stop(){account();session?.let{if(it.state() in listOf(ActivitySession.State.ACTIVE,ActivitySession.State.PAUSED)){it.stop();persist("STOPPED")}}}
     private fun exit(){if(::repo.isInitialized)pause();finish()}
-    override fun onBackPressed(){exit()}
+    override fun onBackPressed(){if(solo!=null)leaveSolo() else exit()}
     override fun onResume(){super.onResume();foreground=true
         if(::owner.isInitialized&&!current()){finish();return}
         if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED)pausedPage();if(CallNetwork.enabled(this))lobby=CallLobby(this){pause()}}
     }
-    override fun onPause(){foreground=false;if(::repo.isInitialized)pause();lobby?.close();lobby=null;super.onPause()}
-    override fun onDestroy(){handler.removeCallbacksAndMessages(null);if(::repo.isInitialized){pause();closed=true;worker.execute{repo.close()}}else closed=true
+    override fun onPause(){foreground=false;if(solo!=null)leaveSolo();if(::repo.isInitialized)pause();lobby?.close();lobby=null;super.onPause()}
+    override fun onDestroy(){solo?.close();handler.removeCallbacksAndMessages(null);if(::repo.isInitialized){pause();closed=true;worker.execute{repo.close()}}else closed=true
         worker.shutdown();super.onDestroy()}
     private fun sortingLabel(token:SortingGame.Token)=L10n.text("content.learning.word.${targetColors[token.color]}",L10n.ui(this))+" · "+t("sorting.shape.${token.shape}")
     private class SortingToken(private val token:SortingGame.Token,size:Int):android.graphics.drawable.Drawable(){
