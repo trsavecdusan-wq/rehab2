@@ -1,6 +1,6 @@
 # Register zahtev BETA 1
 
-Pregled različice 1.2.1090 · nameščeno · 18. 12. 2026
+Pregled različice 1.2.1093 · samo povratna koda 11281 iz 1090, brez namestitve in OTA. Pregledanih vseh 49 odprtih vrstic, statusi ostajajo za izvorno 1090 · 18. 12. 2026
 
 Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1090](BETA_1_1090.md), [poročilu 1088](BETA_1_1088.md) in [zgodovini razvoja](../DEVELOPMENT_STATUS.md). Znak — pomeni, da za navedeno stopnjo ni potrditve. DELNO upošteva tudi omejitev na testno okolje. DA pri fizičnem preizkusu velja samo za navedeno dejanje. Splošna odobritev za uporabo zahteva ločeno potrditev.
 
