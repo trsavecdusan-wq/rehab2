@@ -164,10 +164,50 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             main.post { if(remoteId.isEmpty() && !sessionReady)status=com.rehab2.settings.L10n.message("screen.monitor.939e8ed03b3f") }
         } }.start()
     }
+    // A dialog can hide the main stop button without pausing MainActivity.
+    // Suspend ambient capture whenever a media surface covers it. Only a
+    // focused photo viewer with its own visible stop button may use the camera.
+    private var cover=WeakReference<android.app.Dialog>(null)
+    private var galleryStop=WeakReference<android.view.View>(null)
+    private fun covered()=cover.get()?.isShowing==true
+    private fun galleryAllowed(a:Activity)=covered()&&galleryStop.get()?.let{
+        it.isShown&&it.hasWindowFocus()&&it.isEnabled
+    }==true&&camera&&sendAi&&LiveTestSession.active&&
+        com.rehab2.calls.CallNetwork.active==null&&
+        LiveCaptureSettings.load(a).let{it.camera&&it.galleryCamera&&it.sendAi}
+    fun coverMedia(a:Activity,d:android.app.Dialog,control:android.view.View?=null) {
+        if(visible.get()!==a||!d.isShowing)return
+        cover=WeakReference(d)
+        galleryStop=WeakReference(control)
+        fun pause(){
+            if(LiveTestSession.active){
+                stopCapture()
+                LiveBackend.cancel()
+                LiveQuestionChoices.clear("media_dialog")
+            }
+        }
+        pause()
+        if(control!=null){
+            fun update(){
+                if(cover.get()!==d||!d.isShowing||visible.get()!==a)return
+                if(galleryAllowed(a))resumeCapture() else pause()
+            }
+            control.setOnClickListener{LiveTestSession.stop();control.visibility=android.view.View.GONE}
+            control.viewTreeObserver.addOnWindowFocusChangeListener{update()}
+            if(control.hasWindowFocus())control.post{update()}
+        }
+    }
+    fun uncoverMedia(a:Activity,d:android.app.Dialog) {
+        if(cover.get()!==d)return
+        cover.clear();galleryStop.clear()
+        if(!LiveTestSession.active)return
+        stopCapture();LiveBackend.cancel()
+        if(visible.get()===a&&!a.isFinishing&&LiveTestSession.active&&com.rehab2.calls.CallNetwork.active==null)resumeCapture()
+    }
     private fun activityOnly(a:Activity)=a.javaClass.simpleName in setOf("LearningActivity","GamesActivity")
     fun extendedCamera(a:Activity)=activityOnly(a) && LiveTestSession.active && camera && sendAi &&
         LiveCaptureSettings.load(a).let{it.camera && it.activityCamera && it.sendAi}
-    private fun allowed(a: Activity) = extendedCamera(a) || a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
+    private fun allowed(a: Activity) = if(covered())galleryAllowed(a) else extendedCamera(a) || a.javaClass.simpleName in setOf("MainActivity","AacCommunicatorActivity","LiveCaptureActivity","LiveTestActivity")
     private fun valid(epoch: Int) = epoch==captureGeneration && sessionReady && LiveTestSession.active
     private fun unlocked(c:Context):Boolean = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
         !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
@@ -181,7 +221,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         LiveTestSession.attach(a)
         if(a.javaClass.simpleName!="LiveTestActivity" &&
             a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)?.visibility!=android.view.View.VISIBLE)return
-        if(mic && !activityOnly(a)) {
+        if(mic && !activityOnly(a) && !covered()) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(epoch)
             else { mic=false; status=com.rehab2.settings.L10n.message("screen.monitor.cec80fc114ff") }
         }
@@ -318,7 +358,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     fun eventVideo(owner:String,sessionId:String,done:(EventVideo.Result?)->Unit) {
         main.post {
             val c=app;val epoch=captureGeneration
-            fun permitted()=c!=null&&valid(epoch)&&owner==sessionPatient&&sessionId==LiveTestSession.sessionId&&camera&&
+            fun permitted()=!covered()&&c!=null&&valid(epoch)&&owner==sessionPatient&&sessionId==LiveTestSession.sessionId&&camera&&
                 EventClips.prefs(c,owner).getBoolean("capture",false)&&EventClips.prefs(c,owner).getBoolean("video",false)&&
                 visible.get()?.let{allowed(it)&&unlocked(it)}==true
             if(!permitted()||EventVideo.active){done(null);return@post}
@@ -332,10 +372,11 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
-        if(kind=="camera")app?.let { EventClips.camera(it,sessionPatient,LiveTestSession.sessionId,body) }
+        val privateViewer=galleryStop.get()!=null
+        if(kind=="camera"&&!privateViewer)app?.let { EventClips.camera(it,sessionPatient,LiveTestSession.sessionId,body) }
         if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
         LiveTestSession.recordSystem("capture_${kind}",L10n.message("monitor.system.capture","start" to body.optLong("startMs"),"end" to body.optLong("endMs")))
-        if(keepRaw) app?.let { c -> runCatching {
+        if(keepRaw&&!privateViewer) app?.let { c -> runCatching {
             if(kind=="audio")LivePatientNotes.saveRaw(c,sessionPatient,"wav",Base64.decode(body.getString("wav"),Base64.NO_WRAP))
             else for(i in 0 until body.getJSONArray("frames").length()) LivePatientNotes.saveRaw(c,sessionPatient,"jpg",Base64.decode(body.getJSONArray("frames").getString(i),Base64.NO_WRAP))
         } }

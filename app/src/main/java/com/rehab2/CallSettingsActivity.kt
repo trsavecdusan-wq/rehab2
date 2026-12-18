@@ -51,6 +51,8 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         button(t("call.pairPhone")) {startActivity(Intent(this,CallPairActivity::class.java))}
         button(t("call.background")) {com.rehab2.calls.CallPush.setup(this)}
         button(t("call.connectedPhones")) {checkPhones()}
+        if(!com.rehab2.calls.CallNetwork.peer(this))button(t("call.binding.title")) { tabletBinding() }
+        button(t("call.history")) { com.rehab2.calls.CallMissed.showHistory(this) }
         button(t("call.previewGrid")) {
             com.rehab2.calls.CallPreview.prepare(this)
             startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -82,6 +84,25 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             button(t("call.inviteContact","name" to contact.name)) {invite(contact)}
         }
         text(t("call.permissionsHelp"))
+    }
+    private fun tabletBinding(create:Boolean=false) {
+        if(isFinishing||patient!=CallContactStore.patient(this))return
+        val title=t("call.binding.title")
+        val result=runCatching {
+            val contacts=CallContactStore.read(this,patient)
+            check(!contacts.damaged)
+            val hash=com.rehab2.aac.LiveBackend.tabletFingerprint(this,create)?:return@runCatching null
+            val lines=contacts.contacts.filter{it.incoming}.joinToString("\n"){it.name+" · "+CallContactStore.identity(it.iconId)}
+            t("call.binding.help")+"\n\n"+t("call.binding.fields","hash" to hash,"profile" to patient)+"\n"+lines
+        }
+        val dlg=AlertDialog.Builder(this).setTitle(title)
+        if(result.isSuccess&&result.getOrNull()==null){
+            dlg.setMessage(t("call.binding.new")).setNegativeButton(t("call.cancel"),null)
+                .setPositiveButton(t("call.binding.create")){_,_->tabletBinding(true)}
+        }else dlg.setMessage(result.getOrNull()?:t("call.binding.blocked")).setPositiveButton(t("call.close"),null)
+        val dialog=dlg.create()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
     }
     private fun chooseIcon() {
         val items=AacEditorStorage.loadItems(this).distinctBy { CallContactStore.identity(it.id) }.sortedBy { it.labelSl }

@@ -54,7 +54,24 @@ object LiveBackend {
         return uri.toString().trimEnd('/')
     }
     fun url(c: Context): String = runCatching { endpoint(configuration(c).getString("url")) }.getOrDefault("")
-    fun save(c: Context, url: String, token: String) {
+    private const val CALL_SERVER="https://novarehab-backend.onrender.com"
+    // Display only the verifier for operator enrollment. Never export the bearer credential.
+    @Synchronized internal fun tabletFingerprint(c:Context,create:Boolean=false):String? {
+        check(!com.rehab2.calls.CallNetwork.peer(c))
+        val current=settings(c).readSnapshot()
+        if(current==null){
+            if(!create)return null
+            val bytes=ByteArray(48).also{java.security.SecureRandom().nextBytes(it)}
+            try{save(c,CALL_SERVER,Base64.encodeToString(bytes,Base64.NO_WRAP or Base64.URL_SAFE))}
+            finally{bytes.fill(0)}
+        }else check(!create)
+        val cfg=current?:configuration(c)
+        check(endpoint(cfg.getString("url"))==CALL_SERVER)
+        val token=decryptToken(cfg)
+        check(token.length in 32..256 && !token.startsWith("sk-") && '.' !in token)
+        return java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it)}
+    }
+    @Synchronized fun save(c: Context, url: String, token: String) {
         val base=endpoint(url)
         requireSetting(token.length in 32..256 && !token.startsWith("sk-"), "screen.monitor.64ffe67c2461")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }

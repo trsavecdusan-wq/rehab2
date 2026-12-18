@@ -74,7 +74,7 @@ fun main(args:Array<String>){
  p=CaptureLaunchPolicy();verify(p.autoStart(true,true,true,true)==Pair(true,true)) // new process resets stop latch
  val root=File(args[0]).apply{mkdirs()};var c=Context(root)
  verify(LiveCaptureSettings.load(c)==LiveCaptureSettings.Settings())
- val chosen=LiveCaptureSettings.Settings(true,false,true,false)
+ val chosen=LiveCaptureSettings.Settings(true,false,true,false,galleryCamera=true)
  LiveCaptureSettings.save(c,chosen);c=Context(root);verify(LiveCaptureSettings.load(c)==chosen)
  AacPatientImages.patient="two";verify(LiveCaptureSettings.load(c)==LiveCaptureSettings.Settings())
  AacPatientImages.patient="one";verify(LiveCaptureSettings.load(c)==chosen)
@@ -110,8 +110,11 @@ for a in ['kotlin-compiler-embeddable','kotlin-stdlib','kotlin-script-runtime','
 jars+=list((cache/'org.jetbrains.intellij.deps/trove4j').rglob('*.jar'))+list((cache/'org.jetbrains/annotations').rglob('*.jar'))
 stdlib=next(p for p in jars if p.name.startswith('kotlin-stdlib-'))
 jsonjar=Path(os.environ['TEMP'])/'novarehab-json-20240303.jar';cp=str(stdlib)+os.pathsep+str(jsonjar)
-subprocess.run(['javac','-encoding','UTF-8','-d',str(out),str(R/'app/src/main/java/com/rehab2/data/RecoverableFileStore.java'),str(R/'app/src/main/java/com/rehab2/data/PlatformAtomicFiles.java')],check=True)
-cp=str(out)+os.pathsep+cp
+java_classes=out/'java-classes'
+java_classes.mkdir(exist_ok=True)
+subprocess.run(['javac','-encoding','UTF-8','-d',str(java_classes),str(R/'app/src/main/java/com/rehab2/data/RecoverableFileStore.java'),str(R/'app/src/main/java/com/rehab2/data/PlatformAtomicFiles.java')],check=True)
+subprocess.run(['jar','cf',str(out/'store.jar'),'-C',str(java_classes),'.'],check=True)
+cp=str(out/'store.jar')+os.pathsep+cp
 files.append(str(R/'app/src/main/java/com/rehab2/data/GuardedSettingsDocument.kt'))
 subprocess.run(['java','-cp',os.pathsep.join(map(str,jars)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-nowarn','-no-stdlib','-no-reflect','-classpath',cp,'-d',str(out),*files],check=True)
 subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'TestKt',str(out/'storage'),str(R/'app/src/main/assets/localization')],check=True)

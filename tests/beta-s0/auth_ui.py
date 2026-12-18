@@ -63,5 +63,17 @@ def auth_ui():
  tap(seek('com.rehab2:id/btnSettingsModeAdvanced'),'com.rehab2:id/btnSettingsModeAdvanced');pin('synthetic-role')
  assert node(seek('com.rehab2:id/btnSettingsHubAdvanced'),'com.rehab2:id/btnSettingsHubAdvanced') is not None
  save('s0-auth-advanced')
+ # Optional banner since 1076. Use only the enrolled synthetic owner and
+ # the same settings controls a caregiver uses. No real profile mutation.
+ if os.environ.get('VIDEO_UI_SCENARIO')=='beta_s0':
+  assert os.environ.get('GITHUB_ACTIONS')=='true' and shell('getprop ro.kernel.qemu').strip()=='1'
+  for label in ('com.rehab2:id/btnSettingsHubPatient','com.rehab2:id/btnPatientPersonalization',pack['screen.personal.38aea7b0f2a5']):
+   tap(seek(label),label)
+  label=pack['graphics.urgentBar']
+  tree=seek(label)
+  assert node(tree,label).get('checked')=='false','Expected fresh profile to start without optional banner'
+  tap(tree,label)
+  assert node(save('s0-banner-enabled'),label).get('checked')=='true'
+  checks.append('Optional help banner enabled through authenticated synthetic patient settings')
  restart()
  checks.append('Cancelling owner enrollment preserves communicator; enrolled admin and advanced PIN persist across app restart')

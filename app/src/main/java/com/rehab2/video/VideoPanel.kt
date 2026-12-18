@@ -61,8 +61,12 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         root.addView(ScrollView(a).apply{addView(content)},LinearLayout.LayoutParams(-1,0,1f))
         root.tile(button(t(if(admin)"closed" else "back"),teal){close()})
         d.setContentView(root)
-        d.setOnDismissListener{if(dialog===d){disposeWeb();dialog=null}}
+        d.setOnDismissListener{
+            if(dialog===d){disposeWeb();dialog=null}
+            com.rehab2.aac.LiveCapture.uncoverMedia(a,d)
+        }
         d.show()
+        com.rehab2.aac.LiveCapture.coverMedia(a,d)
         return content
     }
     private fun sources()=runCatching{catalog.load()}.getOrElse{ fail();emptyList() }
@@ -165,14 +169,17 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
             override fun onPageStarted(w:WebView,url:String,icon:android.graphics.Bitmap?){
                 if(!permitted(Uri.parse(url))){w.stopLoading();info.text=t("unavailable")}
             }
+            override fun onPageCommitVisible(w:WebView,url:String){
+                if(web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout")))info.visibility=View.GONE
+            }
             override fun onPageFinished(w:WebView,url:String){
-                if(web===w&&url==v.target&&(info.text==t("wait")||info.text==t("timeout"))){
+                if(web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout"))){
                     info.visibility=View.GONE
                     runCatching{catalog.record(v)}
                 }
             }
-            override fun onReceivedError(w:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame)info.text=t("unavailable")}
-            override fun onReceivedHttpError(w:WebView,r:WebResourceRequest,e:WebResourceResponse){if(r.isForMainFrame)info.text=t("unavailable")}
+            override fun onReceivedError(w:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame){info.visibility=View.VISIBLE;info.text=t("unavailable")}}
+            override fun onReceivedHttpError(w:WebView,r:WebResourceRequest,e:WebResourceResponse){if(r.isForMainFrame){info.visibility=View.VISIBLE;info.text=t("unavailable")}}
         }
         root.addView(view,LinearLayout.LayoutParams(-1,(a.resources.displayMetrics.heightPixels-dp(330)).coerceAtLeast(dp(280))))
         view.postDelayed({

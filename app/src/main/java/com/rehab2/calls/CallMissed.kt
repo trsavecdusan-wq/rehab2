@@ -72,18 +72,34 @@ class CallMissed(private val a:Activity) {
         }.start()
     }
     private fun history(all:List<JSONObject>){
+        displayHistory(a,all)
+        draw()
+    }
+    companion object {
+        internal fun showHistory(a:Activity){
+            if(CallBackendAccess.ready(a))displayHistory(a,rows(a))
+            else android.widget.Toast.makeText(a,com.rehab2.settings.L10n.uiText(a,"call.backendUnavailable"),android.widget.Toast.LENGTH_LONG).show()
+        }
+        private fun displayHistory(a:Activity,all:List<JSONObject>){
+        fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(a,k,*args)
+        fun date(at:Long)=com.rehab2.settings.L10n.date(at,com.rehab2.settings.L10n.ui(a))
         val role=if(CallNetwork.peer(a))"peer" else "patient"
         val text=all.asReversed().joinToString("\n\n") { r ->
             val outcome=t("call.outcome."+(r.optString("outcome").takeIf{it in setOf("missed","declined","ended","accepted")}?:"ringing"))
-            "${CallIdentity.remote(a,r.optString("contact"))} — ${if(r.optString("caller")==role)t("call.outgoing") else t("call.incomingDirection")}\n${date(r.optLong("startedAt"))} · $outcome"
+            val detail=buildString {
+                val start=r.optLong("acceptedAt")
+                val end=r.optLong("endedAt")
+                if(r.optBoolean("interrupted"))append("\n"+t("call.history.interrupted"))
+                else if(start>0 && end>=start)append("\n"+t("call.history.talk","duration" to android.text.format.DateUtils.formatElapsedTime((end-start)/1000)))
+                if(role=="patient"&&start>0&&r.has("handledHere"))append("\n"+t(if(r.optBoolean("handledHere"))"call.history.here" else "call.history.other"))
+            }
+            "${CallIdentity.remote(a,r.optString("contact"))} — ${if(r.optString("caller")==role)t("call.outgoing") else t("call.incomingDirection")}\n${date(r.optLong("startedAt"))} · $outcome$detail"
         }.ifBlank{t("call.noHistory")}
         androidx.appcompat.app.AlertDialog.Builder(a).setTitle(t("call.history")).setMessage(text).setPositiveButton(t("call.close"),null).show()
         // Acknowledge only this snapshot, not calls arriving while history is open.
         val read = prefs(a).getStringSet("read_missed", emptySet()).orEmpty() + all.filter { it.optString("outcome")=="missed" }.map { it.optString("id") }
         prefs(a).edit().putStringSet("read_missed", read.intersect(all.map { it.optString("id") }.toSet())).apply()
-        draw()
-    }
-    companion object {
+        }
         private fun prefs(c:Context):android.content.SharedPreferences {
             val binding=java.security.MessageDigest.getInstance("SHA-256").digest(LiveBackend.deviceToken(c).toByteArray()).joinToString(""){"%02x".format(it)}
             return c.getSharedPreferences("call_history_${CallContactStore.patient(c)}_$binding",Context.MODE_PRIVATE)
@@ -100,7 +116,7 @@ class CallMissed(private val a:Activity) {
             check(preferences.edit().putString("rows",history.toString()).commit())
             if(!CallNetwork.peer(c))for(i in 0 until history.length()){
                 val r=history.getJSONObject(i)
-                if(r.optString("caller")=="peer"&&r.optString("outcome")=="missed"){
+                if(r.optBoolean("missedMailOwner",true)&&r.optString("caller")=="peer"&&r.optString("outcome")=="missed"){
                     val name=CallIdentity.remote(c,r.optString("contact"))
                     com.rehab2.settings.L10n.init(c)
                     LiveReporting.missedCall(c,patient,r.getString("id"),com.rehab2.settings.L10n.supported().associateWith{com.rehab2.settings.MailReports.missed(it,name,CallIdentity.patientName(c),r.optLong("startedAt"))})

@@ -50,13 +50,19 @@ object PatientGallery {
         fun t(key:String)=com.rehab2.settings.L10n.uiText(a,key)
         val owner=AacPatientImages.store(a).currentPatientId()
             val files=folder(a,owner).listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.name}
-        AlertDialog.Builder(a).setTitle(t("screen.camera.ea3d4d502933"))
+        val picker=AlertDialog.Builder(a).setTitle(t("screen.camera.ea3d4d502933"))
             .setItems(files.map {com.rehab2.settings.L10n.date(it.lastModified(),com.rehab2.settings.L10n.ui(a))}.toTypedArray()) {_,i->
                 if(owner!=AacPatientImages.store(a).currentPatientId())return@setItems
                 val image=ImageView(a).apply {adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER}
                 val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(t("screen.camera.0d434e303c42"),null)
                     .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null).create()
+                val observe=a is com.rehab2.MainActivity&&com.rehab2.aac.LiveTestSession.active&&
+                    com.rehab2.aac.LiveCaptureSettings.load(a).let{it.galleryCamera&&it.camera&&it.sendAi}
+                if(observe) dialog.setButton(AlertDialog.BUTTON_NEGATIVE,t("content.answer.galleryStop"),null as android.content.DialogInterface.OnClickListener?)
                 dialog.show()
+                val stop=if(observe)dialog.getButton(AlertDialog.BUTTON_NEGATIVE)else null
+                com.rehab2.aac.LiveCapture.coverMedia(a,dialog,stop)
+                dialog.setOnDismissListener{com.rehab2.aac.LiveCapture.uncoverMedia(a,dialog)}
                 com.rehab2.aac.PatientHelp.attachToDialog(a,dialog)
                 Thread {
                     val b=BitmapFactory.decodeFile(files[i].path,BitmapFactory.Options().apply{inSampleSize=2})
@@ -66,5 +72,7 @@ object PatientGallery {
             .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null)
             .apply {if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
             .also {com.rehab2.aac.PatientHelp.attachToDialog(a,it)}
+        com.rehab2.aac.LiveCapture.coverMedia(a,picker)
+        picker.setOnDismissListener{com.rehab2.aac.LiveCapture.uncoverMedia(a,picker)}
     }
 }

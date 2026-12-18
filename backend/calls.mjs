@@ -59,8 +59,17 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       if(!device&&!entry[1].approved)fail(403,'Approval required');
       if(device&&!valid(b.profile))fail(400,'Invalid profile');
       const rows=(r.history||[]).filter(h=>now()-h.startedAt<30*86400000 &&
-        (device ? valid(b.profile)&&h.contact.startsWith(b.profile+'_') : h.contact===contact&&h.peerHash===entry[1].peerHash));
-      return {history:rows.map(({peerHash,answeredBy,...h})=>({...h,contact:route.local(h.contact),outcome:h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome}))};
+        (device ? valid(b.profile)&&h.contact.startsWith(b.profile+'_')&&(!route.visible||route.visible(h.contact)) : h.contact===contact&&h.peerHash===entry[1].peerHash));
+      return {history:rows.map(({peerHash,answeredBy,...h})=>{
+        // An interrupted process cannot still have a live session. Do not invent
+        // a hang-up time or attribute a missed call to an answering tablet.
+        const lost=h.outcome==='accepted'&&!calls.has(h.id);
+        const outcome=lost?'interrupted':h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome;
+        return {...h,contact:route.local(h.contact),outcome:lost?'ended':outcome,
+          ...(lost?{interrupted:true}:{}),
+          ...(device&&h.acceptedAt&&answeredBy?{handledHere:principal===answeredBy}:{}),
+          ...(device&&route.secondary?{missedMailOwner:false}:{})};
+      })};
     }
     if(action==='testReview'){
       if(!device)fail(403,'Patient device required');
@@ -105,7 +114,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       if(typeof b.token!=='string'||b.token.length>4096||!/^[-_A-Za-z0-9:]{20,4096}$/.test(b.token))fail(400,'Invalid push token');
       if(device){
         if(!valid(b.profile))fail(400,'Invalid profile');
-        for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_')){
+        for(const [k,v] of Object.entries(r.contacts))if(k.startsWith(b.profile+'_')&&(!route.visible||route.visible(k))){
           if(profiles.grouped(owner)){
             v.patientDevices??={};
             v.patientDevices[principal]=b.token;
@@ -162,7 +171,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       }};
     }
     const c=r.contacts[contact] || (device && action==='poll'?{}:null);
-    if(action==='status' && device)return {contacts:Object.entries(r.contacts).filter(([k])=>!route.prefix||k.startsWith(route.prefix)).map(([contact,c])=>({contact:route.local(contact),approved:c.approved===true,pending:!!c.peerHash&&!c.approved,confirmation:c.confirmation||'',outgoing:c.outgoing,incoming:c.incoming}))};
+    if(action==='status' && device)return {contacts:Object.entries(r.contacts).filter(([k])=>!route.visible||route.visible(k)).map(([contact,c])=>({contact:route.local(contact),approved:c.approved===true,pending:!!c.peerHash&&!c.approved,confirmation:c.confirmation||'',outgoing:c.outgoing,incoming:c.incoming}))};
     if(!c)fail(404,'Contact missing');
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
@@ -199,7 +208,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       const found=b.id? [b.id,calls.get(b.id)]:[...calls].find(([,v])=>v.owner===owner && (device||v.contact===contact));
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
-      if(device&&((route.prefix&&!v.contact.startsWith(route.prefix))||(v.handler&&v.handler!==principal)))return {state:'idle'};
+      if(device&&((route.visible&&!route.visible(v.contact))||(v.handler&&v.handler!==principal)))return {state:'idle'};
       const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
       return {id:found[0],contact:route.local(v.contact),state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
