@@ -43,6 +43,7 @@ class AdminAccessFragment:Fragment() {
     private var ownerPending=false
     private var authorizedAt=0L
     private var ownerReset=false
+    private var enrollmentStore:AdminPinStore?=null
     private val role:String get()=arguments!!.getString("role")!!
     private fun t(key:String,vararg args:Pair<String,String>)=L10n.uiText(activity,"security.pin.$key",*args)
     override fun onCreate(state:Bundle?){super.onCreate(state);if(state!=null){active=false}}
@@ -72,8 +73,46 @@ class AdminAccessFragment:Fragment() {
         }
     }
     private fun checkState(){val app=activity.applicationContext;work({AdminPinStore(app).initialized()}){if(it==true)askPin() else setupNotice()}}
-    private fun setupNotice(){attach(AlertDialog.Builder(activity).setTitle(t("setupTitle")).setMessage(t("setupHelp"))
-        .setPositiveButton(t("owner")){_,_->confirmOwner()}.setNegativeButton(t("cancel")){_,_->close()}.create())}
+    private fun setupNotice(){
+        val manager=activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if(android.os.Build.VERSION.SDK_INT>=23&&!manager.isDeviceSecure){
+            val app=activity.applicationContext
+            work({AdminPinStore(app).firstArchive().orEmpty()}){value->
+                val id=value as String
+                if(id.isBlank())androidOwnerNotice() else firstOwner(id)
+            }
+            return
+        }
+        androidOwnerNotice()
+    }
+    private fun androidOwnerNotice(){
+        attach(AlertDialog.Builder(activity).setTitle(t("setupTitle")).setMessage(t("setupHelp"))
+            .setPositiveButton(t("owner")){_,_->confirmOwner()}.setNegativeButton(t("cancel")){_,_->close()}.create())
+    }
+    private fun firstOwner(id:String){
+        val field=input().apply{
+            inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters=arrayOf(android.text.InputFilter.LengthFilter(65))
+            isSaveEnabled=false;hint=t("archiveKey")
+            if(android.os.Build.VERSION.SDK_INT>=26)imeOptions=imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        val form=AlertDialog.Builder(activity).setTitle(t("setupTitle"))
+            .setMessage(t("archiveHelp","id" to id.take(8))).setView(field)
+            .setPositiveButton(t("continue"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
+        attach(form)
+        form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val secret=CharArray(field.length())
+            field.text.getChars(0,secret.size,secret,0);field.text.clear()
+            field.isEnabled=false;form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
+            form.setMessage(t("archiveVerifying"))
+            val app=activity.applicationContext
+            val store=AdminPinStore(app)
+            work({store.verifyFirstOwner(id,secret)}){ok->
+                if(ok!=true){toast("archiveRejected");close()}
+                else {enrollmentStore=store;authorizedAt=android.os.SystemClock.elapsedRealtime();newPin()}
+            }
+        }
+    }
     private fun showFailure(){attach(AlertDialog.Builder(activity).setTitle(t("unavailable")).setMessage(t("recoveryHelp"))
         .setPositiveButton(t("owner")){_,_->confirmOwner()}.setNegativeButton(t("cancel")){_,_->close()}.create())}
     private fun input()=EditText(activity).apply {
@@ -133,7 +172,11 @@ class AdminAccessFragment:Fragment() {
             if(!valid){pin.fill('\u0000');toast("format");return@setOnClickListener}
             first.text.clear();repeat.text.clear();form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
             val app=activity.applicationContext;val target=if(ownerReset)null else role
-            work({try{AdminPinStore(app).setPin(target,pin);true}finally{pin.fill('\u0000')}}){toast("saved");close(true)}
+            val enrollment=enrollmentStore
+            work({try{
+                val store=AdminPinStore(app)
+                if(enrollment!=null)enrollment.enrollFirst(pin) else store.setPin(target,pin)
+                true}finally{pin.fill('\u0000')}}){toast("saved");close(true)}
         }
     }
 }

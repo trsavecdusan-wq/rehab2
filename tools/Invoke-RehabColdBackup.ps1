@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Serial,
     [Parameter(Mandatory=$true)][string]$ReaderApk,
     [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$CandidateHash,
+    [switch]$ResumeReader,
     [string]$Adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 )
 $ErrorActionPreference='Stop'
@@ -31,8 +32,20 @@ $protected=[Security.Cryptography.ProtectedData]::Protect($plain,$null,[Security
 [Array]::Clear($random,0,$random.Length)
 $installed=$false
 try {
-    & $Adb -s $Serial install -r $ReaderApk | Out-Null
-    if($LASTEXITCODE -ne 0){throw 'Backup reader install failed'}
+    if($ResumeReader){
+        # A USB interruption can leave this exact temporary helper installed.
+        # Reject any unrelated package, split APK or active reader.
+        $path=@(& $Adb -s $Serial shell pm path com.novarehab.s0backup)
+        if($LASTEXITCODE -or $path.Count -ne 1 -or $path[0] -notmatch '^package:(/data/app/[A-Za-z0-9_~./=-]+/base[.]apk)$'){throw 'No single installed reader'}
+        $remoteFile=$Matches[1]
+        $sum=& $Adb -s $Serial shell sha256sum $remoteFile
+        if($LASTEXITCODE -or !$sum -or $sum.Split(' ')[0] -ne (Get-FileHash -LiteralPath $ReaderApk).Hash){throw 'Reader digest mismatch'}
+        $running=& $Adb -s $Serial shell dumpsys activity instrumentation
+        if($LASTEXITCODE -or ($running -match 'com.novarehab.s0backup')){throw 'Reader busy or unavailable'}
+    }else{
+        & $Adb -s $Serial install -r $ReaderApk | Out-Null
+        if($LASTEXITCODE -ne 0){throw 'Backup reader install failed'}
+    }
     $installed=$true
     # Do not echo this invocation, raw arguments or unfiltered instrumentation output.
     $raw=& $Adb -s $Serial shell am instrument -w -e mode backup -e candidateHash $CandidateHash -e backupKey $secret com.novarehab.s0backup/com.novarehab.s0backup.BackupReader 2>&1
@@ -56,5 +69,8 @@ try {
     Write-Output "Source version code: $($values.sourceVersionCode); files: $($values.files); bytes: $($values.bytes)"
 }finally {
     $secret=$null;$plain=$null;$protected=$null
-    if($installed){& $Adb -s $Serial uninstall com.novarehab.s0backup | Out-Null}
+    if($installed){
+        & $Adb -s $Serial uninstall com.novarehab.s0backup | Out-Null
+        if($LASTEXITCODE){Write-Warning 'Verify temporary reader cleanup after USB reconnect.'}
+    }
 }

@@ -78,3 +78,31 @@ test('lesson is guided, pause cannot be overridden, retry never answers for pati
  const g=r.state(0).game;
  assert.equal(g.done,true);assert.equal(g.assisted,6);assert.equal(g.errors,6);
 });
+
+test('only the guide can change pages while choosing a prompt',()=>{
+ const r=E.session(91,'lesson',0,2);
+ const step=(p,action,x)=>r.act(p,{id:91,rev:r.state(0).rev,action,x});
+ assert.ok(step(1,'accept'));
+ assert.equal(step(0,'page'),false);
+ assert.ok(step(1,'page'));
+ assert.deepEqual(r.state(1).game.moves,Array.from({length:12},(_,i)=>12+i));
+ assert.equal(step(1,'move',0),false);
+ assert.ok(step(1,'move',22));
+ assert.equal(step(1,'page'),false);
+ assert.equal(r.state(0).game.prompt,'🪥');
+ assert.ok(step(0,'move',22));
+ assert.ok(step(1,'page'));
+ assert.equal(r.state(1).game.moves[0],0);
+});
+test('puzzle levels require two or five swaps and only count patient attempts',()=>{
+ for(const level of [2,3]){
+  const g=E.start('puzzle',level);
+  let count=0;
+  while(!g.done&&count<7){
+   const p=g.turn,i=E.legal(g)[0],j=g.tiles.indexOf(i);
+   assert.ok(E.move(g,p,i));assert.ok(E.move(g,p,j));count++;
+  }
+  assert.equal(count,level===3?5:2);assert.equal(g.attempts,Math.ceil(count/2));
+  assert.equal(g.errors||0,0);
+ }
+});

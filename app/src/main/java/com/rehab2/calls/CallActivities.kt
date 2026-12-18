@@ -87,7 +87,7 @@ internal class CallActivities(
         voice=0
     }
     fun invite(kind:String,token:Long){
-        if(!valid()||!enabled||token<=0||(!kind.matches(Regex("item([0-9]|1[01])"))&&kind !in setOf("durak","easy","objects","shapes","sorting","routine","puzzle","memory","lesson"))){
+        if(!valid()||!enabled||token<=0||(!kind.matches(Regex("item([0-9]|1[0-9]|2[0-3])"))&&kind !in setOf("durak","easy","objects","shapes","sorting","routine","puzzle","memory","lesson"))){
             js("RehabPlay.voiceDone($token)");return
         }
         silence();voice=token

@@ -4501,7 +4501,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun showAdminPinDialog(onSuccess: (() -> Unit)? = null) {
         com.rehab2.security.AdminAccess.require(this) {
-            onSuccess?.invoke() ?: startActivity(Intent(this, SettingsActivity::class.java))
+            onSuccess?.invoke() ?: SettingsActivity.afterVerifiedMainAdmin(this)
         }
     }
 

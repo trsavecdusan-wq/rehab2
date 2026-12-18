@@ -35,6 +35,35 @@ internal class AdminPinStore(private val context:Context) {
         try {store.commit(old,ProtectedEnvelope.seal(DeviceKey.get(ALIAS,true),AAD,plain))} finally {plain.fill(0)}
     }
     fun initialized():Boolean=synchronized(LOCK){val bytes=store().read()?:return@synchronized false;decode(bytes);true}
+    // A previous credential or Keystore alias (even orphaned) requires Android
+    // owner recovery. A backup can only authorize the first-ever enrollment.
+    private fun pristine():Boolean {
+        val dir=file.parentFile!!
+        return (!dir.exists() || dir.listFiles()?.none {
+            it.name.startsWith("admin-access-") || it.name.startsWith("retained-") ||
+                it.name.startsWith("owner-reset-") || it.name.startsWith(".rehab-")
+        }==true) &&
+            !java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(ALIAS)
+    }
+    private fun updatedAt()=context.packageManager.getPackageInfo(context.packageName,0).lastUpdateTime
+    fun firstArchive():String?=synchronized(LOCK) {
+        if(!pristine()) null else FirstOwnerArchive.oldest(context.noBackupFilesDir,updatedAt())?.name
+    }
+    private var verified:Pair<String,Long>?=null
+    fun verifyFirstOwner(id:String,key:CharArray):Boolean {
+        try {
+            synchronized(LOCK){verified=null}
+            if(firstArchive()!=id||!FirstOwnerArchive.authenticate(context.noBackupFilesDir,updatedAt(),id,key))return false
+            synchronized(LOCK){verified=id to SystemClock.elapsedRealtime()}
+            return true
+        } finally { key.fill(0.toChar()) }
+    }
+    fun enrollFirst(pin:CharArray)=synchronized(LOCK) {
+        val grant=checkNotNull(verified)
+        verified=null
+        check(SystemClock.elapsedRealtime()-grant.second in 0L..300000L&&firstArchive()==grant.first)
+        setPin(null,pin)
+    }
     /** Reserve the attempt durably BEFORE expensive comparison, including if the process dies. */
     fun verify(role:String,pin:CharArray):Result=synchronized(LOCK) {
         require(role in listOf("admin","advanced"))

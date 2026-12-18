@@ -13,6 +13,13 @@ public final class CallQuestionIdsTest {
         expect("Rekla je »Kaj želiš piti?«",Collections.emptyList(),"water","tea");
         expect("Ne želiš piti?",Collections.emptyList(),"water","tea","yes","no");
         expect("Želim vodo.",Collections.emptyList(),"water","tea");
-        System.out.println("PASS: 6 isolated call question fixtures");
+        expect("Kaj boš pila?",Arrays.asList("water","coffee"),"coffee","water");
+        expect("Що ти хочеш з'їсти?",Arrays.asList("soup","bread"),"soup","bread");
+        expect("Kaj  želiš za kosilo?",Arrays.asList("food"),"food");
+        expect("Куди підемо?",Arrays.asList("outside","shop"),"shop","outside");
+        expect("Kam greva?",Arrays.asList("home","outside","room"),"shop","room","outside","home");
+        expect("Ne vem, kam greva.",Collections.emptyList(),"home","outside");
+        expect("Він запитав «Що тобі налити?»",Collections.emptyList(),"tea");
+        System.out.println("PASS: 13 isolated call question fixtures");
     }
 }

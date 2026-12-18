@@ -18,7 +18,7 @@ globalThis.RehabPlay=(()=>{
   reported=true;clock(false);
   const outcome=declined?'DECLINED':!g.done?'STOPPED':E.cards(g)?(g.hand.length?'LOST':g.other?'WON':'DRAW'):'COMPLETED';
   const event={kind:g?.kind||state.kind,outcome,level:g?.level||2,ms:Math.round(spent),
-   correct:g?.round||0,help:g?.assisted||g?.tips||0,errors:g?.errors||0};
+   attempts:g?.attempts||0,correct:g?.round||0,help:g?.assisted||g?.tips||0,errors:g?.errors||0};
   (local?SoloGame:NativeCall).practice?.(JSON.stringify(event));
  }
  let local=false,owner=false,enabled=false,ready=false,visible=false,other=false;
@@ -183,6 +183,7 @@ globalThis.RehabPlay=(()=>{
   if(g.kind==='lesson'&&!g.done){
    if(!g.paused||g.pausedBy===actor())btn(g.paused?'▶ '+name('resume'):'Ⅱ '+name('pause'),()=>act('pause'));
    if(g.paused){line(name('pause'));btn('✕ '+name('exit'),()=>act('exit'));return;}
+   if(g.turn===1&&mine&&Number.isInteger(g.page))btn(name(g.page?'firstPage':'secondPage'),()=>act('page'));
    if(g.turn===1)line((g.correct?'✓ ':'')+name('guide'));
   }
   const area=line('','tiles');

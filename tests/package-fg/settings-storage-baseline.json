@@ -344,6 +344,9 @@
       "preferences_open": 1,
       "preferences_typed_write": 10
     },
+    "app/src/main/java/com/rehab2/rehabilitation/DirectSpeechUsage.kt": {
+      "encrypted_database": 1
+    },
     "app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt": {
       "encrypted_database": 1,
       "catalog_store": 1

@@ -124,7 +124,17 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         ADVANCED
     }
 
+    // The ordinary admin challenge on entry remains mandatory. This ticket
+    // consumes that success once, only for the call-settings path in this task.
+    private var contactsEntry:ContactEntry?=null
+    private data class ContactEntry(val source:java.lang.ref.WeakReference<MainActivity>,val task:Int,val patient:String,val at:Long)
     companion object {
+        private var pendingEntry:ContactEntry?=null
+        internal fun afterVerifiedMainAdmin(source:MainActivity) {
+            pendingEntry=ContactEntry(java.lang.ref.WeakReference(source),source.taskId,
+                com.rehab2.calls.CallContactStore.patient(source),android.os.SystemClock.elapsedRealtime())
+            source.startActivity(android.content.Intent(source,SettingsActivity::class.java))
+        }
         private const val PREFS_FILE = "rehab2_prefs"
         private const val PREF_POWER_MODE = "power_mode"
         private const val PREF_POWER_ALLOWED_UNPLUG_MINUTES = "power_allowed_unplug_minutes"
@@ -520,6 +530,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        contactsEntry=pendingEntry?.takeIf{savedInstanceState==null&&it.task==taskId&&
+            android.os.SystemClock.elapsedRealtime()-it.at in 0L..10000L}
+        pendingEntry=null
         setContentView(R.layout.activity_settings)
         findViewById<Button>(R.id.btnSettingsCatalog).apply {
             text = com.rehab2.settings.L10n.text("ui.center", com.rehab2.settings.L10n.ui(this@SettingsActivity))
@@ -675,11 +688,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsHubVideoMessages).setOnClickListener {
-            if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) {
-                showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
-            } else {
-                confirmAdvancedSettingsMode { showAdminPinDialog { CallSettingsActivity.openAfterPin(this) } }
-            }
+            if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) openVerifiedContacts()
+            else confirmAdvancedSettingsMode { openVerifiedContacts() }
         }
 
         findViewById<Button>(R.id.btnSettingsHubOrientation).setOnClickListener {
@@ -739,7 +749,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsModuleVideoCalls).setOnClickListener {
-            showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
+            if (settingsDisplayMode == SettingsDisplayMode.ADVANCED) openVerifiedContacts()
+            else showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
         }
 
         findViewById<Button>(R.id.btnSettingsModuleMessages).setOnClickListener {
@@ -1124,6 +1135,18 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
+    private fun openVerifiedContacts() {
+        val grant=contactsEntry
+        contactsEntry=null
+        val source=grant?.source?.get()
+        if(grant!=null&&source!=null&&!source.isDestroyed&&!source.isFinishing&&
+           settingsDisplayMode==SettingsDisplayMode.ADVANCED&&grant.task==taskId&&
+           android.os.SystemClock.elapsedRealtime()-grant.at in 0L..120000L&&
+           grant.patient==com.rehab2.calls.CallContactStore.patient(this)){
+            CallSettingsActivity.openAfterPin(this)
+        } else showAdminPinDialog { CallSettingsActivity.openAfterPin(this) }
+    }
+
     private fun confirmAdvancedSettingsMode(onUnlocked: () -> Unit = {}) {
         com.rehab2.security.AdminAccess.require(this, advanced = true) {
             unlockAdvancedSettingsMode()
@@ -1297,6 +1320,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     override fun onPause() {
+        contactsEntry=null
         ageRefreshHandler.removeCallbacks(ageRefresh)
         stopGpsDiagnosticsRefresh()
         unregisterBatteryReceiver()

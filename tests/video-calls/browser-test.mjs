@@ -78,6 +78,10 @@ try{
     await phone.locator('.tiles .possible').first().click();
     await tablet.locator('.tiles .possible').filter({hasText:'🍎'}).click();
     await phone.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===12);
+    await phone.locator('#playBoard button').filter({hasText:/Hrana, oblačila|Їжа, одяг/}).click();
+    await phone.locator('.tiles .possible').filter({hasText:'🪥'}).click();
+    await tablet.locator('.tiles .possible').filter({hasText:'🪥'}).click();
+    await phone.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===12);
     await tablet.locator('#playBoard .no').click();
     await phone.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
   }

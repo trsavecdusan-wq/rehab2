@@ -81,13 +81,14 @@ object ActivityGuide {
     fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
         val log=events.filter{it.optString("language")==lang && it.optBoolean("shared")==shared}
         val result=JSONObject()
-        for(kind in listOf("durak","easy","objects","shapes","sorting","routine","lesson","memory")){
+        for(kind in listOf("durak","easy","objects","shapes","sorting","routine","lesson","memory","puzzle")){
             val rows=log.filter{it.optString("exercise")==kind&&it.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")}.takeLast(5)
             if(rows.size<3)continue
             val wins=rows.count{(it.optString("outcome")=="WON"&&it.optInt("help")==0)||
                 (it.optString("outcome")=="COMPLETED"&&it.optInt("errors")==0&&it.optInt("help")==0&&kind in setOf("objects","shapes","routine","sorting","lesson"))}
             val memory=kind=="memory"&&rows.all{it.optInt("errors",99)<=2}
-            if(memory||wins*4>=rows.size*3)result.put(kind,3)
+            val puzzle=kind=="puzzle"&&rows.all{it.optInt("attempts")>0&&it.optInt("errors",99)==0&&it.optInt("help")==0}
+            if(memory||puzzle||wins*4>=rows.size*3)result.put(kind,3)
         }
         return result
     }

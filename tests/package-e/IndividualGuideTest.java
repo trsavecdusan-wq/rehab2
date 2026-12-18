@@ -21,6 +21,12 @@ public class IndividualGuideTest {
         check(g.levels(Collections.nCopies(3,lesson),"uk",true).getInt("lesson")==3);
         lesson.put("help",1);
         check(!g.levels(Collections.nCopies(3,lesson),"uk",true).has("lesson"));
+        JSONObject puzzle=game("puzzle","COMPLETED").put("attempts",2).put("errors",0);
+        check(g.levels(Collections.nCopies(3,puzzle),"uk",false).getInt("puzzle")==3);
+        puzzle.put("attempts",0);
+        check(!g.levels(Collections.nCopies(3,puzzle),"uk",false).has("puzzle"));
+        puzzle.put("attempts",2).put("errors",1);
+        check(!g.levels(Collections.nCopies(3,puzzle),"uk",false).has("puzzle"));
         JSONObject music=new JSONObject().put("module","music").put("track","b").put("outcome","COMPLETED");
         check(g.recommendations(Collections.nCopies(5,music),List.of("a","b"),Set.of("a")).get(0).equals("b"));
         check(g.recommendations(List.of(music),List.of("a"),Set.of()).isEmpty());
@@ -39,6 +45,12 @@ public class IndividualGuideTest {
         check(LearningPolicy.propose("A","objects","uk",2,3,false,responses).level==3);
         check(LearningPolicy.propose("B","objects","uk",2,3,false,responses).level==2);
         check(LearningPolicy.propose("A","objects","uk",2,3,true,responses).level==2);
-        System.out.println("PASS individual guide: 15 checks");
+        var meter=com.rehab2.rehabilitation.DirectSpeechUsage.INSTANCE;
+        JSONObject first=meter.add(null,"2026-12",2,4);
+        JSONObject again=meter.add(first,"2026-12",2,6);
+        check(again.getLong("requests")==2&&again.getLong("characters")==10);
+        check(meter.add(again,"2027-01",2,4).getLong("requests")==1);
+        check(meter.add(again,"2026-12",3,4).getLong("characters")==4);
+        System.out.println("PASS individual guide and cost counters: 21 checks");
     }
 }

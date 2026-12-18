@@ -1,0 +1,7 @@
+# NovaRehab – stalna pravila za redne testne nadgradnje
+
+- Vsako novo podpisano in preverjeno redno testno različico APK namesti na vse priključene ciljne naprave, za katere je nadgradnja varna. Cilji so druga tablica Samsung SM-X306B, telefon Huawei VOG-L29 in prva tablica Samsung SM-T575. Ovira na eni napravi ne sme ustaviti preostalih.
+- Pred posegom izvedi `adb devices -l`. Na vsaki napravi posebej potrdi model, serijsko številko, dejanski paket, različico in podpis. Vedno uporabi `adb -s`. Nedosegljivo napravo označi kot čakajočo in navedi potreben ukrep.
+- Zahtevaj veljaven obstoječi certifikat, preverjeno gradnjo, višji sod versionCode, svežo preverjeno šifrirano kopijo z dostopnim ključem, preverjeno pripravo obnove in ustrezno podpisano pot povrnitve za izvorno različico. Ob nejasnem lastniškem dostopu, nepopolni kopiji ali nevarni migraciji zadrži samo prizadeto napravo. Lihi APK je namenjen izključno ločeni odobreni obnovi.
+- Ohrani osebne fotografije, ikone, razporeditve, kontakte, nastavitve in statistiko. Uporabi nadgradnjo na mestu. Nikoli ne odstrani REHAB, ne izbriši podatkov, ne obidi zaščite, ne vključi sistemskega zaklepa in ne zaženi radia. Javnega OTA ne spreminjaj.
+- Po namestitvi ponovno preberi versionName in versionCode, primerjaj podatke in preveri zagon. Po preizkusu vrni komunikator na glavno mrežo. Poročaj po napravah v tabeli z različico, uspehom namestitve, fizično preverjenimi funkcijami in odprtimi napakami. Rezultate emulatorja navajaj ločeno. Osebnih podatkov, kopij in skrivnosti nikoli ne dodaj v Git.

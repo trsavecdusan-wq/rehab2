@@ -4,6 +4,9 @@
 const PlayEngine = (() => {
  const kinds = ['durak','easy','memory','objects','sorting','shapes','routine','puzzle','lesson'];
  const symbols = ['🍎','🍌','🍓','🥕','🍅','🥦','🚗','🚲','🚌','🐈','🐕','🐘'];
+ // Same object-learning permission, with a second page of everyday objects.
+ const lessonPages=[symbols,['🥄','🥛','🍞','🧀','🥚','🍐','🧦','👟','👕','🧤','🪥','🧼']];
+ const lessonOptions=page=>lessonPages[page].map((s,i)=>[page*12+i,s]);
  const shapes = ['🟢','🔵','🟥','🟨','🔺','🔶'];
  const routines = [['🪥','🦷'],['🛏️','🌙'],['🥄','🍲'],['🧤','🖐️'],['☔','🌧️'],['🧼','🚿']];
  const faces = ['6','7','8','9','10','J','Q','K','A'];
@@ -32,13 +35,18 @@ const PlayEngine = (() => {
    g.attack=g.turn=low(g.hands[1])<low(g.hands[0])?1:0;
    g.board=[];g.limit=kind==='easy'?1:6;g.taking=false;
   }else if(kind==='lesson'){
-   g.turn=1;g.prompt='';g.options=symbols.map((s,i)=>[i,s]);
+   g.turn=1;g.prompt='';g.page=0;g.options=lessonOptions(0);
    g.helped=false;g.assisted=0;g.errors=0;g.paused=false;
   }else if(kind==='memory'){
    const pairs=shuffle(symbols.slice()).slice(0,level*2);
    g.tiles=shuffle(pairs.concat(pairs));g.open=[];g.found=[];g.score=[0,0];
   }else if(kind==='puzzle'){
-   g.tiles=shuffle([0,1,2,3,4,5]);if(g.tiles.every((x,i)=>x===i))g.tiles.reverse();
+   // The simple puzzle needs two disjoint swaps. Advanced needs five.
+   const order=shuffle([0,1,2,3,4,5]);g.tiles=[0,1,2,3,4,5];
+   const swap=(i,j)=>{[g.tiles[i],g.tiles[j]]=[g.tiles[j],g.tiles[i]];};
+   if(g.level===3){for(let i=1;i<6;i++)swap(order[0],order[i]);}
+   else{swap(order[0],order[1]);swap(order[2],order[3]);}
+   g.attempts=0;
    g.open=[];
   }else question(g);
   return g;
@@ -79,15 +87,15 @@ const PlayEngine = (() => {
    if(!g.done&&g.turn===g.attack&&(g.board.length>=g.limit*2||!g.hands[g.attack].length))finishTrick(g);
   }else if(g.kind==='lesson'){
    if(p===1){
-    g.answer=x;g.prompt=symbols[x];g.correct=null;g.turn=0;g.helped=false;
-    const others=shuffle(symbols.map((s,i)=>i).filter(i=>i!==x)).slice(0,g.level-1);
-    g.options=shuffle([x,...others]).map(i=>[i,symbols[i]]);
+    g.answer=x;g.prompt=lessonPages[g.page][x%12];g.correct=null;g.turn=0;g.helped=false;
+    const others=shuffle(lessonOptions(g.page).map(([id])=>id).filter(i=>i!==x)).slice(0,g.level-1);
+    g.options=shuffle([x,...others]).map(i=>[i,lessonPages[g.page][i%12]]);
    }else if(x!==g.answer){
     g.correct=false;g.helped=true;g.errors++;
    }else{
     if(g.helped)g.assisted++;
     g.correct=true;g.round++;g.turn=1;g.done=g.round===6;
-    g.options=g.done?[]:symbols.map((s,i)=>[i,s]);
+    g.options=g.done?[]:lessonOptions(g.page);
    }
   }else if(g.kind==='memory'){
    if(g.open.length===2)g.open=[];
@@ -100,7 +108,9 @@ const PlayEngine = (() => {
    g.done=g.found.length===g.tiles.length;
   }else if(g.kind==='puzzle'){
    if(!g.open.length)g.open=[x];
-   else {const i=g.open.pop();if(i!==x){[g.tiles[x],g.tiles[i]]=[g.tiles[i],g.tiles[x]];g.turn=1-p;g.round++;}}
+   else {const i=g.open.pop();if(i!==x){
+    if(p===0){g.attempts=(g.attempts||0)+1;if(g.tiles[i]!==x&&g.tiles[x]!==i)g.errors=(g.errors||0)+1;}
+    [g.tiles[x],g.tiles[i]]=[g.tiles[i],g.tiles[x]];g.turn=1-p;g.round++;}}
    g.done=g.tiles.every((v,i)=>v===i);
   }else{
    g.correct=g.answer===x;
@@ -134,6 +144,9 @@ const PlayEngine = (() => {
     if(ended||m.id!==id||m.rev!==rev||![0,1].includes(p))return false;
     if(m.action==='exit')ended=true;
     else if(!g&&m.action==='accept'&&p!==inviter)g=start(kind,level);
+    else if(g?.kind==='lesson'&&!g.done&&!g.paused&&m.action==='page'&&g.turn===1&&p===1){
+     g.page=1-g.page;g.prompt='';g.options=lessonOptions(g.page);
+    }
     else if(g?.kind==='lesson'&&!g.done&&m.action==='pause'&&(!g.paused||g.pausedBy===p)){
      g.paused=!g.paused;g.pausedBy=p;
     }

@@ -47,7 +47,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val event=JSONObject().put("module","practice").put("exercise",kind).put("language",lang)
             .put("shared",shared).put("outcome",outcome).put("durationMs",v.getLong("ms").coerceIn(0L,86400000L))
             .put("level",v.getInt("level").coerceIn(2,3))
-        for(k in listOf("correct","help","errors"))event.put(k,v.optInt(k).coerceIn(0,1000))
+        for(k in listOf("correct","help","errors","attempts"))event.put(k,v.optInt(k).coerceIn(0,1000))
         append(event,p,started)
     }
     fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long){

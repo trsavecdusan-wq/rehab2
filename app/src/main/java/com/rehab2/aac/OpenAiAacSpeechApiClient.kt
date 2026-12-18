@@ -53,6 +53,7 @@ class OpenAiAacSpeechApiClient(context: Context, private val previewConfig: AacS
                 .post(requestJson.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
+            runCatching { com.rehab2.rehabilitation.DirectSpeechUsage.attempted(appContext,trimmedText.codePointCount(0,trimmedText.length)) }
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.e(TAG, "OpenAI speech failed: HTTP ${response.code}")

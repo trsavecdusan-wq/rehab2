@@ -153,6 +153,16 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         page(t("web.play.budget"))
         button(t("web.play.back")){menu()}
         label(t("web.play.scope"))
+        val token=screen
+        worker.execute {
+            val use=runCatching{DirectSpeechUsage.current(repo.db,owner)}.getOrNull()
+            runOnUiThread {
+                if(!closed&&screen==token&&use!=null&&com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner){
+                    label(com.rehab2.settings.L10n.text("web.play.directSpeech",userLanguage(),"requests" to com.rehab2.settings.L10n.number(use.getLong("requests"),userLanguage()),
+                        "chars" to com.rehab2.settings.L10n.number(use.getLong("characters"),userLanguage())))
+                }
+            }
+        }
         work({runCatching{com.rehab2.aac.LiveBackend.request(this,"/v1/usage",track=false)}.getOrNull()}){v->
             if(v==null){label(t("web.play.unavailable"));return@work}
             fun fmt(n:Number)=com.rehab2.settings.L10n.number(n,userLanguage())
