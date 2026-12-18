@@ -16,7 +16,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
   function notify(targets,key,event,expires,contact,session){
     if(session)session.pushDelivery=targets.length?'pending':'unregistered';
     let remaining=targets.length;
-    for(const target of targets)Promise.resolve().then(()=>push(target,key,event,expires,contact)).then(
+    for(const target of targets)Promise.resolve().then(()=>push(target.token??target,key,event,expires,target.contact??contact)).then(
       result=>result?.sent?'submitted':'unavailable',()=> 'failed'
     ).then(state=>{
       if(!session||calls.get(key)!==session)return;
@@ -42,7 +42,12 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     const route=profiles.route(device,principal,b,action);
     const owner=route.owner;b=route.body;
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
-    const bucket=limits.get(owner)||{count:0,until:now()+60000};if(++bucket.count>180)fail(429,'Slow down');limits.set(owner,bucket);
+    // Independent polling budgets for authenticated members. The peer and
+    // ungrouped clients retain the original limit. AI budgets remain per patient.
+    const limitKey=device&&profiles.grouped(owner)?'tablet:'+principal:owner;
+    const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
+    if(++bucket.count>180)fail(429,'Slow down');
+    limits.set(limitKey,bucket);
     const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));

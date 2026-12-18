@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Za klic mora biti potrjena identiteta testnega para. Ne zahtevaj osebnih PIN-ov in ne menjaj aktivne povezave.
+USER_ACTION: Pred vključitvijo skupine na strežniku preveri pripadnost obeh profilov in potrjeni stik. Brez PIN-ov ali zamenjave povezav.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
-TEST_RESULTS: VERIFIED 1084 / 11272 na vseh treh napravah, tri nove šifrirane kopije in primerjava zunanjih datotek. S0 PARTIAL. Klici in aktivacija obnovljenega profila niso potrjeni.
+TEST_RESULTS: VERIFIED 1086 / 11274 na treh napravah. REHAB LAB je zazvonil na obeh tablicah v treh poskusih. Dva medijska klica sta uspela, eden ni uspel. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-18
 ```
+
+## BETA 1 · 1.2.1086 · en pacient, en kontakt, več naprav
+
+[Rezultati po napravah, test skupnega zvonjenja, varnostne kopije in omejitve](docs/BETA_1_1086.md). Obe fizični tablici in telefon imajo preverjen redni APK. V ločeni aplikaciji sta bili preizkušeni obe izbiri mesta sprejema, skupna poteza in učna naloga. Strežniške nastavitve za dejanske paciente in OTA ostajajo nespremenjene.
 
 ## BETA 1 · fizični preizkus 1082 in prehod vseh naprav na 1084
 

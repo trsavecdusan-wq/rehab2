@@ -36,7 +36,13 @@ export function callProfiles(groups){
       if(!contact.startsWith(group[0].profile+'_'))return [];
       const tokens=group.map(m=>entry.patientDevices?.[m.owner] || (m===group[0]?entry.patientPush:null));
       const skip=except&&tokens[group.findIndex(m=>m.owner===except)];
-      return [...new Set(tokens.filter(t=>t&&t!==skip))];
+      // Each Android address book uses its own profile prefix, including on the lock screen.
+      const suffix=contact.slice(group[0].profile.length);
+      const recipients=new Map();
+      tokens.forEach((token,i)=>{
+        if(token&&token!==skip&&!recipients.has(token))recipients.set(token,{token,contact:group[i].profile+suffix});
+      });
+      return [...recipients.values()];
     },
     grouped:owner=>roots.has(owner)
   };

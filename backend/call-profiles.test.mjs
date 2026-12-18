@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {createBackend} from './server.mjs';
 import {createCalls} from './calls.mjs';
 import {callProfiles} from './call-profiles.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -11,8 +12,8 @@ async function setup(offline=false){
  const records=new Map(),reports=new Map(),sent=[];
  const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v)),
  reports:{get:async(k,id)=>reports.get(k+id),put:async(k,id,v)=>reports.set(k+id,v)}};
- const api=createCalls({groups:[group],store,push:async(token,id,event)=>{
-    sent.push([token,id,event]);if(offline&&token==='a'.repeat(32))return new Promise(()=>{});return {sent:true}
+ const api=createCalls({groups:[group],store,push:async(token,id,event,expires,contact)=>{
+    sent.push([token,id,event,contact]);if(offline&&token==='a'.repeat(32))return new Promise(()=>{});return {sent:true}
  }});
  const tablet=(i)=>(action,params={})=>api(action,{profile:group[i].profile,contact:group[i].profile+'_friend',...params},i?b:a,true);
  const first=tablet(0),second=tablet(1),peer=(action,p={})=>api(action,p,phone,false);
@@ -26,6 +27,7 @@ for(const index of [0,1])test('First answer wins, including simultaneous taps, w
  const [winner,other]=index?[second,first]:[first,second];
  const {id}=await peer('start');await tick();
  assert.deepEqual(sent.map(([t,k,e])=>[t[0],k,e]),[['a',id,'ring'],['b',id,'ring']]);
+ assert.deepEqual(sent.map(row=>row[3]),['first_friend','second_friend']);
  assert.equal((await second('poll',{id})).contact,'second_friend');
  const answers=await Promise.allSettled([winner('accept',{id}),other('accept',{id})]);
  assert.equal(answers[0].value.accepted,true);assert.equal(answers[1].reason.status,409);
@@ -61,3 +63,43 @@ test('Secondary calls the same peer without changing the original grant',async()
  await second('end',{id:next.id});assert.deepEqual(await peer('poll'),{state:'idle'});
 });
 test('Duplicate credentials cannot identify independent devices',()=>assert.throws(()=>callProfiles([group,group])));
+
+test('A struggling tablet cannot exhaust the other tablet or caller polling budget',async()=>{
+ const {peer,first,second}=await setup();
+ for(let i=0;i<177;i++)await first('poll');
+ await assert.rejects(first('poll'),{status:429});
+ const {id}=await peer('start');
+ assert.equal((await second('poll')).id,id);
+ assert.equal((await second('accept',{id})).accepted,true);
+ assert.equal((await peer('poll',{id})).state,'accepted');
+ await peer('end',{id});
+});
+
+test('Authenticated HTTP clients select a person, both tablets ring, only one receives signaling',async t=>{
+ const {api}=await setup();
+ const server=createBackend({deviceHashes:group.map(m=>m.owner),apiKey:'',calls:api});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const request=async(token,action,body={})=>{
+   const response=await fetch('http://127.0.0.1:'+server.address().port+'/v1/calls/'+action,{
+     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+   return {status:response.status,data:await response.json()};
+ };
+ const clients=[a,b].map((token,i)=>(action,params={})=>request(token,action,{profile:group[i].profile,...params}));
+ const {data:{id}}=await request(phone,'start');
+ assert.ok(id);
+ // Background Android polls send only the local profile, without a contact.
+ const offers=await Promise.all(clients.map(c=>c('poll')));
+ for(const [i,r] of offers.entries()){
+   assert.equal(r.data.id,id);assert.equal(r.data.state,'ringing');assert.equal(r.data.contact,group[i].profile+'_friend');
+ }
+ assert.equal((await request(b,'poll',{profile:'first'})).status,403);
+ const answers=await Promise.all(clients.map((c,i)=>c('accept',{id,contact:offers[i].data.contact})));
+ assert.deepEqual(answers.map(r=>r.status).sort(),[200,409]);
+ const winner=answers.findIndex(r=>r.data.accepted);
+ assert.ok(winner>=0);
+ assert.equal((await request(phone,'signal',{id,kind:'offer',payload:{sdp:'fixture'}})).status,200);
+ assert.equal((await clients[winner]('poll',{id})).data.events.length,1);
+ assert.deepEqual((await clients[1-winner]('poll',{id})).data,{state:'idle'});
+ assert.equal((await request(phone,'end',{id})).data.state,'idle');
+});
