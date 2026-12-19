@@ -54,7 +54,11 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("web.play.overview")){overview("day")}
         button(t("lessons.custom")){temporarySet()}
         button(t("sheet.title")){sheet.open()}
-        button(t("origin.title")+" · "+t("origin."+ChoiceOrigin.current(owner))){originSettings()}
+        root.addView(Button(this).apply{
+            minHeight=64
+            bindOrigin(owner,t("origin.title"),true)
+            setOnClickListener{if(!busy)originSettings()}
+        })
         if(com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner)button(t("web.play.budget")){budget()}
         button(t("web.play.reset")){
             AlertDialog.Builder(this).setMessage(t("web.play.confirmReset"))

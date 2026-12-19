@@ -98,7 +98,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(shell);com.rehab2.aac.LiveTestSession.attach(this)
-        root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
+        root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@GamesActivity,if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
@@ -157,12 +157,12 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 intent.removeExtra("suggestPuzzle")
                 choosePhotos("puzzle",0);return@work
             }
-            message.text=t("homeHelp")+" · "+L10n.uiText(this,"origin."+ChoiceOrigin.current(owner))
+            message.text=t("homeHelp")
             if(canAdapt() && history.isNotEmpty()){
                 val shown=screen
                 root.watchRecommendation({shown==screen && canAdapt()}){
                     if(current() && shown==screen){
-                        message.text=t("homeHelp")+" · "+L10n.uiText(this,"origin."+ChoiceOrigin.current(owner))
+                        message.text=t("homeHelp")
                         history=emptyList();preferences=emptyMap()
                     }
                 }

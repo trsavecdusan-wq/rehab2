@@ -48,14 +48,20 @@ object ChoiceOrigin {
         require(profile.isNotBlank() && role in modes)
         generation++
         owner=profile;mode=role;began=System.currentTimeMillis()
-        expires=System.nanoTime()+30L*60*1000000000L
+        // Count deep sleep as well. A tablet left idle must not resume
+        // attributing a different person's gestures to the previous patient.
+        expires=android.os.SystemClock.elapsedRealtime()+30L*60*1000L
         forget()
     }
     @Synchronized fun forget(){previous="";lastContext="";lastAt=0;lastRevision=0}
-    @Synchronized fun current(profile:String):String {
-        if(profile!=owner || System.nanoTime()-expires>=0)return "unknown"
-        return mode
+    @Synchronized fun remainingMs(profile:String):Long {
+        if(profile!=owner || mode=="unknown")return 0L
+        val remaining=expires-android.os.SystemClock.elapsedRealtime()
+        if(remaining !in 1L..1800000L){end();return 0L}
+        return remaining
     }
+    @Synchronized fun current(profile:String):String =
+        if(remainingMs(profile)>0)mode else "unknown"
     @Synchronized fun previous(profile:String,channel:String,rev:Long,cut:Long):String {
         if(current(profile)!="patient" || lastContext!=channel || lastRevision!=rev || lastAt<=cut ||
             System.currentTimeMillis()-lastAt !in 0..120000)return ""

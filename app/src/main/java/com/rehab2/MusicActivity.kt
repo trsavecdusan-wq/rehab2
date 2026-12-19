@@ -2,6 +2,7 @@ package com.rehab2
 
 import com.rehab2.rehabilitation.ChoiceOrigin
 import com.rehab2.rehabilitation.watchRecommendation
+import com.rehab2.rehabilitation.bindOrigin
 import com.rehab2.ui.RehabDesign
 
 import android.graphics.*
@@ -108,7 +109,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
-        root.addView(TextView(this).apply{text=t("title");textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
+        root.addView(TextView(this).apply{bindOrigin(owner,t("title"));textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         status=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
         usageNotice=if(permission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
@@ -125,7 +126,6 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
                 if(current() && root===panel){recommended=emptyList();library()}
             }
         }
-        status.append(" · "+L10n.uiText(this,"origin."+com.rehab2.rehabilitation.ChoiceOrigin.current(owner)))
         if(!favoritesOnly)recommended.forEach{id->tracks.firstOrNull{it.id==id}?.let{track->
             button("✦ "+track.displayName){
                 if(root===panel && validPicks())select(track)

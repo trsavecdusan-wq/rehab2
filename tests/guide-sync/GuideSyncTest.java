@@ -944,6 +944,20 @@ public class GuideSyncTest {
             ok(questions.size()==100);
         }
         ok(picker.events(false).size()==100);
+        var beforeSleep=roles.ticket(other);
+        var previousOrigin=roles.activity(other);
+        var beforeSleepReply=new ChoiceOrigin.Reply(other,beforeSleep,"tea");
+        ok(roles.remainingMs(a)==0 && roles.remainingMs(other)==1800000);
+        android.os.SystemClock.sleepForTest(1799999);
+        ok(roles.accepts(other,beforeSleep) && roles.remainingMs(other)==1);
+        android.os.SystemClock.sleepForTest(1);
+        ok(!roles.accepts(other,beforeSleep) && roles.current(other).equals("unknown"));
+        ok(!beforeSleepReply.completed("completed") && !previousOrigin.currentFor(other));
+        roles.begin(other,"assistant");
+        android.os.SystemClock.sleepForTest(2400000);
+        ok(roles.current(other).equals("unknown") && roles.remainingMs(other)==0);
+        roles.begin(other,"patient");
+        ok(!roles.accepts(other,beforeSleep));
         var token=roles.ticket(other);
         ok(token!=null && roles.accepts(other,token) && !roles.accepts(a,token));
         // Explicit choices train only after successful speech, at most once.

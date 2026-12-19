@@ -88,7 +88,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         })
         // Full-width exit remains reachable with either hand, independent of right/left answer placement.
         button(t("screen.learning.15bfae2ab3fa")){finishActivity()}
-        root.addView(TextView(this).apply{text=title;textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
+        root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{RehabDesign.text(this);textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
