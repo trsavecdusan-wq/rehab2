@@ -45,13 +45,14 @@ object LivePatientNotes {
         if (!valid) it.delete(); valid
     }.sortedByDescending { it.name }.also { rows -> rows.drop(30).forEach { it.delete() } }.take(30)
     fun deleteReports(c: Context) { reports(c).forEach { it.delete() } }
-    @Synchronized fun saveRaw(c:Context,patient:String,ext:String,bytes:ByteArray) {
+    @Synchronized fun saveRaw(c:Context,patient:String,ext:String,bytes:ByteArray,allowed:()->Boolean) {
+        if(!allowed())return
         if(patient!=AacPatientImages.store(c).currentPatientId() || !LiveCaptureSettings.load(c).keepRaw)return
         require(patient.matches(Regex("[A-Za-z0-9_-]+")))
         val folder=File(c.noBackupFilesDir,"live-patients/$patient/raw").apply{mkdirs()}
         folder.listFiles().orEmpty().filter{it.lastModified()<System.currentTimeMillis()-86400000L}.forEach{it.delete()}
         if(folder.listFiles().orEmpty().sumOf{it.length()}+bytes.size>20_000_000L)return
-        File(folder,"${System.currentTimeMillis()}-${UUID.randomUUID()}.$ext").writeBytes(bytes)
+        if(allowed())File(folder,"${System.currentTimeMillis()}-${UUID.randomUUID()}.$ext").writeBytes(bytes)
     }
     @Synchronized fun deleteRaw(c:Context) { File(dir(c),"raw").listFiles().orEmpty().forEach{it.delete()} }
     fun purgeExpired(c:Context) {

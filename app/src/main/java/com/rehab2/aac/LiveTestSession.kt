@@ -66,6 +66,9 @@ object LiveTestSession {
     @Synchronized fun record(kind: String, detail: String = "") {
         recordEvent(kind,detail,null)
     }
+    @Synchronized internal fun recordCapture(scope:CaptureEvidence,kind:String,presentation:L10n.Message){
+        if(active && scope.matches(patient,sessionId))recordEvent(kind,"",presentation)
+    }
     @Synchronized fun recordSystem(kind:String,presentation:L10n.Message) { recordEvent(kind,"",presentation) }
     private fun recordEvent(kind:String,detail:String,presentation:L10n.Message?) {
         LiveCapture.speechEvent(kind)
@@ -138,6 +141,8 @@ object LiveTestSession {
 internal class CaptureEvidence(private val owner:String,private val session:String,private val kind:String) {
     init {require(owner.isNotBlank() && session.isNotBlank() && kind in setOf("camera","audio"))}
     fun matches(patient:String,id:String)=owner==patient && session==id
+    fun permits(patient:String,id:String,epoch:Int,current:Int,granted:Boolean,mic:Boolean,camera:Boolean)=
+        matches(patient,id) && epoch==current && granted && (if(kind=="camera")camera else mic)
     fun event()=if(kind=="audio")"ai_transcript" else "ai_visible"
     fun transcript(value:String)=if(kind=="audio")value else ""
     fun description(value:String)=when{

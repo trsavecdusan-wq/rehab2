@@ -372,30 +372,45 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     }
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
-        val privateViewer=galleryStop.get()!=null
-        if(kind=="camera"&&!privateViewer)app?.let { EventClips.camera(it,sessionPatient,LiveTestSession.sessionId,body) }
-        if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
-        LiveTestSession.recordSystem("capture_${kind}",L10n.message("monitor.system.capture","start" to body.optLong("startMs"),"end" to body.optLong("endMs")))
-        if(keepRaw&&!privateViewer) app?.let { c -> runCatching {
-            if(kind=="audio")LivePatientNotes.saveRaw(c,sessionPatient,"wav",Base64.decode(body.getString("wav"),Base64.NO_WRAP))
-            else for(i in 0 until body.getJSONArray("frames").length()) LivePatientNotes.saveRaw(c,sessionPatient,"jpg",Base64.decode(body.getJSONArray("frames").getString(i),Base64.NO_WRAP))
-        } }
-        if(!sendAi){status=com.rehab2.settings.L10n.message("screen.monitor.3e3ad9c0fc2b", "p0" to (audioVerified), "p1" to (cameraVerified));return}
-        val session=remote?:return
-        if(!busy.compareAndSet(false,true)){LiveTestSession.recordSystem("capture_skipped",L10n.message("monitor.system.busy"));return}
-        val id=session.id;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
+        // Bind before touching any buffer. Never obtain a new destination from a later session.
         val context=app?:return
+        val owner=sessionPatient
+        val localSession=LiveTestSession.sessionId
         if(owner.isBlank()||localSession.isBlank()||kind !in setOf("audio","camera"))return
         val scope=CaptureEvidence(owner,localSession,kind)
-        fun permitted():Boolean {
-            if(!valid(epoch)||!sendAi||id!=remoteId||!scope.matches(sessionPatient,LiveTestSession.sessionId))return false
-            val permission=if(kind=="audio")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
-            if(ContextCompat.checkSelfPermission(context,permission)!=PackageManager.PERMISSION_GRANTED)return false
-            if(runCatching{AacPatientImages.store(context).currentPatientId()}.getOrNull()!=owner)return false
+        val permission=if(kind=="audio")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
+        fun allowedNow(raw:Boolean=false,external:Boolean=false):Boolean {
+            if(!valid(epoch) || !scope.matches(sessionPatient,LiveTestSession.sessionId))return false
             val settings=LiveCaptureSettings.load(context)
-            return settings.sendAi && (if(kind=="audio")mic && settings.microphone else camera && settings.camera) &&
-                valid(epoch) && id==remoteId
+            val actual=runCatching{AacPatientImages.store(context).currentPatientId()}.getOrNull()?:return false
+            return scope.permits(actual,LiveTestSession.sessionId,epoch,captureGeneration,
+                ContextCompat.checkSelfPermission(context,permission)==PackageManager.PERMISSION_GRANTED,
+                mic && settings.microphone,camera && settings.camera) &&
+                (!raw || (keepRaw && settings.keepRaw && galleryStop.get()==null)) &&
+                (!external || (sendAi && settings.sendAi)) && valid(epoch)
         }
+        if(!allowedNow())return
+        val privateViewer=galleryStop.get()!=null
+        if(kind=="camera"&&!privateViewer)EventClips.camera(context,owner,localSession,body)
+        if(!sendAi){if(kind=="audio")audioVerified=true else cameraVerified=true}
+        LiveTestSession.recordCapture(scope,"capture_${kind}",L10n.message("monitor.system.capture",
+            "start" to body.optLong("startMs"),"end" to body.optLong("endMs")))
+        if(keepRaw&&!privateViewer)runCatching {
+            fun save(ext:String,encoded:String){
+                if(!allowedNow(raw=true))return
+                val bytes=Base64.decode(encoded,Base64.NO_WRAP)
+                LivePatientNotes.saveRaw(context,owner,ext,bytes){allowedNow(raw=true)}
+            }
+            if(kind=="audio")save("wav",body.getString("wav"))
+            else for(i in 0 until body.getJSONArray("frames").length())save("jpg",body.getJSONArray("frames").getString(i))
+        }
+        if(!valid(epoch))return
+        if(!sendAi){status=com.rehab2.settings.L10n.message("screen.monitor.3e3ad9c0fc2b", "p0" to (audioVerified), "p1" to (cameraVerified));return}
+        val session=remote?:return
+        val id=session.id
+        fun permitted()=allowedNow(external=true) && id==remoteId
+        if(!permitted())return
+        if(!busy.compareAndSet(false,true)){LiveTestSession.recordCapture(scope,"capture_skipped",L10n.message("monitor.system.busy"));return}
         io.execute {
             try {
                 if(!permitted())return@execute

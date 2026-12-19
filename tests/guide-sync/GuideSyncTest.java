@@ -256,6 +256,15 @@ public class GuideSyncTest {
         }
         rejects(()->new com.rehab2.aac.CaptureEvidence("patient","session","tap"));
         var audioOnly=new com.rehab2.aac.CaptureEvidence("patient","session","audio");
+        for(var sample:List.of(visual,audioOnly)){
+            boolean isMic=sample==audioOnly;
+            ok(sample.permits("patient","session",31,31,true,isMic,!isMic));
+            ok(!sample.permits("patient","session",31,31,true,!isMic,isMic));
+            ok(!sample.permits("patient","session",31,31,false,true,true));
+            ok(!sample.permits("patient","later",31,31,true,true,true));
+            ok(!sample.permits("other","session",31,31,true,true,true));
+            ok(!sample.permits("patient","session",31,32,true,true,true));
+        }
         ok(audioOnly.transcript("Чай?").equals("Чай?")&&audioOnly.event().equals("ai_transcript"));
         var paths=new com.rehab2.aac.ReviewRoutes(List.of("missing","need","no","drinks"),Map.of(
             "need",List.of("next","invisible"),"no",List.of("notViaNo"),
