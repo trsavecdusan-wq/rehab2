@@ -22,14 +22,22 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val speechRenderer=CallSpeechRenderer(activity,transportFolder){!closed&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient}
     private var selection:CallSpeechSelection?=null
     private var selectionGuide=false
-    private var selectionShowsSymbols=true
+    private var selectionAccess=CallSymbolPolicy.Access.NONE
+    private fun access():CallSymbolPolicy.Access = runCatching {
+        if(closed || call.role!="patient" || CallNetwork.active!==call || CallNetwork.peer(activity) ||
+            !CallNetwork.enabled(activity)) return CallSymbolPolicy.Access.NONE
+        CallSymbolPolicy.access(call.patient,CallContactStore.patient(activity),call.contact,call.caller,
+            CallContactStore.contacts(activity,call.patient))
+    }.getOrDefault(CallSymbolPolicy.Access.NONE)
     private var heardLanguage=call.language
     private var heardEpoch=0L
     private var localLanguageChange=false
     private val transcriptionBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val reviewBusy=java.util.concurrent.atomic.AtomicBoolean(false)
     private val consentBusy=java.util.concurrent.atomic.AtomicBoolean(false)
-    private val files=java.util.LinkedHashMap<String,File>()
+    private data class Asset(val file:File,val stamp:Long?=null,
+        val allowed:CallSymbolPolicy.Access=CallSymbolPolicy.Access.NONE,val image:Boolean=false)
+    private val files=java.util.LinkedHashMap<String,Asset>()
     private val requests=java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
     @Volatile private var closed=false
     private val captureScope=CallCaptureScope(call.id)
@@ -69,7 +77,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse {
                 val path=r.url.path
                 if(r.url.toString().startsWith("$origin/asset/")){
-                    val file=synchronized(files){files[path?.substringAfterLast('/')]}
+                    val asset=synchronized(files){files[path?.substringAfterLast('/')]}
+                    val file=asset?.takeIf{entry->
+                        if(entry.stamp==null) !closed && CallNetwork.active===call // local cached portrait
+                        else CallSymbolPolicy.permits(entry.stamp,imageGeneration.get(),entry.allowed,access(),entry.image)
+                    }?.file
                     val input=runCatching{file?.takeIf{it.isFile&&it.length()<=8*1024*1024}?.inputStream()}.getOrNull()
                     return WebResourceResponse("application/octet-stream",null,input?:java.io.ByteArrayInputStream(byteArrayOf()))
                 }
@@ -86,7 +98,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 activities.init()
                 imageWorker.execute {
                     fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
-                        activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=photo};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
+                        activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=Asset(photo)};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
                     }
                     displayCached() // Cached portrait never waits for a sleeping/offline server.
                     if(CallNetwork.peer(activity)&&runCatching{CallNetwork.request(activity,"status")}.isSuccess)displayCached()
@@ -228,16 +240,21 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
     private fun offerFile(kind:String,file:File,version:Long=heardEpoch,playbackRate:Float=1f){
         val key=java.util.UUID.randomUUID().toString()
-        synchronized(files){files[key]=file;while(files.size>16){val old=files.remove(files.keys.first());if(old?.parentFile==transportFolder)old.delete()}}
+        val asset=Asset(file,imageGeneration.get(),selectionAccess,kind=="image")
+        synchronized(files){files[key]=asset;while(files.size>16){val old=files.remove(files.keys.first())?.file;if(old?.parentFile==transportFolder)old.delete()}}
         js("queueNativeAsset("+JSONObject.quote(kind)+","+JSONObject.quote("$origin/asset/$key")+",$version,$playbackRate)")
     }
     fun audio(file:File,playbackRate:Float=1f){
         if(!playbackRate.isFinite() || playbackRate !in 0.25f..4f)return
         if(closed || call.role!="patient" || file.length()>8*1024*1024)return
         val chosen=selection?:return
+        val generation=imageGeneration.get()
         val version=heardEpoch
         speechRenderer.render(chosen,selectionGuide,if(version>0)heardLanguage else chosen.sourceLanguage,file,playbackRate){prepared,actual,actualRate->
             if(closed||chosen!==selection||version!=heardEpoch)return@render
+            val latest=access()
+            if(!CallSymbolPolicy.permits(generation,imageGeneration.get(),selectionAccess,latest,false))return@render
+            val selectionShowsSymbols=CallSymbolPolicy.permits(generation,imageGeneration.get(),selectionAccess,latest,true)
             js("sendSpeechMeaning("+JSONObject().put("semantic",chosen.semantic).put("catalogRevision",chosen.catalogRevision).put("sourceLanguage",chosen.sourceLanguage).put("language",actual.language).put("text",actual.text).put("originalFallback",actual.originalFallback).put("heardEpoch",version).put("showSymbols",selectionShowsSymbols).toString()+")")
             CallDiagnostics.event(activity,"AAC_AUDIO_OFFER",JSONObject().put("bytesSent",prepared.length()))
             offerFile("audio",prepared,version,actualRate)
@@ -245,20 +262,24 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     fun symbol(label:String,file:File?,language:String,item:com.rehab2.aac.AacItem?,guide:Boolean){
         if(closed || call.role!="patient")return
-        selection=runCatching{CallSpeechSelection.create(label,language,item)}.getOrNull()
+        val generation=imageGeneration.incrementAndGet()
+        selection=null
+        selectionAccess=access()
+        if(selectionAccess==CallSymbolPolicy.Access.NONE)return
+        selection=runCatching{CallSpeechSelection.create(label,language,item)}.getOrNull()?:return
         selectionGuide=guide
         CallReview.selection(activity,call,label,file,item?.id)
         js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
-        selectionShowsSymbols=runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols!=false}.getOrDefault(false)
-        if(!selectionShowsSymbols)return
-        val generation=imageGeneration.incrementAndGet()
+        if(selectionAccess!=CallSymbolPolicy.Access.SYMBOLS)return
         val version=heardEpoch
         if(file==null){CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE");return}
         imageWorker.execute {
             if(closed || generation!=imageGeneration.get())return@execute
             val result=runCatching { CallImageTransport.prepare(file,File(transportFolder,"$generation.img")) }
             activity.runOnUiThread {
-                if(closed || generation!=imageGeneration.get() || CallContactStore.patient(activity)!=call.patient){result.getOrNull()?.delete();return@runOnUiThread}
+                if(closed || !CallSymbolPolicy.permits(generation,imageGeneration.get(),selectionAccess,access(),true)){
+                    result.getOrNull()?.delete();return@runOnUiThread
+                }
                 result.onSuccess { CallDiagnostics.event(activity,"AAC_IMAGE_READY",JSONObject().put("bytesSent",it.length()));offerFile("image",it,version) }
                     .onFailure { CallDiagnostics.event(activity,"AAC_IMAGE_UNAVAILABLE") }
             }

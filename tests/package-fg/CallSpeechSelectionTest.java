@@ -33,6 +33,21 @@ public final class CallSpeechSelectionTest {
             check(CallSpeechSelection.Companion.create(original,source,factory).getVariants().size()==1,"Unverified meaning used");
             field(factory,"meaningId","drink.water");
         }
+        for(String id:List.of("yes","no","not_this","water","tea","coffee","juice","bread","soup","outside","home","room","shop")){
+            var option=DraftContent.INSTANCE.toItem(new JSONObject().put("id",id).put("labelSl","TEST"));
+            field(option,"userEdited",false);field(option,"meaningId","test."+id);
+            String key="content.answer."+id;
+            for(String src:List.of("sl","uk")){
+                String original=L10n.INSTANCE.text(key,src);
+                String dst=src.equals("sl")?"uk":"sl";
+                var phrase=CallSpeechSelection.Companion.create(original,src,option);
+                check(phrase.getSemantic().equals(key),"Wrong answer meaning");
+                check(phrase.choose(dst).getText().equals(L10n.INSTANCE.text(key,dst)),"Changed answer in transfer");
+                field(option,"userEdited",true);
+                check(CallSpeechSelection.Companion.create(original,src,option).choose(dst).getOriginalFallback(),"Personal response translated by ID");
+                field(option,"userEdited",false);
+            }
+        }
         var free=CallSpeechSelection.Companion.create("Не перекладайте моє ім’я.","uk",null);
         check(free.choose("sl").getText().equals(free.getOriginal())&&free.choose("sl").getLanguage().equals("uk"),"Original altered");
         check(!free.getCatalogRevision().equals(CallSpeechSelection.Companion.create(free.getOriginal()+"!","uk",null).getCatalogRevision()),"Changed source shared version");

@@ -641,7 +641,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         shouldLockMainAacInputOnSpeechStart=false
         unlockMainAacInput()
         val text=com.rehab2.aac.LiveQuestionChoices.speechText(item,language)
-        if(text!=null)aacAudioPlayer.speakPatientText(text,language) else aacAudioPlayer.playOrSpeak(item,language)
+        if(text!=null)aacAudioPlayer.speakPatientText(text,language,item) else aacAudioPlayer.playOrSpeak(item,language)
     }
     private fun finishQuestionReply(kind:String):Boolean {
         if(!questionReplyPending)return false

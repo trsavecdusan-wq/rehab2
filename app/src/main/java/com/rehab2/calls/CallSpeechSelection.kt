@@ -30,7 +30,10 @@ data class CallSpeechSelection private constructor(
             val variants=linkedMapOf(source to original)
             var semantic="original"
             if(item!=null){
-                val key="content.starter.${item.id}.speech"
+                val phraseKey="content.answer.${item.id}"
+                val isAnswer=item.id in setOf("yes","no","not_this","water","tea","coffee","juice","bread","soup","outside","home","room","shop") &&
+                    L10n.contains(phraseKey,source) && L10n.text(phraseKey,source)==original
+                val key=if(isAnswer)phraseKey else "content.starter.${item.id}.speech"
                 // Exact shipped text AND provenance are required. An equal icon ID is never enough.
                 val factory=!item.userEdited&&!item.locked&&!item.translationManualOverride&&!item.meaningId.isNullOrBlank()&&
                     L10n.contains(key,source)&&runCatching{AacPatientVoiceSettings.itemText(item,L10n.text(key,source),source)==original}.getOrDefault(false)

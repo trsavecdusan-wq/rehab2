@@ -114,12 +114,13 @@ object LiveQuestionChoices {
         clear("answer_$kind")
     }
     fun speechText(item:AacItem,language:String):String? {
-        if(language !in L10n.supported())return null
+        if(language !in setOf("sl","uk") || language !in L10n.supported())return null
+        if(item.translationManualOverride || item.userEdited || item.locked || item.audioSl.isNotBlank())return null
         if(item.id in setOf("water","tea","coffee","juice","bread","soup","outside","home","room","shop")){
             // Preserve personal sentences and hand-edited translations.
             val speech=AacLocalizedTextResolver.resolveSpeakText(item,language).trim().trimEnd('.')
             val label=AacLocalizedTextResolver.resolveLabel(item,language).trim()
-            if(item.translationManualOverride || !speech.equals(label,true) || language !in setOf("sl","uk"))return null
+            if(!speech.equals(label,true))return null
         }else if(item.id !in setOf("no","yes","not_this"))return null
         return L10n.text("content.answer.${item.id}",language)
     }

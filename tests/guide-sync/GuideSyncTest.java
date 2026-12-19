@@ -385,6 +385,31 @@ public class GuideSyncTest {
         ok(roles.ticket(owner)==null);
         roles.end();
     }
+    static void callSymbolPolicy(){
+        var policy=com.rehab2.calls.CallSymbolPolicy.INSTANCE;
+        var both=com.rehab2.calls.CallSymbolPolicy.Access.SYMBOLS;
+        var speech=com.rehab2.calls.CallSymbolPolicy.Access.SPEECH;
+        var none=com.rehab2.calls.CallSymbolPolicy.Access.NONE;
+        String owner=id(),other=id(),symbol="person_synthetic";
+        String link=owner+"_"+com.rehab2.calls.CallContactStore.INSTANCE.identity(symbol);
+        var outgoing=new com.rehab2.calls.CallContactStore.Contact(symbol,"Test","friends",true,false,true,"","","uk");
+        var incoming=new com.rehab2.calls.CallContactStore.Contact(symbol,"Test","friends",false,true,false,"","","uk");
+        ok(policy.access(owner,owner,link,"patient",List.of(outgoing))==both);
+        ok(policy.access(owner,owner,link,"peer",List.of(incoming))==speech);
+        ok(policy.access(owner,owner,link,"peer",List.of(outgoing))==none);
+        ok(policy.access(owner,owner,link,"patient",List.of(incoming))==none);
+        ok(policy.access(owner,owner,link,"patient",List.of())==none);
+        ok(policy.access(owner,owner,link,"unknown",List.of(outgoing))==none);
+        ok(policy.access(owner,other,link,"patient",List.of(outgoing))==none);
+        ok(policy.access(owner,owner,link+"2","patient",List.of(outgoing))==none);
+        ok(policy.access(owner,owner,link,"patient",List.of(outgoing,incoming))==none);
+        for(var before:List.of(both,speech,none))for(var after:List.of(both,speech,none)){
+            ok(policy.permits(7,7,before,after,false)==(before!=none && after!=none));
+            ok(policy.permits(7,7,before,after,true)==(before==both && after==both));
+            ok(!policy.permits(7,8,before,after,true));
+            ok(!policy.permits(7,8,before,after,false));
+        }
+    }
     static void tileBindings(){
         var press=new com.rehab2.aac.AacTilePress();
         var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
@@ -412,6 +437,7 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         tileBindings();
+        callSymbolPolicy();
         resetWhileShowing();
         draftJournal();
         verifyUsageReplay();
