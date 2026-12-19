@@ -32,6 +32,9 @@ public class GuideSyncTest {
         ok(timer.read(10,"sl")==null);
         var clock=new java.util.concurrent.atomic.AtomicLong(1000);
         var panel=new com.rehab2.aac.QuestionChoiceState(clock::get);
+        ok(com.rehab2.aac.QuestionChoiceState.currentAt(500,90499));
+        ok(!com.rehab2.aac.QuestionChoiceState.currentAt(500,90500));
+        ok(!com.rehab2.aac.QuestionChoiceState.currentAt(500,499));
         panel.reset("synthetic");
         var meanings=List.of("water","tea","juice","coffee");
         ok(panel.offer("synthetic","q1","sl",meanings,900,930));
@@ -191,10 +194,33 @@ public class GuideSyncTest {
         ok(picker.events(false).size()==100);
         var token=roles.ticket(other);
         ok(token!=null && roles.accepts(other,token) && !roles.accepts(a,token));
+        // Explicit choices train only after successful speech, at most once.
+        for(var result:List.of("cancelled","error","pending","")){
+            var denied=new ChoiceOrigin.Reply(other,token,"tea");
+            ok(!denied.completed(result)&&!denied.completed("completed"));
+        }
+        var spoken=new ChoiceOrigin.Reply(other,token,"tea");
+        ok(spoken.completed("completed") && !spoken.completed("completed"));
+        ok(!new ChoiceOrigin.Reply(other,token,"not_this").completed("completed"));
+        ok(!new ChoiceOrigin.Reply(b,token,"tea").completed("completed"));
+        var expired=new ChoiceOrigin.Reply(other,token,"tea");
+        var foods=List.of("soup","bread","food");
+        var places=List.of("home","outside","room","shop");
+        var catalog=new HashSet<String>(foods);catalog.addAll(places);
+        for(String q:List.of("Kaj želiš jesti?", "Що ти хочеш їсти?", "Kaj bi za kosilo?", "Що бажаєш на обід?")){
+            ok(ids.options(q,catalog).equals(foods) && picker.rankAnswers(foods).equals(foods));
+        }
+        for(String q:List.of("Kam bi šla?", "Куди хочеш піти?", "Kam greva?", "Куди підемо?")){
+            ok(ids.options(q,catalog).equals(places) && picker.rankAnswers(places,"call").equals(places));
+            ok(ids.find(q,catalog).equals(places.subList(0,3)));
+        }
+        ok(ids.options("Kam greva? Kaj bi jedla?",catalog).isEmpty());
+        ok(ids.options("Що ти хочеш їсти? Куди підемо?",catalog).isEmpty());
+        ok(picker.events(false).size()==100);
         roles.end();
         ok(!roles.accepts(other,token) && roles.ticket(other)==null);
         roles.begin(other,"patient");
-        ok(!roles.accepts(other,token));
+        ok(!roles.accepts(other,token) && !expired.completed("completed"));
         var late=new java.util.concurrent.atomic.AtomicInteger();
         picker.answer("tea","sl",picker.permission(),System.currentTimeMillis(),"ambient",()->late.incrementAndGet()<2);
         ok(late.get()>=2 && picker.events(false).size()==100);

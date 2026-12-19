@@ -112,10 +112,10 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(valid() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
     @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient"):List<String>{
-        if(ChoiceOrigin.current(owner)!="patient")return ids
+        val actor=ChoiceOrigin.ticket(owner)?:return ids
         fun context():AnswerPolicy.Session {
             val p=permission()
-            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.current(owner)=="patient")
+            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.accepts(owner,actor))
         }
         val session=context()
         val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)

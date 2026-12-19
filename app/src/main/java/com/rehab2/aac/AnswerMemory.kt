@@ -31,12 +31,17 @@ internal class AnswerMemory private constructor(private val context:Context,priv
         }.getOrNull()
     }
 
-    fun chosen(id:String) {
-        if(id !in ids || !active() || !used.compareAndSet(false,true))return
+    fun pending(id:String):ChoiceOrigin.Reply? {
+        if(id !in ids || !active() || !used.compareAndSet(false,true))return null
+        return ChoiceOrigin.Reply(owner,ticket,id)
+    }
+    fun delivered(reply:ChoiceOrigin.Reply,kind:String,permitted:()->Boolean) {
+        if(reply.owner!=owner || reply.ticket!=ticket || reply.id !in ids || !reply.completed(kind))return
+        if(!active() || !permitted())return
         runCatching {
             if(AacObservation.snapshot(context,owner)!=observation)return
             LearningRepository(context).use{
-                PersonalGuide(it.db,owner).answer(id,lang,permission,started,channel){active()}
+                PersonalGuide(it.db,owner).answer(reply.id,lang,permission,started,channel){active() && permitted()}
             }
         }
     }

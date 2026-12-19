@@ -159,9 +159,16 @@ internal class CallActivities(
             }
         }
     }
+    @Volatile private var replyEpoch=0L
+    private var completion:((String)->Unit)?=null
+    fun answerOutcome(kind:String){
+        val delivery=completion
+        completion=null
+        if(valid() && kind=="completed" && CallTranscription.enabled(a))delivery?.invoke(kind)
+    }
     fun question(raw:String){
         if(!valid())return
-        if(raw.isBlank()||!CallTranscription.enabled(a)){clearAnswers();return}
+        if(raw.isBlank()||!CallTranscription.enabled(a)){replyEpoch++;completion=null;clearAnswers();return}
         val token=++revision
         io.execute {
             var memory:com.rehab2.aac.AnswerMemory?=null
@@ -179,6 +186,9 @@ internal class CallActivities(
                 clearAnswers()
                 if(items.isEmpty()||memory?.active()==false)return@runOnUiThread
                 val row=LinearLayout(a);answers=row
+                val shown=android.os.SystemClock.elapsedRealtime()
+                fun currentRow()=row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
+                row.postDelayed({if(row===answers)clearAnswers()},QuestionChoiceState.VISIBLE_MS)
                 header()?.addView(row,LinearLayout.LayoutParams(-1,dp(88)))
                 layout()
                 var start=0
@@ -191,23 +201,32 @@ internal class CallActivities(
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
                         isEnabled=false
                         setOnClickListener {
-                            if(memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
+                            if(!currentRow()||memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
                             if(valid()&&row===answers&&parent===row&&!expanded&&CallTranscription.enabled(a)){
-                                clearAnswers();reply(item,CallNetwork.active?.language?:call.language)
-                                memory?.let{learning->io.execute{learning.chosen(item.id)}}
+                                val epoch=replyEpoch
+                                completion=null
+                                clearAnswers()
+                                // reply interrupts the previous utterance synchronously. Install
+                                // the new receipt only after any cancellation callback has returned.
+                                reply(item,CallNetwork.active?.language?:call.language)
+                                memory?.let{learning->learning.pending(item.id)?.let{receipt->
+                                    completion={kind->io.execute{
+                                        learning.delivered(receipt,kind){replyEpoch==epoch && CallTranscription.enabled(a)}
+                                    }}
+                                }}
                             }
                         }
                     }
                     row.addView(b,LinearLayout.LayoutParams(0,-1,1f))
                     loader.load({AacPatientImages.resolve(a,item)}) { bitmap->
-                        if(valid()&&row===answers&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
+                        if(valid()&&currentRow()&&memory?.active()!=false&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
                     }
                 }
                 if(items.size>3)row.addView(more,LinearLayout.LayoutParams(dp(58),-1))
                 row.addView(Button(a).apply{text="×";contentDescription=L10n.uiText(a,"content.answer.dismiss");setOnClickListener{clearAnswers()}},LinearLayout.LayoutParams(dp(58),-1))
                 }
                 more.setOnClickListener {
-                    if(memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
+                    if(!currentRow()||memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
                     if(valid()&&row===answers&&!expanded&&CallTranscription.enabled(a)){
                         start=if(start+3<items.size)start+3 else 0
                         renderOptions()
@@ -221,5 +240,5 @@ internal class CallActivities(
         revision++
         answers?.let{header()?.removeView(it);answers=null;layout()}
     }
-    fun close(){com.rehab2.rehabilitation.ChoiceOrigin.forget();closed=true;silence();dialog?.dismiss();clearAnswers();loader.close()}
+    fun close(){replyEpoch++;completion=null;com.rehab2.rehabilitation.ChoiceOrigin.forget();closed=true;silence();dialog?.dismiss();clearAnswers();loader.close()}
 }

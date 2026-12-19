@@ -27,14 +27,19 @@ object LiveQuestionChoices {
     fun observation(batch:QuestionChoiceState.Batch)=samples[batch.endedAt]
     fun firstFrame(batch:QuestionChoiceState.Batch)=samples.remove(batch.endedAt)!=null
     private val learning=mutableMapOf<Long,AnswerMemory>()
+    @Volatile private var replyEpoch=0L
+    private var completion:((String)->Unit)?=null
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
+        completion=null;replyEpoch++
         samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
         com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
     fun clear(reason:String) {
+        if(reason!="answer_completed")replyEpoch++
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
+        completion=null
         samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
     }
     fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
@@ -97,13 +102,17 @@ object LiveQuestionChoices {
         val memory=learning[batch.endedAt]
         learning.clear()
         if(memory!=null && state.current==batch && state.isAnswering() && batch.patient==state.patient && id in batch.ids)
-            io.execute{memory.chosen(id)}
+            memory.pending(id)?.let{reply->
+                val epoch=replyEpoch
+                completion={kind->io.execute{memory.delivered(reply,kind){epoch==replyEpoch}}}
+            }
         LiveTestSession.record("tap",id)
         LiveTestSession.record(if(id=="not_this")"question_rejected" else "question_selected",
             "question=${batch.serial}; id=$id; patient=${batch.patient}; selectionMs=${SystemClock.elapsedRealtime()-batch.endedAt}")
     }
     fun answerFinished(kind:String) {
         if(!state.isAnswering())return
+        completion?.invoke(kind)
         LiveTestSession.record("question_answer_$kind", "id=${state.current?.serial}")
         clear("answer_$kind")
     }

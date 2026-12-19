@@ -34,6 +34,8 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 ## Dopolnitev iz PR 5
 
+- [ ] AI18 in CALL02. V okolici in med klicem izberi predlog. Ob preklicu izgovora, napaki, izteku ali menjavi profila preveri nič novih preferenc. Po uspešnem govoru pričakuj en dogodek samo ob namenskem dotiku v pacientovem načinu. Pozna ponovitev ne sme šteti dvakrat.
+
 - [ ] AI18 in AI19. Predstavitve, pomočnik, samodejno predvajanje in skupna igra brez osebne atribucije ne utrjujejo izbir. Potrjeni osebni način jasno označi. Izvedi 100 potrjenih in 100 drugih dogodkov ter ločeno 100 SL in 100 UK preizkusov. Od začetka razvrščanja do vidne ponudbe izmeri P95 na vsaki tablici. Cilj je manj kot 500 ms. Razpoznavo meri posebej.
 - [ ] AI20. Brez povezave preveri lokalno možnost. Prekliči med zahtevo, zamenjaj profil, ponovi po zagonu. Višji ravni ostajata izključeni do ločene odobritve in meritev virov.
 - [ ] AAC09 in AAC10. Uporabi samo odobreno umetno gradivo. Izmeri 100 motivov, preveri izvirnike, korekcije, zavrnitev, prekinitve in razveljavitev. Preveri prostovoljno vadbo, preskok, premor in vrnitev. Preštej slikovne tarče in primerjaj statistiko SL ter UK.

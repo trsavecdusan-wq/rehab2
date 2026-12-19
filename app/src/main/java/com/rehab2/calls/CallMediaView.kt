@@ -181,6 +181,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             if(!closed)ended.invoke()
         }},2000)
     }
+    fun answerOutcome(kind:String){if(!closed)activities.answerOutcome(kind)}
     fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){if(localLanguageChange)return;selection=null;imageGeneration.incrementAndGet();speechRenderer.cancel();js("window.cancelSpeech&&cancelSpeech()")}
     fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}

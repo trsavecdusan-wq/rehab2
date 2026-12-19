@@ -2,6 +2,10 @@ package com.rehab2.aac
 
 /** Pure state machine: no speech, catalogue writes, Android or network. All access on UI thread. */
 class QuestionChoiceState(private val now: () -> Long) {
+    companion object {
+        const val VISIBLE_MS=90000L
+        @JvmStatic fun currentAt(shown:Long,at:Long)=at>=shown && at-shown in 0 until VISIBLE_MS
+    }
     data class Batch(val serial: Long, val patient: String, val question: String, val language: String,
         val ids: List<String>, val endedAt: Long, val receivedAt: Long,
         val options:List<String> = ids, val offset:Int=0, val readyAt:Long=receivedAt, val submittedAt:Long=receivedAt)
@@ -37,7 +41,7 @@ class QuestionChoiceState(private val now: () -> Long) {
     fun tick() {
         if(touched!=null || answered)return
         pending?.let { if(now()-it.endedAt>45000) pending=null else if(now()-shownAt>=20000)show(it) }
-        if(current!=null && now()-shownAt>=90000) { current=null;pending=null }
+        if(current!=null && !currentAt(shownAt,now())) { current=null;pending=null }
     }
     fun down(batch:Long,id:String):Boolean {
         tick()
@@ -47,7 +51,7 @@ class QuestionChoiceState(private val now: () -> Long) {
     fun cancelTouch(){touched=null}
     fun choose(batch:Long,id:String):Batch? {
         if(answered || current?.serial!=batch || touched!=batch to id)return null
-        if(now()-shownAt>=90000){clear();return null}
+        if(!currentAt(shownAt,now())){clear();return null}
         touched=null;answered=true;pending=null
         return current
     }

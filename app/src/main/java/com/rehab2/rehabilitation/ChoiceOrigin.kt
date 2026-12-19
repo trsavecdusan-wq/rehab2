@@ -80,6 +80,15 @@ object ChoiceOrigin {
         else->false
     }
 
+    /** Created only for a deliberate tap. Playback alone cannot create a preference. */
+    class Reply(val owner:String,val ticket:Long,val id:String){
+        private val consumed=java.util.concurrent.atomic.AtomicBoolean()
+        fun completed(kind:String):Boolean {
+            if(!consumed.compareAndSet(false,true))return false
+            return kind=="completed" && id in PersonalGuide.answerIds && accepts(owner,ticket)
+        }
+    }
+
     /** Stable integer score, last 24 matching taps. A tie keeps catalogue order. */
     fun scores(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Int>{
         if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()

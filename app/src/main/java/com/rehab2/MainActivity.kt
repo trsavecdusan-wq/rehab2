@@ -629,6 +629,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private var questionChoicePanel: com.rehab2.aac.QuestionChoicePanel? = null
     private var questionReplyPending = false
     private fun speakQuestionAnswer(item:AacItem, language:String) {
+        callMedia?.answerOutcome("cancelled")
         mainAacTapId++
         cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
@@ -645,6 +646,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun finishQuestionReply(kind:String):Boolean {
         if(!questionReplyPending)return false
         questionReplyPending=false
+        callMedia?.answerOutcome(kind)
         com.rehab2.aac.LiveQuestionChoices.answerFinished(kind)
         shouldLockMainAacInputOnSpeechStart=true
         unlockMainAacInput()
