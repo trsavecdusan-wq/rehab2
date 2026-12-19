@@ -116,8 +116,9 @@ internal object ProfileExchange {
         if(!g.active())return Status("denied")
         g.requireCurrent(c)
         return RehabDatabase(c).use { db->
+            if(!g.authorized(db))return@use Status("denied")
             val row=previous(db,g)
-            val scope=if(g.authorized(db) && g.catalog.isNotBlank() && g.inventory.isNotBlank())g.outbox() else null
+            val scope=if(g.catalog.isNotBlank() && g.inventory.isNotBlank())g.outbox() else null
             val states=db.list(patient,"sync").filter{matches(it.value,g)}.map {
                 scope?.state(it.value) ?: when(val state=it.value.optString("state")){
                     "pending"->"conflict"
@@ -192,7 +193,9 @@ internal object ProfileExchange {
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
             allowed()
             return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
-                track=false,boundOrigin=ORIGIN).also{allowed()}
+                track=false,onCall={call->
+                    try { allowed() } catch (e:Exception) { call.cancel(); throw e }
+                },boundOrigin=ORIGIN).also{allowed()}
         }
         val server=request("binding")
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"

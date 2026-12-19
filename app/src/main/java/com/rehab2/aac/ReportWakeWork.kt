@@ -24,11 +24,18 @@ class ReportWakeWork(c:Context,p:WorkerParameters): Worker(c,p) {
 
     companion object {
         private const val NAME="rehab-scheduled-report-check"
-        internal fun allowed(c:Context):Boolean {
-            if(StartupRecovery.needed(c) || StartupRecovery.isolated(c) || CallNetwork.peer(c))return false
-            val p=LiveReporting.prefs(c)
-            return ScheduledReports.defaults.keys.any { p.getLong("enabled.$it",0L)>0L }
+        internal fun plan(c:Context):WakePlan {
+            val recovery=StartupRecovery.needed(c) || StartupRecovery.isolated(c)
+            if(recovery)return WakePlan.NONE
+            val peer=CallNetwork.peer(c)
+            if(peer)return WakePlan.NONE
+            val owner=LiveReporting.owner(c)
+            val p=LiveReporting.reportingPrefs(c,owner)
+            val reports=ScheduledReports.defaults.keys.any { p.getLong("enabled.$it",0L)>0L }
+            val profile=!reports && com.rehab2.data.ProfileExchange.current(c,owner)?.active()==true
+            return WakePlan.choose(recovery,peer,reports,profile)
         }
+        internal fun allowed(c:Context)=plan(c)!=WakePlan.NONE
 
         internal fun refresh(c:Context) {
             // Scheduling failure must not block opening the communicator. The foreground

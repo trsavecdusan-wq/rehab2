@@ -9,8 +9,37 @@ import java.nio.file.Path;
 public final class PatientEventReportsTest {
     static int checks;
     static void check(boolean valid,String message){checks++;if(!valid)throw new AssertionError(message);}
+    static void clinicalDocuments(){
+        var reports=ClinicalReports.INSTANCE;
+        String note="ČŠŽ · Її Єє Ґґ · {value}\nдругий рядок";
+        long start=1705000000000L;
+        var period=new JSONObject().put("start",start).put("end",start+86400000L);
+        var activity=new JSONObject().put("start",start).put("state","complete").put("actualMs",34000L).put("notes",note);
+        var records=List.of(new RehabDatabase.Record("example",1L,activity));
+        var original=activity.toString();
+        for(String primary:List.of("sl","uk")){
+            String other=primary.equals("sl")?"uk":"sl";
+            for(int days:new int[]{1,2,5,11,21}){
+                period.put("plannedDays",days);
+                var single=reports.paragraphs(2,period,records,primary,null,false,null);
+                var dual=reports.paragraphs(2,period,records,primary,other,true,null);
+                String label=L10n.INSTANCE.measure(days,"days",primary);
+                String second=L10n.INSTANCE.measure(days,"days",other);
+                check(single.stream().anyMatch(x->x.getText().endsWith(": "+label)),"Missing local day inflection");
+                check(dual.stream().anyMatch(x->x.getText().endsWith(": "+label+" / "+second)),"Missing two localized values");
+                check(single.stream().noneMatch(x->x.getText().contains("ČŠŽ")),"Original included without request");
+                check(dual.stream().filter(x->x.getText().equals(note)).count()==1,"Original lost or duplicated");
+            }
+            try{reports.paragraphs(2,period,records,primary,primary,false,null);throw new AssertionError("Same languages");}
+            catch(IllegalArgumentException expected){checks++;}
+            var rows=SafeCsv.read(new String(reports.csv(2,records,primary),StandardCharsets.UTF_8));
+            check(rows.get(0).get(2).equals(primary)&&rows.get(3).equals(List.of("2",Long.toString(start),"34000","complete")),"CSV machine values changed");
+        }
+        check(original.equals(activity.toString()),"Original modified");
+    }
     public static void main(String[] args)throws Exception {
         LoadLanguagePacks.initialize(Path.of(args[0]));
+        clinicalDocuments();
         JSONObject source=new JSONObject().put("type","operation").put("date","2020-02-29").put("time","14:05").put("zone","Europe/Ljubljana")
             .put("description","=ORIGINAL; ČŠŽ Її Ґґ").put("notes","Original {value}\nДругий рядок").put("provider","SYNTHETIC").put("archived",false);
         List<RehabDatabase.Record> records=Arrays.asList(new RehabDatabase.Record("event_a",2L,source),

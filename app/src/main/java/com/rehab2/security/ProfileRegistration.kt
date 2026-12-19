@@ -106,5 +106,6 @@ internal object ProfileRegistration {
         }
         LiveBackend.saveGrant(c,local,prior?.getLong("epoch")?:0L,row.put("device",device)
             .put("permission",permission).put("start",start).put("end",end))
+        com.rehab2.aac.ReportWakeWork.refresh(c.applicationContext)
     }
 }

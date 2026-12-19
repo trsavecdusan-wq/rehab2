@@ -52,6 +52,27 @@ public final class ReviewedCatalogTest {
         var resumed=new ReviewedCatalog(root,"profile",1,approved,()->key,n);
         check(resumed.stage(32)&&n.reads==count);
         check(resumed.stage(0)&&n.reads==count);
+        // Four downloads per wake, process restart, and same-length damage:
+        // neither an existing name nor a completed earlier pass proves integrity.
+        File slow=new File(root,"slow");
+        int[] checks={0};
+        var wake=new ReviewedCatalog(slow,"profile",1,approved,()->{checks[0]++;return key;},n);
+        int startReads=n.reads;
+        for(int pass=0;pass<5;pass++){
+            checks[0]=0;
+            check(!wake.stage(4));
+            check(n.reads-startReads==4*(pass+1));
+            // An authenticated index and up to four fresh pieces per incomplete pass.
+            check(checks[0]<=10);
+        }
+        var slowRestart=new ReviewedCatalog(slow,"profile",1,approved,()->key,n);
+        check(slowRestart.stage(4)&&n.reads-startReads==count);
+        Path damaged=new File(new File(slow,"review-"+new ArrayList<>(n.delivered.keySet()).get(count-1)),
+                n.delivered.keySet().iterator().next()).toPath();
+        byte[] altered=Files.readAllBytes(damaged);altered[14]^=1;Files.write(damaged,altered);
+        check(!slowRestart.stage(0));
+        check(slowRestart.stage(1)&&n.reads-startReads==count+1);
+        n.reads=startReads;
         var proof=new ReviewedCatalog.Verification();
         check(!proof.fresh("profile",100));
         proof.record("profile",100);

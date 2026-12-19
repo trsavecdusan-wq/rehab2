@@ -113,8 +113,12 @@ object LiveReporting {
     // Same executor and durable outbox as the foreground check. Do not copy any
     // addresses, authorization data or report bodies into WorkManager's database.
     internal fun scheduledPass(c:Context) = worker.submit<Boolean> {
-        if(!initialized || !ReportWakeWork.allowed(c))return@submit true
-        flushAndSend(c)
+        if(!initialized)return@submit true
+        val expected=owner(c)
+        val work=ReportWakeWork.plan(c)
+        work.execute({expected==owner(c) && work==ReportWakeWork.plan(c)},
+            {com.rehab2.data.ProfileExchange.catchUp(c,expected)},
+            {flushAndSend(c)})
         true
     }
 

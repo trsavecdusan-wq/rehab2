@@ -152,6 +152,25 @@ public final class ReviewedCatalog {
         if(index==null)return false;
         List<Entry> entries;
         try{entries=parse(index);}finally{Arrays.fill(index,(byte)0);}
+        // A four-part wake must not re-decrypt hundreds of MiB before it can
+        // fetch the next four parts. Names are only hints, never proof. Run
+        // full authentication and per-file digests below even after a restart.
+        if(maxDownloads>0){
+            String[] names=cache.list();
+            guard(names!=null);
+            Set<String> hints=new HashSet<>(Arrays.asList(names));
+            for(Entry e:entries){
+                for(int offset=0;offset<e.length;offset+=CHUNK){
+                    ProfileDelta piece=part(e.kind,e.id,offset/CHUNK);
+                    if(hints.contains(piece.id))continue;
+                    if(budget==0)return false;
+                    byte[] fetched=receive(piece);
+                    if(fetched==null)return false;
+                    try{guard(fetched.length==Math.min(CHUNK,e.length-offset));}
+                    finally{Arrays.fill(fetched,(byte)0);}
+                }
+            }
+        }
         for(Entry e:entries){
             MessageDigest sha=MessageDigest.getInstance("SHA-256");
             for(int offset=0;offset<e.length;offset+=CHUNK){
