@@ -332,6 +332,51 @@ public class GuideSyncTest {
     static byte[] encodeActivity(JSONObject value){
         return value.toString().getBytes(StandardCharsets.UTF_8);
     }
+    static void verifyPromptEvidence(){
+        int start=checks;
+        var collection=LessonCollections.INSTANCE;
+        String owner=id();
+        var guide=GuideExchange.INSTANCE;
+        for(String lang:List.of("uk","sl")){
+            String other=lang.equals("uk")?"sl":"uk";
+            ok(collection.verifiedVoice(lang,"test",lang,"test",false));
+            ok(!collection.verifiedVoice(lang,"test",lang,"test",true));
+            ok(!collection.verifiedVoice(lang,"test",other,"test",false));
+            ok(!collection.verifiedVoice(lang,"test",lang,"old",false));
+            ok(!collection.verifiedVoice(lang,"test",null,null,false));
+            ChoiceOrigin.INSTANCE.begin(owner,"patient");
+            var source=new RehabDatabase();
+            var target=new RehabDatabase();
+            for(var db:List.of(source,target))db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var permission=new PersonalGuide(source,owner).permission();
+            var settings=new JSONObject().put("level",2).put("maximum",3);
+            String skill="colors_spoken_image";
+            for(int i=1;i<=6;i++){
+                String key=id();
+                var result=new JSONObject().put("guideRevision",permission.getRevision()).put("module","learning")
+                    .put("exercise",skill).put("category","colors").put("language",lang).put("level",2)
+                    .put("at",i).put("durationMs",2500).put("outcome","COMPLETED")
+                    .put("correct",i<=3?2:0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
+                    .put("actor","patient").put("proof",2).put("context","individual");
+                if(i<=3)result.put("promptUnavailable",true);
+                else result.put("skipped",2);
+                source.put(owner,"result",key,0,result);
+                var summary=guide.local(owner,key,result,permission);
+                ok(!ChoiceOrigin.INSTANCE.personal(result)&&!ChoiceOrigin.INSTANCE.personal(summary));
+                ok(result.getString("actor").equals("patient")&&result.getInt("incorrect")==0);
+                guide.receive(target,owner,key,summary,permission);
+                guide.receive(target,owner,key,summary,permission);
+            }
+            for(var db:List.of(source,target)){
+                ok(guide.evidence(db,owner).isEmpty());
+                ok(guide.proposal(db,owner,skill,lang,settings).level==2);
+                ok(guide.report(db,owner,0,10).size()==6);
+                ok(guide.report(db,owner,0,10).stream().mapToInt(r->r.getInt("correct")).sum()==6);
+            }
+            ChoiceOrigin.INSTANCE.end();
+        }
+        System.out.println("Prompt failures and skipped lessons OK "+(checks-start)+" checks");
+    }
     static void verifyActivityBoundary() throws Exception{
         int start=checks;
         var db=new RehabDatabase();
@@ -1043,6 +1088,7 @@ public class GuideSyncTest {
         draftJournal();
         verifyUsageReplay();
         verifyActivityBoundary();
+        verifyPromptEvidence();
         var visual=new com.rehab2.aac.CaptureEvidence("patient","session","camera");
         ok(visual.matches("patient","session")&&!visual.matches("other","session")&&!visual.matches("patient","new"));
         for(String code:List.of("smile","head_up_down","head_left_right","gaze_away","head_turn","expression_change")){

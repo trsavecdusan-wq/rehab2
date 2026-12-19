@@ -107,7 +107,11 @@ object ChoiceOrigin {
             "music"->context=="media" && actor==(if(out.getString("outcome")=="CHOSEN")"patient" else "automatic")
             else->false
         })
-        out.put("proof",2).put("actor",actor).put("context",context)
+        // A failed prompt is not a trusted independent exercise. Keep the
+        // original actor locally, but do not grant older readers a learning
+        // signal or add a new wire field without a negotiated protocol.
+        val eligible=out.optString("module")!="learning" || !v.optBoolean("promptUnavailable")
+        if(eligible || actor!="patient")out.put("proof",2).put("actor",actor).put("context",context)
         if(v.has("previous")){
             require(v.optString("module")=="answer" && v.getString("previous") in PersonalGuide.answerIds)
             out.put("previous",v.getString("previous"))
@@ -120,6 +124,8 @@ object ChoiceOrigin {
             row.put("actor","unknown")
     }
     fun personal(v:JSONObject)=v.optInt("proof")==2 && v.optString("actor")=="patient" &&
+        !(v.optString("module")=="learning" && (v.optBoolean("promptUnavailable") ||
+            (v.optString("outcome")=="COMPLETED" && v.optInt("correct")==0 && v.optInt("incorrect")==0))) &&
         v.optString("context") in contexts && v.optString("context")!="joint" && !v.optBoolean("shared")
     fun confirmed(v:JSONObject)=personal(v) && when(v.optString("module")){
         "answer"->v.optString("context") in listOf("ambient","call") && v.optString("outcome")=="CHOSEN"

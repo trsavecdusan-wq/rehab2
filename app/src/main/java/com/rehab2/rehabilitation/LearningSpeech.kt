@@ -14,12 +14,13 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
     private val ui=android.os.Handler(android.os.Looper.getMainLooper())
     private var generation=0L;private var closed=false;private var ready=false;private var player:MediaPlayer?=null
     private var pending:(()->Unit)?=null
+    private var initialized=false
     private val audio=c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val focus=AudioManager.OnAudioFocusChangeListener{if(it<0)stop()}
     private var held=false
     private var selectedSettings=""
     private lateinit var tts:TextToSpeech
-    init {tts=TextToSpeech(c){state->ui.post {ready=state==TextToSpeech.SUCCESS;if(!closed){val action=pending;pending=null;action?.invoke()}}}}
+    init {tts=TextToSpeech(c){state->ui.post {initialized=true;ready=state==TextToSpeech.SUCCESS;if(!closed){val action=pending;pending=null;action?.invoke()}}}}
     private fun valid(token:Long)=!closed&&token==generation&&(!requireActivePatient||AacPatientImages.store(c).currentPatientId()==owner)&&com.rehab2.calls.CallNetwork.active==null&&selectedSettings==AacPatientVoiceSettings.selectionToken(c)
     fun stop(){generation++;pending=null;tts.stop();player?.release();player=null;if(held){audio.abandonAudioFocus(focus);held=false}}
     fun voices()=if(ready)tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired}.map{it.name}.sorted() else emptyList()
@@ -44,30 +45,41 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
         if(recordingRequired){fail();return}
         val existing=if(voice.isBlank()&&AacPatientImages.store(c).currentPatientId()==owner)AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
         if(existing!=null){playFile(existing);return}
-        val generate={
+        val generate:()->Unit = cue@{
             if(valid(token)) {
-                val local=tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired&&it.locale.language==language}
-                val selected=local.firstOrNull{it.name==voice}?:local.sortedBy{it.name}.firstOrNull()
-                if(!ready||selected==null)fail() else {
-                    tts.voice=selected;tts.setSpeechRate(config.normalizedSpeed().toFloat());tts.setPitch(1f)
-                    val identity=listOf("learning-local-v2",tts.defaultEngine,selected.name,language,config.normalizedSpeed().toString(),text).joinToString("\u001f")
-                    val hash=java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString(""){"%02x".format(it)}
-                    val directory=File(c.noBackupFilesDir,"learning/$owner/speech").apply{mkdirs()}
-                    val file=File(directory,"$hash.wav")
-                    if(file.isFile&&file.length()>44)playFile(file,actualVoice=selected.name,source="android_tts") else {
-                        val part=File(directory,"$hash-$token.pending")
-                        val utterance="learning-$token"
-                        tts.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                            override fun onStart(id:String?){}
-                            override fun onError(id:String?){if(id!=utterance)return;part.delete();ui.post{fail()}}
-                            override fun onDone(id:String?){if(id!=utterance)return;ui.post{if(valid(token)&&part.length()>44){if(part.renameTo(file))playFile(file,actualVoice=selected.name,source="android_tts") else fail()}else part.delete()}}
-                        })
-                        if(tts.synthesizeToFile(text,android.os.Bundle(),part,utterance)!=TextToSpeech.SUCCESS){part.delete();fail()}
+                if(!ready){fail();return@cue}
+                try {
+                    val local=tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired&&it.locale.language==language}
+                    val selected=local.firstOrNull{it.name==voice}?:local.sortedBy{it.name}.firstOrNull()
+                    if(selected==null)fail() else {
+                        val identity=listOf("learning-local-v3",tts.defaultEngine,selected.name,language,config.normalizedSpeed().toString(),text).joinToString("\u001f")
+                        val hash=java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString(""){"%02x".format(it)}
+                        val directory=File(c.noBackupFilesDir,"learning/$owner/speech").apply{mkdirs()}
+                        val file=File(directory,"$hash.wav")
+                        if(file.isFile&&file.length()>44)playFile(file,actualVoice=selected.name,source="android_tts") else {
+                            if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){fail();return@cue}
+                            val actual=tts.voice
+                            if(!LessonCollections.verifiedVoice(language,selected.name,actual?.locale?.language,
+                                    actual?.name,actual?.isNetworkConnectionRequired!=false) ||
+                                tts.setSpeechRate(config.normalizedSpeed().toFloat())!=TextToSpeech.SUCCESS ||
+                                tts.setPitch(1f)!=TextToSpeech.SUCCESS){fail();return@cue}
+                            if(!valid(token))return@cue
+                            val part=File(directory,"$hash-${java.util.UUID.randomUUID()}.pending")
+                            val utterance="learning-$token"
+                            tts.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                                override fun onStart(id:String?){}
+                                override fun onError(id:String?){if(id!=utterance)return;part.delete();ui.post{fail()}}
+                                override fun onDone(id:String?){if(id!=utterance)return;ui.post{if(!valid(token))part.delete()
+                                    else if(part.length()>44 && part.renameTo(file))playFile(file,actualVoice=selected.name,source="android_tts")
+                                    else {part.delete();fail()}}}
+                            })
+                            if(tts.synthesizeToFile(text,android.os.Bundle(),part,utterance)!=TextToSpeech.SUCCESS){part.delete();fail()}
+                        }
                     }
-                }
+                }catch(_:Exception){fail()}
             };Unit
         }
-        if(ready)generate() else {pending=generate;ui.postDelayed({if(valid(token)&&pending!=null){pending=null;fail()}},5000)}
+        if(initialized)generate() else {pending=generate;ui.postDelayed({if(valid(token)&&pending!=null){pending=null;fail()}},5000)}
     }
     fun close(){stop();closed=true;tts.shutdown();ui.removeCallbacksAndMessages(null)}
 }

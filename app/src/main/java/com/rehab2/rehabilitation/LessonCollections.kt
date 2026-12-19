@@ -32,6 +32,11 @@ object LessonCollections {
         fun ready(current:Long)=current==page && !failed && waiting.none{it}
     }
 
+    /** A TTS engine can reject a voice while retaining its previous language. */
+    fun verifiedVoice(language:String,expected:String,actualLanguage:String?,actualName:String?,network:Boolean)=
+        language.isNotBlank() && expected.isNotBlank() && !network &&
+            language==actualLanguage && expected==actualName
+
     /** Bound each personal target independently without changing the source. */
     fun photoSample(width:Int,height:Int):Int? {
         if(width !in 1..16000 || height !in 1..16000 || width.toLong()*height>48000000L)return null

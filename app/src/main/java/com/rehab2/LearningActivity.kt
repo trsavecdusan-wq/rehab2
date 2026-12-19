@@ -66,8 +66,14 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
         speech=LearningSpeech(this,owner){if(current()){
             message.text=t("screen.learning.2595ebf7fba0")
-            if(automatic&&!answered&&foreground&&!helped&&session?.state()==ActivitySession.State.ACTIVE){
-                helped=true;record.put("help",record.getInt("help")+1);target?.let{image(it,root)}
+            if(!answered && foreground && session?.state()==ActivitySession.State.ACTIVE){
+                // Do not turn a missing spoken cue into an assistance request
+                // or an independent success. Preserve actual responses.
+                record.put("promptUnavailable",true)
+                if(automatic && !helped){
+                    helped=true
+                    target?.let{image(it,root)}
+                }
             }
         }}
         page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Triple(repo.settings(owner),repo.photos(owner),com.rehab2.patient.UsageStore(repo.db).permission(owner))}){(s,p,permission)->
