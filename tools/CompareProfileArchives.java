@@ -167,6 +167,22 @@ public final class CompareProfileArchives {
             return task.get();
         }finally{Arrays.fill(key,'\0');}
     }
+    // These are declarations in the two files, not a reconstruction of the
+    // currently rendered tree. A link can occur in either direction and the
+    // same child can be attached to many parents. Compare each list locally.
+    static boolean reordered(JSONObject a,JSONObject b,String key){
+        JSONArray x=a.optJSONArray(key),y=b.optJSONArray(key);
+        if(x==null || y==null || x.length()!=y.length() || x.similar(y))return false;
+        Map<String,Integer> counts=new HashMap<>();
+        for(int i=0;i<x.length();i++)counts.merge(x.getString(i),1,Integer::sum);
+        for(int i=0;i<y.length();i++){
+            String id=y.getString(i);
+            Integer n=counts.get(id);
+            if(n==null)return false;
+            if(n==1)counts.remove(id);else counts.put(id,n-1);
+        }
+        return counts.isEmpty();
+    }
     static void compare(Inventory left,Inventory right){
         var a=left.entries;var b=right.entries;
         int changedFiles=0,commonFiles=0;
@@ -205,7 +221,7 @@ public final class CompareProfileArchives {
         System.out.println("first "+left.counts());
         System.out.println("second "+right.counts());
         System.out.println("activation=false rendered=NOT_TESTED privateBindings=NOT_VERIFIED");
-        int changed=0,common=0;
+        int changed=0,common=0,childrenReordered=0,visibilityReordered=0,activeChanges=0,submenuChanges=0;
         Map<String,Integer> categories=new TreeMap<>();
         for(String id:a.keySet()){
             if(!b.containsKey(id))continue;
@@ -213,18 +229,24 @@ public final class CompareProfileArchives {
             JSONObject x=a.get(id),y=b.get(id);
             if(x.similar(y))continue;
             changed++;
+            if(reordered(x,y,"children"))childrenReordered++;
+            if(reordered(x,y,"visibleUnderIds"))visibilityReordered++;
+            if(x.has("activeForPatient")!=y.has("activeForPatient") || !Objects.equals(x.opt("activeForPatient"),y.opt("activeForPatient")))activeChanges++;
+            if(x.has("opensSubicons")!=y.has("opensSubicons") || !Objects.equals(x.opt("opensSubicons"),y.opt("opensSubicons")))submenuChanges++;
             Set<String> names=new HashSet<>(x.keySet());names.addAll(y.keySet());
             Set<String> groups=new HashSet<>();
             for(String k:names){
                 if(new JSONObject().put("v",x.opt(k)).similar(new JSONObject().put("v",y.opt(k))))continue;
                 String field=k.toLowerCase(Locale.ROOT);
                 groups.add(field.matches(".*(label|translation|caption|title).*")?"labels":
-                    field.matches(".*(children|visibleunder|placement|priority|parent|target|action|position|order|hidden|page).*")?"navigation":
+                    field.matches(".*(children|visibleunder|placement|priority|parent|target|action|position|order|hidden|page|activeforpatient|openssubicons).*")?"navigation":
                     field.matches(".*(speech|audio|speak|voice).*")?"speech":
                     field.matches(".*(image|photo|icon).*")?"images":"other");
             }
             for(String category:groups)categories.merge(category,1,Integer::sum);
         }
+        System.out.printf("reorderedChildren=%d reorderedVisibility=%d changedActiveFlags=%d changedSubmenuFlags=%d%n",
+            childrenReordered,visibilityReordered,activeChanges,submenuChanges);
         System.out.printf("first=%d second=%d onlyFirst=%d onlySecond=%d identical=%d changed=%d groups=%s%n",
             a.size(),b.size(),a.size()-common,b.size()-common,common-changed,changed,categories);
     }

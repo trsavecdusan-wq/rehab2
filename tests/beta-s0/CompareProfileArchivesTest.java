@@ -99,6 +99,31 @@ public final class CompareProfileArchivesTest {
         ok(summary.contains("declaredImageDifferent=2 resolvedOnOne=1 unresolvedOnBoth=22"));
         ok(summary.contains("differingSlots=2 differingTopSlots=1"));
         ok(!summary.contains("hidden") && !summary.contains("synthetic") && !summary.contains("Вода"));
+        // A submenu flag contains 'icon' but changes navigation, not artwork.
+        var left=read(snapshot(0));var right=read(snapshot(0));
+        var one=left.entries.get("synthetic_1");var two=right.entries.get("synthetic_1");
+        one.put("opensSubicons",true).put("activeForPatient",true);
+        two.put("opensSubicons",false).put("activeForPatient",false);
+        for(String key:List.of("children","visibleUnderIds")){
+            one.put(key,new JSONArray(List.of("synthetic_2","synthetic_3","synthetic_4")));
+            two.put(key,new JSONArray(List.of("synthetic_4","synthetic_3","synthetic_2")));
+            ok(CompareProfileArchives.reordered(one,two,key));
+            ok(!CompareProfileArchives.reordered(one,one,key));
+        }
+        report.reset();
+        try{
+            System.setOut(new PrintStream(report));
+            CompareProfileArchives.compare(left,right);
+        }finally{System.setOut(before);}
+        summary=report.toString(StandardCharsets.UTF_8);
+        ok(summary.contains("reorderedChildren=1 reorderedVisibility=1 changedActiveFlags=1 changedSubmenuFlags=1"));
+        ok(summary.contains("groups={navigation=1}") && summary.contains("differingSlots=0"));
+        ok(!summary.contains("synthetic") && !summary.contains("Вода") && summary.contains("activation=false"));
+        one.put("children",new JSONArray(List.of("a","b","a")));
+        two.put("children",new JSONArray(List.of("b","a","b")));
+        ok(!CompareProfileArchives.reordered(one,two,"children"));
+        two.put("children",new JSONArray(List.of("b","a","a")));
+        ok(CompareProfileArchives.reordered(one,two,"children"));
         reject(snapshot(3));reject(snapshot(4));reject(snapshot(5));
         byte[] corrupt=snapshot(1);corrupt[corrupt.length-5]^=1;reject(corrupt);
         reject(Arrays.copyOf(snapshot(0),100));
