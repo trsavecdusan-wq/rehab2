@@ -194,6 +194,21 @@ public class SheetReviewTest {
         silhouetteCoverage();
         captions();
         reviewBaseline();
+        int cueStart=GuideSyncTest.checks;
+        for(boolean first:List.of(true,false)){
+            var cue=new LessonCollections.Cue(92,true);
+            GuideSyncTest.ok(!cue.ready(92)&&!cue.delivered(91)&&!cue.pictures(91));
+            GuideSyncTest.ok(!(first?cue.delivered(92):cue.pictures(92)));
+            GuideSyncTest.ok(!cue.ready(92));
+            GuideSyncTest.ok(first?cue.pictures(92):cue.delivered(92));
+            GuideSyncTest.ok(cue.ready(92)&&!cue.ready(93));
+            GuideSyncTest.ok(!cue.delivered(92)&&!cue.pictures(92));
+        }
+        var imageOnly=new LessonCollections.Cue(14,false);
+        GuideSyncTest.ok(imageOnly.pictures(14)&&imageOnly.ready(14));
+        var skipped=new LessonCollections.Cue(15,true);
+        GuideSyncTest.ok(!skipped.pictures(15)&&!skipped.delivered(16)&&!skipped.ready(15));
+        System.out.println("Lesson cue OK "+(GuideSyncTest.checks-cueStart)+" checks");
         var sheets=SheetReview.INSTANCE;
         int exact=0,review=0,clipped=0;
         for(int i=0;i<100;i++){

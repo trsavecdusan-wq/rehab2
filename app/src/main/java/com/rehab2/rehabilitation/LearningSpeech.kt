@@ -24,7 +24,7 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
     private fun valid(token:Long)=!closed&&token==generation&&(!requireActivePatient||AacPatientImages.store(c).currentPatientId()==owner)&&com.rehab2.calls.CallNetwork.active==null&&selectedSettings==AacPatientVoiceSettings.selectionToken(c)
     fun stop(){generation++;pending=null;tts.stop();player?.release();player=null;if(held){audio.abandonAudioFocus(focus);held=false}}
     fun voices()=if(ready)tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired}.map{it.name}.sorted() else emptyList()
-    fun play(text:String,language:String,voice:String,recording:File?=null,recordingRequired:Boolean=false) {
+    fun play(text:String,language:String,voice:String,recording:File?=null,recordingRequired:Boolean=false,completed:()->Unit={}) {
         stop();val token=generation;selectedSettings=AacPatientVoiceSettings.selectionToken(c)
         fun fail(){if(valid(token))error()}
         val config=if(AacPatientImages.store(c).currentPatientId()==owner) AacPatientVoiceSettings.configuration(c)
@@ -38,7 +38,7 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
                     it.start()
                     if(AacPatientImages.store(c).currentPatientId()==owner) SpeechPlaybackDiagnostic.record(c,config.normalizedVoiceId(),actualVoice,config.normalizedSpeed(),encodedSpeed,rate,language,source)
                 }catch(_:Exception){stop();error()}} else it.release()}
-                p.setOnCompletionListener{if(valid(token))stop()};p.setOnErrorListener{_,_,_->if(valid(token)){stop();error()};true};p.prepareAsync()}}
+                p.setOnCompletionListener{if(valid(token)){stop();completed()}};p.setOnErrorListener{_,_,_->if(valid(token)){stop();error()};true};p.prepareAsync()}}
                 .onFailure{stop();error()}
         }
         if(recording!=null){playFile(recording,config.normalizedSpeed().toFloat(),"unknown",null,"retained_unknown");return}

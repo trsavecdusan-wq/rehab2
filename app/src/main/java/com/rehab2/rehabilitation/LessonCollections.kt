@@ -32,6 +32,30 @@ object LessonCollections {
         fun ready(current:Long)=current==page && !failed && waiting.none{it}
     }
 
+    /** A listen-and-pick card needs both the choices and an actual cue.
+     * An explicit visual alternative is allowed, but never silently credits speech. */
+    class Cue(private val page:Long, spoken:Boolean) {
+        private var given=!spoken
+        private var visible=false
+        private var opened=false
+        fun pictures(current:Long):Boolean{
+            if(current!=page)return false
+            visible=true
+            return open()
+        }
+        fun delivered(current:Long):Boolean{
+            if(current!=page)return false
+            given=true
+            return open()
+        }
+        private fun open():Boolean{
+            if(!visible || !given || opened)return false
+            opened=true
+            return true
+        }
+        fun ready(current:Long)=page==current && opened
+    }
+
     /** A TTS engine can reject a voice while retaining its previous language. */
     fun verifiedVoice(language:String,expected:String,actualLanguage:String?,actualName:String?,network:Boolean)=
         language.isNotBlank() && expected.isNotBlank() && !network &&

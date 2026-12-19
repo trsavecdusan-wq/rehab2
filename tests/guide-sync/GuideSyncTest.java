@@ -1656,6 +1656,16 @@ public class GuideSyncTest {
             ok(policy.rank(drinks,drinks,false,bad,()->bad,unpaid,unpaid,()->true).equals(drinks));
         }
         active.set(scope);
+        var changedIds=new ArrayList<>(drinks);
+        var offeredIds=new java.util.concurrent.atomic.AtomicReference<List<String>>();
+        var order=policy.rank(changedIds,changedIds,false,scope,active::get,null,
+            proposed->{offeredIds.set(List.copyOf(proposed));return List.of("tea");},
+            ()->{changedIds.set(0,"not-a-meaning");return true;});
+        ok(drinks.equals(offeredIds.get())&&!order.contains("not-a-meaning")&&order.get(0).equals("tea"));
+        var offlineIds=new ArrayList<>(drinks);
+        var fallback=policy.rank(offlineIds,offlineIds,false,scope,active::get,null,unpaid,
+            ()->{offlineIds.clear();return false;});
+        ok(fallback.equals(drinks)&&refused.get()==0);
         var mixed=List.of("water","tea","room");
         ok(policy.rank(mixed,mixed,false,scope,active::get,unpaid,unpaid,()->true).equals(mixed));
         var different=new AnswerPolicy.Session(other,1,1,true,true,true,true,"sl","ambient",liveActor);

@@ -55,6 +55,12 @@ object AnswerPolicy {
     }
     fun rank(base:List<String>,local:List<String>,sufficient:Boolean,session:Session,current:()->Session,
              model:Tier?=null,remote:Tier?=null,reserve:(()->Boolean)?=null):List<String>{
+        // Snapshot both inputs before invoking any callback. A budget check or a delayed
+        // provider must not substitute a different set of meanings after validation.
+        return ranked(base.toList(),local.toList(),sufficient,session,current,model,remote,reserve)
+    }
+    private fun ranked(base:List<String>,local:List<String>,sufficient:Boolean,session:Session,current:()->Session,
+                       model:Tier?,remote:Tier?,reserve:(()->Boolean)?):List<String>{
         if(!session.enabled || session.owner.isBlank() || session.revision<=0 || base.isEmpty() ||
             base.distinct()!=base || base.any{it !in PersonalGuide.answerIds})return base
         fun valid()=runCatching{
