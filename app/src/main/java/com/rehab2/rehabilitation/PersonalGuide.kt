@@ -368,7 +368,8 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         append(row,p,started,valid)
         if(valid() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
-    @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient",language:String=""):List<String>{
+    @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient",language:String="",
+                                  refinement:AnswerPolicy.Refinement?=null):List<String>{
         val actor=ChoiceOrigin.ticket(owner)?:return ids
         fun context():AnswerPolicy.Session {
             val p=permission()
@@ -378,7 +379,10 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val session=context()
         val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)
         val scores=ChoiceOrigin.scores(rankingHistory(),ids,prev)
-        return AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
+        val local=AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
+        if(refinement==null)return local
+        val order=refinement.resolve(ids,local,scores,session,::context)
+        return if(runCatching{context()==session}.getOrDefault(false))order else ids
     }
     fun explanation()=explain("").mapValues{it.value.score}
     fun explain(channel:String):Map<String,ChoiceOrigin.Reason> {

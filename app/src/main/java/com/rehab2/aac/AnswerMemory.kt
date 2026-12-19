@@ -14,20 +14,26 @@ internal class AnswerMemory private constructor(private val context:Context,priv
     private val used=java.util.concurrent.atomic.AtomicBoolean()
     fun active()=ChoiceOrigin.accepts(owner,ticket) && AacObservation.stillEnabled(owner,observation)
     companion object {
-        fun offer(c:Context,owner:String,lang:String,ids:List<String>,ticket:Long?,channel:String="ambient"):AnswerMemory?=runCatching {
+        fun offer(c:Context,owner:String,lang:String,ids:List<String>,ticket:Long?,channel:String="ambient",
+                  refinement:com.rehab2.rehabilitation.AnswerPolicy.Refinement?=null):AnswerMemory?=runCatching {
             if(owner.isBlank() || lang !in setOf("sl","uk") || ids.isEmpty() ||
                 ids.any{it !in PersonalGuide.answerIds})return null
             if(ticket==null || !ChoiceOrigin.accepts(owner,ticket))return null
             val observation=AacObservation.snapshot(c,owner)?:return null
             val start=System.currentTimeMillis()
             val result=LearningRepository(c).use { repo ->
-                repo.db.atomic {
-                    val guide=PersonalGuide(repo.db,owner)
+                val guide=PersonalGuide(repo.db,owner)
+                fun offerNow():AnswerMemory? {
                     val p=guide.permission()
-                    if(!p.enabled || !ChoiceOrigin.accepts(owner,ticket))return@atomic null
-                    AnswerMemory(c.applicationContext,owner,lang,p,start,
-                        guide.rankAnswers(ids,channel,lang),channel,ticket,observation)
+                    if(!p.enabled || !ChoiceOrigin.accepts(owner,ticket) ||
+                        !AacObservation.stillEnabled(owner,observation))return null
+                    val ranked=guide.rankAnswers(ids,channel,lang,refinement)
+                    if(refinement!=null && guide.permission()!=p)return null
+                    return AnswerMemory(c.applicationContext,owner,lang,p,start,ranked,channel,ticket,observation)
                 }
+                // The optional worker must be able to re-read permission. Never
+                // keep an Android database transaction open while waiting on it.
+                if(refinement==null)repo.db.atomic{offerNow()} else offerNow()
             }
             result?.takeIf{it.active() && AacObservation.snapshot(c,owner)==observation}
         }.getOrNull()

@@ -795,7 +795,73 @@ public class GuideSyncTest {
         System.out.println("Delayed practice OK "+(checks-before)+" checks");
     }
 
+    static void verifiedRefinement(){
+        int start=checks;
+        var db=new RehabDatabase();
+        var owner=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var guide=new PersonalGuide(db,owner);
+        var p=guide.permission();
+        var role=ChoiceOrigin.INSTANCE;
+        role.begin(owner,"patient");
+        var actor=Objects.requireNonNull(role.ticket(owner));
+        var request=new AnswerPolicy.Session(owner,p.getRevision(),guide.since(),true,true,true,true,"uk","call",actor);
+        var ids=List.of("water","tea","coffee","juice");
+        var preferred=List.of("tea","water","coffee","juice");
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        var reservations=new java.util.concurrent.atomic.AtomicInteger();
+        AnswerPolicy.Tier provider=offered->{
+            if(!offered.equals(List.of("water","tea")))throw new AssertionError("excess data");
+            calls.incrementAndGet();
+            return List.of("tea");
+        };
+        kotlin.jvm.functions.Function0<Boolean> reserve=()->{reservations.incrementAndGet();return true;};
+        java.util.function.Supplier<AnswerPolicy.Refinement> one=()->
+            new AnswerPolicy.Refinement(request,ids,()->true,provider,provider,reserve);
+        var cold=one.get();
+        ok(guide.rankAnswers(ids,"call","uk",cold).equals(ids) && calls.get()==0);
+        // Equal confirmed scores, no last-transition tie break across channels.
+        for(String id:List.of("water","tea","tea","water"))
+            guide.answer(id,"uk",p,System.currentTimeMillis(),"ambient",()->true);
+        ok(guide.rankAnswers(ids,"call","uk").equals(ids));
+        ok(guide.rankAnswers(ids,"call","uk",cold).equals(ids) && calls.get()==0);
+        var measured=one.get();
+        ok(guide.rankAnswers(ids,"call","uk",measured).equals(preferred) && calls.get()==1 && reservations.get()==0);
+        ok(guide.rankAnswers(ids,"call","uk",measured).equals(ids) && calls.get()==1);
+        var approved=new AnswerPolicy.Refinement(request,ids,()->true,v->List.of("juice"),provider,reserve);
+        ok(guide.rankAnswers(ids,"call","uk",approved).equals(preferred) && calls.get()==2 && reservations.get()==1);
+        var over=new AnswerPolicy.Refinement(request,ids,()->true,null,provider,()->false);
+        ok(guide.rankAnswers(ids,"call","uk",over).equals(ids));
+        var missing=new AnswerPolicy.Refinement(request,ids,()->true,null,provider,null);
+        ok(guide.rankAnswers(ids,"call","uk",missing).equals(ids));
+        var pending=one.get();pending.cancel();
+        ok(guide.rankAnswers(ids,"call","uk",pending).equals(ids));
+        ok(guide.rankAnswers(ids,"ambient","uk",one.get()).equals(guide.rankAnswers(ids,"ambient","uk")) && calls.get()==2);
+        ok(guide.rankAnswers(ids,"call","sl",one.get()).equals(ids));
+        ok(guide.rankAnswers(ids.subList(0,3),"call","uk",one.get()).equals(ids.subList(0,3)));
+        var expired=one.get();
+        android.os.SystemClock.sleepForTest(501);
+        ok(guide.rankAnswers(ids,"call","uk",expired).equals(ids));
+        var active=new java.util.concurrent.atomic.AtomicBoolean(true);
+        var during=new AnswerPolicy.Refinement(request,ids,active::get,v->{active.set(false);return List.of("tea");},provider,reserve);
+        ok(guide.rankAnswers(ids,"call","uk",during).equals(ids) && !active.get());
+        ok(calls.get()==2 && reservations.get()==1);
+        var changed=one.get();
+        role.begin(owner,"patient");
+        ok(guide.rankAnswers(ids,"call","uk",changed).equals(ids));
+        ok(new PersonalGuide(db,owner).rankAnswers(ids,"call","uk").equals(ids));
+        ok(guide.events(false).size()==4);
+        var fresh=new AnswerPolicy.Session(owner,p.getRevision(),guide.since(),true,true,true,true,
+                "uk","call",role.ticket(owner));
+        var clear=new AnswerPolicy.Refinement(fresh,ids,()->true,provider,provider,reserve);
+        guide.answer("water","uk",p,System.currentTimeMillis(),"ambient",()->true);
+        ok(guide.rankAnswers(ids,"call","uk",clear).equals(ids));
+        ok(calls.get()==2 && reservations.get()==1);
+        role.end();
+        System.out.println("Scoped refinements OK "+(checks-start)+" checks");
+    }
     public static void main(String[] args)throws Exception{
+        verifiedRefinement();
         delayedPractice();
         verifiedStars();
         correctedPreference();

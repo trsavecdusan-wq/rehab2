@@ -18,6 +18,41 @@ object AnswerPolicy {
     interface Tier {
         fun ready(ids:List<String>):List<String>?
     }
+    /** Single-use refinement for a tied first place. Construct only after independent
+     * measurement/consent checks by the host. There is deliberately no persisted or
+     * process-global provider. A cold start, a clear winner, and a new question
+     * cannot spend a previous question's permission. */
+    class Refinement(
+        private val scope:Session, ids:List<String>, private val permitted:()->Boolean,
+        private val model:Tier?, private val remote:Tier?, private val reserve:(()->Boolean)?
+    ){
+        private val ids=ids.toList()
+        private val issued=android.os.SystemClock.elapsedRealtime()
+        private val used=java.util.concurrent.atomic.AtomicBoolean()
+        private val revoked=java.util.concurrent.atomic.AtomicBoolean()
+        fun cancel(){ revoked.set(true) }
+        internal fun resolve(base:List<String>,local:List<String>,scores:Map<String,Int>,
+                             session:Session,current:()->Session):List<String>{
+            if(!used.compareAndSet(false,true))return local
+            val top=scores.values.maxOrNull()?:return local
+            val ties=local.takeWhile{scores[it]==top}
+            if(top<=0 || ties.size<2 || ids!=base || base.distinct()!=base ||
+                PersonalGuide.topics.none{it.containsAll(base)} || scope.actor==null ||
+                scope.copy(allowModel=false,measured=false,allowRemote=false)!=session)return local
+            fun checked():Session {
+                if(revoked.get() || android.os.SystemClock.elapsedRealtime()-issued !in 0L..500L ||
+                    !runCatching{permitted() && current()==session}.getOrDefault(false)){
+                    cancel()
+                    return scope.copy(enabled=false)
+                }
+                return scope
+            }
+            // Only tied semantic IDs may reach the optional tiers. Do not expose
+            // scores, source history, profile identifiers, speech or images.
+            val order=AnswerPolicy.rank(ties,ties,false,scope,::checked,model,remote,reserve)
+            return if(checked()==scope)order+local.drop(ties.size) else local
+        }
+    }
     fun rank(base:List<String>,local:List<String>,sufficient:Boolean,session:Session,current:()->Session,
              model:Tier?=null,remote:Tier?=null,reserve:(()->Boolean)?=null):List<String>{
         if(!session.enabled || session.owner.isBlank() || session.revision<=0 || base.isEmpty() ||
