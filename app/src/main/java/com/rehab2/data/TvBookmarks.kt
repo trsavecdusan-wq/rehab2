@@ -19,7 +19,7 @@ internal class TvBookmarks @JvmOverloads constructor(
         private val hex=Regex("[a-f0-9]{64}")
         private fun digest(value:String)=MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
-        private fun parents(value:JSONObject):List<String>{
+        fun parents(value:JSONObject):List<String>{
             val a=value.getJSONArray("parents")
             require(a.length()<=24)
             return List(a.length()){i->

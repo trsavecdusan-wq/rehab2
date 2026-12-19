@@ -82,6 +82,54 @@ internal class ProfileJournal(
         authorize()
         return rows().filter { scope.state(it.value)=="pending" }.map { it.value.getJSONObject("event") }
     }
+    /** Archive rows are sorted by record ID. A restored rowid is not a
+     * causal sequence. Order prerequisites before selecting the 24-event window.
+     * Read the authenticated dependencies, including those from older backups. */
+    fun dispatchBatch():List<JSONObject>{
+        val key=authorize()
+        val drafts=pending().sortedBy{it.getString("kind")!="progress"}
+        val events=drafts.associateBy{it.getString("eventId")}
+        check(events.size==drafts.size)
+        val ready=java.util.ArrayDeque<String>()
+        val count=mutableMapOf<String,Int>()
+        val after=mutableMapOf<String,MutableList<String>>()
+        for(event in drafts){
+            val id=event.getString("eventId")
+            val dependencies=if(event.getString("kind")!="favorite")emptyList() else {
+                val raw=openPayload(event,id,key)
+                try{TvBookmarks.parents(JSONObject(String(raw,Charsets.UTF_8))).filter{it in events}}
+                catch(_:org.json.JSONException){emptyList()}
+                catch(_:IllegalArgumentException){emptyList()}
+                catch(_:IllegalStateException){emptyList()}
+                finally{raw.fill(0)}
+            }
+            if(dependencies.isEmpty())ready.addLast(id)
+            else{
+                count[id]=dependencies.size
+                for(parent in dependencies)after.getOrPut(parent){mutableListOf()}.add(id)
+            }
+        }
+        val ordered=mutableListOf<JSONObject>()
+        while(ready.isNotEmpty()){
+            val id=ready.removeFirst()
+            if(ordered.size<24)ordered.add(events.getValue(id))
+            for(child in after[id].orEmpty()){
+                val left=count.getValue(child)-1
+                if(left==0){count.remove(child);ready.addLast(child)} else count[child]=left
+            }
+        }
+        // A cycle cannot arise from an accepted edit. Never publish its members.
+        check(count.isEmpty())
+        authorize()
+        return ordered
+    }
+    private fun openPayload(event:JSONObject,eventId:String,key:SecretKey):ByteArray {
+        val delta=ProfileDelta(shared,event.getString("kind"),eventId,eventId,0,false)
+        val box=event.getJSONObject("value")
+        val nonce=decode(box.getString("nonce"))
+        require(box.getInt("v")==1 && nonce.size==12)
+        return delta.open(key,nonce+decode(box.getString("ciphertext")))
+    }
     /** Re-open the durable entry just before dispatch. A previously enumerated
      * request is not authority to send after a correction, reset or role change.
      * Hold superseded ciphertext locally. Never rewrite a clinical result or an
@@ -97,17 +145,26 @@ internal class ProfileJournal(
         check(event.getString("eventId")==eventId)
         val kind=event.getString("kind")
         check(event.get("id")==eventId && event.getLong("expected")==0L && event.get("deleted")==false)
-        val delta=ProfileDelta(shared,kind,eventId,eventId,0,false)
-        val box=event.getJSONObject("value")
-        val nonce=decode(box.getString("nonce"))
-        require(box.getInt("v")==1 && nonce.size==12)
-        val content=delta.open(key,nonce+decode(box.getString("ciphertext")))
+        val content=openPayload(event,eventId,key)
         val wire=try {
             com.rehab2.rehabilitation.GuideExchange.checkedActivity(kind,eventId,content,version,permission.revision)
         }catch(_:org.json.JSONException){null}
         catch(_:IllegalArgumentException){null}
         catch(_:IllegalStateException){null}
         finally{content.fill(0)}
+        if(wire!=null && kind=="favorite"){
+            val states=TvBookmarks.parents(wire).map{parent->
+                db.record(local,"sync",outId(parent))?.value?.takeIf{belongs(it)}?.let{scope.state(it)}
+            }
+            // Do not publish a child of a conflict or an unacknowledged vote.
+            // Retain the encrypted draft without blocking other tablets.
+            if(states.any{it!="sent" && it!="received" && it!="pending"}){
+                db.put(local,"sync",row.id,row.revision,row.value.put("state","conflict"))
+                authorize()
+                return@atomic null
+            }
+            if("pending" in states)return@atomic null
+        }
         if(wire==null){
             db.put(local,"sync",row.id,row.revision,row.value.put("state","conflict"))
             authorize()

@@ -248,7 +248,7 @@ internal object ProfileExchange {
             }
             // Publish corrections before fresh preferences. Never submit the stale
             // object obtained when counting/enumerating the outbox.
-            for(candidate in journal.pending().sortedBy{it.getString("kind")!="progress"}.take(24)){
+            for(candidate in journal.dispatchBatch()){
                 allowed()
                 val event=journal.forDispatch(candidate.getString("eventId"),permission,version)?:continue
                 if(!reviewed && event.getString("kind") !in setOf("statistics","aiMemory"))return@let "review"

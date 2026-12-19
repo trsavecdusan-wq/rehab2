@@ -141,3 +141,12 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 - [ ] Uporabi dovoljen sintetični list s šestimi simboli, fotografiran pod kotom, in večstranski PDF brez osebnih podatkov. Pred prvim izrezom izberi poravnavo lista. Preveri zavrnitev nepopolnih in križanih vogalov. Označi štiri vogale v smeri urnega kazalca od levega zgornjega. Primerjaj prikaz s predlogo in vrni izvirnik.
 - [ ] Preveri, da poravnani predlogi štejejo kot ročni popravki. Prekliči pred potrditvijo, nato potrdi ločeno preizkusno serijo, ponovno odpri in razveljavi. Primerjaj dejanski izris na Androidu in nedotaknjen katalog. Meritve geometrije iz CI ne preverijo upodabljanja kamere ali PDF.
+
+### SYNC06, S0.3 · vrstni red po obnovi
+
+- [ ] V izoliranem profilu brez omrežja zaporedoma dodaj in odstrani skupno oznako 15-krat. Zavaruj stanje po trideseti spremembi. Obnovi v odobrenem preizkusnem okolju z veljavnimi pravicami. Priključi omrežje in primerjaj vrstni red obeh strani, število sporočil, napredek prenosa in končno odstranitev oznake. Ponovi za ločena obsega in za obe vrsti skupaj.
+- [ ] Med pošiljanjem zavrni prvi dogodek pri simuliranem prejemniku. Naslednji odvisni dogodek mora ostati shranjen kot spor. Preveri še neodvisne oznake in kasnejše rezultate vaj.
+
+### AI04, AI19 · kratka vprašanja
+
+- [ ] Z odobrenim umetnim profilom preizkusi »Kaj pa čaj?« in »А як щодо чаю?« v klicu in ob spremljanju okolice. Ponovi z dodatkom o limoni, manjkajočim pomenom in dvoumnim imenom. Brez namernega dotika se ne sme spremeniti statistika izbir ali sprožiti govor. Primerjaj prikazani jezik in ločeni jezik govora.

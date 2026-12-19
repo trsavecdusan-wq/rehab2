@@ -1147,6 +1147,58 @@ public class GuideSyncTest {
         roles.end();
         System.out.println("Answer pause OK "+(checks-before)+" checks");
     }
+    static void restoredStars()throws Exception{
+        int start=checks;
+        for(int version:List.of(4,5,6)){
+            boolean music=version!=4;
+            String owner=id(),other=id(),shared=id(),source="f".repeat(64);
+            var key=KeyGenerator.getInstance("AES").generateKey();
+            var active=new RehabDatabase();
+            active.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var permission=new PersonalGuide(active,owner).permission();
+            var scope=new OutboxScope("first",permission.getRevision(),"scope","left");
+            var out=new ProfileJournal(active,owner,shared,7,scope,()->key);
+            var stars=new TvBookmarks(active,owner,shared,7,music);
+            var mark=stars.read(source);
+            for(int i=0;i<30;i++)mark=stars.edit(source,mark,!mark.getStarred(),out,()->true);
+            var initial=out.pending().stream().map(row->row.getString("eventId")).toList();
+            var records=active.list(owner,"sync");
+            Collections.reverse(records);
+            var restored=new RehabDatabase();
+            restored.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            for(var record:records)restored.put(owner,"sync",record.getId(),0,record.getValue());
+            var queue=new ProfileJournal(restored,owner,shared,7,scope,()->key);
+            ok(queue.pending().get(0).getString("eventId").equals(initial.get(29)));
+            ok(queue.forDispatch(initial.get(29),permission,version)==null && !queue.conflicted());
+            var target=new RehabDatabase();
+            var receive=new ProfileJournal(target,other,shared,7,new OutboxScope("second",1,"scope","right"),()->key);
+            var synced=new TvBookmarks(target,other,shared,7,music);
+            int i=0;
+            for(int size:List.of(24,6)){
+                var window=queue.dispatchBatch();
+                ok(window.size()==size);
+                for(var candidate:window){
+                    String event=candidate.getString("eventId");
+                    ok(event.equals(initial.get(i)));
+                    var row=queue.forDispatch(event,permission,version);
+                    receive.receive(i,page(row,i+1),true,(delta,bytes)->{
+                        synced.apply(delta.id,GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,version,null));
+                        receive.rememberRemote(delta.eventId);
+                        return Unit.INSTANCE;
+                    });
+                    queue.finish(event,1L);
+                    ok(synced.read(source).getStarred()==(i%2==0));
+                    i++;
+                }
+            }
+            ok(synced.read(source).equals(mark) && receive.cursor()==30 && queue.dispatchBatch().isEmpty());
+            out.finish(initial.get(0),null);
+            ok(out.forDispatch(initial.get(1),permission,version)==null && out.conflicted());
+            ok(out.pending().size()==28);
+        }
+        System.out.println("Reordered offline bookmark queue OK "+(checks-start)+" checks");
+    }
+
     static void musicBookmarks()throws Exception{
         int start=checks;
         var prefs=com.rehab2.music.MusicPreferences.INSTANCE;
@@ -1200,6 +1252,7 @@ public class GuideSyncTest {
             rejects(()->transfer.checkedActivity(delta.kind,delta.id,encodeActivity(new JSONObject(payload.toString()).put("path","dummy")),6,null));
             rejects(()->transfer.checkedActivity(delta.kind,delta.id,encodeActivity(new JSONObject(payload.toString()).put("media","TV")),6,null));
             second.apply(delta.id,payload);
+            in.rememberRemote(delta.eventId);
             return Unit.INSTANCE;
         });
         var restarted=new TvBookmarks(right,b,shared,7,true);
@@ -1269,6 +1322,7 @@ public class GuideSyncTest {
         ok(in.cursor()==0 && check.read(source).equals(initial));
         kotlin.jvm.functions.Function2<ProfileDelta,byte[],Unit> read=(delta,bytes)->{
             check.apply(delta.id,transfer.checkedActivity(delta.kind,delta.id,bytes,4,null));
+            in.rememberRemote(delta.eventId);
             return Unit.INSTANCE;
         };
         in.receive(0,page(sent,1),true,read);
@@ -1387,6 +1441,7 @@ public class GuideSyncTest {
         verifiedGameHelp();
         tvBookmarks();
         musicBookmarks();
+        restoredStars();
         answerPause();
         verifiedPhotoApproval();
         checkedProjection();
