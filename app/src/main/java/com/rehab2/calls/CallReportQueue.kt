@@ -85,6 +85,7 @@ object CallReportQueue {
                             .put("caller",call.caller).put("patient",call.patient).put("language",call.language)
                             .put("createdAt",System.currentTimeMillis()).put("selections",JSONArray())
                             .put("reviewRevision",CallTranscription.revision(c,call.patient))
+                            .put("mailRoute",com.rehab2.aac.LiveReporting.mailRoute(c,call.patient))
                     check(!row.optBoolean("expired")&&row.getString("contact")==call.contact)
                     queue.begin(row)
                 }
@@ -126,6 +127,12 @@ object CallReportQueue {
                         CallNetwork.request(app,"end",body.put("stopForCall",row.optBoolean("stopForCall")))
                         // A cached payload is not current authorization. The server replays its
                         // existing result only after checking caller, handler and pairing.
+                        fun sameRoute()=com.rehab2.aac.MailShelf.matches(row,com.rehab2.aac.LiveReporting.mailRoute(app,patient))
+                        if(!sameRoute()){
+                            ledger(app,patient){it.hold(id)}
+                            currentStatus=Status("unavailable")
+                            return@Thread
+                        }
                         val stamp=row.optString("reviewRevision","")
                         fun permitted()=ReviewPermission.permits(stamp,CallTranscription.revision(app,patient),row.optBoolean("stopForCall"))
                         val include=permitted()
@@ -134,10 +141,10 @@ object CallReportQueue {
                             .put("catalog",if(include) CallReview.catalog(app) else org.json.JSONArray()))
                         check(include||result.optBoolean("delivered")||result.optJSONObject("call")?.optBoolean("transcription")==false)
                         if(result.optBoolean("delivered")){acknowledge(app,patient,id);currentStatus=Status("received");return@Thread}
-                        check(!include||permitted())
+                        check(sameRoute() && (!include||permitted()))
                         check(CallContactStore.patient(app)==patient)
                         val latch=CountDownLatch(1);var stored=false
-                        CallReview.finish(app,call,result,if(include)stamp else ""){ok->stored=ok;latch.countDown()}
+                        CallReview.finish(app,call,result,if(include)stamp else "",::sameRoute){ok->stored=ok;latch.countDown()}
                         check(latch.await(45,TimeUnit.SECONDS)&&stored)
                         ledger(app,patient){it.queued(id)}
                     }

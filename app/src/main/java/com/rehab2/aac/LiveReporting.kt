@@ -26,6 +26,13 @@ object LiveReporting {
         private set
     fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
     fun prefs(c: Context) = c.getSharedPreferences("live_reporting_848_${owner(c)}", Context.MODE_PRIVATE)
+    internal fun mailRoute(c:Context,patient:String):String {
+        check(owner(c)==patient)
+        val grant=com.rehab2.data.ProfileExchange.current(c,patient)
+        grant?.requireCurrent(c)
+        val device=grant?.device ?: checkNotNull(LiveBackend.tabletFingerprint(c))
+        return MailShelf.route(patient,device,grant)
+    }
     private fun dir(c: Context, patient: String): File {
         require(patient.matches(Regex("[A-Za-z0-9_-]+")))
         return File(c.noBackupFilesDir, "live-patients/$patient/outbox").apply { check(isDirectory || mkdirs()) }
@@ -154,13 +161,14 @@ object LiveReporting {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = optedIn ?: ScheduledReports.addresses(c)
         if (to.isEmpty()) { status = com.rehab2.settings.L10n.message("screen.monitor.09e147cb0ca0"); return false }
+        val route=mailRoute(c,patient)
         val folder = dir(c, patient)
         val file = File(folder, "mail-$id.json")
         require(MailShelf.valid(file.name) && file.parentFile==folder)
         val existing=list(c,folder)
         if(file in existing){
             val row=read(c,file)
-            return row.getString("kind")==kind && row.optString("state") !in setOf("cancelled","expired","manual_review")
+            return MailShelf.matches(row,route) && row.getString("kind")==kind && row.optString("state") !in setOf("cancelled","expired","manual_review")
         }
         if (existing.count { it.name.startsWith("mail-") } >= 50) { status = com.rehab2.settings.L10n.message("screen.monitor.a7f659fb8963"); return false }
         L10n.init(c)
@@ -168,8 +176,8 @@ object LiveReporting {
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
         check(valid())
-        save(c,file, JSONObject().put("reviewRevision",review).put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("closedAt",closedAt).put("createdAt", System.currentTimeMillis())
-            .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0)){ owner(c)==patient && valid() }
+        save(c,file, JSONObject().put("mailRoute",route).put("reviewRevision",review).put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("closedAt",closedAt).put("createdAt", System.currentTimeMillis())
+            .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0)){ owner(c)==patient && valid() && mailRoute(c,patient)==route }
         status = com.rehab2.settings.L10n.message("screen.monitor.df92313af302")
         return true
     }
@@ -179,18 +187,20 @@ object LiveReporting {
         if(queuedEvents.incrementAndGet()>500){queuedEvents.decrementAndGet();omittedEvents.incrementAndGet();return}
         worker.execute { try { runCatching {
             if (owner(c) != patient || !prefs(c).getBoolean("events", false)) return@runCatching
+            val route=mailRoute(c,patient)
             val file = File(dir(c, patient), "pending-events.json")
             val queued=list(c,checkNotNull(file.parentFile))
             val previous = if (file in queued) read(c,file) else null
             val json = previous?.takeUnless { File(dir(c, patient), "mail-${it.optString("id")}.json") in queued }
-                ?: JSONObject().put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
+                ?: JSONObject().put("mailRoute",route).put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
+            check(MailShelf.matches(json,route))
             val rows = json.getJSONArray("events")
             json.put("omitted",json.optInt("omitted")+omittedEvents.getAndSet(0))
             if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
             rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)).put("referenceMs",event.referenceMs).apply {
                 event.presentation?.let { put("presentation",L10n.messageToJson(it)) }
             })
-            save(c,file, json){owner(c)==patient && prefs(c).getBoolean("events",false)}
+            save(c,file, json){owner(c)==patient && prefs(c).getBoolean("events",false) && mailRoute(c,patient)==route}
         }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.15b3487572d4").copy(failed=true) } }finally{queuedEvents.decrementAndGet()} }
     }
     private fun flushAndSend(c: Context) {
@@ -224,7 +234,9 @@ object LiveReporting {
             else {
                 val json = read(c,events)
                 val interval = preferences.getInt("minutes", 5).coerceIn(1, 60) * 60000L
-                if (System.currentTimeMillis() - json.getLong("since") >= interval) {
+                if(!MailShelf.matches(json,mailRoute(c,patient))){
+                    status=L10n.message("screen.monitor.425532bfd936").copy(failed=true)
+                }else if (System.currentTimeMillis() - json.getLong("since") >= interval) {
                     val rows = json.getJSONArray("events")
                     val texts=L10n.supported().associateWith { language ->
                         val complete=(0 until rows.length()).joinToString("\n") { i ->
@@ -236,7 +248,7 @@ object LiveReporting {
                         header(c,patient,language)+L10n.text("mail.eventsOriginal",language)+"\n"+body+
                             if(truncated)L10n.text("screen.monitor.d31045455946",language) else ""
                     }
-                    if (put(c, patient, json.getString("id"), "events", texts)) retire(c,events)
+                    if (put(c, patient, json.getString("id"), "events", texts,valid={MailShelf.matches(json,mailRoute(c,patient)) && preferences.getBoolean("events",false)})) retire(c,events)
                 }
             }
         }
@@ -250,6 +262,12 @@ object LiveReporting {
             val age = System.currentTimeMillis() - row.getLong("createdAt")
             if (age > 7 * 86400000L) { retire(c,file); return@forEach }
             if (row.optString("state") in setOf("accepted", "expired", "cancelled", "manual_review")) return@forEach
+            if(!MailShelf.matches(row,mailRoute(c,patient))){
+                row.put("state","manual_review")
+                save(c,file,row)
+                status=L10n.message("screen.monitor.425532bfd936").copy(failed=true)
+                return@forEach
+            }
             val kind=row.getString("kind")
             if(kind=="call" && !row.has("reviewRevision") &&
                 !com.rehab2.calls.ReviewPermission.maySend(row.getString("id"),null,"")){
@@ -260,7 +278,7 @@ object LiveReporting {
             val summary=kind in ScheduledReports.defaults
             if(summary&&!profileReady)return@forEach
             fun approved():Boolean {
-                if(owner(c)!=patient || !MailShelf.approvedDestinations(row,ScheduledReports.addresses(c)))return false
+                if(owner(c)!=patient || !MailShelf.matches(row,mailRoute(c,patient)) || !MailShelf.approvedDestinations(row,ScheduledReports.addresses(c)))return false
                 if(!summary && kind!="call")return when(kind){
                     "startup" -> preferences.getBoolean("startup",false)
                     "events" -> preferences.getBoolean("events",false)
@@ -305,11 +323,16 @@ object LiveReporting {
                 // Compatible with deployed mail service. The translated body names the period.
                 request.remove("config")
                 request.remove("reviewRevision")
+                request.remove("mailRoute")
                 request.remove("firstAttempt")
                 if(summary) request.put("summaryKind",kind)
                 else if(kind=="events") request.put("stream","events")
-                com.rehab2.data.ProfileExchange.current(c,patient)?.let { grant->
+                val outgoing=com.rehab2.data.ProfileExchange.current(c,patient)
+                check(MailShelf.matches(row,MailShelf.route(patient,
+                    outgoing?.device ?: checkNotNull(LiveBackend.tabletFingerprint(c)),outgoing)))
+                outgoing?.let { grant->
                     grant.requireCurrent(c)
+                    check(com.rehab2.data.RehabDatabase(c).use{grant.authorized(it)})
                     if(grant.pin.isNotEmpty())request.put("approvalHash",grant.pin)
                     request.put("sharedProfile",grant.shared).put("sharedEpoch",grant.epoch)
                         .put("catalog",grant.catalog).put("inventory",grant.inventory)

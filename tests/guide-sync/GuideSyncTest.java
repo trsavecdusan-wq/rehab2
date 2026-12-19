@@ -186,6 +186,9 @@ public class GuideSyncTest {
         ok(q.next(100L,key).getString("id").equals(second));
         ok(q.postpone(key,100L)==1);
         ok(q.next(101L,null).getString("id").equals(second));
+        q.hold(second);
+        ok(q.next(101L,null)==null);
+        ok(q.next(604800002L,key).getString("state").equals("manual_review"));
         q.retire(second,true);
         ok(q.next(101L,null)==null);
         ok(q.next(61000L,null).getString("id").equals(key));

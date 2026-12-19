@@ -16,6 +16,21 @@ internal class MailShelf(private val db:RehabDatabase,private val patient:String
         private const val MAX=4*1024*1024
         private const val LIMIT=90
         private val MAIL=Regex("mail-[a-zA-Z0-9_-]{1,200}\\.json")
+        // Bind before queuing. Never attach today's grant to yesterday's mail.
+        fun route(patient:String,device:String,grant:com.rehab2.data.ProfileExchange.Grant?):String {
+            require(UUID.fromString(patient).toString()==patient && device.matches(Regex("[a-f0-9]{64}")))
+            val parts=org.json.JSONArray().put("mail-v1").put(patient).put(device)
+            if(grant==null)parts.put("local") else {
+                require(grant.device==device && grant.local==patient && grant.active())
+                parts.put("shared").put(grant.shared).put(grant.epoch).put(grant.permission)
+                    .put(grant.catalog).put(grant.inventory).put(grant.pin).put(grant.version)
+                    .put(grant.start).put(grant.end)
+            }
+            return com.rehab2.security.ProfileKeyEnvelope.digest(parts.toString().toByteArray(Charsets.UTF_8))
+        }
+        fun matches(row:JSONObject,current:String):Boolean =
+            current.matches(Regex("[a-f0-9]{64}")) && row.opt("mailRoute")==current
+
         fun approvedDestinations(row:JSONObject,allowed:List<String>):Boolean = runCatching {
             val to=row.getJSONArray("to")
             val targets=(0 until to.length()).map{to.get(it) as String}
@@ -98,6 +113,7 @@ internal class MailShelf(private val db:RehabDatabase,private val patient:String
         val previous=index.optJSONObject(name)
         if(previous!=null){
             val old=load(name,previous)
+            require(old.opt("mailRoute")==row.opt("mailRoute"))
             if(name!=EVENTS) {
                 require(at==previous.getLong("at") && old.getString("kind")==row.getString("kind"))
                 require(old.getJSONArray("to").toString()==row.getJSONArray("to").toString())

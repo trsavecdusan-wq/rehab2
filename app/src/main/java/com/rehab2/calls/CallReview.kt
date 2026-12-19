@@ -19,8 +19,8 @@ object CallReview {
         if(list.size<100)list.add(Used(label.take(500),ref))
         while(selections.size>10)selections.remove(selections.keys.first())
     }
-    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,stamp:String,onStored:(Boolean)->Unit={}) {
-        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient){onStored(false);return}
+    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,stamp:String,sameRoute:()->Boolean,onStored:(Boolean)->Unit={}) {
+        if(call.role!="patient"||CallContactStore.patient(c)!=call.patient||!sameRoute()){onStored(false);return}
         val info=result.optJSONObject("call")?:JSONObject()
         L10n.init(c)
         val patient=CallIdentity.patientName(c)
@@ -28,7 +28,7 @@ object CallReview {
         val persisted=CallReportQueue.selections(c,call)
         val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optJSONObject("catalogImage")) }else selections[call.id].orEmpty()
         val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
-        fun current()=ReviewPermission.permits(stamp,CallTranscription.revision(c,call.patient),call.transcriptStopped)
+        fun current()=sameRoute() && ReviewPermission.permits(stamp,CallTranscription.revision(c,call.patient),call.transcriptStopped)
         val permitted=info.optBoolean("transcription",false)&&current()
         val rows=if(permitted)result.optJSONArray("rows")?:JSONArray() else JSONArray()
         val proposals=if(permitted)result.optJSONArray("proposals")?:JSONArray() else JSONArray()
@@ -63,7 +63,7 @@ object CallReview {
         }
         if(CallContactStore.patient(c)!=call.patient || (permitted&&!current())){onStored(false);return}
         if(attachments.length()>0&&!LiveReporting.callImages(c))attachments.remove(0)
-        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored,stamp=if(permitted)stamp else "metadata",active={!permitted||current()})
+        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored,stamp=if(permitted)stamp else "metadata",active={sameRoute() && (!permitted||current())})
     }
     private val cursors=linkedMapOf<String,Int>()
     @Synchronized fun cursor(id:String)=cursors[id]?:0

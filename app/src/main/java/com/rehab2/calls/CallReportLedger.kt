@@ -79,6 +79,11 @@ class CallReportLedger(private val db:RehabDatabase,private val owner:String){
     }
     fun stop(id:String)=update(id){it.put("stopForCall",true)}
     fun queued(id:String)=update(id){it.put("mailQueued",true);it.remove("selections")}
+    fun hold(id:String)=update(id){row->
+        val created=row.getLong("createdAt")
+        require(created in 1L..(Long.MAX_VALUE-604800001L))
+        row.put("state","manual_review").put("nextAt",created+604800001L)
+    }
     fun postpone(id:String,now:Long):Int{
         var attempts=0
         update(id){row->

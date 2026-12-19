@@ -14,12 +14,32 @@ final class MailShelfTest extends GuideSyncTest {
     static void run(){
         int before=checks;
         String owner=id(),other=id(),name="mail-example.json",events="pending-events.json";
+        String device="d".repeat(64), pin="a".repeat(64);
+        var api=MailShelf.Companion;
+        var local=api.route(owner,device,null);
+        var route=new JSONObject().put("mailRoute",local);
+        ok(api.matches(route,local));
+        ok(!api.matches(new JSONObject(),local));
+        ok(!api.matches(route,api.route(other,device,null)));
+        ok(!api.matches(route,api.route(owner,pin,null)));
+        for(long epoch=1;epoch<=3;epoch++){
+            var grant=new com.rehab2.data.ProfileExchange.Grant(owner,"group",epoch,device,2L,pin,pin,pin,1L,Long.MAX_VALUE,3);
+            var active=api.route(owner,device,grant);
+            ok(!api.matches(route,active));
+            route.put("mailRoute",active);
+            ok(api.matches(route,api.route(owner,device,grant)));
+            ok(!api.matches(route,local));
+            rejects(()->api.route(other,device,grant));
+        }
+        var invalid=new com.rehab2.data.ProfileExchange.Grant(owner,"group",1L,device,2L,pin,pin,pin,1L,2L,3);
+        rejects(()->api.route(owner,device,invalid));
         var db=new RehabDatabase();
         var box=new MailShelf(db,owner);
         var text="Ще čaj 🫖 ".repeat(60000);
         var first=row(owner,"example",text);
         box.save(name,first,()->true);
         var reopened=new MailShelf(db,owner);
+        rejects(()->box.save(name,row(owner,"example","text").put("mailRoute",local),()->true));
         ok(reopened.read(name).getString("text").equals(text));
         ok(reopened.entries(false).size()==1 && new MailShelf(db,other).read(name)==null);
         rejects(()->box.save(name,row(other,"example",""),()->true));
