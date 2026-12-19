@@ -644,7 +644,59 @@ public class GuideSyncTest {
         ok(a.reviewChoices(p).isEmpty());
         roles.end();
     }
+    static void verifiedStars(){
+        int before=checks;
+        var db=new RehabDatabase();
+        var roles=ChoiceOrigin.INSTANCE;
+        var prefs=com.rehab2.music.MusicPreferences.INSTANCE;
+        String owner=id(),old=id(),wanted=id(),late=id(),revoked=id();
+        var player=new PersonalGuide(db,owner);
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var permission=player.permission();
+        long ver=db.put(owner,"state","music_preferences",0,prefs.snapshot(owner,Set.of(old)));
+        var manual=new LinkedHashSet<String>();
+        manual.add(old);
+        for(int i=0;i<100;i++){
+            roles.begin(owner,i%2==0?"demo":"assistant");
+            String id=id();
+            var tap=roles.mediaTap(owner,permission,id);
+            ok(tap==null);
+            ver=prefs.edit(db,owner,id,true,ver,tap,()->true);
+            manual.add(id);
+        }
+        roles.begin(owner,"patient");
+        ok(prefs.favorites(owner,db.record(owner,"state","music_preferences").getValue()).equals(manual));
+        ok(player.recommendations(new ArrayList<>(manual),manual).isEmpty());
+        var expired=roles.mediaTap(owner,permission,late);
+        roles.begin(owner,"patient");
+        ver=prefs.edit(db,owner,late,true,ver,expired,()->true);
+        manual.add(late);
+        ver=prefs.edit(db,owner,wanted,true,ver,roles.mediaTap(owner,permission,wanted),()->true);
+        manual.add(wanted);
+        ok(player.recommendations(new ArrayList<>(manual),manual).equals(List.of(wanted)));
+        var current=db.record(owner,"state","music_preferences");
+        rejects(()->prefs.favorites(id(),current.getValue()));
+        var count=new java.util.concurrent.atomic.AtomicInteger();
+        var tap=roles.mediaTap(owner,permission,revoked);
+        rejects(()->prefs.edit(db,owner,revoked,true,current.getRevision(),tap,()->{
+            if(count.incrementAndGet()==2)roles.end();
+            return true;
+        }));
+        ok(db.record(owner,"state","music_preferences").getRevision()==current.getRevision());
+        roles.begin(owner,"patient");
+        ok(player.recommendations(new ArrayList<>(manual),manual).equals(List.of(wanted)));
+        player.reset();
+        roles.begin(owner,"patient");
+        ok(player.recommendations(new ArrayList<>(manual),manual).isEmpty());
+        ok(prefs.favorites(owner,db.record(owner,"state","music_preferences").getValue()).equals(manual));
+        ver=prefs.edit(db,owner,wanted,false,ver,null,()->true);
+        ok(!prefs.favorites(owner,db.record(owner,"state","music_preferences").getValue()).contains(wanted));
+        roles.end();
+        System.out.println("Verified stars OK "+(checks-before)+" checks");
+    }
+
     public static void main(String[] args)throws Exception{
+        verifiedStars();
         correctedPreference();
         projectionAndRanking();
         incomingSurfaces();

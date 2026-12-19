@@ -31,7 +31,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
     private var foreground=false
-    private var closed=false
+    @Volatile private var closed=false
     private var revision=0L
     private var tracks=emptyList<LocalMusicTrack>()
     private var favorites=emptySet<String>()
@@ -43,7 +43,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var ended=false
     private var failed=false
     private var desiredPlay=false
-    private var generation=0L
+    @Volatile private var generation=0L
     private var suggestionTicket:Long?=null
     private fun validPicks()=suggestionTicket?.let{ChoiceOrigin.accepts(owner,it)}==true
     private var recommended=emptyList<String>()
@@ -212,11 +212,18 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         if(favoritePending)return
         val next=if(track.id in favorites)favorites-track.id else favorites+track.id
         if(next.size>500){status.text=t("favoriteLimit");return}
-        val value=MusicPreferences.snapshot(owner,next);val expected=revision
+        val expected=revision
+        val add=track.id in next
+        val tap=if(add)ChoiceOrigin.mediaTap(owner,permission,track.id) else null
         // Disable the action while its optimistic, patient-owned transaction is pending.
         favoritePending=true;val token=generation
-        worker.execute{val result=runCatching{check(current());db.put(owner,"state","music_preferences",expected,value)}
-            runOnUiThread{favoritePending=false;if(current())result.fold({revision=it;favorites=next;if(token==generation)detail()},{status.text=t("storageError")})}}
+        worker.execute{val result=runCatching{
+            MusicPreferences.edit(db,owner,track.id,add,expected,tap){current() && generation==token}
+        }
+            runOnUiThread{favoritePending=false;if(current())result.fold({
+                revision=it;favorites=next;recommended=emptyList()
+                if(token==generation)detail()
+            },{status.text=t("storageError")})}}
     }
     private fun updatePlayback(){if(!::status.isInitialized)return
         playButton?.text=t(if(desiredPlay)"pause" else if(ended)"again" else "play")

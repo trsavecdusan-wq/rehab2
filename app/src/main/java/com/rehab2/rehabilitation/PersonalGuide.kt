@@ -431,8 +431,12 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val ticket=ChoiceOrigin.ticket(owner)?:return emptyList()
         val p=permission()
         if(!p.enabled)return emptyList()
-        val picks=ActivityGuide.recommendations(preferenceHistory(),ids,favorites)
-        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))picks else emptyList()
+        val cut=since()
+        val stars=db.record(owner,"state","music_preferences")
+        val verified=com.rehab2.music.MusicPreferences.confirmed(owner,stars?.value,p.revision,cut)
+        val picks=ActivityGuide.recommendations(preferenceHistory(),ids,verified.intersect(favorites))
+        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && since()==cut &&
+            db.record(owner,"state","music_preferences")?.revision==stars?.revision)picks else emptyList()
     }
     private fun practiceIndex(value:JSONObject,p:UsageStore.Permission):List<JSONObject>{
         if(value.optLong("revision")!=p.revision)return emptyList()
