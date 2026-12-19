@@ -5,6 +5,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if (Test-Path -LiteralPath (Join-Path $repoRoot '.novarehab-remote-only')) {
+    throw 'Local APK builds disabled. Never upload private patient inputs to CI.'
+}
 $packagePath = (Resolve-Path -LiteralPath $PackageRoot).Path
 $baselinePath = (Resolve-Path -LiteralPath $BaselineApk).Path
 $sdkPath = $env:ANDROID_HOME

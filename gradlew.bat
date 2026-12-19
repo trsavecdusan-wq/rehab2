@@ -26,6 +26,11 @@
 @rem Set local scope for the variables with windows NT shell
 if "%OS%"=="Windows_NT" setlocal
 
+@rem Block before Java or a wrapper download can start.
+if exist "%~dp0.novarehab-remote-only" (
+    echo NovaRehab: local Gradle disabled. Use GitHub Actions on a development branch. 1>&2
+    exit /b 75
+)
 set DIRNAME=%~dp0
 if "%DIRNAME%"=="" set DIRNAME=.
 @rem This is normally unused

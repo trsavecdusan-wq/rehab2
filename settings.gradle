@@ -6,6 +6,10 @@ pluginManagement {
     }
 }
 
+if (new File(settingsDir, ".novarehab-remote-only").exists()) {
+    throw new GradleException("NovaRehab: local Android builds disabled on this workstation. Use GitHub Actions.")
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {

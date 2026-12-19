@@ -14,6 +14,12 @@ TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in ko
 UPDATED_AT: 2026-12-19
 ```
 
+## 19. 12. 2026 · zaustavitev lokalnih gradenj po prisilnem izklopu
+
+- Ohranjenih 18 delovnih datotek na osnovi f879eba0, z ločeno kopijo in preverjenimi SHA-256. Podrobnosti, izmerjeno stanje in omejitve so v [pregledu delovne postaje](docs/WORKSTATION_SAFETY.md).
+- Gradle in Kotlin sta po običajni zaustavitvi nedejavnega Gradla prenehala delovati. Ob zadnji meritvi ni emulatorja. Brez novih gradenj, sprememb naprav ali javnega OTA. Zahtevne gradnje samo prek GitHub Actions. Brez osebnih datotek.
+- Stanje pred zaustavitvijo razvoja ostaja DELNO. Preizkušeni so bili sintetični prenosi kataloga in preverjanje ključa v lokalni kodi. Emulator ni potrdil zagona novega preskusa. Niti katalog niti popravek prvega dostopa nista aktivirana na napravah. Prvi dostop na SM-T575 ostaja blokiran. Zaščit ne obidi.
+
 ## SYNC01 in SYNC03 · pregled pred prvo izmenjavo
 
 - VERIFIED na napravah. ADB je zaznal vse tri naprave z 1.2.1092. Kontrolni vsoti trenutnih datotek aac_items.json na obeh tablicah se ujemata s pripadajočima popisoma. Na SM-X306B so dostopne nastavitve. Za prvi lastniški korak SM-T575 je lokalno preverjena pristnost celotne zahtevane starejše kopije in popravljen lokalni zaganjalnik. To ni dokaz uspešnega vnosa.

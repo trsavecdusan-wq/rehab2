@@ -9,6 +9,11 @@ on:
       - "v*"
   pull_request:
 
+# Serialize builds on a branch. Tag releases are independent.
+concurrency:
+  group: novarehab-android-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -129,7 +134,7 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
-        run: gradle app:assembleDebug
+        run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:assembleDebug
 
       - name: Test compiled profile languages and unchanged OTA selection
         run: bash tests/package-fg/run-jvm.sh
@@ -200,7 +205,7 @@ jobs:
 
       - name: Build signed release APK
         if: steps.signing.outputs.available == 'true'
-        run: gradle app:assembleRelease
+        run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:assembleRelease
 
       - name: Prepare signed main release artifact
         if: steps.signing.outputs.available == 'true'
@@ -276,7 +281,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release-keystore.jks" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
-        run: gradle app:assembleRelease
+        run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:assembleRelease
 
       - name: Prepare stable release asset
         run: cp app/build/outputs/apk/release/app-release.apk rehab-release.apk
