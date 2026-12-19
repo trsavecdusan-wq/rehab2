@@ -39,6 +39,28 @@ public final class RecoverableFileSetTest {
             check(value(root,"a").equals("v3")&&value(root,"b").equals("v2"));
             set.recover();check(value(root,"a").equals("v3")&&value(root,"b").equals("v3"));
             set.recover();check(value(root,"a").equals("v3"));
+            // The editor is already open when another writer crashes. Never offer
+            // the editor a mixed pair, or let it publish over an outstanding journal.
+            for(String operation:List.of("read","legacy","previous","commit")) {
+                File dir=top.resolve(operation).toFile();check(dir.mkdir());
+                RecoverableFileSet pair=set(dir,move);
+                pair.commit(values(null,null),values("v1","v1"));
+                RecoverableFileStore editor=RecoverableFileStore.guarded(new File(dir,"b"),1024,valid,move,pair::recover);
+                byte[] original=editor.read();
+                denied(()->set(dir,(a,b)->{
+                    if(b.getName().equals("b"))throw new IOException("Synthetic interruption");
+                    move.replace(a,b);
+                }).commit(values("v1","v1"),values("v2","v2")));
+                check(value(dir,"b").equals("v1"));
+                switch(operation) {
+                    case "read":check(Arrays.equals(editor.read(),bytes("v2")));break;
+                    case "legacy":check(Arrays.equals(editor.readWithLegacyBackup(),bytes("v2")));break;
+                    case "previous":check(Arrays.equals(editor.readPrevious(),original));break;
+                    case "commit":denied(()->editor.commit(original,bytes("v9")));break;
+                }
+                check(value(dir,"a").equals("v2")&&value(dir,"b").equals("v2"));
+                pair.recover();check(value(dir,"b").equals("v2"));
+            }
             // A real child process dies after the first rename. Recovery is independently reopened.
             File crash=top.resolve("crash").toFile();check(crash.mkdir());set(crash,move).commit(values(null,null),values("v1","v1"));
             Process child=new ProcessBuilder(new File(System.getProperty("java.home"),"bin/java").getPath(),"-cp",System.getProperty("java.class.path"),"RecoverableFileSetTest",crash.getPath()).inheritIO().start();
@@ -48,6 +70,10 @@ public final class RecoverableFileSetTest {
             File corrupt=new File(root,"journal");Files.write(corrupt.toPath(),new byte[]{0});
             denied(()->set.recover());denied(()->set.commit(values("v3","v3"),values("v4","v4")));
             check(value(root,"a").equals("v3")&&value(root,"b").equals("v3"));check(Files.size(corrupt.toPath())==1);
+            RecoverableFileStore blocked=RecoverableFileStore.guarded(new File(root,"a"),1024,valid,move,set::recover);
+            denied(blocked::read);denied(blocked::readWithLegacyBackup);denied(blocked::readPrevious);
+            denied(()->blocked.commit(bytes("v3"),bytes("v4")));
+            check(value(root,"a").equals("v3")&&Files.size(corrupt.toPath())==1);
             // External/uncoordinated edits require review; recovery must preserve those bytes.
             File conflict=top.resolve("conflict").toFile();check(conflict.mkdir());set(conflict,move).commit(values(null,null),values("v1","v1"));
             RecoverableFileSet interrupted=set(conflict,(a,b)->{if(b.getName().equals("b"))throw new IOException("Injected full disk");move.replace(a,b);});

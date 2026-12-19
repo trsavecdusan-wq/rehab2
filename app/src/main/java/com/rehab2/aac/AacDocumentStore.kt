@@ -10,8 +10,10 @@ import org.json.JSONTokener
 internal object AacDocumentStore {
     private const val LIMIT = 16 * 1024 * 1024
     fun store(file: File, catalogue: Boolean = true):RecoverableFileStore {
-        AacHomeTransaction.recover(file)
-        return rawStore(file,catalogue)
+        return RecoverableFileStore.guarded(file, LIMIT,
+            { bytes -> validate(bytes, catalogue) },
+            { source, target -> com.rehab2.data.PlatformAtomicFiles.replace(source, target) },
+            { AacHomeTransaction.recover(file) })
     }
     internal fun rawStore(file: File, catalogue: Boolean = true) = RecoverableFileStore(file, LIMIT,
         { bytes -> validate(bytes, catalogue) },
@@ -20,6 +22,7 @@ internal object AacDocumentStore {
     fun validate(bytes: ByteArray, catalogue: Boolean = true) {
         val text = bytes.toString(Charsets.UTF_8)
         check(text.toByteArray(Charsets.UTF_8).contentEquals(bytes)) { "Invalid document encoding" }
+        check('\u0000' !in text) { "Invalid document terminator" }
         val parser = JSONTokener(text)
         val value = parser.nextValue()
         check(parser.nextClean() == '\u0000') { "Trailing document content" }
