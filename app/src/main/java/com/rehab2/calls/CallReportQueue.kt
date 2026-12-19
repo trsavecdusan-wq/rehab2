@@ -40,6 +40,14 @@ object CallReportQueue {
             val v=parser.nextValue()
             require(v is JSONObject && parser.nextClean()=='\u0000')
             require(v.getString("patient")==patient && v.getString("id")==id)
+            // Legacy rows predate the catalogue binding. Never open a path they supply.
+            v.optJSONArray("selections")?.let{list->
+                require(list.length()<=100)
+                for(i in 0 until list.length()){
+                    val old=list.getJSONObject(i)
+                    list.put(i,JSONObject().put("label",old.getString("label").take(500)))
+                }
+            }
             return v
         }finally{raw.fill(0)}
     }
@@ -83,10 +91,10 @@ object CallReportQueue {
             }
         }.onFailure{currentStatus=Status("saveFailed")}
     }
-    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,image:File?) {
+    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,image:File?,reference:JSONObject?=null) {
         if(call.role!="patient")return
         remember(c,call)
-        runCatching{ledger(c,call.patient){it.selection(call.id,label,image?.path?:"")}}
+        runCatching{ledger(c,call.patient){it.selection(call.id,label,image?.absolutePath?:"",reference)}}
             .onFailure{currentStatus=Status("selectionFailed")}
     }
     @Synchronized fun selections(c:Context,call:CallNetwork.Active):JSONArray=

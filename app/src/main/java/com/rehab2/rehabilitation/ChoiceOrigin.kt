@@ -80,6 +80,17 @@ object ChoiceOrigin {
         else->false
     }
 
+    /** Snapshot before queuing work. A renewed role or grant cannot adopt an older proposal. */
+    class Training internal constructor(private val profile:String,val token:Long?,
+            private val consent:com.rehab2.patient.UsageStore.Permission,val started:Long) {
+        fun active(owner:String,p:com.rehab2.patient.UsageStore.Permission,reset:Long)=
+            token!=null && owner==profile && consent.enabled && consent==p &&
+                started>reset && accepts(owner,token)
+        fun permits(owner:String,guide:PersonalGuide)=active(owner,guide.permission(),guide.since())
+    }
+    @Synchronized fun training(owner:String,p:com.rehab2.patient.UsageStore.Permission)=
+        Training(owner,ticket(owner),p,System.currentTimeMillis())
+
     /** Capture authorization at the actual tap, never from a later player callback. */
     class MediaTap internal constructor(private val profile:String,private val actor:Long,
             private val revision:Long,private val target:String,val started:Long) {

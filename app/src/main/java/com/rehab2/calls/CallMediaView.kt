@@ -247,7 +247,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         if(closed || call.role!="patient")return
         selection=runCatching{CallSpeechSelection.create(label,language,item)}.getOrNull()
         selectionGuide=guide
-        CallReview.selection(activity,call,label,file)
+        CallReview.selection(activity,call,label,file,item?.id)
         js("window.recordCommunicatorText&&recordCommunicatorText("+JSONObject.quote(label)+")")
         selectionShowsSymbols=runCatching{CallContactStore.contacts(activity).firstOrNull{CallNetwork.key(activity,it)==call.contact}?.showSymbols!=false}.getOrDefault(false)
         if(!selectionShowsSymbols)return

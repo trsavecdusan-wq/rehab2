@@ -67,10 +67,14 @@ class CallReportLedger(private val db:RehabDatabase,private val owner:String){
         db.put(owner,"state",item,old.revision,value)
         Unit
     }
-    fun selection(id:String,label:String,path:String)=update(id){row->
+    @JvmOverloads fun selection(id:String,label:String,path:String,reference:JSONObject?=null)=update(id){row->
         check(!row.optBoolean("mailQueued"))
         val selections=row.optJSONArray("selections")?:JSONArray()
-        if(selections.length()<100)selections.put(JSONObject().put("label",label.take(500)).put("file",path))
+        if(selections.length()<100){
+            val item=JSONObject().put("label",label.take(500))
+            if(reference!=null && reference.getString("path")==path)item.put("catalogImage",reference)
+            selections.put(item)
+        }
         row.put("selections",selections)
     }
     fun stop(id:String)=update(id){it.put("stopForCall",true)}
@@ -103,4 +107,27 @@ class CallReportLedger(private val db:RehabDatabase,private val owner:String){
         publish(ids)
         Unit
     }
+}
+
+/** A persisted filename never authorizes reading a file. Only a live catalogue
+ * lookup can supply the candidate. Missing or changed bindings give text only. */
+object CallCatalogImage {
+    fun reference(owner:String,id:String?,file:java.io.File?):JSONObject?=runCatching {
+        if(id.isNullOrBlank() || id.length>256 || file==null || !file.isFile)return null
+        val size=file.length()
+        val modified=file.lastModified()
+        if(size !in 1..16L*1024*1024 || modified<=0L || !file.isAbsolute)return null
+        JSONObject().put("owner",owner).put("id",id).put("path",file.absolutePath)
+            .put("size",size).put("modified",modified)
+    }.getOrNull()
+    fun resolve(ref:JSONObject?,owner:String,current:()->String,lookup:(String)->java.io.File?):java.io.File?=runCatching {
+        if(ref==null || ref.getString("owner")!=owner || current()!=owner)return null
+        val id=ref.getString("id")
+        if(id.isBlank() || id.length>256)return null
+        val file=lookup(id)?:return null
+        if(file.absolutePath!=ref.getString("path") || file.canonicalFile!=file.absoluteFile)return null
+        val now=reference(owner,id,file)?:return null
+        file.takeIf{now.getLong("size")==ref.getLong("size") &&
+            now.getLong("modified")==ref.getLong("modified") && current()==owner}
+    }.getOrNull()
 }

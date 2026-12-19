@@ -9,13 +9,14 @@ import org.json.JSONObject
 
 /** Same caregiver drafts and durable mail outbox; no automatic icon approval or speech. */
 object CallReview {
-    private data class Used(val label:String,val file:java.io.File?)
+    private data class Used(val label:String,val ref:JSONObject?)
     private val selections=linkedMapOf<String,MutableList<Used>>()
-    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,file:java.io.File?) {
+    @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,file:java.io.File?,itemId:String?=null) {
         if(call.role!="patient"||CallContactStore.patient(c)!=call.patient)return
-        CallReportQueue.selection(c,call,label,file)
+        val ref=CallCatalogImage.reference(call.patient,itemId,file)
+        CallReportQueue.selection(c,call,label,file,ref)
         val list=selections.getOrPut(call.id){mutableListOf()}
-        if(list.size<100)list.add(Used(label.take(500),file))
+        if(list.size<100)list.add(Used(label.take(500),ref))
         while(selections.size>10)selections.remove(selections.keys.first())
     }
     @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,onStored:(Boolean)->Unit={}) {
@@ -25,7 +26,7 @@ object CallReview {
         val patient=CallIdentity.patientName(c)
         val contact=CallIdentity.remote(c,call.contact)
         val persisted=CallReportQueue.selections(c,call)
-        val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optString("file").takeIf{it.isNotBlank()}?.let{java.io.File(it)}) }else selections[call.id].orEmpty()
+        val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optJSONObject("catalogImage")) }else selections[call.id].orEmpty()
         val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
         val permitted=info.optBoolean("transcription",false)&&CallTranscription.enabled(c)
         val rows=if(permitted)result.optJSONArray("rows")?:JSONArray() else JSONArray()
@@ -33,13 +34,16 @@ object CallReview {
         if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
         val attachments=JSONArray()
         if(LiveReporting.callImages(c) && proposals.length()==0 && used.isNotEmpty())runCatching {
-            val icons=used.distinctBy{it.file?.path?:it.label}.take(100)
+            val catalog=LiveSuggestions.catalog(c).filter{it.activeForPatient}.groupBy{it.id}
+            val icons=used.distinctBy{it.ref?.optString("id")?:it.label}.take(100)
             val bitmap=android.graphics.Bitmap.createBitmap(640,((icons.size+3)/4)*160,android.graphics.Bitmap.Config.ARGB_8888)
             val canvas=android.graphics.Canvas(bitmap);canvas.drawColor(android.graphics.Color.WHITE)
             val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLACK;textSize=14f}
             icons.forEachIndexed{i,v->
                 val x=(i%4)*160f;val y=(i/4)*160f
-                v.file?.takeIf{it.isFile}?.let{file->
+                CallCatalogImage.resolve(v.ref,call.patient,{CallContactStore.patient(c)}){id->
+                    catalog[id]?.singleOrNull()?.let{AacPatientImages.resolve(c,it)}
+                }?.let{file->
                     val b=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,b)
                     var sample=1;while(b.outWidth/sample>256||b.outHeight/sample>256)sample*=2
                     android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})?.let{img->
@@ -54,6 +58,8 @@ object CallReview {
             bitmap.recycle()
             if(bytes.size()<=210000)attachments.put(JSONObject().put("filename","uporabljene-ikone.jpg").put("content",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)))
         }
+        if(CallContactStore.patient(c)!=call.patient || (permitted&&!CallTranscription.enabled(c))){onStored(false);return}
+        if(attachments.length()>0&&!LiveReporting.callImages(c))attachments.remove(0)
         sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored)
     }
     private val cursors=linkedMapOf<String,Int>()

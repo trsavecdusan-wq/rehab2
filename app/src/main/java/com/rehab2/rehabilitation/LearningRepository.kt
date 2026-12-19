@@ -63,9 +63,10 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
     }
     fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
+        if(s.optBoolean("manual"))return LearningPolicy.propose(owner,kind,lang,s.getInt("level").coerceIn(2,6),s.getInt("maximum"),true,emptyList())
         val cut=PersonalGuide(db,owner).since()
-        val last=if(s.optBoolean("manual"))s.getInt("level") else db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"&&it.value.optLong("at")>cut}?.value?.optInt("level")?:s.getInt("level")
-        return LearningPolicy.propose(owner,kind,lang,last.coerceIn(2,6),s.getInt("maximum"),s.optBoolean("manual"),samples(owner))
+        val last=db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"&&it.value.optLong("at")>cut}?.value?.optInt("level")?:s.getInt("level")
+        return LearningPolicy.propose(owner,kind,lang,last.coerceIn(2,6),s.getInt("maximum"),false,samples(owner))
     }
     fun acceptLevel(owner:String,kind:String,lang:String,proposal:LearningPolicy.Proposal) {
         val id="learning_level_${kind}_$lang";val old=db.list(owner,"state").firstOrNull{it.id==id}?.value

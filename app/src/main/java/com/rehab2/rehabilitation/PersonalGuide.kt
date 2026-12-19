@@ -195,10 +195,10 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         for(k in listOf("correct","help","errors","attempts"))event.put(k,v.optInt(k).coerceIn(0,1000))
         append(ChoiceOrigin.annotate(event,owner,started,if(shared)"joint" else "individual"),p,started)
     }
-    fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long){
+    @JvmOverloads fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long,valid:()->Boolean={true}){
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
         val event=JSONObject().put("module","choice").put("exercise",kind).put("language",lang).put("outcome","CHOSEN")
-        append(ChoiceOrigin.annotate(event,owner,started,"menu"),p,started)
+        append(ChoiceOrigin.annotate(event,owner,started,"menu"),p,started,valid)
     }
     /** Only an intentional tap on a displayed open-question option is a learning signal. */
     @JvmOverloads fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long,context:String="ambient",valid:()->Boolean={true}){

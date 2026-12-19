@@ -107,15 +107,17 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
               LearningCatalog.items(key,settings.getString("wordLanguage"),personal).size>=2
         }
         if(choices.isEmpty()){automatic=false;message.text=t("screen.learning.111ddb3020c0");return}
+        val scope=ChoiceOrigin.training(owner,usagePermission)
+        val guide=PersonalGuide(repo.db,owner)
         work({
-            val usage=com.rehab2.patient.UsageStore(repo.db).permission(owner)
-            val history=if(!usage.enabled||settings.optBoolean("manual")) emptyList() else repo.evidence(owner).filter{it.optString("module")=="learning"}
+            val history=if(settings.optBoolean("manual")||!scope.permits(owner,guide)) emptyList() else repo.evidence(owner).filter{it.optString("module")=="learning"}
             val lang=settings.getString("wordLanguage")
             val k=ActivityGuide.order(choices,previousCategory,history,lang).first()
             val ids=LearningCatalog.items(k,lang,personal).map{it.id}
-            k to if(history.isEmpty())ids.indices.random() else ActivityGuide.item(ids,history,k,lang)
-        }){(id,start)->
-            if(!foreground||CallNetwork.active!=null){home();return@work}
+            val start=if(history.isEmpty())ids.indices.random() else ActivityGuide.item(ids,history,k,lang)
+            Triple(k,start,history.isNotEmpty())
+        }){(id,start,adapted)->
+            if(!foreground||CallNetwork.active!=null||adapted&&!scope.permits(owner,guide)){home();return@work}
             category=id;previousCategory=id;mode="spoken_image"
             offset=start
             propose()
@@ -219,7 +221,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         page(t("web.play.daily"))
         button(t("web.play.back")){home()}
         val lang=settings.getString("wordLanguage")
-        val started=System.currentTimeMillis()
+        val scope=ChoiceOrigin.training(owner,usagePermission)
+        val started=scope.started
         val guide=PersonalGuide(repo.db,owner)
         work({
             val p=guide.permission()
@@ -235,10 +238,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             options.add("communication")
             options.add("music")
             if(CallNetwork.enabled(this))options.add("social")
-            val log=if(!p.enabled||s.optBoolean("manual")||ChoiceOrigin.current(owner)!="patient")emptyList() else guide.events()+repo.evidence(owner)
-            ActivityGuide.daily(options,log,lang,started) to p
-        }){(ordered,p)->
+            val log=if(s.optBoolean("manual")||!scope.permits(owner,guide))emptyList() else guide.events()+repo.evidence(owner)
+            Triple(ActivityGuide.daily(options,log,lang,started),p,log.isNotEmpty())
+        }){(ordered,p,adapted)->
             fun show(index:Int){
+                if(adapted&&!scope.permits(owner,guide)){home();return}
                 page(t("web.play.daily"))
                 message.text=t("web.play.optional")
                 button(t("web.play.back")){home()}
@@ -256,7 +260,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                         else->LearningCatalog.category(k,lang)
                     }
                     illustrated(k,title,spoken){
-                        if(p.enabled)worker.execute{runCatching{if(current())guide.choice(k,lang,p,started)}}
+                        if(adapted&&!scope.permits(owner,guide)){home();return@illustrated}
+                        if(scope.token!=null && p.enabled)worker.execute{runCatching{
+                            if(current() && scope.permits(owner,guide))
+                                guide.choice(k,lang,p,started){current() && scope.permits(owner,guide)}
+                        }}
                         when(k){
                             "music"->startActivity(Intent(this,MusicActivity::class.java))
                             "games","puzzle"->startActivity(Intent(this,GamesActivity::class.java).putExtra("suggestPuzzle",k=="puzzle"))
@@ -291,26 +299,39 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         backTo(back)
     }
     private fun propose(){val kind="${category}_$mode";val lang=settings.getString("wordLanguage")
+        val scope=ChoiceOrigin.training(owner,usagePermission)
+        val guide=PersonalGuide(repo.db,owner)
+        val evidence=ChoiceOrigin.annotate(JSONObject(),owner,scope.started,"individual")
         work({
-            val manualOnly=!com.rehab2.patient.UsageStore(repo.db).permission(owner).enabled
-            repo.proposal(owner,kind,lang,if(manualOnly)JSONObject(settings.toString()).put("manual",true) else settings)
-        }){proposal->
+            val adapt=!settings.optBoolean("manual") && scope.permits(owner,guide)
+            repo.proposal(owner,kind,lang,if(adapt)settings else JSONObject(settings.toString()).put("manual",true)) to adapt
+        }){(proposal,adapt)->
+            if(adapt&&!scope.permits(owner,guide)){home();return@work}
             duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             if(automatic&&(!foreground||CallNetwork.active!=null)){home();return@work}
             level=proposal.level.coerceAtMost(3);session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
-            actorTicket=ChoiceOrigin.ticket(owner)
-            record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
+            actorTicket=scope.token
+            ChoiceOrigin.finishEvidence(evidence,owner,scope.token)
+            record=evidence.put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
             transition();page(LearningCatalog.mode(mode,uiLanguage()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uiLanguage())
             record.put("automatic",automatic)
+            val offered=session
             fun begin(){val s=session?:return
+                if(s!==offered)return
+                if(adapt&&!scope.permits(owner,guide)){home();return}
                 if(s.accept(owner,s.generation())){transition();s.start(owner,s.generation());transition();duration=0;activeAt=SystemClock.elapsedRealtime();round=0
-                    if(automatic){
-                        if(usagePermission.enabled&&ChoiceOrigin.personal(record)&&!settings.optBoolean("manual")&&proposal.level==level)
-                            worker.execute{runCatching{if(current()&&ChoiceOrigin.current(owner)=="patient"&&PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}}
-                        nextQuestion()
-                    }else if(proposal.level==level && usagePermission.enabled && ChoiceOrigin.personal(record))work({if(ChoiceOrigin.current(owner)=="patient" && PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()} else nextQuestion()}
+                    if(adapt && proposal.level==level && ChoiceOrigin.personal(record)){
+                        worker.execute{runCatching{repo.db.atomic{
+                            if(current() && scope.permits(owner,guide)){
+                                repo.acceptLevel(owner,kind,lang,proposal)
+                                check(current() && scope.permits(owner,guide))
+                            }
+                        }}}
+                    }
+                    nextQuestion()
+                }
             }
             if(automatic){begin();return@work}
             button(t("screen.learning.8b4a9d6f2c45")){begin()}

@@ -54,6 +54,29 @@ public class GuideSyncTest {
         ok(!reopened.history(reopened.permission(),true).iterator().hasNext());
         System.out.println("Offline guide: 641 unique events, 512 active, 129 archived, replay/reset/revocation checked");
     }
+    static void callImageBinding()throws Exception {
+        var policy=com.rehab2.calls.CallCatalogImage.INSTANCE;
+        String owner=id(),other=id();
+        var image=java.nio.file.Files.createTempFile("synthetic-icon-", ".bin");
+        try{
+            java.nio.file.Files.write(image,new byte[]{1,2,3});
+            var file=image.toFile().getCanonicalFile();
+            var ref=policy.reference(owner,"water",file);
+            ok(ref!=null && policy.resolve(ref,owner,()->owner,key->key.equals("water")?file:null).equals(file));
+            ok(policy.reference(owner,null,file)==null);
+            ok(policy.resolve(null,owner,()->owner,key->{throw new AssertionError();})==null);
+            ok(policy.resolve(ref,other,()->other,key->{throw new AssertionError();})==null);
+            ok(policy.resolve(ref,owner,()->other,key->{throw new AssertionError();})==null);
+            ok(policy.resolve(ref,owner,()->owner,key->null)==null);
+            var active=new String[]{owner};
+            ok(policy.resolve(ref,owner,()->active[0],key->{active[0]=other;return file;})==null);
+            var moved=new JSONObject(ref.toString()).put("path","/unrelated/private");
+            ok(policy.resolve(moved,owner,()->owner,key->file)==null);
+            ok(policy.resolve(new JSONObject().put("file",file.getPath()),owner,()->owner,key->file)==null);
+            java.nio.file.Files.write(image,new byte[]{1,2,3,4});
+            ok(policy.resolve(ref,owner,()->owner,key->file)==null);
+        }finally{java.nio.file.Files.deleteIfExists(image);}
+    }
     static void callLedger(){
         var db=new RehabDatabase();
         String a=id(),b=id(),key="c".repeat(48),second="d".repeat(48);
@@ -137,7 +160,37 @@ public class GuideSyncTest {
         var entry=new JSONObject(event.toString()).put("revision",1).put("sequence",seq);
         return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
     }
+    static void verifyTrainingScope(){
+        var db=new RehabDatabase();
+        String owner=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var guide=new PersonalGuide(db,owner);
+        var p=guide.permission();
+        var roles=ChoiceOrigin.INSTANCE;
+        roles.begin(owner,"demo");
+        var demo=roles.training(owner,p);
+        roles.begin(owner,"patient");
+        ok(!demo.permits(owner,guide));
+        var activity=roles.training(owner,p);
+        ok(activity.permits(owner,guide));
+        ok(!activity.active(id(),p,0));
+        ok(!activity.active(owner,new UsageStore.Permission(false,p.getRevision()),0));
+        ok(!activity.active(owner,new UsageStore.Permission(true,p.getRevision()+1),0));
+        ok(!activity.active(owner,p,activity.getStarted()));
+        roles.begin(owner,"patient");
+        ok(!activity.permits(owner,guide));
+        guide.choice("games","sl",p,activity.getStarted(),()->activity.permits(owner,guide));
+        ok(guide.events(false).isEmpty());
+        var fresh=roles.training(owner,p);
+        guide.choice("games","sl",p,fresh.getStarted(),()->fresh.permits(owner,guide));
+        ok(guide.events(false).size()==1);
+        guide.reset();
+        ok(!fresh.permits(owner,guide));
+        roles.end();
+    }
     public static void main(String[] args)throws Exception{
+        verifyTrainingScope();
+        callImageBinding();
         var grant=new com.rehab2.calls.CallCaptureScope("synthetic-session");
         ok(!grant.permits("synthetic-session",-1,true));
         ok(!grant.observe("synthetic-session",1,false,true));
