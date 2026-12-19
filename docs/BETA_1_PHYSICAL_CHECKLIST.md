@@ -65,3 +65,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] AI18 in AI19. Med prikazom osebnih predlogov ponastavi učenje na drugi sintetični napravi in uskladi. Starih predlogov ni mogoče potrditi. Preveri še izklop in ponovni vklop sledenja, glas med klicem in v prostoru. Preveri, da pri novi seji ostane osnovna mreža dosegljiva.
 - [ ] AI16, CALL04 in CALL05. Pri celotni igri in vodeni vaji izmenjuj poteze obeh. Primerjaj osebne poskuse, pomoč in rezultat z dejanskimi potezami. Preveri odlog samo za danes, tudi okrog polnoči.
 - [ ] CALL06 in SYNC04. Med branjem seznama zgrešenih klicev sprejmi nov zgrešeni klic. Potrditev starega seznama ga ne sme skriti. Preveri arhiv pred nadgradnjo ter šifriran izvoz in obnovo na ločenem profilu.
+
+## Dopolnitev po 60faa22a
+
+- [ ] CALL03 na vsaki napravi preveri en sam prikaz ob hkratnem odprtju aplikacije in dostavi obvestila, tudi po zavrnitvi ter ob takojšnjem novem klicu.
+- [ ] CALL08–09 s sintetičnim stikom preizkusi vse štiri jezikovne pare, zasebni posnetek in izklop dovoljenja med pripravo izmišljene slike. Zvok preveri v dveh prostorih.
+- [ ] AAC10 pri zaporedju preveri referenco in navodilo brez izgovorjave rešitve. Med nalaganjem in ob manjkajoči sliki morajo ostati na voljo preskok, premor in izhod.

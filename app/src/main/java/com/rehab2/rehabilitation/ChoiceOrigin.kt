@@ -66,9 +66,31 @@ object ChoiceOrigin {
         return v.put("proof",2).put("actor",actor).put("context",context)
     }
     fun project(v:JSONObject,out:JSONObject){
-        if(!v.has("proof"))return
-        require(v.get("proof")==2 && v.getString("actor") in sources && v.getString("context") in contexts)
-        out.put("proof",2).put("actor",v.getString("actor")).put("context",v.getString("context"))
+        if(!v.has("proof")){
+            require(!v.has("actor") && !v.has("context") && !v.has("previous"))
+            return
+        }
+        val actor=v.getString("actor")
+        val context=v.getString("context")
+        require(v.get("proof")==2 && actor in sources && context in contexts)
+        // The receiving tablet checks the same relationships as the producer.
+        // A contribution to a joint game may adjust that game only.
+        require(when(out.getString("module")){
+            "practice"->{
+                val joint=out.getBoolean("shared")
+                context==(if(joint)"joint" else "individual") &&
+                    (actor!="joint" || joint) && actor!="automatic" &&
+                    (actor!="patient" || out.getInt("attempts")>0) &&
+                    (out.getString("exercise")!="lesson" || joint)
+            }
+            "games","learning"->context=="individual" && actor in modes
+            "choice"->context=="menu" && actor in modes
+            "answer"->context in listOf("ambient","call") && actor=="patient"
+            "video"->context=="media" && actor=="patient"
+            "music"->context=="media" && actor==(if(out.getString("outcome")=="CHOSEN")"patient" else "automatic")
+            else->false
+        })
+        out.put("proof",2).put("actor",actor).put("context",context)
         if(v.has("previous")){
             require(v.optString("module")=="answer" && v.getString("previous") in PersonalGuide.answerIds)
             out.put("previous",v.getString("previous"))
@@ -128,8 +150,22 @@ object ChoiceOrigin {
     /** One calculation for ranking and explanation, without conversation text. */
     fun reasons(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Reason>{
         if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()
-        val rows=events.filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids &&
-            it.optString("eventId").isNotEmpty()}.distinctBy{it.getString("eventId")}.takeLast(24)
+        // No "first arrival wins" when the same event has conflicting evidence.
+        // Filter after comparing copies so a different topic or actor cannot hide a conflict.
+        val seen=mutableMapOf<String,JSONObject>()
+        val disputed=mutableSetOf<String>()
+        for(event in events){
+            val key=event.optString("eventId")
+            if(key.isEmpty() || key in disputed)continue
+            val old=seen[key]
+            if(old==null)seen[key]=event
+            else if(!GuideExchange.same(event,old)){
+                seen.remove(key)
+                disputed.add(key)
+            }
+        }
+        val rows=seen.values.filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids}
+            .sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.getString("eventId")}).takeLast(24)
         if(rows.size<3)return emptyMap()
         return ids.associateWith{id->
             var all=0;var recent=0;var transitions=0

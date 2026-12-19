@@ -464,7 +464,51 @@ public class GuideSyncTest {
         press.begin(tile,0,10,20);
         ok(press.finish(tile,0,Float.NaN,20,true,1,80)==ignore);
     }
+    static void projectionAndRanking(){
+        var roles=ChoiceOrigin.INSTANCE;
+        var record=new JSONObject().put("module","practice").put("exercise","memory").put("shared",true)
+            .put("attempts",2).put("proof",2).put("actor","patient").put("context","joint");
+        roles.project(record,record);
+        ok(!roles.confirmed(record));
+        for(var bad:List.of(new JSONObject(record.toString()).put("shared",false),
+            new JSONObject(record.toString()).put("context","individual"),
+            new JSONObject(record.toString()).put("attempts",0),
+            new JSONObject(record.toString()).put("actor","automatic"))){
+            rejects(()->roles.project(bad,bad));
+        }
+        var play=new JSONObject().put("module","music").put("context","media").put("proof",2)
+            .put("outcome","PLAYED").put("actor","automatic");
+        roles.project(play,play);
+        ok(!roles.confirmed(play));
+        rejects(()->roles.project(play.put("actor","patient"),play));
+        roles.project(play.put("outcome","CHOSEN"),play);
+        ok(roles.confirmed(play));
+        var events=new ArrayList<JSONObject>();
+        var ids=List.of("water","tea","coffee","juice");
+        for(int i=0;i<30;i++)events.add(new JSONObject().put("module","answer").put("context","call")
+            .put("proof",2).put("actor","patient").put("outcome","CHOSEN")
+            .put("eventId",id()).put("exercise",ids.get(i%4)).put("at",1L+i));
+        var why=roles.reasons(events,ids,"");
+        var latest=events.get(29);
+        events.add(new JSONObject(latest.toString()));
+        Collections.reverse(events);
+        ok(roles.reasons(events,ids,"").equals(why));
+        var disputed=new JSONObject(latest.toString()).put("actor","assistant");
+        events.add(disputed);
+        var clean=events.stream().filter(r->!r.getString("eventId").equals(latest.getString("eventId"))).toList();
+        var expected=roles.reasons(clean,ids,"");
+        ok(!expected.equals(why) && roles.reasons(events,ids,"").equals(expected));
+        Collections.reverse(events);
+        ok(roles.reasons(events,ids,"").equals(expected));
+        rejects(()->roles.project(disputed,disputed));
+        disputed.put("actor","patient").put("context","media");
+        rejects(()->roles.project(disputed,disputed));
+        disputed.remove("proof");
+        rejects(()->roles.project(disputed,disputed));
+        roles.project(new JSONObject().put("module","music"),new JSONObject());
+    }
     public static void main(String[] args)throws Exception{
+        projectionAndRanking();
         incomingSurfaces();
         tileBindings();
         callSymbolPolicy();
