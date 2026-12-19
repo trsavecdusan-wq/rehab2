@@ -14,6 +14,12 @@ TEST_RESULTS: Razvojna gradnja 43994f3e in ciljni CI potrjeni na GitHubu. Zadnja
 UPDATED_AT: 2026-12-19
 ```
 
+## Nadaljevanje po 298c2520 · oddaljena integracija
+
+Izhodiščni register vsebuje 55 zahtev. V njem je bilo 5 programskih oznak DA, 49 DELNO in ena brez oznake. Pri AI08 že obstaja del poti prek PersonalGuide in ProfileExchange. Preverjanje celotne poti ostaja odprto. Za ta sklop uporabljamo gostovane izvajalce, prevajanje razredov Android brez pakiranja APK in izmišljene podatke.
+
+SYNC02 · Za izrecno pregledano skupino različice protokola 2 je potrebno ločeno upravljavsko dovoljenje za vsako napravo. Vezano je na profil, kataloško osnovo, popis, generacijo in čas veljavnosti. Zaprtje generacije se preveri tudi po čakanju na shrambo. Upravljavec mora pred zaprtjem trajno nastaviti retiredThrough v zaupanja vredni konfiguraciji. Odjemalec ne more s svojim zahtevkom podeliti dovoljenja ali spremeniti članstva. Dejanska konfiguracija ostaja nedotaknjena.
+
 ## 19. 12. 2026 · Oddaljena kontrolna točka BETA 1
 
 - VERIFIED · [GitHub Actions 50484571938](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50484571938) na 228df739. Osem strežniških preizkusov je uspelo. Novi test MAIL01 in SYNC04 pošlje zahtevo HTTP na zaprto povratno povezavo izvajalnika, ponovno zažene testni strežnik in ponovi zahtevo z druge izmišljene naprave. Pri izgubi odgovora ponudnika po oddaji se ponovitev zadrži za pregled (409). Pri izgubi odgovora odjemalcu po potrditvi se vrne shranjeno potrdilo brez drugega pošiljanja. Drugi prejemnik ima ločeno dostavo. Preverjeni so bili še register 55 zahtev, inventar shrambe, lastništvo in šifrirani katalog.

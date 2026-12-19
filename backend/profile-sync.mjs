@@ -12,6 +12,14 @@ const key=(owner,profile)=>JSON.stringify([owner,profile]);
 // The operator provisions one stable ID per patient and rotates the key epoch on revocation.
 export function createProfileSync({now=Date.now,env=process.env,groups=JSON.parse(env.PROFILE_SYNC_GROUPS||'[]'),store}={}) {
   const members=new Map(),seen=new Set();
+  // Trusted operator inputs only. A retired epoch must stay retired across restarts
+  // in the operator configuration. There is deliberately no HTTP enrollment route.
+  const retired=new Map();
+  function requireActive(grant){
+    const t=now();
+    ensure(grant && grant.epoch>(retired.get(grant.shared)??0) &&
+      (!grant.window || (t>=grant.window.start && t<grant.window.end)),403);
+  }
   ensure(Array.isArray(groups));
   for(const g of groups){
     ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=12);
@@ -24,6 +32,12 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       g.members.length>=2&&g.members.every(d=>digest(review.inventories?.[d?.owner]));
     const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
       ?review.publisher:null;
+    const v2=review?.exchangeVersion===2;
+    if(review?.exchangeVersion!==undefined)ensure(v2);
+    if(g.retiredThrough!==undefined){
+      ensure(number(g.retiredThrough));
+      retired.set(g.id,g.retiredThrough);
+    }
     const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
     const owners=new Set();
     for(const device of g.members){
@@ -32,17 +46,32 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ensure(!members.has(k));
       ensure(!owners.has(device.owner));
       owners.add(device.owner);
-      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,slot:roster[owners.size-1],
+      let window=null;
+      if(v2){
+        const approval=review.approvals?.[device.owner];
+        ensure(ready && approval?.profile===device.profile && approval.epoch===g.epoch &&
+          approval.inventory===review.inventories[device.owner] && approval.catalog===review.catalog &&
+          number(approval.start) && number(approval.end) && approval.end>approval.start);
+        window={start:approval.start,end:approval.end};
+      }
+      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,window,v2,slot:roster[owners.size-1],
         catalog:ready?review.catalog:null,inventory:ready?review.inventories[device.owner]:null});
     }
   }
   return {
+    // Called only by the trusted host after persisting the cutoff. Retire the entire
+    // old key generation, including remaining holders, until a fresh grant is loaded.
+    retire(shared,epoch){
+      ensure(seen.has(shared)&&number(epoch)&&epoch>0);
+      retired.set(shared,Math.max(retired.get(shared)??0,epoch));
+    },
     report(owner,body){
       const grant=members.get(key(owner,body.patient));
       if(!grant){
         ensure(!Object.hasOwn(body,'sharedProfile'),403);
         return {owner,body};
       }
+      requireActive(grant);
       const call=body.kind==='call'&&typeof body.id==='string'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
       // An invalid grouped call must never fall back to a device-local mail receipt.
       if(body.kind==='call')ensure(call,409);
@@ -67,10 +96,16 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     async handle(owner,action,body){
       ensure(id(body.profile),403);
       const grant=members.get(key(owner,body.profile));
-      ensure(grant,403);
+      requireActive(grant);
+      const checked=async op=>{
+        const result=await op;
+        requireActive(grant);
+        return result;
+      };
+      if(grant.v2)ensure(body.exchangeVersion===2,412);
       if(action==='binding'){
         grant.slot.lastSeen=now();
-        return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,
+        return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,...(grant.v2?{exchangeVersion:2}:{}),
           ...(grant.publisher?{stageCatalog:true,canPublish:grant.publisher===owner}:{}),
           devices:grant.roster.map(slot=>({...slot,self:slot===grant.slot}))};
       }
@@ -88,25 +123,31 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
           typeof k==='string'&&/^[a-f0-9]{64}$/.test(k);
         if(body.operation==='read'){
           ensure(valid(body.kind,body.id));
-          const value=await store.part(area,body.kind,body.id);
+          const value=await checked(store.part(area,body.kind,body.id));
           return {value};
         }
         ensure(body.operation==='publish'&&grant.publisher===owner,403);
         let part;
         try{part=normalize(body.event);}catch{ensure(false);}
         ensure(valid(part.kind,part.id)&&part.expected===0&&!part.deleted&&part.id===part.eventId);
-        return store.push(area,part);
+        return checked(store.push(area,part));
       }
       if(action==='changes'){
         ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
-        return store.changes(scope,body.after,body.limit);
+        return checked(store.changes(scope,body.after,body.limit));
       }
       ensure(action==='push',404);
       let row;
       try{row=normalize(body.event);}catch{ensure(false);}
       // No automatic replacement of AAC content before reviewed local staging.
       ensure(!['layout','contentManifest','imageChunk','speechChunk','translation'].includes(row.kind),412);
-      return store.push(scope,row);
+      if(grant.v2){
+        // This feed contains immutable events only. Mutable documents and assets
+        // require their own review and cannot stall the activity cursor.
+        ensure(['statistics','aiMemory','learning','progress'].includes(row.kind),412);
+        ensure(!row.deleted&&row.expected===0&&row.id===row.eventId,409);
+      }
+      return checked(store.push(scope,row));
     }
   };
 }

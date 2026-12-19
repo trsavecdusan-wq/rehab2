@@ -235,3 +235,58 @@ test('HTTP grouped mail survives lost provider and client replies across server 
   assert.equal(deliveries,3);
   assert.ok(!JSON.stringify([...storage]).includes('one@example.invalid'));
 });
+
+function reviewedGroup(){
+  return {...group,review:{...review,exchangeVersion:2,approvals:Object.fromEntries(members.map((m,i)=>
+    [m.owner,{...approved(i),profile:m.profile,epoch:1,start:100,end:500}]))}};
+}
+test('Reviewed activity grants are bound to each device, approved inventory, epoch and validity window',async()=>{
+  let clock=99;
+  const g=reviewedGroup(),opts={groups:[g],now:()=>clock,store:{}};
+  const api=createProfileSync(opts);
+  const binding=(i,extra={})=>api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,...extra}));
+  await assert.rejects(binding(0),{status:403});
+  clock=100;
+  assert.equal((await binding(1)).exchangeVersion,2);
+  await assert.rejects(binding(1,{exchangeVersion:1}),{status:412});
+  const bad=structuredClone(g);
+  bad.review.approvals[members[1].owner].profile=members[0].profile;
+  assert.throws(()=>createProfileSync({...opts,groups:[bad]}));
+  for(const field of ['inventory','catalog','epoch','start','end']){
+    const bad=structuredClone(g);delete bad.review.approvals[members[0].owner][field];
+    assert.throws(()=>createProfileSync({...opts,groups:[bad]}));
+  }
+  clock=500;
+  await assert.rejects(binding(0),{status:403});
+});
+test('Retirement withholds in-flight pages, blocks both grant holders and survives configured restart',async()=>{
+  const g=reviewedGroup();
+  const gate=Promise.withResolvers();
+  const opts={groups:[g],now:()=>200,store:{changes:()=>gate.promise}};
+  const api=createProfileSync(opts);
+  const req=body(0,{exchangeVersion:2,after:0,limit:10});
+  const pending=api.handle(members[0].owner,'changes',req);
+  api.retire(group.id,1);
+  gate.resolve({records:[],next:0,more:false});
+  await assert.rejects(pending,{status:403});
+  for(const service of [api,createProfileSync({...opts,groups:[{...g,retiredThrough:1}]})]){
+    for(const [i,m] of members.entries()){
+      await assert.rejects(service.handle(m.owner,'binding',body(i,{exchangeVersion:2})),{status:403});
+      assert.throws(()=>service.report(m.owner,{kind:'events',patient:m.profile}),{status:403});
+    }
+  }
+});
+test('Reviewed activity protocol rejects unsupported writes before they can block a receiving tablet',async()=>{
+  let writes=0;
+  const api=createProfileSync({groups:[reviewedGroup()],now:()=>200,store:{push:async()=>++writes}});
+  const send=event=>api.handle(members[0].owner,'push',body(0,{exchangeVersion:2,event}));
+  for(const kind of ['aiMemory','learning','progress','statistics']){
+    const value=row('choice',0,kind);
+    await assert.rejects(send(value),{status:409});
+    value.id=value.eventId;
+    await send(value);
+    await assert.rejects(send({...value,expected:1}),{status:409});
+  }
+  await assert.rejects(send(row('test',0,'profile')),{status:412});
+  assert.equal(writes,4);
+});
