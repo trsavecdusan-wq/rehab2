@@ -207,6 +207,14 @@ public class SheetReviewTest {
         }
         GuideSyncTest.rejects(()->sheets.cropPlan(4096,4096,corners,0));
         GuideSyncTest.rejects(()->sheets.cropPlan(100,100,corners,4));
+        int[] pale=new int[40*36];
+        Arrays.fill(pale,0xffffffff);
+        GuideSyncTest.ok(!sheets.quality(40,36,pale).getEdge());
+        pale[41]=0x00ffffff;
+        GuideSyncTest.ok(sheets.quality(40,36,pale).getEdge());
+        Arrays.fill(pale,0x00000000);
+        for(int y=4;y<32;y++)Arrays.fill(pale,y*40+4,y*40+35,0xffffffff);
+        GuideSyncTest.ok(!sheets.quality(40,36,pale).getEdge()&&!sheets.quality(40,36,pale).getEmpty());
         int[] pair=new int[120*60];
         for(int y=10;y<45;y++)Arrays.fill(pair,y*120+15,y*120+45,0xff113355);
         GuideSyncTest.ok(!sheets.quality(120,60,pair).getSeparated());
@@ -271,6 +279,13 @@ public class SheetReviewTest {
         sheets.undo(db,fresh,correction);
         GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries").toString().equals(allPages.toString()));
         GuideSyncTest.ok(db.list(fresh,"sync").isEmpty());
+        var afterUndo=db.record(fresh,"state","sheet_review");
+        var previous=db.record(fresh,"content",initial);
+        db.put(fresh,"content",initial,previous.getRevision(),previous.getValue().put("hash","0".repeat(64)));
+        int unchanged=db.list(fresh,"content").size();
+        GuideSyncTest.rejects(()->sheets.save(db,fresh,afterUndo.getRevision(),ids,many.subList(0,1)));
+        GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getRevision()==afterUndo.getRevision()
+            &&db.list(fresh,"content").size()==unchanged);
         var sets=LessonCollections.INSTANCE;
         GuideSyncTest.ok(sets.photoSample(-1,30)==null && sets.photoSample(8000,8000)==null);
         GuideSyncTest.ok(sets.photoSample(240,360)==1 && sets.photoSample(4000,3000)==8);

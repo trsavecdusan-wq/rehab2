@@ -609,6 +609,33 @@ public class GuideSyncTest {
         var group=id();
         var source=new ProfileJournal(left,owner,group,3,new OutboxScope("A",1,"catalog","A"),()->secret);
         var dest=new ProfileJournal(right,owner,group,3,new OutboxScope("B",1,"catalog","B"),()->secret);
+        // Existing offline ciphertext and the history projection must agree at dispatch.
+        var queueDb=new RehabDatabase();
+        queueDb.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var localGuide=new PersonalGuide(queueDb,owner);
+        var scope=new OutboxScope("A",1,"catalog","A");
+        var queued=new ProfileJournal(queueDb,owner,group,3,scope,()->secret);
+        for(var r:rows){
+            localGuide.mergeChoice(r,p);
+            String key=r.getString("eventId");
+            queued.enqueue(new ProfileDelta(group,"aiMemory",key,key,0,false),r.toString().getBytes(StandardCharsets.UTF_8));
+            ok(queued.forDispatch(key,p)!=null);
+        }
+        var firstId=rows.get(0).getString("eventId");
+        var stale=queued.pending();
+        ok(stale.size()==3);
+        localGuide.exclude(target,p);
+        var restart=new ProfileJournal(queueDb,owner,group,3,scope,()->secret);
+        ok(restart.forDispatch(target,p)==null && restart.pending().size()==2 && !restart.conflicted());
+        ok(restart.forDispatch(firstId,p)!=null && restart.has(target));
+        ok(localGuide.events(true).size()==3);
+        localGuide.reset();
+        for(var candidate:stale)ok(restart.forDispatch(candidate.getString("eventId"),p)==null);
+        ok(restart.pending().isEmpty() && localGuide.events(true).size()==3);
+        ok(queueDb.list(owner,"sync").stream().allMatch(rec ->
+            rec.getValue().getString("state").equals("withdrawn") && rec.getValue().has("event")));
+        queueDb.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        rejects(()->restart.forDispatch(firstId,p));
         source.enqueue(new ProfileDelta(group,"progress",eid,eid,0,false),e.toString().getBytes(StandardCharsets.UTF_8));
         var pending=source.pending().get(0);
         ok(!pending.toString().contains(target) && !pending.toString().contains("exclude"));

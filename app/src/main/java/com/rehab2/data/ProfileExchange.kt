@@ -247,9 +247,12 @@ internal object ProfileExchange {
                         .put("session",session).put("segment",part))
                 }
             }
-            for(event in journal.pending().take(24)){
-                if(!reviewed && event.getString("kind") !in setOf("statistics","aiMemory"))return@let "review"
+            // Publish corrections before fresh preferences. Never submit the stale
+            // object obtained when counting/enumerating the outbox.
+            for(candidate in journal.pending().sortedBy{it.getString("kind")!="progress"}.take(24)){
                 allowed()
+                val event=journal.forDispatch(candidate.getString("eventId"),permission)?:continue
+                if(!reviewed && event.getString("kind") !in setOf("statistics","aiMemory"))return@let "review"
                 val response=try{request("push"){put("event",event)}}catch(e:LiveBackend.HttpFailure){
                     if(e.code!=409)throw e
                     journal.finish(event.getString("eventId"),null)

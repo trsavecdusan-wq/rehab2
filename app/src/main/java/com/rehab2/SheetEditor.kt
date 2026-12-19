@@ -77,7 +77,29 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         addView(Button(a).apply{text=s;setOnClickListener{if(live()&&!working)run()}})
     }
     private fun LinearLayout.picture(b:Bitmap?,height:Int=180){
-        if(b!=null)addView(ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setImageBitmap(b)},-1,(height*a.resources.displayMetrics.density).toInt())
+        if(b==null)return
+        // Draw only behind the bitmap, never into the candidate or its PNG.
+        val preview=object:ImageView(a){
+            private val squares=Paint()
+            private val tileSize=(10*resources.displayMetrics.density).toInt().coerceAtLeast(4)
+            override fun onDraw(canvas:Canvas){
+                val rect=drawable?.bounds?.let{RectF(it)}
+                if(rect!=null && b.hasAlpha()){
+                    imageMatrix.mapRect(rect)
+                    val state=canvas.save()
+                    canvas.clipRect(rect)
+                    for(y in 0 until this.height step tileSize)for(x in 0 until width step tileSize){
+                        squares.color=if((x/tileSize+y/tileSize)%2==0)Color.WHITE else Color.LTGRAY
+                        canvas.drawRect(x.toFloat(),y.toFloat(),(x+tileSize).toFloat(),(y+tileSize).toFloat(),squares)
+                    }
+                    canvas.restoreToCount(state)
+                }
+                super.onDraw(canvas)
+            }
+        }
+        preview.scaleType=ImageView.ScaleType.FIT_CENTER
+        preview.setImageBitmap(b)
+        addView(preview,-1,(height*a.resources.displayMetrics.density).toInt())
     }
     fun open(){readIndex(null)}
     private fun readIndex(resume:Int?){

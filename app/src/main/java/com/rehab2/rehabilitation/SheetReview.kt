@@ -129,17 +129,21 @@ object SheetReview {
     }
     fun quality(w:Int,h:Int,pixels:IntArray):Quality{
         require(w in 1..224 && h in 1..224 && pixels.size==w*h)
-        var min=255;var max=0;var visible=0;var border=0
+        var min=255;var max=0;var visible=0;var border=0;var opaqueRim=false;var clear=false
         pixels.forEachIndexed{i,p->
             val alpha=p ushr 24
             if(alpha>=32)visible++
             val dark=minOf(p ushr 16 and 255,p ushr 8 and 255,p and 255)
             val tone=255-(255-dark)*alpha/255
             min=minOf(min,tone);max=maxOf(max,tone)
-            if(tone<205 && (i%w==0 || i%w==w-1 || i/w==0 || i/w==h-1))border++
+            if(alpha<32)clear=true
+            if(i%w==0 || i%w==w-1 || i/w==0 || i/w==h-1){
+                if(tone<205)border++
+                if(alpha>=128)opaqueRim=true
+            }
         }
         val several=regions(w,h,pixels).count{it.right-it.x>=12 && it.bottom-it.y>=12}>1
-        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0,several,pattern(w,h,pixels))
+        return Quality(minOf(w,h)<32,border>0 || (clear && opaqueRim),max-min<24 || visible*100<pixels.size,visible==0,several,pattern(w,h,pixels))
     }
 
     /** Validate the exact private PNG produced by the editor again at commit and replay. */
@@ -216,18 +220,21 @@ object SheetReview {
 
     /** Verify the actual undo target inside the transaction. An unreadable prior
      * foreign key or image leaves the current batch and undo action intact. */
-    private fun validateUndo(db:RehabDatabase,owner:String,entries:JSONArray,active:()->Boolean){
+    private fun verifiedIndex(db:RehabDatabase,owner:String,entries:JSONArray,active:()->Boolean):Map<String,String>{
         require(entries.length()<=240)
-        val seen=HashSet<String>()
+        val index=linkedMapOf<String,String>()
         for(i in 0 until entries.length()){
             check(active())
             val id=entries.getString(i)
             require(id.startsWith("sheet_") && "sheet_"+UUID.fromString(id.removePrefix("sheet_")).toString()==id)
             val item=checkNotNull(db.record(owner,"content",id)).value
-            check(item.getString("module")=="sheet_review" && seen.add(item.getString("meaning")))
+            val key=item.getString("meaning")
+            check(item.getString("module")=="sheet_review" && key.matches(Regex("[A-Za-z0-9_-]{1,160}")) &&
+                index.put(key,id)==null)
             verifiedPng(item.getString("image"),item.getString("hash"))
             require(listOf("sl","uk","speechSl","speechUk").all{item.getString(it).let{v->v.isNotBlank() && v.length<=300}})
         }
+        return index
     }
     @JvmOverloads fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>,active:()->Boolean={true}):Long=db.atomic {
         check(active())
@@ -235,9 +242,16 @@ object SheetReview {
         val old=db.record(owner,"state",HEAD)
         check((old?.revision?:0)==expected)
         // Keep the entire private review journal bounded, including superseded batches.
-        val total=(old?.value?.optLong("storedChars")?:0L)+items.sumOf{it.image.length.toLong()}
-        val count=(old?.value?.optLong("storedCount")?:0L)+items.size
+        val prior=old?.value?.getJSONArray("entries")?:JSONArray()
+        val previousCount=old?.value?.getLong("storedCount")?:0L
+        val previousChars=old?.value?.getLong("storedChars")?:0L
+        require(previousCount in prior.length().toLong()..240L && previousChars in 0L..12582912L)
+        val total=previousChars+items.sumOf{it.image.length.toLong()}
+        val count=previousCount+items.size
         require(total in 1..12582912L && count in 1..240L)
+        // Do not advance to an undo pointer that is already known to be broken.
+        // In particular, a new version of the same meaning must not hide damage.
+        val previous=verifiedIndex(db,owner,prior,active)
         val list=JSONArray()
         for(c in items){
             require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
@@ -252,15 +266,8 @@ object SheetReview {
         }
         // Newest approved proposals first. A second page cannot hide the first
         // batch. A revised meaning keeps its previous image in the undo snapshot.
-        val prior=old?.value?.optJSONArray("entries")?:JSONArray()
         val known=items.mapTo(mutableSetOf()){it.meaning}
-        check(prior.length()<=240)
-        for(i in 0 until prior.length()){
-            val id=prior.getString(i)
-            val record=checkNotNull(db.record(owner,"content",id)).value
-            check(record.getString("module")=="sheet_review")
-            if(known.add(record.getString("meaning")))list.put(id)
-        }
+        for((key,id) in previous)if(key !in known)list.put(id)
         // Only a private review batch. No activation in the patient's tree or sync outbox.
         check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list).put("storedChars",total).put("storedCount",count)
@@ -270,7 +277,7 @@ object SheetReview {
         check(active())
         val old=checkNotNull(db.record(owner,"state",HEAD))
         check(old.revision==expected && old.value.getBoolean("undo"))
-        validateUndo(db,owner,old.value.getJSONArray("prior"),active)
+        verifiedIndex(db,owner,old.value.getJSONArray("prior"),active)
         check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false)
             .put("storedChars",old.value.getLong("storedChars")).put("storedCount",old.value.getLong("storedCount"))).also{check(active())}

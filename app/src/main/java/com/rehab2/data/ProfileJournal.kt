@@ -72,6 +72,40 @@ internal class ProfileJournal(
         authorize()
         return rows().filter { scope.state(it.value)=="pending" }.map { it.value.getJSONObject("event") }
     }
+    /** Re-open the durable entry just before dispatch. A previously enumerated
+     * request is not authority to send after a correction, reset or role change.
+     * Hold superseded ciphertext locally. Never rewrite a clinical result or an
+     * operation that may already have reached the server on a lost response. */
+    fun forDispatch(eventId:String,permission:com.rehab2.patient.UsageStore.Permission):JSONObject?=db.atomic {
+        val key=authorize()
+        val guide=com.rehab2.rehabilitation.PersonalGuide(db,local)
+        check(permission.enabled && guide.permission()==permission)
+        val row=checkNotNull(db.record(local,"sync",outId(eventId)))
+        check(belongs(row.value))
+        if(scope.state(row.value)!="pending")return@atomic null
+        val event=row.value.getJSONObject("event")
+        check(event.getString("eventId")==eventId)
+        if(event.getString("kind")=="aiMemory"){
+            check(event.get("id")==eventId && event.getLong("expected")==0L && event.get("deleted")==false)
+            val delta=ProfileDelta(shared,"aiMemory",eventId,eventId,0,false)
+            val box=event.getJSONObject("value")
+            val nonce=decode(box.getString("nonce"))
+            require(box.getInt("v")==1 && nonce.size==12)
+            val content=delta.open(key,nonce+decode(box.getString("ciphertext")))
+            val at=try {
+                val value=JSONObject(String(content,Charsets.UTF_8))
+                check(value.get("eventId")==eventId)
+                com.rehab2.rehabilitation.GuideExchange.number(value,"at",Long.MAX_VALUE).also{require(it>0)}
+            }finally{content.fill(0)}
+            if(at<=guide.since() || guide.exclusions(permission).any{it.getString("exclude")==eventId}){
+                db.put(local,"sync",row.id,row.revision,row.value.put("state","withdrawn"))
+                authorize()
+                return@atomic null
+            }
+        }
+        authorize()
+        event
+    }
     // A conflict retains the original encrypted draft. It is never silently rebased.
     fun finish(eventId:String,acceptedRevision:Long?)=db.atomic {
         authorize()
