@@ -10,50 +10,139 @@ import org.json.*;
 /** Read-only, memory-only comparison. Never print filenames, IDs, labels, keys or JSON. */
 public final class CompareProfileArchives {
     static void check(boolean valid)throws IOException { if(!valid)throw new IOException(); }
-    static byte[] readItems(InputStream stream)throws Exception {
+    static final class Inventory {
+        final Map<String,JSONObject> entries=new LinkedHashMap<>();
+        final Map<String,byte[]> files=new HashMap<>();
+        int missingLinks,duplicateLinks,slotConflicts,missingPages,invalidPositions;
+        void index(byte[] bytes)throws Exception{
+            var input=new JSONTokener(new String(bytes,StandardCharsets.UTF_8));
+            Object raw=input.nextValue();
+            check(input.nextClean()==0);
+            JSONArray rows=raw instanceof JSONArray?(JSONArray)raw:((JSONObject)raw).getJSONArray("items");
+            check(rows.length()>0 && rows.length()<=100000);
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);
+                String id=row.getString("id");
+                check(!id.isBlank() && id.equals(id.trim()) && entries.put(id,row)==null);
+            }
+            Set<String> pages=new HashSet<>();
+            Map<String,Set<Integer>> slots=new HashMap<>();
+            for(JSONObject row:entries.values()){
+                for(String key:List.of("children","visibleUnderIds")){
+                    if(row.isNull(key))continue;
+                    JSONArray links=row.getJSONArray(key);
+                    Set<String> seen=new HashSet<>();
+                    for(int i=0;i<links.length();i++){
+                        String id=links.getString(i);
+                        if(!entries.containsKey(id))missingLinks++;
+                        if(!seen.add(id))duplicateLinks++;
+                    }
+                }
+                if(row.isNull("placements"))continue;
+                JSONArray placements=row.getJSONArray("placements");
+                for(int i=0;i<placements.length();i++){
+                    JSONObject p=placements.getJSONObject(i);
+                    String page=p.getString("pageId").trim();
+                    Object position=p.get("position5x5");
+                    if(page.isEmpty()||!(position instanceof Integer)||((Integer)position)<1||((Integer)position)>25){
+                        invalidPositions++;continue;
+                    }
+                    pages.add(page);
+                    if(!slots.computeIfAbsent(page,x->new HashSet<>()).add((Integer)position))slotConflicts++;
+                }
+            }
+            for(JSONObject row:entries.values())if("open_page".equals(row.optString("actionType")) &&
+                !pages.contains(row.optString("targetPageId").trim()))missingPages++;
+        }
+        String counts(){
+            return "missingLinks="+missingLinks+" duplicateLinks="+duplicateLinks+" missingPages="+missingPages+
+                " slotConflicts="+slotConflicts+" invalidPositions="+invalidPositions;
+        }
+    }
+    static void path(String name)throws IOException{
+        check(!name.isEmpty() && name.length()<=1024 && !name.contains("\\") && !name.contains(":"));
+        String[] parts=name.split("/",-1);
+        check(parts.length<=32);
+        for(String part:parts)check(!part.isEmpty()&&!part.endsWith(".")&&!part.endsWith(" ")&&
+            part.chars().noneMatch(Character::isISOControl));
+    }
+    static Inventory readItems(InputStream stream)throws Exception {
         DataInputStream in=new DataInputStream(new BufferedInputStream(stream));
         check(in.readInt()==0x52484131);
         int count=in.readInt();check(count>0&&count<=100000);
-        byte[] selected=null;
+        Inventory inventory=new Inventory();
+        Set<String> seen=new HashSet<>(),dirs=new HashSet<>();
+        dirs.add("");
+        int metadata=0;
+        long total=0;
+        byte[] buffer=new byte[65536];
+        try{
         for(int i=0;i<count;i++){
             int kind=in.readUnsignedByte(),n=in.readInt();
             check((kind==0||kind==1)&&n>0&&n<=4096);
-            String path=new String(in.readNBytes(n),StandardCharsets.UTF_8);
+            check((metadata+=n+64)<=16*1024*1024);
+            byte[] raw=in.readNBytes(n);
+            String path=new String(raw,StandardCharsets.UTF_8);
+            path(path);
+            check(raw.length==n && Arrays.equals(raw,path.getBytes(StandardCharsets.UTF_8)) &&
+                seen.add(path.toLowerCase(Locale.ROOT)) &&
+                dirs.contains(path.substring(0,Math.max(0,path.lastIndexOf('/')))));
             long length=in.readLong();check(length>=0&&length<=8L*1024*1024*1024);
+            check((total+=length)<=ProtectedEnvelope.STREAM_LIMIT-16*1024*1024);
             byte[] expected=in.readNBytes(32);
+            MessageDigest hash=MessageDigest.getInstance("SHA-256");
+            if(kind==0){
+                check(length==0 && MessageDigest.isEqual(expected,hash.digest()));
+                dirs.add(path);continue;
+            }
             if(path.equals("external-0/NovaRehab/data/aac_items.json")){
-                check(selected==null&&kind==1&&length>0&&length<=16777216);
-                selected=in.readNBytes((int)length);
-                check(selected.length==length&&MessageDigest.isEqual(expected,MessageDigest.getInstance("SHA-256").digest(selected)));
-            }else in.skipNBytes(length);
+                check(length>0&&length<=16777216);
+                byte[] selected=in.readNBytes((int)length);
+                try{
+                    check(selected.length==length && MessageDigest.isEqual(expected,hash.digest(selected)));
+                    inventory.index(selected);
+                }finally{Arrays.fill(selected,(byte)0);}
+            }else{
+                for(long remaining=length;remaining>0;){
+                    int bytes=in.read(buffer,0,(int)Math.min(buffer.length,remaining));
+                    check(bytes>0);hash.update(buffer,0,bytes);remaining-=bytes;
+                }
+                check(MessageDigest.isEqual(expected,hash.digest()));
+            }
+            inventory.files.put(path,expected);
         }
-        check(in.readInt()==0x454e4431 && in.read()==-1 && selected!=null);
-        return selected;
+        check(in.readInt()==0x454e4431 && in.read()==-1 && !inventory.entries.isEmpty());
+        return inventory;
+        }finally{Arrays.fill(buffer,(byte)0);}
     }
-    static Map<String,JSONObject> load(String file)throws Exception{
+    static Inventory load(String file)throws Exception{
         char[] key=new char[64];
-        byte[] bytes=null;
         try(InputStream encrypted=new BufferedInputStream(new FileInputStream(file));
             PipedInputStream input=new PipedInputStream(256*1024);
             PipedOutputStream pipe=new PipedOutputStream(input)){
             for(int i=0;i<64;i++){int b=System.in.read();check(b>=0&&b<=127);key[i]=(char)b;}
-            FutureTask<byte[]> task=new FutureTask<>(()->{try(input){return readItems(input);}});
+            FutureTask<Inventory> task=new FutureTask<>(()->{try(input){return readItems(input);}});
             Thread worker=new Thread(task);worker.setDaemon(true);worker.start();
             check(ProtectedEnvelope.readStream(key,encrypted,pipe)>0);
             pipe.close();
-            bytes=task.get();
-            Object raw=new JSONTokener(new String(bytes,StandardCharsets.UTF_8)).nextValue();
-            JSONArray rows=raw instanceof JSONArray?(JSONArray)raw:((JSONObject)raw).getJSONArray("items");
-            Map<String,JSONObject> entries=new HashMap<>();
-            for(int i=0;i<rows.length();i++){
-                JSONObject row=rows.getJSONObject(i);
-                String id=row.getString("id");
-                check(!id.isBlank()&&entries.put(id,row)==null);
-            }
-            return entries;
-        }finally{Arrays.fill(key,'\0');if(bytes!=null)Arrays.fill(bytes,(byte)0);}
+            return task.get();
+        }finally{Arrays.fill(key,'\0');}
     }
-    static void compare(Map<String,JSONObject>a,Map<String,JSONObject>b){
+    static void compare(Inventory left,Inventory right){
+        var a=left.entries;var b=right.entries;
+        int changedFiles=0,commonFiles=0;
+        for(var e:left.files.entrySet()){
+            byte[] other=right.files.get(e.getKey());
+            if(other==null)continue;
+            commonFiles++;
+            if(!MessageDigest.isEqual(e.getValue(),other))changedFiles++;
+        }
+        System.out.printf("filesOnlyFirst=%d filesOnlySecond=%d filesChanged=%d sameItemOrder=%b%n",
+            left.files.size()-commonFiles,right.files.size()-commonFiles,changedFiles,
+            new ArrayList<>(a.keySet()).equals(new ArrayList<>(b.keySet())));
+        System.out.println("first "+left.counts());
+        System.out.println("second "+right.counts());
+        System.out.println("activation=false rendered=NOT_TESTED privateBindings=NOT_VERIFIED");
         int changed=0,common=0;
         Map<String,Integer> categories=new TreeMap<>();
         for(String id:a.keySet()){
@@ -68,7 +157,7 @@ public final class CompareProfileArchives {
                 if(new JSONObject().put("v",x.opt(k)).similar(new JSONObject().put("v",y.opt(k))))continue;
                 String field=k.toLowerCase(Locale.ROOT);
                 groups.add(field.matches(".*(label|translation|caption|title).*")?"labels":
-                    field.matches(".*(children|parent|target|action|position|order|hidden|page).*")?"navigation":
+                    field.matches(".*(children|visibleunder|placement|priority|parent|target|action|position|order|hidden|page).*")?"navigation":
                     field.matches(".*(speech|audio|speak|voice).*")?"speech":
                     field.matches(".*(image|photo|icon).*")?"images":"other");
             }
@@ -79,7 +168,8 @@ public final class CompareProfileArchives {
     }
     public static void main(String[] args) {
         try{
-            Map<String,JSONObject> left=load(args[0]),right=load(args[1]);
+            check(args.length==2 && !java.nio.file.Files.isSameFile(java.nio.file.Path.of(args[0]),java.nio.file.Path.of(args[1])));
+            Inventory left=load(args[0]),right=load(args[1]);
             check(System.in.read()==-1);compare(left,right);
         }catch(Exception e){System.err.println("Comparison blocked: "+e.getClass().getSimpleName()+" at "+
             Arrays.stream(e.getStackTrace()).filter(x->x.getClassName().equals(CompareProfileArchives.class.getName()))

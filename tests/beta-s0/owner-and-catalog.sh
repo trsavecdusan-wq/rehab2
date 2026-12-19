@@ -14,3 +14,6 @@ java -cp "$cp" ReviewedCatalogTest
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/security/ProfileKeyEnvelope.java" tools/ProfileGrantIssuer.java tests/beta-s0/ProfileGrantIssuerTest.java
 java -cp "$cp" ProfileGrantIssuerTest
+
+javac -encoding UTF-8 -cp "$cp" -d "$out" tools/CompareProfileArchives.java tests/beta-s0/CompareProfileArchivesTest.java
+java -Xmx192m -cp "$cp" com.rehab2.data.CompareProfileArchivesTest
