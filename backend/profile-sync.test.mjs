@@ -290,3 +290,33 @@ test('Reviewed activity protocol rejects unsupported writes before they can bloc
   await assert.rejects(send(row('test',0,'profile')),{status:412});
   assert.equal(writes,4);
 });
+
+test('Offline activation requires distinct sealed packages approved for every tablet in this epoch',async()=>{
+  const g=reviewedGroup();
+  const pin=i=>hash('synthetic-package-'+i);
+  const approval=i=>g.review.approvals[members[i].owner];
+  approval(0).enrollment=pin(0);
+  assert.throws(()=>createProfileSync({groups:[g]}));
+  approval(1).enrollment=pin(0);
+  assert.throws(()=>createProfileSync({groups:[g]}));
+  approval(1).enrollment=pin(1);
+  let clock=200;
+  const api=createProfileSync({groups:[g],now:()=>clock,store:{}});
+  const bind=(i,extra={})=>api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,enrollment:pin(i),...extra}));
+  for(const i of [0,1]){
+    assert.deepEqual(await bind(i),{accepted:true,epoch:1,start:100,end:500});
+    await assert.rejects(bind(i,{enrollment:pin(1-i)}),{status:403});
+    for(const field of ['inventory','catalog','epoch','shared']){
+      await assert.rejects(bind(i,{[field]:'other'}),{status:412});
+    }
+    const status=await api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2}));
+    assert.ok(!JSON.stringify(status).includes(pin(i)));
+  }
+  clock=500;
+  await assert.rejects(bind(0),{status:403});
+  clock=300;
+  api.retire(group.id,1);
+  await assert.rejects(bind(1),{status:403});
+  await assert.rejects(createProfileSync({groups:[reviewedGroup()],now:()=>200})
+      .handle(members[0].owner,'binding',body(0,{exchangeVersion:2,enrollment:pin(0)})),{status:403});
+});

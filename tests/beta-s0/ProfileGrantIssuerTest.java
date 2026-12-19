@@ -1,0 +1,59 @@
+import com.rehab2.security.ProfileKeyEnvelope;
+import java.security.*;
+import java.util.*;
+import org.json.*;
+import java.nio.charset.StandardCharsets;
+
+public class ProfileGrantIssuerTest {
+    interface Attempt {void run()throws Exception;}
+    static void denied(Attempt x)throws Exception{
+        try{x.run();}catch(GeneralSecurityException|IllegalArgumentException|JSONException e){return;}
+        throw new AssertionError("Expected refusal");
+    }
+    static void check(boolean b){if(!b)throw new AssertionError();}
+    public static void main(String[] args)throws Exception{
+        KeyPairGenerator generator=KeyPairGenerator.getInstance("RSA");generator.initialize(3072);
+        var keys=List.of(generator.generateKeyPair(),generator.generateKeyPair());
+        JSONObject g=new JSONObject().put("id","demo").put("epoch",1);
+        JSONArray members=new JSONArray();g.put("members",members);
+        var catalog="c".repeat(64);
+        JSONObject approvals=new JSONObject(),inventory=new JSONObject();
+        var review=new JSONObject().put("confirmed",true).put("exchangeVersion",2).put("epoch",1)
+            .put("catalog",catalog).put("approvals",approvals).put("inventories",inventory);
+        g.put("review",review);
+        Map<String,byte[]> requests=new LinkedHashMap<>();
+        for(int i=0;i<2;i++){
+            String device=(""+i).repeat(64),profile="p"+i,inv=(""+(3+i)).repeat(64);
+            inventory.put(device,inv);
+            members.put(new JSONObject().put("owner",device).put("profile",profile).put("role","tablet"));
+            var request=new JSONObject().put("version",1).put("device",device).put("profile",profile).put("permission",2)
+                .put("previous",0).put("shared","").put("publicKey",Base64.getEncoder().encodeToString(keys.get(i).getPublic().getEncoded()));
+            byte[] data=request.toString().getBytes(StandardCharsets.UTF_8);requests.put(device,data);
+            approvals.put(device,new JSONObject().put("epoch",1).put("profile",profile).put("inventory",inv)
+                .put("catalog",catalog).put("request",ProfileKeyEnvelope.digest(data)).put("start",1).put("end",100));
+        }
+        var files=ProfileGrantIssuer.issue(g,requests,50);
+        var group=ProfileGrantIssuer.parse(files.get("group"));
+        check(!group.toString().contains("sealed") && !group.toString().contains("publicKey"));
+        byte[][] recovered=new byte[2][];
+        for(int i=0;i<2;i++){
+            String device=(""+i).repeat(64);
+            var pin=group.getJSONObject("review").getJSONObject("approvals").getJSONObject(device).getString("enrollment");
+            check(pin.equals(ProfileKeyEnvelope.digest(files.get(device))));
+            var packageData=ProfileGrantIssuer.parse(files.get(device));
+            byte[] sealed=Base64.getDecoder().decode(packageData.getString("sealed"));
+            recovered[i]=ProfileKeyEnvelope.open(keys.get(i).getPrivate(),sealed);
+            final int other=1-i;
+            denied(()->ProfileKeyEnvelope.open(keys.get(other).getPrivate(),sealed));
+        }
+        check(recovered[0].length==32 && Arrays.equals(recovered[0],recovered[1]));
+        denied(()->ProfileGrantIssuer.issue(g,requests,100));
+        denied(()->ProfileGrantIssuer.issue(group,requests,2));
+        review.put("confirmed",false);denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        review.put("confirmed",true);
+        members.getJSONObject(0).put("role","phone");denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        members.getJSONObject(0).put("role","tablet");
+        requests.put("1".repeat(64),requests.get("0".repeat(64)));denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        System.out.println("PASS offline enrollment, two recipients, device isolation, operator review, expiry, role, replay");
+    }
+}

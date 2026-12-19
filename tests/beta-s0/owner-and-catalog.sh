@@ -11,3 +11,6 @@ bash tests/package-fg/download-json.sh
 cp="$out:build/fg-test-libs/json.jar"
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/ProfileDelta.java" "$src/data/ReviewedCatalog.java" tests/package-fg/ReviewedCatalogTest.java
 java -cp "$cp" ReviewedCatalogTest
+
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/security/ProfileKeyEnvelope.java" tools/ProfileGrantIssuer.java tests/beta-s0/ProfileGrantIssuerTest.java
+java -cp "$cp" ProfileGrantIssuerTest

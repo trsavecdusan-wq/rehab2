@@ -40,21 +40,29 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     }
     const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
     const owners=new Set();
+    const pinned=g.members.map(d=>review?.approvals?.[d?.owner]?.enrollment);
+    if(pinned.some(v=>v!==undefined)){
+      ensure(v2 && pinned.every(digest) && new Set(pinned).size===pinned.length);
+    }
     for(const device of g.members){
       ensure(device?.role==='tablet'&&id(device.profile)&&typeof device.owner==='string'&&/^[a-f0-9]{64}$/.test(device.owner));
       const k=key(device.owner,device.profile);
       ensure(!members.has(k));
       ensure(!owners.has(device.owner));
       owners.add(device.owner);
-      let window=null;
+      let window=null,enrollment=null;
       if(v2){
         const approval=review.approvals?.[device.owner];
         ensure(ready && approval?.profile===device.profile && approval.epoch===g.epoch &&
           approval.inventory===review.inventories[device.owner] && approval.catalog===review.catalog &&
           number(approval.start) && number(approval.end) && approval.end>approval.start);
         window={start:approval.start,end:approval.end};
+        if(approval.enrollment!==undefined){
+          ensure(digest(approval.enrollment));
+          enrollment=approval.enrollment;
+        }
       }
-      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,window,v2,slot:roster[owners.size-1],
+      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,window,v2,enrollment,slot:roster[owners.size-1],
         catalog:ready?review.catalog:null,inventory:ready?review.inventories[device.owner]:null});
     }
   }
@@ -104,6 +112,15 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       };
       if(grant.v2)ensure(body.exchangeVersion===2,412);
       if(action==='binding'){
+        // A pinned offline package is never returned by the service. Only a
+        // locally held package for this exact device and review can be approved.
+        if(body.enrollment!==undefined){
+          ensure(grant.v2 && grant.enrollment && grant.enrollment===body.enrollment,403);
+          ensure(body.shared===grant.shared && body.epoch===grant.epoch &&
+            body.catalog===grant.catalog && body.inventory===grant.inventory,412);
+          requireActive(grant);
+          return {accepted:true,epoch:grant.epoch,start:grant.window.start,end:grant.window.end};
+        }
         grant.slot.lastSeen=now();
         return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,...(grant.v2?{exchangeVersion:2}:{}),
           ...(grant.publisher?{stageCatalog:true,canPublish:grant.publisher===owner}:{}),
