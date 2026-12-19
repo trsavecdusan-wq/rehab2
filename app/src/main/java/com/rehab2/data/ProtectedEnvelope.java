@@ -113,7 +113,9 @@ public final class ProtectedEnvelope {
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(bytes);
         out.write(header);out.writeLong(index);return bytes.toByteArray();
     }
-    private static long readStream(char[] password,InputStream encrypted,OutputStream stage)throws Exception {
+    // Also used by the package-local offline inventory reader. Treat staged bytes as
+    // untrusted until the final authenticated record has been verified and this returns.
+    static long readStream(char[] password,InputStream encrypted,OutputStream stage)throws Exception {
         DataInputStream input=new DataInputStream(encrypted);
         byte[] header=new byte[21];input.readFully(header);
         if(!Arrays.equals(STREAM_MAGIC,Arrays.copyOf(header,5)))throw new GeneralSecurityException("Unsupported streaming backup");

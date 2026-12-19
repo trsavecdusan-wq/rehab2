@@ -234,6 +234,7 @@ object LiveReporting {
                 com.rehab2.data.ProfileExchange.current(c,patient)?.let { grant->
                     grant.requireCurrent(c)
                     request.put("sharedProfile",grant.shared).put("sharedEpoch",grant.epoch)
+                        .put("catalog",grant.catalog).put("inventory",grant.inventory)
                 }
                 if(summary){
                     // No delivery attempt before connectivity. Persist the first attempt

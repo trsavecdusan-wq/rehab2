@@ -8,13 +8,21 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: SM-X306B potrebuje dovoljenje Android za USB. SM-T575 potrebuje potrditev prvega lastništva na napravi. Osebnih kod ne pošiljaj.
+USER_ACTION: SM-T575 potrebuje enkratno lokalno potrditev lastništva. Dovoljenje USB na SM-X306B je potrjeno. Osebnih kod ne pošiljaj.
 SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
 TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
 
-## SYNC01–06 · razvoj po d5993a71
+## SYNC01 in SYNC03 · pregled pred prvo izmenjavo
+
+- VERIFIED na napravah. ADB je zaznal vse tri naprave z 1.2.1092. Kontrolni vsoti trenutnih datotek aac_items.json na obeh tablicah se ujemata s pripadajočima popisoma. Na SM-X306B so dostopne nastavitve. Za prvi lastniški korak SM-T575 je lokalno preverjena pristnost celotne zahtevane starejše kopije in popravljen lokalni zaganjalnik. To ni dokaz uspešnega vnosa.
+- Primerjava predhodnih popisov ima 1047 ujemanj, 4 razlike, 1 datoteko samo na prvi in 814 samo na drugi. Enaka vsebina 1010 skupnih datotek ikon še ne dokazuje enakih osebnih slik na mreži. Ponovljiva primerjava poteka z orodjema tools/compare_profile_inventory.py in tools/Compare-RehabArchives.ps1. Drugo orodje primerja zapise po ID iz dveh overjenih kopij v pomnilniku. V nobenem izpisu ni osebnih vsebin.
+- Drevesi imata 500 in 492 zapisov, 8 samo na prvi, 84 enakih in 408 različnih skupnih zapisov. Po imenih polj so razlike pri 332 slikovnih vezavah, 202 govornih zapisih, 50 napisih, 4 navigacijskih in 8 drugih zapisih. Skupine se prekrivajo. To ni vizualna potrditev ali ocena pravilnosti. Pred aktivacijo sta potrebna sveža primerjava in potrjeni končni katalog. Brez avtomatske izbire vira.
+- PARTIAL v razvojni kodi. STIKI IN KLICI → SINHRONIZACIJA PROFILA prikazuje čas zadnjega preverjenega stika registriranih tablic, uspešen zaključek uskladitve, lokalno čakalno vrsto, napake in konflikte. Časi stikov na strežniku so začasni. Gumb SINHRONIZIRAJ ZDAJ ne sproži pošte. Brez podatkovne odobritve je onemogočen. Prikaz trenutno zajema le dejavnosti in statistiko.
+- Preizkušenih 30 strežniških primerov s sintetičnimi podatki in lokalno prevajanje Android. Za podatkovni prenos je potrebna ločena odobritev za generacijo skupine, oba popisa in skupni katalog. Niti ta odobritev ne omogoči neposrednega prepisovanja datotek. Produkcijske storitve in OTA niso spremenjeni. Ostajajo varna dodelitev skupnega podatkovnega ključa, preverjanje trenutnega stanja ob uvozu, uporaba potrjenega kataloga, preostali tipi zapisov ter fizični preizkusi obeh smeri, izpada in sočasnosti. Skupno zvonjenje potrebuje dve preverjeni registraciji za klice.
+
+## SYNC01–06 · zgodovinsko stanje po d5993a71
 
 - PARTIAL. Produkcijska konfiguracija in javni OTA ostajata nespremenjena. Dostop na SM-X306B je še unauthorized, SM-T575 potrebuje prvi lastniški korak. Pri fizičnem pregledu ni bilo prenosa ali spreminjanja podatkov.
 - Razvojni usmerjevalnik ima zdaj opt-in poti binding, push in changes. Brez ločene izrecne podatkovne odobritve so zaprte. Članstvo za klice ne zadostuje. Za vsak sprejet zapis so revizija, zaporedje in potrdilo del istega pogojnega zapisa Firestore. Različni vsebini na isti reviziji se ne prepišeta. Profil ima skupno evidenco pošte po naslovu in terminu oziroma klicu. Različni vsebini se obravnavata kot konflikt.

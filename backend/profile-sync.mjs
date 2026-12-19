@@ -10,17 +10,28 @@ const key=(owner,profile)=>JSON.stringify([owner,profile]);
 
 // Explicit data grants only. CALL_PATIENT_GROUPS and phone pairing grant no access.
 // The operator provisions one stable ID per patient and rotates the key epoch on revocation.
-export function createProfileSync({env=process.env,groups=JSON.parse(env.PROFILE_SYNC_GROUPS||'[]'),store}={}) {
+export function createProfileSync({now=Date.now,env=process.env,groups=JSON.parse(env.PROFILE_SYNC_GROUPS||'[]'),store}={}) {
   const members=new Map(),seen=new Set();
   ensure(Array.isArray(groups));
   for(const g of groups){
     ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=12);
     seen.add(g.id);
+    // The operator pins the user's final manifest and both reviewed inventories.
+    // A call group or a successful upload cannot elect a source tablet.
+    const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+    const review=g.review;
+    const ready=review?.confirmed===true&&review.epoch===g.epoch&&digest(review.catalog)&&
+      g.members.length>=2&&g.members.every(d=>digest(review.inventories?.[d?.owner]));
+    const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
+    const owners=new Set();
     for(const device of g.members){
       ensure(device?.role==='tablet'&&id(device.profile)&&typeof device.owner==='string'&&/^[a-f0-9]{64}$/.test(device.owner));
       const k=key(device.owner,device.profile);
       ensure(!members.has(k));
-      members.set(k,{shared:g.id,epoch:g.epoch});
+      ensure(!owners.has(device.owner));
+      owners.add(device.owner);
+      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,slot:roster[owners.size-1],
+        catalog:ready?review.catalog:null,inventory:ready?review.inventories[device.owner]:null});
     }
   }
   return {
@@ -34,10 +45,12 @@ export function createProfileSync({env=process.env,groups=JSON.parse(env.PROFILE
       if(!call&&body.kind!=='events')return {owner,body};
       // Never reroute a pre-enrollment outbox automatically. A grouped sender must
       // name the same profile and have migrated old uncertain receipts first.
+      ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
       ensure(body.sharedProfile===grant.shared && body.sharedEpoch===grant.epoch,409);
+      const {inventory,catalog,...report}=body;
       if(!call&&body.summaryKind===undefined){
         ensure(body.stream==='events',409);
-        return {owner,body};
+        return {owner,body:report};
       }
       ensure(Array.isArray(body.to)&&body.to.length===1&&typeof body.to[0]==='string');
       const target=body.to[0].trim().toLowerCase();
@@ -45,14 +58,20 @@ export function createProfileSync({env=process.env,groups=JSON.parse(env.PROFILE
         number(body.closedAt)&&body.closedAt>0&&body.closedAt%60000===0&&body.closedAt<=body.createdAt);
       const identity=call?['call',call[2]]:['summary',body.summaryKind,body.closedAt];
       // Epoch, device, creation time, language and text cannot create a second receipt.
-      return {owner:hash('profile-mail/'+grant.shared),body:{...body,patient:grant.shared,id:hash(JSON.stringify([...identity,target]))}};
+      return {owner:hash('profile-mail/'+grant.shared),body:{...report,patient:grant.shared,id:hash(JSON.stringify([...identity,target]))}};
     },
     async handle(owner,action,body){
       ensure(id(body.profile),403);
       const grant=members.get(key(owner,body.profile));
       ensure(grant,403);
-      if(action==='binding')return {...grant};
+      if(action==='binding'){
+        grant.slot.lastSeen=now();
+        return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,
+          devices:grant.roster.map(slot=>({...slot,self:slot===grant.slot}))};
+      }
       ensure(body.shared===grant.shared&&body.epoch===grant.epoch,403);
+      ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
+      grant.slot.lastSeen=now();
       store??=firestoreProfileStore({env});
       const scope=hash(JSON.stringify([grant.shared,grant.epoch]));
       if(action==='changes'){
@@ -62,6 +81,8 @@ export function createProfileSync({env=process.env,groups=JSON.parse(env.PROFILE
       ensure(action==='push',404);
       let row;
       try{row=normalize(body.event);}catch{ensure(false);}
+      // No automatic replacement of AAC content before reviewed local staging.
+      ensure(!['layout','contentManifest','imageChunk','speechChunk','translation'].includes(row.kind),412);
       return store.push(scope,row);
     }
   };

@@ -8,8 +8,10 @@ import {createDelivery} from './delivery.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const tokens=['a','b','c'].map(k=>k.repeat(40));
 const members=tokens.slice(0,2).map((token,i)=>({owner:hash(token),role:'tablet',profile:'local'+i}));
-const group={id:'shared',epoch:1,members};
-const body=(i,other={})=>({profile:members[i].profile,shared:'shared',epoch:1,...other});
+const review={confirmed:true,epoch:1,catalog:hash('final'),inventories:Object.fromEntries(members.map((d,i)=>[d.owner,hash('snapshot'+i)]))};
+const approved=i=>({catalog:review.catalog,inventory:review.inventories[members[i].owner]});
+const group={id:'shared',epoch:1,members,review};
+const body=(i,other={})=>({profile:members[i].profile,shared:'shared',epoch:1,...approved(i),...other});
 function row(id,expected=0,kind='aiMemory'){
   return {id,eventId:randomBytes(16).toString('hex'),expected,kind,
     value:{v:1,nonce:randomBytes(12).toString('base64url'),ciphertext:randomBytes(100).toString('base64url')}};
@@ -96,7 +98,7 @@ test('one send per profile, recipient, time or call, including concurrent reques
       sent++;return {ok:true,json:async()=>({id:'accepted'})};
     }};
   const send=async(i,extra={},deliver=createDelivery(config))=>{
-    const report={patient:members[i].profile,sharedProfile:'shared',sharedEpoch:1,
+    const report={patient:members[i].profile,sharedProfile:'shared',sharedEpoch:1,...approved(i),
       kind:'events',summaryKind:'interim',closedAt:120000,id:'local-id-'+i,
       to:['one@example.invalid'],language:'sl',text:'Povzetek',createdAt:180000,...extra};
     const routed=profiles.report(members[i].owner,report);
@@ -112,4 +114,32 @@ test('one send per profile, recipient, time or call, including concurrent reques
   await assert.rejects(send(1,{...call,id:call.id.replace('call-final-','missed-'),text:'missed'}),{status:409});
   await assert.rejects(send(1,{sharedProfile:'another'}),{status:409});
   assert.equal(sent,4);
+});
+
+test('no first exchange until both inventories and the final catalog are confirmed',async()=>{
+  for(const entry of [undefined,{...review,confirmed:false},{...review,epoch:2},{...review,catalog:''},
+    {...review,inventories:{[members[0].owner]:hash('snapshot0')}}]){
+    const api=fixture().restart([{...group,review:entry}]);
+    const status=await api.handle(members[0].owner,'binding',body(0));
+    assert.equal(status.ready,false);
+    await assert.rejects(channel(api,0).push(row('first')),{status:412});
+    await assert.rejects(channel(api,1).changes(),{status:412});
+    assert.throws(()=>api.report(members[0].owner,{kind:'events',patient:'local0'}),{status:412});
+  }
+  const api=fixture().restart();
+  for(const extra of [{catalog:hash('unconfirmed')},approved(1),{inventory:undefined}]){
+    await assert.rejects(api.handle(members[0].owner,'push',body(0,{event:row('key'),...extra})),{status:412});
+  }
+  for(const kind of ['layout','translation','imageChunk','speechChunk','contentManifest']){
+    await assert.rejects(channel(api,0).push(row('key',0,kind)),{status:412});
+  }
+  assert.equal((await channel(api,1).changes()).records.length,0);
+});
+test('roster contains no credentials, hashes, local profiles or inferred online state',async()=>{
+  const api=createProfileSync({groups:[group],now:()=>123});
+  const get=i=>api.handle(members[i].owner,'binding',body(i));
+  assert.deepEqual(await get(0),{shared:'shared',epoch:1,ready:true,devices:[
+    {number:1,self:true,lastSeen:123},{number:2,self:false,lastSeen:0}]});
+  assert.deepEqual((await get(1)).devices,[{number:1,self:false,lastSeen:123},{number:2,self:true,lastSeen:123}]);
+  assert.throws(()=>createProfileSync({groups:[{...group,members:[members[0],{...members[0],profile:'other'}]}]}));
 });

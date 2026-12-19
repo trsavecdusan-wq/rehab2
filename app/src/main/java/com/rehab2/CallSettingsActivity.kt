@@ -51,7 +51,10 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         button(t("call.pairPhone")) {startActivity(Intent(this,CallPairActivity::class.java))}
         button(t("call.background")) {com.rehab2.calls.CallPush.setup(this)}
         button(t("call.connectedPhones")) {checkPhones()}
-        if(!com.rehab2.calls.CallNetwork.peer(this))button(t("call.binding.title")) { tabletBinding() }
+        if(!com.rehab2.calls.CallNetwork.peer(this)){
+            button(t("call.binding.title")) { tabletBinding() }
+            button(t("profile.sync.title")) { showProfileSync(patient) }
+        }
         button(t("call.history")) { com.rehab2.calls.CallMissed.showHistory(this) }
         button(t("call.previewGrid")) {
             com.rehab2.calls.CallPreview.prepare(this)

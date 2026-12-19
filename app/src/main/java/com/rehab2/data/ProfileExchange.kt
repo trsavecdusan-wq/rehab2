@@ -10,13 +10,15 @@ import com.rehab2.rehabilitation.LearningCatalog
 import com.rehab2.rehabilitation.PersonalGuide
 import com.rehab2.security.DeviceKey
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.UUID
 
 /** Only a separate local data grant and the matching remote registration allow exchange.
  * Neither a phone token nor an incoming-call group is sufficient. */
 internal object ProfileExchange {
     private const val ORIGIN="https://novarehab-backend.onrender.com"
-    data class Grant(val local:String,val shared:String,val epoch:Long,val device:String,val permission:Long) {
+    data class Grant(val local:String,val shared:String,val epoch:Long,val device:String,val permission:Long,
+                     val catalog:String,val inventory:String) {
         fun requireCurrent(c:Context) {
             check(local==LiveReporting.owner(c) && current(c,local)==this)
         }
@@ -29,7 +31,8 @@ internal object ProfileExchange {
     fun current(c:Context,local:String):Grant? {
         if(CallNetwork.peer(c))return null
         val row=LiveBackend.profileGrant(c,local)?:return null
-        val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"))
+        val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
+            row.optString("catalog",""),row.optString("inventory",""))
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
             grant.device==LiveBackend.tabletFingerprint(c))
         return grant
@@ -68,22 +71,83 @@ internal object ProfileExchange {
 
     /** Pull confirmed activities and measured intervals through the existing stores.
      * Unsupported kinds stop the page instead of discarding unprocessed changes. */
+    private fun matches(row:JSONObject,g:Grant)=row.optString("shared")==g.shared && row.optLong("epoch")==g.epoch
+    private const val STATUS="exchange_status"
+    private fun previous(db:RehabDatabase,g:Grant)=db.record(g.local,"sync",STATUS)?.value?.takeIf {
+        matches(it,g) && it.optString("device")==g.device && it.optLong("permission")==g.permission &&
+            it.optString("catalog")==g.catalog && it.optString("inventory")==g.inventory
+    } ?: JSONObject().put("shared",g.shared).put("epoch",g.epoch).put("device",g.device)
+        .put("permission",g.permission).put("catalog",g.catalog).put("inventory",g.inventory)
+
+    data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
+                      val devices:JSONArray=JSONArray(),val checked:Long=0)
+    fun status(c:Context,patient:String):Status {
+        val g=current(c,patient)?:return Status("disabled")
+        g.requireCurrent(c)
+        return RehabDatabase(c).use { db->
+            val row=previous(db,g)
+            val states=db.list(patient,"sync").filter{matches(it.value,g)}.map{it.value.optString("state")}
+            Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
+                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"))
+        }
+    }
+
+    // One writer for both manual and scheduled runs. Only a fully drained exchange
+    // advances the success time. Do not copy exception messages or response bodies.
     @Synchronized fun catchUp(c:Context,patient:String):Boolean {
-        val grant=current(c,patient)?:return true
+        val g=current(c,patient)?:return true // Local-only reports continue to work.
+        g.requireCurrent(c)
+        val row=RehabDatabase(c).use {previous(it,g)}
+        val result=try {
+            exchange(c,patient,g,row)
+        }catch(e:LiveBackend.HttpFailure){
+            when(e.code){401,403->"denied";409->"mismatch";412->"review";else->"server"}
+        }catch(_:java.io.IOException){"offline"}
+        catch(_:Exception){"error"}
+        g.requireCurrent(c)
+        row.put("result",result)
+        if(result=="success")row.put("last",System.currentTimeMillis())
+        if(result=="denied"||result=="mismatch"){row.remove("devices");row.remove("checked")}
+        RehabDatabase(c).use{ db->
+            val old=db.record(patient,"sync",STATUS)
+            if(old?.value?.toString()!=row.toString())db.put(patient,"sync",STATUS,old?.revision?:0,row)
+        }
+        return result=="success"
+    }
+
+    private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject):String {
         grant.requireCurrent(c)
         val identity=JSONObject().put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
+            .put("catalog",grant.catalog).put("inventory",grant.inventory)
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
             grant.requireCurrent(c)
             return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
                 track=false,boundOrigin=ORIGIN)
         }
         val server=request("binding")
-        check(server.getString("shared")==grant.shared&&server.getLong("epoch")==grant.epoch)
+        if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
+        val devices=server.optJSONArray("devices")?:return "review"
+        require(devices.length() in 1..12)
+        val safe=JSONArray()
+        var self=0
+        for(i in 0 until devices.length()){
+            val device=devices.getJSONObject(i)
+            val own=device.getBoolean("self")
+            if(own)self++
+            require(device.getInt("number")==i+1)
+            safe.put(JSONObject().put("number",i+1).put("self",own)
+                .put("lastSeen",device.getLong("lastSeen").also{require(it>=0)}))
+        }
+        require(self==1)
+        row.put("devices",safe).put("checked",System.currentTimeMillis())
+        if(!server.optBoolean("ready",false)||listOf(grant.catalog,grant.inventory).any{
+            !it.matches(Regex("[a-f0-9]{64}"))
+        })return "review"
         return RehabDatabase(c).use { db->
             val usage=UsageStore(db)
             val guide=PersonalGuide(db,patient)
             val permission=guide.permission()
-            check(permission.enabled && permission.revision==grant.permission)
+            if(!permission.enabled || permission.revision!=grant.permission)return@use "denied"
             fun allowed(){grant.requireCurrent(c);check(guide.permission()==permission)}
             val journal=ProfileJournal(db,patient,grant.shared,grant.epoch){allowed();grant.key(c)}
             val queued=journal.pending().size
@@ -146,9 +210,13 @@ internal object ProfileExchange {
                     // Received operations must never be published again with a fresh nonce.
                     journal.rememberRemote(delta.eventId)
                 }
-                if(!page.getBoolean("more"))return@use !deferred&&!journal.conflicted()&&journal.pending().isEmpty()
+                if(!page.getBoolean("more"))return@use when {
+                    journal.conflicted()->"conflict"
+                    deferred||journal.pending().isNotEmpty()->"pending"
+                    else->"success"
+                }
             }
-            false
+            "pending"
         }
     }
 }

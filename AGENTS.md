@@ -27,3 +27,9 @@ Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, p
 - PIN-i, ključi, žetoni, strojne nastavitve in dodeljena dovoljenja ostanejo lokalni. Osebne slike in občutljive podatke šifriraj ter omeji dostop na preverjene naprave. Ne pošiljaj surovih kopij nastavitev. Preklic naprave mora ustaviti dostop. Podatki iz drugega profila se ne smejo pomešati.
 - Brez povezave trajno hrani lokalne spremembe. Po ponovni povezavi samodejno nadaljuj. Uporabi stabilne identifikatorje dogodkov in preverjanje revizij. Ponovitev ne sme podvojiti statistike, ob konfliktu ohrani obe različici za razrešitev. Starejši zapis ne sme prepisati novejšega ali oživiti izbrisa. AI na vseh napravah upošteva iste potrjene izbire.
 - Pred zaključkom BETA 1 fizično preveri obe smeri, izpad in ponovni zagon, sočasna urejanja, ponovitev dostave, pridružitev nove tablice, preklic in omejitve telefona na ločenem testnem profilu. V register zapiši dokaze za vsak sklop. Ohranitev uporabnikovih podatkov in obstoječih povezav je obvezna.
+
+## Prvi prenos in potrjeni katalog
+
+- Pred prvim dejanskim prenosom primerjaj sveža popisa obeh tablic, preveri kopiji, povezave drevesa in osebne slike. Nobena naprava nima samodejne prednosti. Skupna osnova sme biti le uporabnikov končni potrjeni katalog. Ob vmesni spremembi popisov pred posegom ponovi primerjavo in zadrži sporne zapise.
+- Skrbniku prikaži povezane naprave, zadnji stik, zadnji uspešen prenos, čakajoče spremembe, napake in konflikte. SINHRONIZIRAJ ZDAJ mora uporabiti enake zaščite kot samodejna uskladitev.
+- Za vsako odprto zahtevo evidentiraj izvedbo, ciljne samodejne preizkuse, fizični dokaz, napake in ponovni preizkus. Zaključi jo šele ob izpolnjenih merilih. Ob zunanji oviri zapiši razlog in nadaljuj drugo izvedljivo nalogo. Od uporabnika zahtevaj samo nujne posege.
