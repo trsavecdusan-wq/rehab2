@@ -1,0 +1,119 @@
+package com.rehab2.data
+
+import com.rehab2.aac.ReportClock
+import com.rehab2.calls.CallContactStore
+import com.rehab2.rehabilitation.GuideExchange
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.UUID
+
+/** Only positive, typed projections. Absence of a local field never denotes
+ * deletion. Concurrent values remain visible until a reviewed decision. */
+internal class ProfileFields(private val db:RehabDatabase,private val local:String,
+    private val shared:String,private val epoch:Long,private val version:Int){
+    companion object {
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16)
+        val causal=bits.keys+"favorite"
+        fun enabled(version:Int,kind:String)=version in 7..34 && ((version-3) and bits.getValue(kind))!=0
+        private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
+            "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
+            "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
+            "games.gardenLevel" to 1..6,"games.coffeeLevel" to 1..3,"games.memoriesLevel" to 1..3)
+        val preferences=bounds.keys+setOf("learning.instructionLanguage","learning.wordLanguage")
+        fun schedule(field:String,raw:String):String{
+            require(field in setOf("interim","evening","weekly") && raw.length in 1..80)
+            return ReportClock.parse(raw,if(field=="interim")6 else 1).sorted()
+                .joinToString(","){java.lang.String.format(java.util.Locale.ROOT,"%02d:%02d",it/60,it%60)}
+        }
+        fun contact(c:CallContactStore.Contact):String{
+            CallContactStore.validate(c)
+            return JSONArray(listOf(c.name,c.group,c.phone,c.email,c.language)).toString()
+        }
+        fun decode(field:String,raw:String):CallContactStore.Contact{
+            val a=JSONArray(raw)
+            require(a.length()==5 && CallContactStore.identity(field)==field)
+            val s=List(5){a.get(it) as String}
+            require(s.none{it.any{ch->ch.isISOControl() || ch in '\u202a'..'\u202e' || ch in '\u2066'..'\u2069'}} && s[2].length<=40)
+            return CallContactStore.Contact(field,s[0],s[1],phone=s[2],email=s[3],language=s[4]).also{require(contact(it)==raw)}
+        }
+        fun validate(kind:String,field:String,data:String){
+            require(data.length in 1..1600 && field.length in 1..160)
+            when(kind){
+                "profile"->{
+                    require(field in preferences)
+                    val range=bounds[field]
+                    if(range==null)require(data in setOf("sl","uk"))
+                    else require(data.toInt().toString()==data && data.toInt() in range)
+                }
+                "contact"->decode(field,data)
+                "reporting"->require(schedule(field,data)==data)
+                else->error("UNKNOWN_FIELD")
+            }
+        }
+        fun checkWire(kind:String,id:String,value:JSONObject,version:Int){
+            require(enabled(version,kind) && value.length()==4 && value.get("eventId")==id)
+            GuideExchange.validateId(id)
+            require(id !in TvBookmarks.parents(value))
+            validate(kind,value.get("field") as String,value.get("data") as String)
+        }
+        private fun hash(s:String)=MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString(""){"%02x".format(it)}
+    }
+    data class Ref(val kind:String,val field:String)
+    data class View(val ref:Ref,val revision:Long,val base:String,val heads:Map<String,String>,val settled:Boolean){
+        val choices get()=heads.values.distinct().sorted()
+    }
+    private val prefix="pf_"+hash("$shared:$epoch:$version").take(24)+"_"
+    private fun key(r:Ref)=prefix+hash(r.kind+":"+r.field)
+    fun read(r:Ref):View{
+        require(enabled(version,r.kind))
+        val row=db.record(local,"sync",key(r))?:return View(r,0,"",emptyMap(),true)
+        val v=row.value
+        check(v.getString("kind")==r.kind && v.getString("field")==r.field)
+        val h=v.getJSONObject("heads")
+        return View(r,row.revision,v.getString("base"),h.keys().asSequence().associateWith{h.getString(it)},v.getBoolean("settled"))
+    }
+    fun unsettled()=db.list(local,"sync").filter{it.id.startsWith(prefix) && !it.value.getBoolean("settled")}
+        .map{read(Ref(it.value.getString("kind"),it.value.getString("field")))}
+    // Run inside the same transaction as the journal cursor or local outbox.
+    fun receive(kind:String,id:String,v:JSONObject){
+        checkWire(kind,id,v,version)
+        val r=Ref(kind,v.getString("field"))
+        val row=db.record(local,"sync",key(r))
+        val state=row?.value?:JSONObject().put("kind",kind).put("field",r.field).put("base","")
+            .put("heads",JSONObject()).put("seen",JSONObject())
+        val seen=state.getJSONObject("seen")
+        val h=state.getJSONObject("heads")
+        val parents=TvBookmarks.parents(v)
+        val data=v.getString("data")
+        val stamp=hash(parents.joinToString(",")+":"+data)
+        if(seen.has(id)){check(seen.getString(id)==stamp);return}
+        check(parents.all{seen.has(it)})
+        for(p in parents)h.remove(p)
+        h.put(id,data)
+        check(h.length()<=24 && seen.length()<4096)
+        seen.put(id,stamp)
+        state.put("settled",false)
+        db.put(local,"sync",key(r),row?.revision?:0,state)
+    }
+    /** Called only after durable application. A crash between stores is
+     * recovered by comparing the live value before retrying the projection. */
+    fun applied(expected:View,live:String)=db.atomic{
+        check(read(expected.ref)==expected && expected.choices.singleOrNull()==live)
+        val row=checkNotNull(db.record(local,"sync",key(expected.ref)))
+        db.put(local,"sync",row.id,row.revision,row.value.put("base",live).put("settled",true))
+    }
+    fun publish(expected:View,live:String,journal:ProfileJournal,review:Boolean)=db.atomic{
+        val r=expected.ref
+        check(read(r)==expected && (expected.settled || review) && (review || expected.base!=live))
+        val id=UUID.randomUUID().toString()
+        val v=JSONObject().put("field",r.field).put("eventId",id).put("data",live)
+            .put("parents",JSONArray(expected.heads.keys.sorted()))
+        receive(r.kind,id,v)
+        val raw=v.toString().toByteArray()
+        try{journal.enqueue(ProfileDelta(shared,r.kind,id,id,0,false),raw)}finally{raw.fill(0)}
+        applied(read(r),live)
+        id
+    }
+}

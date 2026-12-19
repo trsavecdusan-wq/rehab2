@@ -29,9 +29,26 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
     private fun canonical(v:Any)=v.toString()
     fun save(owner:String,expected:Long,values:Map<String,String>,source:String,role:String,reason:String="",transaction:String=UUID.randomUUID().toString()):String =
         commit(owner,expected,values,source,role,reason,transaction,null)
-    private fun commit(owner:String,expected:Long,values:Map<String,String>,source:String,role:String,reason:String,transaction:String,extensions:JSONObject?):String = db.atomic {
-        require(role=="local_pin"){"ACCESS_DENIED"}
-        require(source in setOf("manual","csv","template","rollback","guide","legacy_editor"))
+    /** Sync is not a PIN session. This entry point receives only one validated
+     * patient setting from the currently installed grant, never a role string. */
+    internal fun project(g:com.rehab2.data.ProfileExchange.Grant,id:String,prior:String,raw:String)=db.atomic{
+        g.requireCurrent(c)
+        require(g.authorized(db) && com.rehab2.data.ProfileFields.enabled(g.version,"profile"))
+        com.rehab2.data.ProfileFields.validate("profile",id,raw)
+        val spec=SettingsCatalog.byId.getValue(id)
+        check(spec.scope=="patient" && spec.importable && !spec.sensitive)
+        val before=read(g.local)
+        check((db.record(g.local,"state",spec.storage)?.value?.opt(spec.key)?.toString()?:"")==prior)
+        commit(g.local,before.revision,mapOf(id to raw),"profile_sync","profile_sync","",UUID.randomUUID().toString(),null,g)
+        g.requireCurrent(c)
+        check(g.authorized(db))
+    }
+    private fun commit(owner:String,expected:Long,values:Map<String,String>,source:String,role:String,reason:String,transaction:String,extensions:JSONObject?,sync:com.rehab2.data.ProfileExchange.Grant?=null):String = db.atomic {
+        if(sync==null){
+            require(role=="local_pin"){"ACCESS_DENIED"}
+            require(source in setOf("manual","csv","template","rollback","guide","legacy_editor"))
+        }else require(sync.local==owner && source=="profile_sync" && role==source && extensions==null &&
+            values.size==1 && values.keys.single() in com.rehab2.data.ProfileFields.preferences)
         require(reason.length<=1000&&UUID.fromString(transaction).toString()==transaction)
         val prior=db.list(owner,"observation").firstOrNull{it.id=="settings_$transaction"}
         val request=JSONObject().apply{values.toSortedMap().forEach{(key,value)->put(key,value)}}.toString()
@@ -39,10 +56,10 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         val before=read(owner);check(before.revision==expected){"REVISION_CONFLICT"}
         val next=JSONObject(before.values.toString());val changes=JSONArray()
         values.forEach{(id,raw)->val spec=SettingsCatalog.byId[id]?:error("UNKNOWN_SETTING:$id")
-            check(role in spec.roles&&!spec.sensitive&&spec.importable){"ACCESS_DENIED"}
+            check((if(sync==null)role in spec.roles else spec.scope=="patient" && spec.id in com.rehab2.data.ProfileFields.preferences)&&!spec.sensitive&&spec.importable){"ACCESS_DENIED"}
             val parsed=spec.parse(raw);val stored=if(spec.key=="suggestionMinutes")parsed.toString().toInt() else parsed
             if(spec.kind==SettingsCatalog.Kind.DATE&&raw.isNotEmpty())require(raw<=com.rehab2.patient.PatientDates.today()){"FUTURE_SOURCE_DATE"}
-            if(canonical(next.get(spec.key))!=canonical(stored)){
+            if(canonical(next.get(spec.key))!=canonical(stored) || (sync!=null && db.record(owner,"state",spec.storage)?.value?.has(spec.key)!=true)){
                 changes.put(JSONObject().put("id",id).put("before",next.get(spec.key)).put("after",stored));next.put(spec.key,stored)
             }
         }
@@ -57,7 +74,7 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         require(before.revision<=Long.MAX_VALUE-affected.size){"REVISION_OVERFLOW"}
         for(storage in affected) {
             val old=records[storage];val value=JSONObject(old?.value?.toString()?:"{}")
-            SettingsCatalog.all.filter{it.storage==storage}.forEach{s->value.put(s.key,next.get(s.key))}
+            SettingsCatalog.all.filter{it.storage==storage && (sync==null || it.id in values)}.forEach{s->value.put(s.key,next.get(s.key))}
             if(storage=="learning_settings")extensions?.keys()?.forEach{value.put(it,extensions.get(it))}
             db.put(owner,"state",storage,old?.revision?:0L,value)
         }

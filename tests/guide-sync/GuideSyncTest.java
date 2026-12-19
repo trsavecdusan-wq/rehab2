@@ -1463,6 +1463,7 @@ public class GuideSyncTest {
         System.out.println("Game assistance and photo identity OK "+(checks-start)+" checks");
     }
     public static void main(String[] args)throws Exception{
+        ProfileFieldsTest.run();
         OriginEntryPoints.audit();
         verifiedGameHelp();
         tvBookmarks();

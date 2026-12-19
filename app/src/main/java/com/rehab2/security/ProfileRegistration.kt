@@ -33,7 +33,7 @@ internal object ProfileRegistration {
         return device to p.revision
     }
 
-    @Synchronized fun request(c:Context,local:String,bookmarks:Boolean=false,music:Boolean=false):ByteArray {
+    @Synchronized fun request(c:Context,local:String,bookmarks:Boolean=false,music:Boolean=false,fields:Int=0):ByteArray {
         val (device,permission)=validate(c,local)
         val prior=LiveBackend.profileGrant(c,local)
         val alias=requestAlias(device,local)
@@ -46,13 +46,14 @@ internal object ProfileRegistration {
         }
         val pub=store().getCertificate(alias).publicKey.encoded
         check(validate(c,local)==(device to permission))
-        return JSONObject().put("version",1).put("maxExchange",com.rehab2.data.TvBookmarks.scope(bookmarks,music)).put("device",device).put("profile",local)
+        require(fields in 0..28 && fields%4==0)
+        return JSONObject().put("version",1).put("maxExchange",com.rehab2.data.TvBookmarks.scope(bookmarks,music)+fields).put("device",device).put("profile",local)
             .put("permission",permission).put("shared",prior?.getString("shared")?:"")
             .put("previous",prior?.getLong("epoch")?:0L)
             .put("publicKey",Base64.encodeToString(pub,Base64.NO_WRAP)).toString().toByteArray()
     }
 
-    @Synchronized fun install(c:Context,local:String,bytes:ByteArray,bookmarks:Boolean=false,music:Boolean=false){
+    @Synchronized fun install(c:Context,local:String,bytes:ByteArray,bookmarks:Boolean=false,music:Boolean=false,fields:Int=0){
         require(bytes.size in 1..8192)
         val (device,permission)=validate(c,local)
         val packet=JSONObject(String(bytes,Charsets.UTF_8))
@@ -63,12 +64,10 @@ internal object ProfileRegistration {
         check(ProfileKeyEnvelope.digest(ks.getCertificate(alias).publicKey.encoded)==packet.getString("recipient"))
         val shared=packet.getString("shared")
         val epoch=packet.getLong("epoch")
-        val version=if(!packet.has("exchangeVersion"))2 else when(packet.get("exchangeVersion")){
-            3->3
-            4->4
-            5->5
-            6->6
-            else->error("UNKNOWN_APPROVAL")
+        val version=if(!packet.has("exchangeVersion"))2 else (packet.get("exchangeVersion") as Int).also{require(it in 3..34)}
+        require(fields==((version-3).coerceAtLeast(0) and 28))
+        for((name,bit) in com.rehab2.data.ProfileFields.flags){
+            if((fields and bit)!=0)check(packet.opt(name)==true) else check(!packet.has(name))
         }
         check(bookmarks==com.rehab2.data.TvBookmarks.permitted(version,false))
         check(music==com.rehab2.data.TvBookmarks.permitted(version,true))

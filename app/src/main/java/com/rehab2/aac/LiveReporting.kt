@@ -26,7 +26,7 @@ object LiveReporting {
         private set
     fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
     fun prefs(c: Context) = reportingPrefs(c,owner(c))
-    private fun reportingPrefs(c:Context,profile:String)=c.getSharedPreferences("live_reporting_848_$profile", Context.MODE_PRIVATE)
+    internal fun reportingPrefs(c:Context,profile:String)=c.getSharedPreferences("live_reporting_848_$profile", Context.MODE_PRIVATE)
     internal fun mailRoute(c:Context,patient:String):String {
         check(owner(c)==patient)
         val grant=com.rehab2.data.ProfileExchange.current(c,patient)

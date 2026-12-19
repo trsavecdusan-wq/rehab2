@@ -28,18 +28,25 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient: String
     private lateinit var root: LinearLayout
     private var grantBusy=false
-    private data class Requested(val owner:String,val tv:Boolean,val music:Boolean)
+    private data class Requested(val owner:String,val tv:Boolean,val music:Boolean,val fields:Int)
     private var bookmarkRequest:Requested?=null
     private fun grantDialog(){
         if(grantBusy || patient!=CallContactStore.patient(this) || com.rehab2.calls.CallNetwork.peer(this))return
         fun label(key:String)=t("profile.sync.$key")
         val bookmarks=CheckBox(this).apply{text=label("tvApproval");isChecked=false;isSaveEnabled=false}
         val music=CheckBox(this).apply{text=label("musicApproval");isChecked=false;isSaveEnabled=false}
-        val options=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(bookmarks);addView(music)}
+        val fields=com.rehab2.data.ProfileFields.flags.map{(name,bit)->
+            bit to CheckBox(this).apply{text=label(name);isChecked=false;isSaveEnabled=false}
+        }
+        fun selected()=fields.filter{it.second.isChecked}.sumOf{it.first}
+        val options=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;addView(bookmarks);addView(music)
+            fields.forEach{addView(it.second)}
+        }
         AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp")).setView(ScrollView(this).apply{addView(options)})
             .setNegativeButton(t("call.back"),null)
-            .setNeutralButton(label("export")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked);requestDocument.launch("REHAB-request.json")}
-            .setPositiveButton(label("import")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked);chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
+            .setNeutralButton(label("export")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked,selected());requestDocument.launch("REHAB-request.json")}
+            .setPositiveButton(label("import")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked,selected());chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
             .show()
     }
 
@@ -78,9 +85,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         check(size in 1..8192)
                         buffer.copyOf(size)
                     }
-                    try{registration.install(app,owner,packet,scope.tv,scope.music)}finally{packet.fill(0)}
+                    try{registration.install(app,owner,packet,scope.tv,scope.music,scope.fields)}finally{packet.fill(0)}
                 }else{
-                    val request=registration.request(app,owner,scope.tv,scope.music)
+                    val request=registration.request(app,owner,scope.tv,scope.music,scope.fields)
                     checkNotNull(app.contentResolver.openOutputStream(uri,"wt")).use{it.write(request)}
                 }
             }.isSuccess

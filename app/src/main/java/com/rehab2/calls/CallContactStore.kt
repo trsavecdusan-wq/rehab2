@@ -48,7 +48,7 @@ object CallContactStore {
         decode(prefs(c, patient).getString("contacts", "[]") ?: "[]")
     } catch (_: Exception) { ReadResult(emptyList(), 1) }
     fun contacts(c: Context, patient: String = patient(c)): List<Contact> = read(c, patient).contacts
-    private fun validate(contact: Contact) {
+    internal fun validate(contact: Contact) {
         require(contact.iconId.matches(Regex("[A-Za-z0-9_-]{1,160}")))
         require(contact.name.isNotBlank() && contact.name.length <= 100)
         require(contact.group in setOf("family", "friends"))

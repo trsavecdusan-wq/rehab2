@@ -95,7 +95,7 @@ internal class ProfileJournal(
         val after=mutableMapOf<String,MutableList<String>>()
         for(event in drafts){
             val id=event.getString("eventId")
-            val dependencies=if(event.getString("kind")!="favorite")emptyList() else {
+            val dependencies=if(event.getString("kind") !in ProfileFields.causal)emptyList() else {
                 val raw=openPayload(event,id,key)
                 try{TvBookmarks.parents(JSONObject(String(raw,Charsets.UTF_8))).filter{it in events}}
                 catch(_:org.json.JSONException){emptyList()}
@@ -152,7 +152,7 @@ internal class ProfileJournal(
         catch(_:IllegalArgumentException){null}
         catch(_:IllegalStateException){null}
         finally{content.fill(0)}
-        if(wire!=null && kind=="favorite"){
+        if(wire!=null && kind in ProfileFields.causal){
             val states=TvBookmarks.parents(wire).map{parent->
                 db.record(local,"sync",outId(parent))?.value?.takeIf{belongs(it)}?.let{scope.state(it)}
             }

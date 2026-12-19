@@ -8,6 +8,18 @@ import java.util.TimeZone
 
 internal object ScheduledReports {
     val defaults=mapOf("interim" to "10:00,14:00,17:00","evening" to "20:00","weekly" to "20:30")
+    /** Only wall-clock times are shared. Keep opt-in, destinations, queue
+     * permissions and delivery watermarks on the device. */
+    internal fun applyTimes(c:Context,owner:String,kind:String,prior:String,data:String,allowed:()->Unit){
+        val p=LiveReporting.reportingPrefs(c,owner)
+        com.rehab2.data.ProfileFields.validate("reporting",kind,data)
+        synchronized(p){
+            allowed()
+            val old=p.getString("times.$kind",null)?.let{com.rehab2.data.ProfileFields.schedule(kind,it)}?:""
+            check(old==prior && owner==LiveReporting.owner(c))
+            check(p.edit().putString("times.$kind",data).commit())
+        }
+    }
     fun addresses(c:Context)=AacEmailRecipients.load(c).map{it.trim()}.filter{it.isNotBlank()}.distinctBy{L10n.recipientKey(it)}
     fun scope(c:Context,kind:String):List<String>{
         val allowed=LiveReporting.prefs(c).getStringSet("to.$kind",emptySet()).orEmpty()

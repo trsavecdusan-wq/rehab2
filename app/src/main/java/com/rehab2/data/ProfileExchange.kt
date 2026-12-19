@@ -41,7 +41,7 @@ internal object ProfileExchange {
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
             row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
             row.optLong("start",0),row.optLong("end",Long.MAX_VALUE),row.optInt("exchangeVersion",2))
-        check(grant.version==2 || (grant.version in 3..6 && row.has("enrollment")))
+        check(grant.version==2 || (grant.version in 3..34 && row.has("enrollment")))
         if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
             row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
@@ -102,7 +102,7 @@ internal object ProfileExchange {
 
     data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
                       val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0,
-                      val tvConflicts:Int?=null,val musicConflicts:Int?=null)
+                      val tvConflicts:Int?=null,val musicConflicts:Int?=null,val fields:Int=0,val decisions:List<ProfileReplica.Decision> = emptyList(),val binding:Grant?=null)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
         if(!g.active())return Status("denied")
@@ -116,11 +116,26 @@ internal object ProfileExchange {
                     else->state
                 }
             }
+            val decisions=if(g.version>=7 && scope!=null)replica(c,g,db).decisions() else emptyList()
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
-                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"),
+                states.count{it=="conflict"}+decisions.size,row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"),
                 if(TvBookmarks.permitted(g.version,false) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch).conflicts() else null,
-                if(TvBookmarks.permitted(g.version,true) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch,true).conflicts() else null)
+                if(TvBookmarks.permitted(g.version,true) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch,true).conflicts() else null,
+                if(scope!=null && g.version>=7)g.version-3 else 0,decisions,g)
         }
+    }
+
+    private fun replica(c:Context,g:Grant,db:RehabDatabase)=ProfileReplica(c,db,g,
+        ProfileJournal(db,g.local,g.shared,g.epoch,g.outbox()){
+            check(g.authorized(db))
+            g.key(c)
+        })
+
+    @Synchronized fun resolve(c:Context,status:Status,d:ProfileReplica.Decision,value:String){
+        val g=checkNotNull(status.binding)
+        check(d in status.decisions && g.version>=7)
+        g.requireCurrent(c)
+        RehabDatabase(c).use{replica(c,g,it).choose(d,value)}
     }
 
     // One writer for both manual and scheduled runs. Only a fully drained exchange
@@ -196,6 +211,8 @@ internal object ProfileExchange {
                 if(guide.permission()!=permission)throw PermissionChanged()
                 grant.key(c)
             }
+            val replica=if(grant.version>=7)ProfileReplica(c,db,grant,journal) else null
+            replica?.capture()
             val queued=journal.pending().size
             var remaining=(24-queued).coerceAtLeast(0)
             var deferred=false
@@ -207,7 +224,7 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
-            val reviewed=server.optInt("exchangeVersion",1) in 2..6
+            val reviewed=server.optInt("exchangeVersion",1) in 2..34
             val version=if(reviewed)grant.version else 1
             if(reviewed){
                 guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
@@ -284,6 +301,7 @@ internal object ProfileExchange {
                             check(reviewed)
                             GuideExchange.receive(db,patient,delta.id,value,permission)
                         }
+                        "contact","profile","reporting"->checkNotNull(replica).fields.receive(delta.kind,delta.id,value)
                         "favorite"->{
                             val music=value.has("media")
                             check(reviewed && TvBookmarks.permitted(grant.version,music))
@@ -299,7 +317,7 @@ internal object ProfileExchange {
                     journal.rememberRemote(delta.eventId)
                 }
                 if(!page.getBoolean("more"))return@let when {
-                    journal.conflicted()->"conflict"
+                    replica?.drain()==false || journal.conflicted()->"conflict"
                     deferred||journal.pending().isNotEmpty()->"pending"
                     else->"success"
                 }

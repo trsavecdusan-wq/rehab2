@@ -217,10 +217,11 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     }
     private fun schedule(kind:String) {
         val owner=LiveReporting.owner(this)
-        val p=LiveReporting.prefs(this)
+        val p=LiveReporting.reportingPrefs(this,owner)
+        val originalTimes=p.getString("times.$kind",null)
         val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,12,32,12)}
         val times=EditText(this).apply{
-            setText(p.getString("times.$kind",ScheduledReports.defaults.getValue(kind)))
+            setText(originalTimes?:ScheduledReports.defaults.getValue(kind))
             hint=t("summary.help")
             panel.addView(this)
         }
@@ -251,10 +252,16 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
                 runCatching{ReportClock.parse(value,if(kind=="interim")6 else 1)}.isFailure){
                 times.error=t("summary.invalid");return@setOnClickListener
             }
-            val changed=chosen!=before.toSet() || value!=p.getString("times.$kind",null)
-            if(changed || p.getLong("enabled.$kind",0)==0L) {
-                p.edit().putString("times.$kind",value).putLong("enabled.$kind",System.currentTimeMillis())
-                    .putStringSet("to.$kind",chosen.map{com.rehab2.settings.L10n.recipientKey(it)}.toSet()).apply()
+            synchronized(p){
+                if(originalTimes!=p.getString("times.$kind",null) || owner!=LiveReporting.owner(this)){
+                    times.error=t("profile.sync.changed")
+                    return@setOnClickListener
+                }
+                val changed=chosen!=before.toSet() || value!=originalTimes
+                if(changed || p.getLong("enabled.$kind",0)==0L) {
+                    p.edit().putString("times.$kind",value).putLong("enabled.$kind",System.currentTimeMillis())
+                        .putStringSet("to.$kind",chosen.map{com.rehab2.settings.L10n.recipientKey(it)}.toSet()).apply()
+                }
             }
             ReportWakeWork.refresh(this)
             dialog.dismiss()
