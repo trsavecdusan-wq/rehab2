@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
-import {createProfileSync,firestoreProfileStore} from './profile-sync.mjs';
+import {createProfileSync,firestoreProfileStore,confirmRetirements} from './profile-sync.mjs';
 import {createBackend} from './server.mjs';
 import {createDelivery} from './delivery.mjs';
 
@@ -556,4 +556,50 @@ test('all 256 scope combinations require exact review, enrollment and immutable 
     }
   }
   assert.equal(areas.size,256);
+});
+
+test('unavailable first retirement cannot prevent later profiles from being retired',async()=>{
+  const keys=[],floors=new Map();
+  let outage=true;
+  const store={async cutoff(scope,minimum){
+    if(!keys.includes(scope))keys.push(scope);
+    if(outage && keys[0]===scope)throw new Error('test partition unavailable');
+    floors.set(scope,Math.max(floors.get(scope)??0,minimum));
+    return floors.get(scope);
+  }};
+  const other={...group,id:'second',members:members.map((m,i)=>({...m,profile:'next'+i}))};
+  const svc=createProfileSync({groups:[group,other].map(g=>({...g,retiredThrough:1})),store});
+  await assert.rejects(svc.persistCutoffs(),{status:503});
+  assert.equal(keys.length,2);
+  assert.equal(floors.get(keys[1]),1);
+  outage=false;
+  await svc.persistCutoffs();
+  assert.equal(floors.get(keys[0]),1);
+  await assert.rejects(channel(createProfileSync({groups:[group],store}),0).changes(),{status:403});
+});
+
+test('retry a configured cutoff without a device request, including lost ack and shutdown',async()=>{
+  const f=fixture(),old=f.restart(),api=f.restart([{...group,retiredThrough:1}]);
+  const pending=new Map(),reports=[],delays=[];
+  const opts={report:v=>reports.push(v),cancel:k=>pending.delete(k),schedule:(cb,ms)=>{
+    assert.equal(pending.size,0);delays.push(ms);pending.set(1,cb);return 1;
+  }};
+  const tick=async()=>{const fn=pending.get(1);pending.clear();await fn();};
+  f.offline(true);
+  const stop=confirmRetirements(api,opts);
+  await new Promise(resolve=>setImmediate(resolve));
+  await assert.rejects(channel(api,0).changes(),{status:403});
+  for(let i=0;i<7;i++)await tick();
+  assert.deepEqual(delays,[1000,2000,4000,8000,16000,32000,60000,60000]);
+  f.offline(false);f.lose();await tick();
+  await assert.rejects(channel(old,0).changes(),{status:403});
+  await tick();stop();
+  assert.equal(pending.size,0);
+  assert.deepEqual(reports,['PROFILE_RETIREMENT_NOT_CONFIRMED','PROFILE_RETIREMENT_CONFIRMED']);
+  await assert.rejects(channel(f.restart(),1).changes(),{status:403});
+  f.offline(true);
+  const close=confirmRetirements(api,opts);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(pending.size,1);
+  close();assert.equal(pending.size,0);
 });

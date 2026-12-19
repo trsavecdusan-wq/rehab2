@@ -108,7 +108,14 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       return checkFloor(shared,next);
     },
     async persistCutoffs(){
-      for(const [shared,minimum] of retired)if(minimum>0)await checkFloor(shared,minimum);
+      // One unavailable partition must not suppress unrelated revocations.
+      // Snapshot the keys, not floors: an in-process retirement may advance.
+      let failed=false;
+      for(const shared of [...retired.keys()]){
+        const minimum=retired.get(shared);
+        if(minimum>0)try{await checkFloor(shared,minimum);}catch{failed=true;}
+      }
+      ensure(!failed,503);
     },
     async report(owner,body){
       const grant=members.get(key(owner,body.patient));
@@ -339,4 +346,27 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
       return {records,next,more:more||records.length===5};
     }
   };
+}
+
+/** Operator startup task. No public revoke endpoint. One pending timer or
+ * one in-flight pass per server. Never include group IDs in diagnostics. */
+export function confirmRetirements(profiles,{schedule=setTimeout,cancel=clearTimeout,
+    report=code=>console.error(code)}={}){
+  let stopped=false,timer,delay=1000;
+  async function persist(){
+    if(stopped)return;
+    timer=undefined;
+    try{
+      await profiles.persistCutoffs();
+      if(!stopped && delay>1000)report('PROFILE_RETIREMENT_CONFIRMED');
+    }catch{
+      if(stopped)return;
+      if(delay===1000)report('PROFILE_RETIREMENT_NOT_CONFIRMED');
+      timer=schedule(persist,delay);
+      timer?.unref?.();
+      delay=Math.min(60000,delay*2);
+    }
+  }
+  void persist();
+  return ()=>{stopped=true;if(timer!==undefined)cancel(timer);};
 }

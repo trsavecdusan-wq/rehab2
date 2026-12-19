@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import {createProfileSync} from './profile-sync.mjs';
+import {createProfileSync,confirmRetirements} from './profile-sync.mjs';
 import {createDelivery} from './delivery.mjs';
 import {publicPaths,publicPage} from './public-pages.mjs';
 import {pageLanguage,supportedLanguages} from './localization.mjs';
@@ -166,6 +166,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   // A storage outage must not take down unrelated calling or communication.
   // The host denies locally from configuration immediately. Every grouped
   // request also checks the persistent floor, failing closed when unavailable.
-  profiles.persistCutoffs().catch(()=>console.error('PROFILE_RETIREMENT_NOT_CONFIRMED'));
-  createBackend({profiles}).listen(Number(process.env.PORT||8080),'0.0.0.0');
+  const server=createBackend({profiles});
+  server.once('close',confirmRetirements(profiles));
+  server.listen(Number(process.env.PORT||8080),'0.0.0.0');
 }
