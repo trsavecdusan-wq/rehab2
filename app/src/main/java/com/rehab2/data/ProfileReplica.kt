@@ -51,7 +51,8 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         return result
     }
 
-    private fun project(view:ProfileFields.View,old:String,data:String):Boolean{
+    private fun baseline(r:Ref)=if(r.kind=="contact")ProfileFields.guard(directory()[r.field]) else ""
+    private fun project(view:ProfileFields.View,old:String,data:String,review:String?):Boolean{
         val r=view.ref
         allowed()
         when(r.kind){
@@ -60,10 +61,8 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
             "proposal"->if(!DevelopmentDrafts.acceptWording(c,g.local,r.field,old,data,::allowed))return false
             "contact"->{
                 val before=directory()[r.field]
-                if(before!=null && (before.incoming || before.outgoing))return false
                 if((before?.let{ProfileFields.contact(it)}?:"")!=old)return false
-                val next=ProfileFields.decode(r.field,data)
-                val contact=next.copy(iconId=before?.iconId?:next.iconId,showSymbols=before?.showSymbols?:true)
+                val contact=ProfileFields.mergeContact(r.field,data,before,review)?:return false
                 allowed()
                 if(!CallContactStore.save(c,g.local,contact,before))return false
             }
@@ -72,5 +71,5 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         allowed()
         return true
     }
-    fun coordinator()=FieldCoordinator(db,fields,journal,::allowed,::snapshot,::project)
+    fun coordinator()=FieldCoordinator(db,fields,journal,::allowed,::snapshot,::baseline,::project)
 }

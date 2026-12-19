@@ -6,7 +6,7 @@ import com.rehab2.data.ProfileFields.Ref
  * regression harness. The journal and applied markers use the same DB. */
 internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileFields,
     private val journal:ProfileJournal,private val allowed:()->Unit,
-    private val snapshot:()->Map<Ref,String>,private val project:(ProfileFields.View,String,String)->Boolean){
+    private val snapshot:()->Map<Ref,String>,private val baseline:(Ref)->String,private val project:(ProfileFields.View,String,String,String?)->Boolean){
     /** Snapshot prior to the first pull, even if the outbox takes several
      * dispatch batches. Concurrent local values cannot be shadowed on join. */
     fun capture(){
@@ -30,7 +30,7 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
             if(current!=target){
                 if(current!=view.base)continue
                 allowed()
-                if(!project(view,current,target))continue
+                if(!project(view,current,target,null))continue
             }
             allowed()
             fields.applied(view,target)
@@ -38,11 +38,11 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
         return fields.unsettled().isEmpty()
     }
 
-    data class Decision(val view:ProfileFields.View,val local:String)
+    data class Decision(val view:ProfileFields.View,val local:String,val guard:String)
     fun decisions():List<Decision>{
         allowed()
         val current=snapshot()
-        return fields.unsettled().map{Decision(it,current[it.ref]?:"")}
+        return fields.unsettled().map{Decision(it,current[it.ref]?:"",baseline(it.ref))}
     }
     /** Compare the protected review with both stores again before acting. */
     fun choose(decision:Decision,selected:String){
@@ -51,8 +51,9 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
         check(selected.isNotEmpty() && (selected==decision.local || selected in view.choices))
         check(fields.read(view.ref)==view && (snapshot()[view.ref]?:"")==decision.local)
         allowed()
-        if(selected!=decision.local)check(project(view,decision.local,selected))
-        check(snapshot()[view.ref]==selected)
+        check(baseline(view.ref)==decision.guard)
+        if(selected!=decision.local)check(project(view,decision.local,selected,decision.guard))
+        check(snapshot()[view.ref]==selected && (decision.guard.isEmpty() || baseline(view.ref)==decision.guard))
         db.atomic{
             allowed()
             fields.publish(view,selected,journal,true)

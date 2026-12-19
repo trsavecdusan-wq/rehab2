@@ -38,6 +38,18 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
             require(s.none{it.any{ch->ch.isISOControl() || ch in '\u202a'..'\u202e' || ch in '\u2066'..'\u2069'}} && s[2].length<=40)
             return CallContactStore.Contact(field,s[0],s[1],phone=s[2],email=s[3],language=s[4]).also{require(contact(it)==raw)}
         }
+        // Device-only precondition. Never serialized into the wire format.
+        fun guard(c:CallContactStore.Contact?):String =
+            if(c==null)"" else listOf(c.iconId,c.incoming,c.outgoing,c.showSymbols).joinToString(":")
+        fun mergeContact(field:String,raw:String,before:CallContactStore.Contact?,review:String?):CallContactStore.Contact? {
+            val next=decode(field,raw)
+            if(before==null)return if(review.isNullOrEmpty())next else null
+            if(CallContactStore.identity(before.iconId)!=field)return null
+            if(review!=null && review!=guard(before))return null
+            if((before.incoming || before.outgoing) && review==null)return null
+            return next.copy(iconId=before.iconId,incoming=before.incoming,outgoing=before.outgoing,
+                showSymbols=before.showSymbols)
+        }
         fun validate(kind:String,field:String,data:String){
             if(kind=="proposal"){com.rehab2.aac.SharedProposal.parse(field,data);return}
             require(data.length in 1..1600 && field.length in 1..160)

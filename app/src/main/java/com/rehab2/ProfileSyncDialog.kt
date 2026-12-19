@@ -100,8 +100,10 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
                                 }
                                 secure(AlertDialog.Builder(this).setTitle(title(item))
                                     .setItems(titles.toTypedArray()){_,j->
+                                        val compare=if(item.view.ref.kind=="contact" && item.local.isNotEmpty() &&
+                                            options[j]!=item.local)label("samePerson")+"\n\n"+titles.first()+"\n\n" else ""
                                         secure(AlertDialog.Builder(this).setTitle(label("resolve"))
-                                            .setMessage(titles[j]).setNegativeButton(L10n.uiText(this,"call.back"),null)
+                                            .setMessage(compare+titles[j]).setNegativeButton(L10n.uiText(this,"call.back"),null)
                                             .setPositiveButton(label("publish")){_,_->
                                                 if(valid()){
                                                     review.visibility=android.view.View.GONE

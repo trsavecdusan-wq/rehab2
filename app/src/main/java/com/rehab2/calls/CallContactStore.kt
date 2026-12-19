@@ -67,13 +67,17 @@ object CallContactStore {
     fun still(c:Context,expected:String,before:Contact):Boolean = runCatching{
         patient(c)==expected && unchanged(expected,patient(c),before.iconId,before,read(c,expected)) && patient(c)==expected
     }.getOrDefault(false)
+    fun ordered(existing:List<Contact>,before:Contact?,next:Contact):List<Contact> {
+        require(existing.filter{identity(it.iconId)==identity(next.iconId)}==listOfNotNull(before))
+        return if(before==null)existing+next else existing.map{if(it==before)next else it}
+    }
     @Synchronized fun save(c: Context, expectedPatient: String, contact: Contact,before:Contact?): Boolean {
         validate(contact)
         if (patient(c) != expectedPatient) return false
         val stored = read(c, expectedPatient)
         if (!unchanged(expectedPatient,patient(c),contact.iconId,before,stored)) return false
         val existing = stored.contacts
-        val updated = existing.filterNot { identity(it.iconId) == identity(contact.iconId) } + contact
+        val updated = ordered(existing,before,contact)
         val json = JSONArray().apply { updated.forEach { v -> put(JSONObject()
             .put("iconId", v.iconId).put("name", v.name).put("group", v.group)
             .put("outgoing", v.outgoing).put("incoming", v.incoming).put("showSymbols", v.showSymbols).put("phone",v.phone).put("email",v.email).put("language",v.language)) } }

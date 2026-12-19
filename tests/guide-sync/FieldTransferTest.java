@@ -24,7 +24,7 @@ class FieldTransferTest extends GuideSyncTest {
         FieldCoordinator open(){
             return new FieldCoordinator(db,fields,journal,()->{
                 if(!allow)throw new IllegalStateException();return Unit.INSTANCE;
-            },()->new HashMap<>(values),(view,before,data)->{
+            },()->new HashMap<>(values),ref->"", (view,before,data,guard)->{
                 if(stuck || !values.getOrDefault(view.getRef(),"").equals(before))return false;
                 values.put(view.getRef(),data);writes++;
                 if(interrupt)throw new IllegalStateException("restarted before marker");
