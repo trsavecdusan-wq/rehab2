@@ -1,0 +1,72 @@
+import com.rehab2.data.*;
+import java.util.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.*;
+import org.json.*;
+
+public final class ReviewedCatalogTest {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    interface Run {void run()throws Exception;}
+    static void reject(Run run)throws Exception{
+        try{run.run();}catch(Exception ok){return;}throw new AssertionError("Should reject");
+    }
+    static class Network implements ReviewedCatalog.Transport{
+        final Map<String,byte[]> delivered=new LinkedHashMap<>();
+        boolean lost;
+        int reads;
+        public byte[] fetch(ProfileDelta part){reads++;return delivered.get(part.id);}
+        public void publish(ProfileDelta part,byte[] encrypted)throws IOException{
+            check(delivered.putIfAbsent(part.id,encrypted)==null);
+            if(lost){lost=false;throw new IOException("lost response");}
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        File root=Files.createTempDirectory(Paths.get("build"),"catalog-").toFile();
+        final SecretKeySpec key=new SecretKeySpec(new byte[32],"AES");
+        Network n=new Network();
+        Map<String,byte[]> files=new LinkedHashMap<>();
+        files.put("grid","{\"id\":\"Hvala Дякую\",\"position\":7}".getBytes(StandardCharsets.UTF_8));
+        files.put("label","SL UK".getBytes(StandardCharsets.UTF_8));
+        byte[] image=new byte[2200000];new Random(17).nextBytes(image);files.put("photo",image);
+        files.put("speech",new byte[ReviewedCatalog.CHUNK+1]);
+        String[] kinds={"layout","translation","imageChunk","speechChunk"};
+        JSONArray items=new JSONArray();int i=0;
+        for(var pair:files.entrySet())items.put(new JSONArray().put(pair.getKey()).put(kinds[i++])
+            .put(pair.getValue().length).put(ReviewedCatalog.digest(pair.getValue())));
+        byte[] index=new JSONObject().put("v",1).put("items",items).toString().getBytes(StandardCharsets.UTF_8);
+        String approved=ReviewedCatalog.digest(index);
+        var source=new ReviewedCatalog(root,"profile",1,approved,()->key,n);
+        var allowed=(ReviewedCatalog.Source)(id->new ByteArrayInputStream(files.get(id)));
+        reject(()->source.publish(index,id->new ByteArrayInputStream(new byte[]{1})));
+        int[] read={0};
+        reject(()->source.publish(index,id->++read[0]==5?new ByteArrayInputStream(new byte[files.get(id).length]):allowed.open(id)));
+        check(n.delivered.isEmpty());
+        n.lost=true;reject(()->source.publish(index,allowed));
+        check(n.delivered.size()==1&&!source.stage(1));
+        source.publish(index,allowed);int count=n.delivered.size();check(count==22);
+        source.publish(index,allowed);check(n.delivered.size()==count);
+        n.reads=0;
+        check(!source.stage(4)&&n.reads==4);
+        var resumed=new ReviewedCatalog(root,"profile",1,approved,()->key,n);
+        check(resumed.stage(32)&&n.reads==count);
+        check(resumed.stage(0)&&n.reads==count);
+        check(!new ReviewedCatalog(root,"other",1,approved,()->key,n).stage(2));
+        check(!new ReviewedCatalog(root,"profile",2,approved,()->key,n).stage(2));
+        reject(()->new ReviewedCatalog(root,"profile",1,approved,()->{throw new SecurityException();},n).stage(0));
+        File[] staged=Objects.requireNonNull(new File(root,"review-"+new ArrayList<>(n.delivered.keySet()).get(count-1)).listFiles());
+        check(staged.length==count);
+        Files.write(staged[0].toPath(),new byte[]{1,2});
+        check(!resumed.stage(0)&&resumed.stage(1)&&n.reads==count+3);
+        byte[] first=n.delivered.values().iterator().next();
+        first[14]^=1;
+        reject(()->new ReviewedCatalog(new File(root,"second"),"profile",1,approved,()->key,n).stage(32));
+        first[14]^=1;
+        items.getJSONArray(1).put(0,"grid");
+        byte[] duplicate=new JSONObject().put("v",1).put("items",items).toString().getBytes(StandardCharsets.UTF_8);
+        reject(()->new ReviewedCatalog(root,"profile",1,ReviewedCatalog.digest(duplicate),()->key,n).publish(duplicate,allowed));
+        reject(()->source.publish(duplicate,allowed));
+        System.out.println("PASS catalog: 22 sealed records, >2 MiB image, restart, duplicate, lost response, changed input, tamper, revocation, scope.");
+    }
+}

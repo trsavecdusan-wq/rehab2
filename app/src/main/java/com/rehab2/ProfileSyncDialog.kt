@@ -34,7 +34,9 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             }
         }
         appendLine()
-        append(label("scope"))
+        appendLine(label("scope"))
+        append(label(s.catalogState))
+        if(s.catalogState=="staged")append(" "+time(s.verified))
     }
     fun refresh(run:Boolean){
         button.isEnabled=false
@@ -42,7 +44,7 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
         Thread({
             val status=runCatching {
                 check(CallContactStore.patient(app)==patient)
-                if(run)ProfileExchange.catchUp(app,patient)
+                if(run)ProfileExchange.catchUp(app,patient,manual=true)
                 ProfileExchange.status(app,patient)
             }.getOrElse { ProfileExchange.Status("unavailable") }
             runOnUiThread {

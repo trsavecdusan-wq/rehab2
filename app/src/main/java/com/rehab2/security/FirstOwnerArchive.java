@@ -32,20 +32,45 @@ public final class FirstOwnerArchive {
         return first;
     }
 
-    public static boolean authenticate(File noBackup, long installedAt, String id, char[] key) {
+    public enum Result { VERIFIED, VALID_FORMAT, LENGTH, FORMAT, ARCHIVE_CHANGED, UNREADABLE, REJECTED }
+
+    // Only the literal separators shown by the owner's offline viewer are optional.
+    // Never "correct" similar-looking characters, case or key material.
+    public static Result checkInput(char[] raw, char[] key) {
+        if (key.length != 64) throw new IllegalArgumentException();
+        Arrays.fill(key, '\0');
+        int n=0;
+        for(int i=0;i<raw.length;i++){
+            char c=raw[i];
+            if(c==' ' && n>0 && n<64 && n%8==0 && raw[i-1]!=' ')continue;
+            if(!(c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='-'||c=='_'))return Result.FORMAT;
+            if(n==64)return Result.LENGTH;
+            key[n++]=c;
+        }
+        return n==64?Result.VALID_FORMAT:Result.LENGTH;
+    }
+
+    public static boolean authenticate(File noBackup,long installedAt,String id,char[] raw){
+        return verify(noBackup,installedAt,id,raw)==Result.VERIFIED;
+    }
+
+    public static Result verify(File noBackup,long installedAt,String id,char[] raw){
+        char[] key=new char[64];
         try {
-            if (key.length != 64) return false;
-            for (char c : key) if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-                    || c >= '0' && c <= '9' || c == '-' || c == '_')) return false;
-            File file = oldest(noBackup, installedAt);
-            if (file == null || !file.getName().equals(id)) return false;
-            try (FileInputStream input = new FileInputStream(file)) {
-                return ProtectedEnvelope.verifyStream(key, input) > 0;
+            Result format=checkInput(raw,key);
+            if(format!=Result.VALID_FORMAT)return format;
+            File file=oldest(noBackup,installedAt);
+            if(file==null||!file.getName().equals(id))return Result.ARCHIVE_CHANGED;
+            try(FileInputStream input=new FileInputStream(file)){
+                return ProtectedEnvelope.verifyStream(key,input)>0?Result.VERIFIED:Result.REJECTED;
             }
+        } catch (IOException unavailable) {
+            return Result.UNREADABLE;
         } catch (Exception rejected) {
-            return false;
+            return Result.REJECTED;
         } finally {
-            Arrays.fill(key, '\0');
+            Arrays.fill(key,'\0');
+            Arrays.fill(raw,'\0');
         }
     }
 }

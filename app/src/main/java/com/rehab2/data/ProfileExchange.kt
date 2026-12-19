@@ -1,6 +1,7 @@
 package com.rehab2.data
 
 import android.content.Context
+import android.util.Base64
 import com.rehab2.aac.LiveBackend
 import com.rehab2.aac.LiveReporting
 import com.rehab2.calls.CallNetwork
@@ -80,7 +81,7 @@ internal object ProfileExchange {
         .put("permission",g.permission).put("catalog",g.catalog).put("inventory",g.inventory)
 
     data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
-                      val devices:JSONArray=JSONArray(),val checked:Long=0)
+                      val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
         g.requireCurrent(c)
@@ -88,18 +89,18 @@ internal object ProfileExchange {
             val row=previous(db,g)
             val states=db.list(patient,"sync").filter{matches(it.value,g)}.map{it.value.optString("state")}
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
-                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"))
+                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),row.optString("catalogState","local"),row.optLong("verified"))
         }
     }
 
     // One writer for both manual and scheduled runs. Only a fully drained exchange
     // advances the success time. Do not copy exception messages or response bodies.
-    @Synchronized fun catchUp(c:Context,patient:String):Boolean {
+    @Synchronized fun catchUp(c:Context,patient:String,manual:Boolean=false):Boolean {
         val g=current(c,patient)?:return true // Local-only reports continue to work.
         g.requireCurrent(c)
         val row=RehabDatabase(c).use {previous(it,g)}
         val result=try {
-            exchange(c,patient,g,row)
+            exchange(c,patient,g,row,manual)
         }catch(e:LiveBackend.HttpFailure){
             when(e.code){401,403->"denied";409->"mismatch";412->"review";else->"server"}
         }catch(_:java.io.IOException){"offline"}
@@ -115,7 +116,7 @@ internal object ProfileExchange {
         return result=="success"
     }
 
-    private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject):String {
+    private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject,manual:Boolean):String {
         grant.requireCurrent(c)
         val identity=JSONObject().put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
             .put("catalog",grant.catalog).put("inventory",grant.inventory)
@@ -143,7 +144,7 @@ internal object ProfileExchange {
         if(!server.optBoolean("ready",false)||listOf(grant.catalog,grant.inventory).any{
             !it.matches(Regex("[a-f0-9]{64}"))
         })return "review"
-        return RehabDatabase(c).use { db->
+        val activityResult=RehabDatabase(c).use { db->
             val usage=UsageStore(db)
             val guide=PersonalGuide(db,patient)
             val permission=guide.permission()
@@ -218,5 +219,44 @@ internal object ProfileExchange {
             }
             "pending"
         }
+        // Keep attachment progress independent from time-critical activity reports.
+        // Existing active AAC storage is never a download destination.
+        if(!server.optBoolean("stageCatalog",false)){
+            row.put("catalogState","local")
+        }else if(activityResult=="success"&&(manual||row.optString("catalogState")!="staged")){
+            val state=try {
+                val reader=object:ReviewedCatalog.Transport {
+                    override fun fetch(part:ProfileDelta):ByteArray? {
+                        val response=request("catalog"){
+                            put("operation","read");put("kind",part.kind);put("id",part.id)
+                        }
+                        check(response.has("value"))
+                        if(response.isNull("value"))return null
+                        val value=response.getJSONObject("value")
+                        check(value.getInt("v")==1)
+                        fun bytes(field:String):ByteArray{
+                            val text=value.getString(field)
+                            val flags=Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE
+                            require(text.length<=262144)
+                            return Base64.decode(text,flags).also{require(Base64.encodeToString(it,flags)==text)}
+                        }
+                        return bytes("nonce").also{require(it.size==12)}+bytes("ciphertext")
+                    }
+                    override fun publish(part:ProfileDelta,encrypted:ByteArray){
+                        error("READ_ONLY")
+                    }
+                }
+                val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{grant.key(c)},reader)
+                if(cache.stage(4)){
+                    row.put("verified",System.currentTimeMillis())
+                    "staged"
+                }else "transferring"
+            }catch(e:LiveBackend.HttpFailure){
+                if(e.code==401||e.code==403||e.code==412)throw e
+                "stageError"
+            }catch(_:Exception){"stageError"}
+            row.put("catalogState",state)
+        }
+        return activityResult
     }
 }

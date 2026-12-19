@@ -22,6 +22,8 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const review=g.review;
     const ready=review?.confirmed===true&&review.epoch===g.epoch&&digest(review.catalog)&&
       g.members.length>=2&&g.members.every(d=>digest(review.inventories?.[d?.owner]));
+    const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
+      ?review.publisher:null;
     const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
     const owners=new Set();
     for(const device of g.members){
@@ -30,7 +32,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ensure(!members.has(k));
       ensure(!owners.has(device.owner));
       owners.add(device.owner);
-      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,slot:roster[owners.size-1],
+      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,slot:roster[owners.size-1],
         catalog:ready?review.catalog:null,inventory:ready?review.inventories[device.owner]:null});
     }
   }
@@ -67,6 +69,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       if(action==='binding'){
         grant.slot.lastSeen=now();
         return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,
+          ...(grant.publisher?{stageCatalog:true,canPublish:grant.publisher===owner}:{}),
           devices:grant.roster.map(slot=>({...slot,self:slot===grant.slot}))};
       }
       ensure(body.shared===grant.shared&&body.epoch===grant.epoch,403);
@@ -74,6 +77,24 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       grant.slot.lastSeen=now();
       store??=firestoreProfileStore({env});
       const scope=hash(JSON.stringify([grant.shared,grant.epoch]));
+      if(action==='catalog'){
+        // Separate immutable storage, not the live profile feed. No plaintext,
+        // device-local paths or profile layout values in either the key or metadata.
+        ensure(grant.publisher,412);
+        const area=hash(JSON.stringify(['catalog-v1',grant.shared,grant.epoch,grant.catalog]));
+        const valid=(kind,k)=>['contentManifest','layout','translation','imageChunk','speechChunk'].includes(kind)&&
+          typeof k==='string'&&/^[a-f0-9]{64}$/.test(k);
+        if(body.operation==='read'){
+          ensure(valid(body.kind,body.id));
+          const value=await store.part(area,body.kind,body.id);
+          return {value};
+        }
+        ensure(body.operation==='publish'&&grant.publisher===owner,403);
+        let part;
+        try{part=normalize(body.event);}catch{ensure(false);}
+        ensure(valid(part.kind,part.id)&&part.expected===0&&!part.deleted&&part.id===part.eventId);
+        return store.push(area,part);
+      }
       if(action==='changes'){
         ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
         return store.changes(scope,body.after,body.limit);
@@ -122,6 +143,12 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
     return {doc,sequence};
   }
   return {
+    async part(scope,kind,id){
+      const record=unpack(await request(root(scope)+'/items/'+hash(key(kind,id))));
+      if(!record)return null;
+      ensure(record.id===id&&record.eventId===id&&record.kind===kind&&record.revision===1&&!record.deleted,503);
+      return record.value;
+    },
     async push(scope,row){
       const path=root(scope),item=path+'/items/'+hash(key(row.kind,row.id)),receipt=path+'/events/'+hash(row.eventId);
       const fingerprint=hash(JSON.stringify(row));

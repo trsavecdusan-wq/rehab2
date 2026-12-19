@@ -143,3 +143,26 @@ test('roster contains no credentials, hashes, local profiles or inferred online 
   assert.deepEqual((await get(1)).devices,[{number:1,self:false,lastSeen:123},{number:2,self:true,lastSeen:123}]);
   assert.throws(()=>createProfileSync({groups:[{...group,members:[members[0],{...members[0],profile:'other'}]}]}));
 });
+
+test('catalog transfer is opt-in, publisher-only, resumable and separate from profile edits',async()=>{
+  const f=fixture(),g={...group,review:{...review,publisher:members[0].owner}};
+  const api=f.restart([g]),id=hash('part');
+  const event={...row(id,0,'imageChunk'),eventId:id};
+  const get=(s,i=1,extra={})=>s.handle(members[i].owner,'catalog',body(i,{operation:'read',kind:event.kind,id,...extra}));
+  const put=(s,i,part=event)=>s.handle(members[i].owner,'catalog',body(i,{operation:'publish',event:part}));
+  await assert.rejects(get(f.restart()),{status:412});
+  assert.equal((await get(api)).value,null);
+  await assert.rejects(put(api,1),{status:403});
+  await assert.rejects(put(api,0,{...event,kind:'contact'}),{status:400});
+  await assert.rejects(put(api,0,{...event,expected:1}),{status:400});
+  f.lose();await assert.rejects(put(api,0),/lost/);
+  const resumed=f.restart([g]);
+  assert.equal((await put(resumed,0)).repeated,true);
+  assert.deepEqual((await get(resumed)).value,event.value);
+  await assert.rejects(put(api,0,{...event,value:row(id).value}),{status:409});
+  await assert.rejects(get(api,1,{inventory:hash('changed')}),{status:412});
+  assert.equal((await channel(api,1).changes()).records.length,0);
+  const other=f.restart([{...g,review:{...g.review,catalog:hash('next')}}]);
+  assert.equal((await get(other,1,{catalog:hash('next')})).value,null);
+  await assert.rejects(get(other),{status:412});
+});

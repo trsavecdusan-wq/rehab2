@@ -27,6 +27,37 @@ class ProfileCheckActivity : Activity() {
                 fun id(s:String)=UUID.nameUUIDFromBytes((run+s).toByteArray()).toString()
                 val a=id("A");val b=id("B")
                 val event=id("event")
+                // The first process publishes a synthetic export and downloads
+                // only the index and grid. The second has to reuse both.
+                val wire=java.io.File(cacheDir,"test-transport-"+run)
+                if(stage==1)check(wire.mkdir())
+                var reads=0
+                val remote=object:ReviewedCatalog.Transport{
+                    override fun fetch(part:ProfileDelta):ByteArray? {
+                        reads++
+                        return java.io.File(wire,part.id).takeIf{it.isFile}?.readBytes()
+                    }
+                    override fun publish(part:ProfileDelta,encrypted:ByteArray){
+                        check(stage==1)
+                        java.io.File(wire,part.id).writeBytes(encrypted)
+                    }
+                }
+                val entries=linkedMapOf("layout" to "Mreža · Сітка".toByteArray(),
+                    "imageChunk" to ByteArray(150000){(it%37).toByte()},"speechChunk" to ByteArray(4500))
+                val index=JSONArray()
+                for((kind,bytes) in entries)index.put(JSONArray().put(kind).put(kind)
+                    .put(bytes.size).put(ReviewedCatalog.digest(bytes)))
+                val manifest=JSONObject().put("v",1).put("items",index).toString().toByteArray()
+                val catalog=ReviewedCatalog(cacheDir,run,1L,ReviewedCatalog.digest(manifest),{key},remote)
+                if(stage==1){
+                    catalog.publish(manifest){entry->entries.getValue(entry).inputStream()}
+                    reads=0
+                    check(!catalog.stage(2)&&reads==2)
+                }else{
+                    check(catalog.stage(3)&&reads==3)
+                    check(catalog.stage(0)&&reads==3)
+                    check(!ReviewedCatalog(cacheDir,run,2L,ReviewedCatalog.digest(manifest),{key},remote).stage(0))
+                }
                 RehabDatabase(this).use { db->
                     fun journal(owner:String)=ProfileJournal(db,owner,run,1L){key}
                     val left=journal(a);val right=journal(b)

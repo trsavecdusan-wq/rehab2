@@ -1,0 +1,182 @@
+package com.rehab2.data;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import javax.crypto.SecretKey;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.util.*;
+
+/** A separately reviewed, content-addressed transfer. This class has no writer
+ * for the active catalog, the gallery, external storage or any preferences.
+ * The encrypted cache is disposable. A new process revalidates every part. */
+public final class ReviewedCatalog {
+    public static final int CHUNK=128*1024;
+    private static final int MAX_INDEX=180*1024;
+    private static final Set<String> TYPES=new HashSet<>(Arrays.asList("layout","translation","imageChunk","speechChunk"));
+    public interface Transport {
+        byte[] fetch(ProfileDelta part) throws Exception;
+        void publish(ProfileDelta part,byte[] encrypted) throws Exception;
+    }
+    public interface Source { InputStream open(String id) throws Exception; }
+    public interface Access { SecretKey key() throws Exception; }
+    private final String patient,catalog;
+    private final File cache;
+    private final Transport remote;
+    private final Access access;
+    private final long epoch;
+    private int budget;
+    private static void guard(boolean ok) throws IOException {
+        if(!ok)throw new IOException("CATALOG_REJECTED");
+    }
+    static String hex(byte[] bytes) {
+        char[] chars=new char[bytes.length*2];
+        String digits="0123456789abcdef";
+        for(int i=0;i<bytes.length;i++){
+            int b=bytes[i]&255;
+            chars[2*i]=digits.charAt(b>>>4);chars[2*i+1]=digits.charAt(b&15);
+        }
+        return new String(chars);
+    }
+    public static String digest(byte[] raw) throws GeneralSecurityException {
+        return hex(MessageDigest.getInstance("SHA-256").digest(raw));
+    }
+    public ReviewedCatalog(File privateCache,String patient,long epoch,String catalog,Access access,Transport remote) throws Exception {
+        guard(patient.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")&&epoch>0&&catalog.matches("[0-9a-f]{64}"));
+        this.patient=patient;this.epoch=epoch;this.catalog=catalog;this.access=access;this.remote=remote;
+        cache=new File(privateCache.getCanonicalFile(),"review-"+part("contentManifest","index",0).id);
+        guard(cache.getCanonicalFile().equals(cache)&&(cache.isDirectory()||cache.mkdirs()));
+    }
+    private ProfileDelta part(String kind,String asset,int n)throws GeneralSecurityException {
+        String id=digest(("review-v1/"+patient+"/"+epoch+"/"+catalog+"/"+kind+"/"+asset+"/"+n).getBytes(StandardCharsets.US_ASCII));
+        return new ProfileDelta(patient,kind,id,id,0,false);
+    }
+    private static final class Entry {
+        final String id,kind,sha;
+        final int length;
+        final List<byte[]> chunks=new ArrayList<>();
+        Entry(JSONArray row)throws Exception{
+            guard(row.length()==4);
+            id=row.getString(0);kind=row.getString(1);sha=row.getString(3);
+            long size=row.getLong(2);
+            guard(id.matches("[a-zA-Z0-9_-]{1,64}")&&TYPES.contains(kind)&&sha.matches("[a-f0-9]{64}")&&
+                size>0&&size<=32L*1024*1024);
+            length=(int)size;
+        }
+    }
+    private List<Entry> parse(byte[] manifest)throws Exception {
+        guard(manifest.length<=MAX_INDEX&&digest(manifest).equals(catalog));
+        JSONObject root=new JSONObject(new String(manifest,StandardCharsets.UTF_8));
+        guard(root.length()==2&&root.getInt("v")==1);
+        JSONArray items=root.getJSONArray("items");
+        guard(items.length()>0&&items.length()<=1600);
+        ArrayList<Entry> entries=new ArrayList<>();
+        HashSet<String> ids=new HashSet<>();
+        long size=0;int layouts=0;
+        for(int i=0;i<items.length();i++){
+            Entry e=new Entry(items.getJSONArray(i));
+            size+=e.length;
+            guard(size<=512L*1024*1024&&ids.add(e.id));
+            if(e.kind.equals("layout"))layouts++;
+            entries.add(e);
+        }
+        guard(layouts==1);
+        return entries;
+    }
+    private byte[] cached(ProfileDelta part)throws Exception {
+        File file=new File(cache,part.id);
+        guard(file.equals(file.getCanonicalFile()));
+        if(!file.isFile())return null;
+        long len=file.length();
+        if(len<29||len>MAX_INDEX+28)return null;
+        byte[] raw=new byte[(int)len];
+        try(DataInputStream in=new DataInputStream(new FileInputStream(file))){
+            in.readFully(raw);guard(in.read()==-1);
+        }
+        SecretKey key=access.key();
+        try{return part.open(key,raw);}catch(GeneralSecurityException corrupt){return null;}
+    }
+    private void save(ProfileDelta part,byte[] sealed)throws Exception {
+        File tmp=File.createTempFile("sealed-",".part",cache);
+        try{
+            try(FileOutputStream out=new FileOutputStream(tmp)){
+                out.write(sealed);out.getFD().sync();
+            }
+            File dest=new File(cache,part.id);
+            guard(dest.getCanonicalFile().equals(dest));
+            if(!tmp.renameTo(dest)){
+                // Windows refuses replacement. Only evict a damaged disposable
+                // cache record, after independently authenticating its replacement.
+                if(cached(part)!=null)return;
+                guard(dest.isFile()&&dest.delete()&&tmp.renameTo(dest));
+            }
+        }finally{if(tmp.exists())tmp.delete();}
+    }
+    private byte[] receive(ProfileDelta part)throws Exception {
+        byte[] present=cached(part);
+        if(present!=null)return present;
+        if(budget<=0)return null;
+        budget--;
+        byte[] cipher=remote.fetch(part);
+        if(cipher==null)return null;
+        guard(cipher.length<=MAX_INDEX+28);
+        byte[] clear=part.open(access.key(),cipher);
+        try{save(part,cipher);return clear;}catch(Exception failed){Arrays.fill(clear,(byte)0);throw failed;}
+    }
+    /** Returns true only for a complete, authenticated local candidate. Never activates it. */
+    public synchronized boolean stage(int maxDownloads)throws Exception {
+        guard(maxDownloads>=0&&maxDownloads<=32);
+        budget=maxDownloads;
+        byte[] index=receive(part("contentManifest","index",0));
+        if(index==null)return false;
+        List<Entry> entries;
+        try{entries=parse(index);}finally{Arrays.fill(index,(byte)0);}
+        for(Entry e:entries){
+            MessageDigest sha=MessageDigest.getInstance("SHA-256");
+            for(int offset=0;offset<e.length;offset+=CHUNK){
+                byte[] bytes=receive(part(e.kind,e.id,offset/CHUNK));
+                if(bytes==null)return false;
+                try{guard(bytes.length==Math.min(CHUNK,e.length-offset));sha.update(bytes);}
+                finally{Arrays.fill(bytes,(byte)0);}
+            }
+            guard(hex(sha.digest()).equals(e.sha));
+        }
+        access.key();
+        return true;
+    }
+    private void publishPart(ProfileDelta part,byte[] plain)throws Exception {
+        byte[] previous=remote.fetch(part);
+        if(previous==null){
+            remote.publish(part,part.seal(access.key(),plain));
+        }else{
+            byte[] old=part.open(access.key(),previous);
+            try{guard(MessageDigest.isEqual(old,plain));}finally{Arrays.fill(old,(byte)0);}
+        }
+    }
+    private void scan(Entry e,Source source,boolean upload)throws Exception {
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(source.open(e.id)))){
+            MessageDigest sha=MessageDigest.getInstance("SHA-256");
+            for(int offset=0;offset<e.length;offset+=CHUNK){
+                byte[] bytes=new byte[Math.min(CHUNK,e.length-offset)];
+                try{
+                    in.readFully(bytes);sha.update(bytes);
+                    byte[] hash=MessageDigest.getInstance("SHA-256").digest(bytes);
+                    if(upload){
+                        guard(MessageDigest.isEqual(e.chunks.get(offset/CHUNK),hash));
+                        publishPart(part(e.kind,e.id,offset/CHUNK),bytes);
+                    }else e.chunks.add(hash);
+                }finally{Arrays.fill(bytes,(byte)0);}
+            }
+            guard(in.read()==-1&&hex(sha.digest()).equals(e.sha));
+        }
+    }
+    /** Source must be an immutable reviewed export, never a live device directory.
+     * Publish the manifest last. Interrupted publishing is safe to repeat. */
+    public synchronized void publish(byte[] manifest,Source source)throws Exception {
+        List<Entry> entries=parse(manifest);
+        for(Entry e:entries)scan(e,source,false);
+        for(Entry e:entries)scan(e,source,true);
+        publishPart(part("contentManifest","index",0),manifest);
+    }
+}

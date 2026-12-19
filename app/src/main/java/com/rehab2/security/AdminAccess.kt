@@ -92,24 +92,56 @@ class AdminAccessFragment:Fragment() {
     private fun firstOwner(id:String){
         val field=input().apply{
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            filters=arrayOf(android.text.InputFilter.LengthFilter(65))
+            filters=arrayOf(android.text.InputFilter.LengthFilter(96))
             isSaveEnabled=false;hint=t("archiveKey")
             if(android.os.Build.VERSION.SDK_INT>=26)imeOptions=imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         }
+        val count=android.widget.TextView(activity)
+        fun updateCount(){
+            val n=field.text.count{it!=' '}
+            count.text=t("archiveCount","n" to n.toString())
+        }
+        field.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){}
+            override fun afterTextChanged(s:android.text.Editable?){updateCount()}
+        })
+        updateCount()
+        val body=LinearLayout(activity).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(24,8,24,8);addView(field);addView(count)
+        }
         val form=AlertDialog.Builder(activity).setTitle(t("setupTitle"))
-            .setMessage(t("archiveHelp","id" to id.take(8))).setView(field)
+            .setMessage(t("archiveHelp","id" to id.take(8))).setView(body)
             .setPositiveButton(t("continue"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val secret=CharArray(field.length())
-            field.text.getChars(0,secret.size,secret,0);field.text.clear()
+            field.text.getChars(0,secret.size,secret,0)
+            val scratch=CharArray(64)
+            val format=try{FirstOwnerArchive.checkInput(secret,scratch)}finally{scratch.fill(0.toChar())}
+            if(format!=FirstOwnerArchive.Result.VALID_FORMAT){
+                secret.fill(0.toChar())
+                field.error=t(if(format==FirstOwnerArchive.Result.LENGTH)"archiveLength" else "archiveFormat")
+                return@setOnClickListener
+            }
+            field.text.clear()
             field.isEnabled=false;form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
             form.setMessage(t("archiveVerifying"))
             val app=activity.applicationContext
             val store=AdminPinStore(app)
-            work({store.verifyFirstOwner(id,secret)}){ok->
-                if(ok!=true){toast("archiveRejected");close()}
-                else {enrollmentStore=store;authorizedAt=android.os.SystemClock.elapsedRealtime();newPin()}
+            work({store.firstOwnerResult(id,secret)}){result->
+                if(result==FirstOwnerArchive.Result.VERIFIED){
+                    enrollmentStore=store;authorizedAt=android.os.SystemClock.elapsedRealtime();newPin()
+                }else{
+                    val reason=when(result){
+                        FirstOwnerArchive.Result.ARCHIVE_CHANGED->"archiveChanged"
+                        FirstOwnerArchive.Result.UNREADABLE->"archiveUnreadable"
+                        else->"archiveRejected"
+                    }
+                    form.setMessage(t(reason)+"\n\n"+t("archiveHelp","id" to id.take(8)))
+                    field.isEnabled=true
+                    form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
+                }
             }
         }
     }

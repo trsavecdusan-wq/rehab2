@@ -50,12 +50,19 @@ internal class AdminPinStore(private val context:Context) {
         if(!pristine()) null else FirstOwnerArchive.oldest(context.noBackupFilesDir,updatedAt())?.name
     }
     private var verified:Pair<String,Long>?=null
-    fun verifyFirstOwner(id:String,key:CharArray):Boolean {
+    fun verifyFirstOwner(id:String,key:CharArray):Boolean =
+        firstOwnerResult(id,key)==FirstOwnerArchive.Result.VERIFIED
+
+    fun firstOwnerResult(id:String,key:CharArray):FirstOwnerArchive.Result {
         try {
             synchronized(LOCK){verified=null}
-            if(firstArchive()!=id||!FirstOwnerArchive.authenticate(context.noBackupFilesDir,updatedAt(),id,key))return false
-            synchronized(LOCK){verified=id to SystemClock.elapsedRealtime()}
-            return true
+            if(firstArchive()!=id)return FirstOwnerArchive.Result.ARCHIVE_CHANGED
+            val result=FirstOwnerArchive.verify(context.noBackupFilesDir,updatedAt(),id,key)
+            if(result==FirstOwnerArchive.Result.VERIFIED)synchronized(LOCK){
+                if(firstArchive()!=id)return FirstOwnerArchive.Result.ARCHIVE_CHANGED
+                verified=id to SystemClock.elapsedRealtime()
+            }
+            return result
         } finally { key.fill(0.toChar()) }
     }
     fun enrollFirst(pin:CharArray)=synchronized(LOCK) {

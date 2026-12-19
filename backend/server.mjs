@@ -62,7 +62,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         if(!device)return send(403,{error:'Device credential required'});
         return send(200,await usage.read(owner));
       }
-      if(req.method==='POST' && /^\/v1\/profile\/(binding|changes|push)$/.test(req.url||'')){
+      if(req.method==='POST' && /^\/v1\/profile\/(binding|changes|push|catalog)$/.test(req.url||'')){
         if(!device)return send(403,{error:'Device credential required'});
         return send(200,await profiles.handle(owner,req.url.split('/').pop(),body));
       }
