@@ -720,6 +720,7 @@ public class GuideSyncTest {
         callLedger();
         answerOrderAfterSync();
         preferenceOrderAfterSync();
+        MailShelfTest.run();
         SheetReviewTest.run();
         var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;
         for(int i=1;i<=100;i++)timer.add(9,"uk",i,2*i,i%2);
