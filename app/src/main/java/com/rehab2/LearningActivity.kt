@@ -167,7 +167,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val symbol=when(key){
             "objects"->"🍎";"routine"->"📆";"symbols"->"🔢";"all"->"▦";"custom"->"⭐"
             "personal"->"🖼";"shapes"->"▲ ●";"colors"->"🎨";"clock"->"🕒";"days","date"->"📅"
-            "sequence","sequence_next"->"① ② ③";"letters"->if(wordLanguage()=="uk")"А Б В" else "A B C"
+            "sequence","sequence_next"->"① ② ③";"letters"->com.rehab2.settings.L10n.text("content.learning.letters",wordLanguage()).split('|').take(3).joinToString(" ")
             "numbers"->"123";"spoken_image"->"🔊 → 🖼";"same_image"->"🖼 = 🖼";"object_photo"->"📷"
             "word_image"->"💬 → 🖼";"image_word"->"🖼 → 💬"
             "music"->"♫";"games"->"🎲";"drawing"->"🖌";"social"->"📞";"communication"->"💬";"puzzle"->"🧩"

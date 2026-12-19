@@ -53,6 +53,13 @@ public class ProfileGrantIssuerTest {
         review.put("confirmed",true);
         members.getJSONObject(0).put("role","phone");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         members.getJSONObject(0).put("role","tablet");
+        var first=approvals.getJSONObject("0".repeat(64));
+        first.put("notes","synthetic-extra");denied(()->ProfileGrantIssuer.issue(g,requests,2));first.remove("notes");
+        inventory.put("f".repeat(64),catalog);denied(()->ProfileGrantIssuer.issue(g,requests,2));inventory.remove("f".repeat(64));
+        first.put("end","100");denied(()->ProfileGrantIssuer.issue(g,requests,2));first.put("end",100);
+        review.put("confirmed","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));review.put("confirmed",true);
+        review.put("publisher","3".repeat(64));denied(()->ProfileGrantIssuer.issue(g,requests,2));review.remove("publisher");
+        check(ProfileGrantIssuer.issue(g,requests,2).size()==3);
         requests.put("1".repeat(64),requests.get("0".repeat(64)));denied(()->ProfileGrantIssuer.issue(g,requests,2));
         System.out.println("PASS offline enrollment, two recipients, device isolation, operator review, expiry, role, replay");
     }

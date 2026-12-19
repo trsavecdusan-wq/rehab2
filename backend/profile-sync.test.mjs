@@ -322,3 +322,28 @@ test('Offline activation requires distinct sealed packages approved for every ta
   await assert.rejects(createProfileSync({groups:[reviewedGroup()],now:()=>200})
       .handle(members[0].owner,'binding',body(0,{exchangeVersion:2,enrollment:pin(0)})),{status:403});
 });
+
+test('A replacement generation requires a durable prior cutoff, exact roster and reviewed binding',async()=>{
+  const g=reviewedGroup();
+  g.epoch=g.review.epoch=2;
+  for(const a of Object.values(g.review.approvals))a.epoch=2;
+  const start=()=>createProfileSync({groups:[g],now:()=>200,store:{}});
+  assert.throws(start);
+  g.retiredThrough=1;
+  const stale=hash('retired');
+  g.review.inventories[stale]=hash('unused');
+  assert.throws(start);
+  delete g.review.inventories[stale];
+  g.review.publisher=stale;
+  assert.throws(start);
+  delete g.review.publisher;
+  const bind=(api,i,extra={})=>api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,epoch:2,...extra}));
+  const api=start();
+  await assert.rejects(bind(api,0,{epoch:1}),{status:412});
+  await assert.rejects(bind(api,0,{inventory:hash('changed')}),{status:412});
+  assert.equal((await bind(api,1)).devices[0].lastSeen,0);
+  assert.equal((await bind(api,0)).epoch,2);
+  g.retiredThrough=2;
+  api.retire(g.id,2);
+  for(const server of [api,start()])await assert.rejects(bind(server,1),{status:403});
+});

@@ -1,0 +1,19 @@
+# Odobritev naprav za skupni profil
+
+Ta postopek je namenjen pooblaščenemu skrbniku v zaupanja vrednem okolju. Za razvoj uporabljamo samo izmišljene profile. Vpis v klicno skupino ne daje pravice do podatkov profila. Telefon ne dobi ključa tablic.
+
+## Pred prvo povezavo ali menjavo generacije
+
+1. Preveri identiteto obeh naprav v zaščiteni seji, sveži šifrirani kopiji in poskus obnove. Od obeh zahtevaš svež popis. Primerjaj povezave, slike, napise in govor. Obe različici ostaneta ločeni do uporabnikove odobritve skupnega kataloga. Če se popis spremeni, začni pregled znova.
+2. V zaščitenih nastavitvah klicev izvozi javno zahtevo vsake tablice. Primerjaj oznako naprave, lokalni profil, veljavno privolitev in kontrolno vsoto nespremenjene datoteke po neodvisni poti. Prek klepeta in Gita se ne pošilja niti teh datotek niti lokalnih kopij.
+3. Pooblaščena oseba pripravi en pregledan manifest. Polja `id`, `epoch`, `members`, `retiredThrough` in `review` so določena v [izdajatelju](../tools/ProfileGrantIssuer.java). Za prvo generacijo je dovoljena samo vrednost 1. Ob menjavi uporabi naslednjo generacijo in trajno evidentiraj predhodno v `retiredThrough`. Uporabi potrjeni katalog, enolične člane z vlogo `tablet` in po en odobren popis ter časovno omejeno dovoljenje za vsakega člana. Časi so v milisekundah UTC, konec je izključen. [Sintetični primer](../tests/beta-s0/ProfileGrantIssuerTest.java) kaže pričakovano strukturo.
+4. Izolirano orodje sprejme datoteko manifesta, mapo javnih zahtev in novo zasebno izhodno mapo. Ime vhodne datoteke sestavljata preverjeni odtis naprave in `.json`. Rezultat je po ena zapečatena datoteka na napravo in `group.json` za upravljavca. Iste generacije ne izdajaj večkrat. Ob nepopolnem izhodu ne aktiviraj nobenega dela. Primerjaj vse odtise z izhodnim manifestom. Izdajatelj sam ne vzdržuje registra že izdanih generacij.
+5. Le odobreni skrbnik storitve lahko po varnostni kopiji konfiguracije posebej uveljavi preverjeni opis skupine. Obstoječih drugih skupin ne zamenjaj. Tablica preveri svoj paket proti vezavi strežnika, preden sprejme ključ v Android Keystore. Po neuspehu ostane lokalni komunikator dostopen. Uvoz ne spreminja dovoljenj mikrofona, kamere, klicev in nastavitev drugih naprav.
+
+## Preklic
+
+Najprej trajno zadrži staro generacijo za vse člane. Preveri zavrnitev novih zahtev, čakajoče dostave in poskus po ponovnem zagonu. Ob poznejši obnovi konfiguracije nikoli ne povrni dostopa že preklicani generaciji. Izloči preklicano napravo, preveri preostale člane in odobri nov ključ v novi generaciji. Če ostane samo ena tablica, skupni prenos ostane ustavljen. Že izročenih kopij ni mogoče odpoklicati s strežnika. Po menjavi ključa ni samodejnega uvoza starih osnutkov ali starih šifriranih sprememb.
+
+## Obseg dokazov
+
+Gostovani testi preverjajo popolnost odobritev, izolacijo prejemnikov, potek dovoljenja in zavrnitev po ponovnem zagonu s shranjenim pragom. Dokaz za obe fizični shrambi ključev, trajno posodobitev upravljavske konfiguracije, pregled dejanskega kataloga ter obnovitev v novi generaciji ostaja odprt. Noben korak tega dokumenta ni dovoljenje za poseg v produkcijo.

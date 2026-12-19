@@ -34,6 +34,15 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ?review.publisher:null;
     const v2=review?.exchangeVersion===2;
     if(review?.exchangeVersion!==undefined)ensure(v2);
+    if(v2){
+      ensure(g.epoch===1 || (number(g.retiredThrough)&&g.retiredThrough>=g.epoch-1));
+      for(const field of ['approvals','inventories']){
+        const entries=review[field];
+        ensure(entries && !Array.isArray(entries) && Object.keys(entries).length===g.members.length &&
+          g.members.every(m=>m && Object.hasOwn(entries,m.owner)));
+      }
+      if(review.publisher!==undefined)ensure(publisher!==null);
+    }
     if(g.retiredThrough!==undefined){
       ensure(number(g.retiredThrough));
       retired.set(g.id,g.retiredThrough);
@@ -114,7 +123,13 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         requireActive(grant);
         return result;
       };
-      if(grant.v2)ensure(body.exchangeVersion===2,412);
+      if(grant.v2){
+        ensure(body.exchangeVersion===2,412);
+        // Binding is also used for device presence. Reject stale inventory or
+        // epoch before it can advance lastSeen or expose a reviewed roster.
+        ensure(body.shared===grant.shared && body.epoch===grant.epoch &&
+          body.catalog===grant.catalog && body.inventory===grant.inventory,412);
+      }
       if(action!=='binding' || body.enrollment===undefined){
         if(grant.enrollment || body.approvalHash!==undefined)ensure(grant.enrollment && grant.enrollment===body.approvalHash,403);
       }

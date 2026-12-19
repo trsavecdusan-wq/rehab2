@@ -12,6 +12,16 @@ import org.json.*;
  * the approved tablets' public requests. The server receives only output group.json. */
 public final class ProfileGrantIssuer {
     private static void check(boolean ok){if(!ok)throw new IllegalArgumentException("Invalid or unreviewed issuance");}
+    private static void fields(JSONObject v,String... allowed){
+        check(new HashSet<>(Arrays.asList(allowed)).containsAll(v.keySet()));
+    }
+    private static long number(JSONObject v,String k){
+        Object raw=v.get(k);
+        check(raw instanceof Long || raw instanceof Integer);
+        long value=((Number)raw).longValue();
+        check(value>=0 && value<=9007199254740991L);
+        return value;
+    }
     static String id(String v){check(v.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}"));return v;}
     static String digest(String v){check(v.matches("[a-f0-9]{64}"));return v;}
     static byte[] read(Path path)throws Exception{
@@ -21,41 +31,51 @@ public final class ProfileGrantIssuer {
     static JSONObject parse(byte[] packet){return new JSONObject(new String(packet,StandardCharsets.UTF_8));}
     static Map<String,byte[]> issue(JSONObject input,Map<String,byte[]> requests,long now)throws Exception{
         JSONObject g=new JSONObject(input.toString()),review=g.getJSONObject("review");
+        // Only the transport contract may leave the offline review. Suppress
+        // accidental annotations or unrelated configuration in operator input.
+        fields(g,"id","epoch","retiredThrough","members","review");
+        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher");
         String shared=id(g.getString("id")),catalog=digest(review.getString("catalog"));
-        long epoch=g.getLong("epoch");
-        check(epoch>=1 && epoch<=9007199254740991L && epoch==review.getLong("epoch") &&
-            review.getBoolean("confirmed") && review.getInt("exchangeVersion")==2 &&
-            (epoch==1 ? g.optLong("retiredThrough",0)==0 : g.getLong("retiredThrough")==epoch-1));
+        long epoch=number(g,"epoch");
+        check(epoch>=1 && epoch<=9007199254740991L && epoch==number(review,"epoch") &&
+            Boolean.TRUE.equals(review.get("confirmed")) && number(review,"exchangeVersion")==2 &&
+            (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
         check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
+        check(requests.keySet().equals(review.getJSONObject("approvals").keySet()) &&
+              requests.keySet().equals(review.getJSONObject("inventories").keySet()));
+        if(review.has("publisher"))check(requests.containsKey(digest(review.getString("publisher"))));
         Map<String,byte[]> output=new LinkedHashMap<>();
         Set<String> keys=new HashSet<>();
         byte[] secret=new byte[32];new SecureRandom().nextBytes(secret);
         try{
             for(int i=0;i<members.length();i++){
                 JSONObject m=members.getJSONObject(i);
+                fields(m,"owner","profile","role");
                 String device=digest(m.getString("owner")),local=id(m.getString("profile"));
                 check("tablet".equals(m.getString("role")) && !output.containsKey(device));
                 JSONObject a=review.getJSONObject("approvals").getJSONObject(device);
+                fields(a,"inventory","profile","catalog","epoch","start","end","request");
                 String inventory=digest(review.getJSONObject("inventories").getString(device));
                 byte[] request=requests.get(device);
                 check(request!=null && request.length<=8192 && a.getString("request").equals(ProfileKeyEnvelope.digest(request)));
                 JSONObject r=parse(request);
-                check(!a.has("enrollment") && a.getString("profile").equals(local) && a.getLong("epoch")==epoch &&
+                fields(r,"version","profile","device","permission","shared","previous","publicKey");
+                check(!a.has("enrollment") && a.getString("profile").equals(local) && number(a,"epoch")==epoch &&
                     a.getString("catalog").equals(catalog) && a.getString("inventory").equals(inventory) &&
-                    a.getLong("start")>=0 && a.getLong("start")<=now && now<a.getLong("end") &&
-                    r.getInt("version")==1 && r.getString("device").equals(device) && r.getString("profile").equals(local) &&
-                    r.getLong("permission")>0 && ((r.getLong("previous")==0 && r.getString("shared").isEmpty()) ||
-                    (r.getLong("previous")==epoch-1 && shared.equals(r.getString("shared")))));
+                    number(a,"start")>=0 && number(a,"start")<=now && now<number(a,"end") &&
+                    number(r,"version")==1 && r.getString("device").equals(device) && r.getString("profile").equals(local) &&
+                    number(r,"permission")>0 && ((number(r,"previous")==0 && r.getString("shared").isEmpty()) ||
+                    (epoch>1 && number(r,"previous")==epoch-1 && shared.equals(r.getString("shared")))));
                 byte[] spki=Base64.getDecoder().decode(r.getString("publicKey"));
                 RSAPublicKey pub=(RSAPublicKey)KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(spki));
                 String fingerprint=ProfileKeyEnvelope.digest(pub.getEncoded());
                 check(pub.getModulus().bitLength()==3072 && pub.getPublicExponent().intValueExact()==65537 && keys.add(fingerprint));
                 byte[] sealed=ProfileKeyEnvelope.cipher(pub,Cipher.ENCRYPT_MODE).doFinal(secret);
                 JSONObject file=new JSONObject().put("version",1).put("profile",local).put("device",device)
-                    .put("shared",shared).put("epoch",epoch).put("permission",r.getLong("permission"))
+                    .put("shared",shared).put("epoch",epoch).put("permission",number(r,"permission"))
                     .put("inventory",inventory).put("catalog",catalog).put("recipient",fingerprint)
-                    .put("start",a.getLong("start")).put("end",a.getLong("end"))
+                    .put("start",number(a,"start")).put("end",number(a,"end"))
                     .put("sealed",Base64.getEncoder().encodeToString(sealed));
                 byte[] encoded=file.toString().getBytes(StandardCharsets.UTF_8);
                 a.put("enrollment",ProfileKeyEnvelope.digest(encoded));
