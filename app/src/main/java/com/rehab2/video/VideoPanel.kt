@@ -52,7 +52,8 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         web?.let{it.onPause();it.stopLoading();(it.parent as? ViewGroup)?.removeView(it);it.destroy()}
         web=null
     }
-    fun close(){editor?.dismiss();editor=null;disposeWeb();dialog?.dismiss();dialog=null}
+    @Volatile private var bookmarkView=0L
+    fun close(){bookmarkView++;editor?.dismiss();editor=null;disposeWeb();dialog?.dismiss();dialog=null}
     private fun page(label:String,admin:Boolean=false):LinearLayout{
         close()
         val d=Dialog(a,android.R.style.Theme_Material_NoActionBar)
@@ -83,6 +84,7 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         val items=sources()
         val best=runCatching{catalog.preferred(items,lang)}.getOrNull()?.takeIf{valid()}
         if(items.isEmpty())root.tile(title(t("empty")))
+        val markButtons=linkedMapOf<Source,Button>()
         items.chunked(2).forEach{pair->
             val line=row()
             for(v in pair){
@@ -98,12 +100,67 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
                     badge.text=L10n.uiText(a,"origin."+ChoiceOrigin.current(catalog.owner))
                 }
                 tile.minimumHeight=dp(100)
-                line.tile(tile,0,1f)
+                val entry=column()
+                entry.tile(tile)
+                val star=button("",navy){}.apply{visibility=View.GONE}
+                markButtons[v]=star
+                entry.tile(star)
+                line.tile(entry,0,1f)
             }
             root.addView(line)
         }
+        readBookmarks(markButtons)
         root.tile(button(t("radio")){stations()})
         root.tile(title(t("login"),16f))
+    }
+    /** Fetch only marks for the visible, locally approved sources. A star is
+     * independent from a recommendation and never starts the player. */
+    private fun readBookmarks(buttons:Map<Source,Button>){
+        val view=bookmarkView
+        val owner=catalog.owner
+        val app=a.applicationContext
+        val ids=buttons.keys.map{it.id}
+        if(ids.isEmpty())return
+        Thread({
+            val snapshot=runCatching{
+                com.rehab2.data.ProfileExchange.bookmarks(app,owner,ids)
+            }.getOrNull()?:return@Thread
+            a.runOnUiThread{
+                if(view!=bookmarkView || !ready() || !snapshot.grant.active())return@runOnUiThread
+                for((source,button) in buttons){
+                    val old=snapshot.rows.getValue(source.id)
+                    button.text=t(when{old.conflict->"reviewStar";old.starred->"removeStar";else->"addStar"})
+                    button.visibility=View.VISIBLE
+                    button.setOnClickListener{
+                        if(view!=bookmarkView || !ready() || source !in sources())return@setOnClickListener
+                        fun edit(star:Boolean){
+                            if(view!=bookmarkView || !ready() || !button.isEnabled || source !in sources())return
+                            buttons.values.forEach{it.isEnabled=false}
+                            Thread({
+                                val ok=runCatching{
+                                    com.rehab2.data.ProfileExchange.editBookmark(app,snapshot,source.id,star){
+                                        view==bookmarkView
+                                    }
+                                }.isSuccess
+                                a.runOnUiThread refreshed@{
+                                    if(view!=bookmarkView || !ready())return@refreshed
+                                    if(!ok)Toast.makeText(a,t("starChanged"),Toast.LENGTH_LONG).show()
+                                    show()
+                                }
+                            },"rehab-tv-edit").start()
+                        }
+                        if(!old.conflict)edit(!old.starred)
+                        else{
+                            editor?.dismiss()
+                            editor=AlertDialog.Builder(a).setTitle(source.name).setMessage(t("starConflict"))
+                                .setPositiveButton(t("addStar")){_,_->edit(true)}
+                                .setNegativeButton(t("removeStar")){_,_->edit(false)}
+                                .setNeutralButton(t("cancel"),null).show()
+                        }
+                    }
+                }
+            }
+        },"rehab-tv-stars").start()
     }
     private fun stations(){
         val root=page(t("radio"))

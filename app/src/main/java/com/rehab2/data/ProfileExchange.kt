@@ -41,12 +41,44 @@ internal object ProfileExchange {
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
             row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
             row.optLong("start",0),row.optLong("end",Long.MAX_VALUE),row.optInt("exchangeVersion",2))
-        check(grant.version==2 || (grant.version==3 && row.has("enrollment")))
+        check(grant.version==2 || (grant.version in 3..4 && row.has("enrollment")))
         if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
             row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
             grant.device==LiveBackend.tabletFingerprint(c))
         return grant
+    }
+
+    /** No new route from a remote bookmark. The UI supplies the IDs of
+     * already approved sources. Nothing from v2/v3 enables this feature. */
+    data class Marks(val grant:Grant,val rows:Map<String,TvBookmarks.Mark>)
+    fun bookmarks(c:Context,local:String,ids:List<String>):Marks?{
+        val g=current(c,local)?.takeIf{it.version==4 && it.active()}?:return null
+        require(ids.size<=48)
+        return RehabDatabase(c).use{db->
+            g.requireCurrent(c)
+            if(!g.authorized(db))return@use null
+            val stars=TvBookmarks(db,local,g.shared,g.epoch)
+            val snapshot=db.atomic{ids.associateWith{stars.read(it)}}
+            g.requireCurrent(c)
+            if(g.authorized(db))Marks(g,snapshot) else null
+        }
+    }
+    fun editBookmark(c:Context,marks:Marks,id:String,star:Boolean,active:()->Boolean){
+        val g=marks.grant
+        require(g.version==4 && active())
+        g.requireCurrent(c)
+        RehabDatabase(c).use{db->
+            fun permitted():Boolean{
+                g.requireCurrent(c)
+                return active() && g.authorized(db)
+            }
+            val journal=ProfileJournal(db,g.local,g.shared,g.epoch,g.outbox()){
+                check(permitted())
+                g.key(c)
+            }
+            TvBookmarks(db,g.local,g.shared,g.epoch).edit(id,marks.rows.getValue(id),star,journal,::permitted)
+        }
     }
 
     private fun validateId(id:String) { require(UUID.fromString(id).toString()==id) }
@@ -172,11 +204,11 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
-            val reviewed=server.optInt("exchangeVersion",1) in 2..3
+            val reviewed=server.optInt("exchangeVersion",1) in 2..4
             val version=if(reviewed)grant.version else 1
             if(reviewed){
                 guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
-                if(grant.version==3)for(exclusion in guide.exclusions(permission)){
+                if(grant.version>=3)for(exclusion in guide.exclusions(permission)){
                     offer("progress",exclusion.getString("eventId"),exclusion)
                 }
                 for(record in db.list(patient,"result")){
@@ -228,7 +260,7 @@ internal object ProfileExchange {
                 allowed()
                 val after=journal.cursor()
                 val page=request("changes"){put("after",after).put("limit",16)}
-                journal.receive(after,page,grant.version==3){delta,bytes->
+                journal.receive(after,page,grant.version>=3){delta,bytes->
                     check(!delta.deleted&&delta.expected==0L&&delta.id==delta.eventId)
                     val value=GuideExchange.checkedActivity(delta.kind,delta.id,bytes,version,null)
                     when(delta.kind){
@@ -241,13 +273,17 @@ internal object ProfileExchange {
                         "progress"->{
                             check(reviewed)
                             if(value.has("exclude")){
-                                check(grant.version==3)
+                                check(grant.version>=3)
                                 guide.mergeExclusion(delta.id,value,permission,System.currentTimeMillis())
                             }else guide.mergeReset(delta.id,value,permission,System.currentTimeMillis())
                         }
                         "learning"->{
                             check(reviewed)
                             GuideExchange.receive(db,patient,delta.id,value,permission)
+                        }
+                        "favorite"->{
+                            check(reviewed && grant.version==4)
+                            TvBookmarks(db,patient,grant.shared,grant.epoch).apply(delta.id,value)
                         }
                         "aiMemory"->{
                             require(value.getLong("at")<=System.currentTimeMillis()+300000)

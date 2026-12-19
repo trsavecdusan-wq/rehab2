@@ -121,3 +121,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] AAC10. Pri podedovani nastavitvi petih možnosti spremeni samo jezik vaje. Preveri ohranitev shranjene nastavitve in največ tri vidne možnosti. Izberi dve možnosti in preveri prikaz dveh po ponovnem odprtju.
 
 - [ ] AI04 in AI19. Na sintetičnem profilu preizkusi pogovor v okolici in klic v obeh jezikih. »Želiš dvigniti roko?« ne ponudi izjave o bolečini. »Te boli levo oko?« in »Болить ліве око?« smeta ponuditi točno levo oko, kadar je na voljo. Izključi to ikono na ločenem testnem profilu in preveri, da je ne nadomestita oko brez navedbe strani ali desno oko. Brez dotika ne sme biti govora. Po vsakem primeru preveri običajno mrežo.
+
+### SYNC02, SYNC06 in TV03 · ločeno dovoljenje za TV
+
+- [ ] Samo na odobrenem testnem okolju z izmišljenima profiloma, dvema pregledanima popisoma ter skupnim potrjenim katalogom. Pri v2 in v3 preveri, da nov prenos zvezdic ni na voljo. Telefon brez pravic za profil ne sme dobiti teh podatkov.
+- [ ] Za v4 na obeh tablicah izrecno označi prenos TV-oznak ob izvozu zahteve in uvozu odobritve. Preveri zavrnitev pri drugi napravi, starejšem dovoljenju, preklicu in ob izpuščenem soglasju. Uporabi samo novo odobreno generacijo z enako oznako profila.
+- [ ] V obeh smereh označi in odstrani zvezdico za isti lokalno potrjeni vir. Preveri ponovitev po prekinitvi, ponovni zagon in nasprotujoča si urejanja. Preveri, da se odločitev razreši le z izrecno izbiro. Nepoznani vir se na drugi napravi ne sme dodati, predvajati ali odpreti. Prikaza priporočila in zvezdice ne enači.

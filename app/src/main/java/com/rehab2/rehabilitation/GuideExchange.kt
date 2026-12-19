@@ -34,7 +34,7 @@ internal object GuideExchange {
      * revisions do not on their own authorize receipt or access. */
     fun checkedActivity(kind:String,id:String,bytes:ByteArray,version:Int,outgoingRevision:Long?):JSONObject{
         validateId(id)
-        require(version in 1..3)
+        require(version in 1..4)
         val value=JSONObject(String(bytes,Charsets.UTF_8))
         val encoded=value.toString().toByteArray(Charsets.UTF_8)
         try{require(bytes.contentEquals(encoded))}finally{encoded.fill(0)}
@@ -57,11 +57,15 @@ internal object GuideExchange {
                 val at=number(value,"at",Long.MAX_VALUE)
                 require(at>0)
                 if(value.has("exclude")){
-                    require(version==3 && value.length()==4 && number(value,"targetAt",at)>0)
+                    require(version>=3 && value.length()==4 && number(value,"targetAt",at)>0)
                     val target=value.get("exclude") as? String?:error("TARGET")
                     validateId(target)
                     require(target!=id)
                 }else require(value.length()==2)
+            }
+            "favorite"->{
+                require(version==4)
+                com.rehab2.data.TvBookmarks.checkWire(id,value)
             }
             "aiMemory"->{
                 require(value.get("eventId")==id)

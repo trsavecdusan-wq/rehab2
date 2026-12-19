@@ -33,7 +33,7 @@ internal object ProfileRegistration {
         return device to p.revision
     }
 
-    @Synchronized fun request(c:Context,local:String):ByteArray {
+    @Synchronized fun request(c:Context,local:String,bookmarks:Boolean=false):ByteArray {
         val (device,permission)=validate(c,local)
         val prior=LiveBackend.profileGrant(c,local)
         val alias=requestAlias(device,local)
@@ -46,13 +46,13 @@ internal object ProfileRegistration {
         }
         val pub=store().getCertificate(alias).publicKey.encoded
         check(validate(c,local)==(device to permission))
-        return JSONObject().put("version",1).put("maxExchange",3).put("device",device).put("profile",local)
+        return JSONObject().put("version",1).put("maxExchange",if(bookmarks)4 else 3).put("device",device).put("profile",local)
             .put("permission",permission).put("shared",prior?.getString("shared")?:"")
             .put("previous",prior?.getLong("epoch")?:0L)
             .put("publicKey",Base64.encodeToString(pub,Base64.NO_WRAP)).toString().toByteArray()
     }
 
-    @Synchronized fun install(c:Context,local:String,bytes:ByteArray){
+    @Synchronized fun install(c:Context,local:String,bytes:ByteArray,bookmarks:Boolean=false){
         require(bytes.size in 1..8192)
         val (device,permission)=validate(c,local)
         val packet=JSONObject(String(bytes,Charsets.UTF_8))
@@ -63,8 +63,13 @@ internal object ProfileRegistration {
         check(ProfileKeyEnvelope.digest(ks.getCertificate(alias).publicKey.encoded)==packet.getString("recipient"))
         val shared=packet.getString("shared")
         val epoch=packet.getLong("epoch")
-        val version=if(packet.has("exchangeVersion"))3 else 2
-        if(version==3)require(packet.get("exchangeVersion")==3)
+        val version=if(!packet.has("exchangeVersion"))2 else when(packet.get("exchangeVersion")){
+            3->3
+            4->4
+            else->error("UNKNOWN_APPROVAL")
+        }
+        check(bookmarks==(version==4))
+        if(bookmarks)check(packet.opt("tvBookmarks")==true) else check(!packet.has("tvBookmarks"))
         val prior=LiveBackend.profileGrant(c,local)
         check(shared.matches(id) && epoch>0)
         if(prior!=null)check(prior.getString("shared")==shared && prior.getLong("epoch")<epoch &&

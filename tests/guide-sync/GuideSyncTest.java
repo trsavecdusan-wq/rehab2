@@ -1147,7 +1147,92 @@ public class GuideSyncTest {
         roles.end();
         System.out.println("Answer pause OK "+(checks-before)+" checks");
     }
+    static void tvBookmarks()throws Exception{
+        int start=checks;
+        String shared=id(),a=id(),b=id(),source="1".repeat(64),other="2".repeat(64);
+        var left=new RehabDatabase();var right=new RehabDatabase();
+        for(String owner:List.of(a,b)){
+            (owner.equals(a)?left:right).put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        }
+        var pa=new PersonalGuide(left,a).permission();var pb=new PersonalGuide(right,b).permission();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var la=new OutboxScope("first",pa.getRevision(),"scope","left");
+        var lb=new OutboxScope("second",pb.getRevision(),"scope","right");
+        var out=new ProfileJournal(left,a,shared,7,la,()->key);
+        var in=new ProfileJournal(right,b,shared,7,lb,()->key);
+        var first=new TvBookmarks(left,a,shared,7);
+        var second=new TvBookmarks(right,b,shared,7);
+        var initial=first.read(source);
+        var gate=new java.util.concurrent.atomic.AtomicInteger();
+        rejects(()->first.edit(source,initial,true,out,()->gate.incrementAndGet()==1));
+        ok(first.read(source).equals(initial) && out.pending().isEmpty());
+        var add=first.edit(source,initial,true,out,()->true);
+        rejects(()->first.edit(source,initial,true,out,()->true));
+        ok(add.getStarred()&&!initial.getStarred()&&!add.getConflict());
+        var event=out.pending().get(0);
+        String added=event.getString("eventId");
+        var sent=out.forDispatch(added,pa,4);
+        ok(!sent.toString().contains(source) && !sent.has("parents") && !sent.has("star"));
+        var transfer=GuideExchange.INSTANCE;
+        var recv=new ProfileJournal(right,b,shared,7,lb,()->key);
+        var check=new TvBookmarks(right,b,shared,7);
+        rejects(()->recv.receive(0,page(sent,1),true,(delta,bytes)->{
+            transfer.checkedActivity(delta.kind,delta.eventId,bytes,3,null);return Unit.INSTANCE;
+        }));
+        ok(in.cursor()==0 && check.read(source).equals(initial));
+        rejects(()->recv.receive(0,page(sent,1),true,(delta,bytes)->{
+            var value=transfer.checkedActivity(delta.kind,delta.id,bytes,4,null);
+            check.apply(delta.id,value);
+            throw new IllegalStateException("before cursor");
+        }));
+        ok(in.cursor()==0 && check.read(source).equals(initial));
+        kotlin.jvm.functions.Function2<ProfileDelta,byte[],Unit> read=(delta,bytes)->{
+            check.apply(delta.id,transfer.checkedActivity(delta.kind,delta.id,bytes,4,null));
+            return Unit.INSTANCE;
+        };
+        in.receive(0,page(sent,1),true,read);
+        ok(second.read(source).equals(add) && second.read(other).equals(initial));
+        in.receive(1,page(sent,2),true,read);
+        ok(second.read(source).equals(add) && in.cursor()==2);
+        ok(new TvBookmarks(right,a,shared,7).read(source).equals(initial));
+        ok(new TvBookmarks(right,b,id(),7).read(source).equals(initial));
+        ok(new TvBookmarks(right,b,shared,8).read(source).equals(initial));
+        out.finish(added,1L);
+        var remove=second.edit(source,add,false,in,()->true);
+        var removed=in.pending().get(0).getString("eventId");
+        var unstar=in.forDispatch(removed,pb,4);
+        out.receive(0,page(unstar,1),true,(delta,bytes)->{
+            first.apply(delta.id,transfer.checkedActivity(delta.kind,delta.id,bytes,4,null));return Unit.INSTANCE;
+        });
+        ok(!first.read(source).getStarred() && first.read(source).equals(remove));
+        in.receive(2,page(sent,3),true,read);
+        ok(!second.read(source).getStarred());
+        ok(new PersonalGuide(left,a).events(false).isEmpty() && new PersonalGuide(right,b).events(false).isEmpty());
+        String concurrent=id();
+        var independent=new JSONObject().put("eventId",concurrent).put("source",source).put("star",true).put("parents",new JSONArray());
+        check.apply(concurrent,independent);
+        ok(check.read(source).getConflict() && !check.read(source).getStarred());
+        rejects(()->check.apply(concurrent,new JSONObject(independent.toString()).put("star",false)));
+        rejects(()->check.edit(source,remove,true,in,()->true));
+        var resolved=check.edit(source,check.read(source),false,in,()->true);
+        ok(!resolved.getStarred()&&!resolved.getConflict());
+        check.apply(concurrent,independent);
+        ok(check.read(source).equals(resolved));
+        for(var bad:List.of(new JSONObject(independent.toString()).put("url","synthetic"),
+                new JSONObject(independent.toString()).put("source","synthetic"),
+                new JSONObject(independent.toString()).put("star","true"),
+                new JSONObject(independent.toString()).put("parents",new JSONArray().put(concurrent)),
+                new JSONObject(independent.toString()).put("parents",new JSONArray().put(added).put(added)))){
+            rejects(()->transfer.checkedActivity("favorite",concurrent,encodeActivity(bad),4,null));
+        }
+        var orphan=id();
+        rejects(()->check.apply(orphan,new JSONObject(independent.toString()).put("eventId",orphan)
+            .put("parents",new JSONArray().put(id()))));
+        ok(check.read(source).equals(resolved));
+        System.out.println("TV bookmark transactions OK "+(checks-start)+" checks");
+    }
     public static void main(String[] args)throws Exception{
+        tvBookmarks();
         answerPause();
         verifiedPhotoApproval();
         checkedProjection();
@@ -1541,7 +1626,8 @@ public class GuideSyncTest {
                 ok(ids.options(prompt,body).equals(expected));
                 ok(ids.interpret(prompt,body,Map.of()).getIds().equals(expected));
                 var partial=new HashSet<>(body);partial.remove(meaning);
-                ok(ids.options(prompt,partial).isEmpty() && ids.interpret(prompt,partial,Map.of()).getMissing().equals(List.of(meaning)));
+                ok(ids.options(prompt,partial).equals(List.of("repeat","dont_understand")) &&
+                    ids.interpret(prompt,partial,Map.of()).getMissing().equals(List.of(meaning)));
             }
         });
         for(String q:List.of("Te boli levo oko ali desno oko?", "Болить ліве око чи праве око?"))

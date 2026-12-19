@@ -28,26 +28,32 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient: String
     private lateinit var root: LinearLayout
     private var grantBusy=false
+    private var bookmarkRequest:Boolean?=null
     private fun grantDialog(){
         if(grantBusy || patient!=CallContactStore.patient(this) || com.rehab2.calls.CallNetwork.peer(this))return
         fun label(key:String)=t("profile.sync.$key")
-        AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp"))
+        val bookmarks=CheckBox(this).apply{text=label("tvApproval");isChecked=false;isSaveEnabled=false}
+        AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp")).setView(bookmarks)
             .setNegativeButton(t("call.back"),null)
-            .setNeutralButton(label("export")){_,_->requestDocument.launch("REHAB-request.json")}
-            .setPositiveButton(label("import")){_,_->chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
+            .setNeutralButton(label("export")){_,_->bookmarkRequest=bookmarks.isChecked;requestDocument.launch("REHAB-request.json")}
+            .setPositiveButton(label("import")){_,_->bookmarkRequest=bookmarks.isChecked;chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
             .show()
     }
 
     private val requestDocument=registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")){uri->
-        if(uri!=null)processGrant(uri,false)
+        val scope=bookmarkRequest
+        bookmarkRequest=null
+        if(uri!=null && scope!=null)processGrant(uri,false,scope)
     }
     private val chooseApproval=registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)processGrant(uri,true)
+        val scope=bookmarkRequest
+        bookmarkRequest=null
+        if(uri!=null && scope!=null)processGrant(uri,true,scope)
     }
 
-    private fun processGrant(uri:android.net.Uri,install:Boolean){
+    private fun processGrant(uri:android.net.Uri,install:Boolean,bookmarks:Boolean){
         if(!::patient.isInitialized || grantBusy || isFinishing || isDestroyed ||
             patient!=CallContactStore.patient(this) || uri.scheme!="content")return
         val owner=patient
@@ -69,9 +75,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         check(size in 1..8192)
                         buffer.copyOf(size)
                     }
-                    try{registration.install(app,owner,packet)}finally{packet.fill(0)}
+                    try{registration.install(app,owner,packet,bookmarks)}finally{packet.fill(0)}
                 }else{
-                    val request=registration.request(app,owner)
+                    val request=registration.request(app,owner,bookmarks)
                     checkNotNull(app.contentResolver.openOutputStream(uri,"wt")).use{it.write(request)}
                 }
             }.isSuccess

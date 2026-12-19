@@ -1,0 +1,92 @@
+package com.rehab2.data
+
+import com.rehab2.rehabilitation.GuideExchange
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.UUID
+
+/** Explicit stars, never viewing history or AI evidence. No channel name,
+ * package, URL, device identifier, credential or wall clock on the wire.
+ * Bookmarks can decorate an existing approved source, never launch or add it.
+ * A write replaces only the versions its author actually saw. Concurrent
+ * decisions survive until the user resolves them. A replay is not a new edit. */
+internal class TvBookmarks(
+    private val db:RehabDatabase, private val local:String,
+    private val shared:String,private val epoch:Long
+) {
+    companion object {
+        private val hex=Regex("[a-f0-9]{64}")
+        private fun digest(value:String)=MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+        private fun parents(value:JSONObject):List<String>{
+            val a=value.getJSONArray("parents")
+            require(a.length()<=24)
+            return List(a.length()){i->
+                val key=a.get(i) as? String?:error("PARENT")
+                GuideExchange.validateId(key)
+                key
+            }.also{require(it==it.distinct().sorted())}
+        }
+        fun checkWire(id:String,value:JSONObject) {
+            GuideExchange.validateId(id)
+            require(value.length()==4 && value.get("eventId")==id && value.opt("star") is Boolean)
+            require(value.opt("source") is String && value.getString("source").matches(hex))
+            require(id !in parents(value))
+        }
+    }
+
+    private val space=digest("tv-v1:$shared:$epoch")
+    private fun key(source:String):String{
+        require(source.matches(hex))
+        return "tv_"+digest("$space:$source")
+    }
+    data class Mark(val revision:Long,val starred:Boolean,val conflict:Boolean)
+    fun read(source:String):Mark{
+        val row=db.record(local,"state",key(source))?:return Mark(0,false,false)
+        val heads=row.value.getJSONObject("heads")
+        check(heads.length() in 1..24)
+        val votes=heads.keys().asSequence().map{heads.get(it) as Boolean}.toSet()
+        return Mark(row.revision,votes==setOf(true),votes.size>1)
+    }
+
+    /** Caller holds the transaction that also commits the encrypted cursor or outbox. */
+    fun apply(id:String,value:JSONObject){
+        checkWire(id,value)
+        val source=value.getString("source")
+        val key=key(source)
+        val row=db.record(local,"state",key)
+        val prior=row?.value
+        val heads=if(prior==null)JSONObject() else prior.getJSONObject("heads")
+        val seen=if(prior==null)JSONObject() else prior.getJSONObject("seen")
+        val parents=parents(value)
+        val star=value.getBoolean("star")
+        val hash=digest("$source:$star:"+parents.joinToString(","))
+        if(seen.has(id)){
+            check(seen.get(id)==hash)
+            return
+        }
+        // A missing parent must roll back this page, not erase an unseen decision.
+        check(parents.all{seen.has(it)})
+        for(parent in parents)heads.remove(parent)
+        heads.put(id,star)
+        check(heads.length()<=24 && seen.length()<4096)
+        seen.put(id,hash)
+        db.put(local,"state",key,row?.revision?:0,JSONObject().put("heads",heads).put("seen",seen))
+    }
+
+    fun edit(source:String,expected:Mark,star:Boolean,journal:ProfileJournal,allowed:()->Boolean)=db.atomic{
+        check(allowed() && expected==read(source) && (expected.conflict || expected.starred!=star))
+        val heads=db.record(local,"state",key(source))?.value?.getJSONObject("heads")
+        val parents=heads?.keys()?.asSequence()?.sorted()?.toList().orEmpty()
+        val id=UUID.randomUUID().toString()
+        val value=JSONObject().put("eventId",id).put("source",source).put("star",star)
+            .put("parents",JSONArray(parents))
+        apply(id,value)
+        val bytes=value.toString().toByteArray(Charsets.UTF_8)
+        try{journal.enqueue(ProfileDelta(shared,"favorite",id,id,0,false),bytes)}
+        finally{bytes.fill(0)}
+        check(allowed())
+        read(source)
+    }
+}

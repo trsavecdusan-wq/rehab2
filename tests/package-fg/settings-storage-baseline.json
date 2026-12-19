@@ -236,7 +236,7 @@
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/data/ProfileExchange.kt": {
-      "encrypted_database": 4
+      "encrypted_database": 6
     },
     "app/src/main/java/com/rehab2/data/ProtectedEnvelope.java": {
       "file_write": 1
