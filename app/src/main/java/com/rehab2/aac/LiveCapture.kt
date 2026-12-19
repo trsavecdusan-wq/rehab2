@@ -384,26 +384,39 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         val session=remote?:return
         if(!busy.compareAndSet(false,true)){LiveTestSession.recordSystem("capture_skipped",L10n.message("monitor.system.busy"));return}
         val id=session.id;val owner=sessionPatient;val localSession=LiveTestSession.sessionId
+        val context=app?:return
+        if(owner.isBlank()||localSession.isBlank()||kind !in setOf("audio","camera"))return
+        val scope=CaptureEvidence(owner,localSession,kind)
+        fun permitted():Boolean {
+            if(!valid(epoch)||!sendAi||id!=remoteId||!scope.matches(sessionPatient,LiveTestSession.sessionId))return false
+            val permission=if(kind=="audio")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
+            if(ContextCompat.checkSelfPermission(context,permission)!=PackageManager.PERMISSION_GRANTED)return false
+            if(runCatching{AacPatientImages.store(context).currentPatientId()}.getOrNull()!=owner)return false
+            val settings=LiveCaptureSettings.load(context)
+            return settings.sendAi && (if(kind=="audio")mic && settings.microphone else camera && settings.camera) &&
+                valid(epoch) && id==remoteId
+        }
         io.execute {
             try {
-                if(!valid(epoch))return@execute
+                if(!permitted())return@execute
                 val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,session.token,boundOrigin=session.origin)
-                if(!valid(epoch) || id!=remoteId){LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleCapture"));return@execute}
+                if(!permitted())return@execute
                 if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.recordSystem("audio_excluded",L10n.message("monitor.system.speechOverlap"));return@execute}
                 check(!result.optBoolean("simulated",true))
-                if(kind=="audio")audioVerified=true else cameraVerified=true
-                val original=if(kind=="audio")result.optString("text") else ""
+                val original=scope.transcript(result.optString("text"))
                 val metadata=if(kind=="audio" && original.isNotBlank())
                     L10n.message("monitor.system.transcript","start" to body.optLong("startMs"),"end" to body.optLong("endMs"))
                 else {
-                    val observation=if(kind=="audio")"noSpeech" else result.optString("text")
-                        .takeIf { it in setOf("head_up_down","head_left_right","head_turn","gaze_away","smile","expression_change") }?:"noObservation"
+                    val observation=scope.description(result.optString("text"))
                     L10n.message("monitor.system.observation","start" to body.optLong("startMs"),"end" to body.optLong("endMs"),
                         "description" to L10n.message("monitor.system.$observation"))
                 }
-                LiveTestSession.observationWithContext(if(kind=="audio")"ai_transcript" else "ai_visible",original,body.optLong("startMs"),metadata)
-                if(kind=="audio") main.post {
-                    if(valid(epoch) && id==remoteId && audioGate.accepts(speech))
+                if(!LiveTestSession.acceptCapture(scope,body.optLong("startMs"),original,metadata){
+                    permitted() && (kind!="audio" || audioGate.accepts(speech))
+                })return@execute
+                if(kind=="audio")audioVerified=true else cameraVerified=true
+                if(kind=="audio" && original.isNotBlank()) main.post {
+                    if(permitted() && audioGate.accepts(speech))
                         LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body)
                     else LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleDisplay"))
                 }

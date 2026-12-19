@@ -21,6 +21,13 @@ class UsageStore(private val db:RehabDatabase) {
         if(!permission.enabled||permission.revision!=segment.getLong("permissionRevision"))return@atomic false
         val id="usage_$session"
         val records=db.list(owner,"observation");val old=records.firstOrNull{it.id==id}
+        for(r in records){
+            if(r.id==id || r.value.optString("module")!=PatientUsage.MODULE)continue
+            val parts=r.value.getJSONArray("segments")
+            check(parts.length()<=1000)
+            for(i in 0 until parts.length())
+                check(parts.getJSONObject(i).getString("id")!=segment.getString("id")){"USAGE_REPLAY_CONFLICT"}
+        }
         val value=if(old==null)JSONObject().put("schema",1).put("module",PatientUsage.MODULE).put("owner",owner)
             .put("activity",activity).put("session",session).put("segments",JSONArray()) else JSONObject(old.value.toString())
         require(value.getString("module")==PatientUsage.MODULE&&value.getString("owner")==owner&&value.getString("activity")==activity&&value.getString("session")==session)

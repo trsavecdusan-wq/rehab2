@@ -41,6 +41,16 @@ public final class PatientUsageTest {
         check(history.getTotalMs()==10000&&history.getLastObserved()==at("2026-12-10T23:59:59.999Z"),"Historical cutoff includes next day");
         var duplicate=metrics(Arrays.asList(row(OWNER,"learning",a,a,b),row(OWNER,"learning",a,b)),"","2026-12-11",UTC);
         check(duplicate.getTotalMs()==30000,"Duplicate interval counted twice");
+        var altered=segment(now,1000).put("id",a.getString("id"));
+        for(var conflicting:List.of(row(OWNER,"learning",altered),row(OWNER,"drawing",a),
+                row(OWNER,"learning",new JSONObject(a.toString()).put("permissionRevision",4)))){
+            var original=row(OWNER,"learning",a,b);
+            for(var order:List.of(List.of(original,conflicting,original),List.of(conflicting,original,conflicting))){
+                var safe=metrics(order,"","2026-12-11",UTC);
+                check(safe.getUncertain()==1 && safe.getTotalMs()==10000 && safe.getByActivity().size()==1,
+                    "Unverified conflict counted or ordering changed total");
+            }
+        }
         var simultaneous=metrics(Arrays.asList(row(OWNER,"learning",segment(now,20000)),row(OWNER,"game",segment(now+10000,20000))),"","2026-12-11",UTC);
         check(simultaneous.getTotalMs()==30000&&simultaneous.getByActivity().get("learning")==20000&&simultaneous.getByActivity().get("game")==20000,"Simultaneous modules doubled total");
         c.begin(clock(now,100));var jump=c.pause(clock(now+3600000,20100));

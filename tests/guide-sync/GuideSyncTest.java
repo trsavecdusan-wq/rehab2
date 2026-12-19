@@ -188,6 +188,22 @@ public class GuideSyncTest {
         ok(!fresh.permits(owner,guide));
         roles.end();
     }
+    static void verifyUsageReplay(){
+        var db=new RehabDatabase();
+        String patient=id(),session=id(),run=id();
+        db.put(patient,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var store=new UsageStore(db);
+        var recording=new com.rehab2.patient.PatientUsage.Collector(patient,"learning",session,1);
+        recording.begin(new com.rehab2.patient.PatientUsage.Clock(100,100,run));
+        var part=recording.pause(new com.rehab2.patient.PatientUsage.Clock(4100,4100,run));
+        ok(store.append(patient,"learning",session,part));
+        ok(store.append(patient,"learning",session,new JSONObject(part.toString())));
+        rejects(()->store.append(patient,"learning",id(),part));
+        rejects(()->store.append(patient,"game",session,part));
+        ok(db.list(patient,"observation").size()==1&&db.list(patient,"observation").get(0).getValue().getJSONArray("segments").length()==1);
+        db.put(patient,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        ok(!store.append(patient,"learning",session,part));
+    }
     static void draftJournal(){
         var db=new RehabDatabase();
         String owner=id(),other=id();
@@ -229,6 +245,18 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         draftJournal();
+        verifyUsageReplay();
+        var visual=new com.rehab2.aac.CaptureEvidence("patient","session","camera");
+        ok(visual.matches("patient","session")&&!visual.matches("other","session")&&!visual.matches("patient","new"));
+        for(String code:List.of("smile","head_up_down","head_left_right","gaze_away","head_turn","expression_change")){
+            ok(visual.event().equals("ai_visible")&&visual.description(code).equals(code)&&visual.transcript(code).isEmpty());
+        }
+        for(String value:List.of("yes","no","tak","так","NE","Kaj želiš piti?","review_confirmed","tap","")){
+            ok(visual.transcript(value).isEmpty()&&visual.description(value).equals("noObservation"));
+        }
+        rejects(()->new com.rehab2.aac.CaptureEvidence("patient","session","tap"));
+        var audioOnly=new com.rehab2.aac.CaptureEvidence("patient","session","audio");
+        ok(audioOnly.transcript("Чай?").equals("Чай?")&&audioOnly.event().equals("ai_transcript"));
         var paths=new com.rehab2.aac.ReviewRoutes(List.of("missing","need","no","drinks"),Map.of(
             "need",List.of("next","invisible"),"no",List.of("notViaNo"),
             "next",List.of("need","water","juice"),"drinks",List.of("water"),"notViaNo",List.of(),

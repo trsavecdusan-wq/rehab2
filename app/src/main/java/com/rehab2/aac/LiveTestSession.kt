@@ -44,6 +44,15 @@ object LiveTestSession {
     @Synchronized fun observation(kind:String,detail:String,startMs:Long) {
         observationWithContext(kind,detail,startMs,null)
     }
+    /** Validate and append under one lock. A new session cannot receive an old callback. */
+    @Synchronized internal fun acceptCapture(scope:CaptureEvidence,startMs:Long,detail:String,
+                                             presentation:L10n.Message,allowed:()->Boolean):Boolean {
+        app?.let{validate(it)}
+        if(!active || startMs<0 || startMs>elapsedMs() || !scope.matches(patient,sessionId) || !allowed())return false
+        if(events.size>=2000)events.removeAt(0)
+        append(Event(startMs,scope.event(),scope.transcript(detail).take(2000),tap,presentation=presentation))
+        return true
+    }
     @Synchronized fun observationWithContext(kind:String,detail:String,startMs:Long,presentation:L10n.Message?) {
         app?.let { validate(it) }
         if(!active || startMs<0 || startMs>elapsedMs())return
@@ -122,5 +131,18 @@ object LiveTestSession {
             rows.takeLast(200).forEach { appendLine(MonitoringText.line(it.kind,it.elapsedMs,it.detail,it.presentation,language)) }
             appendLine(t("screen.monitor.765181408ef6"))
         }
+    }
+}
+
+/** A camera observation cannot carry a transcript, recommendation, tap or answer. */
+internal class CaptureEvidence(private val owner:String,private val session:String,private val kind:String) {
+    init {require(owner.isNotBlank() && session.isNotBlank() && kind in setOf("camera","audio"))}
+    fun matches(patient:String,id:String)=owner==patient && session==id
+    fun event()=if(kind=="audio")"ai_transcript" else "ai_visible"
+    fun transcript(value:String)=if(kind=="audio")value else ""
+    fun description(value:String)=when{
+        kind=="audio"->"noSpeech"
+        value in setOf("head_up_down","head_left_right","head_turn","gaze_away","smile","expression_change")->value
+        else->"noObservation"
     }
 }

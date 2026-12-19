@@ -66,7 +66,11 @@ object PatientUsage {
         val limit=ReportDates.dayEnd(ReportDates.calendarDay(reference,zone),zone)+1
         val all=mutableListOf<PatientDates.Interval>();val modules=linkedMapOf<String,MutableList<PatientDates.Interval>>()
         val days=linkedMapOf<String,MutableList<PatientDates.Interval>>();var uncertain=0;var count=0
-        val ids=hashSetOf<String>()
+        // A replay of an identical observation is harmless. A conflicting UUID
+        // has no reliable winner: exclude both spans independent of device order.
+        data class Seen(val activity:String,val session:String,val raw:JSONObject,val span:PatientDates.Interval?)
+        val observed=linkedMapOf<String,Seen>()
+        val conflicts=hashSetOf<String>()
         for(row in records) {
             val v=row.value;if(v.optString("module")!=MODULE)continue
             try {
@@ -78,19 +82,34 @@ object PatientUsage {
                     val segment=segments.getJSONObject(i)
                     try {
                         val span=interval(segment)
-                        if(!ids.add(segment.getString("id")))continue // imported identical interval counts once
-                        if(span==null){if(segment.getLong("start")<limit)uncertain++;continue}
-                        val clipped=PatientDates.Interval(span.start,minOf(span.end,limit));if(clipped.end<=clipped.start)continue
-                        all.add(clipped);modules.getOrPut(activity){mutableListOf()}.add(clipped)
-                        var cursor=clipped.start
-                        while(cursor<clipped.end) {
-                            val day=PatientDates.today(cursor,zone);val end=minOf(clipped.end,ReportDates.dayEnd(cursor,zone)+1)
-                            check(end>cursor)
-                            days.getOrPut(day){mutableListOf()}.add(PatientDates.Interval(cursor,end));cursor=end
+                        val id=segment.getString("id")
+                        if(id in conflicts)continue
+                        val prior=observed[id]
+                        val session=v.getString("session")
+                        if(prior==null)observed[id]=Seen(activity,session,segment,span)
+                        else if(prior.activity!=activity || prior.session!=session ||
+                                canonicalSegment(prior.raw)!=canonicalSegment(segment)){
+                            observed.remove(id)
+                            conflicts.add(id)
+                            uncertain++
                         }
                     }catch(_:IllegalArgumentException){uncertain++}catch(_:org.json.JSONException){uncertain++}
                 }
             }catch(_:IllegalArgumentException){uncertain++}catch(_:org.json.JSONException){uncertain++}
+        }
+        for((activity,_,segment,span) in observed.values){
+            if(span==null){if(segment.getLong("start")<limit)uncertain++;continue}
+            val clipped=PatientDates.Interval(span.start,minOf(span.end,limit))
+            if(clipped.end<=clipped.start)continue
+            all.add(clipped);modules.getOrPut(activity){mutableListOf()}.add(clipped)
+            var cursor=clipped.start
+            while(cursor<clipped.end) {
+                val day=PatientDates.today(cursor,zone)
+                val end=minOf(clipped.end,ReportDates.dayEnd(cursor,zone)+1)
+                check(end>cursor)
+                days.getOrPut(day){mutableListOf()}.add(PatientDates.Interval(cursor,end))
+                cursor=end
+            }
         }
         val total=if(all.isEmpty())null else PatientDates.union(all)
         return Metrics(startedOn,if(startedOn.isEmpty())null else PatientDates.daysBetween(startedOn,reference),days.size,total,
