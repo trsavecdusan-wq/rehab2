@@ -5,16 +5,18 @@ CURRENT_PACKAGE: BETA 1 / 60 zahtev · PR 5, potrditev izvora, pregled slik in v
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
-NEXT_PACKAGE: Nadaljuj preverjanje AI12 in AI17 ter dovoljenih vrst SYNC04 in SYNC06. SYNC03 ostane zadržan do potrditve skupne osnove.
+NEXT_PACKAGE: Preveri izolacijo lokalnega zajema in ohranitev potrjenih izbir za AI18. Nadaljuj SYNC04 in SYNC06. SYNC03 čaka na potrjeno osnovo.
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: fd2878b6 · 862 preverjanj GuideSync, 274 uspešnih strežniških izvedb. Brez APK, fizičnega ali produkcijskega preizkusa.
+TEST_RESULTS: 56226f6e · 886 preverjanj GuideSync in 274 uspešnih strežniških izvedb. Brez APK, fizičnega ali produkcijskega preizkusa.
 UPDATED_AT: 2026-12-19
 ```
 
 ## Pregled PR 5 in popravki po združitvi zahtev
+
+[Preizkus 56226f6e](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50499649437) · 886 preverjanj GuideSync in 274 uspešnih strežniških izvedb. Preverjeni so ločitev vidnega namiga od govora, napačen profil, zakasnela seja ter spor ob ponovitvi identifikatorja časovnega odseka. Odprta ostajata fizična presoja kakovosti zaznave in preizkus na dveh napravah.
 
 [Oddaljeni preizkus fd2878b6](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50499220026) · 862 preverjanj GuideSync na JVM in 274 uspešnih strežniških izvedb. Preverjeni sta tudi pokritost vseh 60 zahtev in usklajenost jezikovnih datotek. Novi dokazi veljajo za izvorno kodo na razvojni veji. Nobene spremembe izvedbe ni mogoče šteti za fizični sprejem.
 
@@ -109,12 +111,12 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | AI09 | DELNO | [PatientIconPersonalizer](app/src/main/java/com/rehab2/patient/PatientIconPersonalizer.kt) | ✓ IconPathBoundaryTest | Celoten postopek serije, zavrnitev in ponovitev | Posebej dovoljena sintetična slika, delujoča storitev in predogled |
 | AI10 | DELNO | [AiObservationSettings](app/src/main/java/com/rehab2/aac/AiObservationSettings.kt) | ✓ CameraPolicyTest | Enotna prekinitev zajema ob menjavi dejavnosti | Vidni indikator in preklic v igri in učenju |
 | AI11 | DELNO | [CallMediaView](app/src/main/java/com/rehab2/calls/CallMediaView.kt) · [PatientGallery](app/src/main/java/com/rehab2/camera/PatientGallery.kt) | ✓ CameraPolicyTest | Uskladiti obdelavo s klicem in galerijo | Preveri odsotnost zajema tuje slike ter sprostitev kamere |
-| AI12 | DELNO | [LiveSuggestions](app/src/main/java/com/rehab2/aac/LiveSuggestions.kt) | — | Preveriti ločitev namiga od potrditve | Nejasna mimika nikoli ne izbere ali govori |
+| AI12 | DELNO | [LiveSuggestions](app/src/main/java/com/rehab2/aac/LiveSuggestions.kt) | 56226f6e · CaptureEvidence v GuideSyncTest sprejme šest znakov gibanja ali mimike samo kot opažanje. Govor in namera ostaneta ločena | Preveriti ločitev namiga od potrditve | Nejasna mimika nikoli ne izbere ali govori |
 | AI13 | DELNO | [LiveCaptureSettings](app/src/main/java/com/rehab2/aac/LiveCaptureSettings.kt) | ✓ SettingsHelpTest | Neodvisna stikala za vse vrste spremljanja | Skrbnik preveri stanje in prekliče vsako dovoljenje |
 | AI14 | DELNO | [ai-usage.mjs](backend/ai-usage.mjs) | e2d55708 · omejitev stroškov pred ponudnikom in ponovni zagon v ai-usage.test.mjs. ✓ ai-usage.test.mjs | Povezati vse obračunske poti in omejitve | Ločena primerjava z obračunom ponudnika |
 | AI15 | DELNO | [ActivityGuide](app/src/main/java/com/rehab2/rehabilitation/ActivityGuide.kt) | 7fed1921 · dnevni predlog ob menjavi vloge ne prinese nove preference, ponoven začetek učenja zahteva veljaven kontekst. ✓ GuideSyncTest | Izpeljati dnevni red za vse interese in zavrnitve | Različna zgodovina dveh profilov da različne predloge |
 | AI16 | DELNO | [GameRecord](app/src/main/java/com/rehab2/rehabilitation/GameRecord.kt) · [LearningPolicy](app/src/main/java/com/rehab2/rehabilitation/LearningPolicy.java) | 7fed1921 · samodejna in ročna vadba sta ločeni. Veljavnost dovoljenja za spremembo stopnje se preveri v transakciji. e67c72e6 · GuideSyncTest, trije primerljivi rezultati spomina | Preizkus drugih iger, slikovne sestavljanke s sklicem na lokalno sliko in nasprotnika DURAK | Preveri pomoč, izklop in povrnitev brez ocene po hitrosti |
-| AI17 | DELNO | [PatientUsage](app/src/main/java/com/rehab2/patient/PatientUsage.kt) | — | Celovit zajem dejavnosti in združitev intervalov | Mirovanje, prekrivanje in ponovni zagon |
+| AI17 | DELNO | [PatientUsage](app/src/main/java/com/rehab2/patient/PatientUsage.kt) | 56226f6e · PatientUsageTest preverja 246 meril. Sporen identifikator časovnega odseka ne prispeva časa, ne glede na vrstni red dostave | Celovit zajem dejavnosti in združitev intervalov | Mirovanje, prekrivanje in ponovni zagon |
 | CALL01 | DELNO | [calls.mjs](backend/calls.mjs) · [call-profiles.mjs](backend/call-profiles.mjs) | ✓ call-profiles.test.mjs | Celotna večnapravna dostava in obnova po prekinitvi | Potrjena skupina, en sprejem, tretja naprava nedosegljiva |
 | CALL02 | DELNO | [call-ice.mjs](backend/call-ice.mjs), [call.js](app/src/main/assets/calls/call.js) | 9b19c3f8 · 96 testov klicev, vključno s počasnim dovoljenjem med signalizacijo. f65594c2 · prekrivanje osvežitev, prekinitev SDP, veljavnost poverilnic | Preveriti iztek in obnovo TURN med dejanskim klicem | Odobren TURN in Wi-Fi, mobilno po posebnem dovoljenju |
 | CALL03 | DELNO | [CallPush](app/src/main/java/com/rehab2/calls/CallPush.kt) · [CallPushWork](app/src/main/java/com/rehab2/calls/CallPushWork.kt) | ✓ MissedCallPolicyTest | Odpraviti prekrivanje opozorila pri vračanju iz ozadja | FCM, klic med uporabo druge aplikacije, vrnitev |
@@ -135,7 +137,7 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | SYNC02 | DELNO | [profile-sync.mjs](backend/profile-sync.mjs) · [DeviceKey](app/src/main/java/com/rehab2/security/DeviceKey.kt) | e67c72e6 · ProfileGrantIssuerTest in profile-sync.test.mjs | Preveriti uvoz in preklic na fizičnih napravah ter trajno hrambo meje preklica pri upravljavcu | Zavrni vlogo telefona in staro generacijo tudi po ponovnem zagonu |
 | SYNC03 | DELNO | [ReviewedCatalog](app/src/main/java/com/rehab2/data/ReviewedCatalog.java) | ✓ ReviewedCatalogTest | Aktivacija po svežem popisu obeh naprav | Potrjen skupni katalog, brez samodejne izbire vira |
 | SYNC04 | DELNO | [LiveReporting](app/src/main/java/com/rehab2/aac/LiveReporting.kt) · [profile-sync.mjs](backend/profile-sync.mjs) | ✓ call-reports.test.mjs | Prenos stikov, zgodovine, profila in nastavitev poročanja | Dvosmerne spremembe in en naslovnik na termin |
-| SYNC05 | DELNO | [UsageStore](app/src/main/java/com/rehab2/patient/UsageStore.kt) · [LearningRepository](app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt) · [GuideExchange](app/src/main/java/com/rehab2/rehabilitation/GuideExchange.kt) | 696d3d48 · 641 enkratnih dogodkov, 512 v delovnem naboru in 129 v arhivu. Preverjeni prekinitev, ponovitev, ponastavitev in preklic | Preveriti dolgotrajno delovanje z dejansko šifrirano bazo in izmenjavo med napravama | Brez povezave, ponovitev, spor istega ID in skupni seštevek |
+| SYNC05 | DELNO | [UsageStore](app/src/main/java/com/rehab2/patient/UsageStore.kt) · [LearningRepository](app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt) · [GuideExchange](app/src/main/java/com/rehab2/rehabilitation/GuideExchange.kt) | 56226f6e · isti ID z različnima intervaloma se označi kot sporen. Stikalo med sejama ne sme prisvojiti dogodka. 696d3d48 · 641 enkratnih dogodkov, 512 v delovnem naboru in 129 v arhivu. Preverjeni prekinitev, ponovitev, ponastavitev in preklic | Preveriti dolgotrajno delovanje z dejansko šifrirano bazo in izmenjavo med napravama | Brez povezave, ponovitev, spor istega ID in skupni seštevek |
 | SYNC06 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | 8e64ead7 · potrditev enake razvrstitve odgovorov po uskladitvi v dveh vrstnih redih in po ponastavitvi. ✓ GuideSyncTest | Uskladiti še predloge, priljubljene in izbris | Enake naučene izbire ter preklic na dveh napravah |
 | S0.1 | DELNO | [PatientHelp](app/src/main/java/com/rehab2/aac/PatientHelp.kt) | — | Preveriti vse poti do pomoči pri skritem pasu | SL in UK, dosegljivost in slišnost brez zunanjega klica |
 | S0.2 | DELNO | [AacHomeTransaction](app/src/main/java/com/rehab2/aac/AacHomeTransaction.kt) | ✓ RecoverableFileSetTest | Preveriti vse zapisovalnike drevesa | Po prekinitvi le zadnje celovito stanje |

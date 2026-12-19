@@ -77,7 +77,7 @@ internal class VideoCatalog(private val a:Activity,val owner:String) {
     }
     fun preferred(list:List<Source>,lang:String):Source?=RehabDatabase(a).use{
         if(com.rehab2.rehabilitation.ChoiceOrigin.current(owner)!="patient")return@use null
-        val recent=PersonalGuide(it,owner).events().filter{e->e.optString("module")=="video" && com.rehab2.rehabilitation.ChoiceOrigin.confirmed(e)}.map{e->e.optString("source")}
+        val recent=PersonalGuide(it,owner).preferenceHistory().filter{e->e.optString("module")=="video" && com.rehab2.rehabilitation.ChoiceOrigin.confirmed(e)}.map{e->e.optString("source")}
         list.filter{v->v.id in recent}.maxByOrNull{v->VideoPolicy.score(v.id,v.lang,lang,recent)}
     }
     fun tap(v:Source)=runCatching{

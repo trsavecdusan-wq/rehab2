@@ -114,6 +114,56 @@ public class GuideSyncTest {
         ok(db.list(a,"sync").isEmpty()&&db.list(b,"state").isEmpty());
         System.out.println("Call ledger: interruption, replay, stop, profile isolation, retry, receipt and expiry checked");
     }
+    static void preferenceOrderAfterSync(){
+        var left=new RehabDatabase();
+        var right=new RehabDatabase();
+        String owner=id(),song=id(),other=id(),station="b".repeat(64);
+        var a=new PersonalGuide(left,owner);
+        var b=new PersonalGuide(right,owner);
+        long day=ActivityGuide.INSTANCE.since("day",System.currentTimeMillis());
+        for(var db:List.of(left,right)){
+            db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var demos=new JSONArray();
+            for(int i=0;i<512;i++)demos.put(new JSONObject().put("eventId",id()).put("at",day+i)
+                .put("actor",i%2==0?"demo":"automatic").put("proof",2).put("context","media")
+                .put("module","music").put("track",other).put("outcome","PLAYED"));
+            db.put(owner,"state","individual_guide",0,new JSONObject().put("revision",1).put("events",demos));
+        }
+        var rows=new ArrayList<JSONObject>();
+        for(int i=0;i<8;i++){
+            var row=new JSONObject().put("eventId",id()).put("at",day-86400000L+i)
+                .put("proof",2).put("actor","patient").put("context","media").put("outcome","CHOSEN");
+            if(i==7)row.put("context","menu").put("module","choice").put("exercise","objects").put("language","uk");
+            else if(i==6)row.put("module","video").put("source",station).put("language","uk");
+            else row.put("module","music").put("exercise","music").put("track",song);
+            rows.add(row);
+        }
+        var roles=ChoiceOrigin.INSTANCE;
+        roles.begin(owner,"patient");
+        for(var event:rows)a.mergeChoice(event,a.permission());
+        Collections.reverse(rows);
+        for(var event:rows)b.mergeChoice(event,b.permission());
+        b.mergeChoice(rows.get(0),b.permission());
+        for(var guide:List.of(a,new PersonalGuide(right,owner))){
+            var picks=guide.preferenceHistory();
+            ok(picks.size()==8 && picks.get(6).getString("source").equals(station));
+            ok(guide.recommendations(List.of(other,song),Set.of()).equals(List.of(song)));
+            ok(guide.dailyHistory().size()==8);
+            ok(guide.events(false).size()==512);
+        }
+        roles.begin(owner,"demo");
+        ok(a.preferenceHistory().isEmpty() && b.preferenceHistory().isEmpty());
+        roles.begin(owner,"patient");
+        a.reset();
+        var reset=a.resetEvent(a.permission());
+        b.mergeReset(reset.getString("eventId"),reset,b.permission(),System.currentTimeMillis());
+        for(var event:rows)b.mergeChoice(event,b.permission());
+        ok(a.preferenceHistory().isEmpty() && b.preferenceHistory().isEmpty());
+        var ids=new HashSet<String>();
+        b.history(b.permission(),true).iterator().forEachRemaining(e->ids.add(e.getString("eventId")));
+        ok(ids.size()==520);
+        roles.end();
+    }
     static void answerOrderAfterSync(){
         var left=new RehabDatabase();
         var right=new RehabDatabase();
@@ -299,6 +349,7 @@ public class GuideSyncTest {
         ok(!grant.observe("synthetic-session",7,true,true));
         callLedger();
         answerOrderAfterSync();
+        preferenceOrderAfterSync();
         SheetReviewTest.run();
         var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;
         for(int i=1;i<=100;i++)timer.add(9,"uk",i,2*i,i%2);

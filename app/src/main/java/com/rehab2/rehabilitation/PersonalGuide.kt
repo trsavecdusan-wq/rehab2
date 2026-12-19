@@ -22,6 +22,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val p=permission()
         value.remove("reset")
         value.remove("answerOverflowV1")
+        value.remove("preferenceOverflowV1")
         if(p.enabled)value.put("reset",JSONObject().put("eventId",java.util.UUID.randomUUID().toString())
             .put("at",now).put("permission",p.revision))
         db.put(owner,"state",KEY,old?.revision?:0,value.put("since",now))
@@ -43,6 +44,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         // A reset is a monotone learning cutoff, not deletion of clinical results.
         if(at>value.optLong("since")){
             value.remove("reset")
+            value.put("preferenceOverflowV1",JSONArray(preferences(value,p).filter{it.getLong("at")>at}))
             value.put("answerOverflowV1",JSONArray(overflow(value,p).filter{it.getLong("at")>at}))
             db.put(owner,"state",KEY,old?.revision?:0,value.put("since",at))
         }
@@ -67,6 +69,40 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             it.getLong("at")>value.optLong("since") && ChoiceOrigin.confirmed(it)
         }
     }
+    // Actor-neutral history remains available to reports. For recommendations, a
+    // demo or automatic playback must not evict even a single confirmed choice.
+    private fun recentPicks(rows:List<JSONObject>,cut:Long):List<JSONObject>{
+        val retained=mutableMapOf<String,Int>()
+        return rows.filter{
+            it.optLong("at")>cut && it.optString("module") in setOf("video","music","choice") &&
+                it.optString("eventId").isNotEmpty() && ChoiceOrigin.confirmed(it)
+        }.distinctBy{it.getString("eventId")}.sortedWith(
+            compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")}
+        ).asReversed().filter{
+            val module=it.getString("module")
+            val count=(retained[module]?:0)+1
+            retained[module]=count
+            count<=64
+        }.asReversed()
+    }
+    private fun preferences(value:JSONObject,p:UsageStore.Permission):List<JSONObject>{
+        if(value.optLong("revision")!=p.revision)return emptyList()
+        val a=value.optJSONArray("preferenceOverflowV1")?:return emptyList()
+        check(a.length()<=192)
+        return (0 until a.length()).map{a.getJSONObject(it)}
+    }
+    fun preferenceHistory():List<JSONObject>{
+        val ticket=ChoiceOrigin.ticket(owner)?:return emptyList()
+        val p=permission()
+        if(!p.enabled)return emptyList()
+        val head=row()?:return emptyList()
+        val value=head.value
+        if(value.optLong("revision")!=p.revision)return emptyList()
+        val a=value.optJSONArray("events")?:return emptyList()
+        val picks=recentPicks(preferences(value,p)+(0 until a.length()).map{a.getJSONObject(it)},value.optLong("since"))
+        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)picks else emptyList()
+    }
+    fun dailyHistory()=events().filter{it.optString("module")=="practice"}+preferenceHistory()
     private fun rankingHistory():List<JSONObject>{
         val p=permission()
         if(!p.enabled)return emptyList()
@@ -92,9 +128,16 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     private fun persist(value:JSONObject,expected:Long,p:UsageStore.Permission,ordered:List<JSONObject>,valid:()->Boolean={true}){
         check(ordered.size<=513)
         var size=archiveSize(value,p)
-        if(value.optLong("revision")!=p.revision)value.remove("answerOverflowV1")
+        if(value.optLong("revision")!=p.revision){
+            value.remove("answerOverflowV1")
+            value.remove("preferenceOverflowV1")
+        }
         if(ordered.size>512){
             val evicted=ordered.first()
+            if(evicted.optString("module") in setOf("choice","music","video") && ChoiceOrigin.confirmed(evicted)){
+                val kept=recentPicks(preferences(value,p)+evicted,value.optLong("since"))
+                value.put("preferenceOverflowV1",JSONArray(kept))
+            }
             if(evicted.optString("module")=="answer" && ChoiceOrigin.confirmed(evicted) &&
                evicted.optString("exercise") in answerIds && evicted.getLong("at")>value.optLong("since")){
                 // A late import can predate entries already archived on this device.
@@ -274,6 +317,6 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         return out
     }
     fun recommendations(ids:List<String>,favorites:Set<String>)=ActivityGuide.recommendations(
-        if(ChoiceOrigin.current(owner)=="patient")events() else emptyList(),ids,favorites)
+        preferenceHistory(),ids,favorites)
     fun levels(lang:String,shared:Boolean)=ActivityGuide.levels(events(),lang,shared)
 }

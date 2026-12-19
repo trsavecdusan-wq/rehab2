@@ -245,7 +245,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             options.add("communication")
             options.add("music")
             if(CallNetwork.enabled(this))options.add("social")
-            val log=if(s.optBoolean("manual")||!scope.permits(owner,guide))emptyList() else guide.events()+repo.evidence(owner)
+            val log=if(s.optBoolean("manual")||!scope.permits(owner,guide))emptyList() else guide.dailyHistory()+repo.evidence(owner)
             Triple(ActivityGuide.daily(options,log,lang,started),p,log.isNotEmpty())
         }){(ordered,p,adapted)->
             fun show(index:Int){
