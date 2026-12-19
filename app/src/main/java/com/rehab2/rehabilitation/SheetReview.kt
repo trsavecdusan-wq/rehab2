@@ -86,8 +86,30 @@ object SheetReview {
         error("INCOMPLETE")
     }
     const val HEAD="sheet_review"
-    data class Candidate(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
-                         val speechSl:String,val speechUk:String,val personal:Boolean)
+    data class Candidate @JvmOverloads constructor(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
+                         val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false)
+
+    // Hints only: the user still has to choose the ID and confirm both languages.
+    fun matchingLabels(text:String,labels:List<List<String>>):List<Int>{
+        if(text.isBlank()||text.length>300)return emptyList()
+        val whitespace=Regex("\\s+")
+        fun key(s:String)=java.text.Normalizer.normalize(s.trim(),java.text.Normalizer.Form.NFC)
+            .lowercase(java.util.Locale.ROOT).replace(whitespace," ")
+        val query=key(text)
+        val exact=mutableListOf<Int>()
+        val near=mutableListOf<Int>()
+        labels.forEachIndexed{i,pair->
+            val options=pair.map{key(it)}
+            if(query in options)exact.add(i)
+            else if(query.length>=2&&options.any{it.startsWith(query)})near.add(i)
+        }
+        return (exact+near).take(3)
+    }
+    fun adjusted(original:FloatArray,edited:FloatArray,turns:Int,manual:Boolean):Boolean{
+        require(original.size>=8 && edited.size>=8 && turns in 0..3)
+        return manual||turns!=0||(0..7).any{i->original[i]!=edited[i]}
+    }
+    fun counts(entries:List<Candidate>)=entries.count{!it.adjusted} to entries.count{it.adjusted}
     @JvmOverloads fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>,active:()->Boolean={true}):Long=db.atomic {
         check(active())
         require(items.size in 1..24 && items.distinctBy{it.meaning}.size==items.size)
@@ -104,7 +126,7 @@ object SheetReview {
             require(listOf(c.sl,c.uk,c.speechSl,c.speechUk).all{it.isNotBlank() && it.length<=300})
             val id="sheet_"+UUID.randomUUID()
             db.put(owner,"content",id,0,JSONObject().put("module","sheet_review").put("image",c.image)
-                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal)
+                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal).put("adjusted",c.adjusted)
                 .put("sl",c.sl).put("uk",c.uk).put("speechSl",c.speechSl).put("speechUk",c.speechUk))
             list.put(id)
         }

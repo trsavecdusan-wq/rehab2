@@ -39,3 +39,10 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] AI18 in AI19. Predstavitve, pomočnik, samodejno predvajanje in skupna igra brez osebne atribucije ne utrjujejo izbir. Potrjeni osebni način jasno označi. Izvedi 100 potrjenih in 100 drugih dogodkov ter ločeno 100 SL in 100 UK preizkusov. Od začetka razvrščanja do vidne ponudbe izmeri P95 na vsaki tablici. Cilj je manj kot 500 ms. Razpoznavo meri posebej.
 - [ ] AI20. Brez povezave preveri lokalno možnost. Prekliči med zahtevo, zamenjaj profil, ponovi po zagonu. Višji ravni ostajata izključeni do ločene odobritve in meritev virov.
 - [ ] AAC09 in AAC10. Uporabi samo odobreno umetno gradivo. Izmeri 100 motivov, preveri izvirnike, korekcije, zavrnitev, prekinitve in razveljavitev. Preveri prostovoljno vadbo, preskok, premor in vrnitev. Preštej slikovne tarče in primerjaj statistiko SL ter UK.
+
+### Dodatna merila po spremembi dovoljenj in uvoza
+
+- [ ] AI02, S0.7 in CALL02. Uporabi dve izmišljeni identiteti in testni strežnik s podporo za `captureEpoch`. Med zagonom zvoka prekliči prepis pri sogovorniku. Ponovno dovoli prepis, nato vrni zakasnjeno staro vprašanje. Nobene stare kartice, govora ali osnutka. Klic ostane uporaben brez prepisa.
+- [ ] MAIL01 in S0.7. Prekini omrežje med prevzemom in potrditvijo poročila. Prekliči pravico na drugi instanci. Po vrnitvi omrežja stare vsebine ni v testnem nabiralniku. Ob veljavnih pravicah in izklopu prepisa prejme testni nabiralnik en povzetek brez pogovora.
+- [ ] AAC09. Preglej skupini 24 + 1 in ponovno odpri po prekinitvi. Uporabi enaka napisa na dveh različnih ID-jih, zavrni predlog in preveri obe govorni polji. V vsaki potrjeni skupini zabeleži število nespremenjenih, ročno popravljenih ter posebej zavrnjenih izrezov. Delež popravkov izračunaj le pri znanem številu potrjenih podob. Izvorna slika, mreža in stanje drugega profila ostanejo enaki.
+- [ ] AI18 in AI19. Po uskladitvi istih dogodkov v različnem vrstnem redu primerjaj vrstni red predlogov med napravama v novi seji. Demonstracije ne smejo izriniti potrjenih izbir. Ponastavitev naj jih odstrani iz predvidevanja na obeh napravah in ohrani rezultate vaj.

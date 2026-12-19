@@ -28,6 +28,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private val batch=mutableListOf<SheetReview.Candidate>()
     private var source:Bitmap?=null
     private var regions=listOf<FloatArray>()
+    private var detected=0
     private var choices=listOf<AacItem>()
     private var committed=listOf<org.json.JSONObject>()
     private var working=false
@@ -125,6 +126,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             screen(t("review")+" "+(index+1)+"/"+committed.size){
                 picture(bitmap)
                 for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
+                if(row.has("adjusted"))note(t(if(row.getBoolean("adjusted"))"adjusted" else "unchanged"))
                 if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
                 action(t("exit")){close()}
             }
@@ -143,13 +145,13 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     }
     private fun analyze(image:Bitmap){
         task({SheetImage.proposals(image)}){list->
-            source=image;regions=list;batch.clear();edit(0)
+            source=image;regions=list;detected=list.size;batch.clear();edit(0)
         }
     }
-    private fun edit(i:Int){
+    private fun edit(i:Int,prior:FloatArray?=null){
         if(i>=regions.size || batch.size>=24){approve(i);return}
         val original=source?:return
-        val points=regions[i].clone()
+        val points=(prior?:regions[i]).clone()
         screen(t("title")+" "+(i+1)+"/"+regions.size){
             note(t(if(points[8]>0)"inspect" else "corners"))
             var corner=0
@@ -203,11 +205,34 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 val duplicate=batch.any{it.hash==result.second}||committed.any{it.optString("hash")==result.second}
                 note(t(if(duplicate)"duplicate" else "inspect"))
                 action(t("rotate")){preview(i,points,(rotation+1)%4)}
-                action(t("adjust")){edit(i)}
+                action(t("adjust")){edit(i,points)}
                 if(choices.isNotEmpty()&&!quality.empty){
                     val selector=Spinner(a)
                     selector.adapter=ArrayAdapter(a,android.R.layout.simple_spinner_dropdown_item,
                         listOf(t("meaning"))+choices.map{it.labelSl+" / "+it.labelUk.orEmpty()+" · "+it.id})
+                    val query=EditText(a).apply{
+                        hint=t("matchHint")
+                        filters=arrayOf(android.text.InputFilter.LengthFilter(300))
+                        setSingleLine()
+                    }
+                    addView(query)
+                    val hints=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+                    val matched=(committed.filter{it.optString("hash")==result.second}.map{it.getString("meaning")}+
+                        batch.filter{it.hash==result.second}.map{it.meaning}).toSet()
+                    fun suggest(indices:List<Int>){
+                        hints.removeAllViews()
+                        if(indices.isEmpty())hints.note(t("none"))
+                        for(index in indices.take(3)){
+                            val item=choices[index]
+                            hints.action(item.labelSl+" / "+item.labelUk.orEmpty()+" · "+item.id){
+                                selector.setSelection(index+1)
+                            }
+                        }
+                    }
+                    if(matched.isNotEmpty())suggest(choices.indices.filter{choices[it].id in matched})
+                    action(t("match")){suggest(SheetReview.matchingLabels(query.text.toString(),
+                        choices.map{listOf(it.labelSl,it.labelUk.orEmpty())}))}
+                    addView(hints)
                     addView(selector)
                     val before=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
                     addView(before,-1,(100*a.resources.displayMetrics.density).toInt())
@@ -247,7 +272,8 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                             batch.any{it.meaning==chosen.id})error()
                         else{
                             batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
-                                uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal))
+                                uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal,
+                                SheetReview.adjusted(regions[i],points,rotation,i>=detected)))
                             edit(i+1)
                         }
                     }
@@ -264,6 +290,8 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         }
         screen(t("approve")){
             note(t("notice"))
+            val (untouched,adjusted)=SheetReview.counts(batch)
+            note(t("unchanged")+" "+untouched+" · "+t("adjusted")+" "+adjusted)
             for(item in batch.toList()){
                 val data=android.util.Base64.decode(item.image,android.util.Base64.NO_WRAP)
                 picture(BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=2}),96)
