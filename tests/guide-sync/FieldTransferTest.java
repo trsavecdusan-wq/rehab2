@@ -21,8 +21,9 @@ class FieldTransferTest extends GuideSyncTest {
             journal=new ProfileJournal(db,owner,profile,3,new OutboxScope(owner,permission(),"scope",owner),()->key);
         }
         long permission(){return new PersonalGuide(db,owner).permission().getRevision();}
-        FieldCoordinator open(){
-            return new FieldCoordinator(db,fields,journal,()->{
+        FieldCoordinator open(){return open(fields,journal);}
+        FieldCoordinator open(ProfileFields scope,ProfileJournal outbox){
+            return new FieldCoordinator(db,scope,outbox,()->{
                 if(!allow)throw new IllegalStateException();return Unit.INSTANCE;
             },()->new HashMap<>(values),ref->approved && ref.getKind().equals("reportLocale")?"local":"", (view,before,data,guard)->{
                 if(stuck || !values.getOrDefault(view.getRef(),"").equals(before))return false;
@@ -121,6 +122,49 @@ class FieldTransferTest extends GuideSyncTest {
         ok(a.open().drain() && "uk".equals(a.values.get(locale)));
         b.values.remove(contact);b.open().capture();
         ok(b.journal.pending().isEmpty() && a.values.containsKey(contact));
+        // Simulate simultaneous edits on old grants, then rotate without
+        // transmitting the unreviewed values or reusing the old stream IDs.
+        a.values.put(setting,"3");b.values.put(setting,"4");
+        a.open().capture();b.open().capture();a.deliver(b);b.deliver(a);
+        ok(!a.open().drain());
+        var next=new ProfileFields(a.db,a.owner,patient,4,258);
+        var restricted=new ProfileFields(a.db,a.owner,patient,4,7);
+        var alien=new ProfileFields(a.db,a.owner,id(),4,258);
+        restricted.retainForReview(258,()->Unit.INSTANCE);
+        alien.retainForReview(258,()->Unit.INSTANCE);
+        ok(restricted.unsettled().isEmpty() && alien.unsettled().isEmpty());
+        next.retainForReview(0,()->Unit.INSTANCE);
+        ok(next.unsettled().isEmpty());
+        int[] gate={0};
+        rejects(()->next.retainForReview(258,()->{
+            if(++gate[0]==2)throw new IllegalStateException();
+            return Unit.INSTANCE;
+        }));
+        ok(next.unsettled().isEmpty());
+        next.retainForReview(258,()->Unit.INSTANCE);
+        var retained=next.read(setting);
+        ok(retained.getChoices().equals(List.of("3","4")) && retained.getHeads().isEmpty());
+        next.retainForReview(258,()->Unit.INSTANCE);
+        ok(retained.equals(next.read(setting)));
+        var freshKey=KeyGenerator.getInstance("AES").generateKey();
+        var outbox=new ProfileJournal(a.db,a.owner,patient,4,new OutboxScope(a.owner,a.permission(),"rotated",a.owner),()->freshKey);
+        var control=a.open(next,outbox);
+        a.values.clear();a.values.put(setting,"3");
+        control.capture();
+        ok(outbox.pending().isEmpty() && !control.drain());
+        var oldReview=control.decisions().get(0);
+        String incoming=id();
+        next.receive("profile",incoming,new JSONObject().put("eventId",incoming).put("field","games.memoryPairs")
+            .put("data","5").put("parents",new JSONArray()));
+        rejects(()->control.choose(oldReview,"3"));
+        var options=control.decisions().get(0);
+        ok(options.getView().getChoices().equals(List.of("3","4","5")));
+        control.choose(options,"4");
+        ok(outbox.pending().size()==1 && control.drain() && a.values.get(setting).equals("4"));
+        next.retainForReview(258,()->Unit.INSTANCE);
+        ok(next.unsettled().isEmpty() && next.read(setting).getChoices().equals(List.of("4")));
+        ok(a.fields.read(setting).getChoices().equals(List.of("3","4")));
+        System.out.println("PASS encrypted local review across grant rotation without inherited publication or authority");
         System.out.println("PASS two synthetic field adapters, offline concurrent edits, interrupted projection and reviewed conflict");
     }
 }

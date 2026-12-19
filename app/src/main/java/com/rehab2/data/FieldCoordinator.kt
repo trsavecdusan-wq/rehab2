@@ -31,6 +31,7 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
         val live=snapshot()
         for(view in actionable()){
             val current=live[view.ref]?:""
+            if(view.retained.isNotEmpty())continue
             val target=view.choices.singleOrNull()?:continue
             if(current!=target){
                 if(current!=view.base)continue

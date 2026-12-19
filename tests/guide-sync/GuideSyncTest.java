@@ -1665,6 +1665,7 @@ public class GuideSyncTest {
         ok(new PersonalGuide(db,owner).intervals(1L,50000L).isEmpty());
     }
     public static void main(String[] args)throws Exception{
+        AacReturnTest.run();
         activeCommunication();
         adaptationToggles();
         ProfileFieldsTest.run();

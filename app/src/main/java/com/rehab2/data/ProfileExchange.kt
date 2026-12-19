@@ -232,6 +232,7 @@ internal object ProfileExchange {
                 }
             }
             val replica=if(grant.version>=7)ProfileReplica(c,db,grant,journal).coordinator() else null
+            replica?.fields?.retainForReview(previous){allowed()}
             replica?.capture()
             val queued=journal.pending().size
             var remaining=(24-queued).coerceAtLeast(0)

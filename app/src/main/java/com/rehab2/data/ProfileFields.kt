@@ -91,8 +91,9 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         private fun hash(s:String)=MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString(""){"%02x".format(it)}
     }
     data class Ref(val kind:String,val field:String)
-    data class View(val ref:Ref,val revision:Long,val base:String,val heads:Map<String,String>,val settled:Boolean){
-        val choices get()=heads.values.distinct().sorted()
+    data class View(val ref:Ref,val revision:Long,val base:String,val heads:Map<String,String>,val settled:Boolean,
+        val retained:List<String> = emptyList()){
+        val choices get()=(heads.values+retained).distinct().sorted()
     }
     private val prefix="pf_"+hash("$shared:$epoch:$version").take(24)+"_"
     private fun key(r:Ref)=prefix+hash(r.kind+":"+r.field)
@@ -102,17 +103,48 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         val v=row.value
         check(v.getString("kind")==r.kind && v.getString("field")==r.field)
         val h=v.getJSONObject("heads")
-        return View(r,row.revision,v.getString("base"),h.keys().asSequence().associateWith{h.getString(it)},v.getBoolean("settled"))
+        val a=if(v.has("retained"))v.getJSONArray("retained") else JSONArray()
+        val retained=List(a.length()){a.get(it) as String}
+        check(retained.isEmpty() || !v.getBoolean("settled"))
+        return View(r,row.revision,v.getString("base"),h.keys().asSequence().associateWith{h.getString(it)},v.getBoolean("settled"),retained)
     }
     fun unsettled()=db.list(local,"sync").filter{it.id.startsWith(prefix) && !it.value.getBoolean("settled")}
         .map{read(Ref(it.value.getString("kind"),it.value.getString("field")))}
+    /** Registration proves continuous device, profile and consent across the
+     * previous epoch. Keep unresolved options for protected local review only.
+     * Old IDs are never parents in a new stream. No outbox writes here. */
+    fun retainForReview(previous:Int,allowed:()->Unit){
+        if(previous !in 7..258 || epoch<=1)return
+        val marker="review_"+prefix
+        if(db.record(local,"sync",marker)!=null)return
+        db.atomic{
+            allowed()
+            if(db.record(local,"sync",marker)!=null)return@atomic
+            val old=ProfileFields(db,local,shared,epoch-1,previous)
+            for(v in old.unsettled()){
+                val r=v.ref
+                if(!enabled(version,r.kind))continue
+                val options=v.choices
+                check(options.isNotEmpty())
+                for(data in options)validate(r.kind,r.field,data)
+                val row=db.record(local,"sync",key(r))
+                val state=row?.value?:emptyField(r)
+                state.put("retained",JSONArray(options)).put("settled",false)
+                db.put(local,"sync",key(r),row?.revision?:0,state)
+            }
+            db.put(local,"sync",marker,0,JSONObject().put("previous",epoch-1))
+            allowed()
+        }
+    }
+    private fun emptyField(r:Ref)=JSONObject().put("kind",r.kind).put("field",r.field).put("base","")
+        .put("heads",JSONObject()).put("seen",JSONObject())
+
     // Run inside the same transaction as the journal cursor or local outbox.
     fun receive(kind:String,id:String,v:JSONObject){
         checkWire(kind,id,v,version)
         val r=Ref(kind,v.getString("field"))
         val row=db.record(local,"sync",key(r))
-        val state=row?.value?:JSONObject().put("kind",kind).put("field",r.field).put("base","")
-            .put("heads",JSONObject()).put("seen",JSONObject())
+        val state=row?.value?:emptyField(r)
         val seen=state.getJSONObject("seen")
         val h=state.getJSONObject("heads")
         val parents=TvBookmarks.parents(v)
@@ -130,7 +162,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
     /** Called only after durable application. A crash between stores is
      * recovered by comparing the live value before retrying the projection. */
     fun applied(expected:View,live:String)=db.atomic{
-        check(read(expected.ref)==expected && expected.choices.singleOrNull()==live)
+        check(read(expected.ref)==expected && expected.retained.isEmpty() && expected.choices.singleOrNull()==live)
         val row=checkNotNull(db.record(local,"sync",key(expected.ref)))
         db.put(local,"sync",row.id,row.revision,row.value.put("base",live).put("settled",true))
     }
@@ -140,6 +172,12 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         val id=UUID.randomUUID().toString()
         val v=JSONObject().put("field",r.field).put("eventId",id).put("data",live)
             .put("parents",JSONArray(expected.heads.keys.sorted()))
+        if(expected.retained.isNotEmpty()){
+            check(review)
+            val row=checkNotNull(db.record(local,"sync",key(r)))
+            row.value.remove("retained")
+            db.put(local,"sync",row.id,row.revision,row.value)
+        }
         receive(r.kind,id,v)
         val raw=v.toString().toByteArray()
         try{journal.enqueue(ProfileDelta(shared,r.kind,id,id,0,false),raw)}finally{raw.fill(0)}

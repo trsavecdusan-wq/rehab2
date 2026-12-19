@@ -1727,13 +1727,15 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         selectedMainAacItemId = page.selectedItemId
         currentMainAacOrderedItems = page.items
         currentMainAacGridPageIndex = page.gridPageIndex
-        mainAacVisiblePageItems(page.items) // Restore the content page count/index for navigation.
-        currentMainAacItems = page.displaySlots.filterNotNull()
+        val restored = mainAacPage(page.items)
+        val restoredSlots = if (AacFixedTopRow.compatible(page.displaySlots, restored, mainAacSelectedGridSize()))
+            page.displaySlots else mainAacDisplaySlots(restored.items)
+        currentMainAacItems = restoredSlots.filterNotNull()
         lastMainAacFinalItemCountAfterCap = currentMainAacItems.size
         val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
         mainAacTileBindings.forEachIndexed { index, binding ->
-            val item = page.displaySlots.getOrNull(index)
+            val item = restoredSlots.getOrNull(index)
             binding.item = item
             binding.view.visibility = View.VISIBLE
             item?.let {
@@ -1836,10 +1838,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showPreviousMainAacItems() {
-        if (mainAacHistory.isEmpty()) {
-            return
-        }
-        val previousPage = mainAacHistory.removeLast()
+        val previousPage = AacFixedTopRow.previous(mainAacHistory) ?: return
         isMainAacTerminalSelectionAccepted = false
         currentMainAacConversationItems = previousPage.conversationItems
         currentMainAacConversationParentItem = currentMainAacConversationItems.firstOrNull()
@@ -1940,16 +1939,14 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         return true
     }
 
-    private fun mainAacVisiblePageItems(items: List<AacItem>): List<AacItem> {
-        val gridSize = mainAacSelectedGridSize()
-        val catalog = mainAacItemsById.values
-        val fixed = AacFixedTopRow.rowItems(catalog, gridSize)
-        val content = AacFixedTopRow.dynamicItems(items, catalog, gridSize)
-        val capacity = AacFixedTopRow.dynamicCapacity(gridSize)
-        lastMainAacGridPageCount = ((content.size + capacity - 1) / capacity).coerceAtLeast(1)
-        currentMainAacGridPageIndex = currentMainAacGridPageIndex.coerceIn(0, lastMainAacGridPageCount - 1)
-        return fixed + content.drop(currentMainAacGridPageIndex * capacity).take(capacity)
+    private fun mainAacPage(items: List<AacItem>): AacFixedTopRow.Page {
+        val result = AacFixedTopRow.page(items, mainAacItemsById.values, mainAacSelectedGridSize(), currentMainAacGridPageIndex)
+        lastMainAacGridPageCount = result.count
+        currentMainAacGridPageIndex = result.index
+        return result
     }
+
+    private fun mainAacVisiblePageItems(items: List<AacItem>) = mainAacPage(items).items
 
     private fun mainAacDisplaySlots(visibleItems: List<AacItem>): List<AacItem?> {
         val gridSize = mainAacSelectedGridSize()

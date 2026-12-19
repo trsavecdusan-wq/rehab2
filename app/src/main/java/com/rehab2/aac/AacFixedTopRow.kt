@@ -37,6 +37,30 @@ object AacFixedTopRow {
             .map { it.copy(fixedTopRowPosition = null) }
     }
 
+    data class Page(val index: Int, val count: Int, val items: List<AacItem>)
+
+    /** The same paging rule is used for a fresh branch and after NE. */
+    fun page(items: List<AacItem>, catalog: Collection<AacItem>, columns: Int, requested: Int): Page {
+        val fixed = rowItems(catalog, columns)
+        val content = dynamicItems(items, catalog, columns)
+        val capacity = dynamicCapacity(columns)
+        val count = if (content.isEmpty()) 1 else 1 + (content.size - 1) / capacity
+        val index = requested.coerceIn(0, count - 1)
+        val from = index * capacity
+        return Page(index, count, fixed + content.subList(from, from + minOf(content.size - from, capacity)))
+    }
+
+    /** Restore the saved slots, including intentional gaps, only if they
+     * still describe this grid. Never move a fixed control into a body row. */
+    fun compatible(slots: List<AacItem?>, page: Page, columns: Int): Boolean {
+        if (slots.size != columns * columns || page.items.size < columns) return false
+        if ((0 until columns).any { slots[it]?.id != page.items[it].id }) return false
+        val ids = slots.mapNotNull { it?.id }
+        return ids.size == page.items.size && ids.toSet() == page.items.map { it.id }.toSet()
+    }
+
+    fun <T> previous(history: ArrayDeque<T>): T? = history.removeLastOrNull()
+
     fun dynamicCapacity(columns: Int): Int {
         require(columns in 3..6)
         return columns * (columns - 1)
