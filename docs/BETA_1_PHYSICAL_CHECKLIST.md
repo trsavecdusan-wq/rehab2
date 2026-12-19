@@ -156,3 +156,8 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] CALL07, S0.7, SYNC04. V izoliranem okolju odpri isto osebo v dveh urejevalnikih. Spremeni naslov, dovoljenja ali aktivni profil. Starejše okno ne sme prepisati zapisa, prikazati povabila drugemu profilu ali začeti klica z novimi podatki. Preveri tudi dve sočasni izbiri KLIČI. Uporabi samo nadomestno storitev za dostavo.
 - [ ] Med odprtim pregledom potrdi drugo izmišljeno napravo na testnem strežniku. Preklic iz zastarelega pregleda mora dobiti 409 in ne sme prekiniti nove povezave. Preveri še veljaven preklic po osvežitvi.
 - [ ] SYNC06, S0.3. Brez omrežja zaporedoma dodaj in odstrani priljubljene vire, nato obnovi sintetično kopijo v drugačnem vrstnem redu vrstic. Preveri zaporedje po prijavi, ponovitvi in ponovnem zagonu. Odvisnik od spornega zapisa ne sme prehiteti predhodnika ali ustaviti drugih virov.
+
+## Dopolnitev pregleda PR 5
+
+- [ ] AAC09. Uporabi testni list s širokim robom, oznako zunaj okvirja ter večdelnimi simboli. Preveri izrez obeh delov in odsotnost sosednje slike. Izberi isti pomen z drugo velikostjo fotografije in nato obrnjen motiv. Namig o podobnosti ne sme zamenjati izbire ali shraniti slike.
+- [ ] AI18 in AI16. Vsi neposredni klicatelji so popisani v tests/guide-sync/OriginEntryPoints.java. Na zaslonu najprej uporabi pomočnika, nato potrjeno pacientovo vlogo v novi seji. Primerjaj izid in premike obeh igralcev med igro s kartami in vodeno vajo. Zaključek brez osebnih poskusov ne sme spremeniti zahtevnosti. Ločeno preveri demonstracijo, samodejno glasbo, prostovoljno izbiro vira, odgovor na klic in dnevni predlog.

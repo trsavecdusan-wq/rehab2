@@ -42,12 +42,12 @@ object SheetReview {
         // least one inner separator are present. A standalone border, an
         // unframed photo or a solid object must not turn into a grid.
         val left=cols.indexOfFirst{it>0};val right=cols.indexOfLast{it>0}
-        val top=rows.indexOfFirst{it>0};val last=rows.indexOfLast{it>0}
-        if(right-left>=31 && last-top>=31 && (left>0 || top>0 || right<w-1 || last<h-1)){
-            val vertical=rules(cols,last-top+1)
+        val inkTop=rows.indexOfFirst{it>0};val inkBottom=rows.indexOfLast{it>0}
+        if(right-left>=31 && inkBottom-inkTop>=31 && (left>0 || inkTop>0 || right<w-1 || inkBottom<h-1)){
+            val vertical=rules(cols,inkBottom-inkTop+1)
             val horizontal=rules(rows,right-left+1)
             fun axes(mask:BooleanArray)=mask.indices.filter{mask[it] && (it==0 || !mask[it-1])}
-            if(vertical[left] && vertical[right] && horizontal[top] && horizontal[last]){
+            if(vertical[left] && vertical[right] && horizontal[inkTop] && horizontal[inkBottom]){
                 val xx=axes(vertical);val yy=axes(horizontal)
                 if(xx.size>=2 && yy.size>=2 && (xx.size-1)*(yy.size-1) in 2..48 &&
                     xx.all{x->yy.all{y->ink(pixels[y*w+x])}}){
