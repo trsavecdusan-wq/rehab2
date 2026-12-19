@@ -47,6 +47,16 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
         }
     }
     data class Record(val id:String,val revision:Long,val value:JSONObject)
+    @Synchronized fun record(patient:String,kind:String,id:String):Record? {
+        patient(patient);type(kind)
+        return readableDatabase.rawQuery("SELECT revision,payload FROM records WHERE patient=? AND kind=? AND id=?",arrayOf(patient,kind,id)).use{q->
+            if(!q.moveToFirst())null else {
+                val revision=q.getLong(0)
+                val bytes=ProtectedEnvelope.open(readKey(),aad(patient,kind,id,revision),q.getBlob(1))
+                try{Record(id,revision,JSONObject(String(bytes,Charsets.UTF_8)))}finally{bytes.fill(0)}
+            }
+        }
+    }
     @Synchronized fun list(patient:String,kind:String):List<Record> {
         patient(patient);type(kind)
         return readableDatabase.rawQuery("SELECT id,revision,payload FROM records WHERE patient=? AND kind=? ORDER BY rowid",arrayOf(patient,kind)).use{q->buildList {

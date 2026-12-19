@@ -34,8 +34,25 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(started<=value.optLong("since"))return@atomic
         val entries=if(value.optLong("revision")==p.revision)value.optJSONArray("events")?:JSONArray() else JSONArray()
         while(entries.length()>=512)entries.remove(0)
-        entries.put(event.put("at",System.currentTimeMillis()))
+        entries.put(event.put("at",System.currentTimeMillis()).put("eventId",java.util.UUID.randomUUID().toString()))
         db.put(owner,"state",KEY,old?.revision?:0,value.put("events",entries).put("revision",p.revision))
+    }
+    /** Import only validated, confirmed actions. Never infer a choice from a caller's speech. */
+    internal fun mergeChoice(event:JSONObject,permission:UsageStore.Permission):Unit = db.atomic {
+        check(permission.enabled && this.permission()==permission)
+        val old=row()
+        val value=old?.value?:JSONObject()
+        if(event.getLong("at")<=value.optLong("since"))return@atomic
+        val entries=if(value.optLong("revision")==permission.revision)value.optJSONArray("events")?:JSONArray() else JSONArray()
+        val list=(0 until entries.length()).map{entries.getJSONObject(it)}
+        val existing=list.firstOrNull{it.optString("eventId")==event.getString("eventId")}
+        if(existing!=null){
+            check(existing.keys().asSequence().toSet()==event.keys().asSequence().toSet() &&
+                existing.keys().asSequence().all{existing.get(it)==event.get(it)}){"PROFILE_EVENT_CONFLICT"}
+            return@atomic
+        }
+        val ordered=(list+event).sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
+        db.put(owner,"state",KEY,old?.revision?:0,value.put("events",JSONArray(ordered.takeLast(512))).put("revision",permission.revision))
     }
     fun practice(raw:String,lang:String,shared:Boolean,p:UsageStore.Permission,started:Long){
         require(raw.length<=512)

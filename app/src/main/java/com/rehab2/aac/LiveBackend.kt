@@ -55,6 +55,10 @@ object LiveBackend {
     }
     fun url(c: Context): String = runCatching { endpoint(configuration(c).getString("url")) }.getOrDefault("")
     private const val CALL_SERVER="https://novarehab-backend.onrender.com"
+    // A data grant is independent of the call group and of the bearer credential.
+    // The local key is held by AndroidKeyStore and never copied to settings.
+    internal fun profileGrant(c:Context,profile:String):JSONObject? =
+        settings(c).readSnapshot()?.optJSONObject("profileGrants")?.optJSONObject(profile)
     // Display only the verifier for operator enrollment. Never export the bearer credential.
     @Synchronized internal fun tabletFingerprint(c:Context,create:Boolean=false):String? {
         check(!com.rehab2.calls.CallNetwork.peer(c))

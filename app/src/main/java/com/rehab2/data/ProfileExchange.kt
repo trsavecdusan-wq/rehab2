@@ -1,0 +1,154 @@
+package com.rehab2.data
+
+import android.content.Context
+import com.rehab2.aac.LiveBackend
+import com.rehab2.aac.LiveReporting
+import com.rehab2.calls.CallNetwork
+import com.rehab2.patient.PatientUsage
+import com.rehab2.patient.UsageStore
+import com.rehab2.rehabilitation.LearningCatalog
+import com.rehab2.rehabilitation.PersonalGuide
+import com.rehab2.security.DeviceKey
+import org.json.JSONObject
+import java.util.UUID
+
+/** Only a separate local data grant and the matching remote registration allow exchange.
+ * Neither a phone token nor an incoming-call group is sufficient. */
+internal object ProfileExchange {
+    private const val ORIGIN="https://novarehab-backend.onrender.com"
+    data class Grant(val local:String,val shared:String,val epoch:Long,val device:String,val permission:Long) {
+        fun requireCurrent(c:Context) {
+            check(local==LiveReporting.owner(c) && current(c,local)==this)
+        }
+        fun key(c:Context):javax.crypto.SecretKey {
+            requireCurrent(c)
+            return DeviceKey.get("rehab-profile-v1:$device:$local:$shared:$epoch",false)
+        }
+    }
+
+    fun current(c:Context,local:String):Grant? {
+        if(CallNetwork.peer(c))return null
+        val row=LiveBackend.profileGrant(c,local)?:return null
+        val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"))
+        check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
+            grant.device==LiveBackend.tabletFingerprint(c))
+        return grant
+    }
+
+    private fun validateId(id:String) { require(UUID.fromString(id).toString()==id) }
+
+    /** Strict projection. Do not copy arbitrary event fields, utterances, names or local preferences. */
+    private fun choice(row:JSONObject):JSONObject {
+        val id=row.getString("eventId")
+        validateId(id)
+        val kind=row.getString("module")
+        val out=JSONObject().put("eventId",id).put("at",row.getLong("at").also{require(it>0)}).put("module",kind)
+        if(kind!="music")out.put("language",row.getString("language").also{require(it.matches(Regex("[a-zA-Z-]{2,16}")))})
+        when(kind){
+            "practice"->{
+                out.put("exercise",row.getString("exercise").also{require(it in PersonalGuide.games)})
+                out.put("outcome",row.getString("outcome").also{require(it in setOf("STOPPED","DECLINED","COMPLETED","WON","LOST","DRAW"))})
+                out.put("shared",row.getBoolean("shared")).put("durationMs",row.getLong("durationMs").also{require(it in 0..86400000L)})
+                out.put("level",row.getInt("level").also{require(it in 2..3)})
+                for(k in listOf("correct","help","errors","attempts"))out.put(k,row.getInt(k).also{require(it in 0..1000)})
+            }
+            "choice"->{
+                require(row.getString("outcome")=="CHOSEN")
+                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
+                    require(it in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
+                })
+            }
+            "video"->out.put("source",row.getString("source").also{require(it.matches(Regex("[0-9a-f]{64}")))})
+            "music"->out.put("exercise","music").put("track",row.getString("track").also{require(it.length in 1..96)})
+                .put("outcome",row.getString("outcome").also{require(it=="PLAYED"||it=="COMPLETED")})
+            else->error("UNSUPPORTED_ACTIVITY")
+        }
+        return out
+    }
+
+    /** Pull confirmed activities and measured intervals through the existing stores.
+     * Unsupported kinds stop the page instead of discarding unprocessed changes. */
+    @Synchronized fun catchUp(c:Context,patient:String):Boolean {
+        val grant=current(c,patient)?:return true
+        grant.requireCurrent(c)
+        val identity=JSONObject().put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
+        fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
+            grant.requireCurrent(c)
+            return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
+                track=false,boundOrigin=ORIGIN)
+        }
+        val server=request("binding")
+        check(server.getString("shared")==grant.shared&&server.getLong("epoch")==grant.epoch)
+        return RehabDatabase(c).use { db->
+            val usage=UsageStore(db)
+            val guide=PersonalGuide(db,patient)
+            val permission=guide.permission()
+            check(permission.enabled && permission.revision==grant.permission)
+            fun allowed(){grant.requireCurrent(c);check(guide.permission()==permission)}
+            val journal=ProfileJournal(db,patient,grant.shared,grant.epoch){allowed();grant.key(c)}
+            val queued=journal.pending().size
+            var remaining=(24-queued).coerceAtLeast(0)
+            var deferred=false
+            fun offer(kind:String,id:String,value:JSONObject) {
+                validateId(id)
+                if(journal.has(id))return
+                if(remaining==0){deferred=true;return}
+                val bytes=value.toString().toByteArray(Charsets.UTF_8)
+                try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
+                remaining--
+            }
+            // Pre-ID history remains local. Never assign a fresh event ID on every scan.
+            for(row in guide.events())if(row.has("eventId"))offer("aiMemory",row.getString("eventId"),choice(row))
+            for(record in db.list(patient,"observation")){
+                val row=record.value
+                if(row.optString("module")!=PatientUsage.MODULE||row.optString("owner")!=patient)continue
+                val activity=row.getString("activity")
+                require(activity in PatientUsage.activities)
+                val session=row.getString("session");validateId(session)
+                val segments=row.getJSONArray("segments")
+                for(i in 0 until segments.length()){
+                    val part=segments.getJSONObject(i)
+                    if(part.getLong("permissionRevision")!=permission.revision)continue
+                    PatientUsage.interval(part)
+                    offer("statistics",part.getString("id"),JSONObject().put("activity",activity)
+                        .put("session",session).put("segment",part))
+                }
+            }
+            for(event in journal.pending().take(24)){
+                allowed()
+                val response=try{request("push"){put("event",event)}}catch(e:LiveBackend.HttpFailure){
+                    if(e.code!=409)throw e
+                    journal.finish(event.getString("eventId"),null)
+                    continue
+                }
+                journal.finish(event.getString("eventId"),response.getLong("revision"))
+            }
+            for(batch in 1..8){
+                allowed()
+                val after=journal.cursor()
+                val page=request("changes"){put("after",after).put("limit",16)}
+                journal.receive(after,page){delta,bytes->
+                    check(!delta.deleted&&delta.expected==0L&&delta.id==delta.eventId)
+                    val value=JSONObject(String(bytes,Charsets.UTF_8))
+                    when(delta.kind){
+                        "statistics"->{
+                            val segment=value.getJSONObject("segment")
+                            require(segment.getString("id")==delta.id)
+                            segment.put("permissionRevision",permission.revision)
+                            check(usage.append(patient,value.getString("activity"),value.getString("session"),segment))
+                        }
+                        "aiMemory"->{
+                            require(value.getString("eventId")==delta.id)
+                            guide.mergeChoice(choice(value),permission)
+                        }
+                        else->error("UNSUPPORTED_DELTA")
+                    }
+                    // Received operations must never be published again with a fresh nonce.
+                    journal.rememberRemote(delta.eventId)
+                }
+                if(!page.getBoolean("more"))return@use !deferred&&!journal.conflicted()&&journal.pending().isEmpty()
+            }
+            false
+        }
+    }
+}

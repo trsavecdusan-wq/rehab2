@@ -109,7 +109,7 @@ object LiveReporting {
         }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.ec95c81ae4b9") } }
     }
     private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(),
-                    optedIn:List<String>?=null, config:Long=0): Boolean {
+                    optedIn:List<String>?=null, config:Long=0, closedAt:Long=0): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = optedIn ?: AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = com.rehab2.settings.L10n.message("screen.monitor.09e147cb0ca0"); return false }
@@ -120,7 +120,7 @@ object LiveReporting {
         val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
-        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("createdAt", System.currentTimeMillis())
+        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("closedAt",closedAt).put("createdAt", System.currentTimeMillis())
             .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = com.rehab2.settings.L10n.message("screen.monitor.df92313af302")
         return true
@@ -152,9 +152,14 @@ object LiveReporting {
             }
         }
         val patient = owner(c); val folder = dir(c, patient); val preferences = prefs(c)
-        runCatching {
-            ScheduledReports.tick(c,patient){id,type,stamp,targets,body->
-                put(c,patient,id,type,body,optedIn=targets,config=stamp)
+        // A grouped report must wait for the local import transaction to commit.
+        val profileReady=runCatching { com.rehab2.data.ProfileExchange.catchUp(c,patient) }.getOrElse {
+            status=L10n.message("screen.monitor.425532bfd936").copy(failed=true)
+            false
+        }
+        if(profileReady)runCatching {
+            ScheduledReports.tick(c,patient){id,type,stamp,closedAt,targets,body->
+                put(c,patient,id,type,body,optedIn=targets,config=stamp,closedAt=closedAt)
             }
         }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
         val events = File(folder, "pending-events.json")
@@ -185,6 +190,7 @@ object LiveReporting {
             if (row.optString("state") in setOf("accepted", "expired", "cancelled", "manual_review")) return@forEach
             val kind=row.getString("kind")
             val summary=kind in ScheduledReports.defaults
+            if(summary&&!profileReady)return@forEach
             fun approved():Boolean {
                 if(!summary && kind!="call")return true
                 val targets=row.getJSONArray("to").let{a->(0 until a.length()).map{a.getString(it)}}
@@ -223,6 +229,12 @@ object LiveReporting {
                 // Compatible with deployed mail service. The translated body names the period.
                 request.remove("config")
                 request.remove("firstAttempt")
+                if(summary) request.put("summaryKind",kind)
+                else if(kind=="events") request.put("stream","events")
+                com.rehab2.data.ProfileExchange.current(c,patient)?.let { grant->
+                    grant.requireCurrent(c)
+                    request.put("sharedProfile",grant.shared).put("sharedEpoch",grant.epoch)
+                }
                 if(summary){
                     // No delivery attempt before connectivity. Persist the first attempt
                     // before sending, never restart an ambiguous idempotency window.

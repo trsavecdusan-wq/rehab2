@@ -11,10 +11,21 @@ import javax.crypto.SecretKey
  * grant on every use. The key never travels in the outbox or a WorkRequest. */
 internal class ProfileJournal(
     private val db:RehabDatabase, private val local:String, private val shared:String,
-    private val authorize:()->SecretKey
+    private val epoch:Long, private val authorize:()->SecretKey
 ) {
     private val flags=Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-    private fun rows()=db.list(local,"sync").filter { it.value.optString("shared")==shared }
+    private fun belongs(value:JSONObject)=value.optString("shared")==shared && value.optLong("epoch")==epoch
+    private fun rows()=db.list(local,"sync").filter { belongs(it.value) }
+    private fun outId(id:String):String {
+        val tag=java.security.MessageDigest.getInstance("SHA-256").digest("$shared:$epoch:$id".toByteArray())
+        return "out_"+tag.joinToString(""){"%02x".format(it)}
+    }
+    fun has(id:String)=db.record(local,"sync",outId(id))!=null
+    fun rememberRemote(id:String) {
+        if(!has(id))db.put(local,"sync",outId(id),0,JSONObject().put("shared",shared)
+            .put("epoch",epoch).put("state","received"))
+    }
+    fun conflicted()=rows().any{it.value.optString("state")=="conflict"}
     private fun encode(b:ByteArray)=Base64.encodeToString(b,flags)
     private fun decode(s:String):ByteArray {
         require(s.length<=262144)
@@ -30,8 +41,8 @@ internal class ProfileJournal(
         val event=JSONObject().put("kind",change.kind).put("id",change.id)
             .put("eventId",change.eventId).put("expected",change.expected)
             .put("deleted",change.deleted).put("value",box)
-        val record=JSONObject().put("shared",shared).put("state","pending").put("event",event)
-        db.put(local,"sync","out_"+change.eventId,0,record)
+        val record=JSONObject().put("shared",shared).put("epoch",epoch).put("state","pending").put("event",event)
+        db.put(local,"sync",outId(change.eventId),0,record)
     }
     fun pending():List<JSONObject> {
         authorize()
@@ -40,7 +51,8 @@ internal class ProfileJournal(
     // A conflict retains the original encrypted draft. It is never silently rebased.
     fun finish(eventId:String,acceptedRevision:Long?)=db.atomic {
         authorize()
-        val row=rows().single { it.id=="out_"+eventId }
+        val row=checkNotNull(db.record(local,"sync",outId(eventId)))
+        check(belongs(row.value))
         val value=row.value
         val event=value.getJSONObject("event")
         check(value.getString("state")=="pending" && event.getString("eventId")==eventId)
@@ -80,7 +92,7 @@ internal class ProfileJournal(
         if(last!=after){
             authorize()
             db.put(local,"sync",old?.id?:"cursor_"+UUID.randomUUID(),old?.revision?:0L,
-                JSONObject().put("shared",shared).put("state","cursor").put("after",last))
+                JSONObject().put("shared",shared).put("epoch",epoch).put("state","cursor").put("after",last))
         }
     }
 }

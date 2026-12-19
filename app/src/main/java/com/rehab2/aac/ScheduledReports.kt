@@ -20,6 +20,16 @@ internal object ScheduledReports {
             scope(c,kind).containsAll(targets) && owner==LiveReporting.owner(c)
     }
 
+    internal fun measuredMs(intervals:List<com.rehab2.patient.PatientDates.Interval>,from:Long):Long {
+        var last=from
+        var measured=0L
+        for(span in intervals.sortedBy{it.start}){
+            measured+=(span.end-maxOf(last,span.start)).coerceAtLeast(0L)
+            last=maxOf(last,span.end)
+        }
+        return measured
+    }
+
     /** Counts only. Never copy a transcript, name, raw diagnostic or patient image into a digest. */
     fun digest(c:Context,owner:String,kind:String,from:Long,to:Long):Map<String,String>{
         require(owner==LiveReporting.owner(c) && kind in defaults)
@@ -27,13 +37,7 @@ internal object ScheduledReports {
         return LearningRepository(c).use{repo->
             val guide=PersonalGuide(repo.db,owner)
             val events=guide.events().filter{it.optLong("at") in from until to}
-            val intervals=guide.intervals(from,to).values.flatten().sortedBy{it.start}
-            var last=from
-            var measured=0L
-            for(span in intervals){
-                measured+=(span.end-maxOf(last,span.start)).coerceAtLeast(0L)
-                last=maxOf(last,span.end)
-            }
+            val measured=measuredMs(guide.intervals(from,to).values.flatten(),from)
             val enabled=guide.permission().enabled
             check(owner==LiveReporting.owner(c))
             L10n.supported().associateWith{lang->
@@ -54,7 +58,7 @@ internal object ScheduledReports {
         }
     }
 
-    fun tick(c:Context,owner:String,queue:(String,String,Long,List<String>,Map<String,String>)->Boolean) {
+    fun tick(c:Context,owner:String,queue:(String,String,Long,Long,List<String>,Map<String,String>)->Boolean) {
         if(owner!=LiveReporting.owner(c))return
         val p=LiveReporting.prefs(c)
         val now=System.currentTimeMillis()
@@ -68,7 +72,7 @@ internal object ScheduledReports {
             if(!allowed(c,owner,kind,config,targets))continue
             val body=digest(c,owner,kind,maxOf(after,now-7*86400000L),at)
             val id=java.util.UUID.nameUUIDFromBytes("summary|$owner|$kind|$at".toByteArray()).toString()
-            if(allowed(c,owner,kind,config,targets) && queue(id,kind,config,targets,body)){
+            if(allowed(c,owner,kind,config,targets) && queue(id,kind,config,at,targets,body)){
                 check(p.edit().putLong("last.$kind",at).commit())
             }
         }
