@@ -12,6 +12,43 @@ const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
+  // Explicit, single-use photo rendezvous. No persistence, notification or queue
+  // in the profile/call record. Only opaque ciphertext crosses this boundary.
+  const deliveries=new Map();
+  function discardPhoto(key){
+    const value=deliveries.get(key);
+    if(value){clearTimeout(value.timer);deliveries.delete(key);}
+  }
+  function photo(b,device,principal,owner,contact,c){
+    const key=owner+':'+contact;
+    if(!c.approved||!c.peerHash||c.incoming!==true)fail(403,'Photo exchange unavailable');
+    const active=deliveries.get(key);
+    if(active&&(active.until<=now()||active.peer!==c.peerHash))discardPhoto(key);
+    const v=deliveries.get(key);
+    const opaque=(value,min,max)=>typeof value==='string' && value.length>=min &&
+      value.length<=max && /^[A-Za-z0-9_-]+$/.test(value);
+    if(b.op==='open'&&device){
+      if(!opaque(b.publicKey,360,600))fail(400,'Invalid envelope');
+      if(v||deliveries.size>=64)fail(409,'Photo exchange busy');
+      const session=id();
+      const timer=setTimeout(()=>{if(deliveries.get(key)?.session===session)discardPhoto(key)},120000);
+      timer.unref();
+      deliveries.set(key,{peer:c.peerHash,principal,session,publicKey:b.publicKey,timer,until:now()+120000});
+      return {session};
+    }
+    if(!v||device&&v.principal!==principal)fail(404,'No photo request');
+    if(!device&&b.op==='request'&&!v.payload)return {session:v.session,publicKey:v.publicKey};
+    if(b.session!==v.session)fail(409,'Photo request changed');
+    if(!device&&b.op==='send'){
+      if(!opaque(b.payload,400,330000))fail(400,'Invalid envelope');
+      if(v.payload && v.payload!==b.payload)fail(409,'Already received');
+      v.payload=b.payload;return {sent:true};
+    }
+    if(device&&b.op==='read')return {payload:v.payload||''};
+    if(device&&b.op==='close'){discardPhoto(key);return {closed:true};}
+    fail(403,'Invalid photo role');
+  }
+
   // Never wait on an offline device or a provider retry inside the signaling queue.
   function notify(targets,key,event,expires,contact,session){
     if(session)session.pushDelivery=targets.length?'pending':'unregistered';
@@ -77,7 +114,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     // Avoid a database read for every idle/ICE poll, but never serve new text from cache.
     const pendingText=action==='poll'&&device&&[...calls.values()].some(v=>v.owner===owner&&
       (!b.id||calls.get(b.id)===v)&&v.capture?.rows.some(row=>row.seq>Number(b.transcriptAfter||0)));
-    const r=await record(owner, pendingText || ['start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
+    const r=await record(owner, pendingText || ['photo','start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
@@ -124,7 +161,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       const found=Object.entries(r.contacts).find(([,v])=>v.inviteHash===hash(b.invite)&&v.inviteExpires>now());
       if(!found)fail(410,'Invitation expired or used');
       const [key,c]=found; const credential=owner+'.'+b.secret;
-      cancelReviews(owner,key);
+      discardPhoto(owner+':'+key);cancelReviews(owner,key);
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
       await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)drop(callId);
       return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl',patientName:c.patientName||''};
@@ -142,6 +179,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       if(b.patientName!==undefined && (typeof b.patientName!=='string'||b.patientName.length>100||/[\x00-\x1f\x7f]/.test(b.patientName)))fail(400,'Invalid name');
       if(b.patientPhoto!==undefined&&(typeof b.patientPhoto!=='string'||b.patientPhoto.length>44000||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.patientPhoto)))fail(400,'Invalid portrait');
       r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
+      if(!r.contacts[contact].incoming)discardPhoto(owner+':'+contact);
       cancelReviews(owner,contact,r.contacts[contact]);
       if(b.patientName!==undefined)r.contacts[contact].patientName=b.patientName.trim();
       if(b.patientPhoto!==undefined)r.contacts[contact].patientPhoto=b.patientPhoto;
@@ -239,11 +277,12 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       // must not disconnect a replacement phone. Older clients omit it.
       if(action==='revoke' && b.confirmation!==undefined && b.confirmation!==(c.confirmation||''))fail(409,'Pairing changed');
       if(action==='approve') {if(!c.peerHash || b.confirmation!==c.confirmation)fail(409,'Confirm the phone code');c.approved=true;}
-      else {cancelReviews(owner,contact);delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
+      else {discardPhoto(owner+':'+contact);cancelReviews(owner,contact);delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
     if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
+    if(action==='photo')return photo(b,device,principal,owner,contact,c);
     if(action==='ice'){
       return callIce({now});
     }

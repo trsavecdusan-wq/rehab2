@@ -45,7 +45,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         // Android org.json escapes '/' in base64 as '\/'. Quiet signed PCM can
         // contain many slashes, so the wire body can approach twice its decoded
         // JSON string length. pcmWav still enforces the original 8-second bound.
-        for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/v1/calls/transcribe'?700500:70000))return send(413,{error:'Request too large'});chunks.push(chunk);}
+        for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/v1/calls/transcribe'?700500:req.url==='/v1/calls/photo'?331000:70000))return send(413,{error:'Request too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,await calls(req.url.split('/').pop(),body,token,device));
       }

@@ -59,6 +59,20 @@ class ImageCopyTest extends GuideSyncTest {
         ok(ImageIO.read(destination.toFile()).getWidth()==256);
         AacCatalogueTest.denied(()->policy.writeCopy(destination.toFile(),bytes));
         ok(Arrays.equals(bytes.toByteArray(),Files.readAllBytes(destination)));
+        var crypto=com.rehab2.calls.PhotoEnvelope.INSTANCE;
+        var recipient=crypto.receiver();
+        var other=crypto.receiver();
+        String session="a".repeat(48);
+        var envelope=crypto.seal(session,recipient.getPublic().getEncoded(),bytes.toByteArray());
+        ok(Arrays.equals(bytes.toByteArray(),crypto.open(session,recipient.getPrivate(),envelope)));
+        AacCatalogueTest.denied(()->crypto.open(session,other.getPrivate(),envelope));
+        AacCatalogueTest.denied(()->crypto.open("b".repeat(48),recipient.getPrivate(),envelope));
+        AacCatalogueTest.denied(()->crypto.seal(session,recipient.getPublic().getEncoded(),before));
+        var max=crypto.seal(session,recipient.getPublic().getEncoded(),new byte[CallImagePolicy.CAP]);
+        ok(Base64.getUrlEncoder().withoutPadding().encode(max).length<=330000);
+        var tampered=envelope.clone();
+        tampered[tampered.length-1]^=1;
+        AacCatalogueTest.denied(()->crypto.open(session,recipient.getPrivate(),tampered));
         System.out.println("Synthetic image original="+before.length+" transported="+bytes.size()+" unchanged original and immutable copy");
     }
 }
