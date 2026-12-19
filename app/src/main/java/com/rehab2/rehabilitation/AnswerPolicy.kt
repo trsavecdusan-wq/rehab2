@@ -24,16 +24,21 @@ object AnswerPolicy {
         fun valid()=runCatching{current()==session}.getOrDefault(false)
         fun complete(ids:List<String>)=ids.size==base.size && ids.toSet()==base.toSet()
         if(!valid() || !complete(local))return base
-        fun tryTier(t:Tier):List<String>?{
+        fun tryTier(t:Tier,paid:Boolean=false):List<String>?{
             if(!valid())return null
+            val cancelled=java.util.concurrent.atomic.AtomicBoolean()
             val result=try {
                 lookups.submit(java.util.concurrent.Callable {
-                    if(valid())t.ready(base.toList())?.take(4) else null
+                    // An exhausted executor must never charge a rejected request.
+                    if(!valid() || Thread.currentThread().isInterrupted)return@Callable null
+                    if(paid && reserve?.invoke()!=true)return@Callable null
+                    if(!cancelled.get() && valid() && !cancelled.get() && !Thread.currentThread().isInterrupted)t.ready(base.toList())?.take(4) else null
                 })
             }catch(_:java.util.concurrent.RejectedExecutionException){return null}
             val top=try {
                 result.get(80,java.util.concurrent.TimeUnit.MILLISECONDS)?:return null
             }catch(e:Exception){
+                cancelled.set(true)
                 result.cancel(true)
                 if(e is InterruptedException)Thread.currentThread().interrupt()
                 return null
@@ -44,8 +49,8 @@ object AnswerPolicy {
         if(!sufficient){
             if(session.measured && session.allowModel && model!=null)
                 tryTier(model)?.let{return it}
-            if(!Thread.currentThread().isInterrupted && remote!=null && session.allowRemote && valid() && runCatching{reserve?.invoke()==true}.getOrDefault(false))
-                tryTier(remote)?.let{return it}
+            if(!Thread.currentThread().isInterrupted && remote!=null && session.allowRemote && valid() && reserve!=null)
+                tryTier(remote,true)?.let{return it}
         }
         return if(valid())local else base
     }

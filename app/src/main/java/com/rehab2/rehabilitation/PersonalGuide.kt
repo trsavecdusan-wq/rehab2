@@ -21,6 +21,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val now=maxOf(System.currentTimeMillis(),value.optLong("since"))
         val p=permission()
         value.remove("reset")
+        value.remove("answerOverflowV1")
         if(p.enabled)value.put("reset",JSONObject().put("eventId",java.util.UUID.randomUUID().toString())
             .put("at",now).put("permission",p.revision))
         db.put(owner,"state",KEY,old?.revision?:0,value.put("since",now))
@@ -42,6 +43,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         // A reset is a monotone learning cutoff, not deletion of clinical results.
         if(at>value.optLong("since")){
             value.remove("reset")
+            value.put("answerOverflowV1",JSONArray(overflow(value,p).filter{it.getLong("at")>at}))
             db.put(owner,"state",KEY,old?.revision?:0,value.put("since",at))
         }
         Unit
@@ -53,6 +55,29 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(value.optLong("revision")!=p.revision)return emptyList()
         val entries=value.optJSONArray("events")?:return emptyList()
         return (0 until entries.length()).mapNotNull{entries.optJSONObject(it)}.filter{includeBeforeReset||it.optLong("at")>value.optLong("since")}
+    }
+    // Keep an index of confirmed answers that have fallen outside the 512 general
+    // events. A long demonstration must not erase a patient's preferences.
+    // 24 per meaning is sufficient for every subset the UI can offer.
+    private fun overflow(value:JSONObject,p:UsageStore.Permission):List<JSONObject>{
+        if(value.optLong("revision")!=p.revision)return emptyList()
+        val rows=value.optJSONArray("answerOverflowV1")?:return emptyList()
+        check(rows.length()<=answerIds.size*24)
+        return (0 until rows.length()).map{rows.getJSONObject(it)}.filter{
+            it.getLong("at")>value.optLong("since") && ChoiceOrigin.confirmed(it)
+        }
+    }
+    private fun rankingHistory():List<JSONObject>{
+        val p=permission()
+        if(!p.enabled)return emptyList()
+        val value=row()?.value?:return emptyList()
+        if(value.optLong("revision")!=p.revision)return emptyList()
+        val active=value.optJSONArray("events")?:return emptyList()
+        val older=overflow(value,p)
+        val current=(0 until active.length()).map{active.getJSONObject(it)}.filter{
+            it.optLong("at")>value.optLong("since") && it.optString("module")=="answer"
+        }
+        return if(permission()==p)older+current else emptyList()
     }
     // The ranking window is deliberately bounded. Reports and an offline
     // outbox must still see older entries until the permission revision changes.
@@ -67,7 +92,23 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     private fun persist(value:JSONObject,expected:Long,p:UsageStore.Permission,ordered:List<JSONObject>,valid:()->Boolean={true}){
         check(ordered.size<=513)
         var size=archiveSize(value,p)
+        if(value.optLong("revision")!=p.revision)value.remove("answerOverflowV1")
         if(ordered.size>512){
+            val evicted=ordered.first()
+            if(evicted.optString("module")=="answer" && ChoiceOrigin.confirmed(evicted) &&
+               evicted.optString("exercise") in answerIds && evicted.getLong("at")>value.optLong("since")){
+                // A late import can predate entries already archived on this device.
+                val sorted=(overflow(value,p)+evicted).sortedWith(
+                    compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")})
+                val retained=mutableMapOf<String,Int>()
+                val recent=sorted.asReversed().filter{
+                    val id=it.getString("exercise")
+                    val n=(retained[id]?:0)+1
+                    retained[id]=n
+                    n<=24
+                }.asReversed()
+                value.put("answerOverflowV1",JSONArray(recent))
+            }
             val index=size/128
             val key=pageKey(p.revision,index)
             val row=db.record(owner,"state",key)
@@ -178,11 +219,11 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         }
         val session=context()
         val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)
-        val scores=ChoiceOrigin.scores(events(),ids,prev)
+        val scores=ChoiceOrigin.scores(rankingHistory(),ids,prev)
         return AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
     }
     fun explanation():Map<String,Int> {
-        val history=events()
+        val history=rankingHistory()
         return listOf(listOf("water","tea","coffee","juice"),listOf("soup","bread","food"),
             listOf("room","shop","home","outside")).flatMap{ids->
                 ChoiceOrigin.scores(history,ids,"").filterValues{it>0}.toList()

@@ -54,6 +54,48 @@ public class GuideSyncTest {
         ok(!reopened.history(reopened.permission(),true).iterator().hasNext());
         System.out.println("Offline guide: 641 unique events, 512 active, 129 archived, replay/reset/revocation checked");
     }
+    static void answerOrderAfterSync(){
+        var left=new RehabDatabase();
+        var right=new RehabDatabase();
+        String owner=id();
+        var drinks=List.of("water","tea","coffee","juice");
+        var a=new PersonalGuide(left,owner);
+        var b=new PersonalGuide(right,owner);
+        var rows=new ArrayList<JSONObject>();
+        for(int i=0;i<32;i++)rows.add(new JSONObject().put("eventId",id()).put("at",1+i)
+                .put("proof",2).put("actor","patient").put("context","ambient").put("language","uk")
+                .put("module","answer").put("exercise",i<8?"water":"tea").put("outcome","CHOSEN"));
+        for(var db:List.of(left,right)){
+            db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var nonChoices=new JSONArray();
+            for(int i=0;i<512;i++)nonChoices.put(new JSONObject().put("eventId",id()).put("at",100+i)
+                .put("actor",i%2==0?"demo":"assistant").put("proof",2).put("context","media")
+                .put("module","music").put("track",id()).put("outcome","PLAYED"));
+            db.put(owner,"state","individual_guide",0,new JSONObject().put("revision",1).put("events",nonChoices));
+        }
+        ChoiceOrigin.INSTANCE.begin(owner,"patient");
+        for(var row:rows)a.mergeChoice(row,a.permission());
+        Collections.reverse(rows);
+        for(var row:rows)b.mergeChoice(row,b.permission());
+        b.mergeChoice(rows.get(0),b.permission());
+        ok(a.rankAnswers(drinks).equals(b.rankAnswers(drinks)));
+        ok(a.rankAnswers(drinks).get(0).equals("tea"));
+        ok(a.explanation().equals(b.explanation()));
+        ok(a.explanation().get("tea")==108 && !a.explanation().containsKey("water"));
+        ok(new PersonalGuide(right,owner).rankAnswers(drinks).get(0).equals("tea"));
+        ok(b.events(false).size()==512);
+        a.reset();
+        var reset=a.resetEvent(a.permission());
+        b.mergeReset(reset.getString("eventId"),reset,b.permission(),System.currentTimeMillis());
+        for(var row:rows)b.mergeChoice(row,b.permission());
+        ok(b.rankAnswers(drinks).equals(drinks)&&b.explanation().isEmpty());
+        ok(GuideExchange.INSTANCE.report(right,owner,0,1000).size()==512);
+        var all=new HashSet<String>();
+        b.history(b.permission(),true).iterator().forEachRemaining(e->all.add(e.getString("eventId")));
+        ok(all.size()==544);
+        ChoiceOrigin.INSTANCE.end();
+        System.out.println("AI19: both delivery orders, 512 non-choices, replay, reload and reset agree");
+    }
     static JSONObject page(JSONObject event,long seq){
         var entry=new JSONObject(event.toString()).put("revision",1).put("sequence",seq);
         return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
@@ -78,6 +120,7 @@ public class GuideSyncTest {
         grant.close();
         ok(!grant.permits("synthetic-session",6,true));
         ok(!grant.observe("synthetic-session",7,true,true));
+        answerOrderAfterSync();
         SheetReviewTest.run();
         var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;
         for(int i=1;i<=100;i++)timer.add(9,"uk",i,2*i,i%2);
@@ -314,6 +357,14 @@ public class GuideSyncTest {
         ok(policy.rank(drinks,drinks,false,scope,active::get,delayed,null,null).equals(drinks));
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,v->List.of("tea","tea"),()->true).equals(drinks));
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,valid,()->{active.set(stop);return true;}).equals(drinks));
+        active.set(scope);
+        var refused=new java.util.concurrent.atomic.AtomicInteger();
+        AnswerPolicy.Tier unpaid=v->{refused.incrementAndGet();return List.of("tea");};
+        ok(policy.rank(drinks,drinks,true,scope,active::get,null,unpaid,()->true).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,unpaid,()->{throw new IllegalStateException();}).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,unpaid,()->{active.set(stop);return true;}).equals(drinks));
+        ok(refused.get()==0);
+        active.set(scope);
         var restarted=new AnswerPolicy.Session(other,1,1,true,false,false,false);
         active.set(restarted);
         ok(policy.rank(drinks,drinks,false,restarted,active::get,valid,valid,()->{throw new AssertionError();}).equals(drinks));
