@@ -1,0 +1,72 @@
+package com.rehab2.rehabilitation
+
+import com.rehab2.data.RehabDatabase
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/** Small sampled plane only. Coordinates are exclusive at the far edges. */
+object SheetReview {
+    data class Box(val x:Int,val y:Int,val right:Int,val bottom:Int,val inspect:Boolean)
+    fun regions(w:Int,h:Int,pixels:IntArray):List<Box>{
+        require(w in 1..768 && h in 1..768 && pixels.size==w*h)
+        fun ink(n:Int)=(n ushr 24)>48 && minOf(n ushr 16 and 255,n ushr 8 and 255,n and 255)<215
+        val rows=IntArray(h);val cols=IntArray(w)
+        pixels.forEachIndexed{i,p->if(ink(p)){rows[i/w]++;cols[i%w]++}}
+        val linesX=BooleanArray(w){cols[it]*10>=h*9}
+        val linesY=BooleanArray(h){rows[it]*10>=w*9}
+        fun runs(n:Int,filled:(Int)->Boolean):List<IntRange>{
+            val spans=mutableListOf<IntRange>()
+            var start=-1;var last=-1
+            for(i in 0 until n)if(filled(i)){
+                if(start<0 || i-last>maxOf(3,n/32)){
+                    if(start>=0 && last-start>=3)spans.add(start..last)
+                    start=i
+                }
+                last=i
+            }
+            if(start>=0 && last-start>=3)spans.add(start..last)
+            return spans
+        }
+        fun hit(x:Int,y:Int)=!linesX[x]&&!linesY[y]&&ink(pixels[y*w+x])
+        val out=mutableListOf<Box>()
+        val bands=runs(h){y->(0 until w).any{x->hit(x,y)}}
+        for(ys in bands)for(xs in runs(w){x->ys.any{y->hit(x,y)}}){
+            val top=ys.first{y->xs.any{x->hit(x,y)}}
+            val end=ys.last{y->xs.any{x->hit(x,y)}}
+            val pad=maxOf(2,minOf(xs.last-xs.first,end-top)/14)
+            val clipped=xs.first<=pad || top<=pad || xs.last+pad>=w-1 || end+pad>=h-1
+            val small=minOf(xs.last-xs.first,end-top)<24
+            if(out.size>=48)return listOf(Box(0,0,w,h,true))
+            out.add(Box(maxOf(0,xs.first-pad),maxOf(0,top-pad),minOf(w,xs.last+pad+1),minOf(h,end+pad+1),small||clipped))
+        }
+        return out.ifEmpty{listOf(Box(0,0,w,h,true))}
+    }
+    const val HEAD="sheet_review"
+    data class Candidate(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
+                         val speechSl:String,val speechUk:String,val personal:Boolean)
+    fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>):Long=db.atomic {
+        require(items.size in 1..24 && items.distinctBy{it.meaning}.size==items.size)
+        val old=db.record(owner,"state",HEAD)
+        check((old?.revision?:0)==expected)
+        val list=JSONArray()
+        for(c in items){
+            require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
+            require(c.image.length in 1..300000 && c.hash.matches(Regex("[0-9a-f]{64}")))
+            require(listOf(c.sl,c.uk,c.speechSl,c.speechUk).all{it.isNotBlank() && it.length<=300})
+            val id="sheet_"+UUID.randomUUID()
+            db.put(owner,"content",id,0,JSONObject().put("module","sheet_review").put("image",c.image)
+                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal)
+                .put("sl",c.sl).put("uk",c.uk).put("speechSl",c.speechSl).put("speechUk",c.speechUk))
+            list.put(id)
+        }
+        // Only a private review batch. No activation in the patient's tree or sync outbox.
+        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list)
+            .put("prior",old?.value?.optJSONArray("entries")?:JSONArray()).put("undo",true))
+    }
+    fun undo(db:RehabDatabase,owner:String,expected:Long)=db.atomic{
+        val old=checkNotNull(db.record(owner,"state",HEAD))
+        check(old.revision==expected && old.value.getBoolean("undo"))
+        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false))
+    }
+}

@@ -1,0 +1,54 @@
+import com.rehab2.data.RehabDatabase;
+import com.rehab2.rehabilitation.*;
+import java.util.*;
+
+public class SheetReviewTest {
+    static void run(){
+        var sheets=SheetReview.INSTANCE;
+        int exact=0,review=0,clipped=0;
+        for(int i=0;i<100;i++){
+            int width=180,height=140;
+            int[] p=new int[width*height];Arrays.fill(p,0xffffffff);
+            int kind=i%5,x=kind==4?0:12+i%17,y=11+i%15,w=33+i%21,h=34+i%23;
+            if(kind==0)for(int a=0;a<width;a++)p[69*width+a]=0xff000000;
+            if(kind==2||kind==3)for(int j=0;j<h;j++)Arrays.fill(p,(y+j)*width+112,(y+j)*width+146,0xff884400);
+            for(int j=0;j<h;j++){
+                int edge=x+(kind==1?j/8:0);
+                Arrays.fill(p,(y+j)*width+edge,(y+j)*width+edge+w,0xff113355);
+            }
+            var boxes=sheets.regions(width,height,p);
+            int target=x+w+(kind==1?(h-1)/8:0);
+            boolean valid=boxes.size()==(kind==2||kind==3?2:1);
+            var first=boxes.get(0);
+            valid&=first.getX()<=x&&first.getY()<=y&&first.getRight()>=target&&first.getBottom()>=y+h&&
+                first.getRight()<=target+6&&first.getBottom()<=y+h+6;
+            if(kind==4){GuideSyncTest.ok(first.getInspect());clipped++;}
+            if(valid&&!first.getInspect())exact++;else review++;
+        }
+        GuideSyncTest.ok(exact>=75&&clipped==20);
+        var db=new RehabDatabase();
+        String owner=UUID.randomUUID().toString();
+        var sample=new SheetReview.Candidate("tea","AQ==","e".repeat(64),"čaj","чай","Čaj, prosim.","Чаю, будь ласка.",false);
+        var bad=new SheetReview.Candidate("bad","AQ==","e".repeat(64),"","","","",false);
+        GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample,bad)));
+        GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
+        long rev=sheets.save(db,owner,0,Set.of("tea"),List.of(sample));
+        GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample)));
+        GuideSyncTest.rejects(()->sheets.save(db,owner,rev,Set.of("tea"),List.of(sample,sample)));
+        sheets.undo(db,owner,rev);
+        GuideSyncTest.ok(db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").isEmpty());
+        GuideSyncTest.ok(db.list(owner,"sync").isEmpty());
+        var sets=LessonCollections.INSTANCE;
+        var all=LearningCatalog.INSTANCE.getCategories();
+        sets.set(owner,List.of("personal","objects","objects"));
+        GuideSyncTest.ok(sets.groups(owner,List.of("objects")).get("custom").equals(List.of("objects")));
+        GuideSyncTest.ok(!sets.groups("other",all).containsKey("custom"));
+        var shown=new ArrayList<String>();
+        for(int page=0;page*3<all.size();page++){
+            var items=sets.window(all,page);GuideSyncTest.ok(items.size()<=3);shown.addAll(items);
+        }
+        GuideSyncTest.ok(shown.equals(all));
+        GuideSyncTest.rejects(()->sets.set(owner,List.of("unknown")));
+        System.out.println("SheetReview 100 sampled motifs, bounded proposals="+exact+", needs review="+review+", clipped flagged="+clipped+"; collections="+shown.size());
+    }
+}

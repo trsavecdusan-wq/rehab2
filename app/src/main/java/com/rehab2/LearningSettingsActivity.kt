@@ -25,6 +25,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var owner:String;private lateinit var repo:LearningRepository;private lateinit var root:LinearLayout;private lateinit var status:TextView
     private var data=JSONObject();private var busy=false;private var closed=false;private var screen=0L
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val sheet=SheetEditor(this,worker,{repo},{owner})
     private var audioItem:LearningCatalog.Item?=null;private var audioLanguage="sl"
     private lateinit var speech:LearningSpeech
     private fun userLanguage()=com.rehab2.settings.L10n.professional(this)
@@ -51,6 +52,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true;val token=screen;worker.execute{val r=runCatching(run);runOnUiThread{busy=false;if(!closed&&token==screen)r.fold(done){status.text=t("screen.learningsettings.26945c8afa1e")}}}}
     private fun menu(){page(t("screen.learningsettings.b611f532aa81"))
         button(t("web.play.overview")){overview("day")}
+        button(t("lessons.custom")){temporarySet()}
+        button(t("sheet.title")){sheet.open()}
         button(t("origin.title")+" · "+t("origin."+ChoiceOrigin.current(owner))){originSettings()}
         if(com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner)button(t("web.play.budget")){budget()}
         button(t("web.play.reset")){
@@ -67,6 +70,19 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learningsettings.2c93f8e17095")){results()}
         button(t("screen.learningsettings.f1293931a4bd")){work({repo.rollbackLevels(owner)}){status.text=t("screen.learningsettings.311a75e2205e")}}
         label(t("screen.learningsettings.66b0894228d0"))
+    }
+    private fun temporarySet(){
+        page(t("lessons.custom"))
+        label(t("lessons.session"))
+        val all=LearningCatalog.categories
+        val chosen=LessonCollections.groups(owner,all)["custom"].orEmpty().toMutableSet()
+        all.forEach{id->root.addView(CheckBox(this).apply{
+            text=LearningCatalog.category(id,userLanguage());textSize=21f
+            isChecked=id in chosen
+            setOnCheckedChangeListener{_,checked->if(checked)chosen.add(id) else chosen.remove(id)}
+        })}
+        button(t("ui.save")){LessonCollections.set(owner,chosen.toList());menu()}
+        button(t("web.play.back")){menu()}
     }
     private fun originSettings(){
         page(t("origin.title"))
@@ -299,5 +315,5 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         }
     }
     override fun onPause(){if(::speech.isInitialized)speech.stop();super.onPause()}
-    override fun onDestroy(){closed=true;if(::speech.isInitialized)speech.close();worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){closed=true;sheet.close();if(::speech.isInitialized)speech.close();worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }

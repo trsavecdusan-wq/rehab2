@@ -1,0 +1,248 @@
+package com.rehab2
+
+import android.graphics.*
+import android.view.*
+import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import com.rehab2.aac.*
+import com.rehab2.rehabilitation.*
+import com.rehab2.settings.L10n
+import java.util.concurrent.Executor
+
+/** Created only by the protected learning workspace. All proposals stay in RAM until batch approval. */
+internal class SheetEditor(private val a:LearningSettingsActivity,private val executor:Executor,
+                          private val repository:()->LearningRepository,private val owner:()->String){
+    private fun t(k:String)=L10n.text("sheet.$k",L10n.professional(a))
+    private fun live()=!a.isFinishing&&!a.isDestroyed&&owner()==AacPatientImages.store(a).currentPatientId()
+    private fun error(){if(live())Toast.makeText(a,t("error"),Toast.LENGTH_LONG).show()}
+    private var dialog:AlertDialog?=null
+    private var generation=0L
+    private var personal=false
+    private var revision=0L
+    private val batch=mutableListOf<SheetReview.Candidate>()
+    private var source:Bitmap?=null
+    private var regions=listOf<FloatArray>()
+    private var choices=listOf<AacItem>()
+    private var committed=listOf<org.json.JSONObject>()
+    private var working=false
+    private val pick=a.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null && live())load(uri,0)
+    }
+    private val camera=a.registerForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
+        if(bitmap!=null && live())analyze(bitmap)
+    }
+    private fun <T> task(block:()->T,done:(T)->Unit){
+        if(!live()||working)return
+        working=true
+        val step=generation
+        executor.execute{
+            val result=runCatching{check(live());block()}
+            a.runOnUiThread{
+                working=false
+                if(live()&&generation==step)result.fold(done){error()}
+            }
+        }
+    }
+    private fun screen(title:String,content:LinearLayout.()->Unit){
+        generation++
+        dialog?.dismiss()
+        val col=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)}
+        col.content()
+        val d=AlertDialog.Builder(a).setTitle(title).setView(ScrollView(a).apply{addView(col)}).create()
+        d.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog=d
+        d.setOnCancelListener{if(dialog===d)close()}
+        d.show()
+    }
+    fun close(){generation++;dialog?.dismiss();dialog=null;batch.clear();source=null;choices=emptyList();committed=emptyList()}
+    private fun LinearLayout.note(s:String){addView(TextView(a).apply{text=s;textSize=17f})}
+    private fun LinearLayout.action(s:String,run:()->Unit){
+        addView(Button(a).apply{text=s;setOnClickListener{if(live()&&!working)run()}})
+    }
+    private fun LinearLayout.picture(b:Bitmap?,height:Int=180){
+        if(b!=null)addView(ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setImageBitmap(b)},-1,(height*a.resources.displayMetrics.density).toInt())
+    }
+    fun open(){
+        if(!live()||working)return
+        task({
+            val db=repository().db
+            val row=db.record(owner(),"state",SheetReview.HEAD)
+            val ids=row?.value?.optJSONArray("entries")
+            val prior=(0 until (ids?.length()?:0)).map{checkNotNull(db.record(owner(),"content",ids!!.getString(it))).value}
+            Triple(row,prior,LiveSuggestions.catalog(a).filter{it.activeForPatient}.distinctBy{it.id})
+        }){(row,prior,items)->
+            revision=row?.revision?:0;choices=items;committed=prior
+            screen(t("title")){
+                note(t("notice"))
+                val rights=CheckBox(a).apply{text=t("rights")};addView(rights)
+                val contains=CheckBox(a).apply{text=t("contains")};addView(contains)
+                val photos=CheckBox(a).apply{text=t("personal")};addView(photos)
+                fun start(block:()->Unit){
+                    if(!rights.isChecked || (contains.isChecked && !photos.isChecked)){error();return}
+                    personal=contains.isChecked
+                    runCatching{block()}.onFailure{error()}
+                }
+                if(android.os.Build.VERSION.SDK_INT>=28)action(t("file")){start{pick.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp"))}}
+                action(t("camera")){start{camera.launch(null)}}
+                if(prior.isNotEmpty())action(t("review")){saved(0)}
+                if(row?.value?.optBoolean("undo")==true)action(t("undo")){
+                    task({SheetReview.undo(repository().db,owner(),revision)}){open()}
+                }
+                action(t("exit")){close()}
+            }
+        }
+    }
+    private fun saved(index:Int){
+        val row=committed[index]
+        screen(t("review")+" "+(index+1)+"/"+committed.size){
+            val bytes=android.util.Base64.decode(row.getString("image"),android.util.Base64.NO_WRAP)
+            picture(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+            for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
+            if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
+            action(t("exit")){close()}
+        }
+    }
+    private fun load(uri:android.net.Uri,page:Int){
+        task({SheetImage.read(a,uri,page)}){(image,count)->
+            if(count==1)analyze(image)
+            else screen(t("file")+" "+(page+1)+"/"+count){
+                picture(image,250)
+                action(t("use")){analyze(image)}
+                action(t("next")){load(uri,(page+1)%count)}
+                action(t("exit")){close()}
+            }
+        }
+    }
+    private fun analyze(image:Bitmap){
+        task({SheetImage.proposals(image)}){list->
+            source=image;regions=list;batch.clear();edit(0)
+        }
+    }
+    private fun edit(i:Int){
+        if(i>=regions.size || batch.size>=24){approve();return}
+        val original=source?:return
+        val points=regions[i].clone()
+        screen(t("title")+" "+(i+1)+"/"+regions.size){
+            note(t(if(points[8]>0)"inspect" else "corners"))
+            var corner=0
+            val view=object:ImageView(a){
+                val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.MAGENTA;strokeWidth=4f}
+                override fun onDraw(canvas:Canvas){
+                    super.onDraw(canvas)
+                    val b=drawable?.bounds?:return
+                    val xy=FloatArray(8){index->points[index]*(if(index%2==0)b.width() else b.height())}
+                    imageMatrix.mapPoints(xy)
+                    for(j in 0..6 step 2){
+                        canvas.drawLine(xy[j],xy[j+1],xy[(j+2)%8],xy[(j+3)%8],paint)
+                        canvas.drawCircle(xy[j],xy[j+1],8f,paint)
+                    }
+                }
+            }
+            view.scaleType=ImageView.ScaleType.FIT_CENTER;view.setImageBitmap(original)
+            view.setOnTouchListener{v,e->
+                if(e.action==MotionEvent.ACTION_UP){
+                    val inverse=Matrix()
+                    if(view.imageMatrix.invert(inverse)){
+                        val xy=floatArrayOf(e.x,e.y);inverse.mapPoints(xy)
+                        points[corner]=(xy[0]/view.drawable.bounds.width()).coerceIn(0f,1f)
+                        points[corner+1]=(xy[1]/view.drawable.bounds.height()).coerceIn(0f,1f)
+                        corner=(corner+2)%8;v.invalidate()
+                    }
+                }
+                true
+            }
+            addView(view,-1,(290*a.resources.displayMetrics.density).toInt())
+            note(t("corners"))
+            action(t("use")){preview(i,points,0)}
+            action(t("skip")){edit(i+1)}
+            if(batch.isNotEmpty())action(t("approve")){approve()}
+            action(t("exit")){close()}
+        }
+    }
+
+    private fun preview(i:Int,points:FloatArray,rotation:Int){
+        task({
+            val cropped=SheetImage.crop(checkNotNull(source),points,rotation)
+            cropped to SheetImage.encode(cropped)
+        }){(image,result)->
+            screen(t("review")){
+                picture(image)
+                val duplicate=batch.any{it.hash==result.second}||committed.any{it.optString("hash")==result.second}
+                note(t(if(duplicate)"duplicate" else "inspect"))
+                action(t("rotate")){preview(i,points,(rotation+1)%4)}
+                action(t("adjust")){edit(i)}
+                if(choices.isNotEmpty()){
+                    val selector=Spinner(a)
+                    selector.adapter=ArrayAdapter(a,android.R.layout.simple_spinner_dropdown_item,
+                        listOf(t("meaning"))+choices.map{it.labelSl+" / "+it.labelUk.orEmpty()+" · "+it.id})
+                    addView(selector)
+                    val before=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
+                    addView(before,-1,(100*a.resources.displayMetrics.density).toInt())
+                    fun field(key:String):EditText{
+                        note(t(key))
+                        return EditText(a).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(300));this@screen.addView(this)}
+                    }
+                    val sl=field("sl");val saySl=field("saySl");val uk=field("uk");val sayUk=field("sayUk")
+                    val notice=TextView(a);addView(notice)
+                    selector.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+                        override fun onNothingSelected(parent:AdapterView<*>?){}
+                        override fun onItemSelected(parent:AdapterView<*>?,v:View?,position:Int,id:Long){
+                            before.setImageDrawable(null)
+                            val chosen=choices.getOrNull(position-1)?:return
+                            sl.setText(chosen.labelSl);saySl.setText(chosen.speakTextSl?:chosen.labelSl)
+                            uk.setText(chosen.labelUk.orEmpty());sayUk.setText(chosen.speakTextUk?:chosen.labelUk.orEmpty())
+                            notice.text=if(committed.any{it.optString("meaning")==chosen.id}||batch.any{it.meaning==chosen.id})t("duplicate") else ""
+                            val screen=generation
+                            executor.execute{
+                                val bitmap=runCatching {
+                                    val f=AacPatientImages.resolve(a,chosen)?:return@runCatching null
+                                    val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                                    BitmapFactory.decodeFile(f.path,opt)
+                                    if(opt.outWidth !in 1..16000||opt.outHeight !in 1..16000)return@runCatching null
+                                    opt.inJustDecodeBounds=false
+                                    while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize.coerceAtLeast(1)>320)
+                                        opt.inSampleSize=opt.inSampleSize.coerceAtLeast(1)*2
+                                    BitmapFactory.decodeFile(f.path,opt)
+                                }.getOrNull()
+                                a.runOnUiThread{if(live()&&generation==screen&&selector.selectedItemPosition==position)before.setImageBitmap(bitmap)}
+                            }
+                        }
+                    }
+                    action(t("add")){
+                        val chosen=choices.getOrNull(selector.selectedItemPosition-1)
+                        if(chosen==null || listOf(sl,uk,saySl,sayUk).any{it.text.isBlank()} ||
+                            batch.any{it.meaning==chosen.id})error()
+                        else{
+                            batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
+                                uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal))
+                            edit(i+1)
+                        }
+                    }
+                }
+                action(t("skip")){edit(i+1)}
+                action(t("exit")){close()}
+            }
+        }
+    }
+    private fun approve(){
+        if(batch.isEmpty()){close();return}
+        screen(t("approve")){
+            note(t("notice"))
+            for(item in batch.toList()){
+                note(item.meaning+" · "+item.sl+" / "+item.uk)
+                action(t("skip")){batch.remove(item);approve()}
+            }
+            action(t("save")){
+                val copy=batch.toList()
+                val base=revision
+                task({
+                    val ids=LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{it.id}.toSet()
+                    check(live())
+                    SheetReview.save(repository().db,owner(),base,ids,copy)
+                }){close();open()}
+            }
+            action(t("exit")){close()}
+        }
+    }
+}

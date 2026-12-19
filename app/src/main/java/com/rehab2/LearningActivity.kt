@@ -154,11 +154,37 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }}
         val allowed=settings.optJSONArray("allowed")?:JSONArray(LearningCatalog.categories)
-        LearningCatalog.categories.filter{id->(0 until allowed.length()).any{allowed.optString(it)==id}}.forEach{id->
-            if(id!="personal"||personal.size>=2)button(LearningCatalog.category(id,uiLanguage())){category=id;chooseMode()}
+        val permitted=LearningCatalog.categories.filter{id->
+            (0 until allowed.length()).any{allowed.optString(it)==id} && (id!="personal"||personal.size>=2)
         }
+        val groups=LessonCollections.groups(owner,permitted)
+        if(groups.isNotEmpty())button(t("lessons.title")){sections(groups,0)}
         button(t("screen.learning.a516a8d6c1a9")){startActivity(Intent(this,LocalMusicActivity::class.java))}
         button(t("screen.learning.3ba8d22778d9")){defer();finishActivity()}
+    }
+    private fun sections(groups:Map<String,List<String>>,index:Int){
+        page(t("lessons.title"))
+        LessonCollections.window(groups.keys.toList(),index).forEach{id->
+            button(t("lessons.$id")){categories(groups,index,id,0)}
+        }
+        if(groups.size>3)button(t("content.answer.more")){sections(groups,if(index==0)1 else 0)}
+        button(t("web.play.back")){home()}
+    }
+    private fun categories(groups:Map<String,List<String>>,section:Int,id:String,index:Int){
+        page(t("lessons.$id"))
+        val values=groups.getValue(id)
+        LessonCollections.window(values,index).forEach{key->
+            val action=button(LearningCatalog.category(key,uiLanguage())){category=key;chooseMode()}
+            action.minHeight=dp(88)
+            action.setOnLongClickListener{
+                speech.play(LearningCatalog.category(key,wordLanguage()),wordLanguage(),settings.optString("voice"))
+                true
+            }
+        }
+        if(values.size>3)button(t("content.answer.more")){
+            categories(groups,section,id,if((index+1)*3<values.size)index+1 else 0)
+        }
+        button(t("web.play.back")){sections(groups,section)}
     }
     private fun daily(){
         page(t("web.play.daily"))
@@ -214,9 +240,16 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private fun programChoice(){page(t("screen.learning.e377ad730f12"));message.text=pendingPlan.joinToString(" → "){LearningCatalog.category(it,uiLanguage())}
         button(t("screen.learning.5646775cec59")){programSpent=0;nextProgram()};button(t("screen.learning.8777a9d57be7")){pendingPlan=emptyList();defer();home()}}
     private fun nextProgram(){if(pendingPlan.isEmpty()){home();return};category=pendingPlan.first();pendingPlan=pendingPlan.drop(1);chooseMode()}
-    private fun chooseMode(){page(LearningCatalog.category(category,uiLanguage()));(if(category=="sequence")listOf("sequence_next") else LearningCatalog.modes).filter{it!="object_photo"||category=="personal"}.forEach{id->
-        button(LearningCatalog.mode(id,uiLanguage())){mode=id;propose()}
-    }}
+    private fun chooseMode(index:Int=0){
+        page(LearningCatalog.category(category,uiLanguage()))
+        val values=(if(category=="sequence")listOf("sequence_next") else LearningCatalog.modes)
+            .filter{it!="object_photo"||category=="personal"}.sortedBy{if(it=="spoken_image")0 else 1}
+        LessonCollections.window(values,index).forEach{id->
+            button(LearningCatalog.mode(id,uiLanguage())){mode=id;propose()}
+        }
+        if(values.size>3)button(t("content.answer.more")){chooseMode(if(index==0)1 else 0)}
+        button(t("web.play.back")){home()}
+    }
     private fun propose(){val kind="${category}_$mode";val lang=settings.getString("wordLanguage")
         work({
             val manualOnly=!com.rehab2.patient.UsageStore(repo.db).permission(owner).enabled
@@ -224,7 +257,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }){proposal->
             duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             if(automatic&&(!foreground||CallNetwork.active!=null)){home();return@work}
-            level=if(automatic&&!settings.optBoolean("manual"))proposal.level.coerceAtMost(3) else proposal.level;session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
+            level=proposal.level.coerceAtMost(3);session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
             record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
@@ -236,7 +269,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                         if(usagePermission.enabled&&!settings.optBoolean("manual")&&proposal.level==level)
                             worker.execute{runCatching{if(current()&&PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}}
                         nextQuestion()
-                    }else work({repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()}}
+                    }else if(proposal.level==level)work({repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()} else nextQuestion()}
             }
             if(automatic){begin();return@work}
             button(t("screen.learning.8b4a9d6f2c45")){begin()}
@@ -250,6 +283,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         items=LearningCatalog.items(category,language,personal);target=items.first{it.id==value.getString("target")}
         val ids=value.getJSONArray("choices");choices=(0 until ids.length()).map{i->items.first{it.id==ids.getString(i)}}
         check(value.optString("contentStamp")==contentStamp())
+        if(choices.size>3){
+            val expected=checkNotNull(target)
+            check(expected in choices)
+            choices=choices.filter{it==expected || it in choices.filterNot{it==expected}.take(2)}
+            level=choices.size
+        }
         round=value.getInt("round");helped=value.optBoolean("helped");answered=value.optBoolean("answered");wordPlayed=value.optBoolean("wordPlayed");duration=value.getLong("durationMs");responseElapsed=value.optLong("responseElapsed");activeAt=0
         automatic=value.optBoolean("automatic");previousCategory=category;offset=value.optInt("offset")
         record=JSONObject(value.toString());session=ActivitySession.restorePaused(owner,id,language,value.getLong("generation"));transition();pausedPage()
@@ -265,7 +304,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun image(item:LearningCatalog.Item,parent:LinearLayout){
         if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
-        val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(if(automatic&&choices.size<=2)192 else 120)))
+        val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(if(choices.size<=2)192 else 148)))
         val token=screen;worker.execute{val bitmap=runCatching {
             val options=BitmapFactory.Options().apply{inSampleSize=2}
             if(item.file.isNotBlank())repo.file(owner,item.file)?.let{BitmapFactory.decodeFile(it.path,options)} else assets.open("NovaRehab/icons/system/${item.asset}").use{BitmapFactory.decodeStream(it,null,options)}
@@ -291,6 +330,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             }
             control("screen.learning.9a8b424098c6"){stopSession();home()}
             if(helped&&!answered)image(item,root)
+        }
+        if(!answered)button(t("ui.skip")){
+            if(!answered && foreground && index==round && s.resultAllowed(owner,token)){
+                speech.stop();record.put("skipped",record.optInt("skipped")+1)
+                round++;nextQuestion()
+            }
         }
         val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid)
         val left=com.rehab2.patient.PatientProfileStore.load(this).controlHand=="left"
@@ -353,7 +398,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         worker.execute{val result=runCatching{check(repo.writeResult(owner,s.activity(),value))};if(result.isFailure)runOnUiThread{if(current())message.text=t("screen.learning.cd1d36a3ec33")}}
     }
     private fun complete(){accountTime();session?.complete();transition();persist("COMPLETED");programSpent+=duration;if(programSpent>=settings.getInt("minutes")*60000L)pendingPlan=emptyList();speech.stop();page(t("screen.learning.66d85a7d0ce4"));message.text=t("screen.learning.36982e39d25e")
-        if(automatic&&programSpent<settings.getInt("minutes")*60000L){nextBlock();return}
+        if(automatic&&programSpent<settings.getInt("minutes")*60000L)
+            button(t("screen.learning.3f795436e873")){nextBlock()}
         if(pendingPlan.isNotEmpty())button(t("screen.learning.3f795436e873")){nextProgram()}
         button(t("screen.learning.e0aff8356872")){home()}}
     private fun stopSession(){accountTime();session?.let{if(it.state() !in listOf(ActivitySession.State.COMPLETE,ActivitySession.State.DECLINED,ActivitySession.State.STOPPED)){it.stop();transition();persist("STOPPED")}};speech.stop()}

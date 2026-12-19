@@ -1,7 +1,7 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / 60 zahtev, AI04, AI07–08, SYNC02, SYNC05–06 in povzetki
+CURRENT_PACKAGE: BETA 1 / 60 zahtev, AI18–20 in AAC09–10
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
@@ -25,6 +25,12 @@ UPDATED_AT: 2026-12-19
 ## Integracija PR 5 · 5de35fe1 na fb4a8aa5
 
 Ohranjenih vseh 55 izvirnih vrstic. Specifikacija, dodatne vrstice in preverjevalnik so preneseni brez zamenjave novejših datotek. CI 50489772298 je opravil 243 strežniških testov. Kontrola shrambe je zahtevala pregled novega branja v ProfileRegistration.validate. En dostop do RehabDatabase preveri dovoljenje za spremljanje in njegovo revizijo. Dovoljenje, zasebni ključ in žeton naprave se ne prenesejo na drugo tablico. Javni zahtevek vsebuje oznaki naprave in profila, javni ključ, revizijo in predhodno povezavo. Odobritev je šifrirana za posameznega prejemnika. Aktivacija na napravah ni izvedena. Prvi prenos je zadržan do svežih popisov in potrditve uporabnika.
+
+## AI18–20 in AAC09–10 · 60 zahtev
+
+[4d86fcc8](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50490004211) · Popis shrambe in 60 oznak potrjenih. [6c111559](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50490433002) · Oba sklopa sta uspela. 348 preverjanj GuideSyncTest vključuje 100 dogodkov brez osebne atribucije, 100 potrjenih izbir in 100 ponovitev istega vprašanja na jezik. To so preizkusi razvrščanja in filtrov. Zvočno razpoznavanje, osebe pred zaslonom in čas fizičnega prikaza niso preizkušeni. Možna višja nivoja sta preverjena z nadomestnimi ponudniki, brez namestitve modelov in zunanje obdelave.
+
+V pripravi so začasne skupine iz obstoječih vaj, največ tri slikovne tarče ter skrbniški pregled lokalnih izrezov. Potrditev serije spreminja zasebno delovno zbirko, ne spreminja aktivnega kataloga. Izvirnikov in povezav na tablicah se ta postopek ne dotika. Potrebni so še neposredni preizkusi Androidovega izbora datotek, upravljanja kamere, izrisa PDF in povrnitve.
 
 <a id="beta55"></a>
 
@@ -91,11 +97,11 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | S0.6 | DELNO | [ApkTrust](app/src/main/java/com/rehab2/update/ApkTrust.kt) · [GitHubUpdateClient](app/src/main/java/com/rehab2/update/GitHubUpdateClient.kt) | — | Preizkus poti za povrnitev iz vsake izvorne različice | Ločeno odobrena obnova, isti podpis in brez OTA |
 | S0.7 | DELNO | [server.mjs](backend/server.mjs) | ✓ observation-stop.test.mjs | Preklic vseh vrst prenosa med izvajanjem | Brez pozne dostave po preklicu na obeh tablicah |
 | S0.8 | DELNO | [PatientSnapshot](app/src/main/java/com/rehab2/data/PatientSnapshot.kt) | ✓ PatientArchiveTest | Odprta merila vseh predhodnih vrstic | Dokazi treh naprav in ločen sprejem uporabnika |
-| AAC09 | — | [AacPackImportPreflight](app/src/main/java/com/rehab2/aac/AacPackImportPreflight.kt) | — | Predlogi izrezov in pregled serije | 100 motivov, ročni popravki in povrnitev |
-| AAC10 | — | [LearningActivity](app/src/main/java/com/rehab2/LearningActivity.kt) | — | Začasne skupine in največ tri tarče | Obe vlogi, SL in UK, brez izgube napredka |
-| AI18 | — | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | — | Ločiti izvor od izvedbe | 100 predstavitev in 100 izbir za ločena profila |
-| AI19 | — | [AnswerMemory](app/src/main/java/com/rehab2/aac/AnswerMemory.kt) | — | Razširitev razvrščanja in razlage | 100 SL in 100 UK ter fizični P95 pod 500 ms |
-| AI20 | — | [LiveQuestionChoices](app/src/main/java/com/rehab2/aac/LiveQuestionChoices.kt) | — | Ločene ravni z dovoljenji in omejitvami | Višji ravni sta izključeni do meritev in odobritve |
+| AAC09 | DELNO | [SheetEditor](app/src/main/java/com/rehab2/SheetEditor.kt) | Čaka CI | Preveriti interaktivni izrez, zasebno serijo, kakovost slike in povrnitev | 100 motivov, ročni popravki in povrnitev |
+| AAC10 | DELNO | [LessonCollections](app/src/main/java/com/rehab2/rehabilitation/LessonCollections.kt) | Čaka CI | Preveriti ohranitev prekinjene vaje in dejanske slikovne tarče | Obe vlogi, SL in UK, brez izgube napredka |
+| AI18 | DELNO | [ChoiceOrigin](app/src/main/java/com/rehab2/rehabilitation/ChoiceOrigin.kt) | GuideSyncTest · 6c111559 | Preveriti spremembo izvajalca med vajo in obnovo po prekinitvi | 100 predstavitev in 100 izbir za ločena profila |
+| AI19 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | GuideSyncTest · 6c111559 | Izmeriti prikaz vmesnika in razpoznavo ločeno | 100 SL in 100 UK ter fizični P95 pod 500 ms |
+| AI20 | DELNO | [AnswerPolicy](app/src/main/java/com/rehab2/rehabilitation/AnswerPolicy.kt) | GuideSyncTest · 6c111559 | Višji ravni le kot simulirana ponudnika brez produkcijskega klica | Višji ravni sta izključeni do meritev in odobritve |
 
 <!-- end-beta55 -->
 

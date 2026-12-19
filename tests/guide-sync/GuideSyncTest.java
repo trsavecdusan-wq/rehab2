@@ -20,6 +20,7 @@ public class GuideSyncTest {
         return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
     }
     public static void main(String[] args)throws Exception{
+        SheetReviewTest.run();
         var db=new RehabDatabase();
         String a=id(),b=id(),other=id(),shared=id(),event=id();
         for(String owner:List.of(a,b,other))db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
