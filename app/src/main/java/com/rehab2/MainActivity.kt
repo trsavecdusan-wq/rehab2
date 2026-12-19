@@ -5022,9 +5022,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun playStation(station:SavedRadioStation) {
+        if(isFinishing || isDestroyed || lifecycle.currentState!=androidx.lifecycle.Lifecycle.State.RESUMED || com.rehab2.calls.CallNetwork.active!=null)return
         val key = stationKey(station)
         if (activeStationKey == key) {
-            recordLastAudioEvent("RADIO stop active station=${station.buttonLabel.ifBlank { station.name }}")
             radioPlayerController.stop()
             activeStationKey = null
             updateRadioTileColors()
@@ -5033,7 +5033,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
         activeStationKey = key
         updateRadioTileColors()
-        recordLastAudioEvent("RADIO play request station=${station.buttonLabel.ifBlank { station.name }}")
         radioPlayerController.play(station.streamUrl)
     }
 

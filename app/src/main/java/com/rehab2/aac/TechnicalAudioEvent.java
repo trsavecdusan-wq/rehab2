@@ -5,6 +5,9 @@ public final class TechnicalAudioEvent {
     private TechnicalAudioEvent() {}
     public static String redact(String raw) {
         if (raw == null) return "";
+        if (raw.startsWith("RADIO ")) {
+            return raw.matches("RADIO (start|stopped|failed)") ? raw : "";
+        }
         if (raw.startsWith("URGENT_")) {
             if (raw.equals("URGENT_SPEECH_REQUEST local_only=true")) return raw;
             if (raw.startsWith("URGENT_LOCAL_VOICE_UNAVAILABLE language=")) return "AUDIO_FAILURE";

@@ -190,6 +190,7 @@ class PatientIconPersonalizer(private val context: Context) {
         val active = client.newCall(request); call = active
         try {
             guard()
+            runCatching { com.rehab2.rehabilitation.DirectSpeechUsage.illustration(context,patient) }
             active.execute().use { response ->
                 check(!cancelled()) { fail("personal.error.cancelled") }
                 require(response.isSuccessful) { fail("personal.error.providerError", "code" to response.code) }

@@ -289,7 +289,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun budget(){
         page(t("web.play.budget"))
         button(t("web.play.back")){menu()}
-        label(t("web.play.scope"))
+        label(t("cost.scope"))
         val token=screen
         worker.execute {
             val use=runCatching{DirectSpeechUsage.current(repo.db,owner)}.getOrNull()
@@ -297,6 +297,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
                 if(!closed&&screen==token&&use!=null&&com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner){
                     label(com.rehab2.settings.L10n.text("web.play.directSpeech",userLanguage(),"requests" to com.rehab2.settings.L10n.number(use.getLong("requests"),userLanguage()),
                         "chars" to com.rehab2.settings.L10n.number(use.getLong("characters"),userLanguage())))
+                    label(com.rehab2.settings.L10n.text("cost.personal",userLanguage(),
+                        "requests" to com.rehab2.settings.L10n.number(use.optLong("illustrations"),userLanguage())))
                 }
             }
         }
@@ -305,6 +307,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             fun fmt(n:Number)=com.rehab2.settings.L10n.number(n,userLanguage())
             label(v.getString("month")+" · "+fmt(v.getLong("count"))+" / "+fmt(v.getLong("limit")))
             for(key in listOf("audio","vision","review","image","unpriced"))label(t("web.play."+key)+"  "+fmt(v.optLong(key)))
+            label(com.rehab2.settings.L10n.text("cost.audioSeconds",userLanguage(),
+                "seconds" to fmt(v.optLong("audioMs")/1000.0)))
             if(v.optLong("unpriced")==0L){
                 val euros=java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(userLanguage())).apply{maximumFractionDigits=6}
                 label(t("web.play.estimate")+"  "+euros.format(v.getLong("micro")/1000000.0)+" €"+

@@ -192,7 +192,24 @@ public class GuideSyncTest {
         ok(marks.read(Set.of(call),now).get(call).equals(List.of("call.history.event.retry")));
         ok(marks.read(Set.of(call),now+31L*86400000).isEmpty());
     }
+    static void directUsage(){
+        var cost=DirectSpeechUsage.INSTANCE;
+        var speech=cost.add(null,"2026-12",1,14);
+        var image=cost.increment(speech,"2026-12",1,null);
+        var both=cost.add(image,"2026-12",1,8);
+        ok(both.getLong("requests")==2 && both.getLong("characters")==22 && both.getLong("illustrations")==1);
+        ok(both.length()==5 && speech.getLong("illustrations")==0);
+        ok(cost.increment(both,"2027-01",1,null).getLong("characters")==0);
+        ok(cost.increment(both,"2026-12",2,null).getLong("requests")==0);
+        var legacy=new JSONObject(speech.toString());
+        legacy.remove("illustrations");legacy.put("untrusted","never copy");
+        var next=cost.increment(legacy,"2026-12",1,null);
+        ok(!next.has("untrusted") && next.getLong("illustrations")==1 && next.getLong("characters")==14);
+        rejects(()->cost.add(next.put("requests",Long.MAX_VALUE),"2026-12",1,8));
+        rejects(()->cost.increment(null,"2026-00",2,null));
+    }
     static void historyCache(){
+        directUsage();
         callTimeline();
         jointPractice();
         var db=new RehabDatabase();

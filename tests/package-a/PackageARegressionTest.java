@@ -27,12 +27,12 @@ public final class PackageARegressionTest {
             expect(!safe.contains("private")&&!safe.contains("secret")&&!safe.contains("medical")&&!safe.contains("hidden")&&!safe.contains("patient"));
         }
         expect(TechnicalAudioEvent.redact(privateEvents[3]).equals("SPEECH_TIMING playerStartMs=23"));
-        for (String event:new String[]{"URGENT_SPEECH_REQUEST local_only=true","NAV language_opened","NAV language_selected","NAV language_cancelled","NAV language_dismissed","NAV music_radio","NAV music_module","NAV config orientation=1 font=200 call=0"}) {
+        for (String event:new String[]{"RADIO start","RADIO stopped","RADIO failed","URGENT_SPEECH_REQUEST local_only=true","NAV language_opened","NAV language_selected","NAV language_cancelled","NAV language_dismissed","NAV music_radio","NAV music_module","NAV config orientation=1 font=200 call=0"}) {
             expect(TechnicalAudioEvent.redact(event).equals(event));
             expect(TechnicalAudioEvent.redact(event+" patient=private").isEmpty());
             expect(TechnicalAudioEvent.redact(event+"\nprivate").isEmpty());
         }
-        for (String event:new String[]{"NAV music_private_person","NAV config orientation=1 font=200 call=private","NAV config orientation=9 font=200 call=0","NAV https://private.invalid/token"})
+        for (String event:new String[]{"RADIO play request url=https://example.invalid/?access=synthetic","RADIO player error=hidden","NAV music_private_person","NAV config orientation=1 font=200 call=private","NAV config orientation=9 font=200 call=0","NAV https://private.invalid/token"})
             expect(TechnicalAudioEvent.redact(event).isEmpty());
         System.out.println("VERIFIED: " + checks + " latest-selection, stale callback and diagnostic privacy checks");
     }

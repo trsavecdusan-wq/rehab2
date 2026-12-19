@@ -87,3 +87,18 @@ test('review and illustration respect the same cap across restart and never cont
  const report=await meter.read(a);
  assert.equal(sent,0);assert.equal(report.count,1);assert.equal(report.micro,25);
 });
+
+test('meter projects known aggregates only and reads legacy duration without copying storage fields',async()=>{
+ let record={audio:1,vision:0,review:0,image:0,micro:1,unpriced:0,extra:'synthetic metadata'};
+ const usage=createUsage({env:{AI_VISION_MICRO_EUR:'3'},store:{
+  get:async()=>({record}),put:async(k,v)=>{record=v}
+ }});
+ const first=await usage.read(a);
+ assert.equal(first.audioMs,0);
+ assert.equal('extra' in first,false);
+ await usage.reserve(a,'vision');
+ assert.equal(record.micro,4);
+ assert.equal('extra' in record,false);
+ record.audioMs=null;
+ await assert.rejects(usage.read(a),{status:503});
+});

@@ -20,9 +20,13 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
   if(!store&&(env.AI_MONTHLY_REQUESTS!=null||cap!=null))fail(503);
   for(let retry=0;retry<6;retry++){
    const prev=store?await store.get(key):memory.get(key);
-   const v=prev?{...prev.record}:{audio:0,vision:0,review:0,image:0,micro:0,unpriced:0};
-   v.audioMs??=0;
-   for(const k of [...kinds,'micro','unpriced','audioMs'])if(!Number.isSafeInteger(v[k])||v[k]<0)fail(503);
+   // A storage implementation may attach metadata. Never return it to
+   // readers. Legacy records without audioMs still start at zero.
+   const keys=[...kinds,'micro','unpriced','audioMs'];
+   if(prev && (!prev.record || typeof prev.record!=='object' || Array.isArray(prev.record)))fail(503);
+   const v=Object.fromEntries(keys.map(k=>[k,prev?prev.record[k]:0]));
+   if(v.audioMs===undefined)v.audioMs=0;
+   for(const k of keys)if(!Number.isSafeInteger(v[k])||v[k]<0)fail(503);
    const count=kinds.reduce((s,k)=>s+v[k],0);
    if(!Number.isSafeInteger(count)||v.unpriced>count)fail(503);
    if(kind===null)return {...v,count,month,limit,cap,durable:!!store};

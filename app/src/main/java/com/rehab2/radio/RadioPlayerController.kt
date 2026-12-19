@@ -1,15 +1,12 @@
 package com.rehab2.radio
 
 import android.content.Context
-import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import org.json.JSONArray
-import org.json.JSONObject
 
 class RadioPlayerController(
     private val context: Context,
@@ -58,7 +55,7 @@ class RadioPlayerController(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                trace("player error=${error.errorCodeName}: ${error.message}")
+                trace("RADIO failed")
                 onStatusChanged(Status.ERROR)
             }
         })
@@ -70,7 +67,7 @@ class RadioPlayerController(
 
     fun play(url: String) {
         RadioLevelReference.reset()
-        trace("play request url=${url.take(120)}")
+        trace("RADIO start")
         onStatusChanged(Status.LOADING)
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
@@ -79,9 +76,11 @@ class RadioPlayerController(
     }
 
     fun stop() {
-        trace("stop request isPlaying=${player.isPlaying}")
-        restoreDucking()
+        player.playWhenReady=false
         player.stop()
+        player.clearMediaItems()
+        restoreDucking()
+        trace("RADIO stopped")
     }
 
     /** Same focus, media stream and ducking path; never log a personal local filename. */
@@ -103,6 +102,7 @@ class RadioPlayerController(
 
     fun release() {
         RadioDuckingCoordinator.unregister(this)
+        player.playWhenReady=false
         restoreDucking()
         player.release()
     }
@@ -131,32 +131,8 @@ class RadioPlayerController(
     }
 
     private fun trace(message: String) {
-        Log.d(TAG, message)
-        val event = "RADIO $message"
-        appendAudioDiagnosticEvent(event)
-        onDebug(event)
-    }
-
-    private fun appendAudioDiagnosticEvent(event: String) {
-        val prefs = context.getSharedPreferences(PREFS_AUDIO_DIAGNOSTICS, Context.MODE_PRIVATE)
-        val existing = prefs.getString(KEY_AUDIO_EVENTS, "[]").orEmpty()
-        val sourceArray = runCatching { JSONArray(existing) }.getOrElse { JSONArray() }
-        val events = mutableListOf<JSONObject>()
-        for (index in 0 until sourceArray.length()) {
-            sourceArray.optJSONObject(index)?.let(events::add)
-        }
-        events += JSONObject()
-            .put("timestamp", System.currentTimeMillis())
-            .put("event", event.take(180))
-        val targetArray = JSONArray()
-        events.takeLast(AUDIO_EVENT_LIMIT).forEach { targetArray.put(it) }
-        prefs.edit().putString(KEY_AUDIO_EVENTS, targetArray.toString()).apply()
-    }
-
-    private companion object {
-        const val TAG = "RadioPlayerController"
-        const val PREFS_AUDIO_DIAGNOSTICS = "audio_diagnostics"
-        const val KEY_AUDIO_EVENTS = "audio_events"
-        const val AUDIO_EVENT_LIMIT = 20
+        // Only the existing per-patient, allowlisted sink may retain an event.
+        val safe=com.rehab2.aac.TechnicalAudioEvent.redact(message)
+        if(safe.isNotEmpty())onDebug(safe)
     }
 }

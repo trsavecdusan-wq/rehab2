@@ -345,10 +345,6 @@
       "preferences_open": 2,
       "preferences_typed_write": 4
     },
-    "app/src/main/java/com/rehab2/radio/RadioPlayerController.kt": {
-      "preferences_open": 1,
-      "preferences_typed_write": 1
-    },
     "app/src/main/java/com/rehab2/radio/RadioSearchPresetsStore.kt": {
       "file_write": 1
     },
