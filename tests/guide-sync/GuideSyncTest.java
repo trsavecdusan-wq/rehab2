@@ -208,7 +208,32 @@ public class GuideSyncTest {
         rejects(()->cost.add(next.put("requests",Long.MAX_VALUE),"2026-12",1,8));
         rejects(()->cost.increment(null,"2026-00",2,null));
     }
+    static void followUp(){
+        var q=com.rehab2.calls.CallQuestionIds.INSTANCE;
+        var available=Set.of("yes","no","water","juice","tea","coffee","not_this","soup","bread");
+        for(String lang:List.of("sl","uk")){
+            String next=lang.equals("sl")?"Bi raje kaj drugega?":"А щось інше?";
+            var choices=List.of("tea","water","not_this");
+            var first=q.offer(choices,lang,100);
+            var result=q.contextual(next,available,Map.of(),first,15000);
+            ok(result.getLanguage().equals(lang) && result.getIds().equals(List.of("juice","coffee")));
+            ok(q.contextual(next,Set.of("juice"),Map.of(),first,101).getIds().equals(List.of("juice")));
+            ok(q.contextual(next,available,Map.of(),q.offer(List.of("yes","no","soup"),lang,100),101)
+                .getIds().equals(List.of("bread")));
+            for(var prior:Arrays.asList(first,null,q.offer(choices,lang.equals("sl")?"uk":"sl",100))){
+                for(String text:List.of(next,next+"?",next+" no","Ne želiš kaj drugega?","Болить?","Kaj želiš piti?")){
+                    for(long time:new long[]{3,100,101,15101}){
+                        if(prior==first && text.equals(next) && time==101)continue;
+                        ok(Objects.equals(q.contextual(text,available,Map.of(),prior,time),q.interpret(text,available,Map.of())));
+                    }
+                }
+            }
+        }
+        ok(q.offer(List.of("tea","bread","not_this"),"sl",10)==null);
+        ok(q.offer(List.of("yes","no","pain"),"sl",10)==null);
+    }
     static void historyCache(){
+        followUp();
         directUsage();
         callTimeline();
         jointPractice();

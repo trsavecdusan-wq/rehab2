@@ -43,8 +43,38 @@ object CallQuestionIds {
         return if(choices.isEmpty())ordinary.copy(missing=known)
             else ordinary.copy(ids=choices,reason="open_choices",missing=emptyList())
     }
+    // Only the immediately preceding explicit offer can qualify "something
+    // else?". No transcript, user identity or inferred preference is stored.
+    class Offer internal constructor(internal val at:Long,internal val language:String,internal val alternatives:List<String>)
+    private val families=listOf(listOf("water","tea","juice","coffee"),listOf("soup","bread"))
+    fun offer(ids:List<String>,language:String,at:Long):Offer? {
+        if(language !in setOf("sl","uk") || at<0 || ids.size!=3)return null
+        val offered=when{
+            ids.take(2)==listOf("yes","no")->ids.drop(2)
+            ids.last()=="not_this" && ids[0]!=ids[1]->ids.take(2)
+            else->return null
+        }
+        val group=families.singleOrNull{it.containsAll(offered)}?:return null
+        return Offer(at,language,group-offered.toSet())
+    }
+    fun contextual(text:String,available:Set<String>,names:Map<String,List<String>>,prior:Offer?,now:Long):QuestionAnswerEngine.Result? {
+        if(prior!=null && now>prior.at && now-prior.at<=15000 && text.length<=90){
+            val normalized=java.text.Normalizer.normalize(text.trim(),java.text.Normalizer.Form.NFC)
+                .lowercase(java.util.Locale.ROOT).replace(Regex("""\s+""")," ").replace(" ?","?")
+            val follow=if(prior.language=="sl")normalized in setOf("bi kaj drugega?","želiš kaj drugega?","bi raje kaj drugega?","bi kaj drugega namesto tega?")
+                else normalized in setOf("хочеш щось інше?","хочеш чогось іншого?","може, щось інше?","а щось інше?")
+            if(follow){
+                val options=prior.alternatives.filter{it in available}
+                if(options.isNotEmpty())return QuestionAnswerEngine.Result(prior.language,options,"open_choices")
+            }
+        }
+        return interpret(text,available,names)
+    }
     fun options(text:String,available:Set<String>):List<String>{
         val result=interpret(text,available,emptyMap())?:return emptyList()
+        return options(result,available)
+    }
+    fun options(result:QuestionAnswerEngine.Result,available:Set<String>):List<String>{
         if(result.reason=="open_choices")return result.ids
         if(result.reason !in setOf("explicit_two_options","specific_question"))return emptyList()
         return result.ids.distinct().filter{it in available}.take(3)

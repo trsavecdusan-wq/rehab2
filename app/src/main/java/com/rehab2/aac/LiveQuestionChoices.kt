@@ -20,6 +20,7 @@ object LiveQuestionChoices {
     private val io=Executors.newSingleThreadExecutor()
     private var revision=0L
     private var cutoff=0L
+    private var previousUtterance=-1L
     private val items=QuestionChoiceState.Bindings<AacItem>(state)
     private var session=""
     // Keep distinct bindings for a visible batch and a pending one, including pagination.
@@ -32,7 +33,7 @@ object LiveQuestionChoices {
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
         completion=null;replyEpoch++
-        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items.clear();session=sessionId;state.reset(patient)
+        previousUtterance=-1L;samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items.clear();session=sessionId;state.reset(patient)
         com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
@@ -40,7 +41,7 @@ object LiveQuestionChoices {
         if(reason!="answer_completed")replyEpoch++
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
         completion=null
-        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items.clear()
+        previousUtterance=-1L;samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items.clear()
     }
     fun validSource(batch:QuestionChoiceState.Batch)=
         items.permission(batch)?.active()==true && learning[batch.endedAt]?.active()!=false
@@ -53,6 +54,10 @@ object LiveQuestionChoices {
         if(owner!=state.patient || sessionId!=session || startedAt<cutoff || endedAt<=cutoff || state.isAnswering()) {
             LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleSelection"));return
         }
+        val prior=state.current?.takeIf{it.endedAt==previousUtterance && validSource(it)}?.let{
+            com.rehab2.calls.CallQuestionIds.offer(it.ids,it.language,it.endedAt)
+        }
+        previousUtterance=endedAt
         val submittedAt=SystemClock.elapsedRealtime()
         val epoch=revision
         val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(owner)
@@ -69,7 +74,7 @@ object LiveQuestionChoices {
             val names=catalog.values.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
                 .associate { it.id to listOf(it.labelSl,it.labelUk.orEmpty()) }
             val available=catalog.keys
-            val decision=com.rehab2.calls.CallQuestionIds.interpret(text,available,names)
+            val decision=com.rehab2.calls.CallQuestionIds.contextual(text,available,names,prior,endedAt)
             val memory=if(decision?.reason=="open_choices")
                 AnswerMemory.offer(c,owner,decision.language,decision.ids,actor) else null
             val ranked=memory?.ids ?: decision?.ids.orEmpty()

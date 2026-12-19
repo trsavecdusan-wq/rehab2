@@ -44,6 +44,8 @@ internal class CallActivities(
     }
     private var tts:TextToSpeech?=null
     private var voice=0L
+    private var priorAllowed:(()->Boolean)?=null
+    private var previousOffer:CallQuestionIds.Offer?=null
     private var answers:LinearLayout?=null
     private var attribution:TextView?=null
     private val loader=AacIconLoader()
@@ -180,6 +182,7 @@ internal class CallActivities(
         if(!valid())return
         val submitted=android.os.SystemClock.elapsedRealtime()
         if(raw.isBlank()||!allowed()){replyEpoch++;completion=null;clearAnswers();return}
+        val prior=previousOffer?.takeIf{answers?.isShown==true && !expanded && priorAllowed?.invoke()==true}
         // Invalidate the previous row synchronously, before reading any
         // new catalog data. An old callback cannot cancel the pending offer.
         clearAnswers()
@@ -191,10 +194,13 @@ internal class CallActivities(
             val monitor=com.rehab2.aac.ai.AacObservation
             val stamp=runCatching{monitor.snapshot(a,call.patient)}.getOrNull()
             var memory:com.rehab2.aac.AnswerMemory?=null
+            var offer:CallQuestionIds.Offer?=null
             val items=runCatching{
                 val catalog=LiveSuggestions.answerCatalogue(a)
-                val ids=CallQuestionIds.options(raw,catalog.keys)
-                if(CallQuestionIds.topic(raw).isNotEmpty()){
+                val decision=CallQuestionIds.contextual(raw,catalog.keys,emptyMap(),prior,submitted)?:return@runCatching emptyList<AacItem>()
+                val ids=CallQuestionIds.options(decision,catalog.keys)
+                offer=CallQuestionIds.offer(ids,lang,submitted)
+                if(decision.reason=="open_choices"){
                     if(!allowed())return@execute
                     memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call")
                 }
@@ -203,6 +209,8 @@ internal class CallActivities(
             a.runOnUiThread{
                 if(!valid()||revision!=token||!allowed())return@runOnUiThread
                 if(items.isEmpty()||memory?.active()==false)return@runOnUiThread
+                previousOffer=offer?.takeIf{items.size==3}
+                priorAllowed=allowed
                 val row=LinearLayout(a).apply{isMotionEventSplittingEnabled=false};answers=row
                 val shown=android.os.SystemClock.elapsedRealtime()
                 fun currentRow()=revision==token && row===answers && allowed() && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
@@ -310,6 +318,8 @@ internal class CallActivities(
         }
     }
     private fun clearAnswers(){
+        previousOffer=null
+        priorAllowed=null
         revision++
         attribution?.let{header()?.removeView(it);attribution=null}
         answers?.let{header()?.removeView(it);answers=null;layout()}

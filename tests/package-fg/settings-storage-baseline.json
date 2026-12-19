@@ -236,7 +236,8 @@
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/data/ProfileReplica.kt": {
-      "catalog_store": 1
+      "catalog_store": 1,
+      "profile_document": 2
     },
     "app/src/main/java/com/rehab2/data/ProfileExchange.kt": {
       "encrypted_database": 7
