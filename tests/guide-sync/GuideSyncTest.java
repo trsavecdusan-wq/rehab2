@@ -1520,6 +1520,42 @@ public class GuideSyncTest {
             ok(ids.options(q,menu).equals(List.of("yes","no","tea")));
         ok(picker.events(false).size()==100);
         System.out.println("AI04/19: 24 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
+        int siteChecks=checks;
+        var body=new HashSet<>(menu);
+        body.add("pain");
+        var locations=Map.ofEntries(
+            Map.entry("head","glava/голова"),Map.entry("belly","trebuh/живіт"),
+            Map.entry("arm","roka/рука"),Map.entry("leg","noga/нога"),
+            Map.entry("neck","vrat/шия"),Map.entry("throat","grlo/горло"),
+            Map.entry("back","hrbet/спина"),Map.entry("chest","v prsih/груди"),
+            Map.entry("tooth","zob/зуб"),Map.entry("nose","nos/ніс"),
+            Map.entry("ear","uho/вухо"),Map.entry("eye","oko/око"),
+            Map.entry("ear_left","levo uho/ліве вухо"),Map.entry("ear_right","desno uho/праве вухо"),
+            Map.entry("eye_left","levo oko/ліве око"),Map.entry("eye_right","desno oko/праве око"),
+            Map.entry("tooth_left","levi zob/лівий зуб"),Map.entry("tooth_right","desni zob/правий зуб"));
+        body.addAll(locations.keySet());
+        locations.forEach((meaning,words)->{
+            var pair=words.split("/");
+            for(String prompt:List.of("Ali te boli "+pair[0]+"?", "Чи у тебе "+(meaning.equals("chest")?"болять ":"болить ")+pair[1]+"?")){
+                var expected=List.of("yes","no",meaning);
+                ok(ids.options(prompt,body).equals(expected));
+                ok(ids.interpret(prompt,body,Map.of()).getIds().equals(expected));
+                var partial=new HashSet<>(body);partial.remove(meaning);
+                ok(ids.options(prompt,partial).isEmpty() && ids.interpret(prompt,partial,Map.of()).getMissing().equals(List.of(meaning)));
+            }
+        });
+        for(String q:List.of("Te boli levo oko ali desno oko?", "Болить ліве око чи праве око?"))
+            ok(ids.options(q,body).equals(List.of("eye_left","eye_right","not_this")));
+        for(String q:List.of("Te boli?", "Тобі болить?"))ok(ids.options(q,body).equals(List.of("yes","no","pain")));
+        for(String q:List.of("Ali želiš dvigniti roko?","Хочеш підняти руку?","Želiš premakniti nogo ali roko?",
+            "Хочеш підняти ногу чи руку?","Te boli po kavi?","Тобі болить після кави?",
+            "Te boli levo ali desno oko?","Болить ліве чи праве око?","Te boli noga in roka?",
+            "Тобі болить нога і рука?","Te boli glava ali glava?","Болить голова чи голова?",
+            "Te ne boli glava?","Тобі не болить голова?","Te boli roka od včeraj?","Чи болить рука з учора?")){
+            ok(ids.options(q,body).isEmpty());
+            ok(ids.interpret(q,body,Map.of()).getIds().equals(List.of("repeat","dont_understand")));
+        }
+        System.out.println("Body and movement distinction OK "+(checks-siteChecks)+" checks");
         var care=new HashSet<>(List.of("yes","no","wc","diaper","wc_diaper_change","repeat","dont_understand"));
         var specificCare=Map.of(
                 "wc",List.of("Ali želiš na stranišče?","Bi šla na toaleto?","Хочеш у туалет?","Чи хочеш до вбиральні?"),

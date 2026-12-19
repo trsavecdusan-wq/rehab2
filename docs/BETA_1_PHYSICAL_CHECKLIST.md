@@ -119,3 +119,5 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 - [ ] AI19. V zaščitenih nastavitvah izvora izklopi prilagajanje odgovorov. Zapri in znova odpri aplikacijo. Preveri običajni vrstni red v obeh jezikih med klicem in ob poslušanju okolice. Dosedanje izbire se ohranijo, nove ne učijo modela. Po ponovnem vklopu preveri prejšnje preference in ločitev drugega profila.
 - [ ] AAC10. Pri podedovani nastavitvi petih možnosti spremeni samo jezik vaje. Preveri ohranitev shranjene nastavitve in največ tri vidne možnosti. Izberi dve možnosti in preveri prikaz dveh po ponovnem odprtju.
+
+- [ ] AI04 in AI19. Na sintetičnem profilu preizkusi pogovor v okolici in klic v obeh jezikih. »Želiš dvigniti roko?« ne ponudi izjave o bolečini. »Te boli levo oko?« in »Болить ліве око?« smeta ponuditi točno levo oko, kadar je na voljo. Izključi to ikono na ločenem testnem profilu in preveri, da je ne nadomestita oko brez navedbe strani ali desno oko. Brez dotika ne sme biti govora. Po vsakem primeru preveri običajno mrežo.

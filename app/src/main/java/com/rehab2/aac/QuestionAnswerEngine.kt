@@ -21,7 +21,36 @@ object QuestionAnswerEngine {
         "home" to "domov|doma|додому", "room" to "sob[aeoiu]|кімнат[аоуиі]",
         "outside" to "ven|zunaj|надвір|вулиц[яюі]", "shop" to "trgovin[aeou]|магазин[аоуі]*"
     )
-    private val question = words("ali|bi|želiš|hočeš|želite|te|ti|vas|si|naj|gremo|greva|kaj|koga|kam|kje|чи|або|хочеш|хочете|тобі|вам|болить|підемо|кого|куди|що|де")
+    // These are full utterances ("my arm hurts"), not neutral pictures of
+    // body parts. Only use them for a complete, unambiguous pain question.
+    private val sites = mapOf(
+        "glava" to "head","голова" to "head","trebuh" to "belly","живіт" to "belly",
+        "roka" to "arm","рука" to "arm","noga" to "leg","нога" to "leg",
+        "grlo" to "throat","горло" to "throat","hrbet" to "back","спина" to "back",
+        "v prsih" to "chest","prsi" to "chest","груди" to "chest","vrat" to "neck","шия" to "neck",
+        "nos" to "nose","ніс" to "nose",
+        "oko" to "eye","око" to "eye","uho" to "ear","вухо" to "ear","zob" to "tooth","зуб" to "tooth",
+        "levo oko" to "eye_left","ліве око" to "eye_left","desno oko" to "eye_right","праве око" to "eye_right",
+        "levo uho" to "ear_left","ліве вухо" to "ear_left","desno uho" to "ear_right","праве вухо" to "ear_right",
+        "levi zob" to "tooth_left","лівий зуб" to "tooth_left","desni zob" to "tooth_right","правий зуб" to "tooth_right"
+    )
+    private val slPain=Regex("^(?:ali )?(?:te|vas) (?:boli|bolijo)(?: (.+))?$")
+    private val ukPain=Regex("^(?:чи )?(?:у тебе |у вас |тобі |вам )?(?:болить|болять)(?: (.+))?$")
+    private fun painChoices(text:String,language:String):List<String>?{
+        val uk=language=="uk"
+        val match=(if(uk)ukPain else slPain).matchEntire(text.trimEnd('?',' ','.','!'))?:return null
+        val body=match.groupValues[1]
+        if(body.isEmpty())return listOf("yes","no","pain")
+        val parts=if(uk)body.split(" чи "," або ") else body.split(" ali ")
+        if(parts.size !in 1..2)return null
+        val ids=parts.map{part->
+            if(uk!=part.any{it in 'а'..'я' || it in "іїєґ"})return null
+            sites[part]?:return null
+        }
+        if(ids.size==1)return listOf("yes","no",ids.single())
+        return if(ids[0]!=ids[1])ids+"not_this" else null
+    }
+    private val question = words("ali|bi|želiš|hočeš|želite|te|ti|vas|si|naj|gremo|greva|kaj|koga|kam|kje|чи|або|хочеш|хочете|тобі|вам|болить|болять|підемо|кого|куди|що|де")
     private val alternatives = words("ali|або|чи")
     private val pain = words("boli|bolijo|bolečin[aeou]|болить|болять|біль")
     private val desire = words("bi|želiš|hočeš|želite|ponudim|prinesem|хочеш|хочете|бажаєш|принести|потрібн[аоеі]")
@@ -48,6 +77,10 @@ object QuestionAnswerEngine {
         // Yes/no to a negative proposition is linguistically ambiguous: ask to rephrase, never invert intent.
         if (negatedVerb.containsMatchIn(text)) return unclear("negative_proposition_rephrase")
         if (words("brez|razen|без|крім").containsMatchIn(text)) return unclear("unsupported_qualifier")
+        if(pain.containsMatchIn(text)){
+            val ids=painChoices(text,language)?:return unclear("unclear_pain_question")
+            return resolved(ids,if(ids.last()=="not_this")"explicit_two_options" else "specific_question")
+        }
         val matches = nouns.mapNotNull { (id, expression) -> words(expression).find(text)?.let { Triple(id, it.range.first, it.range.last) } }.toMutableList()
         for ((id, labels) in names) {
             labels.filter { it.length >= 3 }.firstNotNullOfOrNull { name ->
@@ -67,7 +100,8 @@ object QuestionAnswerEngine {
                 (concreteDrink && id=="thirsty" && text.substring(start,end+1) in setOf("piti","пити"))
         }
         val ordered=offered.map{it.first}.distinct()
-        val choiceTopics = setOf("water", "tea", "coffee", "juice", "soup", "bread", "food", "head", "belly", "arm", "leg", "home", "room", "outside", "shop") + names.keys
+        if(ordered.any{it in sites.values})return unclear("body_location_without_pain")
+        val choiceTopics = setOf("water", "tea", "coffee", "juice", "soup", "bread", "food", "home", "room", "outside", "shop") + names.keys
         val selected = ordered.filter { it in choiceTopics }
         if (selected.size > 2) return unclear("too_many_options")
         // Initial "Ali …?" / "Чи …?" are question markers, not separators.
@@ -83,7 +117,7 @@ object QuestionAnswerEngine {
             nouns.values.forEach { remainder=remainder.replace(words(it),"") }
             remainder=remainder.replace(alternatives,"").replace(Regex("[\\s?,.!]"),"")
             val bareChoice=text.endsWith('?') && remainder.isEmpty()
-            if (!bareChoice && !desire.containsMatchIn(text) && !pain.containsMatchIn(text) && !company.containsMatchIn(text) && !travel.containsMatchIn(text)) return unclear("unclear_choice_intent")
+            if (!bareChoice && !desire.containsMatchIn(text) && !company.containsMatchIn(text) && !travel.containsMatchIn(text)) return unclear("unclear_choice_intent")
             return resolved(selected + "not_this", "explicit_two_options")
         }
         if(selected.size>1)return unclear("unclear_choice_intent")
@@ -92,7 +126,7 @@ object QuestionAnswerEngine {
         // Never infer a change from a visit to the toilet,
         // or a diaper from an unrelated "menjava" (e.g. a bed sheet).
         val care=ordered.any{it=="wc" || it=="diaper"}
-        if(care && (ordered.size!=1 || pain.containsMatchIn(text)))return unclear("unclear_care_question")
+        if(care && ordered.size!=1)return unclear("unclear_care_question")
         val third = when {
             "thirsty" in ordered -> "thirsty"
             "food" in ordered -> "food"
@@ -100,7 +134,6 @@ object QuestionAnswerEngine {
             "hot" in ordered -> "hot"
             "wc" in ordered -> "wc"
             "diaper" in ordered -> if(changeDiaper.containsMatchIn(text))"wc_diaper_change" else return unclear("unspecified_care_action")
-            pain.containsMatchIn(text) -> selected.singleOrNull() ?: "pain"
             company.containsMatchIn(text) -> selected.singleOrNull() ?: "come_to_me"
             travel.containsMatchIn(text) -> selected.singleOrNull()
             desire.containsMatchIn(text) -> ordered.singleOrNull()
