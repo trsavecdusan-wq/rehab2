@@ -55,6 +55,13 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             "reportLocale"->label("reportField")+" · "+com.rehab2.aac.ScheduledReports.addresses(this)
                 .firstOrNull{L10n.recipientKey(it)==d.guard}.orEmpty()
             "language"->label(r.field)
+            "lessonReset"->{
+                val target=com.rehab2.data.LessonReset.target(r.field)
+                val catalog=com.rehab2.rehabilitation.LearningCatalog
+                val lang=L10n.ui(this)
+                listOf(label("resetField"),catalog.category(target.category,lang),catalog.mode(target.mode,lang),
+                    L10n.languageName(target.language,lang)).joinToString(" · ")
+            }
             "plan"->ProfileFields.planKeys(r.field).joinToString(" / "){key->
                 com.rehab2.settings.SettingsCatalog.byId.getValue(key).title.get(L10n.ui(this))}
             "profile"->com.rehab2.settings.SettingsCatalog.byId.getValue(r.field).title.get(L10n.ui(this))
@@ -69,6 +76,10 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             return label(if(a[0]=="rejected")"declined" else "draft")+" · "+a.drop(2).joinToString(" · ")
         }
         if(d.view.ref.kind in setOf("language","reportLocale"))return L10n.languageName(v,L10n.ui(this))
+        if(d.view.ref.kind=="lessonReset"){
+            val item=com.rehab2.data.LessonReset.parse(d.view.ref.field,v)
+            return L10n.uiText(this,"games.level","count" to L10n.number(item.level,L10n.ui(this)))+" · "+time(item.at)
+        }
         if(d.view.ref.kind=="plan"){
             val lang=L10n.ui(this)
             return ProfileFields.planChanges(d.view.ref.field,v).entries.joinToString(" / "){(key,raw)->

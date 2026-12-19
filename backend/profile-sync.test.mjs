@@ -530,9 +530,9 @@ test('music and television approvals cannot imply one another or reuse a previou
   assert.equal(areas.size,4);
 });
 
-test('all 512 scope combinations require exact review, enrollment and immutable field writes',async()=>{
-  const flags=["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages","reportLanguages","learningPlan"],areas=new Set();
-  for(let mask=0;mask<512;mask++){
+test('all 1024 scope combinations require exact review, enrollment and immutable field writes',async()=>{
+  const flags=["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages","reportLanguages","learningPlan","lessonResets"],areas=new Set();
+  for(let mask=0;mask<1024;mask++){
     const g=reviewedGroup(),v=mask+3;
     g.review.exchangeVersion=v;
     flags.forEach((f,i)=>{if(mask & (1<<i))g.review[f]=true;});
@@ -545,7 +545,7 @@ test('all 512 scope combinations require exact review, enrollment and immutable 
       assert.throws(()=>make(bad));
     }
     const api=make(g);
-    for(const [kind,bits] of Object.entries({contact:4,profile:8,reporting:16,favorite:3,proposal:32,language:64,reportLocale:128,plan:256,statistics:0})){
+    for(const [kind,bits] of Object.entries({contact:4,profile:8,reporting:16,favorite:3,proposal:32,language:64,reportLocale:128,plan:256,lessonReset:512,statistics:0})){
       const event=row('selection',0,kind);event.id=event.eventId;
       const push=extra=>api.handle(members[0].owner,'push',body(0,{event,exchangeVersion:v,approvalHash:hash(v+members[0].owner),...extra}));
       if(bits===0 || (mask & bits)){
@@ -555,7 +555,7 @@ test('all 512 scope combinations require exact review, enrollment and immutable 
       }else await assert.rejects(push(),{status:412});
     }
   }
-  assert.equal(areas.size,512);
+  assert.equal(areas.size,1024);
 });
 
 test('unavailable first retirement cannot prevent later profiles from being retired',async()=>{

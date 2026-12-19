@@ -201,3 +201,10 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] Na obeh napravah nastavi različna para začetne in najvišje ravni brez povezave. Po povezavi mora biti viden spor dveh parov. Izberi enega in preveri obe napravi. Vmes prekliči dovoljenje za načrt in preveri, da po preklicu pregleda ni mogoče potrditi.
 - [ ] Preveri ujemanje ene zgodovine istega klica pri različnih lokalnih ID. Na telefonu se ne prikažejo podatki drugega kontakta. Po preklicu povezave stari telefon ne sme prejeti poznejšega seznama.
 - [ ] Med dovoljenim poskusom zajema v dveh oknih, med igro, učenjem, galerijo in ob zasuku zaslona mora biti vidna tipka za takojšnjo ustavitev. Ob izgubi fokusa preveri sprostitev kamere in mikrofona. Med prenosom dveh zahtev preveri preklic obeh in zavrnitev zapoznelega odgovora. Pri klicu preizkusi še ločeno potrditev kratkega vzorca, brez zagona dodatne kamere.
+
+## Dodatne kontrole prenosa in priporočil
+
+- [ ] AI01, AI10, S0.7 · vidno stikalo zaustavitve. Ob prekrivanju okna, menjavi dejavnosti ali preklicu med dvema prenosoma preveri ustavitev in zavrnitev poznih odgovorov.
+- [ ] CALL06, MAIL01 · prikaži sintetično poročilo in odpri izvoz. Sprememba profila ali vloge oziroma ponovna izdelava dejavnosti mora prekiniti čakajoči izvoz. Ob nespremenjeni seji primerjaj dokument s prikazom. Preizkusi še preklic izbirnika.
+- [ ] SYNC01, SYNC03 · po ponovnem zagonu s potrjeno sintetično povezavo in brez terminov pošte preveri prenos v obe smeri. Prekini prenos večjega kataloga, nadaljuj, zamenjaj testni del enake dolžine in potrdi zavrnitev. Brez aktivacije pravega kataloga.
+- [ ] AI07, AI13, AI16 · ločeno izključi prilagoditev samostojnih iger, nato različico za skupni klic. Preveri ročno izbiro, nadaljevanje igre, ponovni zagon in dogodke ob spremembi vloge.

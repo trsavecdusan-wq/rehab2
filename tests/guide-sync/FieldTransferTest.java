@@ -51,10 +51,55 @@ class FieldTransferTest extends GuideSyncTest {
             }
         }
     }
+    private static void checkResets(SecretKey key,String patient){
+        var a=new Tablet(patient,key,515);var b=new Tablet(patient,key,515);
+        var rules=ProfileFields.Companion;
+        String field="colors_spoken_image_uk";
+        var ref=new ProfileFields.Ref("lessonReset",field);
+        for(int i=2;i<=1026;i++)ok(rules.enabled(i,"lessonReset")== (i>=515));
+        ok(!rules.enabled(1027,"lessonReset") && !rules.enabled(515,"plan"));
+        for(String bad:List.of("colors_spoken_image_ru","colors_spoken_image","other_spoken_image_sl","colors_unk_sl"))
+            rejects(()->rules.validate("lessonReset",bad,"2/100"));
+        for(String bad:List.of("0/2","02/2","7/2","2/0","3/2/1","2/-1","2/9007199254740992"))
+            rejects(()->rules.validate("lessonReset",field,bad));
+        var remote=new LessonReset(b.db,b.owner,b.permission());
+        var guide=new PersonalGuide(b.db,b.owner);
+        String id="learning_level_"+field;
+        b.db.put(b.owner,"state",id,0,new JSONObject().put("at",200L).put("level",3).put("permission",b.permission()));
+        ok(remote.entries().isEmpty());
+        int[] steps={0};
+        rejects(()->remote.apply(field,"","2/160",300L,()->{if(++steps[0]==2)throw new IllegalStateException();return Unit.INSTANCE;}));
+        ok(remote.entries().isEmpty());
+        ok(!remote.apply(field,"","2/500000",300L,()->Unit.INSTANCE));
+        ok(remote.apply(field,"","2/160",300L,()->Unit.INSTANCE));
+        ok(b.db.record(b.owner,"state",id).getValue().getInt("level")==3);
+        ok(!remote.apply(field,"","3/161",300L,()->Unit.INSTANCE));
+        ok(remote.entries().equals(Map.of(field,"2/160")));
+        rejects(()->new LessonReset(b.db,b.owner,b.permission()+1).entries());
+        var roles=ChoiceOrigin.INSTANCE;roles.begin(b.owner,"patient");
+        var settings=new JSONObject().put("level",3).put("maximum",3);
+        ok(GuideExchange.INSTANCE.proposal(b.db,b.owner,"colors_spoken_image","uk",settings).level==2);
+        ok(GuideExchange.INSTANCE.proposal(b.db,b.owner,"colors_spoken_image","sl",settings).level==3);
+        a.values.put(ref,"3/165");b.values.put(ref,remote.entries().get(field));
+        a.open().capture();b.open().capture();a.deliver(b);b.deliver(a);
+        ok(!a.open().drain() && !b.open().drain());
+        var old=b.open().decisions().get(0);
+        ok(old.getView().getChoices().equals(List.of("2/160","3/165")));
+        guide.reset();
+        b.values.clear();
+        rejects(()->b.open().choose(old,"3/165"));
+        ok(remote.entries().isEmpty() && b.open().drain());
+        ok(!remote.apply(field,"","3/165",System.currentTimeMillis(),()->Unit.INSTANCE));
+        String fresh="2/"+(guide.since()+2);
+        ok(remote.apply(field,"",fresh,System.currentTimeMillis(),()->Unit.INSTANCE));
+        b.values.put(ref,fresh);b.open().capture();b.deliver(a);
+        ok(a.open().drain() && a.values.get(ref).equals(fresh));
+    }
     static void run() throws Exception{
         SecretKey key=KeyGenerator.getInstance("AES").generateKey();
         String patient=id();
         var a=new Tablet(patient,key);var b=new Tablet(patient,key);
+        checkResets(key,patient);
         var setting=new ProfileFields.Ref("profile","games.memoryPairs");
         var schedule=new ProfileFields.Ref("reporting","weekly");
         var contact=new ProfileFields.Ref("contact","demo");

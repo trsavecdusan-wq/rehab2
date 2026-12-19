@@ -22,6 +22,7 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
     private fun directory()=CallContactStore.read(c,g.local).also{check(!it.damaged)}.contacts
         .associateBy{CallContactStore.identity(it.iconId)}
     private val settings by lazy { SettingsStore(c,db) }
+    private val returns=LessonReset(db,g.local,g.permission)
     private val locales=ReportLocales(db,g.local)
     private fun approved()=ScheduledReports.approvedLanguages(c,g.local).associateBy{
         ProfileFields.localeRef(g.shared,it)
@@ -39,6 +40,9 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
                 val value=db.record(g.local,"state",spec.storage)?.value?.opt(spec.key)?:continue
                 result[Ref("profile",id)]=value.toString()
             }
+        }
+        if(ProfileFields.enabled(g.version,"lessonReset")){
+            for((field,data) in returns.entries())result[Ref("lessonReset",field)]=data
         }
         if(ProfileFields.enabled(g.version,"plan"))db.atomic{
             for(field in ProfileFields.planLimits.keys+ProfileFields.LEVELS){
@@ -88,6 +92,9 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         val r=view.ref
         allowed()
         when(r.kind){
+            "lessonReset"->{
+                if(!returns.apply(r.field,old,data,System.currentTimeMillis(),::allowed))return false
+            }
             "plan"->{
                 if(r.field==ProfileFields.LEVELS && ProfileFields.levelKeys.count{planPart(it)!=null}==1)return false
                 settings.projectPlan(g,r.field,old,data)

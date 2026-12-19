@@ -13,7 +13,7 @@ public final class ProfileDelta {
     private static final Set<String> KINDS=new HashSet<>(Arrays.asList(
         "layout","contentManifest","imageChunk","speechChunk","translation","contact",
         "callHistory","profile","learning","statistics","progress","aiMemory",
-        "proposal","favorite","reporting","language","reportLocale","plan"));
+        "proposal","favorite","reporting","language","reportLocale","plan","lessonReset"));
     public final String patient,kind,id,eventId;
     public final long expected;
     public final boolean deleted;

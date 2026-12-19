@@ -13,10 +13,10 @@ import java.util.UUID
 internal class ProfileFields(private val db:RehabDatabase,private val local:String,
     private val shared:String,private val epoch:Long,private val version:Int){
     companion object {
-        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64,"reportLanguages" to 128,"learningPlan" to 256)
-        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64,"reportLocale" to 128,"plan" to 256)
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64,"reportLanguages" to 128,"learningPlan" to 256,"lessonResets" to 512)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64,"reportLocale" to 128,"plan" to 256,"lessonReset" to 512)
         val causal=bits.keys+"favorite"
-        fun enabled(version:Int,kind:String)=version in 7..514 && ((version-3) and bits.getValue(kind))!=0
+        fun enabled(version:Int,kind:String)=version in 7..1026 && ((version-3) and bits.getValue(kind))!=0
         private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
             "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
             "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
@@ -93,6 +93,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
                     else require(data.toInt().toString()==data && data.toInt() in range)
                 }
                 "plan"->planChanges(field,data)
+                "lessonReset"->LessonReset.parse(field,data)
                 "reportLocale"->require(field.matches(Regex("[a-f0-9]{64}")) && data in setOf("sl","uk"))
                 "language"->require(field in languages && data in setOf("sl","uk"))
                 "contact"->decode(field,data)
@@ -114,8 +115,10 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
     }
     data class Ref(val kind:String,val field:String)
     data class View(val ref:Ref,val revision:Long,val base:String,val heads:Map<String,String>,val settled:Boolean,
-        val retained:List<String> = emptyList()){
-        val choices get()=(heads.values+retained).distinct().sorted()
+        val retained:List<String> = emptyList(),val cutoff:Long=0){
+        val choices get()=(heads.values+retained).distinct().filter{
+            ref.kind!="lessonReset" || LessonReset.parse(ref.field,it).at>cutoff
+        }.sorted()
     }
     private val prefix="pf_"+hash("$shared:$epoch:$version").take(24)+"_"
     private fun key(r:Ref)=prefix+hash(r.kind+":"+r.field)
@@ -128,15 +131,23 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         val a=if(v.has("retained"))v.getJSONArray("retained") else JSONArray()
         val retained=List(a.length()){a.get(it) as String}
         check(retained.isEmpty() || !v.getBoolean("settled"))
-        return View(r,row.revision,v.getString("base"),h.keys().asSequence().associateWith{h.getString(it)},v.getBoolean("settled"),retained)
+        val heads=h.keys().asSequence().associateWith{h.getString(it)}
+        val base=v.getString("base")
+        if(r.kind!="lessonReset")return View(r,row.revision,base,heads,v.getBoolean("settled"),retained)
+        // Keep obsolete heads as causal parents. They must neither resurrect a
+        // pre-reset level nor stop a fresh choice on a restored profile.
+        val cut=com.rehab2.rehabilitation.PersonalGuide(db,local).since()
+        fun current(data:String)=data.isNotEmpty() && LessonReset.parse(r.field,data).at>cut
+        return View(r,row.revision,base.takeIf(::current).orEmpty(),heads,
+            v.getBoolean("settled") || (heads.values+retained).none(::current),retained.filter(::current),cut)
     }
     fun unsettled()=db.list(local,"sync").filter{it.id.startsWith(prefix) && !it.value.getBoolean("settled")}
-        .map{read(Ref(it.value.getString("kind"),it.value.getString("field")))}
+        .map{read(Ref(it.value.getString("kind"),it.value.getString("field")))}.filterNot{it.settled}
     /** Registration proves continuous device, profile and consent across the
      * previous epoch. Keep unresolved options for protected local review only.
      * Old IDs are never parents in a new stream. No outbox writes here. */
     fun retainForReview(previous:Int,allowed:()->Unit){
-        if(previous !in 7..514 || epoch<=1)return
+        if(previous !in 7..1026 || epoch<=1)return
         val marker="review_"+prefix
         if(db.record(local,"sync",marker)!=null)return
         db.atomic{
@@ -186,7 +197,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
     fun applied(expected:View,live:String)=db.atomic{
         check(read(expected.ref)==expected && expected.retained.isEmpty() && expected.choices.singleOrNull()==live)
         val row=checkNotNull(db.record(local,"sync",key(expected.ref)))
-        db.put(local,"sync",row.id,row.revision,row.value.put("base",live).put("settled",true))
+        db.put(local,"sync",row.id,row.revision,row.value.apply{remove("retained")}.put("base",live).put("settled",true))
     }
     fun publish(expected:View,live:String,journal:ProfileJournal,review:Boolean)=db.atomic{
         val r=expected.ref
@@ -194,6 +205,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         val id=UUID.randomUUID().toString()
         val v=JSONObject().put("field",r.field).put("eventId",id).put("data",live)
             .put("parents",JSONArray(expected.heads.keys.sorted()))
+        if(r.kind=="lessonReset")require(LessonReset.parse(r.field,live).at>com.rehab2.rehabilitation.PersonalGuide(db,local).since())
         if(expected.retained.isNotEmpty()){
             check(review)
             val row=checkNotNull(db.record(local,"sync",key(r)))
