@@ -379,7 +379,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         persist(value,old?.revision?:0,permission,ordered)
     }
     @JvmOverloads fun practice(raw:String,lang:String,shared:Boolean,p:UsageStore.Permission,started:Long,
-                               ticket:Long?=null){
+                               ticket:Long?=null):String?{
         require(raw.length<=512)
         val v=JSONObject(raw)
         val kind=v.getString("kind")
@@ -402,6 +402,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             if(event.optString("actor")=="patient" && !personal())event.put("actor",if(shared)"joint" else "unknown")
             true
         }
+        return event.optString("eventId").takeIf{it.isNotBlank()}
     }
     @JvmOverloads fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long,valid:()->Boolean={true}){
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))

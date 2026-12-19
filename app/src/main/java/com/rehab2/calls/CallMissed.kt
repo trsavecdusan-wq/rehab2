@@ -93,6 +93,15 @@ class CallMissed(private val a:Activity) {
         }
         private fun displayHistory(a:Activity,scope:Binding,all:List<JSONObject>,done:()->Unit){
         if(!scope.current(a))return
+        io.execute {
+            val ids=all.map{it.optString("id")}.toSet()
+            val marks=runCatching{scope.timeline(a){it.read(ids,System.currentTimeMillis())}}.getOrDefault(emptyMap())
+            a.runOnUiThread{
+                if(!a.isDestroyed && !a.isFinishing && scope.current(a))renderHistory(a,scope,all,marks,done)
+            }
+        }
+        }
+        private fun renderHistory(a:Activity,scope:Binding,all:List<JSONObject>,marks:Map<String,List<String>>,done:()->Unit){
         fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(a,k,*args)
         fun date(at:Long)=com.rehab2.settings.L10n.date(at,com.rehab2.settings.L10n.ui(a))
         val role=if(CallNetwork.peer(a))"peer" else "patient"
@@ -104,6 +113,7 @@ class CallMissed(private val a:Activity) {
                 if(r.optBoolean("interrupted"))append("\n"+t("call.history.interrupted"))
                 else if(start>0 && end>=start)append("\n"+t("call.history.talk","duration" to android.text.format.DateUtils.formatElapsedTime((end-start)/1000)))
                 if(role=="patient"&&start>0&&r.has("handledHere"))append("\n"+t(if(r.optBoolean("handledHere"))"call.history.here" else "call.history.other"))
+                for(key in marks[r.optString("id")].orEmpty())append("\n"+t(key))
             }
             "${CallIdentity.remote(a,r.optString("contact"))} — ${if(r.optString("caller")==role)t("call.outgoing") else t("call.incomingDirection")}\n${date(r.optLong("startedAt"))} · $outcome$detail"
         }.ifBlank{t("call.noHistory")}
@@ -121,11 +131,25 @@ class CallMissed(private val a:Activity) {
             fun <T> cache(c:Context,block:(CallHistoryCache)->T)=com.rehab2.data.RehabDatabase(c).use{
                 block(CallHistoryCache(it,patient,hash,peer))
             }
+            fun <T> timeline(c:Context,block:(CallTimeline)->T)=com.rehab2.data.RehabDatabase(c).use{
+                block(CallTimeline(it,patient,hash,peer))
+            }
             fun legacy(c:Context):JSONObject{
                 val prefs=c.getSharedPreferences("call_history_${patient}_$hash",Context.MODE_PRIVATE)
                 return JSONObject().put("rows",JSONArray(prefs.getString("rows","[]")))
                     .put("read",JSONArray(prefs.getStringSet("read_missed",emptySet()).orEmpty().toList()))
             }
+        }
+        internal fun timeline(c:Context,call:CallNetwork.Active,event:String,ref:String=""){
+            if(event !in setOf("PRACTICE","RECONNECT","TERMINAL_ERROR","REMOTE_AUDIO_FAILED",
+                "PLAYBACK_ERROR","TRANSCRIPTION_ERROR","SIGNAL_ERROR"))return
+            val app=c.applicationContext
+            val at=System.currentTimeMillis()
+            val target=runCatching{binding(app)}.getOrNull()?:return
+            if(target.patient!=call.patient || target.peer!=(call.role=="peer"))return
+            io.execute{runCatching{
+                target.timeline(app){it.append(call.id,event,ref,at){target.current(app)}}
+            }.onFailure{CallDiagnostics.event(app,"HISTORY_WRITE_FAILED")}}
         }
         private fun binding(c:Context):Binding {
             val hash=java.security.MessageDigest.getInstance("SHA-256").digest(LiveBackend.deviceToken(c).toByteArray()).joinToString(""){"%02x".format(it)}

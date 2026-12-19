@@ -39,6 +39,7 @@ internal class CallActivities(
         io.execute{runCatching{LearningRepository(a).use{
             if(CallContactStore.patient(a)==call.patient)
                 com.rehab2.rehabilitation.PersonalGuide(it.db,call.patient).practice(raw,lang,true,p,opened,player)
+                    ?.let{ref->CallMissed.timeline(a,call,"PRACTICE",ref)}
         }}}
     }
     private var tts:TextToSpeech?=null

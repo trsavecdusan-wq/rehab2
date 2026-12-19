@@ -161,7 +161,39 @@ public class GuideSyncTest {
         ok(afterReset.size()==521);
         roles.end();
     }
+    static void callTimeline(){
+        var db=new RehabDatabase();
+        var owner=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var player=new PersonalGuide(db,owner);
+        String device="d".repeat(64), call="e".repeat(48);
+        var marks=new com.rehab2.calls.CallTimeline(db,owner,device,false);
+        long now=System.currentTimeMillis();
+        var sample=new JSONObject().put("kind","lesson").put("level",2).put("outcome","COMPLETED")
+            .put("attempts",1).put("correct",1).put("errors",0).put("help",0).put("ms",1000);
+        var ref=player.practice(sample.toString(),"uk",true,player.permission(),now);
+        ok(ref!=null);
+        for(int i=0;i<2;i++){
+            marks.append(call,"PRACTICE",ref,now,()->true);
+            marks.append(call,"RECONNECT","",now,()->true);
+        }
+        rejects(()->marks.append(call,"unknown","",now,()->true));
+        rejects(()->marks.append(call,"RECONNECT","never-store-this",now,()->true));
+        rejects(()->marks.append(call,"SIGNAL_ERROR","",now,()->false));
+        var other=new com.rehab2.calls.CallTimeline(db,owner,device,true);
+        rejects(()->other.append(call,"PRACTICE",ref,now,()->true));
+        ok(other.read(Set.of(call),now).isEmpty());
+        ok(new com.rehab2.calls.CallTimeline(db,id(),device,false).read(Set.of(call),now).isEmpty());
+        ok(new com.rehab2.calls.CallTimeline(db,owner,"c".repeat(64),false).read(Set.of(call),now).isEmpty());
+        ok(marks.read(Set.of("f".repeat(48)),now).isEmpty());
+        ok(marks.read(Set.of(call),now).get(call).equals(List.of("web.play.lesson","call.history.event.retry")));
+        ok(player.events(false).size()==1);
+        player.reset();
+        ok(marks.read(Set.of(call),now).get(call).equals(List.of("call.history.event.retry")));
+        ok(marks.read(Set.of(call),now+31L*86400000).isEmpty());
+    }
     static void historyCache(){
+        callTimeline();
         jointPractice();
         var db=new RehabDatabase();
         String owner=id(),other=id(),hash="b".repeat(64),one="a".repeat(48),two="d".repeat(48);

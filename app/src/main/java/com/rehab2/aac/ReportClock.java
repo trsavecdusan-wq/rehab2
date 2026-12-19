@@ -32,6 +32,21 @@ public final class ReportClock {
         return times;
     }
 
+    /** Close exactly one pending interval. The caller advances its durable
+     * watermark only after accepting the outbox entry. Use local calendar
+     * days so a long Sunday is not clipped by one hour at the DST boundary. */
+    public static long[] window(long enabled, long last, long now, String times, boolean weekly, TimeZone zone) {
+        if (enabled <= 0 || last < 0 || now <= enabled || last >= now) return new long[0];
+        long after = Math.max(enabled, last);
+        long end = next(after, now, times, weekly, zone);
+        if (end == 0) return new long[0];
+        Calendar min = Calendar.getInstance(zone);
+        min.setTimeInMillis(weekly ? end : now);
+        min.add(Calendar.DATE,-7);
+        long begin = Math.max(after, min.getTimeInMillis());
+        return begin < end ? new long[]{begin,end} : new long[0];
+    }
+
     /** Earliest unscheduled closing time in the past week. Sunday closes a weekly report. */
     public static long next(long after, long now, String value, boolean weekly, TimeZone zone) {
         if (after <= 0 || after >= now) return 0;
@@ -39,6 +54,7 @@ public final class ReportClock {
         Calendar d = Calendar.getInstance(zone);
         d.setTimeInMillis(now);
         d.add(Calendar.DATE, -7);
+        long earliest = d.getTimeInMillis();
         long due = Long.MAX_VALUE;
         for (int i = 0; i <= 7; i++, d.add(Calendar.DATE, 1)) {
             if (weekly && d.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) continue;
@@ -49,7 +65,7 @@ public final class ReportClock {
                 slot.set(Calendar.SECOND, 0);
                 slot.set(Calendar.MILLISECOND, 0);
                 long t = slot.getTimeInMillis();
-                if (t > after && t <= now && now - t < 7L*86400000) due = Math.min(due, t);
+                if (t > after && t <= now && t > earliest) due = Math.min(due, t);
             }
         }
         return due == Long.MAX_VALUE ? 0 : due;

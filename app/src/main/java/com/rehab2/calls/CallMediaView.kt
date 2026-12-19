@@ -174,7 +174,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 if(failedCurrent){CallDiagnostics.event(activity,"NATIVE_GATE_FAILED");ended.invoke()}
             }
         }}
-        @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw))}}
+        @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw));CallMissed.timeline(activity,call,event)}}
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
             if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection","language"))return
             val slow=action=="transcribe" || action=="review" || action=="consent"

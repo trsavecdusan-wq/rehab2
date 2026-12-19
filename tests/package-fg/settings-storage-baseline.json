@@ -184,7 +184,7 @@
       "preferences_open": 1
     },
     "app/src/main/java/com/rehab2/calls/CallMissed.kt": {
-      "encrypted_database": 1,
+      "encrypted_database": 2,
       "preferences_open": 1
     },
     "app/src/main/java/com/rehab2/calls/CallNetwork.kt": {

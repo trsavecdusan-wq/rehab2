@@ -78,15 +78,21 @@ internal object ScheduledReports {
         for((kind,default) in defaults){
             val config=p.getLong("enabled.$kind",0)
             if(config<=0)continue
-            val after=maxOf(config,p.getLong("last.$kind",0))
-            val at=ReportClock.next(after,now,p.getString("times.$kind",default)?:default,kind=="weekly",TimeZone.getDefault())
-            if(at==0L)continue
+            val last=p.getLong("last.$kind",0)
+            val times=p.getString("times.$kind",default)?:default
+            val zone=TimeZone.getDefault()
+            val interval=ReportClock.window(config,last,now,times,kind=="weekly",zone)
+            if(interval.isEmpty())continue
+            val (from,at)=interval
             val targets=scope(c,kind)
             if(!allowed(c,owner,kind,config,targets))continue
-            val body=digest(c,owner,kind,maxOf(after,now-7*86400000L),at)
+            val body=digest(c,owner,kind,from,at)
             val id=java.util.UUID.nameUUIDFromBytes("summary|$owner|$kind|$at".toByteArray()).toString()
-            if(allowed(c,owner,kind,config,targets) && queue(id,kind,config,at,targets,body)){
-                check(p.edit().putLong("last.$kind",at).commit())
+            fun current()=allowed(c,owner,kind,config,targets) &&
+                p.getString("times.$kind",default)==times && p.getLong("last.$kind",0)==last &&
+                zone==TimeZone.getDefault()
+            if(current() && queue(id,kind,config,at,targets,body))synchronized(p){
+                if(current())check(p.edit().putLong("last.$kind",at).commit())
             }
         }
     }

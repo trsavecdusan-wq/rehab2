@@ -169,6 +169,8 @@ object LiveReporting {
         val existing=list(c,folder)
         if(file in existing){
             val row=read(c,file)
+            if(kind in ScheduledReports.defaults && (row.optLong("closedAt")!=closedAt ||
+                row.optLong("config")!=config || !valid()))return false
             return MailShelf.matches(row,route) && row.getString("kind")==kind && row.optString("state") !in setOf("cancelled","expired","manual_review")
         }
         if (existing.count { it.name.startsWith("mail-") } >= 50) { status = com.rehab2.settings.L10n.message("screen.monitor.a7f659fb8963"); return false }
@@ -238,7 +240,8 @@ object LiveReporting {
         }
         if(profileReady)runCatching {
             ScheduledReports.tick(c,patient){id,type,stamp,closedAt,targets,body->
-                put(c,patient,id,type,body,optedIn=targets,config=stamp,closedAt=closedAt)
+                put(c,patient,id,type,body,optedIn=targets,config=stamp,closedAt=closedAt,
+                    valid={ScheduledReports.allowed(c,patient,type,stamp,targets)})
             }
         }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
         val events = File(folder, "pending-events.json")

@@ -33,6 +33,24 @@ public final class ReportClockTest {
         expect(ReportClock.expired(end,start,true,start));
         expect(!ReportClock.expired(end,start,true,end-1000));
         expect(ReportClock.expired(end+8L*86400000,start,true,0));
+        // Delayed worker, crash between outbox write and watermark, then one
+        // delivery per slot without overlapping intervals or pre-consent data.
+        long prev=start;
+        for(String iso:new String[]{"2026-03-28T13:15+01:00","2026-03-29T10:00+02:00","2026-03-29T13:15+02:00"}){
+            long[] w=ReportClock.window(start,prev,end,"10:00,13:15",false,z);
+            expect(w.length==2 && w[0]==prev && w[1]==ms(iso));
+            expect(java.util.Arrays.equals(w,ReportClock.window(start,prev,end,"10:00,13:15",false,z)));
+            prev=w[1];
+        }
+        expect(ReportClock.window(start,prev,end,"10:00,13:15",false,z).length==0);
+        expect(ReportClock.window(0,prev,end,"10:00",false,z).length==0);
+        expect(ReportClock.window(start,prev,start+1,"10:00",false,z).length==0);
+        long sunday=ms("2026-10-18T20:30+02:00"), close=ms("2026-10-25T20:30+01:00");
+        long[] week=ReportClock.window(sunday,0,close,"20:30",true,z);
+        expect(week.length==2 && week[0]==sunday && week[1]==close && close-sunday==169*3600000L);
+        expect(java.util.Arrays.equals(week,ReportClock.window(sunday,0,close+3600000L,"20:30",true,z)));
+        expect(ReportClock.window(sunday,close,close+1234,"20:30",true,z).length==0);
+        expect(ReportClock.window(close-500,sunday,close,"20:30",true,z)[0]==close-500);
         System.out.println("ReportClock OK");
     }
 }
