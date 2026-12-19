@@ -66,6 +66,28 @@ internal object SheetImage {
         return if(rotation==0)output else Bitmap.createBitmap(output,0,0,width,height,Matrix().apply{setRotate(rotation*90f)},true)
     }
 
+    fun captions(image:Bitmap,labels:List<List<String>>,active:()->Boolean):List<Int>{
+        val px=IntArray(image.width*image.height)
+        image.getPixels(px,0,image.width,0,0,image.width,image.height)
+        val crop=SheetCaption.sample(image.width,image.height,px)?:return emptyList()
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=24f}
+        val scratch=Bitmap.createBitmap(768,48,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(scratch)
+        val data=IntArray(768*48)
+        try{
+            return SheetCaption.hints(crop,labels){word->
+                check(active())
+                val width=pen.measureText(word)
+                if(width>758 || width/crop.aspect !in 11.0..34.0)null else{
+                    canvas.drawColor(Color.WHITE)
+                    canvas.drawText(word,4f,34f,pen)
+                    scratch.getPixels(data,0,768,0,0,768,48)
+                    SheetCaption.sample(768,48,data)
+                }
+            }
+        }finally{scratch.recycle()}
+    }
+
     fun encode(image:Bitmap):Pair<String,String>{
         val bytes=ByteArrayOutputStream().apply{check(image.compress(Bitmap.CompressFormat.PNG,100,this))}.toByteArray()
         require(bytes.size<=225000)

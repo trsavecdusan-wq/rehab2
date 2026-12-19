@@ -235,8 +235,17 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                         }
                     }
                     if(matched.isNotEmpty())suggest(choices.indices.filter{choices[it].id in matched})
-                    action(t("match")){suggest(SheetReview.matchingLabels(query.text.toString(),
-                        choices.map{listOf(it.labelSl,it.labelUk.orEmpty())}))}
+                    action(t("match")){
+                        val labels=choices.map{listOf(it.labelSl,it.labelUk.orEmpty())}
+                        val typed=query.text.toString()
+                        if(typed.isNotBlank())suggest(SheetReview.matchingLabels(typed,labels))
+                        else{
+                            val screen=generation
+                            task({SheetImage.captions(image,labels){generation==screen}}){indices->
+                                if(query.text.isBlank())suggest(indices)
+                            }
+                        }
+                    }
                     addView(hints)
                     addView(selector)
                     val before=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}

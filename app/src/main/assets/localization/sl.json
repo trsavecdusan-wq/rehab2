@@ -5277,7 +5277,7 @@
   "sheet.edge": "Motiv se dotika roba. Preverite, ali je cel in brez dela sosednje slike.",
   "sheet.faint": "Preverite kontrast in prosojnost. Povsem prosojne slike ni mogoče dodati.",
   "sheet.replaceDraft": "Ta predlog bo nadomestil prejšnji osnutek istega pomena v lokalnem pregledu. Aktivna slika ostane nespremenjena.",
-  "sheet.matchHint": "Napis na predlogi v slovenščini ali ukrajinščini",
+  "sheet.matchHint": "Vpišite napis ali pustite prazno za primerjavo tiska na izrezu",
   "sheet.match": "Predlagaj obstoječe pomene",
   "sheet.none": "Ni ujemanja. Izberite pomen s seznama.",
   "sheet.unchanged": "Izrez brez popravka",

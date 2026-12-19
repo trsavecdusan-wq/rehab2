@@ -16,7 +16,52 @@ public class SheetReviewTest {
             return out.toByteArray();
         }catch(Exception e){throw new AssertionError(e);}
     }
+    static SheetCaption.Shape printed(String text,int top,int left,boolean symbol){
+        var img=new java.awt.image.BufferedImage(224,112,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        var g=img.createGraphics();
+        try{
+            g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,224,112);
+            g.setColor(java.awt.Color.BLACK);
+            if(symbol)g.fillOval(30,4,50,32);
+            g.setFont(new java.awt.Font("SansSerif",java.awt.Font.PLAIN,24));
+            g.drawString(text,left,top);
+        }finally{g.dispose();}
+        return SheetCaption.INSTANCE.sample(224,112,img.getRGB(0,0,224,112,null,0,224));
+    }
+    static void captions(){
+        var labels=List.of(List.of("voda","вода"),List.of("čaj","чай"),List.of("mleko","молоко"),
+            List.of("juha","суп"),List.of("kruh","хліб"),List.of("jabolko","яблуко"),
+            List.of("dom","дім"),List.of("riž","рис"),List.of("sok","сік"),List.of("kava","кава"));
+        var refs=new HashMap<String,SheetCaption.Shape>();
+        for(var pair:labels)for(String word:pair){
+            refs.put(word,printed(word,60,8,false));
+            var upper=word.toUpperCase(Locale.ROOT);
+            refs.put(upper,printed(upper,60,8,false));
+        }
+        int[] matched={0,0};
+        for(int i=0;i<100;i++){
+            int index=i%10;int lang=i/10%2;
+            String value=labels.get(index).get(lang);
+            if(i%3==0)value=value.toUpperCase(Locale.ROOT);
+            var shape=printed(value,75+i%20,3+i%11,true);
+            if(shape==null)continue;
+            var options=SheetCaption.INSTANCE.hints(shape,labels,refs::get);
+            GuideSyncTest.ok(options.size()<=3);
+            if(!options.isEmpty() && options.get(0)==index)matched[lang]++;
+        }
+        System.out.println("Synthetic printed caption first match SL="+matched[0]+"/50 UK="+matched[1]+"/50");
+        GuideSyncTest.ok(matched[0]>=45 && matched[1]>=45);
+        var sample=printed("voda",70,5,true);
+        GuideSyncTest.ok(SheetCaption.INSTANCE.hints(sample,Collections.nCopies(5,labels.get(0)),refs::get)
+            .equals(List.of(0,1,2)));
+        GuideSyncTest.ok(SheetCaption.INSTANCE.hints(sample,Collections.nCopies(2049,labels.get(0)),refs::get).isEmpty());
+        GuideSyncTest.ok(printed("",80,4,false)==null);
+        GuideSyncTest.ok(printed("",80,4,true)==null);
+        GuideSyncTest.rejects(()->SheetCaption.INSTANCE.sample(769,1,new int[769]));
+        GuideSyncTest.rejects(()->SheetCaption.INSTANCE.hints(sample,labels,k->{throw new IllegalStateException();}));
+    }
     static void run(){
+        captions();
         var sheets=SheetReview.INSTANCE;
         int exact=0,review=0,clipped=0;
         for(int i=0;i<100;i++){
