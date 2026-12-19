@@ -86,7 +86,7 @@ internal class ProfileJournal(
      * request is not authority to send after a correction, reset or role change.
      * Hold superseded ciphertext locally. Never rewrite a clinical result or an
      * operation that may already have reached the server on a lost response. */
-    fun forDispatch(eventId:String,permission:com.rehab2.patient.UsageStore.Permission):JSONObject?=db.atomic {
+    @JvmOverloads fun forDispatch(eventId:String,permission:com.rehab2.patient.UsageStore.Permission,version:Int=2):JSONObject?=db.atomic {
         val key=authorize()
         val guide=com.rehab2.rehabilitation.PersonalGuide(db,local)
         check(permission.enabled && guide.permission()==permission)
@@ -95,39 +95,29 @@ internal class ProfileJournal(
         if(scope.state(row.value)!="pending")return@atomic null
         val event=row.value.getJSONObject("event")
         check(event.getString("eventId")==eventId)
-        if(event.getString("kind")=="aiMemory"){
-            check(event.get("id")==eventId && event.getLong("expected")==0L && event.get("deleted")==false)
-            val delta=ProfileDelta(shared,"aiMemory",eventId,eventId,0,false)
-            val box=event.getJSONObject("value")
-            val nonce=decode(box.getString("nonce"))
-            require(box.getInt("v")==1 && nonce.size==12)
-            val content=delta.open(key,nonce+decode(box.getString("ciphertext")))
-            val at=try {
-                // Old ciphertext must meet today's projection too. Validate
-                // the entire serialized object, including unparsed suffixes.
-                val wire=try {
-                    val value=JSONObject(String(content,Charsets.UTF_8))
-                    check(value.get("eventId")==eventId)
-                    val canonical=value.toString().toByteArray(Charsets.UTF_8)
-                    try{require(content.contentEquals(canonical))}finally{canonical.fill(0)}
-                    val projection=com.rehab2.rehabilitation.GuideExchange.choice(value)
-                    require(com.rehab2.rehabilitation.GuideExchange.same(value,projection))
-                    projection.getLong("at")
-                }catch(_:org.json.JSONException){null}
-                catch(_:IllegalArgumentException){null}
-                catch(_:IllegalStateException){null}
-                if(wire==null){
-                    db.put(local,"sync",row.id,row.revision,row.value.put("state","conflict"))
-                    authorize()
-                    return@atomic null
-                }
-                wire
-            }finally{content.fill(0)}
-            if(at<=guide.since() || guide.exclusions(permission).any{it.getString("exclude")==eventId}){
-                db.put(local,"sync",row.id,row.revision,row.value.put("state","withdrawn"))
-                authorize()
-                return@atomic null
-            }
+        val kind=event.getString("kind")
+        check(event.get("id")==eventId && event.getLong("expected")==0L && event.get("deleted")==false)
+        val delta=ProfileDelta(shared,kind,eventId,eventId,0,false)
+        val box=event.getJSONObject("value")
+        val nonce=decode(box.getString("nonce"))
+        require(box.getInt("v")==1 && nonce.size==12)
+        val content=delta.open(key,nonce+decode(box.getString("ciphertext")))
+        val wire=try {
+            com.rehab2.rehabilitation.GuideExchange.checkedActivity(kind,eventId,content,version,permission.revision)
+        }catch(_:org.json.JSONException){null}
+        catch(_:IllegalArgumentException){null}
+        catch(_:IllegalStateException){null}
+        finally{content.fill(0)}
+        if(wire==null){
+            db.put(local,"sync",row.id,row.revision,row.value.put("state","conflict"))
+            authorize()
+            return@atomic null
+        }
+        if(kind=="aiMemory" && (wire.getLong("at")<=guide.since() ||
+            guide.exclusions(permission).any{it.getString("exclude")==eventId})){
+            db.put(local,"sync",row.id,row.revision,row.value.put("state","withdrawn"))
+            authorize()
+            return@atomic null
         }
         authorize()
         event

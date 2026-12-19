@@ -329,6 +329,76 @@ public class GuideSyncTest {
         ok(!fresh.permits(owner,guide));
         roles.end();
     }
+    static byte[] encodeActivity(JSONObject value){
+        return value.toString().getBytes(StandardCharsets.UTF_8);
+    }
+    static void verifyActivityBoundary() throws Exception{
+        int start=checks;
+        var db=new RehabDatabase();
+        String patient=id(),session=id(),run=id(),shared=id(),receiver=id();
+        db.put(patient,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var permission=new PersonalGuide(db,patient).permission();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var scope=new OutboxScope("source",permission.getRevision(),"scope","inventory");
+        var origin=new ProfileJournal(db,patient,shared,2,scope,()->key);
+        var target=new ProfileJournal(db,receiver,shared,2,new OutboxScope("dest",9,"scope","other"),()->key);
+        var transfer=GuideExchange.INSTANCE;
+        var recording=new com.rehab2.patient.PatientUsage.Collector(patient,"learning",session,permission.getRevision());
+        recording.begin(new com.rehab2.patient.PatientUsage.Clock(100,100,run));
+        var part=recording.pause(new com.rehab2.patient.PatientUsage.Clock(4100,4100,run));
+        var message=new JSONObject().put("segment",part).put("activity","learning").put("session",session);
+        String event=part.getString("id");
+        var input=encodeActivity(message);
+        var decoded=transfer.checkedActivity("statistics",event,input,3,null);
+        ok(decoded.getJSONObject("segment").getLong("permissionRevision")==permission.getRevision());
+        decoded.getJSONObject("segment").put("permissionRevision",9);
+        ok(part.getLong("permissionRevision")==permission.getRevision());
+        rejects(()->transfer.checkedActivity("statistics",event,input,3,9L));
+        rejects(()->transfer.checkedActivity("statistics",id(),input,3,null));
+        rejects(()->transfer.checkedActivity("statistics",event,encodeActivity(new JSONObject(message.toString()).put("note","synthetic")),3,null));
+        rejects(()->transfer.checkedActivity("statistics",event,encodeActivity(new JSONObject(message.toString()).put("session","device")),3,null));
+        for(Object revision:List.of(0,-1,false,1.5,"1",JSONObject.NULL)){
+            var invalid=new JSONObject(message.toString());
+            String bad=id();
+            invalid.getJSONObject("segment").put("id",bad).put("permissionRevision",revision);
+            byte[] raw=encodeActivity(invalid);
+            rejects(()->transfer.checkedActivity("statistics",bad,raw,3,null));
+            origin.enqueue(new ProfileDelta(shared,"statistics",bad,bad,0,false),raw);
+            var prior=origin.pending().get(0);
+            rejects(()->target.receive(0,page(prior,1),true,(delta,bytes)->{
+                transfer.checkedActivity(delta.kind,delta.eventId,bytes,3,null);
+                return Unit.INSTANCE;
+            }));
+            ok(target.cursor()==0);
+            var restart=new ProfileJournal(db,patient,shared,2,scope,()->key);
+            ok(restart.forDispatch(bad,permission,3)==null && restart.pending().isEmpty() && restart.conflicted());
+        }
+        origin.enqueue(new ProfileDelta(shared,"statistics",event,event,0,false),input);
+        var packet=origin.forDispatch(event,permission,3);
+        ok(packet!=null && !packet.toString().contains("permissionRevision"));
+        target.receive(0,page(packet,1),true,(delta,bytes)->{
+            var value=transfer.checkedActivity(delta.kind,delta.eventId,bytes,3,null);
+            ok(value.getJSONObject("segment").getString("id").equals(event));
+            return Unit.INSTANCE;
+        });
+        ok(target.cursor()==1);
+        String correction=id();
+        var reset=new JSONObject().put("eventId",correction).put("at",2000);
+        ok(transfer.checkedActivity("progress",correction,encodeActivity(reset),2,null).length()==2);
+        var fix=reset.put("exclude",id()).put("targetAt",1999);
+        rejects(()->transfer.checkedActivity("progress",correction,encodeActivity(fix),2,null));
+        ok(transfer.checkedActivity("progress",correction,encodeActivity(fix),3,null).length()==4);
+        rejects(()->transfer.checkedActivity("progress",correction,encodeActivity(fix.put("targetAt",2001)),3,null));
+        String game=id();
+        var completed=new JSONObject().put("eventId",game).put("module","games").put("exercise","memory")
+                .put("outcome","COMPLETED").put("at",100).put("durationMs",87).put("language","sl")
+                .put("level",2).put("correct",2).put("incorrect",0).put("help",0).put("pauses",0);
+        ok(transfer.same(completed,transfer.checkedActivity("learning",game,encodeActivity(completed),2,null)));
+        rejects(()->transfer.checkedActivity("learning",game,encodeActivity(completed),1,null));
+        rejects(()->transfer.checkedActivity("learning",game,encodeActivity(completed.put("description","synthetic")),3,null));
+        rejects(()->transfer.checkedActivity("contact",event,input,3,null));
+        System.out.println("Activity boundary OK "+(checks-start)+" checks");
+    }
     static void verifyUsageReplay(){
         var db=new RehabDatabase();
         String patient=id(),session=id(),run=id();
@@ -972,6 +1042,7 @@ public class GuideSyncTest {
         resetWhileShowing();
         draftJournal();
         verifyUsageReplay();
+        verifyActivityBoundary();
         var visual=new com.rehab2.aac.CaptureEvidence("patient","session","camera");
         ok(visual.matches("patient","session")&&!visual.matches("other","session")&&!visual.matches("patient","new"));
         for(String code:List.of("smile","head_up_down","head_left_right","gaze_away","head_turn","expression_change")){

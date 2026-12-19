@@ -173,6 +173,7 @@ internal object ProfileExchange {
                 remaining--
             }
             val reviewed=server.optInt("exchangeVersion",1) in 2..3
+            val version=if(reviewed)grant.version else 1
             if(reviewed){
                 guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
                 if(grant.version==3)for(exclusion in guide.exclusions(permission)){
@@ -214,7 +215,7 @@ internal object ProfileExchange {
             // object obtained when counting/enumerating the outbox.
             for(candidate in journal.pending().sortedBy{it.getString("kind")!="progress"}.take(24)){
                 allowed()
-                val event=journal.forDispatch(candidate.getString("eventId"),permission)?:continue
+                val event=journal.forDispatch(candidate.getString("eventId"),permission,version)?:continue
                 if(!reviewed && event.getString("kind") !in setOf("statistics","aiMemory"))return@let "review"
                 val response=try{request("push"){put("event",event)}}catch(e:LiveBackend.HttpFailure){
                     if(e.code!=409)throw e
@@ -229,7 +230,7 @@ internal object ProfileExchange {
                 val page=request("changes"){put("after",after).put("limit",16)}
                 journal.receive(after,page,grant.version==3){delta,bytes->
                     check(!delta.deleted&&delta.expected==0L&&delta.id==delta.eventId)
-                    val value=JSONObject(String(bytes,Charsets.UTF_8))
+                    val value=GuideExchange.checkedActivity(delta.kind,delta.id,bytes,version,null)
                     when(delta.kind){
                         "statistics"->{
                             val segment=value.getJSONObject("segment")
@@ -249,12 +250,8 @@ internal object ProfileExchange {
                             GuideExchange.receive(db,patient,delta.id,value,permission)
                         }
                         "aiMemory"->{
-                            require(value.getString("eventId")==delta.id)
-                            check(reviewed || (value.optString("module")!="answer" && !value.has("proof")))
-                            val normalized=GuideExchange.choice(value)
-                            require(GuideExchange.same(value,normalized))
-                            require(normalized.getLong("at")<=System.currentTimeMillis()+300000)
-                            guide.mergeChoice(normalized,permission)
+                            require(value.getLong("at")<=System.currentTimeMillis()+300000)
+                            guide.mergeChoice(value,permission)
                         }
                         else->error("UNSUPPORTED_DELTA")
                     }

@@ -37,6 +37,36 @@ public final class UpdateDiagnosticsTest {
         GitHubUpdateClient.ReleaseInfo info=(GitHubUpdateClient.ReleaseInfo)invoke(client,"releaseInfoFromJson",new Class<?>[]{JSONObject.class,int.class},root,rows.length());
         check(info.getVersionCode()==11090L&&info.getVersionCodeSource().equals("release_body"),"Version code changed");
         check(info.getApkUrl().equals("https://example.invalid/synthetic.apk"),"APK selection changed");
+        // Synthetic release envelopes only. The Android package manager and
+        // actual signing certificates are deliberately outside this JVM suite.
+        int previousChecks=checks;
+        for(int installed:new int[]{932,1078,1082,1092}){
+            String old="1.2."+installed;
+            String next="1.2."+(installed+2);
+            long code=10188L+installed+2;
+            String hash="af".repeat(32);
+            var upgrade=release("v"+next,Long.toString(code),false,false,true);
+            upgrade.put("body",upgrade.getString("body")+"\nVERSION_NAME = "+next);
+            upgrade.getJSONArray("assets").getJSONObject(0).put("digest","sha256:"+hash);
+            var recovery=release("rollback-v"+next,Long.toString(code+1),false,true,true);
+            recovery.put("body",recovery.getString("body")+"\nVERSION_NAME = "+old+"-rollback");
+            recovery.getJSONArray("assets").getJSONObject(0).put("digest","sha256:"+hash);
+            var sequence=new JSONArray().put(recovery).put(upgrade);
+            Object regular=invoke(client,"findLatestStableRelease",new Class<?>[]{JSONArray.class},sequence);
+            check(invoke(regular,"getRelease",new Class<?>[]{})==upgrade,"Recovery leaked into normal updates");
+            var parsed=((GitHubUpdateClient.ReleaseInfo)invoke(client,"releaseInfoFromJson",new Class<?>[]{JSONObject.class,int.class},upgrade,2)).getExpectedApk();
+            check(parsed!=null&&!parsed.getRollback()&&parsed.getVersionName().equals(next)&&parsed.getVersionCode()==code&&parsed.getSha256().equals(hash),"Wrong stable identity");
+            var back=((GitHubUpdateClient.ReleaseInfo)invoke(client,"releaseInfoFromJson",new Class<?>[]{JSONObject.class,int.class},recovery,2)).getExpectedApk();
+            check(back!=null&&back.getRollback()&&back.getVersionName().equals(old+"-rollback")&&back.getVersionCode()==code+1&&back.getSha256().equals(hash),"Wrong rollback identity");
+            for(String invalid:new String[]{"","sha256:xyz","sha256:"+hash+"0"}){
+                upgrade.getJSONArray("assets").getJSONObject(0).put("digest",invalid);
+                check(((GitHubUpdateClient.ReleaseInfo)invoke(client,"releaseInfoFromJson",new Class<?>[]{JSONObject.class,int.class},upgrade,2)).getExpectedApk()==null,"Invalid digest usable");
+            }
+            upgrade.getJSONArray("assets").getJSONObject(0).put("digest","sha256:"+hash);
+            upgrade.put("tag_name","v"+old);
+            check(((GitHubUpdateClient.ReleaseInfo)invoke(client,"releaseInfoFromJson",new Class<?>[]{JSONObject.class,int.class},upgrade,2)).getExpectedApk()==null,"Mismatched tag accepted");
+        }
+        System.out.println("Synthetic OTA metadata checks: "+(checks-previousChecks));
         String sl=info.diagnosticText("sl"),uk=info.diagnosticText("uk");
         check(sl.contains("Pregledane izdaje")&&sl.contains("v1.2.902")&&sl.contains("11090"),"SL diagnostic lost fields");
         check(uk.contains("Перевірено випусків")&&uk.contains("11090")&&!uk.contains("Pregledane izdaje"),"UK diagnostic mixed languages");

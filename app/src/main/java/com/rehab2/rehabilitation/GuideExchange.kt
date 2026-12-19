@@ -29,6 +29,50 @@ internal object GuideExchange {
         }
     }
 
+    /** Validate the original sender's record before adapting anything to the
+     * receiving tablet. Permission revisions are device-local. Positive source
+     * revisions do not on their own authorize receipt or access. */
+    fun checkedActivity(kind:String,id:String,bytes:ByteArray,version:Int,outgoingRevision:Long?):JSONObject{
+        validateId(id)
+        require(version in 1..3)
+        val value=JSONObject(String(bytes,Charsets.UTF_8))
+        val encoded=value.toString().toByteArray(Charsets.UTF_8)
+        try{require(bytes.contentEquals(encoded))}finally{encoded.fill(0)}
+        when(kind){
+            "statistics"->{
+                require(value.length()==3)
+                val usage=com.rehab2.patient.PatientUsage
+                require(value.getString("activity") in usage.activities)
+                validateId(value.get("session") as? String?:error("SESSION"))
+                val segment=value.getJSONObject("segment")
+                require(segment.get("id")==id)
+                usage.interval(segment)
+                if(outgoingRevision!=null)require(segment.getLong("permissionRevision")==outgoingRevision)
+            }
+            "learning"->{
+                require(version>=2 && value.get("eventId")==id && same(value,summary(id,value)))
+            }
+            "progress"->{
+                require(version>=2 && value.get("eventId")==id)
+                val at=number(value,"at",Long.MAX_VALUE)
+                require(at>0)
+                if(value.has("exclude")){
+                    require(version==3 && value.length()==4 && number(value,"targetAt",at)>0)
+                    val target=value.get("exclude") as? String?:error("TARGET")
+                    validateId(target)
+                    require(target!=id)
+                }else require(value.length()==2)
+            }
+            "aiMemory"->{
+                require(value.get("eventId")==id)
+                require(version>=2 || (value.optString("module")!="answer" && !value.has("proof")))
+                require(same(value,choice(value)))
+            }
+            else->error("UNSUPPORTED_ACTIVITY")
+        }
+        return value
+    }
+
     /** Strict projection. Do not copy arbitrary event fields, utterances, names or local preferences. */
     fun choice(row:JSONObject):JSONObject {
         val id=row.getString("eventId")
