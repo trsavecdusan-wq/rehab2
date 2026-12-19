@@ -10,6 +10,40 @@
 - Za zasebno gradnjo uporabi čist prevzem natančnega SHA brez shranjenih poverilnic. Pred vsakim dostopom do podpisnih sredstev preveri HEAD in zahtevano različico. Preveri tudi, da odobrena konfiguracija odjemalca Firebase ustreza paketu. Brez strežniških poverilnic in produkcijskih podatkov. Izvor zahteva podpis pri nalogi `app:assembleRelease`. Prednost ima ločitev gradnje od dejanskega podpisovanja, pri kateri se na izoliranem izvajalniku za gradnjo uporabi samo začasni testni ključ. V ločenem zaščitenem opravilu po pregledu izvora in artefakta uporabi preverjeno orodje apksigner in izvirni podpisni ključ. Tam ne izvajaj kode repozitorija. Ključa, gesel in obnovitvenih podatkov nikoli ne podajaj kot ukazne argumente ali v artefakte in dnevnike.
 - Pred zasebno predajo na končni datoteki preveri `apksigner verify --verbose --print-certs`, `aapt dump badging` in SHA-256 APK. Zahtevaj enega veljavnega podpisnika, pravilen paket, različico in kodo, brez debuggable ali testOnly. Ne zamenjaj SHA-256 APK, arhiva ZIP in certifikata. Zgodovinski SHA-256 certifikata iz razvojnega poročila za 1044 je `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Neodvisno ga potrdi z znanim zaupanja vrednim podpisom in vsako živo namestitvijo. Neujemanje ustavi poseg. Shrani zasebno potrdilo s SHA izvora, številko zagona, rezultati, podpisom in hashom APK. Ne nalagaj podpisanega kandidata v javne artefakte.
 
+### Ločeno preverjanje kandidata in povrnitve
+
+[Preverjevalnik](../tools/verify_private_candidate.py) je bralen. [Vaja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50551632791) je uporabila minimalen paket s sintetično vsebino ter dva začasna certifikata brez objave. Pravi paket še čaka na podpis.
+
+1. V zasebnem okolju pripni pregledano kopijo preverjevalnika in Android Build Tools 34.0.0. Uporabi Python 3.11 ali novejši. Na preverjenem gostovanem izvajalniku brez pravih podpisnih ključev preveri HEAD s polnim SHA aplikacije. Povezavo med izvorom in artefaktom dokaži z neodvisnim preverjanjem potrdila o gradnji in natančnega SHA-256 paketa. Argument `--commit` sam ne dokazuje izvora.
+2. V naslednjem primeru so vrednosti parametrov javni identifikatorji in poti v zasebnem okolju. Pridobi jih ločeno iz potrjenega zapisnika, brez samodejnega zaupanja vhodni datoteki.
+
+```bash
+set -euo pipefail
+verify=(python3 -I /trusted/verify_private_candidate.py
+  --tools "$ANDROID_HOME/build-tools/34.0.0"
+  --commit ffa7a76f752192109b2231477fc17c8c41e083b8
+  --staged "$STAGED_APK" --staged-sha256 "$REVIEWED_SHA256"
+  --staging-cert "$REVIEWED_STAGING_CERT")
+"${verify[@]}"
+```
+
+3. Po uspehu naj odgovorna oseba preveri odtis, izvor ter vsebino. Šele nato odobri zasebno opravilo podpisovanja. Podpisnik mora znova preveriti potrjeni SHA-256 in uporabiti ločeno izhodno datoteko. Na tem izvajalniku ne prevzemaj kode razvojne veje, ne izvajaj Gradla, ne uporabljaj javnih artefaktov. Ključ ostane v odobrenem podpisnem okolju. Poravnavo preveri pred podpisom. Po podpisu vsebine ne spreminjaj.
+4. Izven opravila s ključem znova preveri kandidat in primerjaj podpis, vrednosti iz manifesta ter vse nespremenjene sestavine arhiva razen podpisnih vnosov. Potrdi pričakovani certifikat iz neodvisnega zaupanja vrednega vira.
+
+```bash
+"${verify[@]}" --signed "$SIGNED_APK" --expected-cert "$TRUSTED_CERT"
+```
+
+5. Šele na odobreni ločeni postaji pri vsaki napravi posebej uporabi zasebno prebrane pakete. Ne prenašaj nameščenega APK ali popisov v GitHub Actions. Preverjevalnik predvideva samostojni APK. Pri deljenih paketih ali nepričakovanih različicah ustavi postopek do pregleda celote.
+
+```bash
+"${verify[@]}" --signed "$SIGNED_APK" --expected-cert "$TRUSTED_CERT" \
+  --installed "$INSTALLED_APK" --recovery "$RECOVERY_APK" \
+  --recovery-sha256 "$REVIEWED_RECOVERY_SHA256"
+```
+
+6. Pri različni izvorni različici uporabi njej pripadajočo obnovitveno gradnjo. Ujemanje imena izvorne različice in višja liha koda sta nujna za ta postopek. Preveri še dejanski izvor obnovitvene kode, združljivost podatkov in obnovo iz kopije. Preverjevalnik nikoli ne odobri namestitve. Ob napaki ni nadaljevanja ali samodejne menjave ključa.
+
 ## Zasebni zapis za vsako napravo posebej
 
 Za SM-X306B, VOG-L29 in SM-T575 pripravi vsakokrat nov zapis. Začetno stanje vseh polj je NEPREVERJENO. Zastareli podatki in prejšnji sprejem ne zadoščajo.
@@ -17,12 +51,12 @@ Za SM-X306B, VOG-L29 in SM-T575 pripravi vsakokrat nov zapis. Začetno stanje vs
 1. Šele po varnostni odobritvi in preverjanju virov sledi AGENTS.md. Zabeleži čas, stanje ADB, model, zasebno potrjeno serijsko številko, Android in SDK. Uporabi samo izbrano napravo. Ob offline ali unauthorized zadrži njene korake.
 2. Preveri dejanski paket, name, code, vse dele namestitve in podpis. Zahtevaj kodo pod 11282, potrjen izvor in znano pot migracije. Zabeleži prosti RAM, prosti prostor v podatkovni shrambi in na vsakem uporabljenem zunanjem nosilcu. Za oceno prostora upoštevaj začasni APK, razširjeno aplikacijo, podatkovno kopijo, delovno kopijo, varno obnovitev ter ohranitev izvirnika. Ob neznani potrebi ali premalo prostora ne nadaljuj.
 3. Potrdi veljavno skrbniško sejo skozi aplikacijo in pravice za profil. Brez zapisovanja PIN-a, novega zaklepa, spreminjanja zaščite ali ponovne vezave telefona. V tem koraku ne nameščaj niti pomožnega bralnika.
-4. S0.3 ostaja zadržan za pomožni postopek kopiranja. Pred uporabo preveri varen prenos ključa brez vidnosti v seznamu procesov, zgodovini, izpisih ali dnevnikih. Na sintetični kopiji preveri uspeh, izpad USB, napačni ključ in odstranitev začasnih virov. Preveri izvirni podpis bralnika, njegove pogoje in veljavno odobritev za uporabo. Šele nato pripravi in preveri svežo šifrirano kopijo celotnega profila, vključno z zunanjimi nosilci in dostopom do ključa. Neznana vsebina zadrži nadgradnjo.
+4. S0.3 · Uporabi samo [novi bralnik RHB1](../tests/beta-s0/backup-reader/README.md) z [ustreznim postopkom Windows](../tools/Invoke-RehabColdBackup.ps1). Zahtevaj posebej odobrena ReaderHash in CandidateHash podpisanega vgrajenega APK. Odtisov ne pridobivaj iz nepreverjenega vhoda. Vsak poskus potrebuje nov ključ in novo mapo. Najprej preveri Androidovo dostopnost imenika na zunanjem pomnilniku, prekinitev prave povezave v izolirani vaji in odstranitev začasnega bralnika. Preveri tudi dostopnost ključa v odobrenem okolju za obnovo. DPAPI je vezan na lokalni uporabniški račun. Sama kopija datoteke DPAPI na drug računalnik ne zadošča. Preveri izvirni podpis bralnika, njegove pogoje in veljavno odobritev za uporabo. Šele nato pripravi in preveri svežo šifrirano kopijo celotnega profila, vključno z zunanjimi nosilci in dostopom do ključa. Neznana vsebina zadrži nadgradnjo.
 5. Za vsako različno izvorno različico posebej identificiraj preverjen izvor, ki zna prebrati obnovljeno shemo. Pripravi zasebni obnovitveni APK z enakim paketom in certifikatom. Potrebuje višjo prosto liho kodo od 11282 in od dejanske namestitve. 11283 je le možen kandidat po preveritvi zasedenosti. Poveži ga z izvorno različico, hashom in dokazom združljivosti kopije. Ne zanašaj se na starejši APK z nižjo kodo. Pred posegom dokaži obnovo na ločenih sintetičnih profilih, tudi ob prekinitvi in polnem pomnilniku. Primerjaj vsebino, glasove, povezave in statistiko po ponovnem zagonu. Obnovitveni APK se ne namešča kot redna nadgradnja.
 
 ## Predlog uskladitve brez zapisovanja
 
-Primerjaj dva sveža, ločeno identificirana popisa in dokazano članstvo v istem profilu. Zabeleži čas, revizijo in prstni odtis vsakega popisa samo zasebno. Orodje `compare_profile_inventory.py` poda števila po skupinah datotek. Ne potrdi aktivnih povezav, zasebnih nastavitev ali statistike. `Compare-RehabArchives.ps1` zahteva lokalni prevajalnik in ni dovoljen na omejeni postaji. Osebnih arhivov ne prenašaj v GitHub Actions.
+Primerjaj dva sveža, ločeno identificirana popisa in dokazano članstvo v istem profilu. Zabeleži čas, revizijo in prstni odtis vsakega popisa samo zasebno. Orodje `compare_profile_inventory.py` poda števila po skupinah datotek. Ne potrdi aktivnih povezav, zasebnih nastavitev ali statistike. `Compare-RehabArchives.ps1` zahteva lokalni prevajalnik in ni dovoljen na omejeni postaji. Osebnih arhivov ne prenašaj v GitHub Actions. Od 8a693638 primerjava šifriranih kopij ločeno šteje različne dokumente nastavitev uporabe, klicev, govora, prikaza, ostale nastavitve ter slikovne, zvočne in druge datoteke. Razlika celotne baze ne pomeni razlike določenega dogodka. Vsebinski pregled statistike zahteva pregled stabilnih identitet dogodkov v odobreni seji. Manjkajoči popis ostane nepreverjen.
 
 | Področje | Primerjaj | Predlog ob razliki |
 |---|---|---|
