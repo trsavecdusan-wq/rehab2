@@ -24,7 +24,7 @@ class CallLobby(private val a:Activity,private val changed:()->Unit) {
                 val id=r?.optString("id").orEmpty()
                 if(r?.optString("state")=="ringing" && r.optString("caller")!=role && id.matches(Regex("[a-f0-9]{48}"))){
                     val contact=runCatching{CallContactStore.contacts(a).firstOrNull{CallNetwork.key(a,it)==r.optString("contact")}}.getOrNull()
-                    if(role=="peer" || contact?.incoming==true){
+                    if((role=="peer" || contact?.incoming==true) && CallPush.mayOpen(a,id)){
                         a.startActivity(Intent(a,CallIncomingActivity::class.java).putExtra("callId",id)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                     }

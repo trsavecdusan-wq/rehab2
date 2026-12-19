@@ -168,6 +168,29 @@ public class SheetReviewTest {
         GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries").toString().equals(allPages.toString()));
         GuideSyncTest.ok(db.list(fresh,"sync").isEmpty());
         var sets=LessonCollections.INSTANCE;
+        GuideSyncTest.ok(sets.photoSample(-1,30)==null && sets.photoSample(8000,8000)==null);
+        GuideSyncTest.ok(sets.photoSample(240,360)==1 && sets.photoSample(4000,3000)==8);
+        GuideSyncTest.ok(sets.photoSample(769,100)==2 && sets.photoSample(900,16001)==null);
+        for(int size=2;size<=6;size++){
+            for(int start=0;start<size;start++)for(int round=0;round<10;round++){
+                int target=(start+round+1)%size;
+                int prompt=sets.sequencePrompt(size,target);
+                GuideSyncTest.ok(prompt==(start+round)%size && prompt!=target);
+            }
+        }
+        GuideSyncTest.rejects(()->sets.sequencePrompt(0,0));
+        GuideSyncTest.rejects(()->sets.sequencePrompt(4,-1));
+        for(int count=2;count<=4;count++){
+            for(int missing=-1;missing<count;missing++){
+                var barrier=new LessonCollections.Presentation(44,count);
+                for(int slot=count-1;slot>=0;slot--){
+                    GuideSyncTest.ok(!barrier.ready(44) && !barrier.loaded(43,slot,true));
+                    GuideSyncTest.ok(barrier.loaded(44,slot,slot!=missing)==(slot==0&&missing==-1));
+                    GuideSyncTest.ok(!barrier.loaded(44,slot,true));
+                }
+                GuideSyncTest.ok(!barrier.ready(45)&&barrier.ready(44)==(missing==-1));
+            }
+        }
         var all=LearningCatalog.INSTANCE.getCategories();
         sets.set(owner,List.of("personal","objects","objects"));
         GuideSyncTest.ok(sets.groups(owner,List.of("objects")).get("custom").equals(List.of("objects")));

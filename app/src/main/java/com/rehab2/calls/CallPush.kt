@@ -13,12 +13,26 @@ import org.json.JSONObject
 
 /** Push wakes only the ringing UI. It never grants access or starts capture. */
 object CallPush {
-    @Volatile var presentedId:String?=null
+    private val surface=IncomingSurface { android.os.SystemClock.elapsedRealtime() }
+    private fun ignored(c:Context,id:String):Boolean {
+        val prefs=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
+        val remaining=prefs.getLong("ignoredUntil",0)-System.currentTimeMillis()
+        return prefs.getString("ignored","")==id && remaining in 1L..120000L
+    }
+    fun mayOpen(c:Context,id:String)=CallNetwork.active==null && surface.eligible(id) && !ignored(c,id)
     // A canceled notification alone does not stop the separate full-screen ringtone.
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
     private var screen=java.lang.ref.WeakReference<com.rehab2.CallIncomingActivity>(null)
-    fun watch(a:com.rehab2.CallIncomingActivity){screen=java.lang.ref.WeakReference(a)}
-    fun unwatch(a:com.rehab2.CallIncomingActivity){if(screen.get()===a)screen.clear()}
+    fun watch(a:com.rehab2.CallIncomingActivity,id:String):Boolean {
+        if(!mayOpen(a,id))return false
+        val current=java.lang.ref.WeakReference(a)
+        if(!surface.show(id,current){runCatching{NotificationManagerCompat.from(a).cancel(id.hashCode())}})return false
+        screen=current
+        return true
+    }
+    fun unwatch(a:com.rehab2.CallIncomingActivity){
+        if(screen.get()===a){surface.leave(screen);screen.clear()}
+    }
     const val CHANNEL="novarehab_incoming_calls"
     fun initialize(c:Context){
         if(Build.VERSION.SDK_INT>=26){
@@ -45,16 +59,21 @@ object CallPush {
             a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+a.packageName)))
         register(a)
     }
-    fun cancel(c:Context,id:String){c.getSharedPreferences("call_push",Context.MODE_PRIVATE).edit().putString("ignored",id).putLong("ignoredUntil",System.currentTimeMillis()+120000).apply();NotificationManagerCompat.from(c).cancel(id.hashCode())}
+    fun cancel(c:Context,id:String){
+        surface.stop(id){
+            c.getSharedPreferences("call_push",Context.MODE_PRIVATE).edit().putString("ignored",id)
+                .putLong("ignoredUntil",System.currentTimeMillis()+120000).apply()
+            runCatching{NotificationManagerCompat.from(c).cancel(id.hashCode())}
+        }
+        main.post{screen.get()?.dismissRemote(id)}
+    }
     fun receive(c:Context,data:Map<String,String>){
         if(data["type"]!="novarehab_call")return
         CallDiagnostics.event(c,"PUSH_RECEIVED")
         val id=data["id"]?:return
         if(!id.matches(Regex("[a-f0-9]{48}")))return
-        if(data["event"]=="end"){cancel(c,id);main.post{screen.get()?.dismissRemote(id)};CallPushWork.schedule(c,"history",id);return}
-        if(presentedId==id){CallDiagnostics.event(c,"PUSH_ALREADY_PRESENTED");return}
-        val ignored=c.getSharedPreferences("call_push",Context.MODE_PRIVATE)
-        if(ignored.getString("ignored","")==id && ignored.getLong("ignoredUntil",0)>System.currentTimeMillis())return
+        if(data["event"]=="end"){cancel(c,id);CallPushWork.schedule(c,"history",id);return}
+        if(!mayOpen(c,id)){CallDiagnostics.event(c,"PUSH_ALREADY_PRESENTED");return}
         val remaining=(data["expires"]?.toLongOrNull()?:0)-System.currentTimeMillis()
         if(data["event"]!="ring"||remaining !in 1..60000||!CallNetwork.enabled(c)||!CallBackendAccess.ready(c)||CallNetwork.active!=null)return
         CallPushWork.schedule(c,"history",id)
@@ -71,7 +90,12 @@ object CallPush {
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName(CallIdentity.remote(c,data["contact"].orEmpty())).setImportant(true).build(),decline,action(true)))
             .setTimeoutAfter(remaining).setOnlyAlertOnce(true).build()
         notification.flags=notification.flags or Notification.FLAG_INSISTENT
-        runCatching {NotificationManagerCompat.from(c).notify(id.hashCode(),notification);CallDiagnostics.event(c,"PUSH_NOTIFICATION_POSTED")}
+        runCatching {
+            val posted=surface.post(id){
+                if(CallNetwork.active==null)NotificationManagerCompat.from(c).notify(id.hashCode(),notification)
+            }
+            if(posted && CallNetwork.active==null)CallDiagnostics.event(c,"PUSH_NOTIFICATION_POSTED")
+        }
             .onFailure { CallDiagnostics.event(c,"PUSH_NOTIFICATION_FAILED") }
     }
 }

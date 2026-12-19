@@ -53,8 +53,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state);id=intent.getStringExtra("callId").orEmpty()
         if(!id.matches(Regex("[a-f0-9]{48}"))||!CallNetwork.enabled(this)){finish();return}
-        CallPush.presentedId=id;CallPush.watch(this)
-        androidx.core.app.NotificationManagerCompat.from(this).cancel(id.hashCode())
+        if(!CallPush.watch(this,id)){finish();return}
         ringtone=runCatching{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)).also{
             if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
             it.play()
@@ -85,14 +84,23 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
         }.start()
     }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){super.onRequestPermissionsResult(code,permissions,results);if(code==854&&results.isNotEmpty()&&results.all{it==android.content.pm.PackageManager.PERMISSION_GRANTED})answer()}
-    private fun close(){if(done)return;done=true;handler.removeCallbacksAndMessages(null);if(::id.isInitialized)CallPush.cancel(this,id);finish()}
+    private fun close(){
+        if(done)return
+        done=true
+        handler.removeCallbacksAndMessages(null)
+        ringtone?.stop()
+        if(::id.isInitialized)CallPush.cancel(this,id)
+        CallPush.unwatch(this)
+        finish()
+    }
     override fun onNewIntent(value:android.content.Intent){
         super.onNewIntent(value)
-        if(value.getStringExtra("callId")!=id){close();startActivity(value);return}
+        // A late intent from another call must never close this one.
+        if(done || value.getStringExtra("callId")!=id)return
         if(value.getStringExtra("callId")==id && value.getBooleanExtra("accept",false)){
             intent=value
             if(offer!=null){intent.removeExtra("accept");answer()}
         }
     }
-    override fun onDestroy(){CallPush.unwatch(this);handler.removeCallbacksAndMessages(null);ringtone?.stop();if(::id.isInitialized&&CallPush.presentedId==id)CallPush.presentedId=null;done=true;super.onDestroy()}
+    override fun onDestroy(){CallPush.unwatch(this);handler.removeCallbacksAndMessages(null);ringtone?.stop();done=true;super.onDestroy()}
 }

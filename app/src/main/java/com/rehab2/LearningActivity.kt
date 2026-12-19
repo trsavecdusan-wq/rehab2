@@ -149,7 +149,10 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 }
             },if(right)1200L else 2100L)
         }else target?.let{item->
-            root.post{if(valid()&&!answered){wordPlayed=true;speak(item)}}
+            root.post{if(valid()&&!answered){
+                if(mode=="sequence_next")speakSequencePrompt(item)
+                else {wordPlayed=true;speak(item)}
+            }}
         }
     }
 
@@ -378,22 +381,54 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         target=items[(round+(if(automatic)offset else 0)+if(mode=="sequence_next")1 else 0)%items.size];choices=(listOf(target!!)+items.filter{it.id!=target!!.id}.shuffled().take(level-1)).shuffled()
         helped=false;answered=false;wordPlayed=false;responseElapsed=0;shown=SystemClock.elapsedRealtime();renderQuestion();persist("ACTIVE")
     }
-    private fun image(item:LearningCatalog.Item,parent:LinearLayout){
-        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));return}
+    private fun sequencePrompt(item:LearningCatalog.Item):LearningCatalog.Item =
+        items[LessonCollections.sequencePrompt(items.size,items.indexOfFirst{it.id==item.id})]
+    private fun speakSequencePrompt(item:LearningCatalog.Item) {
+        val lang=record.getString("instructionLanguage")
+        val previous=sequencePrompt(item)
+        speech.play(instruction("content.learning.next","word" to previous.word(lang)),lang,settings.optString("voice"))
+    }
+    private fun image(item:LearningCatalog.Item,parent:LinearLayout,loaded:(Boolean)->Unit={}){
+        if(category=="personal" && item.file.isBlank() && item.asset.isBlank() && item.glyph.isBlank()){
+            loaded(false);return
+        }
+        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));loaded(true);return}
         val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(if(choices.size<=2)192 else 148)))
         val token=screen;worker.execute{val bitmap=runCatching {
             val options=BitmapFactory.Options().apply{inSampleSize=2}
-            if(item.file.isNotBlank())repo.file(owner,item.file)?.let{BitmapFactory.decodeFile(it.path,options)} else assets.open("NovaRehab/icons/system/${item.asset}").use{BitmapFactory.decodeStream(it,null,options)}
-        }.getOrNull();runOnUiThread{if(current()&&screen==token)image.setImageBitmap(bitmap) else bitmap?.recycle()}}
+            if(item.file.isNotBlank())repo.file(owner,item.file)?.let{file->
+                options.inJustDecodeBounds=true
+                BitmapFactory.decodeFile(file.path,options)
+                val sample=LessonCollections.photoSample(options.outWidth,options.outHeight)?:return@let null
+                options.inSampleSize=sample
+                options.inJustDecodeBounds=false
+                BitmapFactory.decodeFile(file.path,options)
+            } else assets.open("NovaRehab/icons/system/${item.asset}").use{BitmapFactory.decodeStream(it,null,options)}
+        }.getOrNull();runOnUiThread{if(current()&&screen==token){
+            image.setImageBitmap(bitmap)
+            loaded(bitmap!=null)
+        } else bitmap?.recycle()}}
     }
     private fun renderQuestion(){val s=session?:return;val item=target?:return;val token=s.generation();val index=round
         page("${LearningCatalog.category(category,uiLanguage())} • ${round+1}/${settings.getInt("rounds")}")
         val pageId=screen
         message.text=instruction("content.learning.choose")
+        val reference=mode in listOf("sequence_next","same_image","image_word","object_photo")
+        val presentation=LessonCollections.Presentation(pageId,choices.size+if(reference)1 else 0)
+        val tiles=mutableListOf<LinearLayout>()
+        fun visible(slot:Int,ok:Boolean) {
+            if(!current() || screen!=pageId || session!==s || !s.resultAllowed(owner,token))return
+            if(!ok)message.text=t("web.play.noPhotos")
+            if(presentation.loaded(screen,slot,ok)){
+                tiles.forEach{it.isEnabled=true}
+                if(!answered)shown=SystemClock.elapsedRealtime()
+                if(automatic && !answered)guidance(s)
+            }
+        }
         if(mode=="sequence_next"){
-            val previous=items[round%items.size];image(previous,root)
+            val previous=sequencePrompt(item);image(previous,root){visible(choices.size,it)}
             message.text=instruction("content.learning.next","word" to previous.word(wordLanguage()))
-        }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root)
+        }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root){visible(choices.size,it)}
         else if(mode!="spoken_image")root.addView(TextView(this).apply{RehabDesign.text(this);text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
         button(t("screen.learning.4900a261670e")){if(s.resultAllowed(owner,token)){if(wordPlayed)record.put("repeats",record.getInt("repeats")+1);if(mode!="spoken_image"){helped=true;record.put("help",record.getInt("help")+1)};wordPlayed=true;speak(item)}}
         if(automatic){
@@ -419,9 +454,15 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row)
             (if(left)rowItems else rowItems.reversed()).forEach{option->val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(0xffe6eef4.toInt());minimumHeight=dp(140);isClickable=true;isFocusable=true}
                 row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
-                if(mode=="image_word")card.addView(TextView(this).apply{RehabDesign.text(this);text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
+                val slot=tiles.size
+                tiles.add(card)
+                card.isEnabled=false
+                if(mode=="image_word"){
+                    card.addView(TextView(this).apply{RehabDesign.text(this);text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})
+                    visible(slot,option.word(wordLanguage()).isNotBlank())
+                } else image(option,card){visible(slot,it)}
                 card.contentDescription=option.word(wordLanguage())
-                card.setOnClickListener{if(!current()||!foreground||busy||screen!=pageId||session!==s||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
+                card.setOnClickListener{if(!presentation.ready(screen)||!current()||!foreground||busy||screen!=pageId||session!==s||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
                     speech.stop();answered=true;val correct=option.id==item.id;val key=if(correct)"correct" else "incorrect";record.put(key,record.getInt(key)+1)
                     record.getJSONArray("responses").put(JSONObject().put("correct",correct).put("help",helped).put("ms",responseElapsed+SystemClock.elapsedRealtime()-shown).put("item",item.id))
                     message.text=if(correct)t("screen.learning.d9d26d5e4662")else t("screen.learning.eb1574bd99ed")
@@ -444,12 +485,13 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 }
             }
         }
-        if(automatic){beginUsage();guidance(s);return}
+        if(automatic){beginUsage();if(answered)guidance(s);return}
         button(t("screen.learning.48d25c032261")){if(!answered&&s.resultAllowed(owner,token)){helped=true;record.put("help",record.getInt("help")+1);message.text=t("screen.learning.50f673359e39")+" "+item.word(wordLanguage());image(item,root)}}
         button(t("screen.learning.dc77e25e8459")){if(s.resultAllowed(owner,token)){
             record.put("repeats",record.getInt("repeats")+1)
             val language=record.getString("instructionLanguage")
-            speech.play(com.rehab2.settings.L10n.text("content.learning.choose",language),language,settings.optString("voice"))
+            if(mode=="sequence_next")speakSequencePrompt(item)
+            else speech.play(com.rehab2.settings.L10n.text("content.learning.choose",language),language,settings.optString("voice"))
         }}
         if(answered)button(t("screen.learning.c3528155a310")){if(round==index&&s.resultAllowed(owner,token)){round++;nextQuestion()}}
         button(t("screen.learning.7d03e278e7bb")){pauseSession()};button(t("screen.learning.9a8b424098c6")){stopSession();home()}

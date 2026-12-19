@@ -410,6 +410,35 @@ public class GuideSyncTest {
             ok(!policy.permits(7,8,before,after,false));
         }
     }
+    static void incomingSurfaces() throws Exception {
+        var clock=new java.util.concurrent.atomic.AtomicLong(1);
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try{
+            for(int i=0;i<60;i++){
+                var surface=new com.rehab2.calls.IncomingSurface(clock::get);
+                var seen=new java.util.concurrent.atomic.AtomicBoolean();
+                Object full=new Object(),old=new Object();
+                var start=new java.util.concurrent.CountDownLatch(1);
+                var poll=pool.submit(()->{start.await();return surface.show("alpha",full,()->{seen.set(false);return Unit.INSTANCE;});});
+                var push=pool.submit(()->{start.await();return surface.post("alpha",()->{seen.set(true);return Unit.INSTANCE;});});
+                start.countDown();
+                ok(poll.get());
+                push.get();
+                ok(!seen.get() && !surface.eligible("alpha"));
+                surface.leave(old);
+                ok(!surface.show("alpha",old,()->Unit.INSTANCE));
+                surface.stop("alpha",()->{seen.set(false);return Unit.INSTANCE;});
+                surface.leave(full);
+                ok(!surface.post("alpha",()->{throw new AssertionError("late notification");}));
+                ok(surface.eligible("beta"));
+                surface.stop("beta",()->Unit.INSTANCE);
+                ok(!surface.eligible("alpha")&&!surface.eligible("beta"));
+                clock.addAndGet(120000);
+                ok(surface.eligible("alpha")&&surface.eligible("beta"));
+            }
+        }finally{pool.shutdownNow();}
+    }
+
     static void tileBindings(){
         var press=new com.rehab2.aac.AacTilePress();
         var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
@@ -436,6 +465,7 @@ public class GuideSyncTest {
         ok(press.finish(tile,0,Float.NaN,20,true,1,80)==ignore);
     }
     public static void main(String[] args)throws Exception{
+        incomingSurfaces();
         tileBindings();
         callSymbolPolicy();
         resetWhileShowing();

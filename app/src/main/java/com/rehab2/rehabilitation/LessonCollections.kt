@@ -9,6 +9,37 @@ object LessonCollections {
         "routine" to listOf("days","clock","date","sequence"),
         "symbols" to listOf("letters","numbers")
     )
+    /** Zero-based prompt and answer stay adjacent even after an adaptive start,
+     * a wrap to morning, or resuming an exercise. Never read the solution aloud
+     * as the question. */
+    fun sequencePrompt(size:Int,target:Int):Int{
+        require(size>=2 && target in 0 until size)
+        return (target+size-1)%size
+    }
+
+    /** All targets and the reference must be visible before an attempt counts.
+     * Each render owns its barrier. Repeated, cancelled or stale loads cannot
+     * make another page ready. Skip, pause, help and exit stay independent. */
+    class Presentation(private val page:Long, count:Int) {
+        private val waiting=BooleanArray(count.also{require(it in 2..4)}){true}
+        private var failed=false
+        fun loaded(current:Long,slot:Int,ok:Boolean):Boolean {
+            if(page!=current || slot !in waiting.indices || !waiting[slot])return false
+            waiting[slot]=false
+            failed=failed || !ok
+            return ready(current)
+        }
+        fun ready(current:Long)=current==page && !failed && waiting.none{it}
+    }
+
+    /** Bound each personal target independently without changing the source. */
+    fun photoSample(width:Int,height:Int):Int? {
+        if(width !in 1..16000 || height !in 1..16000 || width.toLong()*height>48000000L)return null
+        var sample=1
+        while(maxOf(width,height)>768*sample)sample*=2
+        return sample
+    }
+
     /** A photo with a missing reference remains available in other modes. */
     fun matchingPhotos(items:List<LearningCatalog.Item>):List<LearningCatalog.Item>{
         val known=LearningCatalog.objects.map{it.id}.toSet()
