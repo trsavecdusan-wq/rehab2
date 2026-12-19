@@ -70,15 +70,20 @@ export function createCallReviewer({usage,apiKey=process.env.OPENAI_API_KEY,mode
   })});
   if(!r.ok)fail(502,'Review unavailable');const d=await r.json(),raw=d.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text;
   const result=JSON.parse(raw||'{}');
+  signal.throwIfAborted();
   // Match by server-issued sequence only; never replace the original or trust extra rows.
   for(const row of rows){
    const matches=(Array.isArray(result.translations)?result.translations:[]).filter(t=>t?.seq===row.seq);
    const t=matches.length===1?matches[0]:null;
-   if(t&&typeof t.language==='string'&&/^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/.test(t.language)){
-    const translations=Object.fromEntries(supportedLanguages.filter(lang=>boundedText(t.translations?.[lang],6000)).map(lang=>[lang,lang===t.language?row.text:t.translations[lang].trim()]));
+   if(t&&typeof t.language==='string'&&/^[a-z]{2,5}(-[a-z0-9]{2,8}){0,3}$/i.test(t.language)){
+    // sl-SI and uk-Cyrl-UA refer to the same originals as their base packs.
+    // Keep an unrecognised regional variant intact for the original label.
+    const tag=t.language.toLowerCase(),base=tag.split('-')[0];
+    const original=supportedLanguages.includes(base)?base:tag;
+    const translations=Object.fromEntries(supportedLanguages.filter(lang=>boundedText(t.translations?.[lang],6000)).map(lang=>[lang,lang===original?row.text:t.translations[lang].trim()]));
     // A provider cannot rewrite an original by calling it a same-language translation.
-    if(supportedLanguages.includes(t.language))translations[t.language]=row.text;
-    row.language=t.language;row.translations=translations;
+    if(supportedLanguages.includes(original))translations[original]=row.text;
+    row.language=original;row.translations=translations;
     if(translations.sl)row.translationSl=translations.sl; // legacy APK compatibility only
    }
   }

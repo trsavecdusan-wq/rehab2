@@ -185,3 +185,11 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] V SL in UK ponudi dve pijači ter vprašaj za drugo možnost. Po 15 sekundah, zamenjavi jezika ali izklopu zajema se prejšnja ponudba ne uporablja.
 - [ ] Preveri prihod klica med izbiro jezika, obvestilom o prepisu, ponudbo osebnega paketa in med predvajanjem. Ne potrdi pripadajoče ponudbe z dvigom klica.
 - [ ] V dnevnem programu izbira TV odpre le meni, izbira pogovora le stike. Preveri, da ni samodejnega predvajanja ali klicanja in da se po menjavi profila nič ne odpre.
+
+## Dopolnitev za merjenje, prehod med ključi in prepis
+
+- [ ] Na izmišljenem profilu naj bo najprej vključena samo osnovna statistika. Brez dodatne privolitve se trajanje komunikacije ne meri. Po vključitvi preveri oznako, dotik, pomoč, prekinitev govora, mirovanje, telefonski klic in izklop. Primerjaj s časom na zunanji štoparici. V zapisih ne sme biti položajev, zvoka ali vsebine sporočil.
+- [ ] Ustvari dve različni spremembi istega polja brez povezave. Preveri spor, obnovi dovoljenje za isti profil v naslednji generaciji ključa in preveri možnosti pred odločitvijo. Različica starega ključa se brez izbire ne objavi. Po preklicu obsega se stare možnosti ne ponudijo. Poskusi uporabiti zastarel pregled po novi spremembi.
+- [ ] Na vsaki globini in strani podikon preveri NE, tudi takoj po začetku govora ter po menjavi števila stolpcev. Preveri en sam korak, natančno številko strani in vsa stalna mesta.
+- [ ] Pri lastnem testnem besedilu preveri prikaz izvirnika in ločenega prevoda SL/UK, manjkajoč prevod, besedilo z zanikanjem in preklic pred prikazom. Pošlji le v ločen testni predal z dovoljenjem.
+- [ ] Z umetnim ponudnikom preveri neodvisni omejitvi porabe, izčrpanje, menjavo meseca UTC in predvajanje iz predpomnilnika po izčrpanju.

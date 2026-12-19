@@ -36,7 +36,7 @@ object MailReports {
         return (if(synthetic)t("synthetic")+"\n\n" else "")+t("reviewNotice")+"\n\n"+t("drafts")+"\n"+drafts+"\n\n"+t("partial")+"\n"+(if(unavailable)t("unavailable")+"\n" else "")+
             rows.joinToString("\n\n"){r->val source=r.optString("source");t("source")+": "+when(source){"patient","patient_microphone"->t("patientSource");"peer","peer_microphone"->t("peerSource");"communicator_text"->t("communicatorSource");"synthetic_test"->t("syntheticSource");else->t("unknownSource")}+"\n"+
                 L10n.text("ui.original",language)+" ["+r.optString("language")+"]: "+r.optString("text")+
-                (if(r.optString("language")==language)"" else "\n"+L10n.text("mail.translationIn",language,"language" to L10n.languageName(language,language))+": "+
+                (if(r.optString("language").substringBefore('-').equals(language,ignoreCase=true))"" else "\n"+L10n.text("mail.translationIn",language,"language" to L10n.languageName(language,language))+": "+
                     (r.optJSONObject("translations")?.optString(language).orEmpty().ifBlank { if(language=="sl")r.optString("translationSl") else "" }).ifBlank{t("translationMissing")})}+"\n"
     }
     fun missed(language:String,caller:String,callee:String,at:Long):String {

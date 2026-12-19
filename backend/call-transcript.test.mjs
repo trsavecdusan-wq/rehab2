@@ -227,3 +227,29 @@ test('hangup overtaking stop discards transcript from the final report',async()=
  const report=await f.patient('finishReview',{catalog:[]});
  assert.deepEqual(report.rows,[]);assert.equal(report.call.transcription,false);
 });
+
+test('regional SL/UK and mixed rows stay separate from translations despite reordering',async()=>{
+ const rows=[{seq:5,text:'Ne želim vode.'},{seq:6,text:'Я не хочу води.'},{seq:7,text:'Čaj або кава?'}];
+ const translations=[
+  {seq:6,language:'uk-Cyrl-UA',translations:{sl:rows[0].text,uk:'Wrong'}},
+  {seq:7,language:'mixed',translations:{uk:'Чай або кава?',sl:'Čaj ali kava?'}},
+  {seq:5,language:'SL-si',translations:{sl:'Wrong',uk:rows[1].text}}];
+ const reviewer=createCallReviewer({apiKey:'synthetic',fetcher:async()=>({ok:true,json:async()=>({
+  output:[{content:[{type:'output_text',text:JSON.stringify({translations,proposals:[]})}]}]})})});
+ const original=rows.map(r=>r.text);
+ await reviewer({rows,catalog:[],signal:new AbortController().signal});
+ assert.deepEqual(rows.map(r=>r.text),original);
+ assert.deepEqual(rows.map(r=>r.language),['sl','uk','mixed']);
+ for(const r of rows.slice(0,2))assert.deepEqual(r.translations,{sl:original[0],uk:original[1]});
+ assert.equal(rows[2].translations.uk,'Чай або кава?');
+ assert.equal(rows[2].translationSl,'Čaj ali kava?');
+});
+test('revocation while parsing the review cannot attach a late translation',async()=>{
+ const ctl=new AbortController(),rows=[{seq:1,text:'Ne.'}];
+ const reviewer=createCallReviewer({apiKey:'synthetic',fetcher:async()=>({ok:true,json:async()=>{
+  ctl.abort();
+  return {output:[{content:[{type:'output_text',text:JSON.stringify({translations:[{seq:1,language:'sl',translations:{uk:'Ні.'}}],proposals:[]})}]}]};
+ }})});
+ await assert.rejects(reviewer({rows,catalog:[],signal:ctl.signal}),{name:'AbortError'});
+ assert.deepEqual(rows,[{seq:1,text:'Ne.'}]);
+});

@@ -26,6 +26,19 @@ public final class MonitoringLanguageTest {
             check(!MonitoringText.INSTANCE.line("secret user token",0,"",null,lang).contains("secret user token"),"Unknown event code exposed arbitrary text");
             check(!MonitoringText.INSTANCE.detail("",null,lang).contains("null"),"Empty original rendered as null");
         }
+        var reports=com.rehab2.settings.MailReports.INSTANCE;
+        for(String tag:java.util.List.of("SL-si","uk-Cyrl-UA")){
+            boolean sl=tag.startsWith("SL");
+            String nativeText=sl?"Ne želim vode.":"Я не хочу води.";
+            String translated=sl?"Я не хочу води.":"Ne želim vode.";
+            String local=sl?"sl":"uk", other=sl?"uk":"sl";
+            var row=new JSONObject().put("language",tag).put("text",nativeText)
+                .put("translations",new JSONObject().put(local,"DO NOT DISPLAY").put(other,translated));
+            var body=reports.callBody(local,java.util.List.of(row),new org.json.JSONArray(),false,true);
+            check(body.contains(nativeText) && !body.contains("DO NOT DISPLAY") && !body.contains(translated),"Regional original duplicated");
+            var remote=reports.callBody(other,java.util.List.of(row),new org.json.JSONArray(),false,true);
+            check(remote.contains(nativeText) && remote.indexOf(translated)>remote.indexOf(nativeText),"Lost original or separate translation");
+        }
         try{MonitoringText.INSTANCE.jsonLine(event,"de");throw new AssertionError("Unsupported language used SL fallback");}
         catch(IllegalArgumentException expected){checks++;}
         System.out.println("PASS: "+checks+" monitoring event languages, durable metadata and original Unicode checks");
