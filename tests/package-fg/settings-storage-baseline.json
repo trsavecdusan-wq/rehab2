@@ -114,7 +114,7 @@
       "encrypted_database": 2
     },
     "app/src/main/java/com/rehab2/aac/PatientProfileSettings.kt": {
-      "profile_document": 1
+      "profile_document": 2
     },
     "app/src/main/java/com/rehab2/aac/ScheduledReports.kt": {
       "preferences_typed_write": 2
@@ -237,7 +237,7 @@
     },
     "app/src/main/java/com/rehab2/data/ProfileReplica.kt": {
       "catalog_store": 1,
-      "profile_document": 2
+      "profile_document": 3
     },
     "app/src/main/java/com/rehab2/data/ProfileExchange.kt": {
       "encrypted_database": 7
@@ -317,7 +317,7 @@
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/patient/PatientProfileStore.kt": {
-      "profile_document": 1
+      "profile_document": 2
     },
     "app/src/main/java/com/rehab2/patient/PersonalIconZip.java": {
       "file_write": 2
@@ -376,6 +376,7 @@
       "preferences_open": 1
     },
     "app/src/main/java/com/rehab2/settings/L10n.kt": {
+      "encrypted_database": 2,
       "preferences_open": 13,
       "preferences_typed_write": 7
     },
@@ -404,7 +405,7 @@
     },
     "app/src/main/java/com/rehab2/TherapyActivity.kt": {
       "encrypted_database": 1,
-      "profile_document": 5
+      "profile_document": 6
     },
     "app/src/main/java/com/rehab2/update/ApkDownloadManager.kt": {
       "file_write": 1

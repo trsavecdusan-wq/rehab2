@@ -41,7 +41,7 @@ internal object ProfileExchange {
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
             row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
             row.optLong("start",0),row.optLong("end",Long.MAX_VALUE),row.optInt("exchangeVersion",2))
-        check(grant.version==2 || (grant.version in 3..130 && row.has("enrollment")))
+        check(grant.version==2 || (grant.version in 3..258 && row.has("enrollment")))
         if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
             row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
@@ -244,7 +244,7 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
-            val reviewed=server.optInt("exchangeVersion",1) in 2..130
+            val reviewed=server.optInt("exchangeVersion",1) in 2..258
             val version=if(reviewed)grant.version else 1
             if(reviewed){
                 guide.exchangeCutoff(permission)?.let{offer("progress",it.getString("eventId"),it)}
@@ -322,7 +322,7 @@ internal object ProfileExchange {
                             check(reviewed)
                             GuideExchange.receive(db,patient,delta.id,value,permission)
                         }
-                        "contact","profile","reporting","proposal","language"->checkNotNull(replica).fields.receive(delta.kind,delta.id,value)
+                        "contact","profile","reporting","proposal","language","reportLocale"->checkNotNull(replica).fields.receive(delta.kind,delta.id,value)
                         "favorite"->{
                             val music=value.has("media")
                             check(reviewed && TvBookmarks.permitted(grant.version,music))

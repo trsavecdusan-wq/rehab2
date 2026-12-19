@@ -28,7 +28,7 @@ internal class TvBookmarks @JvmOverloads constructor(
                 key
             }.also{require(it==it.distinct().sorted())}
         }
-        fun permitted(version:Int,music:Boolean)=version in 3..130 && ((version-3) and (if(music)2 else 1))!=0
+        fun permitted(version:Int,music:Boolean)=version in 3..258 && ((version-3) and (if(music)2 else 1))!=0
         fun scope(tv:Boolean,music:Boolean)=3+(if(tv)1 else 0)+(if(music)2 else 0)
         // The encrypted payload distinguishes the two kinds. Keep the existing
         // four-field TV format unchanged and never accept a guessed discriminator.

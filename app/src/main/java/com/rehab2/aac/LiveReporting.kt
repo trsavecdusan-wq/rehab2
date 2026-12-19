@@ -175,7 +175,7 @@ object LiveReporting {
         }
         if (existing.count { it.name.startsWith("mail-") } >= 50) { status = com.rehab2.settings.L10n.message("screen.monitor.a7f659fb8963"); return false }
         L10n.init(c)
-        val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
+        val deliveries=JSONArray(to.map{address->val language=(if(com.rehab2.calls.CallNetwork.peer(c))L10n.recipient(c,address) else L10n.recipient(c,address,patient))?:L10n.professional(c);val text=texts.getValue(language)
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
         check(valid())

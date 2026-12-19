@@ -21,6 +21,14 @@ internal object ScheduledReports {
         }
     }
     fun addresses(c:Context)=AacEmailRecipients.load(c).map{it.trim()}.filter{it.isNotBlank()}.distinctBy{L10n.recipientKey(it)}
+    internal fun approvedLanguages(c:Context,profile:String):Set<String>{
+        val prefs=LiveReporting.reportingPrefs(c,profile)
+        if(profile!=LiveReporting.owner(c))return emptySet()
+        val local=addresses(c).map(L10n::recipientKey).toSet()
+        val enabled=defaults.keys.filter{prefs.getLong("enabled.$it",0)>0}
+        val targets=enabled.flatMap{prefs.getStringSet("to.$it",emptySet()).orEmpty()}
+        return if(profile==LiveReporting.owner(c))local.intersect(targets.toSet()) else emptySet()
+    }
     fun scope(c:Context,kind:String):List<String>{
         val allowed=LiveReporting.prefs(c).getStringSet("to.$kind",emptySet()).orEmpty()
         return addresses(c).filter{L10n.recipientKey(it) in allowed}

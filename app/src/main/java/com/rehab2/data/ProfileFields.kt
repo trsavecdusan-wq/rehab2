@@ -13,10 +13,10 @@ import java.util.UUID
 internal class ProfileFields(private val db:RehabDatabase,private val local:String,
     private val shared:String,private val epoch:Long,private val version:Int){
     companion object {
-        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64)
-        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64)
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64,"reportLanguages" to 128)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64,"reportLocale" to 128)
         val causal=bits.keys+"favorite"
-        fun enabled(version:Int,kind:String)=version in 7..130 && ((version-3) and bits.getValue(kind))!=0
+        fun enabled(version:Int,kind:String)=version in 7..258 && ((version-3) and bits.getValue(kind))!=0
         private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
             "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
             "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
@@ -71,6 +71,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
                     if(range==null)require(data in setOf("sl","uk"))
                     else require(data.toInt().toString()==data && data.toInt() in range)
                 }
+                "reportLocale"->require(field.matches(Regex("[a-f0-9]{64}")) && data in setOf("sl","uk"))
                 "language"->require(field in languages && data in setOf("sl","uk"))
                 "contact"->decode(field,data)
                 "reporting"->require(schedule(field,data)==data)
@@ -82,6 +83,10 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
             GuideExchange.validateId(id)
             require(id !in TvBookmarks.parents(value))
             validate(kind,value.get("field") as String,value.get("data") as String)
+        }
+        fun localeRef(scope:String,recipient:String):String{
+            require(scope.isNotBlank() && recipient.matches(Regex("[a-f0-9]{64}")))
+            return hash("reportLocale:v1:$scope:$recipient")
         }
         private fun hash(s:String)=MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString(""){"%02x".format(it)}
     }

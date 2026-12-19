@@ -13,18 +13,18 @@ class FieldTransferTest extends GuideSyncTest {
         final ProfileFields fields;
         final ProfileJournal journal;
         final Map<ProfileFields.Ref,String> values=new HashMap<>();
-        boolean allow=true,stuck=false,interrupt=false;
+        boolean approved=true,allow=true,stuck=false,interrupt=false;
         int writes;
         Tablet(String profile,SecretKey key){
             db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
-            fields=new ProfileFields(db,owner,profile,3,130);
+            fields=new ProfileFields(db,owner,profile,3,258);
             journal=new ProfileJournal(db,owner,profile,3,new OutboxScope(owner,permission(),"scope",owner),()->key);
         }
         long permission(){return new PersonalGuide(db,owner).permission().getRevision();}
         FieldCoordinator open(){
             return new FieldCoordinator(db,fields,journal,()->{
                 if(!allow)throw new IllegalStateException();return Unit.INSTANCE;
-            },()->new HashMap<>(values),ref->"", (view,before,data,guard)->{
+            },()->new HashMap<>(values),ref->approved && ref.getKind().equals("reportLocale")?"local":"", (view,before,data,guard)->{
                 if(stuck || !values.getOrDefault(view.getRef(),"").equals(before))return false;
                 values.put(view.getRef(),data);writes++;
                 if(interrupt)throw new IllegalStateException("restarted before marker");
@@ -34,11 +34,11 @@ class FieldTransferTest extends GuideSyncTest {
         void deliver(Tablet to){
             for(var record:journal.dispatchBatch()){
                 String id=record.getString("eventId");
-                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),130);
+                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),258);
                 long n=to.journal.cursor();
                 to.journal.receive(n,page(packet,n+1),true,(delta,bytes)->{
-                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,130,null);
-                    to.journal.reconcile(delta,wire,130,to.permission());
+                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,258,null);
+                    to.journal.reconcile(delta,wire,258,to.permission());
                     to.fields.receive(delta.kind,delta.id,wire);
                     to.journal.rememberRemote(delta.eventId);
                     return Unit.INSTANCE;
@@ -99,6 +99,26 @@ class FieldTransferTest extends GuideSyncTest {
         b.stuck=false;
         b.open().choose(b.open().decisions().get(0),"12:00");
         b.deliver(a);ok(a.open().drain() && b.open().drain() && a.values.equals(b.values));
+        String recipient="b".repeat(64);
+        String code=rules.localeRef(patient,recipient);
+        ok(!code.equals(recipient) && !code.equals(rules.localeRef(id(),recipient)));
+        ok(!rules.enabled(130,"reportLocale") && rules.enabled(131,"reportLocale") && !rules.enabled(131,"language"));
+        rejects(()->rules.validate("reportLocale","test@example.invalid","uk"));
+        rejects(()->rules.validate("reportLocale",code,"uk:enabled"));
+        var store=new ReportLocales(a.db,a.owner);
+        store.write(recipient,null,"uk",()->Unit.INSTANCE);
+        rejects(()->store.write(recipient,null,"sl",()->Unit.INSTANCE));
+        int[] checks={0};
+        rejects(()->store.write(recipient,"uk","sl",()->{if(++checks[0]==2)throw new IllegalStateException();return Unit.INSTANCE;}));
+        ok(store.read(recipient).equals("uk") && new ReportLocales(a.db,b.owner).read(recipient)==null);
+        var locale=new ProfileFields.Ref("reportLocale",code);
+        a.values.put(locale,"sl");a.open().capture();a.deliver(b);
+        b.approved=false;
+        ok(b.open().drain() && !b.values.containsKey(locale) && b.open().decisions().isEmpty());
+        b.approved=true;
+        ok(b.open().drain() && "sl".equals(b.values.get(locale)));
+        b.values.put(locale,"uk");b.open().capture();b.deliver(a);
+        ok(a.open().drain() && "uk".equals(a.values.get(locale)));
         b.values.remove(contact);b.open().capture();
         ok(b.journal.pending().isEmpty() && a.values.containsKey(contact));
         System.out.println("PASS two synthetic field adapters, offline concurrent edits, interrupted projection and reviewed conflict");

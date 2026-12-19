@@ -35,6 +35,10 @@ class StorageInventoryTest(unittest.TestCase):
         self.assertEqual(audit.differences({"sources": {"one.kt": {"preferences_open": 2}}},
                                            {"sources": {"one.kt": {"preferences_open": 1}}}), ["one.kt"])
 
+    def test_profile_update_must_be_reviewed(self):
+        source = 'ProfileDocument.update(c) { doc -> } /* ProfileDocument.update(c) */'
+        self.assertEqual(audit.access_counts(audit.code_only(source)), {"profile_document": 1})
+
     def test_mask_retains_line_numbers_without_literals(self):
         source = 'val a="SECRET"\n// secret\nfile.writeText("PRIVATE")'
         masked = audit.code_only(source)

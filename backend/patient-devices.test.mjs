@@ -87,7 +87,7 @@ test('new tablet catches up across concurrent edits, offline retry and deletion'
 });
 test('all supported kinds, paging and contact boundaries including revocation',async()=>{
  const {api,devices:[a,b]}=await setup(),key=randomBytes(32),p='patient-a';
- const kinds='layout contentManifest imageChunk speechChunk translation contact callHistory profile learning statistics progress aiMemory proposal favorite reporting language'.split(' ');
+ const kinds='layout contentManifest imageChunk speechChunk translation contact callHistory profile learning statistics progress aiMemory proposal favorite reporting language reportLocale'.split(' ');
  for(const kind of kinds)await api.sync(p,a,seal(key,{kind,id:kind,eventId:kind,expected:0},{example:kind}));
  let cursor=0;const received=[];
  for(let i=0;i<10;i++){

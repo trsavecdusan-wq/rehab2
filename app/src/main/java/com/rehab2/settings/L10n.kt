@@ -180,6 +180,44 @@ object L10n {
         return number?.toDouble()?.takeIf{position.index==raw.length&&it.isFinite()}
     }
     fun recipientKey(address:String)=java.security.MessageDigest.getInstance("SHA-256").digest(address.trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
-    fun recipient(c:Context,address:String):String?{init(c);return c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).getString(recipientKey(address),null)?.takeIf{it in packs}}
-    fun setRecipient(c:Context,address:String,language:String){init(c);requireLanguage(language);require(android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches());check(c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).edit().putString(recipientKey(address),language).commit())}
+    internal fun legacyLanguage(c:Context,key:String)=c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE)
+        .getString(key,null)
+    private fun recipientOwner(c:Context):String?{
+        if(com.rehab2.calls.CallNetwork.peer(c))return null
+        return com.rehab2.aac.LiveReporting.owner(c).takeIf{owner->
+            runCatching{java.util.UUID.fromString(owner).toString()==owner}.getOrDefault(false)
+        }
+    }
+    fun recipient(c:Context,address:String):String?{
+        init(c)
+        val owner=recipientOwner(c)
+        val key=recipientKey(address)
+        return if(owner==null)legacyLanguage(c,key)?.takeIf{it in packs}
+            else recipient(c,address,owner)
+    }
+    internal fun recipient(c:Context,address:String,owner:String):String?{
+        init(c)
+        val key=recipientKey(address)
+        check(owner==recipientOwner(c))
+        val selected=if(com.rehab2.data.RehabDatabase.exists(c))
+            com.rehab2.data.RehabDatabase(c).use{com.rehab2.data.ReportLocales(it,owner).read(key)} else null
+        check(owner==recipientOwner(c))
+        return (selected?:legacyLanguage(c,key))?.takeIf{it in packs}
+    }
+    fun setRecipient(c:Context,address:String,language:String){
+        init(c)
+        requireLanguage(language)
+        require(android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches())
+        val key=recipientKey(address)
+        val owner=recipientOwner(c)
+        if(owner==null){
+            check(com.rehab2.calls.CallNetwork.peer(c))
+            check(c.getSharedPreferences("report_recipient_languages",Context.MODE_PRIVATE).edit().putString(key,language).commit())
+            return
+        }
+        com.rehab2.data.RehabDatabase(c).use{
+            val store=com.rehab2.data.ReportLocales(it,owner)
+            store.write(key,store.read(key),language){check(owner==recipientOwner(c))}
+        }
+    }
 }

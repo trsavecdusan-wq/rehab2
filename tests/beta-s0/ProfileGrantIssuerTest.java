@@ -116,8 +116,8 @@ public class ProfileGrantIssuerTest {
             review.put("musicBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
             review.remove("musicBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         }
-        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages"};
-        for(int v:new int[]{7,11,19,34,35,66,67,130}){
+        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages","reportLanguages"};
+        for(int v:new int[]{7,11,19,34,35,66,67,130,131,258}){
             review.put("exchangeVersion",v);
             for(int j=0;j<flags.length;j++){
                 review.remove(flags[j]);

@@ -21,6 +21,10 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
     }
     private fun directory()=CallContactStore.read(c,g.local).also{check(!it.damaged)}.contacts
         .associateBy{CallContactStore.identity(it.iconId)}
+    private val locales=ReportLocales(db,g.local)
+    private fun approved()=ScheduledReports.approvedLanguages(c,g.local).associateBy{
+        ProfileFields.localeRef(g.shared,it)
+    }
     private fun snapshot():Map<Ref,String>{
         allowed()
         val result=linkedMapOf<Ref,String>()
@@ -36,6 +40,12 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
             for(key in ProfileFields.languages){
                 val value=runCatching{ProfileFields.language(doc,key)}.getOrNull()?:continue
                 if(value.isNotEmpty())result[Ref("language",key)]=value
+            }
+        }
+        if(ProfileFields.enabled(g.version,"reportLocale")){
+            for((field,recipient) in approved()){
+                val lang=locales.read(recipient)?:continue
+                if(lang=="sl" || lang=="uk")result[Ref("reportLocale",field)]=lang
             }
         }
         if(ProfileFields.enabled(g.version,"reporting")){
@@ -58,7 +68,11 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         return result
     }
 
-    private fun baseline(r:Ref)=if(r.kind=="contact")ProfileFields.guard(directory()[r.field]) else ""
+    private fun baseline(r:Ref)=when(r.kind){
+        "contact"->ProfileFields.guard(directory()[r.field])
+        "reportLocale"->approved()[r.field].orEmpty()
+        else->""
+    }
     private fun project(view:ProfileFields.View,old:String,data:String,review:String?):Boolean{
         val r=view.ref
         allowed()
@@ -72,6 +86,17 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
                     check(com.rehab2.calls.CallNetwork.active==null)
                     allowed()
                     ProfileFields.applyLanguage(doc,r.field,old,data)
+                }
+            }
+            "reportLocale"->{
+                val recipient=approved()[r.field]?:return false
+                val local=locales.read(recipient)
+                if(local.orEmpty()!=old || (review!=null && review!=recipient))return false
+                // A pre-profile choice is local only. Do not silently override it.
+                if(local==null && review==null && com.rehab2.settings.L10n.legacyLanguage(c,recipient)!=null)return false
+                locales.write(recipient,local,data){
+                    allowed()
+                    check(approved()[r.field]==recipient)
                 }
             }
             "reporting"->ScheduledReports.applyTimes(c,g.local,r.field,old,data,::allowed)

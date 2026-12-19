@@ -21,10 +21,15 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
         }
     }
 
+    // A destination outside this device's approved list is never actionable.
+    // Keep causal history encrypted so a later revision can still be checked.
+    private fun actionable()=fields.unsettled().filter{
+        it.ref.kind!="reportLocale" || baseline(it.ref).isNotBlank()
+    }
     fun drain():Boolean{
         allowed()
         val live=snapshot()
-        for(view in fields.unsettled()){
+        for(view in actionable()){
             val current=live[view.ref]?:""
             val target=view.choices.singleOrNull()?:continue
             if(current!=target){
@@ -35,19 +40,20 @@ internal class FieldCoordinator(private val db:RehabDatabase,val fields:ProfileF
             allowed()
             fields.applied(view,target)
         }
-        return fields.unsettled().isEmpty()
+        return actionable().isEmpty()
     }
 
     data class Decision(val view:ProfileFields.View,val local:String,val guard:String)
     fun decisions():List<Decision>{
         allowed()
         val current=snapshot()
-        return fields.unsettled().map{Decision(it,current[it.ref]?:"",baseline(it.ref))}
+        return actionable().map{Decision(it,current[it.ref]?:"",baseline(it.ref))}
     }
     /** Compare the protected review with both stores again before acting. */
     fun choose(decision:Decision,selected:String){
         allowed()
         val view=decision.view
+        check(view.ref.kind!="reportLocale" || decision.guard.isNotBlank())
         check(selected.isNotEmpty() && (selected==decision.local || selected in view.choices))
         check(fields.read(view.ref)==view && (snapshot()[view.ref]?:"")==decision.local)
         allowed()

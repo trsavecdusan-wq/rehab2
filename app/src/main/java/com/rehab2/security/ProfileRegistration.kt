@@ -46,7 +46,7 @@ internal object ProfileRegistration {
         }
         val pub=store().getCertificate(alias).publicKey.encoded
         check(validate(c,local)==(device to permission))
-        require(fields in 0..124 && fields%4==0)
+        require(fields in 0..252 && fields%4==0)
         return JSONObject().put("version",1).put("maxExchange",com.rehab2.data.TvBookmarks.scope(bookmarks,music)+fields).put("device",device).put("profile",local)
             .put("permission",permission).put("shared",prior?.getString("shared")?:"")
             .put("previous",prior?.getLong("epoch")?:0L)
@@ -64,8 +64,8 @@ internal object ProfileRegistration {
         check(ProfileKeyEnvelope.digest(ks.getCertificate(alias).publicKey.encoded)==packet.getString("recipient"))
         val shared=packet.getString("shared")
         val epoch=packet.getLong("epoch")
-        val version=if(!packet.has("exchangeVersion"))2 else (packet.get("exchangeVersion") as Int).also{require(it in 3..130)}
-        require(fields==((version-3).coerceAtLeast(0) and 124))
+        val version=if(!packet.has("exchangeVersion"))2 else (packet.get("exchangeVersion") as Int).also{require(it in 3..258)}
+        require(fields==((version-3).coerceAtLeast(0) and 252))
         for((name,bit) in com.rehab2.data.ProfileFields.flags){
             if((fields and bit)!=0)check(packet.opt(name)==true) else check(!packet.has(name))
         }

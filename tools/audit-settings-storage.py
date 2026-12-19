@@ -20,7 +20,7 @@ CALLS = {
     "file_write": r"\b(?:writeText|writeBytes|FileOutputStream|AtomicFile)\s*\(",
     "encrypted_database": r"\bRehabDatabase\s*(?:\.\s*open\s*)?\(",
     "catalog_store": r"\bSettingsStore\s*\(",
-    "profile_document": r"\bProfileDocument\s*\.\s*(?:read|write|save)\s*\(",
+    "profile_document": r"\bProfileDocument\s*\.\s*(?:read|write|save|update)\s*\(",
 }
 
 
@@ -114,7 +114,9 @@ def main():
     if args.check:
         changed = differences(result, json.loads(BASELINE.read_text(encoding="utf-8")))
         if changed:
-            print("REVIEW_REQUIRED storage access changed in:\n" + "\n".join(changed))
+            print("REVIEW_REQUIRED storage access changed in:")
+            for path in changed:
+                print(path, result["sources"].get(path, {}))
             return 1
         print("VERIFIED no unreviewed source-access additions/removals relative to the inventory.")
     return 0
