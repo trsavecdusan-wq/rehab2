@@ -27,8 +27,9 @@ object CallReview {
         val persisted=CallReportQueue.selections(c,call)
         val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optString("file").takeIf{it.isNotBlank()}?.let{java.io.File(it)}) }else selections[call.id].orEmpty()
         val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
-        val rows=result.optJSONArray("rows")?:JSONArray()
-        val proposals=result.optJSONArray("proposals")?:JSONArray()
+        val permitted=info.optBoolean("transcription",false)&&CallTranscription.enabled(c)
+        val rows=if(permitted)result.optJSONArray("rows")?:JSONArray() else JSONArray()
+        val proposals=if(permitted)result.optJSONArray("proposals")?:JSONArray() else JSONArray()
         if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
         val attachments=JSONArray()
         if(LiveReporting.callImages(c) && proposals.length()==0 && used.isNotEmpty())runCatching {
@@ -64,6 +65,7 @@ object CallReview {
     }
     @Synchronized fun accept(c:Context,call:CallNetwork.Active,result:JSONObject) {
         if(call.role!="patient"||CallNetwork.peer(c)||CallContactStore.patient(c)!=call.patient)return
+        if(!CallTranscription.enabled(c))return
         val rows=result.optJSONArray("rows")?:return
         val fresh=(0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optInt("seq")>cursor(call.id) }
         if(fresh.isEmpty())return

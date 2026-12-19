@@ -59,6 +59,25 @@ public class GuideSyncTest {
         return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
     }
     public static void main(String[] args)throws Exception{
+        var grant=new com.rehab2.calls.CallCaptureScope("synthetic-session");
+        ok(!grant.permits("synthetic-session",-1,true));
+        ok(!grant.observe("synthetic-session",1,false,true));
+        ok(!grant.observe("synthetic-session",1,true,true));
+        ok(grant.observe("synthetic-session",2,true,true));
+        ok(grant.permits("synthetic-session",2,true));
+        ok(!grant.observe("synthetic-session",3,false,true));
+        ok(!grant.permits("synthetic-session",2,true));
+        ok(grant.observe("synthetic-session",4,true,true));
+        ok(!grant.permits("synthetic-session",2,true));
+        ok(!grant.permits("synthetic-session",4,false));
+        ok(!grant.permits("synthetic-session",4,true));
+        ok(grant.observe("synthetic-session",5,true,true));
+        ok(!grant.permits("another-session",5,true));
+        ok(!grant.permits("synthetic-session",5,true));
+        ok(grant.observe("synthetic-session",6,true,true));
+        grant.close();
+        ok(!grant.permits("synthetic-session",6,true));
+        ok(!grant.observe("synthetic-session",7,true,true));
         SheetReviewTest.run();
         var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;
         for(int i=1;i<=100;i++)timer.add(9,"uk",i,2*i,i%2);

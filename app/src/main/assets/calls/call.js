@@ -338,7 +338,7 @@ function observeCaptureScope(r){
  const active=r.consent?.patient===true&&r.consent?.peer===true;
  if((captureEnabled&&!active)||captureEpoch!==r.captureEpoch){
   stopCapture();
-  if(cfg.role==='patient')NativeCall.question?.('');
+  if(cfg.role==='patient')NativeCall.question?.('',-1);
  }
  captureEpoch=r.captureEpoch;
 }
@@ -393,10 +393,10 @@ async function captureState(r){
  else if(!enabled&&captureEnabled)stopCapture();
  if(stopped||token!==captureGeneration)return;
  if(!enabled)$('captureStatus').textContent=t(myConsent?'web.transcriptionPeerOff':'web.transcriptionOff');
- if(cfg.role==='patient'&&!enabled)NativeCall.question?.('');
+ if(cfg.role==='patient'&&!enabled)NativeCall.question?.('',-1);
  for(const row of r.transcripts||[]){
   if(enabled&&cfg.role==='patient'&&row.source==='peer_microphone'&&row.seq>transcriptAfter&&typeof row.text==='string')
-   NativeCall.question?.(row.text.length<=512?row.text:'');
+   NativeCall.question?.(row.text.length<=512?row.text:'',captureEpoch);
   transcriptAfter=Math.max(transcriptAfter,row.seq);
  }
  if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed,captureEpoch}).then(r=>{if(stopped||token!==captureGeneration)return;for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.reviewReady');}).catch(()=>{if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.reviewRetry');}).finally(()=>{reviewSending=false;});}

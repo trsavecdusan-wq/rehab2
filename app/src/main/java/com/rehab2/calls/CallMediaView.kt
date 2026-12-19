@@ -32,6 +32,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val files=java.util.LinkedHashMap<String,File>()
     private val requests=java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
     @Volatile private var closed=false
+    private val captureScope=CallCaptureScope(call.id)
+    private fun captureAllowed()=!closed&&CallNetwork.active?.id==call.id&&
+        (if(call.role=="peer")CallNetwork.peer(activity) else !CallNetwork.peer(activity)&&CallContactStore.patient(activity)==call.patient)&&
+        CallTranscription.enabled(activity)
+    private fun permitsCapture(epoch:Long)=captureScope.permits(call.id,epoch,captureAllowed())
     private val ui=android.os.Handler(android.os.Looper.getMainLooper())
     private val speechGate=SpeechStartGate(object:SpeechStartGate.Driver {
         override fun prepare(token:Long) { js("window.prepareNativeSpeech ? prepareNativeSpeech($token) : NativeCall.speechGateReady($token,false)") }
@@ -113,7 +118,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         @JavascriptInterface fun invitation(kind:String,token:Long){ui.post{if(!closed)activities.invite(kind,token)}}
         @JavascriptInterface fun cancelInvitation(){ui.post{if(!closed)activities.silence()}}
         @JavascriptInterface fun choosePhoto(id:Int){ui.post{if(!closed)activities.photos(id)}}
-        @JavascriptInterface fun question(text:String){if(text.length<=512)ui.post{if(!closed)activities.question(text)}}
+        @JavascriptInterface fun question(text:String,epoch:Long){
+            if(text.length<=512)ui.post{
+                if(!closed)activities.question(if(text.isBlank()||permitsCapture(epoch))text else "")
+            }
+        }
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {
             if(!closed&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
                 CallNetwork.active=CallNetwork.active?.copy(language=value)
@@ -147,14 +156,31 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
-                    if(action=="consent") b.put("enabled",CallTranscription.enabled(activity))
+                    if(action=="consent") b.put("enabled",captureAllowed())
+                    val sensitive=action=="review"||action=="selection"||action=="transcribe"
+                    val epoch=b.optLong("captureEpoch",-1L)
+                    if(sensitive)check(permitsCapture(epoch))
                     if(action=="review") {
                         check(call.role=="patient")
                         b.put("after",CallReview.cursor(call.id))
                         b.put("catalog",CallReview.catalog(activity))
                     }
-                    CallNetwork.request(activity,action,b,onCall={running=it;requests.add(it);if(closed)it.cancel()}).also { result ->
-                        if(action=="review" && !closed)CallReview.accept(activity,call,result)
+                    CallNetwork.request(activity,action,b,onCall={
+                        running=it;requests.add(it)
+                        if(closed||(sensitive&&!permitsCapture(epoch)))it.cancel()
+                    }).also { result ->
+                        if(action=="poll"){
+                            val consent=result.optJSONObject("consent")
+                            val both=consent?.optBoolean("patient")==true&&consent.optBoolean("peer")
+                            val allowed=captureScope.observe(result.optString("id"),result.optLong("captureEpoch",-1L),
+                                both&&result.optString("state")=="accepted",captureAllowed())
+                            if(!allowed){
+                                result.remove("transcripts")
+                                if(both)consent?.put(call.role,false)
+                            }
+                        }
+                        if(sensitive)check(permitsCapture(epoch))
+                        if(action=="review")CallReview.accept(activity,call,result)
                     }
                 }
                 running?.let{requests.remove(it)}
@@ -223,7 +249,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             }
         }
     }
-    fun close(){if(closed)return;activities.close();speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
+    fun close(){if(closed)return;captureScope.close();activities.close();speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
         try { view.removeJavascriptInterface("NativeCall");view.destroy() }
         finally { com.rehab2.camera.CameraOwnership.cancel(cameraLease);cameraLease=null;CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
     }

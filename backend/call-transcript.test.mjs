@@ -184,3 +184,20 @@ test('a new pairing cannot inherit a running call or dispatch AI for an old gran
  await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});
  assert.equal(hits,0);assert.equal((await f.patient('poll')).state,'idle');
 });
+
+for(const cached of [false,true])test('opt-out before final delivery omits both text and proposals, cached='+cached,async()=>{
+ let hits=0;
+ const f=await fixture({review:async()=>{hits++;return [draft];}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await f.patient('selection',{text:'synthetic'});
+ await f.peer('end');
+ if(cached)assert.equal((await f.patient('finishReview',{catalog:[]})).rows.length,1);
+ await assert.rejects(f.patient('finishReview',{catalog:[],includeTranscript:'false'}),{status:400});
+ for(let retry=0;retry<2;retry++){
+  const result=await f.patient('finishReview',{catalog:[],includeTranscript:false});
+  assert.equal(result.call.transcription,false);assert.deepEqual(result.rows,[]);assert.deepEqual(result.proposals,[]);
+ }
+ assert.equal(hits,cached?1:0);
+ await f.patient('ackReview');
+ assert.equal((await f.patient('finishReview',{catalog:[]})).delivered,true);
+});

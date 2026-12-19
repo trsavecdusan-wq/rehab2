@@ -50,9 +50,16 @@ object CallReportQueue {
                     val body=JSONObject().put("id",call.id).put("contact",call.contact)
                     if(!row.optBoolean("mailQueued")) {
                         CallNetwork.request(app,"end",body)
-                        val result=row.optJSONObject("result")?:CallNetwork.request(app,"finishReview",JSONObject(body.toString()).put("catalog",CallReview.catalog(app)))
+                        // A cached payload is not current authorization. The server replays its
+                        // existing result only after checking caller, handler and pairing.
+                        val include=CallTranscription.enabled(app)
+                        val result=CallNetwork.request(app,"finishReview",JSONObject(body.toString())
+                            .put("includeTranscript",include)
+                            .put("catalog",if(include) CallReview.catalog(app) else org.json.JSONArray()))
+                        check(include||result.optBoolean("delivered")||result.optJSONObject("call")?.optBoolean("transcription")==false)
                         if(result.optBoolean("delivered")){file.delete();currentStatus=Status("received");return@Thread}
-                        row.put("result",result);save(file,row)
+                        // Keep any pre-upgrade pending payload sealed until the queue commits.
+                        check(!include||CallTranscription.enabled(app))
                         check(CallContactStore.patient(app)==patient)
                         val latch=CountDownLatch(1);var stored=false
                         CallReview.finish(app,call,result){ok->stored=ok;latch.countDown()}

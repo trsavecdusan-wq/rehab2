@@ -186,11 +186,19 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
         return {acknowledged:true};
       }
       if(final.state==='delivered')return {delivered:true,rows:[],proposals:[]};
-      if(final.state==='ready')return final.result;
+      if(b.includeTranscript!==undefined&&typeof b.includeTranscript!=='boolean')fail(400,'Invalid transcript choice');
+      const omit=b.includeTranscript===false||final.call.transcription!==true;
+      const metadataOnly=()=>({rows:[],proposals:[],call:{...final.call,transcription:false},reviewUnavailable:false});
+      if(final.state==='ready')return omit?metadataOnly():final.result;
       if(calls.has(b.id))fail(409,'Call still active');
       if(final.state==='processing'&&final.leaseUntil>now())fail(429,'Review in progress');
       if(!Array.isArray(b.catalog)||b.catalog.length>300||b.catalog.some(x=>typeof x!=='string'||x.length>160))fail(400,'Invalid catalog');
       if(!final.call.endedAt){final.call.endedAt=final.updatedAt;final.call.timingEstimated=true;}
+      if(omit){
+        const result=metadataOnly();
+        await reports.put(owner,b.id,{...final,state:'ready',leaseUntil:0,result});
+        return result;
+      }
       final.state='processing';final.leaseUntil=now()+180000;
       final.revision=await reports.put(owner,b.id,final);
       const job={owner,contact,caller:final.caller,controller:new AbortController()};
