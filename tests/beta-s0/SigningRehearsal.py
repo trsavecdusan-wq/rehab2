@@ -1,0 +1,94 @@
+"""Hosted fixture only, no release code, accounts, retained artifacts or upload."""
+import os
+import secrets
+from pathlib import Path
+import tempfile
+import subprocess
+import sys
+import re
+import zipfile
+
+sys.path.insert(0, str(Path("tools").resolve()))
+import verify_private_candidate as policy
+
+
+def rejected(fn, *args):
+    try:
+        fn(*args)
+    except (ValueError, subprocess.CalledProcessError):
+        return
+    raise AssertionError(fn.__name__ + " accepted invalid evidence")
+
+
+def exercise(root):
+    sdk = Path(os.environ["ANDROID_HOME"])
+    tools = sdk / "build-tools/34.0.0"
+    jar = sdk / "platforms/android-34/android.jar"
+    require = policy.require
+    run = policy.run
+    os.environ["SYNTHETIC_PASS"] = secrets.token_hex(18)
+    src = root / "Synthetic.java"
+    src.write_text("public class Synthetic {}", encoding="ascii")
+    run("javac", "--release", "8", src)
+    run(tools / "d8", "--min-api", "21", "--lib", jar, "--output", root, root/"Synthetic.class")
+
+    def key(label):
+        ks = root/(label+".p12")
+        run("keytool", "-genkeypair", "-noprompt", "-keyalg", "RSA", "-keysize", "2048",
+            "-storetype", "PKCS12", "-alias", "fixture", "-keystore", ks, "-validity", "2",
+            "-storepass:env", "SYNTHETIC_PASS", "-dname", "CN=Synthetic "+label)
+        return ks
+
+    def sign(package, ks, label):
+        output = root/(label+".apk")
+        run(tools/"apksigner", "sign", "--ks", ks, "--ks-pass", "env:SYNTHETIC_PASS",
+            "--v4-signing-enabled", "false", "--out", output, package)
+        info = run(tools/"apksigner", "verify", "--print-certs", output)
+        cert = re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", info)[1]
+        return output, cert
+
+    def fixture(label, attr="", payload=b"synthetic"):
+        xml = root/"AndroidManifest.xml"
+        xml.write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+                       'package="com.rehab2" android:versionCode="11282" android:versionName="1.2.1094">'
+                       '<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34"/>'
+                       '<application '+attr+'/></manifest>', encoding="ascii")
+        unsigned = root/(label+"-raw.apk")
+        aligned = root/(label+"-aligned.apk")
+        run(tools/"aapt", "package", "-f", "-M", xml, "-I", jar, "-F", unsigned)
+        with zipfile.ZipFile(unsigned, "a") as pkg:
+            pkg.write(root/"classes.dex", "classes.dex")
+            pkg.writestr("assets/test", payload)
+        run(tools/"zipalign", "-f", "4", unsigned, aligned)
+        return aligned
+
+    first, second = key("stage"), key("reviewed")
+    stage, cert = sign(fixture("normal"), first, "first")
+    signed, other = sign(stage, second, "second")
+    require(cert != other and policy.HISTORICAL not in (cert, other), "only synthetic certs")
+    fingerprint = policy.sha(stage)
+    policy.source_check(policy.SOURCE, stage, cert, fingerprint, tools)
+    policy.signed_check(stage, signed, other, tools)
+    rejected(policy.source_check, "f"*40, stage, cert, fingerprint, tools)
+    rejected(policy.source_check, policy.SOURCE, stage, cert, "0"*64, tools)
+    rejected(policy.source_check, policy.SOURCE, stage, policy.HISTORICAL, fingerprint, tools)
+    rejected(policy.signed_check, stage, signed, cert, tools)
+    for attr in ("debuggable", "testOnly"):
+        bad, _ = sign(fixture(attr, 'android:'+attr+'="true"'), first, attr)
+        rejected(policy.source_check, policy.SOURCE, bad, cert, policy.sha(bad), tools)
+    changed, _ = sign(fixture("change", payload=b"different"), second, "change")
+    rejected(policy.signed_check, stage, changed, other, tools)
+    source = ("com.rehab2", "1.2.1000", 11188)
+    rollback = (*source[:2], 11283)
+    policy.rollback_check(source, rollback)
+    for bad in (source, policy.TARGET, (*source[:2],11284), ("com.other",source[1],11283),
+                (source[0],"1.2.1092",11283)):
+        rejected(policy.rollback_check, source, bad)
+    rejected(policy.rollback_check, policy.TARGET, rollback)
+    rejected(policy.rollback_check, (*source[:2],11189), rollback)
+    print("Signing rehearsal passed: two disposable signers, matched payload, 14 negative cases")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        exercise(Path(work))
