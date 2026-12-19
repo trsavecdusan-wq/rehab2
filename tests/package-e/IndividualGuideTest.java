@@ -5,46 +5,69 @@ import org.json.*;
 
 public class IndividualGuideTest {
     static JSONObject game(String k,String result){
-        return new JSONObject().put("language","uk").put("module","practice").put("shared",false)
+        return new JSONObject().put("eventId",UUID.randomUUID().toString()).put("help",0).put("language","uk").put("module","practice").put("shared",false)
             .put("exercise",k).put("outcome",result).put("errors",0)
             .put("proof",2).put("actor","patient").put("context","individual")
             .put("correct",6).put("attempts",6);
+    }
+    static List<JSONObject> separate(JSONObject sample){
+        var result=new ArrayList<JSONObject>();
+        for(int i=0;i<3;i++)result.add(new JSONObject(sample.toString()).put("eventId",UUID.randomUUID().toString()));
+        return result;
     }
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         ActivityGuide g=ActivityGuide.INSTANCE;
         var ambiguous=game("durak","WON");ambiguous.remove("shared");
-        check(!g.levels(Collections.nCopies(3,ambiguous),"uk",false).has("durak"));
+        check(!g.levels(separate(ambiguous),"uk",false).has("durak"));
         ambiguous.put("shared","false");
-        check(!g.levels(Collections.nCopies(3,ambiguous),"uk",false).has("durak"));
-        List<JSONObject> log=new ArrayList<>(Collections.nCopies(3,game("durak","WON")));
+        check(!g.levels(separate(ambiguous),"uk",false).has("durak"));
+        var same=game("durak","WON");
+        check(!g.levels(Collections.nCopies(3,same),"uk",false).has("durak"));
+        var conflicts=separate(same);
+        conflicts.add(new JSONObject(conflicts.get(0).toString()).put("actor","assistant"));
+        check(!g.levels(conflicts,"uk",false).has("durak"));
+        Collections.reverse(conflicts);
+        check(!g.levels(conflicts,"uk",false).has("durak"));
+        var valid=separate(same);
+        valid.add(new JSONObject(valid.get(0).toString()));
+        check(g.levels(valid,"uk",false).getInt("durak")==3);
+        for(String field:List.of("proof","help","attempts","correct","errors")){
+            var partial=separate(same);
+            partial.get(0).remove(field);
+            check(!g.levels(partial,"uk",false).has("durak"));
+            for(Object invalid:List.of("2",2.5,true,-2,2000)){
+                partial.get(0).put(field,invalid);
+                check(!g.levels(partial,"uk",false).has("durak"));
+            }
+        }
+        List<JSONObject> log=separate(game("durak","WON"));
         check(g.levels(log,"uk",false).getInt("durak")==3);
         check(!g.levels(log,"sl",false).has("durak"));
         check(!g.levels(log,"uk",true).has("durak"));
         log.add(game("durak","LOST"));log.add(game("durak","LOST"));
         check(!g.levels(log,"uk",false).has("durak"));
         JSONObject lesson=game("lesson","COMPLETED").put("shared",true).put("context","joint");
-        check(g.levels(Collections.nCopies(3,lesson),"uk",true).getInt("lesson")==3);
+        check(g.levels(separate(lesson),"uk",true).getInt("lesson")==3);
         lesson.put("help",1);
-        check(!g.levels(Collections.nCopies(3,lesson),"uk",true).has("lesson"));
+        check(!g.levels(separate(lesson),"uk",true).has("lesson"));
         JSONObject memory=game("memory","COMPLETED").put("shared",true).put("context","joint").put("correct",4).put("attempts",0);
-        List<JSONObject> rounds=Collections.nCopies(3,memory);
-        check(!g.levels(rounds,"uk",true).has("memory"));
+        check(!g.levels(separate(memory),"uk",true).has("memory"));
         memory.put("attempts",1).put("correct",0).put("errors",1);
-        check(!g.levels(rounds,"uk",true).has("memory"));
+        check(!g.levels(separate(memory),"uk",true).has("memory"));
         memory.put("attempts",4).put("correct",3).put("help",1);
-        check(!g.levels(rounds,"uk",true).has("memory"));
+        check(!g.levels(separate(memory),"uk",true).has("memory"));
         memory.put("help",0);
-        check(g.levels(rounds,"uk",true).getInt("memory")==3);
-        check(!g.levels(rounds,"uk",false).has("memory"));
+        check(g.levels(separate(memory),"uk",true).getInt("memory")==3);
+        check(!g.levels(separate(memory),"uk",false).has("memory"));
         memory.put("attempts",9);
-        check(!g.levels(rounds,"uk",true).has("memory"));
+        check(!g.levels(separate(memory),"uk",true).has("memory"));
         JSONObject puzzle=game("puzzle","COMPLETED").put("attempts",2).put("errors",0);
-        check(g.levels(Collections.nCopies(3,puzzle),"uk",false).getInt("puzzle")==3);
+        check(g.levels(separate(puzzle),"uk",false).getInt("puzzle")==3);
         puzzle.put("attempts",0);
-        check(!g.levels(Collections.nCopies(3,puzzle),"uk",false).has("puzzle"));
+        check(!g.levels(separate(puzzle),"uk",false).has("puzzle"));
         puzzle.put("attempts",2).put("errors",1);
-        check(!g.levels(Collections.nCopies(3,puzzle),"uk",false).has("puzzle"));
+        check(!g.levels(separate(puzzle),"uk",false).has("puzzle"));
         JSONObject music=new JSONObject().put("module","music").put("track","b").put("outcome","COMPLETED");
         check(g.recommendations(Collections.nCopies(5,music),List.of("a","b"),Set.of("a")).equals(List.of("a")));
         music.put("proof",2).put("actor","patient").put("context","media").put("outcome","CHOSEN");
@@ -106,7 +129,7 @@ public class IndividualGuideTest {
         check(!g.levels(beta,"uk",false).has("durak"));
         for(String actor:List.of("demo","joint","automatic","unknown","assistant")){
             memory.put("actor",actor).put("attempts",4);
-            check(!g.levels(rounds,"uk",true).has("memory"));
+            check(!g.levels(separate(memory),"uk",true).has("memory"));
         }
         System.out.println("PASS individual guide, separate histories, actor proof and cost counters");
     }

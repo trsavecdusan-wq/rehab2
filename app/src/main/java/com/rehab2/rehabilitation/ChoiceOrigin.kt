@@ -123,10 +123,14 @@ object ChoiceOrigin {
         if(row.optString("actor")=="patient" && (token==null || !accepts(profile,token)))
             row.put("actor","unknown")
     }
-    fun personal(v:JSONObject)=v.optInt("proof")==2 && v.optString("actor")=="patient" &&
+    fun patientEvidence(v:JSONObject):Boolean {
+        val proof=v.opt("proof")
+        return (proof==2 || proof==2L) && v.opt("actor")=="patient"
+    }
+    fun personal(v:JSONObject)=patientEvidence(v) && (!v.has("shared") || v.opt("shared")==false) &&
         !(v.optString("module")=="learning" && (v.optBoolean("promptUnavailable") ||
             (v.optString("outcome")=="COMPLETED" && v.optInt("correct")==0 && v.optInt("incorrect")==0))) &&
-        v.optString("context") in contexts && v.optString("context")!="joint" && !v.optBoolean("shared")
+        v.optString("context") in contexts && v.optString("context")!="joint"
     fun confirmed(v:JSONObject)=personal(v) && when(v.optString("module")){
         "answer"->v.optString("context") in listOf("ambient","call") && v.optString("outcome")=="CHOSEN"
         "choice"->v.optString("context")=="menu" && v.optString("outcome")=="CHOSEN"
@@ -167,19 +171,15 @@ object ChoiceOrigin {
         }
     }
 
-    data class Reason(val frequency:Int,val recent:Int,val sequences:Int){
-        val score get()=frequency*4+recent*2+sequences*3
-    }
-    /** One calculation for ranking and explanation, without conversation text. */
-    fun reasons(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Reason>{
-        if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()
+    /** Invalid evidence never deletes a clinical record. Only skip it for adaptation. */
+    fun unambiguous(events:List<JSONObject>):List<JSONObject>{
         // No "first arrival wins" when the same event has conflicting evidence.
         // Filter after comparing copies so a different topic or actor cannot hide a conflict.
         val seen=mutableMapOf<String,JSONObject>()
         val disputed=mutableSetOf<String>()
         for(event in events){
-            val key=event.optString("eventId")
-            if(key.isEmpty() || key in disputed)continue
+            val key=event.opt("eventId") as? String?:continue
+            if(key.isBlank() || key in disputed)continue
             val old=seen[key]
             if(old==null)seen[key]=event
             else if(!GuideExchange.same(event,old)){
@@ -187,7 +187,16 @@ object ChoiceOrigin {
                 disputed.add(key)
             }
         }
-        val rows=seen.values.filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids}
+        return seen.values.toList()
+    }
+
+    data class Reason(val frequency:Int,val recent:Int,val sequences:Int){
+        val score get()=frequency*4+recent*2+sequences*3
+    }
+    /** One calculation for ranking and explanation, without conversation text. */
+    fun reasons(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Reason>{
+        if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()
+        val rows=unambiguous(events).filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids}
             .sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.getString("eventId")}).takeLast(24)
         if(rows.size<3)return emptyMap()
         return ids.associateWith{id->

@@ -82,15 +82,20 @@ object ActivityGuide {
                 (if(key==recent)4 else 0))
         }.filter{it.second>0}.sortedByDescending{it.second}.take(3).map{it.first}
     }
+    fun practiceCounts(row:JSONObject)=listOf("correct","attempts","errors","help").all{field->
+        val n=row.opt(field)
+        (n is Int || n is Long) && (n as Number).toLong() in 0L..1000L
+    }
     fun scoredPractice(row:JSONObject):Boolean{
         val shared=row.opt("shared") as? Boolean ?:return false
-        return row.optString("module")=="practice" && row.optInt("proof")==2 && row.optString("actor")=="patient" &&
+        return row.optString("module")=="practice" && ChoiceOrigin.patientEvidence(row) &&
+            practiceCounts(row) &&
             row.optString("context")== (if(shared)"joint" else "individual") &&
             row.optString("language").isNotBlank() && row.optInt("attempts")>0 &&
             row.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")
     }
     fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
-        val log=events.filter{
+        val log=ChoiceOrigin.unambiguous(events).filter{
             scoredPractice(it) && it.optString("language")==lang && it.optBoolean("shared")==shared
         }
         val result=JSONObject()

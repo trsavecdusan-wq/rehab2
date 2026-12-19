@@ -151,10 +151,10 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     // demo or automatic playback must not evict even a single confirmed choice.
     private fun recentPicks(rows:List<JSONObject>,cut:Long):List<JSONObject>{
         val retained=mutableMapOf<String,Int>()
-        return rows.filter{
+        return ChoiceOrigin.unambiguous(rows).filter{
             it.optLong("at")>cut && it.optString("module") in setOf("video","music","choice") &&
                 it.optString("eventId").isNotEmpty() && ChoiceOrigin.confirmed(it)
-        }.distinctBy{it.getString("eventId")}.sortedWith(
+        }.sortedWith(
             compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")}
         ).asReversed().filter{
             val module=it.getString("module")
@@ -344,7 +344,8 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         // A shared board is not personal evidence. Only a fresh session with
         // counted patient-side moves can contribute to practice difficulty.
         fun personal()=ticket!=null && ChoiceOrigin.accepts(owner,ticket) &&
-            !v.optBoolean("resumed") && event.getInt("attempts")>0
+            (!v.has("resumed") || v.opt("resumed")==false) &&
+            ActivityGuide.practiceCounts(v) && event.getInt("attempts")>0
         if(personal())event.put("actor","patient")
         else if(event.optString("actor")=="patient")event.put("actor","unknown")
         append(event,p,started){
