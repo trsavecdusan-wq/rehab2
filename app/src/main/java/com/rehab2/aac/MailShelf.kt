@@ -31,6 +31,18 @@ internal class MailShelf(private val db:RehabDatabase,private val patient:String
         fun matches(row:JSONObject,current:String):Boolean =
             current.matches(Regex("[a-f0-9]{64}")) && row.opt("mailRoute")==current
 
+        /** Compare the audience at capture and dispatch, including all changes
+         * made before the first report exists. This digest is local only. */
+        fun audience(addresses:List<String>):String {
+            require(addresses.size in 1..3 && addresses.distinctBy{it.trim().lowercase()}.size==addresses.size)
+            require(addresses.all{it.isNotBlank() && it==it.trim() && it.length<=320})
+            val sorted=org.json.JSONArray(addresses.sorted()).toString()
+            return com.rehab2.security.ProfileKeyEnvelope.digest(sorted.toByteArray(Charsets.UTF_8))
+        }
+        fun sameAudience(row:JSONObject,route:String,addresses:List<String>)=runCatching {
+            matches(row,route) && row.opt("audience")==audience(addresses)
+        }.getOrDefault(false)
+
         fun approvedDestinations(row:JSONObject,allowed:List<String>):Boolean = runCatching {
             val to=row.getJSONArray("to")
             val targets=(0 until to.length()).map{to.get(it) as String}
@@ -106,6 +118,24 @@ internal class MailShelf(private val db:RehabDatabase,private val patient:String
         require(valid(name))
         directory().second.optJSONObject(name)?.let{load(name,it)}
     }
+    /** Separate the old encrypted group before accepting an event for a
+     * different audience. A full queue or an interrupted write keeps the original
+     * pending record. The held group can never become a delivery. */
+    fun saveEvents(next:JSONObject,expected:String?,allowed:()->Boolean)=db.atomic {
+        require(next.getString("audience").matches(Regex("[a-f0-9]{64}")) &&
+            next.getString("mailRoute").matches(Regex("[a-f0-9]{64}")))
+        val old=read(EVENTS)
+        check(old?.getString("id")==expected && allowed())
+        if(old!=null && (old.opt("audience")!=next.opt("audience") || old.opt("mailRoute")!=next.opt("mailRoute"))){
+            check(old.getString("id")!=next.getString("id"))
+            val id="held-"+UUID.randomUUID()
+            val held=JSONObject().put("id",id).put("kind","events").put("createdAt",old.getLong("since"))
+                .put("patient",patient).put("to",org.json.JSONArray()).put("state","manual_review").put("group",old)
+            save("mail-$id.json",held,allowed)
+            retire(EVENTS,System.currentTimeMillis())
+        }
+        save(EVENTS,next,allowed)
+    }
     fun save(name:String,row:JSONObject,allowed:()->Boolean)=db.atomic {
         check(allowed())
         val at=validate(name,row)
@@ -114,6 +144,7 @@ internal class MailShelf(private val db:RehabDatabase,private val patient:String
         if(previous!=null){
             val old=load(name,previous)
             require(old.opt("mailRoute")==row.opt("mailRoute"))
+            if(name==EVENTS)require(old.opt("audience")==row.opt("audience"))
             if(name!=EVENTS) {
                 require(at==previous.getLong("at") && old.getString("kind")==row.getString("kind"))
                 require(old.getJSONArray("to").toString()==row.getJSONArray("to").toString())

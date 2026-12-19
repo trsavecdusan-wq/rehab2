@@ -70,6 +70,38 @@ final class MailShelfTest extends GuideSyncTest {
         ok(db.record(owner,"archive","mail_v1_0_1").getValue().length()==0);
         rejects(()->box.retire(name,604800001L));
         var group=new JSONObject().put("events",new JSONArray()).put("id",id()).put("since",1L);
+        var secondRecipient="other@example.invalid";
+        var both=List.of(recipient,secondRecipient);
+        var original=group.put("mailRoute",local).put("audience",api.audience(allowed));
+        ok(api.sameAudience(original,local,allowed));
+        ok(!api.sameAudience(original,local,both));
+        ok(!api.sameAudience(original,local,List.of(secondRecipient)));
+        ok(!api.sameAudience(original,local,List.of()));
+        ok(!api.sameAudience(new JSONObject().put("mailRoute",local),local,allowed));
+        ok(!api.sameAudience(original,api.route(owner,pin,null),allowed));
+        rejects(()->api.audience(List.of(recipient,recipient)));
+        ok(api.audience(both).equals(api.audience(List.of(secondRecipient,recipient))));
+        var separate=new MailShelf(db,other);
+        var oldId=original.getString("id");
+        separate.saveEvents(original,null,()->true);
+        var next=new JSONObject().put("events",new JSONArray()).put("id",id()).put("since",2L)
+            .put("mailRoute",local).put("audience",api.audience(both));
+        rejects(()->separate.saveEvents(next,id(),()->true));
+        rejects(()->separate.save(events,next,()->true));
+        for(int fail=1;fail<=5;fail++){
+            var budget=new AtomicInteger(fail);
+            rejects(()->separate.saveEvents(next,oldId,()->budget.decrementAndGet()>0));
+            ok(separate.entries(false).size()==1 && separate.read(events).getString("id").equals(oldId));
+        }
+        separate.saveEvents(next,oldId,()->true);
+        var checked=new MailShelf(db,other);
+        ok(checked.entries(false).size()==2 && checked.entries(true).size()==1);
+        ok(api.sameAudience(checked.read(events),local,both));
+        String hold=checked.entries(false).keySet().stream().filter(n->n.startsWith("mail-held-")).findFirst().get();
+        var held=checked.read(hold);
+        ok(held.getString("state").equals("manual_review") && held.getJSONObject("group").getString("id").equals(oldId));
+        ok(!api.approvedDestinations(held,both));
+        rejects(()->checked.save(hold,held.put("state","waiting"),()->true));
         box.save(events,group,()->true);
         ok(reopened.entries(false).size()==2);
         box.retire(events,2L);

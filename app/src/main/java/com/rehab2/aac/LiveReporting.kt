@@ -25,7 +25,8 @@ object LiveReporting {
     @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.b5dc461b53ed")
         private set
     fun owner(c: Context) = AacPatientImages.store(c).currentPatientId()
-    fun prefs(c: Context) = c.getSharedPreferences("live_reporting_848_${owner(c)}", Context.MODE_PRIVATE)
+    fun prefs(c: Context) = reportingPrefs(c,owner(c))
+    private fun reportingPrefs(c:Context,profile:String)=c.getSharedPreferences("live_reporting_848_$profile", Context.MODE_PRIVATE)
     internal fun mailRoute(c:Context,patient:String):String {
         check(owner(c)==patient)
         val grant=com.rehab2.data.ProfileExchange.current(c,patient)
@@ -184,23 +185,35 @@ object LiveReporting {
     fun record(patient: String, session: String, event: LiveTestSession.Event) {
         val c = context ?: return
         if (event.kind !in setOf("question_recognized", "question_ended", "question_candidates", "question_missing_concept", "question_review_needed", "tap", "ai_visible", "review_confirmed", "review_unknown", "review_proposal", "capture_error", "network_error")) return
+        // Capture consent and audience before the executor can be delayed by
+        // earlier delivery retries. No key access or database scan on the tap.
+        val binding=LiveBackend.bindingRevision()
+        val atCapture=runCatching{
+            if(!reportingPrefs(c,patient).getBoolean("events",false))return
+            ScheduledReports.addresses(c).sorted().takeIf{it.isNotEmpty()}
+        }.getOrNull()?:return
         if(queuedEvents.incrementAndGet()>500){queuedEvents.decrementAndGet();omittedEvents.incrementAndGet();return}
         worker.execute { try { runCatching {
-            if (owner(c) != patient || !prefs(c).getBoolean("events", false)) return@runCatching
+            fun current()=LiveBackend.bindingRevision()==binding && owner(c)==patient &&
+                prefs(c).getBoolean("events",false) && ScheduledReports.addresses(c).sorted()==atCapture
+            if(!current())return@runCatching
             val route=mailRoute(c,patient)
             val file = File(dir(c, patient), "pending-events.json")
             val queued=list(c,checkNotNull(file.parentFile))
             val previous = if (file in queued) read(c,file) else null
-            val json = previous?.takeUnless { File(dir(c, patient), "mail-${it.optString("id")}.json") in queued }
-                ?: JSONObject().put("mailRoute",route).put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
-            check(MailShelf.matches(json,route))
+            val json = previous?.takeIf{MailShelf.sameAudience(it,route,atCapture)}
+                ?.takeUnless { File(dir(c, patient), "mail-${it.optString("id")}.json") in queued }
+                ?: JSONObject().put("mailRoute",route).put("audience",MailShelf.audience(atCapture))
+                    .put("id", UUID.randomUUID().toString()).put("since", System.currentTimeMillis()).put("events", JSONArray())
             val rows = json.getJSONArray("events")
             json.put("omitted",json.optInt("omitted")+omittedEvents.getAndSet(0))
             if (rows.length() >= 500) { rows.remove(0);json.put("omitted",json.optInt("omitted")+1) }
             rows.put(JSONObject().put("session", session).put("ms", event.elapsedMs).put("kind", event.kind).put("detail", event.detail.take(1000)).put("referenceMs",event.referenceMs).apply {
                 event.presentation?.let { put("presentation",L10n.messageToJson(it)) }
             })
-            save(c,file, json){owner(c)==patient && prefs(c).getBoolean("events",false) && mailRoute(c,patient)==route}
+            storage(c,checkNotNull(file.parentFile)){box->
+                box.saveEvents(json,previous?.getString("id")){current() && mailRoute(c,patient)==route}
+            }
         }.onFailure { status = com.rehab2.settings.L10n.message("screen.monitor.15b3487572d4").copy(failed=true) } }finally{queuedEvents.decrementAndGet()} }
     }
     private fun flushAndSend(c: Context) {
@@ -234,7 +247,8 @@ object LiveReporting {
             else {
                 val json = read(c,events)
                 val interval = preferences.getInt("minutes", 5).coerceIn(1, 60) * 60000L
-                if(!MailShelf.matches(json,mailRoute(c,patient))){
+                val permitted=ScheduledReports.addresses(c)
+                if(!MailShelf.sameAudience(json,mailRoute(c,patient),permitted)){
                     status=L10n.message("screen.monitor.425532bfd936").copy(failed=true)
                 }else if (System.currentTimeMillis() - json.getLong("since") >= interval) {
                     val rows = json.getJSONArray("events")
@@ -248,7 +262,10 @@ object LiveReporting {
                         header(c,patient,language)+L10n.text("mail.eventsOriginal",language)+"\n"+body+
                             if(truncated)L10n.text("screen.monitor.d31045455946",language) else ""
                     }
-                    if (put(c, patient, json.getString("id"), "events", texts,valid={MailShelf.matches(json,mailRoute(c,patient)) && preferences.getBoolean("events",false)})) retire(c,events)
+                    if (put(c, patient, json.getString("id"), "events", texts,optedIn=permitted,valid={
+                        owner(c)==patient && preferences.getBoolean("events",false) &&
+                            MailShelf.sameAudience(json,mailRoute(c,patient),ScheduledReports.addresses(c))
+                    })) retire(c,events)
                 }
             }
         }
@@ -346,8 +363,12 @@ object LiveReporting {
                     }
                     request.put("kind","events").put("createdAt",row.getLong("firstAttempt"))
                 }
-                check(owner(c)==patient && approved())
-                val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false)
+                val revision=LiveBackend.bindingRevision()
+                check(revision%2L==0L && approved())
+                val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false,
+                    boundOrigin=LiveBackend.CALL_SERVER,onCall={
+                        check(LiveBackend.bindingRevision()==revision && approved())
+                    })
                 check(result.optString("state") == "accepted")
                 if(delivery!=null)com.rehab2.settings.RecipientDelivery.accepted(row,delivery,result.optString("providerId"))
                 else row.put("state", "accepted").put("receipt", result.optString("providerId"))

@@ -54,7 +54,7 @@ object LiveBackend {
         return uri.toString().trimEnd('/')
     }
     fun url(c: Context): String = runCatching { endpoint(configuration(c).getString("url")) }.getOrDefault("")
-    private const val CALL_SERVER="https://novarehab-backend.onrender.com"
+    internal const val CALL_SERVER="https://novarehab-backend.onrender.com"
     // A data grant is independent of the call group and of the bearer credential.
     // The local key is held by AndroidKeyStore and never copied to settings.
     internal fun profileGrant(c:Context,profile:String):JSONObject? =
@@ -75,6 +75,10 @@ object LiveBackend {
         check(token.length in 32..256 && !token.startsWith("sk-") && '.' !in token)
         return java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it)}
     }
+    // In-memory work cannot survive process death. Invalidate queued captures
+    // without decrypting an identity on the input thread.
+    private val bindingChanges=java.util.concurrent.atomic.AtomicLong()
+    internal fun bindingRevision()=bindingChanges.get()
     @Synchronized internal fun saveGrant(c:Context,profile:String,previous:Long,grant:JSONObject) {
         check(LiveReporting.owner(c)==profile && profile==grant.getString("profile"))
         check(tabletFingerprint(c)==grant.getString("device"))
@@ -84,7 +88,9 @@ object LiveBackend {
         for(other in grants.keys()){
             if(other!=profile)check(grants.getJSONObject(other).getString("shared")!=grant.getString("shared"))
         }
-        settings(c).save(cfg.put("profileGrants",grants.put(profile,grant)))
+        bindingChanges.incrementAndGet()
+        try { settings(c).save(cfg.put("profileGrants",grants.put(profile,grant))) }
+        finally { bindingChanges.incrementAndGet() }
     }
 
     @Synchronized fun save(c: Context, url: String, token: String) {
@@ -100,8 +106,10 @@ object LiveBackend {
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         // Bind endpoint and encrypted device token in one authenticated, recoverable record.
         // The existing inner key/ciphertext format remains readable during migration.
-        settings(c).save(JSONObject().put("url",base).put("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
-            .put("token",Base64.encodeToString(encrypted,Base64.NO_WRAP)))
+        bindingChanges.incrementAndGet()
+        try { settings(c).save(JSONObject().put("url",base).put("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
+            .put("token",Base64.encodeToString(encrypted,Base64.NO_WRAP))) }
+        finally { bindingChanges.incrementAndGet() }
     }
     fun deviceToken(c: Context): String {
         val json = try { configuration(c) } catch (_: java.io.FileNotFoundException) {
