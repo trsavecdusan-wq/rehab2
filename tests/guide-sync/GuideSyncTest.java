@@ -1627,7 +1627,45 @@ public class GuideSyncTest {
         roles.end();
         System.out.println("Game assistance and photo identity OK "+(checks-start)+" checks");
     }
+    static void activeCommunication(){
+        var db=new RehabDatabase();
+        var api=com.rehab2.patient.CommunicationClock.Companion;
+        String owner=id(),other=id(),run=id();
+        var off=api.approval(db,owner);
+        rejects(()->api.set(db,owner,off,true,()->true));
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var pending=api.approval(db,owner);
+        ok(!pending.getEnabled());
+        api.set(db,owner,pending,true,()->true);
+        rejects(()->api.set(db,owner,pending,true,()->true));
+        var on=api.approval(db,owner);
+        ok(on.getEnabled() && !api.approval(db,other).getEnabled());
+        var clock=new com.rehab2.patient.CommunicationClock(owner,on);
+        var begin=new com.rehab2.patient.PatientUsage.Clock(10000L,1000L,run);
+        var end=new com.rehab2.patient.PatientUsage.Clock(11000L,2000L,run);
+        clock.start(begin);ok(clock.stop(end)==null);
+        clock.select(900);clock.automatic();clock.start(begin);ok(clock.stop(end)==null);
+        clock.select(900);clock.start(begin);clock.start(begin);
+        var spoken=clock.stop(end);
+        ok(spoken!=null && clock.stop(end)==null && clock.gesture(end,0)==null);
+        var touched=clock.gesture(end,1500L);
+        ok(touched!=null && touched.getSegment().length()==9);
+        clock.persist(db,spoken,()->true);clock.persist(db,touched,()->true);clock.persist(db,touched,()->true);
+        var intervals=new PersonalGuide(db,owner).intervals(1L,50000L).get("communication");
+        ok(intervals.size()==2 && com.rehab2.patient.PatientDates.INSTANCE.union(intervals)==1500L);
+        var extra=clock.gesture(end,120);
+        rejects(()->clock.persist(db,extra,()->false));
+        api.set(db,owner,on,false,()->true);
+        rejects(()->clock.persist(db,extra,()->true));
+        api.set(db,owner,api.approval(db,owner),true,()->true);
+        rejects(()->clock.persist(db,extra,()->true));
+        db.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        db.put(owner,"state","usage_settings",2,new JSONObject().put("tracking",true));
+        ok(!api.approval(db,owner).getEnabled());
+        ok(new PersonalGuide(db,owner).intervals(1L,50000L).isEmpty());
+    }
     public static void main(String[] args)throws Exception{
+        activeCommunication();
         adaptationToggles();
         ProfileFieldsTest.run();
         for(String suffix:List.of("1","2","3")){

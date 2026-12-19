@@ -306,6 +306,9 @@
     "app/src/main/java/com/rehab2/MusicActivity.kt": {
       "encrypted_database": 1
     },
+    "app/src/main/java/com/rehab2/patient/CommunicationUsage.kt": {
+      "encrypted_database": 2
+    },
     "app/src/main/java/com/rehab2/patient/LanaIconOffer.kt": {
       "preferences_open": 1,
       "preferences_typed_write": 1

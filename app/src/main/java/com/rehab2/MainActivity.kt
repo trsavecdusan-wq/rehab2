@@ -626,6 +626,17 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     }
 
+    private val communicationUsage by lazy {
+        com.rehab2.patient.CommunicationUsage(this){
+            if(mirrorHostResumed && !isFinishing && !isDestroyed)refreshCommunicationClock()
+        }
+    }
+    private fun refreshCommunicationClock(){
+        val measured=communicationUsage.enabled()
+        val date=L10n.dateSkeleton(System.currentTimeMillis(),"yHm",patientDisplayLanguage())
+        txtStatusYearTime.text=(if(measured)"⏱ " else "")+date
+        txtStatusYearTime.contentDescription=if(measured)uiText("usage.communicationOn")+" · "+date else date
+    }
     private var questionChoicePanel: com.rehab2.aac.QuestionChoicePanel? = null
     private var questionReplyPending = false
     private fun speakQuestionAnswer(item:AacItem, language:String) {
@@ -640,6 +651,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         questionReplyPending=true
         shouldLockMainAacInputOnSpeechStart=false
         unlockMainAacInput()
+        communicationUsage.selected()
         val text=com.rehab2.aac.LiveQuestionChoices.speechText(item,language)
         if(text!=null)aacAudioPlayer.speakPatientText(text,language,item) else aacAudioPlayer.playOrSpeak(item,language)
     }
@@ -906,11 +918,13 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
             override fun handlesCommunicationAudio() = callMedia != null
             override fun onSpeechRequested(text:String, language:String, item:AacItem?, guide:Boolean) {
+                if(guide)communicationUsage.automatic()
                 callMedia?.symbol(text,item?.let{com.rehab2.aac.AacPatientImages.resolve(this@MainActivity,it)},language,item,guide)
             }
-            override fun onAudioStopped() { callMedia?.finishSpeech(); callMedia?.cancelSpeech() }
+            override fun onAudioStopped() { communicationUsage.stopped(); callMedia?.finishSpeech(); callMedia?.cancelSpeech() }
             override fun onAudioFileReady(file:java.io.File, playbackRate:Float) { callMedia?.audio(file, playbackRate) }
             override fun onSpeechStarted() {
+                communicationUsage.started()
                 recordLastAudioEvent("AAC callback onSpeechStarted lock=$shouldLockMainAacInputOnSpeechStart")
                 if (shouldLockMainAacInputOnSpeechStart) {
                     lockMainAacInput()
@@ -918,6 +932,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
 
             override fun onSpeechCompleted() {
+                communicationUsage.stopped()
                 callMedia?.finishSpeech()
                 if(finishQuestionReply("completed"))return
                 recordLastAudioEvent("AAC callback onSpeechCompleted")
@@ -927,6 +942,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
 
             override fun onSpeechCancelled() {
+                communicationUsage.stopped()
                 callMedia?.finishSpeech()
                 callMedia?.cancelSpeech()
                 if(finishQuestionReply("cancelled"))return
@@ -936,6 +952,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
 
             override fun onSpeechError() {
+                communicationUsage.stopped()
                 callMedia?.finishSpeech()
                 callMedia?.cancelSpeech()
                 if(finishQuestionReply("error"))return
@@ -1103,6 +1120,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun attachVideoCall(){
         val active=com.rehab2.calls.CallNetwork.active?:return
         if(callMedia!=null)return
+        communicationUsage.pause()
         callPrompts.clear{if(it.isShowing)it.dismiss()}
         if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
@@ -1135,7 +1153,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(media!=null){findViewById<android.widget.LinearLayout>(R.id.callPreviewHeader).removeView(media.view);media.close()}
         com.rehab2.calls.CallNetwork.stop(this)
         updateCallPreviewLayout(false);resetMainAacRootOnResume()
-        if(mirrorHostResumed&&!isFinishing)videoPanel?.resume()
+        if(mirrorHostResumed&&!isFinishing){communicationUsage.resume();videoPanel?.resume()}
         if(resumeMirrorAfterCall && mirrorHostResumed && !isFinishing) {resumeMirrorAfterCall=false;openMirror()}
     }
     private fun updateCallPreviewLayout(enabled: Boolean) {
@@ -1224,6 +1242,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         findViewById<View>(R.id.btnAllowedApps).setOnClickListener { startActivity(Intent(this,AllowedAppsActivity::class.java)) }
         com.rehab2.camera.PatientModules.apply(this)
         // Monitoring is for caregiver review; never reserve space in the patient's grid.
+        communicationUsage.resume()
         questionChoicePanel?.resume()
         AacHomeLayout.initialize(this)
         com.rehab2.aac.LiveTestSession.attach(this)
@@ -1275,6 +1294,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         callLobby?.close();callLobby=null
         // A lock-screen handoff can briefly pause without hiding this Activity.
         if(callLayoutPreview && callMedia==null) updateCallPreviewLayout(false)
+        communicationUsage.pause()
         questionChoicePanel?.pause()
         questionReplyPending=false
         cancelMainAacVoiceAssistantQuestion()
@@ -1867,10 +1887,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 when (tilePress.finish(token, event.getPointerId(0), event.rawX, event.rawY, inside,
                     lastMainAacGridPageCount, RADIO_SWIPE_THRESHOLD_PX.toFloat())) {
                     com.rehab2.aac.AacTilePress.Action.IGNORE -> return true
-                    com.rehab2.aac.AacTilePress.Action.NEXT -> { showNextMainAacGridPage(); return true }
-                    com.rehab2.aac.AacTilePress.Action.PREVIOUS -> { showPreviousMainAacGridPage(); return true }
+                    com.rehab2.aac.AacTilePress.Action.NEXT -> { communicationUsage.touch(event.eventTime-event.downTime);showNextMainAacGridPage(); return true }
+                    com.rehab2.aac.AacTilePress.Action.PREVIOUS -> { communicationUsage.touch(event.eventTime-event.downTime);showPreviousMainAacGridPage(); return true }
                     com.rehab2.aac.AacTilePress.Action.SELECT -> Unit
                 }
+                communicationUsage.touch(event.eventTime-event.downTime)
                 val previousSelectedItemId = selectedMainAacItemId
                 com.rehab2.aac.LiveTestSession.record("tap", item.id)
                 cancelMainAacVoiceAssistantQuestion()
@@ -1910,6 +1931,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 )
                 refreshMainAacInputLockVisualState()
                 val observedPage = currentMainAacPageDebugId
+                communicationUsage.selected()
                 handleMainAacItemAction(item)
                 observeMainAac(AacEventType.ICON_ACTIVATED, item.id, observedPage)
                 return true
@@ -2203,6 +2225,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         shouldResetMainAacRootAfterSpeech=false
         shouldLockMainAacInputOnSpeechStart=false
         unlockMainAacInput()
+        communicationUsage.selected()
         aacAudioPlayer.speakUrgentText(text,language,item)
     }
 
@@ -4233,7 +4256,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val now = Date()
         txtStatusDay.text = L10n.dateSkeleton(now.time, "EEEE", displayLanguage).replaceFirstChar { it.titlecase(L10n.locale(displayLanguage)) }
         txtStatusDate.text = L10n.dateSkeleton(now.time, "Md", displayLanguage)
-        txtStatusYearTime.text = L10n.dateSkeleton(now.time, "yHm", displayLanguage)
+        refreshCommunicationClock()
         refreshCompactStatusWeather()
         txtStatusSpeed.text = formatSpeedKmh(currentSpeedKmh, hasCurrentSpeedData)
         txtStatusTodayDistance.text = formatTodayDistance(readTodayDistanceMeters())

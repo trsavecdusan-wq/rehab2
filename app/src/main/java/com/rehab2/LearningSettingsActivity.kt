@@ -52,6 +52,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true;val token=screen;worker.execute{val r=runCatching(run);runOnUiThread{busy=false;if(!closed&&token==screen)r.fold(done){status.text=t("screen.learningsettings.26945c8afa1e")}}}}
     private fun menu(){page(t("screen.learningsettings.b611f532aa81"))
         button(t("web.play.overview")){overview("day")}
+        button(t("usage.communicationTitle")){communicationTiming()}
         button(t("lessons.custom")){temporarySet()}
         button(t("sheet.title")){sheet.open()}
         root.addView(Button(this).apply{
@@ -285,6 +286,19 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             }}
         }
         label(t("screen.learningsettings.808f1c4dba88"))
+    }
+    private fun communicationTiming(){
+        page(t("usage.communicationTitle"))
+        button(t("web.play.back")){menu()}
+        label(t("usage.communicationHelp"))
+        fun here()=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner
+        work({check(here());com.rehab2.patient.CommunicationClock.approval(repo.db,owner)}){a->
+            if(!here()){finish();return@work}
+            if(!a.tracking.enabled){label(t("usage.requireTracking"));return@work}
+            button(t(if(a.enabled)"usage.stopCommunication" else "usage.startCommunication")){
+                work({com.rehab2.patient.CommunicationClock.set(repo.db,owner,a,!a.enabled,::here)}){communicationTiming()}
+            }
+        }
     }
     private fun limits(){
         page(t("cost.limits"))
