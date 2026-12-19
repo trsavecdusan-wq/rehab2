@@ -12,9 +12,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Private profile-scoped recovery journal, independent of APK version and process lifetime. */
 object CallReportQueue {
     private val working=AtomicBoolean(false)
-    private data class Status(val key:String,val attempts:Int=0)
-    @Volatile private var currentStatus=Status("empty")
-    fun status(c:Context):String {val value=currentStatus;return com.rehab2.settings.L10n.uiText(c,"call.queue.${value.key}","attempts" to com.rehab2.settings.L10n.number(value.attempts,com.rehab2.settings.L10n.ui(c)))}
+    private data class Status(val patient:String,val key:String,val attempts:Int=0)
+    @Volatile private var currentStatus=Status("","empty")
+    fun status(c:Context,patient:String=CallContactStore.patient(c)):String {
+        val value=currentStatus.takeIf{it.patient==patient && !CallNetwork.peer(c)}?:Status("","empty")
+        return com.rehab2.settings.L10n.uiText(c,"call.queue.${value.key}","attempts" to com.rehab2.settings.L10n.number(value.attempts,com.rehab2.settings.L10n.ui(c)))}
     private fun <T> ledger(c:Context,patient:String,block:(CallReportLedger)->T):T =
         com.rehab2.data.RehabDatabase(c).use{db->block(CallReportLedger(db,patient))}
 
@@ -62,7 +64,7 @@ object CallReportQueue {
                 if(queue.contains(id)||id==CallNetwork.active?.id)return@runCatching
                 val old=legacyRow(legacy(c,patient,id),patient,id)
                 if(!old.optBoolean("expired"))queue.begin(old)
-            }.onFailure{currentStatus=Status("unavailable")}
+            }.onFailure{currentStatus=Status(patient,"unavailable")}
         }
     }
     private fun acknowledge(c:Context,patient:String,id:String) {
@@ -91,13 +93,13 @@ object CallReportQueue {
                 }
                 if(call.transcriptStopped)queue.stop(call.id)
             }
-        }.onFailure{currentStatus=Status("saveFailed")}
+        }.onFailure{currentStatus=Status(call.patient,"saveFailed")}
     }
     @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,image:File?,reference:JSONObject?=null) {
         if(call.role!="patient")return
         remember(c,call)
         runCatching{ledger(c,call.patient){it.selection(call.id,label,image?.absolutePath?:"",reference)}}
-            .onFailure{currentStatus=Status("selectionFailed")}
+            .onFailure{currentStatus=Status(call.patient,"selectionFailed")}
     }
     @Synchronized fun selections(c:Context,call:CallNetwork.Active):JSONArray=
         ledger(c,call.patient){it.read(call.id)?.optJSONArray("selections")?:JSONArray()}
@@ -106,8 +108,11 @@ object CallReportQueue {
         if(CallNetwork.peer(c)||!working.compareAndSet(false,true))return
         val app=c.applicationContext
         Thread {
+            val owner=runCatching{CallDiagnostics.scope(app)}.getOrElse{working.set(false);return@Thread}
+            val patient=owner.profile
+            fun sameProfile()=!owner.peer && owner.revision%2L==0L && owner==CallDiagnostics.scope(app)
             try {
-                val patient=CallContactStore.patient(app)
+                if(!sameProfile())return@Thread
                 val now=System.currentTimeMillis()
                 val row=ledger(app,patient){
                     loadOld(app,patient,it)
@@ -116,21 +121,23 @@ object CallReportQueue {
                 val id=row.getString("id")
                 if(now-row.getLong("createdAt")>7*86400000L){
                     ledger(app,patient){it.retire(id,true)}
-                    currentStatus=Status("expired")
+                    currentStatus=Status(patient,"expired")
                     return@Thread
                 }
                 val call=CallNetwork.Active(row.getString("id"),row.getString("contact"),row.optString("name"),row.getString("caller"),"patient",patient,row.optString("language","sl"))
                 try {
-                    check(CallContactStore.patient(app)==patient)
-                    val body=JSONObject().put("id",call.id).put("contact",call.contact)
+                    check(sameProfile())
+                    val body=JSONObject().put("profile",patient).put("id",call.id).put("contact",call.contact)
                     if(!row.optBoolean("mailQueued")) {
-                        CallNetwork.request(app,"end",body.put("stopForCall",row.optBoolean("stopForCall")))
+                        CallNetwork.request(app,"end",body.put("stopForCall",row.optBoolean("stopForCall"))){if(!sameProfile())it.cancel()}
+                        check(sameProfile())
                         // A cached payload is not current authorization. The server replays its
                         // existing result only after checking caller, handler and pairing.
-                        fun sameRoute()=com.rehab2.aac.MailShelf.matches(row,com.rehab2.aac.LiveReporting.mailRoute(app,patient))
+                        fun sameRoute()=sameProfile() && com.rehab2.aac.MailShelf.matches(row,com.rehab2.aac.LiveReporting.mailRoute(app,patient))
+                        check(sameProfile())
                         if(!sameRoute()){
                             ledger(app,patient){it.hold(id)}
-                            currentStatus=Status("unavailable")
+                            currentStatus=Status(patient,"unavailable")
                             return@Thread
                         }
                         val stamp=row.optString("reviewRevision","")
@@ -138,24 +145,27 @@ object CallReportQueue {
                         val include=permitted()
                         val result=CallNetwork.request(app,"finishReview",JSONObject(body.toString())
                             .put("includeTranscript",include)
-                            .put("catalog",if(include) CallReview.catalog(app) else org.json.JSONArray()))
+                            .put("catalog",if(include) CallReview.catalog(app) else org.json.JSONArray())){
+                                if(!sameRoute() || (include && !permitted()))it.cancel()
+                            }
+                        check(sameProfile())
                         check(include||result.optBoolean("delivered")||result.optJSONObject("call")?.optBoolean("transcription")==false)
-                        if(result.optBoolean("delivered")){acknowledge(app,patient,id);currentStatus=Status("received");return@Thread}
+                        if(result.optBoolean("delivered")){acknowledge(app,patient,id);currentStatus=Status(patient,"received");return@Thread}
                         check(sameRoute() && (!include||permitted()))
-                        check(CallContactStore.patient(app)==patient)
+                        check(sameProfile())
                         val latch=CountDownLatch(1);var stored=false
                         CallReview.finish(app,call,result,if(include)stamp else "",::sameRoute){ok->stored=ok;latch.countDown()}
                         check(latch.await(45,TimeUnit.SECONDS)&&stored)
                         ledger(app,patient){it.queued(id)}
                     }
-                    check(CallContactStore.patient(app)==patient)
-                    check(CallNetwork.request(app,"ackReview",body).optBoolean("acknowledged"))
-                    acknowledge(app,patient,id);currentStatus=Status(if(com.rehab2.aac.LiveReporting.callMail(app))"queued" else "mailOff")
+                    check(sameProfile())
+                    check(CallNetwork.request(app,"ackReview",body){if(!sameProfile())it.cancel()}.optBoolean("acknowledged"))
+                    acknowledge(app,patient,id);currentStatus=Status(patient,if(com.rehab2.aac.LiveReporting.callMail(app))"queued" else "mailOff")
                 }catch(_:Exception){
                     val attempts=ledger(app,patient){it.postpone(id,now)}
-                    currentStatus=Status("retry",attempts);CallDiagnostics.event(app,"FINAL_REPORT_PENDING",JSONObject().put("attempt",attempts))
+                    currentStatus=Status(patient,"retry",attempts);if(sameProfile())CallDiagnostics.event(app,"FINAL_REPORT_PENDING",JSONObject().put("attempt",attempts))
                 }
-            }catch(_:Exception){currentStatus=Status("unavailable")}
+            }catch(_:Exception){currentStatus=Status(patient,"unavailable")}
             finally {working.set(false)}
         }.start()
     }

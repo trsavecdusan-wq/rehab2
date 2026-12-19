@@ -1669,6 +1669,7 @@ public class GuideSyncTest {
         AacCatalogueTest.run();
         CaptureVisibilityTest.run();
         WakePlanTest.run();
+        DiagnosticSnapshotTest.run();
         AdminWindowTest.run();
         AacReturnTest.run();
         activeCommunication();
