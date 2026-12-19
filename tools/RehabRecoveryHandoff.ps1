@@ -61,6 +61,7 @@ function Invoke-RehabReaderExchange([Diagnostics.ProcessStartInfo]$Start,[string
     $Start.RedirectStandardOutput=$true
     $Start.RedirectStandardError=$true
     $sent=$false
+    $finished=$false
     $values=@{}
     $timer=[Diagnostics.Stopwatch]::StartNew()
     $proc=[Diagnostics.Process]::Start($Start)
@@ -74,6 +75,11 @@ function Invoke-RehabReaderExchange([Diagnostics.ProcessStartInfo]$Start,[string
             if(!$read.Wait([int]$remaining)){throw 'Backup reader timeout'}
             $line=$read.Result
             if($null -eq $line){break}
+            if($finished -and $line.Trim().Length){throw 'Unexpected data after reader completion'}
+            if($line -ceq 'INSTRUMENTATION_CODE: -1'){
+                $finished=$true
+                continue
+            }
             if($line.Length -gt 4096){throw 'Unexpected reader output'}
             if($line -cmatch '^INSTRUMENTATION_STATUS: handoff=(.*)$'){
                 if($sent -or $values.Count){throw 'Duplicate or late challenge'}
@@ -88,9 +94,9 @@ function Invoke-RehabReaderExchange([Diagnostics.ProcessStartInfo]$Start,[string
                 $values[$Matches[1]]=$Matches[2]
             } elseif($line -cmatch '^INSTRUMENTATION_(FAILED|ABORTED):'){throw 'Reader aborted'}
         }
-        if(!$proc.WaitForExit(5000) -or $proc.ExitCode -ne 0 -or !$sent -or $values.status -cne 'VERIFIED_ENCRYPTED_BACKUP' -or
+        if(!$proc.WaitForExit(5000) -or $proc.ExitCode -ne 0 -or !$sent -or !$finished -or $values.status -cne 'VERIFIED_ENCRYPTED_BACKUP' -or
            $values.file -cnotmatch '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.rhb$' -or
-           $values.sha256 -cnotmatch '^[a-f0-9]{64}$' -or $values.ContainsKey('reason')){
+           $values.sha256 -cnotmatch '^[a-f0-9]{64}$' -or $values.ContainsKey('reason') -or $values.Count -ne 6){
             throw 'Backup not confirmed'
         }
         foreach($field in 'sourceVersionCode','bytes','files'){

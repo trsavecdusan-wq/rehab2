@@ -24,5 +24,7 @@ public final class HandoffFixture {
         System.out.println("INSTRUMENTATION_RESULT: sourceVersionCode=11280");
         System.out.println("INSTRUMENTATION_RESULT: sha256="+args[1]);
         if(test.equals("tampered-result"))System.out.println("INSTRUMENTATION_RESULT: status=FAILED");
+        if(!test.equals("missing-end"))System.out.println("INSTRUMENTATION_CODE: -1");
+        if(test.equals("extra"))System.out.println("INSTRUMENTATION_RESULT: status=FAILED");
     }
 }

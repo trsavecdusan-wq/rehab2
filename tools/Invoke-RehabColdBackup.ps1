@@ -72,7 +72,9 @@ try {
     if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $values.sha256){throw 'Downloaded archive hash mismatch'}
     $values.candidateHash=$CandidateHash
     $values.readerHash=$ReaderHash.ToLowerInvariant()
-    $values | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'result.json') -Encoding utf8
+    $receipt=Join-Path $out 'pending.json'
+    $values | ConvertTo-Json | Set-Content -LiteralPath $receipt -Encoding utf8
+    [IO.File]::Move($receipt,(Join-Path $out 'result.json'))
     Write-Output "Verified encrypted backup retained in: $out"
     Write-Output "Source version code: $($values.sourceVersionCode); files: $($values.files); bytes: $($values.bytes)"
 }finally {

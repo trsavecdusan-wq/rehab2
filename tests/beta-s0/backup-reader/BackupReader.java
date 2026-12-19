@@ -142,10 +142,12 @@ public final class BackupReader extends Instrumentation {
             File exportRoot=new File(files.getCanonicalFile(),"backup-exports");
             if(!exportRoot.equals(exportRoot.getCanonicalFile()))throw new IOException("BACKUP_EXPORT_BOUNDARY");
             if(!exportRoot.isDirectory()&&!exportRoot.mkdir())throw new IOException("BACKUP_EXPORT_STORAGE");
-            password=RecoveryHandoff.receive(exportRoot,expected,commitment,60000,challenge->{
-                Bundle status=new Bundle();
-                status.putString("handoff",challenge);
-                sendStatus(1,status);
+            password=RecoveryHandoff.receive(exportRoot,expected,commitment,60000,new RecoveryHandoff.Announce(){
+                @Override public void ready(String challenge) {
+                    Bundle status=new Bundle();
+                    status.putString("handoff",challenge);
+                    sendStatus(1,status);
+                }
             });
             phase="snapshot";Object backup=type.getMethod("create",Context.class,char[].class).invoke(api,c,password);
             File archive=(File)backup.getClass().getMethod("getArchive").invoke(backup);

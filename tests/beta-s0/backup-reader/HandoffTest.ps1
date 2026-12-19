@@ -18,7 +18,7 @@ $binding=Get-RehabKeyCommitment $key $candidate
 if($binding -eq (Get-RehabKeyCommitment $other $candidate)){throw 'Key reuse'}
 if($binding -eq (Get-RehabKeyCommitment $key ('d'*64))){throw 'Missing candidate binding'}
 $fixture=Join-Path $folder 'saved.sealed'
-foreach($case in @('ok','replay','wrong','modified','truncated','different-build','disconnect','forged','tampered-result','duplicate','hang','transfer-error','ok-again')){
+foreach($case in @('ok','replay','wrong','modified','truncated','different-build','disconnect','forged','tampered-result','duplicate','hang','transfer-error','missing-end','extra','ok-again')){
     $root=Join-Path $folder $case
     $null=New-Item -ItemType Directory -Path $root
     $start=[Diagnostics.ProcessStartInfo]::new((Get-Command java.exe -CommandType Application | Select-Object -First 1).Source)
