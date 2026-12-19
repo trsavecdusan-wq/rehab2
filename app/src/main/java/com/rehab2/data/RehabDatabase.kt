@@ -19,6 +19,13 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
             throw android.database.sqlite.SQLiteDatabaseCorruptException("DATABASE_CORRUPT_PRESERVED")
         }
         private const val ALIAS="rehab-private-records-v1"
+        /** Catalogue reads must not create a database on an unprovisioned device. */
+        fun exists(c:Context):Boolean {
+            val file=java.io.File(c.noBackupFilesDir,"rehab-private-v1.db")
+            if(!file.exists())return false
+            check(file.isFile && file.canonicalFile==java.io.File(c.noBackupFilesDir.canonicalFile,file.name))
+            return true
+        }
         private val RECORD_KINDS=listOf("state","period","session","result","observation","report","content","sync","archive")
     }
     override fun onConfigure(db:SQLiteDatabase){db.setForeignKeyConstraintsEnabled(true)}

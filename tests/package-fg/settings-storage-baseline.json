@@ -86,7 +86,8 @@
       "preferences_typed_write": 2
     },
     "app/src/main/java/com/rehab2/aac/DevelopmentDrafts.kt": {
-      "file_write": 5
+      "encrypted_database": 2,
+      "file_write": 2
     },
     "app/src/main/java/com/rehab2/aac/EventClips.kt": {
       "preferences_open": 1,

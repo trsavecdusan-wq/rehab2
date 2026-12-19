@@ -17,16 +17,31 @@ object DevelopmentDrafts {
     private fun fail(key:String,vararg args:Pair<String,Any>):Nothing=throw L10n.Failure(L10n.message("screen.draft.$key",*args))
     private fun directory(c:Context,owner:String)=File(c.noBackupFilesDir,"live-patients/$owner/drafts").also { check(it.isDirectory||it.mkdirs()) }
     private fun owner(c:Context)=AacPatientImages.store(c).currentPatientId()
-    @Synchronized fun rows(c:Context,patient:String=owner(c)):List<JSONObject> {
-        val file=File(directory(c,patient),"journal.json")
-        if(!file.exists()&&!File(file.path+".bak").exists())return emptyList()
-        val text=AtomicFile(file).openRead().bufferedReader().use { it.readText() }
-        val array=JSONArray(text);return (0 until array.length()).map { array.getJSONObject(it) }
+    private fun journal(c:Context,patient:String,undo:Boolean):List<JSONObject>{
+        require(UUID.fromString(patient).toString()==patient)
+        if(com.rehab2.data.RehabDatabase.exists(c)){
+            com.rehab2.data.RehabDatabase(c).use{db->
+                DraftJournal(db,patient).read(undo)?.let{return it}
+            }
+        }
+        // Old releases used two private AtomicFiles. Never rewrite, remove or
+        // fall back on a damaged encrypted record. Read legacy only before upgrade.
+        val file=File(directory(c,patient),if(undo)"before-approval.json" else "journal.json")
+        if(!undo&&!file.exists()&&!File(file.path+".bak").exists())return emptyList()
+        val text=AtomicFile(file).openRead().use{input->
+            require(input.channel.size() in 2..16L*1024*1024)
+            input.bufferedReader().readText()
+        }
+        val array=JSONArray(text)
+        require(array.length()<=200)
+        return (0 until array.length()).map { array.getJSONObject(it) }
     }
-    private fun write(c:Context,patient:String,rows:List<JSONObject>) {
+    @Synchronized fun rows(c:Context,patient:String=owner(c))=journal(c,patient,false)
+    private fun write(c:Context,patient:String,rows:List<JSONObject>,prior:List<JSONObject>?=null) {
         check(owner(c)==patient) { fail("profileChanged") }
-        val atomic=AtomicFile(File(directory(c,patient),"journal.json"));val out=atomic.startWrite()
-        try { out.write(JSONArray(rows).toString().toByteArray());atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out);throw e }
+        com.rehab2.data.RehabDatabase(c).use{db->
+            DraftJournal(db,patient).commit(rows,prior){owner(c)==patient}
+        }
     }
     @Synchronized fun propose(c:Context,patient:String,question:String,missing:String,reason:String,nearest:String,session:String,time:Long) {
         if(owner(c)!=patient)return
@@ -66,7 +81,8 @@ object DevelopmentDrafts {
     @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false) {
         val all=rows(c,patient);check(all.any { it.getString("id")==row.getString("id") })
         val old=all.first { it.getString("id")==row.getString("id") }
-        if(!approve && old.optString("state")=="approved") { backup(c,patient);row.put("hadApproval",true);if(row.optString("state")=="approved")row.put("state","pending") }
+        var preserve=false
+        if(!approve && old.optString("state")=="approved") { preserve=true;row.put("hadApproval",true);if(row.optString("state")=="approved")row.put("state","pending") }
         if(approve) {
             for(key in listOf("missing","reason","motif"))check(row.optString(key).isNotBlank()) { fail("missingField","field" to L10n.message("draft.field.$key")) }
             val required=L10n.supported()
@@ -79,20 +95,16 @@ object DevelopmentDrafts {
             check(duplicate==null) { fail("duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(c))}.orEmpty()) }
             check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
             check(image(c,patient,row.getString("id"))!=null) { fail("chooseImage") }
-            if(!row.optBoolean("hadApproval"))backup(c,patient)
+            if(!old.optBoolean("hadApproval"))preserve=true
             DraftContent.markApprovedLanguages(row,required)
             row.put("state","approved").put("approvedAt",System.currentTimeMillis())
             row.remove("hadApproval")
         }
-        write(c,patient,all.map { if(it.getString("id")==row.getString("id"))row else it })
-    }
-    private fun backup(c:Context,patient:String) {
-        val dir=directory(c,patient);val target=AtomicFile(File(dir,"before-approval.json"));val out=target.startWrite()
-        try { out.write(JSONArray(rows(c,patient)).toString().toByteArray());target.finishWrite(out) }catch(e:Exception){target.failWrite(out);throw e}
+        write(c,patient,all.map { if(it.getString("id")==row.getString("id"))row else it },if(preserve)all else null)
     }
     @Synchronized fun restore(c:Context,patient:String) {
-        val text=AtomicFile(File(directory(c,patient),"before-approval.json")).openRead().bufferedReader().use { it.readText() }
-        val a=JSONArray(text);write(c,patient,(0 until a.length()).map { a.getJSONObject(it) })
+        check(owner(c)==patient) { fail("profileChanged") }
+        write(c,patient,journal(c,patient,true))
     }
     @Synchronized fun importImage(c:Context,patient:String,id:String,uri:Uri) {
         check(owner(c)==patient && rows(c,patient).any { it.getString("id")==id })

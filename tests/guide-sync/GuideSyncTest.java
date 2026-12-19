@@ -188,7 +188,57 @@ public class GuideSyncTest {
         ok(!fresh.permits(owner,guide));
         roles.end();
     }
+    static void draftJournal(){
+        var db=new RehabDatabase();
+        String owner=id(),other=id();
+        var a=new com.rehab2.aac.DraftJournal(db,owner);
+        var b=new com.rehab2.aac.DraftJournal(db,other);
+        ok(a.read(false)==null && a.read(true)==null);
+        var rows=new ArrayList<JSONObject>();
+        for(int i=0;i<200;i++)rows.add(new JSONObject()
+            .put("id","draft_"+id().replace("-","")).put("state",i%2==0?"pending":"rejected")
+            .put("labelSl","čaj "+i).put("labelUk","чай "+i).put("question","ж".repeat(780)));
+        var legacy=List.of(rows.get(0));
+        a.commit(legacy,null,()->true);
+        for(int abort=0;abort<3;abort++){
+            var gate=new java.util.concurrent.atomic.AtomicInteger(abort);
+            rejects(()->a.commit(rows,legacy,()->gate.getAndDecrement()>0));
+            ok(a.read(false).size()==1 && a.read(true)==null);
+        }
+        a.commit(rows,legacy,()->true);
+        var again=new com.rehab2.aac.DraftJournal(db,owner);
+        ok(again.read(false).size()==200&&again.read(true).size()==1);
+        ok(again.read(false).get(199).getString("labelUk").equals("чай 199"));
+        ok(again.read(false).get(1).getString("state").equals("rejected"));
+        ok(b.read(false)==null&&b.read(true)==null&&db.list(owner,"sync").isEmpty());
+        rejects(()->a.commit(List.of(rows.get(0),rows.get(0)),null,()->true));
+        rejects(()->a.commit(List.of(new JSONObject().put("id","bad")),null,()->true));
+        rejects(()->a.commit(List.of(new JSONObject(rows.get(1).toString()).put("question","x".repeat(200000))),null,()->true));
+        ok(a.read(false).size()==200);
+        a.commit(again.read(true),null,()->true);
+        ok(again.read(false).size()==1);
+        a.commit(List.of(),null,()->true);
+        ok(again.read(false).isEmpty()&&again.read(true).size()==1);
+        a.commit(legacy,null,()->true);
+        String page="aac_draft_current_v1_0";
+        var record=db.record(owner,"archive",page);
+        db.put(owner,"archive",page,record.getRevision(),record.getValue().put("batch",0));
+        rejects(()->a.read(false));
+        ok(a.read(true).size()==1 && b.read(false)==null);
+        rejects(()->new com.rehab2.aac.DraftJournal(db,"other"));
+    }
     public static void main(String[] args)throws Exception{
+        draftJournal();
+        var paths=new com.rehab2.aac.ReviewRoutes(List.of("missing","need","no","drinks"),Map.of(
+            "need",List.of("next","invisible"),"no",List.of("notViaNo"),
+            "next",List.of("need","water","juice"),"drinks",List.of("water"),"notViaNo",List.of(),
+            "water",List.of(),"juice",List.of(),"inactiveChild",List.of()));
+        ok(paths.path("water").equals(List.of("drinks","water")));
+        ok(paths.path("juice").equals(List.of("need","next","juice")));
+        for(String id:List.of("missing","invisible","notViaNo","inactiveChild"))ok(paths.path(id)==null);
+        ok(com.rehab2.aac.ReviewRoutes.ids("tea, water, tea").equals(List.of("tea","water")));
+        ok(com.rehab2.aac.ReviewRoutes.ids("a question?").isEmpty());
+        ok(com.rehab2.aac.ReviewRoutes.ids("x,".repeat(16)+"x").isEmpty());
         verifyTrainingScope();
         callImageBinding();
         var grant=new com.rehab2.calls.CallCaptureScope("synthetic-session");
