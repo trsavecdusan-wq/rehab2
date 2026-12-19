@@ -1698,6 +1698,7 @@ public class GuideSyncTest {
         AacCatalogueTest.run();
         AacTransferReviewTest.run();
         IconReferenceTest.run();
+        ImageCopyTest.run();
         CaptureVisibilityTest.run();
         WakePlanTest.run();
         DiagnosticSnapshotTest.run();

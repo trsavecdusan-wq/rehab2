@@ -206,6 +206,9 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Test development APK metadata rules
+        run: python3 tools/check_debug_candidate.py --self-test
+
       - name: Compile Android classes without packaging for remote regression
         if: contains(github.event.head_commit.message, '[classes only]')
         env:
@@ -226,12 +229,19 @@ jobs:
       - name: Test complete radio names and preserved custom labels
         run: python3 tests/package-fg/radio_labels.py
 
+      - name: Verify development APK identity and signature integrity
+        if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
+        run: python3 tools/check_debug_candidate.py "$ANDROID_HOME" "$GITHUB_SHA"
+
       - name: Upload debug APK
         if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rehab2-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/debug-verification.json
 
   build-main-release-artifact:
     needs: [observation-contract, build-debug]
