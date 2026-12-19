@@ -16,8 +16,9 @@ internal object AacHomeTransaction {
         "dom" to AacDocumentStore.rawStore(File(dir,"profiles/dom.json"),false)
     ),{a,b->PlatformAtomicFiles.replace(a,b)})
     fun recover(file:File) {dataDirectory(file)?.let{transaction(it).recover()}}
-    fun commit(items:File,dom:File,beforeItems:ByteArray,beforeDom:ByteArray?,afterItems:ByteArray,afterDom:ByteArray) {
+    fun commit(items:File,dom:File,beforeItems:ByteArray?,beforeDom:ByteArray?,afterItems:ByteArray,afterDom:ByteArray) {
         val dir=requireNotNull(dataDirectory(items))
+        require(items.canonicalFile==File(dir,"aac_items.json").canonicalFile)
         require(dom.canonicalFile==File(dir,"profiles/dom.json").canonicalFile)
         transaction(dir).commit(mapOf("items" to beforeItems,"dom" to beforeDom),mapOf("items" to afterItems,"dom" to afterDom))
     }

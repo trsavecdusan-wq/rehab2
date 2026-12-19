@@ -581,7 +581,7 @@ object AacContentBootstrap {
         val repairedFoodSpeechItems = repairFoodChildSpeechItems(itemsArray)
         val repairedPainSpeechItems = repairPainSpeechItems(itemsArray)
         val fieldPolicyRepairs = applyUpgradeFieldPolicy(itemsArray, beforeRepair, starterItems)
-        if (
+        val itemsChanged =
             fieldPolicyRepairs > 0 ||
             addedPlacements > 0 ||
             mergedMissingSystemItems > 0 ||
@@ -601,19 +601,11 @@ object AacContentBootstrap {
             repairedPainSpeechItems > 0 ||
             repairedStarterUkrainianContent > 0 ||
             repairedStarterSpeechQualityContent > 0 ||
-            repairedStarterSystemIcons > 0
-        ) {
-            saveItemsJson(itemsFile, rawItems, itemsArray)
-        } else if (itemsFile?.exists() != true && rawItems.createdFromFallback) {
-            saveItemsJson(itemsFile, rawItems, itemsArray)
-        }
+            repairedStarterSystemIcons > 0 || rawItems.createdFromFallback
 
         val pageItemIds = itemIdsOnPage(itemsArray, defaultPageId)
-        val domProfileResult = ensureDomProfileLinked(context, pageItemIds.ifEmpty { rootItemIds(itemsArray) })
-        val syncedDomRelations = syncDomProfileRelations(context, itemsArray)
-        if (syncedDomRelations > 0) {
-            saveItemsJson(itemsFile, rawItems, itemsArray)
-        }
+        val domProfileResult = ensureDomProfileLinked(context, pageItemIds.ifEmpty { rootItemIds(itemsArray) },
+            requireNotNull(itemsFile),rawItems,itemsChanged)
         val fixedRowCount = fixedRowItemIds(itemsArray).size
         val visibleNormalItemCount = pageItemIds.filter { it !in fixedRowItemIds(itemsArray) }.size
 
@@ -632,7 +624,7 @@ object AacContentBootstrap {
         )
         Log.d(
             TAG,
-            "AAC_BOOTSTRAP defaultPage=${result.defaultPageId} items=${result.itemCount} normalVisible=${result.visibleNormalItemCount} fixed=${result.fixedRowCount} placementsAdded=${result.addedPlacements} starterPlacementsAdded=$starterPlacements domLinked=${result.domProfileLinkedItemCount} domRelationsSynced=$syncedDomRelations seededSystemIcons=$seededSystemIcons mergedMissingSystemItems=$mergedMissingSystemItems starterCategoryChildrenRepaired=$repairedStarterCategoryChildren toaletaV1TreeRepaired=$repairedToaletaV1Tree peopleGroupChildrenRepaired=$repairedPeopleGroupChildren conversationTreeV3MetadataRepaired=$repairedConversationTreeV3Metadata rootSystemIconsRepaired=$repairedRootSystemIcons fixedRowSystemIconsRepaired=$repairedFixedRowSystemIcons personPhotoRepaired=$repairedPersonPhotoMetadata starterUkrainianContentRepaired=$repairedStarterUkrainianContent starterSpeechQualityContentRepaired=$repairedStarterSpeechQualityContent starterSystemIconsRepaired=$repairedStarterSystemIcons fixedTopRowRepaired=$repairedFixedTopRowMetadata defaultPageV3Repaired=$repairedDefaultPageV3Placements noUnderstandRepaired=$repairedNoUnderstandLabels drinkSpeechRepaired=$repairedDrinkSpeechItems foodSpeechRepaired=$repairedFoodSpeechItems painSpeechRepaired=$repairedPainSpeechItems reason=${result.reason}"
+            "AAC_BOOTSTRAP items=${result.itemCount} normalVisible=${result.visibleNormalItemCount} fixed=${result.fixedRowCount} placementsAdded=${result.addedPlacements} starterPlacementsAdded=$starterPlacements domLinked=${result.domProfileLinkedItemCount} seededSystemIcons=$seededSystemIcons mergedMissingSystemItems=$mergedMissingSystemItems starterCategoryChildrenRepaired=$repairedStarterCategoryChildren toaletaV1TreeRepaired=$repairedToaletaV1Tree peopleGroupChildrenRepaired=$repairedPeopleGroupChildren conversationTreeV3MetadataRepaired=$repairedConversationTreeV3Metadata rootSystemIconsRepaired=$repairedRootSystemIcons fixedRowSystemIconsRepaired=$repairedFixedRowSystemIcons personPhotoRepaired=$repairedPersonPhotoMetadata starterUkrainianContentRepaired=$repairedStarterUkrainianContent starterSpeechQualityContentRepaired=$repairedStarterSpeechQualityContent starterSystemIconsRepaired=$repairedStarterSystemIcons fixedTopRowRepaired=$repairedFixedTopRowMetadata defaultPageV3Repaired=$repairedDefaultPageV3Placements noUnderstandRepaired=$repairedNoUnderstandLabels drinkSpeechRepaired=$repairedDrinkSpeechItems foodSpeechRepaired=$repairedFoodSpeechItems painSpeechRepaired=$repairedPainSpeechItems reason=${result.reason}"
         )
         return result
     }
@@ -1970,101 +1962,42 @@ object AacContentBootstrap {
         return added
     }
 
-    private fun ensureDomProfileLinked(context: Context, itemIds: List<String>): ProfileBootstrapResult {
-        val safeItemIds = itemIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (safeItemIds.isEmpty()) {
-            saveDomProfileDebug(
-                context = context,
-                profileFile = null,
-                profileFileExists = false,
-                profileType = "NO_SAFE_ITEMS",
-                domProfileFound = false,
-                domProfileId = "",
-                itemIdsBefore = 0,
-                itemIdsAfter = 0
-            )
-            return ProfileBootstrapResult(linkedItemCount = 0, updated = false)
-        }
-        val profilesDir = AacStoragePaths.getProfilesDataDir(context) ?: run {
-            saveDomProfileDebug(
-                context = context,
-                profileFile = null,
-                profileFileExists = false,
-                profileType = "NO_PROFILE_DIR",
-                domProfileFound = false,
-                domProfileId = "",
-                itemIdsBefore = 0,
-                itemIdsAfter = 0
-            )
-            return ProfileBootstrapResult(0, false)
-        }
-        if (!profilesDir.exists() && !profilesDir.mkdirs()) {
-            saveDomProfileDebug(
-                context = context,
-                profileFile = File(profilesDir, DOM_PROFILE_FILE),
-                profileFileExists = false,
-                profileType = "PROFILE_DIR_CREATE_FAILED",
-                domProfileFound = false,
-                domProfileId = "",
-                itemIdsBefore = 0,
-                itemIdsAfter = 0
-            )
-            return ProfileBootstrapResult(0, false)
-        }
-        val profileFile = File(profilesDir, DOM_PROFILE_FILE)
-        val profileSource = try { AacDocumentStore.store(profileFile, false).read() } catch (_: Exception) {
-            return ProfileBootstrapResult(0, false)
-        }
-        val rootJson = readProfileJson(profileFile)
-        if (profileSource != null && domProfileJson(rootJson) == null) return ProfileBootstrapResult(0, false)
-        val profileType = domProfileType(rootJson)
-        val profileJson = domProfileJson(rootJson) ?: JSONObject()
+    private fun ensureDomProfileLinked(context: Context, itemIds: List<String>, itemsFile: File,
+                                       raw: RawItemsJson, changed: Boolean): ProfileBootstrapResult {
+        val dir = requireNotNull(AacStoragePaths.getProfilesDataDir(context))
+        check(dir.isDirectory || dir.mkdirs())
+        val dom = File(dir, DOM_PROFILE_FILE)
+        val source = AacDocumentStore.store(dom, false).readWithLegacyBackup()
+        val root = source?.let { JSONObject(it.toString(Charsets.UTF_8)) }
+        val type = domProfileType(root)
+        val profile = if (root == null) JSONObject()
             .put("id", DOM_PROFILE_ID)
             .put("displayName", "DOM")
             .put("context", AacCommunicationContext.NORMAL_COMMUNICATION.name)
             .put("enabled", true)
-        val domProfileFound = domProfileJson(rootJson) != null
-        val domProfileId = profileJson.optString("id").trim()
-        val existingItemIds = stringList(profileJson.optJSONArray("itemIds"))
-        if (existingItemIds.isNotEmpty()) {
-            saveDomProfileDebug(
-                context = context,
-                profileFile = profileFile,
-                profileFileExists = profileFile.isFile,
-                profileType = profileType,
-                domProfileFound = domProfileFound,
-                domProfileId = domProfileId,
-                itemIdsBefore = existingItemIds.size,
-                itemIdsAfter = existingItemIds.size
-            )
-            return ProfileBootstrapResult(linkedItemCount = existingItemIds.size, updated = false)
+        else requireNotNull(domProfileJson(root))
+        // Never reinterpret a malformed or unknown list as a new profile.
+        val existing = if (profile.has("itemIds")) profile.getJSONArray("itemIds") else JSONArray()
+        val ids = if (existing.length() == 0) {
+            itemIds.map { it.trim() }.filter { it.isNotBlank() }.distinct().also { safe ->
+                check(safe.isNotEmpty())
+                profile.put("itemIds", JSONArray().apply { safe.forEach { put(it) } })
+            }
+        } else (0 until existing.length()).map { position ->
+            (existing.get(position) as String).trim().also { check(it.isNotEmpty()) }
         }
-        profileJson.put("itemIds", JSONArray().apply { safeItemIds.forEach { itemId -> put(itemId) } })
-        val outputJson = if (rootJson?.has("profiles") == true) {
-            ensureDomProfileInRoot(rootJson, profileJson)
-        } else {
-            profileJson
+        val linked = existing.length() == 0
+        val relations = syncDomProfileRelations(ids.toSet(), raw.itemsArray)
+        if (changed || linked || relations > 0) {
+            val nextItems = if (changed || relations > 0) itemsBytes(raw, raw.itemsArray)
+                else requireNotNull(raw.sourceBytes)
+            val nextDom = if (linked) (root ?: profile).toString(2).toByteArray(Charsets.UTF_8)
+                else requireNotNull(source)
+            AacHomeTransaction.commit(itemsFile, dom, raw.sourceBytes, source, nextItems, nextDom)
         }
-        try {
-            AacDocumentStore.store(profileFile, false).commit(profileSource, outputJson.toString(2).toByteArray(Charsets.UTF_8))
-        } catch (_: Exception) { return ProfileBootstrapResult(0, false) }
-        val writtenRootJson = readProfileJson(profileFile)
-        val itemIdsAfter = stringList(domProfileJson(writtenRootJson)?.optJSONArray("itemIds")).size
-        saveDomProfileDebug(
-            context = context,
-            profileFile = profileFile,
-            profileFileExists = profileFile.isFile,
-            profileType = profileType,
-            domProfileFound = domProfileFound,
-            domProfileId = domProfileId,
-            itemIdsBefore = existingItemIds.size,
-            itemIdsAfter = itemIdsAfter
-        )
-        Log.d(
-            TAG,
-            "DOM_PROFILE_DEBUG file=${profileFile.absolutePath} exists=${profileFile.isFile} type=$profileType found=$domProfileFound id=$domProfileId before=${existingItemIds.size} after=$itemIdsAfter"
-        )
-        return ProfileBootstrapResult(linkedItemCount = safeItemIds.size, updated = true)
+        saveDomProfileDebug(context, dom, dom.isFile, type, root != null,
+            DOM_PROFILE_ID, existing.length(), ids.size)
+        return ProfileBootstrapResult(ids.size, linked)
     }
 
     fun inspectDomProfileDebug(context: Context): DomProfileDebug {
@@ -2088,8 +2021,7 @@ object AacContentBootstrap {
         )
     }
 
-    private fun syncDomProfileRelations(context: Context, itemsArray: JSONArray): Int {
-        val domItemIds = domProfileItemIds(context).toSet()
+    private fun syncDomProfileRelations(domItemIds: Set<String>, itemsArray: JSONArray): Int {
         if (domItemIds.isEmpty()) return 0
         var updatedCount = 0
         itemObjects(itemsArray).forEach { item ->
@@ -2106,15 +2038,6 @@ object AacContentBootstrap {
             Log.d(TAG, "AAC_BOOTSTRAP_DOM_PROFILE_RELATIONS_SYNCED count=$updatedCount")
         }
         return updatedCount
-    }
-
-    private fun domProfileItemIds(context: Context): List<String> {
-        val profileFile = AacStoragePaths.getProfilesDataDir(context)?.let { profilesDir ->
-            File(profilesDir, DOM_PROFILE_FILE)
-        } ?: return emptyList()
-        val rootJson = readProfileJson(profileFile)
-        val profileJson = domProfileJson(rootJson) ?: return emptyList()
-        return stringList(profileJson.optJSONArray("itemIds"))
     }
 
     private fun itemHasDomProfileRelation(item: JSONObject): Boolean {
@@ -2147,20 +2070,8 @@ object AacContentBootstrap {
         return "UNKNOWN"
     }
 
-    private fun ensureDomProfileInRoot(rootJson: JSONObject, profileJson: JSONObject): JSONObject {
-        val profiles = rootJson.optJSONArray("profiles") ?: JSONArray().also { rootJson.put("profiles", it) }
-        for (index in 0 until profiles.length()) {
-            val profile = profiles.optJSONObject(index) ?: continue
-            if (profile.optString("id").trim() == DOM_PROFILE_ID) {
-                return rootJson
-            }
-        }
-        profiles.put(profileJson)
-        return rootJson
-    }
-
     private fun loadItemsJson(itemsFile: File?, fallbackItems: List<AacItem>): RawItemsJson {
-        val source = itemsFile?.let { AacDocumentStore.store(it).read() }
+        val source = itemsFile?.let { AacDocumentStore.store(it).readWithLegacyBackup() }
         if (source != null) {
                 val raw = source.toString(Charsets.UTF_8).trim()
                 if (raw.startsWith("[")) {
@@ -2192,9 +2103,7 @@ object AacContentBootstrap {
         )
     }
 
-    private fun saveItemsJson(itemsFile: File?, rawItems: RawItemsJson, itemsArray: JSONArray) {
-        val file = itemsFile ?: return
-        file.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
+    private fun itemsBytes(rawItems: RawItemsJson, itemsArray: JSONArray): ByteArray {
         val outputText = when {
             rawItems.rootArray != null -> {
                 itemsArray.toString(2)
@@ -2207,9 +2116,7 @@ object AacContentBootstrap {
                 JSONObject().put("items", itemsArray).toString(2)
             }
         }
-        val next = outputText.toByteArray(Charsets.UTF_8)
-        AacDocumentStore.store(file).commit(rawItems.sourceBytes, next)
-        rawItems.sourceBytes = next
+        return outputText.toByteArray(Charsets.UTF_8)
     }
 
     private fun jsonArrayOf(values: List<String>): JSONArray {
@@ -2426,7 +2333,7 @@ object AacContentBootstrap {
         return try {
             JSONObject(profileFile.readText(Charsets.UTF_8))
         } catch (error: Exception) {
-            Log.w(TAG, "AAC_BOOTSTRAP_PROFILE_READ_FAILED file=${profileFile.name}", error)
+            Log.w(TAG, "AAC_BOOTSTRAP_PROFILE_READ_FAILED")
             null
         }
     }
@@ -2451,10 +2358,6 @@ object AacContentBootstrap {
             .putInt(KEY_DEBUG_ITEM_IDS_BEFORE, itemIdsBefore)
             .putInt(KEY_DEBUG_ITEM_IDS_AFTER, itemIdsAfter)
             .apply()
-        Log.d(
-            TAG,
-            "DOM_PROFILE_DEBUG file=${profileFile?.absolutePath.orEmpty()} exists=$profileFileExists type=$profileType found=$domProfileFound id=$domProfileId before=$itemIdsBefore after=$itemIdsAfter"
-        )
     }
 
     private fun stringList(array: JSONArray?): List<String> {
@@ -3199,7 +3102,7 @@ object AacContentBootstrap {
         val rootArray: JSONArray?,
         val itemsArray: JSONArray,
         val createdFromFallback: Boolean,
-        var sourceBytes: ByteArray? = null
+        val sourceBytes: ByteArray? = null
     )
 
     private data class ProfileBootstrapResult(

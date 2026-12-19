@@ -45,31 +45,33 @@ object AacSampleContentCreator {
                 java.io.File(profilesDir, "real_world.json") to buildRealWorldProfileJson()
             )
 
+            val (home, homeJson) = profileFiles.first()
+            // Never graft a sample home onto an existing patient tree, or vice versa.
+            if (itemsFile.exists() != home.exists()) return Result(created, skipped, failed = true)
             if (itemsFile.exists()) {
-                Log.d(TAG, "AAC_SAMPLE SKIP_EXISTING_FILE path=${itemsFile.absolutePath}")
                 skipped += itemsFile.absolutePath
+                skipped += home.absolutePath
             } else {
                 val structure = context.assets.open("aac/sample_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                AacDocumentStore.store(itemsFile).commit(null,prepareItems(structure).toString(2).toByteArray(Charsets.UTF_8))
-                Log.d(TAG, "AAC_SAMPLE CREATED_ITEMS_JSON path=${itemsFile.absolutePath}")
+                AacHomeTransaction.commit(itemsFile,home,null,null,
+                    prepareItems(structure).toString(2).toByteArray(Charsets.UTF_8),
+                    homeJson.toString(2).toByteArray(Charsets.UTF_8))
                 created += itemsFile.absolutePath
+                created += home.absolutePath
             }
-
-            profileFiles.forEach { (profileFile, profileJson) ->
+            profileFiles.drop(1).forEach { (profileFile, profileJson) ->
                 if (profileFile.exists()) {
-                    Log.d(TAG, "AAC_SAMPLE SKIP_EXISTING_FILE path=${profileFile.absolutePath}")
                     skipped += profileFile.absolutePath
                 } else {
                     ensureParentExists(profileFile.parentFile)
                     AacDocumentStore.store(profileFile,false).commit(null,profileJson.toString(2).toByteArray(Charsets.UTF_8))
-                    Log.d(TAG, "AAC_SAMPLE CREATED_PROFILE_JSON path=${profileFile.absolutePath}")
                     created += profileFile.absolutePath
                 }
             }
 
             Result(created, skipped, failed = false)
         } catch (error: Exception) {
-            Log.w(TAG, "AAC_SAMPLE CREATE_FAILED", error)
+            Log.w(TAG, "AAC_SAMPLE CREATE_FAILED")
             Result(created, skipped, failed = true)
         }
     }

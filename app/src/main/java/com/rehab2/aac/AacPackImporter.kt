@@ -72,6 +72,7 @@ object AacPackImporter {
         val externalFilesDir = context.getExternalFilesDir(null)
             ?: return Result.Failure(m("screen.zip.issue.7b57bd64a5a4"))
 
+        val home = AacHomeImport(File(externalFilesDir,"NovaRehab/data"))
         var importedCount = 0
         var skippedExistingCount = 0
         var importedByCategory = CategoryCounts.empty()
@@ -133,6 +134,13 @@ object AacPackImporter {
                                 tempFile.delete()
                                 skippedExistingCount += 1
                                 skippedExistingByCategory = incrementCategory(skippedExistingByCategory, name)
+                            } else if (try { home.stage(name, tempFile) } catch (e: Exception) {
+                                    tempFile.delete()
+                                    throw e
+                                }) {
+                                tempFile.delete()
+                                importedCount += 1
+                                importedByCategory = incrementCategory(importedByCategory, name)
                             } else if (!tempFile.renameTo(destination)) {
                                 tempFile.delete()
                                 return Result.Failure(m("screen.zip.issue.b8b964b9a22d", "p0" to (name)))
@@ -148,6 +156,7 @@ object AacPackImporter {
             }
         }
 
+        home.publish()
         return Result.Success(
             importedCount = importedCount,
             skippedExistingCount = skippedExistingCount,

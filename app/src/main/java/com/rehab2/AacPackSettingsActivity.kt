@@ -181,6 +181,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private var editorSpeechLanguage = "sl"
     private var loadingEditorText = false
     private var editorOriginalQuestionText = ""
+    private var loadedEditorItem: String? = null
     private lateinit var editAacBaseLanguage: EditText
     private lateinit var editAacActiveLanguages: EditText
     private lateinit var txtAacLanguageManagerStatus: TextView
@@ -2568,14 +2569,16 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun loadAacItemIntoEditor(itemId: String) {
-        val itemsFile = AacStoragePaths.getAacItemsFile(this)
-        val itemsText = itemsFile?.let { readTextSafely(it, MAX_ITEMS_PREVIEW_BYTES) }
+        val itemsText = runCatching {
+            AacStoragePaths.getAacItemsFile(this)?.let { com.rehab2.aac.AacCatalogueEdit(it).text }
+        }.getOrNull()
         val item = currentItemsArray(itemsText)?.let { findItemById(it, itemId) }
         if (item == null) {
             txtStatus.text = t("screen.pack.e1d2b0e63274", "p0" to (itemId))
             return
         }
 
+        loadedEditorItem = item.toString()
         editAacItemId.setText(item.optString("id").trim())
         loadingEditorText = true
         editAacLabelSl.setText(storedItemLabel(item, "sl"))
@@ -4894,9 +4897,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun updateItemsJsonMetadata(update: (org.json.JSONArray) -> AacMetadataWriteResult): AacMetadataWriteResult {
-        val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return AacMetadataWriteResult.WriteFailed
-        val itemsText = readTextSafely(itemsFile, MAX_ITEMS_PREVIEW_BYTES) ?: return AacMetadataWriteResult.WriteFailed
         return try {
+            val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return AacMetadataWriteResult.WriteFailed
+            val edit = com.rehab2.aac.AacCatalogueEdit(itemsFile)
+            val itemsText = edit.text ?: return AacMetadataWriteResult.WriteFailed
             val trimmed = itemsText.trimStart()
             val rootObject = if (trimmed.startsWith("[")) null else org.json.JSONObject(itemsText)
             val itemsArray = rootObject?.optJSONArray("items")
@@ -4905,10 +4909,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             if (result != AacMetadataWriteResult.Success) return result
             AacFixedTopRow.repairMetadata(itemsArray)
             val output = rootObject?.toString(2) ?: itemsArray.toString(2)
-            itemsFile.writeText(output, Charsets.UTF_8)
+            edit.commit(output)
             AacMetadataWriteResult.Success
         } catch (error: Exception) {
-            Log.w("NovaRehabAacEditor", "AAC placement/subicon metadata write failed", error)
+            Log.w("NovaRehabAacEditor", "AAC placement/subicon metadata write failed")
             AacMetadataWriteResult.WriteFailed
         }
     }
@@ -4943,9 +4947,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         baseLanguage: String,
         activeLanguages: List<String>
     ): AacItemEditorWriteResult {
-        val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return AacItemEditorWriteResult.WriteFailed
         return try {
-            val existingText = readTextSafely(itemsFile, MAX_ITEMS_PREVIEW_BYTES)
+            val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return AacItemEditorWriteResult.WriteFailed
+            val edit = com.rehab2.aac.AacCatalogueEdit(itemsFile)
+            val existingText = edit.text
             val trimmed = existingText?.trimStart().orEmpty()
             val rootObject = when {
                 trimmed.isBlank() -> org.json.JSONObject().put("items", org.json.JSONArray())
@@ -4964,6 +4969,7 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }
 
+            com.rehab2.aac.AacCatalogueEdit.checkTarget(itemId, target, loadedEditorItem)
             val created = target == null
             val item = target ?: org.json.JSONObject().also { newItem ->
                 newItem.put("id", itemId)
@@ -5014,10 +5020,11 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
             AacFixedTopRow.repairMetadata(itemsArray)
             val output = rootObject?.toString(2) ?: itemsArray.toString(2)
-            itemsFile.writeText(output, Charsets.UTF_8)
+            edit.commit(output)
+            loadedEditorItem = item.toString()
             if (created) AacItemEditorWriteResult.SuccessCreated else AacItemEditorWriteResult.SuccessUpdated
         } catch (error: Exception) {
-            Log.w("NovaRehabAacEditor", "AAC item editor write failed", error)
+            Log.w("NovaRehabAacEditor", "AAC item editor write failed")
             AacItemEditorWriteResult.WriteFailed
         }
     }
@@ -5178,12 +5185,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun updateFixedTopRowItemsJson(
         update: (org.json.JSONArray) -> FixedTopRowWriteResult
     ): FixedTopRowWriteResult {
-        val itemsFile = AacStoragePaths.getAacItemsFile(this)
-            ?: return FixedTopRowWriteResult.ItemsFileMissing
-        val itemsText = readTextSafely(itemsFile, MAX_ITEMS_PREVIEW_BYTES)
-            ?: return FixedTopRowWriteResult.ItemsFileMissing
-
         return try {
+            val itemsFile = AacStoragePaths.getAacItemsFile(this) ?: return FixedTopRowWriteResult.ItemsFileMissing
+            val edit = com.rehab2.aac.AacCatalogueEdit(itemsFile)
+            val itemsText = edit.text ?: return FixedTopRowWriteResult.WriteFailed
             val trimmed = itemsText.trimStart()
             val rootObject = if (trimmed.startsWith("[")) null else org.json.JSONObject(itemsText)
             val itemsArray = rootObject?.optJSONArray("items")
@@ -5195,10 +5200,10 @@ class AacPackSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
             AacFixedTopRow.repairMetadata(itemsArray)
             val output = rootObject?.toString(2) ?: itemsArray.toString(2)
-            itemsFile.writeText(output, Charsets.UTF_8)
+            edit.commit(output)
             FixedTopRowWriteResult.Success
         } catch (error: Exception) {
-            Log.w("NovaRehabAacTopRow", "Fixed top-row metadata write failed", error)
+            Log.w("NovaRehabAacTopRow", "Fixed top-row metadata write failed")
             FixedTopRowWriteResult.WriteFailed
         }
     }
