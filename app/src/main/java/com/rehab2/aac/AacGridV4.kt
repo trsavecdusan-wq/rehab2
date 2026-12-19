@@ -13,16 +13,12 @@ object AacGridV4 {
     fun mode(c:Context,id:String):String? = if(enabled(c)) nodes(c).firstOrNull{it.getString("id")==id}?.getString("speech_mode") else null
     fun previewCatalog(c:Context,stored:Collection<AacItem>):List<AacItem> {
         val result=overlay(c,stored);val byId=result.associateBy{it.id}
-        fun reaches(start:String,target:String,seen:MutableSet<String>):Boolean {
-            if(start==target)return true
-            if(!seen.add(start))return false
-            return byId[start]?.children.orEmpty().any{reaches(it,target,seen)}
-        }
+        val links=byId.mapValues{it.value.children}
         for(n in nodes(c)) {
             val id=n.getString("id");val children=n.getJSONArray("children")
             for(i in 0 until children.length()) {
                 val child=children.getString(i)
-                check(child in byId && !reaches(child,id,mutableSetOf())) { "Lokalna povezava $id → $child bi ustvarila krog. Stari razpored ostane ohranjen." }
+                check(child in byId && !AacCatalogGraph.reaches(links,child,id)) { "Lokalna povezava $id → $child bi ustvarila krog. Stari razpored ostane ohranjen." }
             }
         }
         return result

@@ -116,6 +116,13 @@ public final class AacCatalogMergeTest {
         check(omitted.getImagePath().isEmpty(),"Diagnostic merge does not mutate saved object");
         AacItem protectedBlank=parse(new JSONObject().put("id","hungry").put("imagePath","").put("userEdited",true));
         check(AacCatalogMerge.INSTANCE.withDefaults(List.of(fallback),List.of(protectedBlank)).get(0).getImagePath().isEmpty(),"Explicit text-only choice remains text-only");
+        Map<String,List<String>> deep=new HashMap<>();
+        for(int i=0;i<9999;i++)deep.put("s"+i,List.of("s"+(i+1),"s0"));
+        deep.put("s9999",List.of("s1"));
+        check(AacCatalogGraph.INSTANCE.reaches(deep,"s0","s9999"),"deep route without VM stack growth");
+        check(AacCatalogGraph.INSTANCE.reaches(deep,"s9999","s0"),"back edge after deep route");
+        check(!AacCatalogGraph.INSTANCE.reaches(deep,"s0","absent"),"terminate on unrelated shared cycle");
+        check(AacCatalogGraph.INSTANCE.reaches(deep,"s1","s1"),"direct loop");
         System.out.println("PASS: "+checks+" AAC catalogue preservation checks");
     }
 }

@@ -159,9 +159,10 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
                                 !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
                                 cancel()
                             } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
-                                LiveQuestionChoices.selected(it,id)
-                                view.performClick()
-                                select(item,AacLanguageResolver.readSelectedLanguageCode(activity)) // Display and speech languages are independent.
+                                if(LiveQuestionChoices.selected(it,id)){
+                                    view.performClick()
+                                    select(item,AacLanguageResolver.readSelectedLanguageCode(activity)) // Display and speech languages are independent.
+                                }
                             }
                         }
                     }

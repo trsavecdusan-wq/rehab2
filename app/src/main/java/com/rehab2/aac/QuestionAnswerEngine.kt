@@ -60,8 +60,10 @@ object QuestionAnswerEngine {
         // "Jesti" and "їсти" describe the action. They do not form an extra
         // alternative in "Želiš jesti juho ali kruh?".
         val concreteMeal=mentions.any{it.first=="soup"||it.first=="bread"}
+        val concreteDrink=mentions.any{it.first in setOf("water","tea","coffee","juice")}
         val offered=mentions.filterNot{(id,start,end)->
-            concreteMeal && id=="food" && text.substring(start,end+1) in setOf("jesti","їсти")
+            (concreteMeal && id=="food" && text.substring(start,end+1) in setOf("jesti","їсти")) ||
+                (concreteDrink && id=="thirsty" && text.substring(start,end+1) in setOf("piti","пити"))
         }
         val ordered=offered.map{it.first}.distinct()
         val choiceTopics = setOf("water", "tea", "coffee", "juice", "soup", "bread", "food", "head", "belly", "arm", "leg", "home", "room", "outside", "shop") + names.keys

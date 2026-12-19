@@ -930,7 +930,11 @@ public class GuideSyncTest {
         var meanings=List.of("water","tea","juice","coffee");
         ok(panel.offer("synthetic","q1","sl",meanings,900,930));
         var bindings=new com.rehab2.aac.QuestionChoiceState.Bindings<String>(panel);
-        bindings.attach(900,Map.of("coffee","first","water","original","outside","not offered"));
+        var on=new java.util.concurrent.atomic.AtomicBoolean(true);
+        var originalGrant=new com.rehab2.aac.QuestionChoiceState.Permission(on::get);
+        var laterGrant=new com.rehab2.aac.QuestionChoiceState.Permission(()->true);
+        bindings.attach(900,Map.of("coffee","first","water","original","outside","not offered"),originalGrant);
+        ok(bindings.permission(panel.getCurrent())==originalGrant && originalGrant.active());
         ok(bindings.get("water").equals("original") && bindings.get("outside")==null);
         var batch=panel.getCurrent();
         ok(batch.getIds().size()==3&&!panel.isAnswering()&&panel.choose(batch.getSerial(),"tea")==null);
@@ -939,11 +943,20 @@ public class GuideSyncTest {
         ok(batch.getIds().equals(List.of("coffee"))&&!panel.isAnswering());
         clock.addAndGet(1000);
         ok(panel.offer("synthetic","q2","uk",meanings,1800,1900));
-        bindings.attach(1800,Map.of("coffee","second","water","next"));
+        bindings.attach(1800,Map.of("coffee","second","water","next"),laterGrant);
+        ok(bindings.permission(batch)==originalGrant);
+        on.set(false);
+        ok(!bindings.permission(batch).active());
+        on.set(true);
+        bindings.attach(900,Map.of("coffee","renew"),laterGrant);
+        ok(!bindings.permission(batch).active() && laterGrant.active());
+        ok(!new com.rehab2.aac.QuestionChoiceState.Permission(()->{throw new IllegalStateException();}).active());
         ok(bindings.get("coffee").equals("first"));
         ok(panel.more(batch.getSerial()) && bindings.get("water").equals("original"));
         clock.addAndGet(19000);
-        panel.tick();batch=panel.getCurrent();
+        panel.tick();ok(bindings.permission(batch)==null);
+        batch=panel.getCurrent();
+        ok(bindings.permission(batch)==laterGrant && laterGrant.active());
         ok(bindings.get("water").equals("next"));
         bindings.attach(900,Map.of("water","stale"));
         ok(bindings.get("water").equals("next"));
@@ -1140,10 +1153,14 @@ public class GuideSyncTest {
                 "Želiš c\u030caj ali kavo?")){
             ok(ids.options(q,menu).equals(List.of("tea","coffee","not_this")));
         }
+        for(String q:List.of("Ali želiš piti kavo?","Чи хочеш пити каву?"))
+            ok(ids.options(q,menu).equals(List.of("yes","no","coffee")));
+        for(String q:List.of("Ali želiš piti?","Чи хочеш пити?"))
+            ok(ids.options(q,menu).equals(List.of("yes","no","thirsty")));
         for(String q:List.of("Ali želiš čaj?","Чи хочеш чай?"))
             ok(ids.options(q,menu).equals(List.of("yes","no","tea")));
         ok(picker.events(false).size()==100);
-        System.out.println("AI04/19: 20 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
+        System.out.println("AI04/19: 24 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
         // 96 distinct closed alternatives + 4 open questions per language.
         for(int language=0;language<2;language++){
             boolean uk=language==1;

@@ -9,6 +9,20 @@ object AacCatalogGraph {
             .sortedBy { it.priority }).distinctBy { it.id }
     }
 
+    /** Patient subtrees can be much deeper than the built-in graph. Each ID
+     * enters the worklist once, including when a stored branch contains a cycle. */
+    fun reaches(links:Map<String,List<String>>,from:String,target:String):Boolean {
+        val seen=hashSetOf(from)
+        val pending=ArrayDeque<String>()
+        pending.add(from)
+        while(pending.isNotEmpty()){
+            val id=pending.removeLast()
+            if(id==target)return true
+            links[id].orEmpty().forEach{if(seen.add(it))pending.add(it)}
+        }
+        return false
+    }
+
     fun reachable(catalogue: Collection<AacItem>): Set<String> {
         val byId = catalogue.associateBy { it.id }
         val pages = catalogue.flatMap { item -> item.placements.map { it.pageId to item.id } }

@@ -42,7 +42,8 @@ object LiveQuestionChoices {
         completion=null
         samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items.clear()
     }
-    fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
+    fun validSource(batch:QuestionChoiceState.Batch)=
+        items.permission(batch)?.active()==true && learning[batch.endedAt]?.active()!=false
     fun item(id:String)=items.get(id)
     fun questionActive()=state.current!=null
     fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?,permitted:()->Boolean) {
@@ -84,7 +85,8 @@ object LiveQuestionChoices {
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
                 // Suggestions only. Speech requires a validated down/up on the same batch.
                 if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt,submittedAt)){
-                    items.attach(endedAt,catalog.associateBy { it.id })
+                    // Capture only the authorization predicate, never the audio request.
+                    items.attach(endedAt,catalog.associateBy { it.id },QuestionChoiceState.Permission(::authorized))
                     learning.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     samples.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     if(stamp!=null)samples[endedAt]=stamp
@@ -99,18 +101,24 @@ object LiveQuestionChoices {
             }
         }
     }
-    fun selected(batch:QuestionChoiceState.Batch,id:String) {
+    fun selected(batch:QuestionChoiceState.Batch,id:String):Boolean {
+        val permit=items.permission(batch)
+        if(permit==null || !validSource(batch) || !state.isAnswering() || batch.patient!=state.patient || id !in batch.ids){
+            clear("selection_invalidated")
+            return false
+        }
         revision++;cutoff=SystemClock.elapsedRealtime()
         val memory=learning[batch.endedAt]
         learning.clear()
-        if(memory!=null && state.current==batch && state.isAnswering() && batch.patient==state.patient && id in batch.ids)
+        if(memory!=null)
             memory.pending(id)?.let{reply->
                 val epoch=replyEpoch
-                completion={kind->io.execute{memory.delivered(reply,kind){epoch==replyEpoch}}}
+                completion={kind->io.execute{memory.delivered(reply,kind){epoch==replyEpoch && permit.active()}}}
             }
         LiveTestSession.record("tap",id)
         LiveTestSession.record(if(id=="not_this")"question_rejected" else "question_selected",
             "question=${batch.serial}; id=$id; patient=${batch.patient}; selectionMs=${SystemClock.elapsedRealtime()-batch.endedAt}")
+        return true
     }
     fun answerFinished(kind:String) {
         if(!state.isAnswering())return

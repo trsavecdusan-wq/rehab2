@@ -14,19 +14,34 @@ class QuestionChoiceState(private val now: () -> Long) {
     private var pending: Batch? = null
     /** Data for a queued question must not replace the visible question's
      * cards. Page changes keep the same end stamp but get a fresh serial. */
+    class Permission(private val permitted:()->Boolean) {
+        private val withdrawn=java.util.concurrent.atomic.AtomicBoolean()
+        fun active():Boolean {
+            if(withdrawn.get())return false
+            if(!runCatching{permitted()}.getOrDefault(false))withdrawn.set(true)
+            return !withdrawn.get()
+        }
+    }
     class Bindings<T:Any>(private val state:QuestionChoiceState){
         private val entries=mutableMapOf<Long,Map<String,T>>()
-        fun clear()=entries.clear()
-        fun attach(end:Long,values:Map<String,T>){
+        private val access=mutableMapOf<Long,Permission>()
+        fun clear(){entries.clear();access.clear()}
+        fun permission(batch:Batch):Permission? =
+            if(state.current===batch)access[batch.endedAt] else null
+        @JvmOverloads fun attach(end:Long,values:Map<String,T>,permission:Permission?=null){
             val visible=state.current
             val waiting=state.pending
             entries.keys.retainAll(setOfNotNull(visible?.endedAt,waiting?.endedAt))
+            access.keys.retainAll(entries.keys)
             val batch=when(end){
                 visible?.endedAt->visible
                 waiting?.endedAt->waiting
                 else->null
             }?:return
-            if(end !in entries)entries[end]=values.filterKeys{it in batch.options}
+            if(end !in entries){
+                entries[end]=values.filterKeys{it in batch.options}
+                if(permission!=null)access[end]=permission
+            }
         }
         fun get(id:String):T?{
             val batch=state.current?:return null

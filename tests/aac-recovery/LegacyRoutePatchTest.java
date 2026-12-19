@@ -22,7 +22,70 @@ public final class LegacyRoutePatchTest {
     static LegacyRoutePatch.Prepared prepare(byte[] data)throws Exception {
         return LegacyRoutePatch.prepare(PATIENT,SNAPSHOT,data,LegacyRoutePatch.sha(data),plan());
     }
+    static LegacyRoutePlan.Result preview(JSONArray rows,List<String> roots,Set<String> historical){
+        var nodes=new ArrayList<LegacyRoutePlan.Node>();
+        for(int i=0;i<rows.length();i++){
+            var row=rows.getJSONObject(i);
+            var children=row.getJSONArray("children");
+            var list=new ArrayList<String>();
+            for(int j=0;j<children.length();j++)list.add(children.getString(j));
+            nodes.add(new LegacyRoutePlan.Node(row.getString("id"),list,row.optBoolean("locked"),true));
+        }
+        return LegacyRoutePlan.preview(nodes,roots,Set.of(),historical);
+    }
+    static void syntheticTree()throws Exception{
+        var roots=new ArrayList<>(List.of("yes","no","repeat","help","wait","need","pogovor","i_want","feeling","wc"));
+        while(roots.size()<25)roots.add("root_"+roots.size());
+        var ids=new LinkedHashSet<String>();
+        for(var edge:LegacyRoutePlan.proposals())ids.add(edge.child);
+        for(int i=0;i<39;i++)ids.add("below_"+i);
+        var all=new ArrayList<>(roots);all.addAll(ids);
+        var rows=new JSONArray();
+        for(String id:all){
+            var links=new JSONArray();
+            if(id.equals("care"))links.put("below_0");
+            if(id.equals("health"))links.put("below_18");
+            if(id.startsWith("below_")){
+                int n=Integer.parseInt(id.substring(6));
+                if(n<38)links.put("below_"+(n+1));
+            }
+            var item=new JSONObject().put("id",id).put("children",links)
+                .put("imagePath","synthetic/"+id+".png").put("audioSl","synthetic/"+id+".wav")
+                .put("labelSl","Čaj "+id).put("labelUk","Чай "+id);
+            if(roots.contains(id))item.put("placements",new JSONArray().put(new JSONObject()
+                .put("pageId","synthetic").put("position5x5",roots.indexOf(id)+1)));
+            if(id.startsWith("below_"))item.put("locked",true);
+            rows.put(item);
+        }
+        var plan=preview(rows,roots,ids);
+        check(ids.size()==58 && plan.additions.size()==19 && plan.unresolved.isEmpty(),"19 links reach 58 synthetic meanings");
+        byte[] source=bytes(new JSONObject().put("items",rows).toString());
+        var patch=LegacyRoutePatch.prepare(PATIENT,SNAPSHOT,source,LegacyRoutePatch.sha(source),plan);
+        byte[] current=patch.replacement(PATIENT,SNAPSHOT,source,patch.backupBytes());
+        var actual=new JSONObject(new String(current,StandardCharsets.UTF_8)).getJSONArray("items");
+        check(actual.length()==rows.length(),"no new nodes");
+        for(int i=0;i<rows.length();i++){
+            var expected=new JSONObject(rows.getJSONObject(i).toString());
+            for(var e:plan.additions)if(e.parent.equals(expected.getString("id"))){
+                expected.getJSONArray("children").put(e.child);
+                expected.put("opensSubicons",true);
+            }
+            check(actual.getJSONObject(i).similar(expected),"only reviewed links changed, index "+i);
+        }
+        var again=preview(actual,roots,ids);
+        check(again.additions.isEmpty() && again.unresolved.isEmpty() && again.conflicts.isEmpty(),"repeat is empty");
+        var second=LegacyRoutePatch.prepare(PATIENT,SNAPSHOT,current,LegacyRoutePatch.sha(current),again);
+        check(Arrays.equals(current,second.replacement(PATIENT,SNAPSHOT,current,second.backupBytes())),"second pass preserves exact bytes");
+        check(Arrays.equals(source,patch.rollback(PATIENT,current)),"original bytes restored");
+        var cut=actual.getJSONObject(all.indexOf("below_37"));
+        cut.put("children",new JSONArray());
+        var missing=preview(actual,roots,ids);
+        check(missing.unresolved.equals(Set.of("below_38")),"one missing descendant cannot pass");
+        rejects("unresolved descendant",()->LegacyRoutePatch.prepare(PATIENT,SNAPSHOT,current,LegacyRoutePatch.sha(current),missing));
+        System.out.println("Synthetic routes: 25 home positions, 19 links, 58 reachable, no change on second pass");
+    }
     public static void main(String[] args)throws Exception {
+        syntheticTree();
         String raw="{\n\"schema\":7,\"future\":{\"x\":[1,null,true]},\"items\":["+
             "{\"id\":\"need\",\"children\":[\"existing\"],\"placements\":[{\"position5x5\":21}],\"imagePath\":\"personal/photo.jpg\",\"customFuture\":42},"+
             "{\"id\":\"care\",\"labelByLanguage\":{\"uk\":\"ДОГЛЯД\"},\"audioSl\":\"offline.mp3\"},"+
