@@ -407,7 +407,7 @@
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/video/VideoCatalog.kt": {
-      "encrypted_database": 4
+      "encrypted_database": 5
     },
     "app/src/main/java/com/rehab2/security/ProfileRegistration.kt": {
       "encrypted_database": 1

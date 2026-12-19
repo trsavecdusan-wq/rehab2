@@ -64,3 +64,26 @@ test('audio rate uses actual mono PCM bytes, rejects over budget before dispatch
  assert.equal(sent,1);assert.equal(report.micro,1500);assert.equal(report.audioMs,1500);
  assert.equal(report.audio,1);assert.equal(report.unpriced,0);
 });
+
+test('invalid reservations and overflow never grant an unmetered provider dispatch',async()=>{
+ const meter=createUsage({env:{},store:store()});
+ for(const kind of [null,undefined,'','other'])await assert.rejects(meter.reserve(a,kind),{status:400});
+ assert.equal((await meter.read(a)).count,0);
+ const record={audio:1,vision:0,review:0,image:0,micro:Number.MAX_SAFE_INTEGER,unpriced:0};
+ const broken=createUsage({env:{AI_REVIEW_MICRO_EUR:'2'},store:{
+  get:async()=>({record}),put:async()=>assert.fail('must not persist an unsafe total')
+ }});
+ await assert.rejects(broken.reserve(a,'review'),{status:503});
+});
+test('review and illustration respect the same cap across restart and never contact provider over budget',async()=>{
+ const {createDraftIllustrator,createCallReviewer}=await import('./call-transcript.mjs');
+ const opts={env:{AI_REVIEW_MICRO_EUR:'10',AI_IMAGE_MICRO_EUR:'25',AI_MONTHLY_MICRO_EUR:'30'},store:store()};
+ const meter=createUsage(opts);await meter.reserve(a,'image');
+ let sent=0;
+ const provider={apiKey:'synthetic',usage:createUsage(opts),fetcher:async()=>{sent++;throw Error('provider contacted')}};
+ const signal=new AbortController().signal;
+ await assert.rejects(createCallReviewer(provider)({owner:a,rows:[],catalog:[],signal}),{status:429});
+ await assert.rejects(createDraftIllustrator(provider)('synthetic',signal,a),{status:429});
+ const report=await meter.read(a);
+ assert.equal(sent,0);assert.equal(report.count,1);assert.equal(report.micro,25);
+});

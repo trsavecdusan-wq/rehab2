@@ -10,7 +10,10 @@ async function fixture(){
  const contact='profile_friend';let id;
  const patient=(a,b={})=>api(a,{contact,id,...b},token,true),peer=(a,b={})=>api(a,{id,...b},peerToken,false);
  await patient('configure',{incoming:true,outgoing:true});const {invite}=await patient('invite');await peer('claim',{invite,secret});id=(await patient('start')).id;await peer('accept');
- return {patient,peer,reports,owner,get id(){return id},get reviews(){return reviews},restart:()=>{api=createCalls(options)},advance:n=>time+=n,review:fn=>options.review=fn};
+ return {patient,peer,reports,owner,otherWorker:()=>{
+  const worker=createCalls(options);
+  return (a,b={})=>worker(a,{contact,id,...b},token,true);
+ },get id(){return id},get reviews(){return reviews},restart:()=>{api=createCalls(options)},advance:n=>time+=n,review:fn=>options.review=fn};
 }
 test('durable final transcript and prepared result survive independent server restarts, then acknowledge once',async()=>{
  const f=await fixture();await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});await f.patient('selection',{text:'Synthetic request'});await f.peer('end');f.restart();
@@ -37,4 +40,34 @@ test('processing lease recovers after a crash without concurrent duplicate revie
 });
 test('revoked pairing cannot retrieve a retained final report',async()=>{
  const f=await fixture();await f.peer('end');await f.patient('revoke');f.restart();await assert.rejects(f.patient('finishReview',{catalog:[]}),{status:403});
+});
+
+test('ready report, acknowledgment and peer history recheck authorization after revocation on a second worker',async()=>{
+ const f=await fixture();await f.peer('end');
+ await f.patient('finishReview',{catalog:[]});
+ const other=f.otherWorker();await other('revoke');
+ await assert.rejects(f.patient('finishReview',{catalog:[]}),{status:403});
+ await assert.rejects(f.patient('ackReview'),{status:403});
+ await assert.rejects(f.peer('history'),{status:401});
+ assert.equal((await f.reports.get(f.owner,f.id)).state,'ready');
+});
+test('revoking a direction cancels the in-flight provider even if subsequently restored',async()=>{
+ const f=await fixture();
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await f.patient('selection',{text:'Synthetic request'});await f.peer('end');
+ let entered,release;
+ const started=new Promise(resolve=>{entered=resolve});
+ f.review(async({signal})=>{entered(signal);await new Promise(resolve=>{release=resolve});return []});
+ f.restart();
+ const result=f.patient('finishReview',{catalog:[]});
+ const signal=await started;
+ try{
+  await f.patient('configure',{incoming:true,outgoing:true});
+  assert.equal(signal.aborted,false);
+  await f.patient('configure',{incoming:true,outgoing:false});
+  assert.equal(signal.aborted,true);
+  await f.patient('configure',{incoming:true,outgoing:true});
+ }finally{release()}
+ await assert.rejects(result,{status:403});
+ assert.notEqual((await f.reports.get(f.owner,f.id)).state,'ready');
 });

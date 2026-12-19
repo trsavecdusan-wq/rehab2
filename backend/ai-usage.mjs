@@ -12,7 +12,7 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
   return Number(s);
  }
  async function use(owner,kind,pcmBytes=0){
-  if(!/^[a-f0-9]{64}$/.test(owner)||(kind&&!kinds.includes(kind)))fail(403);
+  if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner)||(kind!==null&&!kinds.includes(kind)))fail(403);
   const month=new Date(now()).toISOString().slice(0,7);
   const key=createHash('sha256').update('usage/'+owner+'/'+month).digest('hex');
   const limit=integer(env.AI_MONTHLY_REQUESTS??20000);
@@ -24,7 +24,8 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
    v.audioMs??=0;
    for(const k of [...kinds,'micro','unpriced','audioMs'])if(!Number.isSafeInteger(v[k])||v[k]<0)fail(503);
    const count=kinds.reduce((s,k)=>s+v[k],0);
-   if(!kind)return {...v,count,month,limit,cap,durable:!!store};
+   if(!Number.isSafeInteger(count)||v.unpriced>count)fail(503);
+   if(kind===null)return {...v,count,month,limit,cap,durable:!!store};
    const rate=env['AI_'+kind.toUpperCase()+'_MICRO_EUR'];
    let price=rate==null?null:integer(rate);
    if(kind==='audio'){
@@ -36,6 +37,7 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
      price=Math.ceil(ms*integer(env.AI_AUDIO_MINUTE_MICRO_EUR)/60000);
     }
    }
+   if(!Number.isSafeInteger(v.audioMs)||!Number.isSafeInteger(v.micro+(price??0)))fail(503);
    if(count>=limit||(cap!==null&&(v.unpriced||price===null||v.micro+price>cap)))fail(429);
    v[kind]++;
    if(price===null)v.unpriced++;else v.micro+=price;
@@ -47,5 +49,9 @@ export function createUsage({env=process.env,now=Date.now,store=env.FIRESTORE_MA
   }
   fail(503);
  }
- return {reserve:use,read:owner=>use(owner,null)};
+ // An omitted or null dispatch category must never take the read-only path.
+ return {reserve:async(owner,kind,bytes)=>{
+   if(!kinds.includes(kind))fail(400);
+   return use(owner,kind,bytes);
+ },read:owner=>use(owner,null)};
 }

@@ -147,7 +147,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 intent.removeExtra("suggestPuzzle")
                 choosePhotos("puzzle",0);return@work
             }
-            message.text=t("homeHelp")
+            message.text=t("homeHelp")+" · "+L10n.uiText(this,"origin."+ChoiceOrigin.current(owner))
             if(usagePermission.enabled){
                 val ideas=ActivityGuide.order(listOf("memory","sorting","garden","coffee","butterfly","bubbles","blocks"),"",history,L10n.ui(this))
                 message.text=listOf(message.text,L10n.uiText(this,"web.play.suggest"),ideas.take(2).joinToString(" · "){t(it+".title")}).joinToString("\n")

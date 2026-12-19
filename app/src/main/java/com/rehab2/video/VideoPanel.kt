@@ -73,6 +73,8 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
     fun show(){
         if(!ready())return
         val root=page(t("title"))
+        val role=com.rehab2.rehabilitation.ChoiceOrigin.current(catalog.owner)
+        root.tile(title(com.rehab2.settings.L10n.uiText(a,"origin."+role),16f))
         val items=sources()
         val best=runCatching{catalog.preferred(items,lang)}.getOrNull()
         if(items.isEmpty())root.tile(title(t("empty")))

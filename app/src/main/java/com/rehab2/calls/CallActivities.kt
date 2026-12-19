@@ -40,6 +40,7 @@ internal class CallActivities(
     private var tts:TextToSpeech?=null
     private var voice=0L
     private var answers:LinearLayout?=null
+    private var attribution:TextView?=null
     private val loader=AacIconLoader()
     private var revision=0L
     private var dialog:android.app.AlertDialog?=null
@@ -76,9 +77,10 @@ internal class CallActivities(
     private fun layout(){
         val h=header()?:return
         answers?.visibility=if(expanded)View.GONE else View.VISIBLE
+        attribution?.visibility=if(expanded)View.GONE else View.VISIBLE
         val height=a.resources.displayMetrics.heightPixels
         h.layoutParams=h.layoutParams.apply{
-            this.height=if(expanded)(height*.82).toInt() else (height*.32).toInt()+if(answers==null)0 else dp(88)
+            this.height=if(expanded)(height*.82).toInt() else (height*.32).toInt()+if(answers==null)0 else dp(116)
         }
     }
     fun silence(){
@@ -189,6 +191,15 @@ internal class CallActivities(
                 val shown=android.os.SystemClock.elapsedRealtime()
                 fun currentRow()=row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
                 row.postDelayed({if(row===answers)clearAnswers()},QuestionChoiceState.VISIBLE_MS)
+                attribution=TextView(a).apply{
+                    gravity=android.view.Gravity.CENTER
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setTextColor(android.graphics.Color.WHITE)
+                    textSize=16f
+                    val role=if(memory==null)"unknown" else com.rehab2.rehabilitation.ChoiceOrigin.current(call.patient)
+                    text=L10n.uiText(a,"origin."+role)
+                    header()?.addView(this,LinearLayout.LayoutParams(-1,dp(28)))
+                }
                 header()?.addView(row,LinearLayout.LayoutParams(-1,dp(88)))
                 layout()
                 var start=0
@@ -238,6 +249,7 @@ internal class CallActivities(
     }
     private fun clearAnswers(){
         revision++
+        attribution?.let{header()?.removeView(it);attribution=null}
         answers?.let{header()?.removeView(it);answers=null;layout()}
     }
     fun close(){replyEpoch++;completion=null;com.rehab2.rehabilitation.ChoiceOrigin.forget();closed=true;silence();dialog?.dismiss();clearAnswers();loader.close()}

@@ -16,6 +16,8 @@ UPDATED_AT: 2026-12-19
 
 ## Dokazi med napravama in omejitve
 
+[3df6c618](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50494294266) · 502 preverjanji na JVM, 248 strežniških testov. Celotna kontrola ni uspela, saj je popis zaznal nov peti dostop do šifrirane podatkovne baze v VideoCatalog. Pregled kode je potrdil branje dovoljenja na dotik pred asinhronim zagonom TV in ponovno preverjanje ob povratku. Nova vrsta shranjenih podatkov ni dodana. Popis se uskladi le za ta razred. Ponovitev je potrebna tudi za preverjanje preklica ob končnem poročilu in stroškovne omejitve AI14.
+
 [SYNC05, AI08 in MAIL02–04 pri 696d3d48](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493935354) · sintetika na JVM. Po izpadu in ponovnem branju je bilo 641 enkratnih dogodkov, od tega 129 zunaj zadnjih 512. Preizkušeni so prekinitev transakcije, ponovitev istega ID, zavrnjen konflikt, preklic dostopa po menjavi dovoljenja in ohranitev statistike ob ponastavitvi. Sprememba preprečuje prihodnjo izgubo. Starih podatkov, že zavrženih v prejšnjih različicah, ne obnovi. Ni dokaza o dostavi na dejanski naslov.
 
 [AI18 in AI19 ede85ef7](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493690687) · 463 preverjanj GuideSync. Samo namenoma izbrani odprti odgovor s potrjenim zaključkom lokalnega govora lahko ustvari preferenco. Zavrnitev, napaka, iztek vloge in ponovitev ne veljajo. Potrditev lokalnega predvajalnika ne dokazuje, da je oddaljeni sogovornik slišal izgovorjavo.

@@ -25,6 +25,15 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     });
   }
   const calls=new Map(), cache=new Map(), limits=new Map();let queue=Promise.resolve();const audioBudgets=new Map();
+  // Final reviews outlive the call. Cancel them independently of the media
+  // session when a contact is removed, replaced or loses the relevant direction.
+  const finalReviews=new Set();
+  function cancelReviews(owner,contact,policy){
+    for(const job of finalReviews){
+      if(job.owner!==owner || job.contact!==contact)continue;
+      if(!policy || !(job.caller==='patient'?policy.outgoing:policy.incoming))job.controller.abort();
+    }
+  }
   async function snapshot(id,v,c,h,ended=false){
     const previous=await reports.get(v.owner,id);
     if(previous&&previous.state!=='active')return;
@@ -64,7 +73,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
     if(++bucket.count>180)fail(429,'Slow down');
     limits.set(limitKey,bucket);
-    const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush'].includes(action));
+    const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
@@ -106,6 +115,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       const found=Object.entries(r.contacts).find(([,v])=>v.inviteHash===hash(b.invite)&&v.inviteExpires>now());
       if(!found)fail(410,'Invitation expired or used');
       const [key,c]=found; const credential=owner+'.'+b.secret;
+      cancelReviews(owner,key);
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
       await save(owner,r);for(const [callId,v] of calls)if(v.owner===owner&&v.contact===key)drop(callId);
       return {contact:key,confirmation:c.confirmation,pending:!c.approved,approved:c.approved,language:c.language||'sl',patientName:c.patientName||''};
@@ -123,6 +133,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       if(b.patientName!==undefined && (typeof b.patientName!=='string'||b.patientName.length>100||/[\x00-\x1f\x7f]/.test(b.patientName)))fail(400,'Invalid name');
       if(b.patientPhoto!==undefined&&(typeof b.patientPhoto!=='string'||b.patientPhoto.length>44000||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.patientPhoto)))fail(400,'Invalid portrait');
       r.contacts[contact]={...r.contacts[contact],outgoing:b.outgoing===true,incoming:b.incoming===true,language:b.language||r.contacts[contact]?.language||'sl'};
+      cancelReviews(owner,contact,r.contacts[contact]);
       if(b.patientName!==undefined)r.contacts[contact].patientName=b.patientName.trim();
       if(b.patientPhoto!==undefined)r.contacts[contact].patientPhoto=b.patientPhoto;
       await save(owner,r);
@@ -178,15 +189,23 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       if(!final.call.endedAt){final.call.endedAt=final.updatedAt;final.call.timingEstimated=true;}
       final.state='processing';final.leaseUntil=now()+180000;
       final.revision=await reports.put(owner,b.id,final);
+      const job={owner,contact,caller:final.caller,controller:new AbortController()};
+      finalReviews.add(job);
       return {deferred:async()=>{
-        let reviewUnavailable=false;
-        const proposals=final.rows.length?await review({owner,rows:final.rows,catalog:b.catalog,signal:AbortSignal.timeout(145000)}).catch(()=>{reviewUnavailable=true;return [];}):[];
-        return enqueue(async()=>{
-          const p=(await record(owner,true)).contacts?.[contact];
-          if(!p?.approved||p.peerHash!==final.peerHash||!(final.caller==='patient'?p.outgoing:p.incoming))fail(403,'Call permission changed');
-          const result={rows:final.rows,proposals,reviewUnavailable,call:final.call};
-          await reports.put(owner,b.id,{...final,state:'ready',leaseUntil:0,result});return result;
-        });
+        try{
+          if(job.controller.signal.aborted)fail(403,'Call permission changed');
+          let reviewUnavailable=false;
+          const signal=AbortSignal.any([job.controller.signal,AbortSignal.timeout(145000)]);
+          const proposals=final.rows.length?await review({owner,rows:final.rows,catalog:b.catalog,signal})
+            .catch(()=>{reviewUnavailable=true;return [];}):[];
+          return await enqueue(async()=>{
+            const p=(await record(owner,true)).contacts?.[contact];
+            if(job.controller.signal.aborted||!p?.approved||p.peerHash!==final.peerHash||
+              !(final.caller==='patient'?p.outgoing:p.incoming))fail(403,'Call permission changed');
+            const result={rows:final.rows,proposals,reviewUnavailable,call:final.call};
+            await reports.put(owner,b.id,{...final,state:'ready',leaseUntil:0,result});return result;
+          });
+        }finally{finalReviews.delete(job);}
       }};
     }
     const c=r.contacts[contact] || (device && action==='poll'?{}:null);
@@ -200,7 +219,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');
       if(action==='approve') {if(!c.peerHash || b.confirmation!==c.confirmation)fail(409,'Confirm the phone code');c.approved=true;}
-      else {delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
+      else {cancelReviews(owner,contact);delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
     if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
