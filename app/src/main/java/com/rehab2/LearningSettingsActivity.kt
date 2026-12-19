@@ -163,11 +163,24 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }
         button(t("web.play.back")){menu()}
+        val guide=PersonalGuide(repo.db,owner)
+        val shown=screen
+        val role=ChoiceOrigin.activity(owner)
+        fun active()=!closed && screen==shown && role.currentFor(owner) &&
+            com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner
         work({
-            val guide=PersonalGuide(repo.db,owner)
+            val setting=guide.answerSetting()
             val call=guide.explain("call")
-            if(call.values.any{it.sequences>0})call else guide.explain("ambient")
-        }){scores->
+            val scores=if(call.values.any{it.sequences>0})call else guide.explain("ambient")
+            check(setting==guide.answerSetting())
+            setting to scores
+        }){(setting,scores)->
+            if(!active())return@work
+            label(t("origin.rankingInfo"))
+            button(t(if(setting.enabled)"origin.pauseRanking" else "origin.resumeRanking")){
+                if(active())work({guide.setAnswerSetting(setting,!setting.enabled,::active)}){originSettings()}
+            }
+            if(!setting.enabled)return@work
             label(t("origin.weights"))
             fun number(n:Int)=com.rehab2.settings.L10n.number(n,userLanguage())
             scores.forEach{(id,why)->
@@ -186,8 +199,15 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         val instructions=choice(t("screen.learningsettings.a6b303317f5e"),languageNames,languages.indexOf(data.getString("instructionLanguage")))
         val words=choice(t("screen.learningsettings.6ea9b9bfbb5f"),languageNames,languages.indexOf(data.getString("wordLanguage")))
         label(t("screen.learningsettings.68e793eaff41"))
-        val level=choice(t("screen.learningsettings.e7331f46229f"),(2..6).map{"$it"},data.getInt("level")-2)
-        val maximum=choice(t("screen.learningsettings.0293a2981f41"),(2..6).map{"$it"},data.getInt("maximum")-2)
+        val starts=LessonCollections.settingsOptions(data.getInt("level"))
+        val limits=LessonCollections.settingsOptions(data.getInt("maximum"))
+        fun names(values:List<Int>)=values.map{
+            val number=com.rehab2.settings.L10n.number(it,userLanguage())
+            if(it>3)t("lessons.retained")+" ("+number+")" else number
+        }
+        label(t("lessons.choiceLimit"))
+        val level=choice(t("screen.learningsettings.e7331f46229f"),names(starts),starts.indexOf(data.getInt("level")))
+        val maximum=choice(t("screen.learningsettings.0293a2981f41"),names(limits),limits.indexOf(data.getInt("maximum")))
         val manual=CheckBox(this).apply{text=t("screen.learningsettings.fc49c259e49f");isChecked=data.optBoolean("manual");root.addView(this)}
         if("uk" in languages)button(t("web.play.ukProgram")){
             instructions.setSelection(languages.indexOf("uk"));words.setSelection(languages.indexOf("uk"))
@@ -203,7 +223,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         val allowed=data.optJSONArray("allowed")?:JSONArray(LearningCatalog.categories)
         val permissions=LearningCatalog.categories.associateWith{id->CheckBox(this).apply{text=LearningCatalog.category(id,userLanguage());isChecked=(0 until allowed.length()).any{allowed.optString(it)==id};root.addView(this)}}
         button(t("screen.learningsettings.a3d10ceb9091")){val new=JSONObject(data.toString()).put("enabled",enabled.isChecked).put("instructionLanguage",languages[instructions.selectedItemPosition])
-            .put("wordLanguage",languages[words.selectedItemPosition]).put("level",level.selectedItemPosition+2).put("maximum",maximum.selectedItemPosition+2).put("manual",manual.isChecked)
+            .put("wordLanguage",languages[words.selectedItemPosition]).put("level",starts[level.selectedItemPosition]).put("maximum",limits[maximum.selectedItemPosition]).put("manual",manual.isChecked)
             .put("rounds",rounds.selectedItemPosition+1).put("minutes",minutes.selectedItemPosition+1).put("responseDelayMs",delayValues[delay.selectedItemPosition]).put("suggestionMinutes",intervalValues[interval.selectedItemPosition])
             new.put("allowed",JSONArray(permissions.filterValues{it.isChecked}.keys.toList()))
             work({repo.saveSettings(owner,new)}){data=new;menu()}

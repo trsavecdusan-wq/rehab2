@@ -25,7 +25,7 @@ internal class AnswerMemory private constructor(private val context:Context,priv
                 val guide=PersonalGuide(repo.db,owner)
                 fun offerNow():AnswerMemory? {
                     val p=guide.permission()
-                    if(!p.enabled || !ChoiceOrigin.accepts(owner,ticket) ||
+                    if(!p.enabled || !guide.answerSetting().enabled || !ChoiceOrigin.accepts(owner,ticket) ||
                         !AacObservation.stillEnabled(owner,observation))return null
                     val ranked=guide.rankAnswers(ids,channel,lang,refinement)
                     if(refinement!=null && guide.permission()!=p)return null

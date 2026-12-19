@@ -181,7 +181,22 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)picks else emptyList()
     }
     fun dailyHistory()=events().filter{it.optString("module")=="practice"}+preferenceHistory()
+    // Local control, independent of recording permission and sharing grants.
+    // Unknown/corrupt state must never enable learning.
+    data class AnswerSetting(val enabled:Boolean,val revision:Long)
+    fun answerSetting():AnswerSetting {
+        val stored=db.record(owner,"state","answer_filter_v1")?:return AnswerSetting(true,0)
+        return AnswerSetting(stored.value.opt("enabled")==true,stored.revision)
+    }
+    fun setAnswerSetting(previous:AnswerSetting,enabled:Boolean,valid:()->Boolean)=db.atomic {
+        check(valid() && previous==answerSetting())
+        if(previous.enabled==enabled)return@atomic
+        db.put(owner,"state","answer_filter_v1",previous.revision,JSONObject().put("enabled",enabled))
+        check(valid())
+        ChoiceOrigin.invalidate(owner)
+    }
     private fun rankingHistory():List<JSONObject>{
+        if(!answerSetting().enabled)return emptyList()
         val p=permission()
         if(!p.enabled)return emptyList()
         val value=row()?.value?:return emptyList()
@@ -361,23 +376,28 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     /** Only an intentional tap on a displayed open-question option is a learning signal. */
     @JvmOverloads fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long,context:String="ambient",valid:()->Boolean={true}){
         require(id in answerIds && lang in setOf("sl","uk") && context in listOf("ambient","call"))
+        val setting=answerSetting()
+        if(!setting.enabled)return
+        val ticket=ChoiceOrigin.ticket(owner)?:return
+        fun allowed()=valid() && ChoiceOrigin.accepts(owner,ticket) && answerSetting()==setting
         val row=ChoiceOrigin.annotate(JSONObject().put("module","answer").put("exercise",id)
             .put("language",lang).put("outcome","CHOSEN"),owner,started,context)
         if(!ChoiceOrigin.confirmed(row))return
         val prev=ChoiceOrigin.previous(owner,context,p.revision,since())
         if(prev.isNotEmpty())row.put("previous",prev)
-        append(row,p,started,valid)
-        if(valid() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
+        append(row,p,started,::allowed)
+        if(allowed() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
     @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient",language:String="",
                                   refinement:AnswerPolicy.Refinement?=null):List<String>{
         val actor=ChoiceOrigin.ticket(owner)?:return ids
         fun context():AnswerPolicy.Session {
             val p=permission()
-            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.accepts(owner,actor),
+            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && answerSetting().enabled && ChoiceOrigin.accepts(owner,actor),
                 language=language,channel=channel,actor=actor)
         }
         val session=context()
+        if(!session.enabled)return ids
         val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)
         val scores=ChoiceOrigin.scores(rankingHistory(),ids,prev)
         val local=AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
@@ -390,12 +410,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         require(channel in listOf("","call","ambient"))
         val consent=permission()
         val cut=since()
-        if(!consent.enabled)return emptyMap()
+        val setting=answerSetting()
+        if(!consent.enabled || !setting.enabled)return emptyMap()
         val previous=if(channel.isEmpty())"" else ChoiceOrigin.previous(owner,channel,consent.revision,cut)
         val history=rankingHistory()
         return topics.flatMap{ids->
                 ChoiceOrigin.reasons(history,ids,previous).filterValues{it.score>0}.toList()
-            }.toMap().takeIf{permission()==consent && since()==cut}.orEmpty()
+            }.toMap().takeIf{permission()==consent && since()==cut && answerSetting()==setting}.orEmpty()
     }
     fun video(id:String,lang:String,tap:ChoiceOrigin.MediaTap){
         require(id.matches(Regex("[0-9a-f]{64}")))

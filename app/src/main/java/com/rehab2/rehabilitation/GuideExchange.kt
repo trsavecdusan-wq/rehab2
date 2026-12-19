@@ -220,8 +220,8 @@ internal object GuideExchange {
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
     }
     fun proposal(db:RehabDatabase,owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
-        val maximum=s.getInt("maximum")
-        val initial=s.getInt("level")
+        val maximum=s.getInt("maximum").coerceIn(2,3)
+        val initial=LessonCollections.visibleCount(s.getInt("level"),maximum)
         if(s.optBoolean("manual") || ChoiceOrigin.current(owner)!="patient")return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
         val guide=PersonalGuide(db,owner)
         val p=guide.permission()
@@ -229,7 +229,7 @@ internal object GuideExchange {
         val cut=guide.since()
         val choice=db.record(owner,"state","learning_level_${kind}_$lang")?.value
         val restored=choice?.takeIf{p.enabled && it.optLong("permission")==p.revision && it.optLong("restoreAt")>cut}
-        val start=restored?.optInt("restoreLevel",initial)?:initial
+        val start=LessonCollections.visibleCount(restored?.optInt("restoreLevel",initial)?:initial,maximum)
         val rows=samples(db,owner,restored?.optLong("restoreAt")?:cut)
         if(guide.permission()!=p || guide.since()!=cut || ChoiceOrigin.current(owner)!="patient")
             return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())

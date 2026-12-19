@@ -428,6 +428,18 @@ public class SheetReviewTest {
                 GuideSyncTest.ok(!barrier.ready(45)&&barrier.ready(44)==(missing==-1));
             }
         }
+        int optionsStart=GuideSyncTest.checks;
+        for(int old=2;old<=6;old++){
+            var listed=sets.settingsOptions(old);
+            GuideSyncTest.ok(listed.equals(old>3?List.of(2,3,old):List.of(2,3)));
+            GuideSyncTest.ok(listed.get(listed.indexOf(old))==old);
+            for(int limit=2;limit<=6;limit++){
+                GuideSyncTest.ok(sets.visibleCount(old,limit)==Math.min(Math.min(old,limit),3));
+            }
+        }
+        GuideSyncTest.rejects(()->sets.settingsOptions(1));
+        GuideSyncTest.rejects(()->sets.settingsOptions(7));
+        System.out.println("Lesson limits and retention OK "+(GuideSyncTest.checks-optionsStart)+" checks");
         var all=LearningCatalog.INSTANCE.getCategories();
         sets.set(owner,List.of("personal","objects","objects"));
         GuideSyncTest.ok(sets.groups(owner,List.of("objects")).get("custom").equals(List.of("objects")));

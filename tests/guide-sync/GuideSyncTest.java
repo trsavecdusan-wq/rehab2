@@ -1108,7 +1108,47 @@ public class GuideSyncTest {
         rejects(()->approval.requireActive(patient,"drink",address,token));
         System.out.println("Photo scope OK "+(checks-start)+" checks");
     }
+    static void answerPause(){
+        int before=checks;
+        var db=new RehabDatabase();
+        String owner=id(),other=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var guide=new PersonalGuide(db,owner);
+        var roles=ChoiceOrigin.INSTANCE;
+        roles.begin(owner,"patient");
+        var p=guide.permission();
+        var ticket=roles.ticket(owner);
+        var initial=guide.answerSetting();
+        for(int i=0;i<3;i++)guide.answer("tea","sl",p,System.currentTimeMillis());
+        var ids=List.of("water","tea","coffee","juice");
+        ok(initial.getEnabled() && guide.rankAnswers(ids).get(0).equals("tea"));
+        var gate=new java.util.concurrent.atomic.AtomicInteger();
+        rejects(()->guide.setAnswerSetting(initial,false,()->gate.incrementAndGet()==1));
+        ok(guide.answerSetting().equals(initial));
+        guide.setAnswerSetting(initial,false,()->true);
+        ok(!roles.accepts(owner,ticket));
+        var reopened=new PersonalGuide(db,owner);
+        var paused=reopened.answerSetting();
+        ok(!paused.getEnabled() && reopened.permission().equals(p));
+        ok(new PersonalGuide(db,other).answerSetting().getEnabled());
+        ok(reopened.explanation().isEmpty());
+        for(int i=0;i<100;i++){
+            String channel=i%2==0?"ambient":"call";
+            reopened.answer("coffee","uk",p,System.currentTimeMillis(),channel);
+            ok(reopened.rankAnswers(ids,channel,"uk").equals(ids));
+        }
+        ok(reopened.reviewChoices(p).size()==3 && reopened.events(false).size()==3);
+        rejects(()->reopened.setAnswerSetting(initial,true,()->true));
+        rejects(()->reopened.setAnswerSetting(paused,true,()->false));
+        reopened.setAnswerSetting(paused,true,()->true);
+        ok(guide.rankAnswers(ids).get(0).equals("tea") && !roles.accepts(owner,ticket));
+        rejects(()->guide.setAnswerSetting(initial,false,()->true));
+        ok(guide.answerSetting().getEnabled() && guide.events(false).size()==3);
+        roles.end();
+        System.out.println("Answer pause OK "+(checks-before)+" checks");
+    }
     public static void main(String[] args)throws Exception{
+        answerPause();
         verifiedPhotoApproval();
         checkedProjection();
         verifiedRefinement();
