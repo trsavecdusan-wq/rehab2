@@ -43,7 +43,17 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.review.554c4265ea32")) {
             val input=EditText(this).apply { hint=t("screen.review.ab3ed77c67e4") }
             AlertDialog.Builder(this).setTitle(t("screen.review.97f52805b62b")).setView(input).setPositiveButton(t("screen.review.72045a5bbfe4")) { _,_->
-                runCatching { require(input.text.isNotBlank());DevelopmentDrafts.propose(this,owner,input.text.toString(),"",t("screen.review.9c9af457f0cb"),"",LiveTestSession.sessionId,LiveTestSession.elapsedMs());render() }.onFailure { toast(t("screen.review.75f2cadf1979")) }
+                // The caregiver entered text explicitly. This is not a capture session.
+                runCatching {
+                    val patient=owner
+                    fun activeEditor() = !isFinishing && !isDestroyed &&
+                        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                        patient==AacPatientImages.store(this).currentPatientId()
+                    require(input.text.isNotBlank() && activeEditor())
+                    DevelopmentDrafts.propose(this,patient,input.text.toString(),"",t("screen.review.9c9af457f0cb"),
+                        "",LiveTestSession.sessionId,LiveTestSession.elapsedMs(),::activeEditor)
+                    render()
+                }.onFailure { toast(t("screen.review.75f2cadf1979")) }
             }.setNegativeButton(t("screen.review.0d434e303c42"),null).show()
         }
         val rows=runCatching { DevelopmentDrafts.rows(this,owner) }.getOrElse { toast(t("screen.review.bff4cb7fc224"));emptyList() }
