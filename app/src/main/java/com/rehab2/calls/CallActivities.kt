@@ -174,6 +174,7 @@ internal class CallActivities(
         if(!valid())return
         if(raw.isBlank()||!CallTranscription.enabled(a)){replyEpoch++;completion=null;clearAnswers();return}
         val token=++revision
+        val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(call.patient)
         io.execute {
             var memory:com.rehab2.aac.AnswerMemory?=null
             val items=runCatching{
@@ -181,7 +182,7 @@ internal class CallActivities(
                 val ids=CallQuestionIds.options(raw,catalog.keys)
                 if(CallQuestionIds.topic(raw).isNotEmpty()){
                     val lang=if(raw.any{it in 'А'..'я'||it in "ієґїІЄҐЇ"})"uk" else "sl"
-                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,"call")
+                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call")
                 }
                 (memory?.ids?:ids).mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())
@@ -192,7 +193,15 @@ internal class CallActivities(
                 val row=LinearLayout(a);answers=row
                 val shown=android.os.SystemClock.elapsedRealtime()
                 fun currentRow()=row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
-                row.postDelayed({if(row===answers)clearAnswers()},QuestionChoiceState.VISIBLE_MS)
+                val expiry=object:Runnable {
+                    override fun run(){
+                        if(row!==answers)return
+                        if(!currentRow() || memory?.active()==false || !valid() || !CallTranscription.enabled(a))
+                            clearAnswers()
+                        else row.postDelayed(this,250L)
+                    }
+                }
+                row.postDelayed(expiry,250L)
                 attribution=TextView(a).apply{
                     gravity=android.view.Gravity.CENTER
                     setBackgroundColor(android.graphics.Color.BLACK)

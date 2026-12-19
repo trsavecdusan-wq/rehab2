@@ -14,6 +14,15 @@ object ChoiceOrigin {
         owner="";mode="unknown";began=0;expires=0
         forget()
     }
+    /** Invalidate work captured before a permission edit or reset without silently
+     * granting a new role or extending the current session. A rolled-back edit
+     * may discard a suggestion, but must never resurrect the previous ticket. */
+    @Synchronized fun invalidate(profile:String) {
+        if(profile==owner) {
+            generation++
+            forget()
+        }
+    }
     @Synchronized fun ticket(profile:String):Long?=generation.takeIf{current(profile)=="patient"}
     @Synchronized fun accepts(profile:String,ticket:Long)=ticket==generation && current(profile)=="patient"
     private var mode="unknown"

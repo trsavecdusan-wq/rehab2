@@ -58,3 +58,10 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] S0.7 in MAIL01. Prekini internet pred obdelavo poročila. Spremeni sintetično sliko, preklopi profil in preveri, da poročilo ne uporabi druge slike ali poti stare datoteke. Po ponovnem zagonu sme priti samo eno odobreno poročilo v preizkusni nabiralnik.
 - [ ] AI18 in AAC10. Med pripravo naloge preklopi iz prikaza v pacienta ter nato obnovi isto vlogo. Preveri, da se prejšnji predlog ne vpiše v novo sejo. Ustavi ročno in vodeno vajo pri 2, 3 in 6 obstoječih izbirah. Po vrnitvi preveri cilj, vrstni red, največ tri možnosti, preskok brez napake in neodzivnost na pozen dotik prejšnje strani.
 - [ ] AAC09. Poskusi križane vogale, perspektivo, dva sosednja predmeta, vrnitev na celoten list in vse štiri zasuke. Potrdi le kopijo za pregled. Dokler skupni katalog ni potrjen, se ne sme spremeniti nobena aktivna povezava.
+
+## Dopolnitev po pregledu izvora in pravic
+
+- [ ] AAC01, S0.1 in S0.4. Na vsaki tablici v obeh jezikih preveri POMOČ pri vidnem pasu in pri skritem pasu ob glasnosti, tudi med klicem. Preveri vseh šest sporočil, enkraten govor brez klica in vrnitev. Primerjaj 25 mest ter NE na vsaki globini. Pritisni, zamenjaj prikaz in šele nato spusti. Druga ikona se ne sme sprožiti.
+- [ ] AI18 in AI19. Med prikazom osebnih predlogov ponastavi učenje na drugi sintetični napravi in uskladi. Starih predlogov ni mogoče potrditi. Preveri še izklop in ponovni vklop sledenja, glas med klicem in v prostoru. Preveri, da pri novi seji ostane osnovna mreža dosegljiva.
+- [ ] AI16, CALL04 in CALL05. Pri celotni igri in vodeni vaji izmenjuj poteze obeh. Primerjaj osebne poskuse, pomoč in rezultat z dejanskimi potezami. Preveri odlog samo za danes, tudi okrog polnoči.
+- [ ] CALL06 in SYNC04. Med branjem seznama zgrešenih klicev sprejmi nov zgrešeni klic. Potrditev starega seznama ga ne sme skriti. Preveri arhiv pred nadgradnjo ter šifriran izvoz in obnovo na ločenem profilu.

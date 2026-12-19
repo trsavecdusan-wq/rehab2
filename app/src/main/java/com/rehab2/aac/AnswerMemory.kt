@@ -14,20 +14,22 @@ internal class AnswerMemory private constructor(private val context:Context,priv
     private val used=java.util.concurrent.atomic.AtomicBoolean()
     fun active()=ChoiceOrigin.accepts(owner,ticket) && AacObservation.stillEnabled(owner,observation)
     companion object {
-        fun offer(c:Context,owner:String,lang:String,ids:List<String>,channel:String="ambient"):AnswerMemory?=runCatching {
+        fun offer(c:Context,owner:String,lang:String,ids:List<String>,ticket:Long?,channel:String="ambient"):AnswerMemory?=runCatching {
             if(owner.isBlank() || lang !in setOf("sl","uk") || ids.isEmpty() ||
                 ids.any{it !in PersonalGuide.answerIds})return null
-            val ticket=ChoiceOrigin.ticket(owner)?:return null
+            if(ticket==null || !ChoiceOrigin.accepts(owner,ticket))return null
             val observation=AacObservation.snapshot(c,owner)?:return null
             val start=System.currentTimeMillis()
-            LearningRepository(c).use {
-                val guide=PersonalGuide(it.db,owner)
-                val p=guide.permission()
-                if(!p.enabled)return null
-                val ranked=guide.rankAnswers(ids,channel)
-                if(guide.permission()!=p || AacObservation.snapshot(c,owner)!=observation)return null
-                AnswerMemory(c.applicationContext,owner,lang,p,start,ranked,channel,ticket,observation).takeIf{it.active()}
+            val result=LearningRepository(c).use { repo ->
+                repo.db.atomic {
+                    val guide=PersonalGuide(repo.db,owner)
+                    val p=guide.permission()
+                    if(!p.enabled || !ChoiceOrigin.accepts(owner,ticket))return@atomic null
+                    AnswerMemory(c.applicationContext,owner,lang,p,start,
+                        guide.rankAnswers(ids,channel),channel,ticket,observation)
+                }
             }
+            result?.takeIf{it.active() && AacObservation.snapshot(c,owner)==observation}
         }.getOrNull()
     }
 

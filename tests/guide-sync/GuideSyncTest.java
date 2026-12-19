@@ -353,6 +353,38 @@ public class GuideSyncTest {
         ok(a.read(true).size()==1 && b.read(false)==null);
         rejects(()->new com.rehab2.aac.DraftJournal(db,"other"));
     }
+    static void resetWhileShowing(){
+        String owner=id(),second=id();
+        var db=new RehabDatabase();
+        var guide=new PersonalGuide(db,owner);
+        var roles=ChoiceOrigin.INSTANCE;
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        roles.begin(owner,"patient");
+        long old=roles.ticket(owner);
+        var waiting=new ChoiceOrigin.Reply(owner,old,"tea");
+        roles.invalidate(second);
+        ok(roles.accepts(owner,old));
+        guide.reset();
+        ok(!roles.accepts(owner,old) && !waiting.completed("completed"));
+        long after=roles.ticket(owner);
+        String event=id();
+        long now=guide.since()+1;
+        var reset=new JSONObject().put("eventId",event).put("at",now);
+        guide.mergeReset(event,reset,guide.permission(),now);
+        ok(!roles.accepts(owner,after));
+        long fresh=roles.ticket(owner);
+        guide.mergeReset(event,reset,guide.permission(),now);
+        ok(roles.accepts(owner,fresh));
+        var pending=new ChoiceOrigin.Reply(owner,fresh,"water");
+        db.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        db.put(owner,"state","usage_settings",2,new JSONObject().put("tracking",true));
+        ok(!roles.accepts(owner,fresh) && !pending.completed("completed"));
+        ok(roles.current(owner).equals("patient"));
+        roles.begin(owner,"demo");
+        roles.invalidate(owner);
+        ok(roles.ticket(owner)==null);
+        roles.end();
+    }
     static void tileBindings(){
         var press=new com.rehab2.aac.AacTilePress();
         var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
@@ -380,6 +412,7 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         tileBindings();
+        resetWhileShowing();
         draftJournal();
         verifyUsageReplay();
         var visual=new com.rehab2.aac.CaptureEvidence("patient","session","camera");

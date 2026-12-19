@@ -79,6 +79,10 @@ class RehabDatabase(c:Context):SQLiteOpenHelper(c,java.io.File(c.noBackupFilesDi
             val actual=db.rawQuery("SELECT revision FROM records WHERE patient=? AND kind=? AND id=?",arrayOf(patient,kind,id)).use{if(it.moveToFirst())it.getLong(0) else 0L}
             check(actual==expected){"REVISION_CONFLICT"}
             val rev=actual+1;val encrypted=ProtectedEnvelope.seal(writeKey(),aad(patient,kind,id,rev),value.toString().toByteArray(Charsets.UTF_8))
+            // Inside the SQLite writer transaction. A new recommendation reads in a
+            // transaction on its worker, so it cannot load a pre-edit snapshot after this point.
+            if(kind=="state" && id=="usage_settings")
+                com.rehab2.rehabilitation.ChoiceOrigin.invalidate(patient)
             db.execSQL("INSERT OR REPLACE INTO records(patient,kind,id,revision,payload) VALUES(?,?,?,?,?)",arrayOf(patient,kind,id,rev,encrypted))
             db.setTransactionSuccessful();return rev
         }finally{db.endTransaction()}

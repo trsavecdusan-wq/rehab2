@@ -54,6 +54,7 @@ object LiveQuestionChoices {
         }
         val submittedAt=SystemClock.elapsedRealtime()
         val epoch=revision
+        val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(owner)
         io.execute {
             val stamp=runCatching{com.rehab2.aac.ai.AacObservation.snapshot(c,owner)}.getOrNull()
             val catalog=runCatching { LiveSuggestions.catalog(c).filter { it.activeForPatient } }.getOrDefault(emptyList())
@@ -62,7 +63,7 @@ object LiveQuestionChoices {
             val available=catalog.map { it.id }.toSet()
             val decision=com.rehab2.calls.CallQuestionIds.interpret(text,available,names)
             val memory=if(decision?.reason=="open_choices")
-                AnswerMemory.offer(c,owner,decision.language,decision.ids) else null
+                AnswerMemory.offer(c,owner,decision.language,decision.ids,actor) else null
             val ranked=memory?.ids ?: decision?.ids.orEmpty()
             main.post {
                 if(epoch!=revision || !LiveCapture.questionSessionValid(sessionId,owner) ||

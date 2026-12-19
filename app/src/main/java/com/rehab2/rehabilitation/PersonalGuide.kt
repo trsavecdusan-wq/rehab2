@@ -25,6 +25,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         value.remove("preferenceOverflowV1")
         if(p.enabled)value.put("reset",JSONObject().put("eventId",java.util.UUID.randomUUID().toString())
             .put("at",now).put("permission",p.revision))
+        ChoiceOrigin.invalidate(owner)
         db.put(owner,"state",KEY,old?.revision?:0,value.put("since",now))
     }
     fun resetEvent(p:UsageStore.Permission):JSONObject? {
@@ -46,6 +47,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             value.remove("reset")
             value.put("preferenceOverflowV1",JSONArray(preferences(value,p).filter{it.getLong("at")>at}))
             value.put("answerOverflowV1",JSONArray(overflow(value,p).filter{it.getLong("at")>at}))
+            ChoiceOrigin.invalidate(owner)
             db.put(owner,"state",KEY,old?.revision?:0,value.put("since",at))
         }
         Unit

@@ -28,6 +28,8 @@ public final class RehabDatabase {
     public long put(String owner,String kind,String id,long expected,JSONObject value){
         var old=record(owner,kind,id);
         if((old==null?0:old.revision)!=expected)throw new IllegalStateException();
+        if(kind.equals("state") && id.equals("usage_settings"))
+            com.rehab2.rehabilitation.ChoiceOrigin.INSTANCE.invalidate(owner);
         rows.put(List.of(owner,kind,id),new Record(id,expected+1,value));
         return expected+1;
     }

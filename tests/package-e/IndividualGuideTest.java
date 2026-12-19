@@ -59,8 +59,23 @@ public class IndividualGuideTest {
         check(g.daily(List.of("objects","music"),List.of(row),"uk",now)
                 .equals(g.daily(List.of("objects","music"),List.of(),"uk",now)));
         check(g.daily(List.of("objects","music"),List.of(row,choice),"uk",now).get(0).equals("objects"));
+        // A refusal is a deferral for the current day only. It must not be
+        // remembered as a negative preference two days later.
+        var baseline=g.daily(List.of("objects","music"),List.of(),"uk",now);
         row.put("outcome","DECLINED");
+        check(g.daily(List.of("objects","music"),List.of(row),"uk",now).equals(baseline));
+        row.put("at",now);
+        for(String actor:List.of("demo","assistant","unknown","automatic")){
+            row.put("actor",actor);
+            check(g.daily(List.of("objects","music"),List.of(row),"uk",now).equals(baseline));
+        }
+        row.put("actor","patient");
         check(g.daily(List.of("objects","music"),List.of(row),"uk",now).get(0).equals("music"));
+        // Regardless of the day's rotation, rejecting the leading offer moves it back.
+        row.put("category",baseline.get(0));
+        check(g.daily(List.of("objects","music"),List.of(row),"uk",now).get(1).equals(baseline.get(0)));
+        check(g.daily(List.of("objects","music"),List.of(row),"sl",now)
+                .equals(g.daily(List.of("objects","music"),List.of(),"sl",now)));
         var responses=Collections.nCopies(3,new LearningPolicy.Sample("A","objects","uk",2,3,0,0,0,"COMPLETED"));
         check(LearningPolicy.propose("A","objects","uk",2,3,false,responses).level==3);
         check(LearningPolicy.propose("B","objects","uk",2,3,false,responses).level==2);
