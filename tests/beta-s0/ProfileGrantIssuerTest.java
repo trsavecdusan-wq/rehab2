@@ -135,7 +135,7 @@ public class ProfileGrantIssuerTest {
                 var packet=ProfileGrantIssuer.parse(packets.get(device));
                 for(String f:flags)check(review.has(f)?Boolean.TRUE.equals(packet.get(f)):!packet.has(f));
             }
-            review.remove("contactDirectory");
+            review.remove(flags[Integer.numberOfTrailingZeros(v-3)]);
             denied(()->ProfileGrantIssuer.issue(g,requests,2));
         }
         for(String f:flags)review.remove(f);
