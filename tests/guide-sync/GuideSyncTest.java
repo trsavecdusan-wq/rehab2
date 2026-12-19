@@ -1074,7 +1074,42 @@ public class GuideSyncTest {
         role.end();
         System.out.println("Scoped refinements OK "+(checks-start)+" checks");
     }
+    static void verifiedPhotoApproval() {
+        int start=checks;
+        var patient=id();
+        var address="https://synthetic.invalid/icons";
+        var token=id();
+        var ids=new ArrayList<>(List.of("drink","wash"));
+        var photos=List.of(new byte[]{1,2},new byte[]{3,4},new byte[]{5,6});
+        var approval=new com.rehab2.patient.PhotoConsent(patient,address,token,ids,photos);
+        ids.add("unknown");
+        var selected=approval.verified(patient,"drink",address,token,photos);
+        for(int i=0;i<photos.size();i++) {
+            var bytes=photos.get(i);
+            bytes[1]++;
+            ok(bytes[1]!=selected.get(i)[1]);
+            rejects(()->approval.verified(patient,"wash",address,token,photos));
+            bytes[1]--;
+        }
+        ok(approval.verified(patient,"wash",address,token,photos).size()==3);
+        rejects(()->approval.verified(patient,"drink",address,token,List.of(photos.get(2),photos.get(1),photos.get(0))));
+        rejects(()->approval.verified(patient,"drink",address,token,photos.subList(1,3)));
+        rejects(()->approval.verified(patient,"unknown",address,token,photos));
+        rejects(()->approval.verified(id(),"drink",address,token,photos));
+        rejects(()->approval.verified(patient,"drink",address+"2",token,photos));
+        rejects(()->approval.verified(patient,"drink",address,id(),photos));
+        rejects(()->new com.rehab2.patient.PhotoConsent(patient,address,token,ids,List.of()));
+        rejects(()->new com.rehab2.patient.PhotoConsent(patient,address,token,ids,List.of(new byte[0])));
+        rejects(()->new com.rehab2.patient.PhotoConsent(patient,address,token,ids,List.of(new byte[8*1024*1024+1])));
+        rejects(()->new com.rehab2.patient.PhotoConsent(patient,address,token,ids,List.of(new byte[1],new byte[1],new byte[1],new byte[1])));
+        rejects(()->new com.rehab2.patient.PhotoConsent(patient,address,token,List.of("wash","wash"),photos));
+        approval.revoke();
+        rejects(()->approval.verified(patient,"wash",address,token,photos));
+        rejects(()->approval.requireActive(patient,"drink",address,token));
+        System.out.println("Photo scope OK "+(checks-start)+" checks");
+    }
     public static void main(String[] args)throws Exception{
+        verifiedPhotoApproval();
         checkedProjection();
         verifiedRefinement();
         delayedPractice();

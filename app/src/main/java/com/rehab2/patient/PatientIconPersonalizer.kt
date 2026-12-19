@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 /** Private overlay on the 810 store, not a parallel patient catalog. */
 class PatientIconPersonalizer(private val context: Context) {
     private fun fail(key:String,vararg arguments:Pair<String,Any>):Nothing = throw com.rehab2.settings.L10n.Failure(com.rehab2.settings.L10n.message(key,*arguments))
-    private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val client = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS)
         .callTimeout(210, TimeUnit.SECONDS).build()
     @Volatile private var call: Call? = null
@@ -37,9 +37,35 @@ class PatientIconPersonalizer(private val context: Context) {
         additional=emptyList()
         referenceOwner=""
     }
-    fun count(patient:String)=if(referenceOwner==patient)additional.size+1 else 1
+    @Synchronized private fun photos(patient: String): List<ByteArray> {
+        checkPatient(patient)
+        val reference = reference(patient)
+        require(reference.isFile && reference.length() in 1L..8L*1024*1024)
+        return listOf(reference.readBytes()) +
+            if (referenceOwner == patient) additional.map { it.copyOf() } else emptyList()
+    }
+    fun prepare(patient: String, ids: List<String>): Pair<PhotoConsent,List<Bitmap>> {
+        val config = configuration()
+        val inputs = photos(patient)
+        val consent = PhotoConsent(patient, config.getString("endpoint"), config.getString("token"), ids, inputs)
+        val thumbnails = inputs.map { bytes ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+            require(bounds.outMimeType=="image/png" && bounds.outWidth in 1..1024 && bounds.outHeight in 1..1024)
+            val options = BitmapFactory.Options().apply {
+                while(maxOf(bounds.outWidth,bounds.outHeight)/inSampleSize.coerceAtLeast(1)>256)
+                    inSampleSize=inSampleSize.coerceAtLeast(1)*2
+            }
+            BitmapFactory.decodeByteArray(bytes,0,bytes.size,options) ?: fail("personal.error.invalidImage")
+        }
+        checkPatient(patient)
+        return consent to thumbnails
+    }
+    private fun requireUnbound(store: com.rehab2.patient.PatientImageStore, patient:String, id:String) {
+        check(AacContactImageAliases.candidates(id).none { store.hasBinding(patient,it) })
+    }
     fun importReference(patient:String,uri:Uri)=importReferences(patient,listOf(uri))
-    fun importReferences(patient:String,uris:List<Uri>){
+    @Synchronized fun importReferences(patient:String,uris:List<Uri>){
         require(uris.size in 1..3)
         checkPatient(patient)
         // Extra views belong only to this edit session, never the next patient.
@@ -95,9 +121,15 @@ class PatientIconPersonalizer(private val context: Context) {
         } finally { source.delete(); pending.delete() }
     }
 
-    fun eligible(): List<AacItem> = AacEditorStorage.loadItems(context).filter {
-        it.id in personIds && !it.locked && !it.userEdited &&
-            (it.fixedTopRowPosition == null || it.id in priorityIds)
+    fun eligible(): List<AacItem> {
+        val store=AacPatientImages.store(context)
+        val patient=store.currentPatientId()
+        val bound=store.imageBindings(patient).keys
+        return AacEditorStorage.loadItems(context).filter {
+            it.iconSource == IconSource.SYSTEM && AacContactImageAliases.candidates(it.id).none { id -> id in bound } &&
+            it.id in personIds && !it.locked && !it.userEdited &&
+                (it.fixedTopRowPosition == null || it.id in priorityIds)
+        }
     }
     private fun systemImage(itemId: String): File {
         // Always use the reviewed SYSTEM reference, never an existing patient overlay.
@@ -118,7 +150,7 @@ class PatientIconPersonalizer(private val context: Context) {
         require(token.isNotBlank() && token.length <= 8192 && token.none { it == '\r' || it == '\n' })
         serviceStore().save(JSONObject().put("endpoint",endpoint.trim()).put("token",token.trim()))
     }
-    fun generate(patient: String, itemId: String, approvedEndpoint:String,approvedCount:Int,cancelled: () -> Boolean = { false }): File {
+    fun generate(patient: String, itemId: String, approval:PhotoConsent,cancelled: () -> Boolean = { false }): File {
         check(!cancelled()) { fail("personal.error.cancelled") }
         checkPatient(patient)
         val item = eligible().single { it.id == itemId }
@@ -126,20 +158,28 @@ class PatientIconPersonalizer(private val context: Context) {
         val config = configuration()
         val endpoint = config.optString("endpoint"); val token = config.optString("token")
         require(endpoint.isNotBlank() && token.isNotBlank()) { fail("personal.error.serviceMissing") }
-        check(endpoint==approvedEndpoint && count(patient)==approvedCount)
+        val inputs=approval.verified(patient,itemId,endpoint,token,photos(patient))
+        fun guard() {
+            check(!cancelled())
+            checkPatient(patient)
+            val current=configuration()
+            approval.requireActive(patient,itemId,current.getString("endpoint"),current.getString("token"))
+            requireUnbound(AacPatientImages.store(context),patient,itemId)
+        }
         val uri = java.net.URI(endpoint)
         require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
         require(token.length <= 8192 && token.none { it == '\r' || it == '\n' })
         val requestId = UUID.randomUUID().toString()
+        val system = AacStarterContentV1.items().single { it.id == item.id }
         val metadata = JSONObject().put("requestId", requestId).put("itemId", item.id)
-            .put("meaning", AacLocalizedTextResolver.resolveSpeakText(item, "sl"))
-            .put("label", item.labelSl)
-        metadata.put("referenceCount",approvedCount).put("style","realistic")
+            .put("meaning", AacLocalizedTextResolver.resolveSpeakText(system, "sl"))
+            .put("label", system.labelSl)
+        metadata.put("referenceCount",inputs.size).put("style","realistic")
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("metadata", metadata.toString())
-            .addFormDataPart("reference", "reference.png", reference.asRequestBody("image/png".toMediaType()))
+            .addFormDataPart("reference", "reference.png", inputs.first().toRequestBody("image/png".toMediaType()))
             .apply {
-                if(referenceOwner==patient)additional.forEachIndexed { index,bytes ->
+                inputs.drop(1).forEachIndexed { index,bytes ->
                     val name="reference"+(index+2)
                     addFormDataPart(name,"$name.png",bytes.toRequestBody("image/png".toMediaType()))
                 }
@@ -149,7 +189,7 @@ class PatientIconPersonalizer(private val context: Context) {
             .header("Accept", "image/png").post(body).build()
         val active = client.newCall(request); call = active
         try {
-            if (cancelled()) active.cancel()
+            guard()
             active.execute().use { response ->
                 check(!cancelled()) { fail("personal.error.cancelled") }
                 require(response.isSuccessful) { fail("personal.error.providerError", "code" to response.code) }
@@ -182,22 +222,29 @@ class PatientIconPersonalizer(private val context: Context) {
                     } finally { bitmap.recycle() }
                     checkPatient(patient)
                     check(!cancelled()) { fail("personal.error.cancelled") }
+                    guard()
                     return candidate
                 } catch (error: Exception) { candidate.delete(); throw error }
             }
-        } finally { if (call === active) call = null }
+        } finally { if (call === active) call = null; inputs.forEach { it.fill(0) } }
     }
-    fun approve(patient: String, itemId: String, candidate: File) {
+    fun approve(patient: String, itemId: String, candidate: File, approval: PhotoConsent, expected: ByteArray) {
         checkPatient(patient)
         require(candidate.canonicalFile.parentFile == directory(patient).canonicalFile && candidate.name.startsWith("candidate-"))
         eligible().single { it.id == itemId }
         val store = AacPatientImages.store(context)
+        store.forCurrentPatient(patient) {
+        requireUnbound(store,patient,itemId)
+        val config = configuration()
+        approval.requireActive(patient,itemId,config.getString("endpoint"),config.getString("token"))
         store.backupLegacy(patient, AacStoragePaths.getPatientProfileFile(context), AacStoragePaths.getAacItemsFile(context))
         candidate.inputStream().use { input -> store.importImage(patient, itemId, "png", input) { file ->
+            if (file.length() !in 1L..8L*1024*1024 || !java.security.MessageDigest.isEqual(expected,java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()))) return@importImage false
             val bitmap = BitmapFactory.decodeFile(file.path)
             if (bitmap == null) false else { bitmap.recycle(); true }
         } }
         candidate.delete()
+        }
     }
     companion object {
         val priorityIds = listOf("thank_you", "understand", "dont_understand", "pain", "cold", "hot",

@@ -45,11 +45,15 @@ class Label {var text=""}
 class Preview {fun setImageURI(file:File){}}
 class Service {
  var calls=0;var result:File?=null
- fun generate(patient:String,item:String,cancelled:()->Boolean):File {
+ fun generate(patient:String,item:String,consent:Any,cancelled:()->Boolean):File {
   calls++;check(!cancelled());return File.createTempFile("candidate-", ".png").also{result=it}
  }
 }
 class Screen {
+ val approval:Any?=Any()
+ fun stopSending(){queue.clear();clearCandidate();busy=false}
+ fun t(key:String,vararg values:Pair<String,String>)=key
+ fun failure(error:Throwable)="failed"
  var current="A";var batchPatient:String?="A";var queue=ArrayDeque(listOf("tired","walk"))
  var closed=false;var generationSerial=0;var busy=false
  val status=Label();val preview=Preview();val service=Service()
