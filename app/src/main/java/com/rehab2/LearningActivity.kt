@@ -92,7 +92,14 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         message=TextView(this).apply{RehabDesign.text(this);textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
-    private fun button(label:String,action:()->Unit):Button=Button(this).apply{text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(current()&&!busy)action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))}
+    private fun button(label:String,action:()->Unit):Button{
+        val pageId=screen
+        return Button(this).apply{
+            text=label;com.rehab2.ui.RehabDesign.patientButton(this)
+            setOnClickListener{if(current()&&this@LearningActivity.foreground&&!busy&&screen==pageId)action()}
+            root.addView(this,LinearLayout.LayoutParams(-1,-2))
+        }
+    }
     private fun <T> work(run:()->T,done:(T)->Unit){if(closed)return;busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("screen.learning.5cc94d6b1bb3")}}}
     }
@@ -347,16 +354,18 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(mode=="object_photo")items=LessonCollections.matchingPhotos(items)
         check(mode in LessonCollections.modes(category,items.size))
         target=items.first{it.id==value.getString("target")}
-        val ids=value.getJSONArray("choices");choices=(0 until ids.length()).map{i->items.first{it.id==ids.getString(i)}}
+        val ids=value.getJSONArray("choices")
+        check(ids.length() in 2..6)
+        val original=(0 until ids.length()).map{ids.getString(it)}
+        val visible=LessonCollections.resumedIds(original,checkNotNull(target).id)
+        choices=original.map{id->items.single{it.id==id}}
         check(value.optString("contentStamp")==contentStamp())
-        if(choices.size>3){
-            val expected=checkNotNull(target)
-            check(expected in choices)
-            choices=choices.filter{it==expected || it in choices.filterNot{it==expected}.take(2)}
-            level=choices.size
-        }
+        choices=choices.filter{it.id in visible}
+        level=choices.size
         round=value.getInt("round");helped=value.optBoolean("helped");answered=value.optBoolean("answered");wordPlayed=value.optBoolean("wordPlayed");duration=value.getLong("durationMs");responseElapsed=value.optLong("responseElapsed");activeAt=0
         automatic=value.optBoolean("automatic");previousCategory=category;offset=value.optInt("offset")
+        if(!automatic)offset=0
+        check(offset in items.indices && round in 0..9)
         actorTicket=null
         record=JSONObject(value.toString()).put("level",level);session=ActivitySession.restorePaused(owner,id,language,value.getLong("generation"));transition();pausedPage()
     }.onFailure{message.text=t("screen.learning.b558be38ea3d")}}
@@ -379,6 +388,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun renderQuestion(){val s=session?:return;val item=target?:return;val token=s.generation();val index=round
         page("${LearningCatalog.category(category,uiLanguage())} • ${round+1}/${settings.getInt("rounds")}")
+        val pageId=screen
         message.text=instruction("content.learning.choose")
         if(mode=="sequence_next"){
             val previous=items[round%items.size];image(previous,root)
@@ -389,7 +399,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(automatic){
             val actions=LinearLayout(this);root.addView(actions)
             fun control(key:String,action:()->Unit){actions.addView(Button(this).apply{
-                text=t(key);RehabDesign.patientButton(this);setOnClickListener{if(current()&&this@LearningActivity.foreground&&s.resultAllowed(owner,token))action()}
+                text=t(key);RehabDesign.patientButton(this);setOnClickListener{if(current()&&this@LearningActivity.foreground&&screen==pageId&&session===s&&s.resultAllowed(owner,token))action()}
             },LinearLayout.LayoutParams(0,-2,1f))}
             control("screen.learning.7d03e278e7bb"){pauseSession()}
             control("web.play.help"){
@@ -411,7 +421,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
                 if(mode=="image_word")card.addView(TextView(this).apply{RehabDesign.text(this);text=option.word(wordLanguage());textSize=28f;gravity=android.view.Gravity.CENTER;minHeight=dp(120)})else image(option,card)
                 card.contentDescription=option.word(wordLanguage())
-                card.setOnClickListener{if(!current()||!foreground||busy||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
+                card.setOnClickListener{if(!current()||!foreground||busy||screen!=pageId||session!==s||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
                     speech.stop();answered=true;val correct=option.id==item.id;val key=if(correct)"correct" else "incorrect";record.put(key,record.getInt(key)+1)
                     record.getJSONArray("responses").put(JSONObject().put("correct",correct).put("help",helped).put("ms",responseElapsed+SystemClock.elapsedRealtime()-shown).put("item",item.id))
                     message.text=if(correct)t("screen.learning.d9d26d5e4662")else t("screen.learning.eb1574bd99ed")

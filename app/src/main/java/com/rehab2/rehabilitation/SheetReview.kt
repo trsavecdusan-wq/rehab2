@@ -42,8 +42,25 @@ object SheetReview {
         }
         return out.ifEmpty{listOf(Box(0,0,w,h,true))}
     }
+    /** One geometry contract for the editor and synthetic perspective checks. */
+    data class Crop(val source:FloatArray,val width:Int,val height:Int)
+    fun cropPlan(w:Int,h:Int,points:FloatArray,turns:Int):Crop {
+        require(w in 1..1536 && h in 1..1536 && points.size in 8..9 && turns in 0..3)
+        val p=FloatArray(8){i->points[i].also{require(it.isFinite()&&it in 0f..1f)}*(if(i%2==0)w else h)}
+        fun distance(i:Int,j:Int)=kotlin.math.hypot(p[i]-p[j],p[i+1]-p[j+1])
+        for(i in 0..6 step 2){
+            val j=(i+2)%8;val k=(i+4)%8
+            require(distance(i,j)>=8f)
+            require((p[j]-p[i])*(p[k+1]-p[j+1])-(p[j+1]-p[i+1])*(p[k]-p[j])>1)
+        }
+        val width=maxOf(distance(0,2),distance(6,4))
+        val height=maxOf(distance(0,6),distance(2,4))
+        val scale=minOf(1f,224f/maxOf(width,height))
+        return Crop(p,(width*scale).toInt().coerceIn(1,224),(height*scale).toInt().coerceIn(1,224))
+    }
+
     /** Hints for a human reviewer. A border or dark scene can be intentional. */
-    data class Quality(val tiny:Boolean,val edge:Boolean,val faint:Boolean,val empty:Boolean)
+    data class Quality(val tiny:Boolean,val edge:Boolean,val faint:Boolean,val empty:Boolean,val separated:Boolean)
     fun quality(w:Int,h:Int,pixels:IntArray):Quality{
         require(w in 1..224 && h in 1..224 && pixels.size==w*h)
         var min=255;var max=0;var visible=0;var border=0
@@ -55,7 +72,8 @@ object SheetReview {
             min=minOf(min,tone);max=maxOf(max,tone)
             if(tone<205 && (i%w==0 || i%w==w-1 || i/w==0 || i/w==h-1))border++
         }
-        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0)
+        val several=regions(w,h,pixels).count{it.right-it.x>=12 && it.bottom-it.y>=12}>1
+        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0,several)
     }
 
     /** Validate the exact private PNG produced by the editor again at commit and replay. */

@@ -58,16 +58,7 @@ internal object SheetImage {
     }
 
     fun crop(source:Bitmap,points:FloatArray,rotation:Int):Bitmap{
-        val p=FloatArray(8){i->points[i]*(if(i%2==0)source.width else source.height)}
-        fun distance(i:Int,j:Int)=kotlin.math.hypot(p[i]-p[j],p[i+1]-p[j+1])
-        for(i in 0..6 step 2){
-            val j=(i+2)%8;val k=(i+4)%8
-            require((p[j]-p[i])*(p[k+1]-p[j+1])-(p[j+1]-p[i+1])*(p[k]-p[j])>1)
-        }
-        val w=maxOf(distance(0,2),distance(6,4));val h=maxOf(distance(0,6),distance(2,4))
-        require(minOf(w,h)>=8f)
-        val scale=minOf(1f,224f/maxOf(w,h))
-        val width=(w*scale).toInt().coerceAtLeast(1);val height=(h*scale).toInt().coerceAtLeast(1)
+        val (p,width,height)=SheetReview.cropPlan(source.width,source.height,points,rotation)
         val mat=Matrix()
         check(mat.setPolyToPoly(p,0,floatArrayOf(0f,0f,width.toFloat(),0f,width.toFloat(),height.toFloat(),0f,height.toFloat()),0,4))
         val output=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)

@@ -66,6 +66,25 @@ public class SheetReviewTest {
         GuideSyncTest.ok(sheets.matchingLabels("",labels).isEmpty()&&sheets.matchingLabels("X".repeat(301),labels).isEmpty());
         GuideSyncTest.ok(sheets.matchingLabels("чай",Collections.nCopies(6,labels.get(1))).size()==3);
         float[] corners={0,0,1,0,1,1,0,1,1};
+        var plan=sheets.cropPlan(800,400,corners,0);
+        GuideSyncTest.ok(plan.getWidth()==224 && plan.getHeight()==112);
+        float[] skew={0.05f,0.10f,0.91f,0.03f,0.78f,0.93f,0.17f,0.92f};
+        for(int turns=0;turns<4;turns++){
+            var rect=sheets.cropPlan(960,720,skew,turns);
+            GuideSyncTest.ok(rect.getWidth()<=224&&rect.getWidth()>=223&&rect.getHeight()>130&&rect.getHeight()<205);
+        }
+        for(var badPoints:List.of(new float[8],new float[]{0,0,1,1,1,0,0,1},
+                new float[]{0,0,1,0,1,1,0,Float.NaN},new float[]{0,0,1.1f,0,1,1,0,1},
+                new float[]{0,0,0.001f,0,1,1,0,1},new float[7])){
+            GuideSyncTest.rejects(()->sheets.cropPlan(960,720,badPoints,0));
+        }
+        GuideSyncTest.rejects(()->sheets.cropPlan(4096,4096,corners,0));
+        GuideSyncTest.rejects(()->sheets.cropPlan(100,100,corners,4));
+        int[] pair=new int[120*60];
+        for(int y=10;y<45;y++)Arrays.fill(pair,y*120+15,y*120+45,0xff113355);
+        GuideSyncTest.ok(!sheets.quality(120,60,pair).getSeparated());
+        for(int y=10;y<45;y++)Arrays.fill(pair,y*120+78,y*120+108,0xff113355);
+        GuideSyncTest.ok(sheets.quality(120,60,pair).getSeparated());
         var changed=corners.clone();changed[0]=0.05f;
         GuideSyncTest.ok(!sheets.adjusted(corners,corners.clone(),0,false));
         GuideSyncTest.ok(sheets.adjusted(corners,changed,0,false));
@@ -137,6 +156,19 @@ public class SheetReviewTest {
         var duplicate=LearningCatalog.INSTANCE.personal("b",label);
         var missing=LearningCatalog.INSTANCE.personal("c",label.put("reference","unknown"));
         GuideSyncTest.ok(sets.matchingPhotos(List.of(a,duplicate,missing)).equals(List.of(a)));
+        var oldOrder=List.of("a","b","c","d","e","f");
+        for(int n=2;n<=6;n++){
+            var original=oldOrder.subList(0,n);
+            for(String target:original){
+                var visible=sets.resumedIds(original,target);
+                GuideSyncTest.ok(visible.size()==Math.min(3,n)&&visible.contains(target)
+                    &&original.stream().filter(visible::contains).toList().equals(visible)
+                    &&sets.resumedIds(visible,target).equals(visible));
+            }
+        }
+        for(var invalid:List.of(List.of("a"),List.of("a","b","b"),List.of("b","c"),List.of("a"," "))){
+            GuideSyncTest.rejects(()->sets.resumedIds(invalid,"a"));
+        }
         GuideSyncTest.rejects(()->sets.nextPage(3,1));
         GuideSyncTest.rejects(()->sets.set(owner,List.of("unknown")));
         System.out.println("SheetReview 100 sampled motifs, bounded proposals="+exact+", needs review="+review+", clipped flagged="+clipped+"; collections="+shown.size());

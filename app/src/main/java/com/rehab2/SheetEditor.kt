@@ -184,6 +184,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             addView(view,-1,(290*a.resources.displayMetrics.density).toInt())
             note(t("corners"))
             action(t("use")){preview(i,points,0)}
+            action(t("whole")){edit(i,floatArrayOf(0f,0f,1f,0f,1f,1f,0f,1f,1f))}
             action(t("skip")){edit(i+1)}
             if(batch.isNotEmpty())action(t("approve")){approve(i)}
             action(t("exit")){close()}
@@ -201,6 +202,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 picture(image)
                 if(quality.tiny)note(t("small"))
                 if(quality.edge)note(t("edge"))
+                if(quality.separated)note(t("separated"))
                 if(quality.faint)note(t("faint"))
                 val duplicate=batch.any{it.hash==result.second}||committed.any{it.optString("hash")==result.second}
                 note(t(if(duplicate)"duplicate" else "inspect"))

@@ -20,6 +20,13 @@ object LessonCollections {
         return LearningCatalog.modes.filter{it!="object_photo" || (category=="personal" && photoCount>=2)}
             .sortedBy{if(it=="spoken_image")0 else 1}
     }
+    /** Resume exactly the same question. Do not select the correct answer or shuffle. */
+    fun resumedIds(ids:List<String>,target:String):List<String>{
+        require(ids.size in 2..6 && ids.distinct().size==ids.size && ids.none{it.isBlank()} && target in ids)
+        if(ids.size<=3)return ids.toList()
+        val distractors=ids.filterNot{it==target}.take(2)
+        return ids.filter{it==target || it in distractors}
+    }
     fun nextPage(total:Int,index:Int):Int{
         require(total>0 && index in 0..(total-1)/3)
         return if(index<(total-1)/3)index+1 else 0
