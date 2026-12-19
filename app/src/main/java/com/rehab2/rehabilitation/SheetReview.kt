@@ -34,8 +34,28 @@ object SheetReview {
             }
             return mask
         }
-        val linesX=rules(cols,h)
-        val linesY=rules(rows,w)
+        var linesX=rules(cols,h)
+        var linesY=rules(rows,w)
+        // A worksheet may have a wide, empty page margin on all four sides.
+        // Never trim the bitmap or discard marginal text. Only measure against
+        // the ink bounds when a complete, intersecting outer frame and at
+        // least one inner separator are present. A standalone border, an
+        // unframed photo or a solid object must not turn into a grid.
+        val left=cols.indexOfFirst{it>0};val right=cols.indexOfLast{it>0}
+        val top=rows.indexOfFirst{it>0};val last=rows.indexOfLast{it>0}
+        if(right-left>=31 && last-top>=31 && (left>0 || top>0 || right<w-1 || last<h-1)){
+            val vertical=rules(cols,last-top+1)
+            val horizontal=rules(rows,right-left+1)
+            fun axes(mask:BooleanArray)=mask.indices.filter{mask[it] && (it==0 || !mask[it-1])}
+            if(vertical[left] && vertical[right] && horizontal[top] && horizontal[last]){
+                val xx=axes(vertical);val yy=axes(horizontal)
+                if(xx.size>=2 && yy.size>=2 && (xx.size-1)*(yy.size-1) in 2..48 &&
+                    xx.all{x->yy.all{y->ink(pixels[y*w+x])}}){
+                    linesX=vertical
+                    linesY=horizontal
+                }
+            }
+        }
         fun runs(n:Int,filled:(Int)->Boolean):List<IntRange>{
             val spans=mutableListOf<IntRange>()
             var start=-1;var last=-1

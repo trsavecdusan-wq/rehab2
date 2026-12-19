@@ -219,7 +219,47 @@ public class SheetReviewTest {
         System.out.println("Board geometry and 600 synthetic cell bounds OK "+(GuideSyncTest.checks-start)+" checks");
     }
 
+    static void pageMargins(){
+        var sr=SheetReview.INSTANCE;
+        int bounded=0;
+        for(int page=0;page<100;page++){
+            int w=401,h=264;
+            int[] p=new int[w*h];
+            Arrays.fill(p,(page%2==0)?0xffffffff:0x00112233);
+            int[] xs={29+page%7,118+page%17,245-page%18,340+page%29};
+            int[] ys={34+page%5,128+page%9,222+page%14};
+            int stroke=1+page%3;
+            for(int x:xs)for(int y=ys[0];y<ys[2]+stroke;y++)
+                Arrays.fill(p,y*w+x,y*w+x+stroke,0xff333333);
+            for(int y:ys)for(int j=0;j<stroke;j++)
+                Arrays.fill(p,(y+j)*w+xs[0],(y+j)*w+xs[3]+stroke,0xff333333);
+            for(int j=0;j<2;j++)for(int i=0;i<3;i++){
+                for(int y=ys[j]+10;y<ys[j+1]-10;y++){
+                    Arrays.fill(p,y*w+xs[i]+9,y*w+xs[i]+20,0xff661122);
+                    Arrays.fill(p,y*w+xs[i+1]-19,y*w+xs[i+1]-6,0xff113366);
+                }
+            }
+            var boxes=sr.regions(w,h,p);
+            GuideSyncTest.ok(boxes.size()==6);
+            for(int i=0;i<6;i++){
+                var box=boxes.get(i);
+                int col=i%3,row=i/3;
+                GuideSyncTest.ok(box.getX()>=xs[col]+stroke && box.getX()<=xs[col]+9 &&
+                    box.getRight()>=xs[col+1]-6 && box.getRight()<=xs[col+1] &&
+                    box.getY()>=ys[row]+stroke && box.getY()<=ys[row]+10 &&
+                    box.getBottom()>=ys[row+1]-10 && box.getBottom()<=ys[row+1]);
+                bounded++;
+            }
+            // Outside the frame is a real additional object. Preserve it.
+            for(int y=3;y<16;y++)Arrays.fill(p,y*w+1,y*w+17,0xff224433);
+            GuideSyncTest.ok(sr.regions(w,h,p).stream().anyMatch(a->a.getX()<=1 && a.getY()<=3 &&
+                a.getRight()>=17 && a.getBottom()>=16));
+        }
+        System.out.println("Sheet margins: "+bounded+" two-piece symbols contained; 100 outside marks retained");
+    }
+
     static void run(){
+        pageMargins();
         reviewRates();
         boardRectification();
         var decoder=SheetReview.INSTANCE;
