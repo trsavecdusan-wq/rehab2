@@ -23,6 +23,11 @@ internal object ProfileExchange {
         fun requireCurrent(c:Context) {
             check(local==LiveReporting.owner(c) && current(c,local)==this)
         }
+        fun outbox()=OutboxScope(device,permission,catalog,inventory)
+        fun authorized(db:RehabDatabase):Boolean {
+            val p=UsageStore(db).permission(local)
+            return p.enabled && p.revision==permission
+        }
         fun key(c:Context):javax.crypto.SecretKey {
             requireCurrent(c)
             return DeviceKey.get("rehab-profile-v1:$device:$local:$shared:$epoch",false)
@@ -73,6 +78,7 @@ internal object ProfileExchange {
     /** Pull confirmed activities and measured intervals through the existing stores.
      * Unsupported kinds stop the page instead of discarding unprocessed changes. */
     private fun matches(row:JSONObject,g:Grant)=row.optString("shared")==g.shared && row.optLong("epoch")==g.epoch
+    private class PermissionChanged:IllegalStateException()
     private const val STATUS="exchange_status"
     private val catalogProof=ReviewedCatalog.Verification()
     private fun catalogState(row:JSONObject,g:Grant):String {
@@ -93,7 +99,13 @@ internal object ProfileExchange {
         g.requireCurrent(c)
         return RehabDatabase(c).use { db->
             val row=previous(db,g)
-            val states=db.list(patient,"sync").filter{matches(it.value,g)}.map{it.value.optString("state")}
+            val scope=if(g.authorized(db) && g.catalog.isNotBlank() && g.inventory.isNotBlank())g.outbox() else null
+            val states=db.list(patient,"sync").filter{matches(it.value,g)}.map {
+                scope?.state(it.value) ?: when(val state=it.value.optString("state")){
+                    "pending"->"conflict"
+                    else->state
+                }
+            }
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
                 states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"))
         }
@@ -106,8 +118,9 @@ internal object ProfileExchange {
         g.requireCurrent(c)
         val row=RehabDatabase(c).use {previous(it,g)}
         val result=try {
-            exchange(c,patient,g,row,manual)
-        }catch(e:LiveBackend.HttpFailure){
+            RehabDatabase(c).use { db-> exchange(c,patient,g,row,manual,db) }
+        }catch(_:PermissionChanged){"denied"}
+        catch(e:LiveBackend.HttpFailure){
             when(e.code){401,403->"denied";409->"mismatch";412->"review";else->"server"}
         }catch(_:java.io.IOException){"offline"}
         catch(_:Exception){"error"}
@@ -126,14 +139,18 @@ internal object ProfileExchange {
         return result=="success"
     }
 
-    private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject,manual:Boolean):String {
-        grant.requireCurrent(c)
+    private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject,manual:Boolean,access:RehabDatabase):String {
+        fun allowed(){
+            grant.requireCurrent(c)
+            if(!grant.authorized(access))throw PermissionChanged()
+        }
+        allowed()
         val identity=JSONObject().put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
             .put("catalog",grant.catalog).put("inventory",grant.inventory)
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
-            grant.requireCurrent(c)
+            allowed()
             return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
-                track=false,boundOrigin=ORIGIN)
+                track=false,boundOrigin=ORIGIN).also{allowed()}
         }
         val server=request("binding")
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
@@ -154,13 +171,16 @@ internal object ProfileExchange {
         if(!server.optBoolean("ready",false)||listOf(grant.catalog,grant.inventory).any{
             !it.matches(Regex("[a-f0-9]{64}"))
         })return "review"
-        val activityResult=RehabDatabase(c).use { db->
+        val activityResult=access.let { db->
             val usage=UsageStore(db)
             val guide=PersonalGuide(db,patient)
             val permission=guide.permission()
-            if(!permission.enabled || permission.revision!=grant.permission)return@use "denied"
-            fun allowed(){grant.requireCurrent(c);check(guide.permission()==permission)}
-            val journal=ProfileJournal(db,patient,grant.shared,grant.epoch){allowed();grant.key(c)}
+            if(!permission.enabled || permission.revision!=grant.permission)return@let "denied"
+            val journal=ProfileJournal(db,patient,grant.shared,grant.epoch,grant.outbox()){
+                grant.requireCurrent(c)
+                if(guide.permission()!=permission)throw PermissionChanged()
+                grant.key(c)
+            }
             val queued=journal.pending().size
             var remaining=(24-queued).coerceAtLeast(0)
             var deferred=false
@@ -221,7 +241,7 @@ internal object ProfileExchange {
                     // Received operations must never be published again with a fresh nonce.
                     journal.rememberRemote(delta.eventId)
                 }
-                if(!page.getBoolean("more"))return@use when {
+                if(!page.getBoolean("more"))return@let when {
                     journal.conflicted()->"conflict"
                     deferred||journal.pending().isNotEmpty()->"pending"
                     else->"success"
@@ -260,9 +280,9 @@ internal object ProfileExchange {
                         error("READ_ONLY")
                     }
                 }
-                val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{grant.key(c)},reader)
+                val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{allowed();grant.key(c)},reader)
                 if(cache.stage(4)){
-                    grant.requireCurrent(c)
+                    allowed()
                     catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
                     row.put("verified",System.currentTimeMillis())
                     "staged"
@@ -270,9 +290,11 @@ internal object ProfileExchange {
             }catch(e:LiveBackend.HttpFailure){
                 if(e.code==401||e.code==403||e.code==412)throw e
                 "stageError"
-            }catch(_:Exception){"stageError"}
+            }catch(e:PermissionChanged){throw e}
+            catch(_:Exception){"stageError"}
             row.put("catalogState",state)
         }
+        allowed()
         return activityResult
     }
 }

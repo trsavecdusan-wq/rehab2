@@ -59,7 +59,8 @@ class ProfileCheckActivity : Activity() {
                     check(!ReviewedCatalog(cacheDir,run,2L,ReviewedCatalog.digest(manifest),{key},remote).stage(0))
                 }
                 RehabDatabase(this).use { db->
-                    fun journal(owner:String)=ProfileJournal(db,owner,run,1L){key}
+                    fun journal(owner:String,revision:Long=1L)=ProfileJournal(db,owner,run,1L,
+                        OutboxScope(owner,revision,"catalog","inventory")){key}
                     val left=journal(a);val right=journal(b)
                     val content="Hvala · Дякую"
                     if(stage==1){
@@ -69,6 +70,9 @@ class ProfileCheckActivity : Activity() {
                     } else {
                         fun page(row:JSONObject,seq:Int)=JSONObject().put("records",JSONArray().put(
                             JSONObject(row.toString()).put("revision",1).put("sequence",seq))).put("next",seq)
+                        val renewed=journal(a,2L)
+                        check(renewed.pending().isEmpty() && renewed.conflicted())
+                        check(runCatching{renewed.finish(event,1)}.isFailure)
                         val first=left.pending().single()
                         check(first.getString("eventId")==event)
                         val packet=page(first,1)

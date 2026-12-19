@@ -10,7 +10,7 @@ import java.util.UUID
 class UsageStore(private val db:RehabDatabase) {
     data class Permission(val enabled:Boolean,val revision:Long)
     fun permission(owner:String):Permission {
-        val row=db.list(owner,"state").firstOrNull{it.id=="usage_settings"}
+        val row=db.record(owner,"state","usage_settings")
         return Permission(row?.value?.optBoolean("tracking",false)==true,row?.revision?:0)
     }
     fun append(owner:String,activity:String,session:String,segment:JSONObject):Boolean = db.atomic {

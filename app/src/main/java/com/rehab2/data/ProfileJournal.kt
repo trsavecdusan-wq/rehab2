@@ -5,13 +5,37 @@ import org.json.JSONObject
 import java.util.UUID
 import javax.crypto.SecretKey
 
+/** Scope is kept inside the encrypted local record, never in the wire event.
+ * Old or unscoped drafts remain available for review but cannot be sent again
+ * just because the new grant uses the same shared key. */
+internal class OutboxScope(private val device:String,private val permission:Long,
+                           private val catalog:String,private val inventory:String) {
+    init { require(device.isNotBlank() && permission>0 && catalog.isNotBlank() && inventory.isNotBlank()) }
+
+    fun pending(shared:String,epoch:Long,event:JSONObject):JSONObject =
+        JSONObject().put("shared",shared).put("epoch",epoch).put("state","pending").put("event",event)
+            .put("scope",JSONObject().put("device",device).put("permission",permission)
+                .put("catalog",catalog).put("inventory",inventory))
+
+    // Owner, shared profile and key epoch have already been matched by the caller.
+    fun state(record:JSONObject):String {
+        val state=record.optString("state")
+        if(state!="pending")return state
+        val scope=record.optJSONObject("scope")?:return "conflict"
+        val revision=scope.opt("permission")
+        return if(scope.opt("device")==device && scope.opt("catalog")==catalog &&
+            scope.opt("inventory")==inventory && (revision is Int || revision is Long) &&
+            (revision as Number).toLong()==permission) "pending" else "conflict"
+    }
+}
+
 /** Local transaction boundary for one explicitly authorized tablet and one shared
  * profile. No direct Android settings/backup file is accepted as a wire record.
  * The controller supplies an independently provisioned data key and checks its
  * grant on every use. The key never travels in the outbox or a WorkRequest. */
 internal class ProfileJournal(
     private val db:RehabDatabase, private val local:String, private val shared:String,
-    private val epoch:Long, private val authorize:()->SecretKey
+    private val epoch:Long, private val scope:OutboxScope, private val authorize:()->SecretKey
 ) {
     private val flags=Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
     private fun belongs(value:JSONObject)=value.optString("shared")==shared && value.optLong("epoch")==epoch
@@ -25,7 +49,7 @@ internal class ProfileJournal(
         if(!has(id))db.put(local,"sync",outId(id),0,JSONObject().put("shared",shared)
             .put("epoch",epoch).put("state","received"))
     }
-    fun conflicted()=rows().any{it.value.optString("state")=="conflict"}
+    fun conflicted()=rows().any{scope.state(it.value)=="conflict"}
     private fun encode(b:ByteArray)=Base64.encodeToString(b,flags)
     private fun decode(s:String):ByteArray {
         require(s.length<=262144)
@@ -41,12 +65,12 @@ internal class ProfileJournal(
         val event=JSONObject().put("kind",change.kind).put("id",change.id)
             .put("eventId",change.eventId).put("expected",change.expected)
             .put("deleted",change.deleted).put("value",box)
-        val record=JSONObject().put("shared",shared).put("epoch",epoch).put("state","pending").put("event",event)
+        val record=scope.pending(shared,epoch,event)
         db.put(local,"sync",outId(change.eventId),0,record)
     }
     fun pending():List<JSONObject> {
         authorize()
-        return rows().filter { it.value.optString("state")=="pending" }.map { it.value.getJSONObject("event") }
+        return rows().filter { scope.state(it.value)=="pending" }.map { it.value.getJSONObject("event") }
     }
     // A conflict retains the original encrypted draft. It is never silently rebased.
     fun finish(eventId:String,acceptedRevision:Long?)=db.atomic {
@@ -55,11 +79,12 @@ internal class ProfileJournal(
         check(belongs(row.value))
         val value=row.value
         val event=value.getJSONObject("event")
-        check(value.getString("state")=="pending" && event.getString("eventId")==eventId)
+        check(scope.state(value)=="pending" && event.getString("eventId")==eventId)
         if(acceptedRevision==null)value.put("state","conflict")
         else {
             check(acceptedRevision==event.getLong("expected")+1)
             value.remove("event")
+            value.remove("scope")
             value.put("state","sent").put("revision",acceptedRevision)
         }
         db.put(local,"sync",row.id,row.revision,value)

@@ -14,9 +14,15 @@ TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in ko
 UPDATED_AT: 2026-12-19
 ```
 
+## 19. 12. 2026 · Oddaljena razvojna veja, SYNC04 in SYNC02
+
+- VERIFIED · Popravek 4412400b je vključil strogo preverjanje oznak skupinskega klica. [GitHub Actions 50483265280](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483265280) na 5da817b6 je uspešno zaključil razvojno gradnjo, namensko preverjanje in preizkus omejitev delovne postaje. Vseh sedem strežniških testov izmenjave profila je uspelo. Uspešni so bili tudi pregled registra, popis shrambe, preizkusi lastništva, šifriranega kataloga, prevedene aplikacije, govornega zamika in radijskih napisov. Razvojna opravila ne prejmejo nastavitev Firebase ali ključev izdaje. Izdajni opravili sta bili preskočeni. Arhiv debug 17308480289 je izhodišče za primerjavo, brez dovoljenja za namestitev.
+- PARTIAL · SYNC02. Prejšnja vrsta je ločila lokalni in skupni profil ter generacijo ključa. Obnovljeno dovoljenje z isto generacijo bi lahko prevzelo stare osnutke. Dodatna vezava je lokalna in šifrirana. Neujemanje je konflikt, vsebina se ohrani. Preverjanje pred in po zahtevku ne more preklicati že oddanega zahtevka. Potrebna sta oddaljeni preizkus popravka in kasnejše preverjanje dejanske menjave dovoljenja med delovanjem.
+- BLOCKED · Prvi prenos pravega profila, fizični preizkusi in potrditev produkcijske pošte ostajajo zadržani. Nobenega posega v osebne slike, mrežo, naprave, javni OTA ali produkcijo.
+
 ## Oddaljeni pregled pred nadaljevanjem BETA 1
 
-Izhodišče ce7d18a5 na razvojni veji. Zaporedje petih commitov od f879eba0 in seznam sprememb 36 datotek sta pregledana na GitHubu. Commiti nimajo potrjenega podpisa. Različice odvisnosti aplikacije so nespremenjene. Vsi obstoječi zahtevki ostajajo v registru. Ciljno preverjanje mora teči brez konfiguracije Firebase in brez podpisovanja. V izoliranem preizkusu obdelave oznak klicev na izmišljenih primerih je prvotna izvedba prestala 6 od 13 preverjanj, popravek pa 13 od 13. Preizkus uporablja nadomestno funkcijo za izračun identitete in ne dostavlja pošte. Preverjanje na gostovanem izvajalniku in fizična potrditev ostajata odprta. Brez posegov v OTA, naprave in produkcijo.
+Izhodišče ce7d18a5 na razvojni veji. Zaporedje petih commitov od f879eba0 in seznam sprememb 36 datotek sta pregledana na GitHubu. Commiti nimajo potrjenega podpisa. Različice odvisnosti aplikacije so nespremenjene. Vsi obstoječi zahtevki ostajajo v registru. Ciljno preverjanje mora teči brez konfiguracije Firebase in brez podpisovanja. V izoliranem preizkusu obdelave oznak klicev na izmišljenih primerih je prvotna izvedba prestala 6 od 13 preverjanj, popravek pa 13 od 13. Preizkus uporablja nadomestno funkcijo za izračun identitete in ne dostavlja pošte. Preverjanje na gostovanem izvajalniku je dokumentirano zgoraj. Fizična potrditev ostaja odprta. Brez posegov v OTA, naprave in produkcijo.
 
 ## 19. 12. 2026 · S0.5 in SYNC03 po izpadu
 
