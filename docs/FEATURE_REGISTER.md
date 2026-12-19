@@ -14,7 +14,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | AAC06 | Dostopen voden skrbniški pregled | DA | DELNO | — | — | — | — | Dopolniti pomoč in poenotiti vidnost nastavitev. |
 | AAC07 | Ogledalo in fotoaparat | DA | DA | — | — | DA | — | P2 uporabnik potrdil orientacijo in posnetek. Ponoviti ob spremembi kamere. |
 | AAC08 | Vklop na napajanje, radio in MP3 | DA | DELNO | — | — | DELNO | — | Na drugi tablici potrjen priklop. Ohrani samostojen izklop radia. |
-| AI01 | Vidno dovoljeno poslušanje in ustavitev | DA | DELNO | — | — | — | — | Dokazati takojšnji preklic in zaustavitev v ozadju. |
+| AI01 | Vidno dovoljeno poslušanje in ustavitev | DA | DELNO | — | — | — | — | CI 50484426246 je preveril preklic in iztek na strežniku. Fizično preveri vidnost in zaustavitev v ozadju. |
 | AI02 | Prepis videoklica in jezik | DA | DELNO | — | — | — | — | Primerjati SL in UK, dovoljenja in lokalne prevode brez zamenjave izvirnika. |
 | AI03 | Slikovni odgovori okolice do tri, dodatni odgovori | DA | DA | — | — | — | — | 1090 lokalni preizkus na umetnem prepisu. Preizkusi dejanski vklop in govor po izbiri. |
 | AI04 | Naravni stavki in kontekst klica | DA | DELNO | — | — | — | — | Preizkusi več vprašanj v pogovoru in ločen govorni jezik. |
@@ -59,5 +59,5 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | S0.4 | Stalni položaji | DA | DELNO | — | DELNO | DELNO | — | Dokazati vse globine in osebne fotografije. |
 | S0.5 | PIN in poverilnice | DA | DELNO | — | DELNO | DELNO | — | Na 1092 preverjena poziva in stara kopija 932. CI b8e113c1 je preveril vnos po skupinah, prikaz, napačen ključ in zavrnitev poškodovanega arhiva. Prvi dostop na SM-T575 in zaščitena seja na drugi tablici ostajata odprta. |
 | S0.6 | Podpis, OTA in povrnitev | DA | DELNO | — | DELNO | DELNO | — | 1092 emulator je prestal 22 preverjanj pravil OTA brez zagona namestitvenega programa. Fizična povrnitev še odprta. |
-| S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | Dodan nadzor izteka, preklica in zamenjave seje med obdelavo. Preveri še dejansko ustavitev prenosa na obeh tablicah. |
+| S0.7 | Preklic in zaščita prenosov | DA | DELNO | — | — | — | — | CI 50484426246 je potrdil nadzor izteka, preklica in zamenjave seje med obdelavo. Preveri še dejansko ustavitev prenosa na obeh tablicah. |
 | S0.8 | Končni sprejem | DA | DELNO | — | — | DELNO | — | Pred BETA 1 obvezno fizično preveriti SYNC01–SYNC06 na obeh tablicah in telefonu. Odprti pogoji v poročilu 1092. |

@@ -7,16 +7,16 @@ CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
-USER_ACTION_REQUIRED: YES
+USER_ACTION_REQUIRED: NO
 USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
+TEST_RESULTS: Razvojna gradnja 43994f3e in ciljni CI potrjeni na GitHubu. Zadnja prejšnja fizična meritev 1092 / 11280 ne pokriva novih popravkov. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
 
 ## 19. 12. 2026 · S0.7, AI01, AI02, AI10 in AI14
 
-Po branju telesa zahteve in po čakanju na rezervacijo porabe razvojni strežnik ponovno preveri veljavnost seje. Rok prekine tudi zahtevo v teku. Rezultat po izteku ali preklicu se zavrže. Pri prepisu klica, pregledu in pripravi slik se preklic preveri pred rezervacijo in po njej. Že opravljena rezervacija ostane v previdni oceni stroška. Dejanski račun ponudnika je ločen. Testi z nadomestnim ponudnikom ne potrjujejo fizične ustavitve senzorjev.
+Po branju telesa zahteve in po čakanju na rezervacijo porabe razvojni strežnik ponovno preveri veljavnost seje. Rok prekine tudi zahtevo v teku. Rezultat po izteku ali preklicu se zavrže. Pri prepisu klica, pregledu in pripravi slik se preklic preveri pred rezervacijo in po njej. Že opravljena rezervacija ostane v previdni oceni stroška. Dejanski račun ponudnika je ločen. [GitHub Actions 50484426246](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50484426246) na f6a35c78 je opravil 32 in 2 ciljni preverjanji brez napak. Preizkušeni so bili ustavitev, zamenjava seje, natančna meja 30 minut in pozni odgovor pri obeh vrstah zajema ter preklic pred rezervacijo in med njo za prepis, sliko in analizo. Testi z nadomestnim ponudnikom ne potrjujejo fizične ustavitve senzorjev.
 
 ## 19. 12. 2026 · CALL01 in CALL06, sprejem na več napravah
 

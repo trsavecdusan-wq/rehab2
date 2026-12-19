@@ -186,3 +186,52 @@ test('grouped calls require a stable call ID before delivery routing',()=>{
   const local={patient:'solo',kind:'call',id:'legacy'};
   assert.deepEqual(api.report('solo-owner',local),{owner:'solo-owner',body:local});
 });
+
+test('HTTP grouped mail survives lost provider and client replies across server restarts',async t=>{
+  const storage=new Map(),fixtureStore=fixture();
+  let deliveries=0;
+  const config={now:()=>180000,env:{MAIL_PROVIDER:'gmail',GMAIL_CLIENT_ID:'synthetic',
+    GMAIL_CLIENT_SECRET:'synthetic',GMAIL_REFRESH_TOKEN:'synthetic',REPORT_FROM:'sender@example.invalid'},
+    storage:{async get(k){return structuredClone(storage.get(k));},async put(k,v,onlyNew){
+      if(onlyNew&&storage.has(k))return false;
+      storage.set(k,structuredClone(v));return true;
+    }},
+    fetcher:async url=>{
+      if(url.includes('oauth2'))return {ok:true,json:async()=>({access_token:'synthetic',expires_in:3600})};
+      deliveries++;
+      if(deliveries===1)throw Error('response lost after dispatch');
+      return {ok:true,json:async()=>({id:'synthetic-accepted'})};
+    }};
+  async function boot(){
+    const server=createBackend({deviceHashes:members.map(m=>m.owner),apiKey:'',
+      profiles:fixtureStore.restart(),delivery:createDelivery(config)});
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const stop=async()=>{if(server.listening){server.closeAllConnections();await new Promise(r=>server.close(r));}};
+    t.after(stop);
+    const send=(i,id,extra={})=>fetch('http://127.0.0.1:'+server.address().port+'/v1/delivery/report',{
+      method:'POST',headers:{Authorization:'Bearer '+tokens[i],'Content-Type':'application/json'},
+      body:JSON.stringify({patient:members[i].profile,sharedProfile:group.id,sharedEpoch:group.epoch,
+        ...approved(i),kind:'call',id,to:['one@example.invalid'],language:'sl',text:'Synthetic',createdAt:180000,...extra})
+    });
+    return {send,stop};
+  }
+  const first=await boot(),uncertain='a'.repeat(48),accepted='b'.repeat(48);
+  assert.equal((await first.send(0,['missed-'+uncertain])).status,409);
+  assert.equal(deliveries,0);
+  assert.equal((await first.send(0,'call-final-'+uncertain)).status,502);
+  assert.equal(deliveries,1);
+  // Discard the successful response as if the client lost connectivity after dispatch.
+  const dispatched=await first.send(0,'call-final-'+accepted+'-0123456789ab');
+  assert.equal(dispatched.status,200);await dispatched.arrayBuffer();
+  await first.stop();
+  const next=await boot();
+  // Unknown delivery requires review. It cannot safely be retried on the other tablet.
+  assert.equal((await next.send(1,'missed-'+uncertain+'-fedcba987654')).status,409);
+  const retry=await next.send(1,'call-final-'+accepted+'-fedcba987654');
+  assert.equal(retry.status,200);assert.equal((await retry.json()).duplicate,true);
+  assert.equal((await next.send(1,'missed-'+accepted,{text:'Other content'})).status,409);
+  assert.equal(deliveries,2);
+  assert.equal((await next.send(1,'call-final-'+accepted,{to:['two@example.invalid']})).status,200);
+  assert.equal(deliveries,3);
+  assert.ok(!JSON.stringify([...storage]).includes('one@example.invalid'));
+});
