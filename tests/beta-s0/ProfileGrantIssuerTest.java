@@ -1,6 +1,7 @@
 import com.rehab2.security.ProfileKeyEnvelope;
 import java.security.*;
 import java.util.*;
+import java.nio.file.*;
 import org.json.*;
 import java.nio.charset.StandardCharsets;
 
@@ -11,6 +12,50 @@ public class ProfileGrantIssuerTest {
         throw new AssertionError("Expected refusal");
     }
     static void check(boolean b){if(!b)throw new AssertionError();}
+    static void reviewFiles(JSONObject input,Map<String,byte[]> requests)throws Exception{
+        Path dir=Files.createTempDirectory("synthetic-profile-");
+        Path evidence=Files.createDirectory(dir.resolve("reviewed"));
+        JSONObject g=new JSONObject(input.toString()),r=g.getJSONObject("review");
+        Path index=Files.writeString(evidence.resolve("catalog.json"),"synthetic reviewed index");
+        String hash=ProfileKeyEnvelope.digest(Files.readAllBytes(index));
+        r.put("catalog",hash);
+        for(var e:requests.entrySet()){
+            Files.write(dir.resolve(e.getKey()+".json"),e.getValue());
+            byte[] data=("synthetic inventory "+e.getKey()).getBytes(StandardCharsets.UTF_8);
+            Files.write(evidence.resolve(e.getKey()+".inventory"),data);
+            String d=ProfileKeyEnvelope.digest(data);
+            r.getJSONObject("inventories").put(e.getKey(),d);
+            r.getJSONObject("approvals").getJSONObject(e.getKey())
+                .put("catalog",hash).put("inventory",d).put("end",System.currentTimeMillis()+60000);
+        }
+        Path manifest=Files.writeString(dir.resolve("manifest"),g.toString());
+        Path out=dir.resolve("output");
+        String[] args={manifest.toString(),dir.toString(),out.toString()};
+        ProfileGrantIssuer.reviewed(g,evidence);
+        Path a=evidence.resolve("0".repeat(64)+".inventory"),b=evidence.resolve("1".repeat(64)+".inventory");
+        byte[] before=Files.readAllBytes(b);
+        Files.writeString(b,"new inventory");
+        denied(()->ProfileGrantIssuer.main(args));
+        check(!Files.exists(out));
+        Files.write(b,before);
+        Files.writeString(index,"new index");
+        denied(()->ProfileGrantIssuer.main(args));
+        check(!Files.exists(out));
+        Files.writeString(index,"synthetic reviewed index");
+        ProfileGrantIssuer.main(args);
+        check(Files.isRegularFile(out.resolve("group.json")));
+        Path separate=Files.createDirectory(dir.resolve("aliased"));
+        Files.createLink(separate.resolve("catalog.json"),index);
+        Files.createLink(separate.resolve(a.getFileName()),a);
+        Files.createLink(separate.resolve(b.getFileName()),a);
+        JSONObject inv=r.getJSONObject("inventories");
+        inv.put("1".repeat(64),inv.getString("0".repeat(64)));
+        denied(()->ProfileGrantIssuer.reviewed(g,separate));
+        Files.write(b,new byte[0]);
+        inv.put("1".repeat(64),ProfileKeyEnvelope.digest(new byte[0]));
+        denied(()->ProfileGrantIssuer.reviewed(g,evidence));
+        System.out.println("PASS reviewed input files, changed inventory, changed index, aliased or empty inputs");
+    }
     public static void main(String[] args)throws Exception{
         KeyPairGenerator generator=KeyPairGenerator.getInstance("RSA");generator.initialize(3072);
         var keys=List.of(generator.generateKeyPair(),generator.generateKeyPair());
@@ -32,6 +77,7 @@ public class ProfileGrantIssuerTest {
             approvals.put(device,new JSONObject().put("epoch",1).put("profile",profile).put("inventory",inv)
                 .put("catalog",catalog).put("request",ProfileKeyEnvelope.digest(data)).put("start",1).put("end",100));
         }
+        reviewFiles(g,requests);
         var files=ProfileGrantIssuer.issue(g,requests,50);
         var group=ProfileGrantIssuer.parse(files.get("group"));
         check(!group.toString().contains("sealed") && !group.toString().contains("publicKey"));

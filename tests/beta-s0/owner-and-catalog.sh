@@ -17,3 +17,5 @@ java -cp "$cp" ProfileGrantIssuerTest
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" tools/CompareProfileArchives.java tests/beta-s0/CompareProfileArchivesTest.java
 java -Xmx192m -cp "$cp" com.rehab2.data.CompareProfileArchivesTest
+
+python3 tests/content/test_soca_mapping.py

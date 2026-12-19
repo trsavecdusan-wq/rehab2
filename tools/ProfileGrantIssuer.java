@@ -98,6 +98,36 @@ public final class ProfileGrantIssuer {
             return output;
         }finally{Arrays.fill(secret,(byte)0);}
     }
+    // Bind offline approvals to the exact reviewed bytes. A second check after
+    // envelope generation catches files changed while the requests were processed.
+    static void reviewed(JSONObject group,Path directory)throws Exception{
+        check(Files.isDirectory(directory,LinkOption.NOFOLLOW_LINKS));
+        JSONObject review=group.getJSONObject("review");
+        JSONObject inventories=review.getJSONObject("inventories");
+        check(inventories.length()>=2 && inventories.length()<=12);
+        List<Path> distinct=new ArrayList<>();
+        Path catalog=directory.resolve("catalog.json");
+        verifyFile(catalog,review.getString("catalog"),180*1024,distinct);
+        for(String owner:inventories.keySet()){
+            verifyFile(directory.resolve(digest(owner)+".inventory"),
+                inventories.getString(owner),64*1024*1024,distinct);
+        }
+    }
+    private static void verifyFile(Path p,String expected,int limit,List<Path> distinct)throws Exception{
+        check(Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS));
+        for(Path previous:distinct) check(!Files.isSameFile(p,previous));
+        distinct.add(p);
+        MessageDigest sha=MessageDigest.getInstance("SHA-256");
+        byte[] buffer=new byte[32768];
+        int total=0;
+        try(var stream=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){
+            for(int n;(n=stream.read(buffer))!=-1;){
+                check(n>0 && (total+=n)<=limit);
+                sha.update(buffer,0,n);
+            }
+            check(total>0 && HexFormat.of().formatHex(sha.digest()).equals(digest(expected)));
+        }finally{Arrays.fill(buffer,(byte)0);}
+    }
     public static void main(String[] args)throws Exception{
         check(args.length==3);
         JSONObject g=parse(read(Path.of(args[0])));
@@ -107,7 +137,15 @@ public final class ProfileGrantIssuer {
             String device=digest(((JSONObject)entry).getString("owner"));
             requests.put(device,read(directory.resolve(device+".json")));
         }
+        Path evidence=directory.resolve("reviewed");
+        reviewed(g,evidence);
         var files=issue(g,requests,System.currentTimeMillis());
+        reviewed(g,evidence);
+        long now=System.currentTimeMillis();
+        for(String device:requests.keySet()){
+            JSONObject a=g.getJSONObject("review").getJSONObject("approvals").getJSONObject(device);
+            check(number(a,"start")<=now && now<number(a,"end"));
+        }
         Files.createDirectory(out);
         for(var e:files.entrySet()) Files.write(out.resolve(e.getKey()+".json"),e.getValue(),StandardOpenOption.CREATE_NEW);
     }

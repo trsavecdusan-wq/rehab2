@@ -1,7 +1,7 @@
 import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
-from plan_soca06_mapping import plan
+from plan_soca06_mapping import plan, protected, compare_catalogues
 
 class MappingTests(unittest.TestCase):
     def test_equal_caption_cannot_decide_food_vs_animal_or_change_personal_choice(self):
@@ -17,5 +17,27 @@ class MappingTests(unittest.TestCase):
         r=plan({'items':rows},{'items':[]});self.assertEqual(2,r['counts']['without_candidate']);self.assertEqual(['soca_a','soca_b'],[x['source_id'] for x in r['items']])
     def test_ambiguous_source_inventory_rejected(self):
         with self.assertRaises(ValueError):plan({'items':[dict(id='a'),dict(id='a')]},{'items':[]})
+
+    def test_personal_and_unknown_images_are_reserved(self):
+        for kind in ['PATIENT_PHOTO','CUSTOM_PHOTO','PLACE_PHOTO','UNRECOGNIZED',None]:
+            self.assertTrue(protected(dict(iconSource=kind)))
+        for path in ['patient/photo','content://custom','system/../patient/a','system/%2e%2e/a','soca/\\personal']:
+            self.assertTrue(protected(dict(iconSource='SYSTEM',imagePath=path)))
+        self.assertFalse(protected(dict(iconSource='SYSTEM',imagePath='system/a.png')))
+        self.assertTrue(protected(dict(iconSource='SYSTEM',personalBinding=True)))
+
+    def test_two_catalogues_no_precedence(self):
+        source=dict(items=[dict(id='apple',shared_image_id='fruit',sl='Jabolko',uk='Яблуко',speech_sl='Jabolko',speech_uk='Яблуко')])
+        item=dict(id='a',iconSource='SYSTEM',labelSl='Sadje',parentId='food',speechUk='x')
+        first=dict(items=[item,dict(item,id='b')])
+        second=dict(items=[dict(item,labelSl='Jabolko',parentId='fruit',speechUk='y',personalBinding=True),dict(item,id='c')])
+        result=plan(source,first,second)
+        self.assertEqual(['layout','captions','speech','image','PROTECTED'],result['comparison']['a'])
+        self.assertEqual(['ONLY_FIRST'],result['comparison']['b'])
+        self.assertEqual(['ONLY_SECOND'],result['comparison']['c'])
+        self.assertTrue(result['items'][0]['candidates'][0]['protected_choice'])
+        self.assertEqual(0,result['counts']['approved_bindings'])
+        self.assertEqual(result['comparison']['a'],compare_catalogues(second,first)['a'])
+        with self.assertRaises(ValueError):plan(source,first,dict(items=[item,item]))
 
 if __name__=='__main__':unittest.main()
