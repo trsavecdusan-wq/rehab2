@@ -19,6 +19,19 @@ class AacTilePress {
         y = rawY
     }
 
+    /** Single tap on a transient answer. A second pointer, leaving the
+     * card or a replacement offer permanently cancels this gesture. */
+    fun answer(binding:Any,pointer:Int,count:Int,rawX:Float,rawY:Float,
+               inside:Boolean,live:Boolean,down:Boolean,up:Boolean):Boolean {
+        if(!live || !inside || count!=1 || !rawX.isFinite() || !rawY.isFinite() || (down && up)){
+            cancel()
+            return false
+        }
+        if(down)begin(binding,pointer,rawX,rawY)
+        if(target!==binding || pointer!=finger){cancel();return false}
+        return up && finish(binding,pointer,rawX,rawY,true,1,0f)==Action.SELECT
+    }
+
     fun finish(binding: Any, pointer: Int, rawX: Float, rawY: Float,
                inside: Boolean, pages: Int, threshold: Float): Action {
         val matches = target === binding && finger == pointer

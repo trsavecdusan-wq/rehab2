@@ -161,7 +161,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         return category in LearningCatalog.categories && (0 until allowed.length()).any{allowed.optString(it)==category} &&
             (category!="personal" || personal.count{it.word(language).isNotBlank()}>=2)
     }
-    private fun home(){pendingPlan=emptyList();programSpent=0;automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")+" · "+t("origin."+ChoiceOrigin.current(owner))
+    private fun home(){pendingPlan=emptyList();programSpent=0;automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")
         button(t("web.play.auto")){pendingPlan=emptyList();programSpent=0;automatic=true;nextBlock()}
         button(t("web.play.daily")){daily()}
         work({repo.results(owner).lastOrNull{it.value.optString("outcome")=="PAUSED"}}){saved->if(saved!=null)button(t("screen.learning.b6c6240f7924")){restorePaused(saved.id,saved.value)}}

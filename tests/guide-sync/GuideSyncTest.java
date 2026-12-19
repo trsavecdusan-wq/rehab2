@@ -471,6 +471,12 @@ public class GuideSyncTest {
         var press=new com.rehab2.aac.AacTilePress();
         var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
         Object tile=new String("same"), fresh=new String("same");
+        for(int mode=0;mode<7;mode++){
+            ok(!press.answer(tile,1,1,1,1,true,true,true,false));
+            if(mode!=0)ok(!press.answer(mode==1?fresh:tile,mode==2?7:1,mode==3?2:1,mode==4?Float.NaN:1,1,mode!=5,mode!=6,false,false));
+            ok(press.answer(tile,1,1,1,1,true,true,false,true)==(mode==0));
+            ok(!press.answer(tile,1,1,1,1,true,true,false,true));
+        }
         for (int i=0;i<100;i++){
             press.begin(tile,0,10,20);
             ok(press.finish(fresh,0,10,20,true,1,80)==ignore);

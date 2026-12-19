@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.speech.tts.TextToSpeech
 import android.view.View
+import android.view.MotionEvent
 import android.widget.*
 import com.rehab2.aac.*
 import com.rehab2.rehabilitation.LearningRepository
@@ -175,7 +176,10 @@ internal class CallActivities(
     fun question(raw:String){
         if(!valid())return
         if(raw.isBlank()||!CallTranscription.enabled(a)){replyEpoch++;completion=null;clearAnswers();return}
-        val token=++revision
+        // Invalidate the previous row synchronously, before reading any
+        // new catalog data. An old callback cannot cancel the pending offer.
+        clearAnswers()
+        val token=revision
         val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(call.patient)
         io.execute {
             var memory:com.rehab2.aac.AnswerMemory?=null
@@ -190,11 +194,10 @@ internal class CallActivities(
             }.getOrDefault(emptyList())
             a.runOnUiThread{
                 if(!valid()||revision!=token||!CallTranscription.enabled(a))return@runOnUiThread
-                clearAnswers()
                 if(items.isEmpty()||memory?.active()==false)return@runOnUiThread
-                val row=LinearLayout(a);answers=row
+                val row=LinearLayout(a).apply{isMotionEventSplittingEnabled=false};answers=row
                 val shown=android.os.SystemClock.elapsedRealtime()
-                fun currentRow()=row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
+                fun currentRow()=revision==token && row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
                 val expiry=object:Runnable {
                     override fun run(){
                         if(row!==answers)return
@@ -224,7 +227,22 @@ internal class CallActivities(
                         scaleType=ImageView.ScaleType.FIT_CENTER
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
                         isEnabled=false
+                        val press=AacTilePress()
+                        setOnTouchListener { v,event->
+                            val action=event.actionMasked
+                            val inside=event.x>=0f && event.y>=0f && event.x<v.width && event.y<v.height
+                            val live=currentRow() && v.isEnabled && v.isShown && v.parent===row &&
+                                !expanded && memory?.active()!=false &&
+                                (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP)
+                            val tapped=press.answer(v,event.getPointerId(0),event.pointerCount,event.rawX,event.rawY,
+                                inside,live,action==MotionEvent.ACTION_DOWN,action==MotionEvent.ACTION_UP)
+                            if(!live || !inside || event.pointerCount!=1 || action==MotionEvent.ACTION_UP)v.isPressed=false
+                            else if(action==MotionEvent.ACTION_DOWN)v.isPressed=true
+                            if(tapped)v.performClick()
+                            true
+                        }
                         setOnClickListener {
+                            if(!isEnabled || !isShown)return@setOnClickListener
                             if(!currentRow()||memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
                             if(valid()&&row===answers&&parent===row&&!expanded&&CallTranscription.enabled(a)){
                                 val epoch=replyEpoch
@@ -243,11 +261,11 @@ internal class CallActivities(
                     }
                     row.addView(b,LinearLayout.LayoutParams(0,-1,1f))
                     loader.load({AacPatientImages.resolve(a,item)}) { bitmap->
-                        if(valid()&&currentRow()&&memory?.active()!=false&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
+                        if(valid()&&currentRow()&&b.parent===row&&memory?.active()!=false&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
                     }
                 }
                 if(items.size>3)row.addView(more,LinearLayout.LayoutParams(dp(58),-1))
-                row.addView(Button(a).apply{text="×";contentDescription=L10n.uiText(a,"content.answer.dismiss");setOnClickListener{clearAnswers()}},LinearLayout.LayoutParams(dp(58),-1))
+                row.addView(Button(a).apply{text="×";contentDescription=L10n.uiText(a,"content.answer.dismiss");setOnClickListener{if(currentRow())clearAnswers()}},LinearLayout.LayoutParams(dp(58),-1))
                 }
                 more.setOnClickListener {
                     if(!currentRow()||memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
