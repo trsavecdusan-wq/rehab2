@@ -38,7 +38,48 @@ public class SheetReviewTest {
             if(kind==4){GuideSyncTest.ok(first.getInspect());clipped++;}
             if(valid&&!first.getInspect())exact++;else review++;
         }
-        GuideSyncTest.ok(exact>=75&&clipped==20);
+        GuideSyncTest.ok(exact==80&&review==20&&clipped==20);
+        int bounded=0;
+        for(int page=0;page<10;page++){
+            int[] x={0,65,123+page,196,264,337};
+            int[] y={0,74+page,152};
+            int w=338,h=153;
+            int[] surface=new int[w*h];
+            Arrays.fill(surface,0xffffffff);
+            for(int line:x)for(int j=0;j<h;j++)surface[j*w+line]=0xff333333;
+            for(int line:y)Arrays.fill(surface,w*line,w*(line+1),0xff333333);
+            for(int j=0;j<2;j++)for(int i=0;i<5;i++){
+                // One symbol in two pieces, near a neighbour and an irregular separator.
+                for(int yy=y[j]+5; yy<y[j+1]-5; yy++){
+                    Arrays.fill(surface,yy*w+x[i]+2,yy*w+x[i]+14+page,0xff444455);
+                    Arrays.fill(surface,yy*w+x[i+1]-19,yy*w+x[i+1]-2,0xff884400);
+                }
+            }
+            var boxes=sheets.regions(w,h,surface);
+            GuideSyncTest.ok(boxes.size()==10);
+            for(int i=0;i<10;i++){
+                var box=boxes.get(i);
+                int col=i%5,row=i/5;
+                GuideSyncTest.ok(box.getX()>x[col] && box.getX()<=x[col]+2 &&
+                    box.getRight()>=x[col+1]-2 && box.getRight()<=x[col+1] &&
+                    box.getY()>y[row] && box.getY()<=y[row]+5 &&
+                    box.getBottom()>=y[row+1]-5 && box.getBottom()<=y[row+1] && box.getInspect());
+                bounded++;
+            }
+        }
+        System.out.println("SheetReview ruled cells bounded and flagged for inspection="+bounded);
+        int[] p1=new int[32*32], p2=new int[64*64], mirrored=new int[64*64];
+        for(int y=0;y<32;y++)Arrays.fill(p1,y*32,y*32+16,0xff123456);
+        for(int y=0;y<64;y++){
+            Arrays.fill(p2,y*64,y*64+32,0xff133557);
+            Arrays.fill(mirrored,y*64+32,y*64+64,0xff133557);
+        }
+        String outline=sheets.pattern(32,32,p1);
+        GuideSyncTest.ok(sheets.resembles(outline,sheets.pattern(64,64,p2)));
+        GuideSyncTest.ok(!sheets.resembles(outline,sheets.pattern(64,64,mirrored)));
+        GuideSyncTest.ok(!sheets.resembles("","")&&!sheets.resembles("x".repeat(64),outline));
+        GuideSyncTest.ok(sheets.pattern(32,32,new int[1024]).isEmpty());
+        GuideSyncTest.rejects(()->sheets.pattern(20,21,new int[4]));
         var db=new RehabDatabase();
         String owner=UUID.randomUUID().toString();
         var encoder=Base64.getEncoder();

@@ -30,6 +30,39 @@ object SheetReview {
         }
         fun hit(x:Int,y:Int)=!linesX[x]&&!linesY[y]&&ink(pixels[y*w+x])
         val out=mutableListOf<Box>()
+        // Keep separated parts of a symbol together when the page has unmistakable
+        // ruled cells. Never crop through a line or silently ignore unframed content.
+        fun cells(lines:BooleanArray):List<IntRange>{
+            val parts=mutableListOf<IntRange>()
+            var separators=0;var i=0
+            while(i<lines.size){
+                val start=i
+                val line=lines[i]
+                while(i<lines.size && lines[i]==line)i++
+                if(line){
+                    if(i-start>maxOf(4,lines.size/40))return emptyList()
+                    separators++
+                }else parts.add(start until i)
+            }
+            return if(separators>=2)parts else emptyList()
+        }
+        val xc=cells(linesX);val yc=cells(linesY)
+        if(xc.isNotEmpty() && yc.isNotEmpty()){
+            for(y in yc)for(x in xc){
+                var l=w;var r=-1;var top=h;var bottom=-1
+                for(j in y)for(i in x)if(hit(i,j)){
+                    l=minOf(i,l);r=maxOf(i,r);top=minOf(j,top);bottom=maxOf(j,bottom)
+                }
+                if(r<0)continue
+                if(out.size>=48 || x.count()<8 || y.count()<8)return listOf(Box(0,0,w,h,true))
+                val pad=maxOf(2,minOf(r-l,bottom-top)/14)
+                val caution=l<=x.first+1 || r>=x.last-1 || top<=y.first+1 || bottom>=y.last-1 ||
+                    minOf(r-l,bottom-top)<24
+                out.add(Box(maxOf(x.first,l-pad),maxOf(y.first,top-pad),minOf(x.last,r+pad)+1,
+                    minOf(y.last,bottom+pad)+1,caution))
+            }
+            if(out.isNotEmpty())return out
+        }
         val bands=runs(h){y->(0 until w).any{x->hit(x,y)}}
         for(ys in bands)for(xs in runs(w){x->ys.any{y->hit(x,y)}}){
             val top=ys.first{y->xs.any{x->hit(x,y)}}
@@ -60,7 +93,27 @@ object SheetReview {
     }
 
     /** Hints for a human reviewer. A border or dark scene can be intentional. */
-    data class Quality(val tiny:Boolean,val edge:Boolean,val faint:Boolean,val empty:Boolean,val separated:Boolean)
+    data class Quality(val tiny:Boolean,val edge:Boolean,val faint:Boolean,val empty:Boolean,val separated:Boolean,val pattern:String)
+    // Coarse local duplicate hint only. Integrity and identity always use the PNG digest and meaning.
+    private val patternFormat=Regex("[0-9a-f]{64}")
+    fun pattern(w:Int,h:Int,pixels:IntArray):String{
+        require(w in 1..224 && h in 1..224 && pixels.size==w*h)
+        if(minOf(w,h)<16)return ""
+        val sum=IntArray(64);val count=IntArray(64)
+        pixels.forEachIndexed{i,p->
+            val bin=((i/w)*8/h)*8+(i%w)*8/w
+            val luma=(77*(p ushr 16 and 255)+150*(p ushr 8 and 255)+29*(p and 255))/256
+            sum[bin]+=(255-luma)*(p ushr 24)/255
+            count[bin]++
+        }
+        val levels=IntArray(64){sum[it]/count[it]/16}
+        if(levels.maxOrNull()!!-levels.minOrNull()!!<4)return ""
+        return buildString{for(level in levels)append("0123456789abcdef"[level])}
+    }
+    fun resembles(a:String,b:String):Boolean{
+        if(!patternFormat.matches(a)||!patternFormat.matches(b))return false
+        return a.indices.sumOf{kotlin.math.abs(a[it].digitToInt(16)-b[it].digitToInt(16))}<=24
+    }
     fun quality(w:Int,h:Int,pixels:IntArray):Quality{
         require(w in 1..224 && h in 1..224 && pixels.size==w*h)
         var min=255;var max=0;var visible=0;var border=0
@@ -73,7 +126,7 @@ object SheetReview {
             if(tone<205 && (i%w==0 || i%w==w-1 || i/w==0 || i/w==h-1))border++
         }
         val several=regions(w,h,pixels).count{it.right-it.x>=12 && it.bottom-it.y>=12}>1
-        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0,several)
+        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0,several,pattern(w,h,pixels))
     }
 
     /** Validate the exact private PNG produced by the editor again at commit and replay. */
@@ -105,7 +158,7 @@ object SheetReview {
     }
     const val HEAD="sheet_review"
     data class Candidate @JvmOverloads constructor(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
-                         val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false)
+                         val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false,val pattern:String="")
 
     // Hints only: the user still has to choose the ID and confirm both languages.
     fun matchingLabels(text:String,labels:List<List<String>>):List<Int>{
@@ -141,10 +194,11 @@ object SheetReview {
         for(c in items){
             require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
             verifiedPng(c.image,c.hash)
+            require(c.pattern.isEmpty()||patternFormat.matches(c.pattern))
             require(listOf(c.sl,c.uk,c.speechSl,c.speechUk).all{it.isNotBlank() && it.length<=300})
             val id="sheet_"+UUID.randomUUID()
             db.put(owner,"content",id,0,JSONObject().put("module","sheet_review").put("image",c.image)
-                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal).put("adjusted",c.adjusted)
+                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal).put("adjusted",c.adjusted).put("pattern",c.pattern)
                 .put("sl",c.sl).put("uk",c.uk).put("speechSl",c.speechSl).put("speechUk",c.speechUk))
             list.put(id)
         }

@@ -81,6 +81,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 val entry=checkNotNull(db.record(owner(),"content",id)).value
                 check(entry.getString("module")=="sheet_review")
                 org.json.JSONObject().put("id",id).put("hash",entry.getString("hash")).put("meaning",entry.getString("meaning"))
+                    .put("pattern",entry.optString("pattern",""))
             }
             Triple(row,prior,LiveSuggestions.catalog(a).filter{it.activeForPatient}.distinctBy{it.id})
         }){(row,prior,items)->
@@ -204,7 +205,10 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 if(quality.edge)note(t("edge"))
                 if(quality.separated)note(t("separated"))
                 if(quality.faint)note(t("faint"))
-                val duplicate=batch.any{it.hash==result.second}||committed.any{it.optString("hash")==result.second}
+                val matches=committed.filter{it.optString("hash")==result.second ||
+                    SheetReview.resembles(quality.pattern,it.optString("pattern",""))}
+                val matchingBatch=batch.filter{it.hash==result.second || SheetReview.resembles(quality.pattern,it.pattern)}
+                val duplicate=matches.isNotEmpty()||matchingBatch.isNotEmpty()
                 note(t(if(duplicate)"duplicate" else "inspect"))
                 action(t("rotate")){preview(i,points,(rotation+1)%4)}
                 action(t("adjust")){edit(i,points)}
@@ -219,8 +223,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                     }
                     addView(query)
                     val hints=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
-                    val matched=(committed.filter{it.optString("hash")==result.second}.map{it.getString("meaning")}+
-                        batch.filter{it.hash==result.second}.map{it.meaning}).toSet()
+                    val matched=(matches.map{it.getString("meaning")}+matchingBatch.map{it.meaning}).toSet()
                     fun suggest(indices:List<Int>){
                         hints.removeAllViews()
                         if(indices.isEmpty())hints.note(t("none"))
@@ -275,7 +278,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                         else{
                             batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
                                 uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal,
-                                SheetReview.adjusted(regions[i],points,rotation,i>=detected)))
+                                SheetReview.adjusted(regions[i],points,rotation,i>=detected),quality.pattern))
                             edit(i+1)
                         }
                     }
