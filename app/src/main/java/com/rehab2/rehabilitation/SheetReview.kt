@@ -194,6 +194,41 @@ object SheetReview {
         return manual||turns!=0||(0..7).any{i->original[i]!=edited[i]}
     }
     fun counts(entries:List<Candidate>)=entries.count{!it.adjusted} to entries.count{it.adjusted}
+    /** Reject a stale link even when the editor still sees the same ID. A change to a
+     * different entry, or to the iteration order of the catalogue, is harmless. */
+    fun <T> verifiedLinks(reviewed:List<T>,current:List<T>,selected:Set<String>,key:(T)->String):Set<String>{
+        require(selected.size in 1..24 && selected.none{it.isBlank()})
+        fun index(rows:List<T>):Map<String,T>{
+            val result=linkedMapOf<String,T>()
+            for(row in rows){
+                val id=key(row)
+                if(id in selected){
+                    require(!result.containsKey(id))
+                    result[id]=row
+                }
+            }
+            require(result.keys==selected)
+            return result
+        }
+        check(index(reviewed)==index(current))
+        return selected.toSet()
+    }
+
+    /** Verify the actual undo target inside the transaction. An unreadable prior
+     * foreign key or image leaves the current batch and undo action intact. */
+    private fun validateUndo(db:RehabDatabase,owner:String,entries:JSONArray,active:()->Boolean){
+        require(entries.length()<=240)
+        val seen=HashSet<String>()
+        for(i in 0 until entries.length()){
+            check(active())
+            val id=entries.getString(i)
+            require(id.startsWith("sheet_") && "sheet_"+UUID.fromString(id.removePrefix("sheet_")).toString()==id)
+            val item=checkNotNull(db.record(owner,"content",id)).value
+            check(item.getString("module")=="sheet_review" && seen.add(item.getString("meaning")))
+            verifiedPng(item.getString("image"),item.getString("hash"))
+            require(listOf("sl","uk","speechSl","speechUk").all{item.getString(it).let{v->v.isNotBlank() && v.length<=300}})
+        }
+    }
     @JvmOverloads fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>,active:()->Boolean={true}):Long=db.atomic {
         check(active())
         require(items.size in 1..24 && items.distinctBy{it.meaning}.size==items.size)
@@ -229,14 +264,15 @@ object SheetReview {
         // Only a private review batch. No activation in the patient's tree or sync outbox.
         check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list).put("storedChars",total).put("storedCount",count)
-            .put("prior",prior).put("undo",true))
+            .put("prior",prior).put("undo",true)).also{check(active())}
     }
     @JvmOverloads fun undo(db:RehabDatabase,owner:String,expected:Long,active:()->Boolean={true})=db.atomic{
         check(active())
         val old=checkNotNull(db.record(owner,"state",HEAD))
         check(old.revision==expected && old.value.getBoolean("undo"))
+        validateUndo(db,owner,old.value.getJSONArray("prior"),active)
         check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false)
-            .put("storedChars",old.value.getLong("storedChars")).put("storedCount",old.value.getLong("storedCount")))
+            .put("storedChars",old.value.getLong("storedChars")).put("storedCount",old.value.getLong("storedCount"))).also{check(active())}
     }
 }

@@ -32,6 +32,16 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private var choices=listOf<AacItem>()
     private var committed=listOf<org.json.JSONObject>()
     private var working=false
+    // Resolve only actual SL/UK entries. An absent translation stays editable and
+    // empty instead of being persisted under a different language.
+    private fun reviewedItems():List<AacItem> = LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{item->
+        val resolver=AacLocalizedTextResolver
+        fun label(language:String)=if(resolver.hasStoredLabelForLanguage(item,language))
+            resolver.resolveLabel(item,language) else ""
+        fun speech(language:String)=if(resolver.hasStoredSpeakTextForLanguage(item,language))
+            resolver.resolveSpeakText(item,language) else label(language)
+        item.copy(labelSl=label("sl"),labelUk=label("uk"),speakTextSl=speech("sl"),speakTextUk=speech("uk"))
+    }
     private val pick=a.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(authorized(false) && uri!=null)load(uri,0)
     }
@@ -83,7 +93,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 org.json.JSONObject().put("id",id).put("hash",entry.getString("hash")).put("meaning",entry.getString("meaning"))
                     .put("pattern",entry.optString("pattern",""))
             }
-            Triple(row,prior,LiveSuggestions.catalog(a).filter{it.activeForPatient}.distinctBy{it.id})
+            Triple(row,prior,reviewedItems())
         }){(row,prior,items)->
             revision=row?.revision?:0;choices=items;committed=prior
             if(resume!=null && resume in regions.indices && source!=null){
@@ -321,10 +331,11 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             if(next in regions.indices)note(t("continueAfter"))
             action(t("save")){
                 val copy=batch.toList()
+                val reviewed=choices.toList()
                 val base=revision
                 val expected=generation
                 task({
-                    val ids=LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{it.id}.toSet()
+                    val ids=SheetReview.verifiedLinks(reviewed,reviewedItems(),copy.map{it.meaning}.toSet()){it.id}
                     check(live() && generation==expected)
                     SheetReview.save(repository().db,owner(),base,ids,copy){generation==expected && live()}
                 }){

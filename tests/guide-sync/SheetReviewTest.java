@@ -226,6 +226,15 @@ public class SheetReviewTest {
         var remaining=new java.util.concurrent.atomic.AtomicInteger(1);
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample),()->remaining.getAndDecrement()>0));
         GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
+        var untilCommit=new java.util.concurrent.atomic.AtomicInteger(2);
+        GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample),()->untilCommit.getAndDecrement()>0));
+        GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
+        var reviewed=List.of("tea:čaj:чай","cup:skodelica:чашка");
+        GuideSyncTest.ok(sheets.verifiedLinks(reviewed,List.of("cup:cup","tea:čaj:чай"),Set.of("tea"),v->v.split(":")[0]).equals(Set.of("tea")));
+        for(var newCatalog:List.of(List.of("tea:čaj:вода"),List.of("tea:voda:чай"),List.of("cup:čaj:чай"),
+                List.of("tea:čaj:чай","tea:čaj:чай"))){
+            GuideSyncTest.rejects(()->sheets.verifiedLinks(reviewed,newCatalog,Set.of("tea"),v->v.split(":")[0]));
+        }
         long rev=sheets.save(db,owner,0,Set.of("tea"),List.of(sample));
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample)));
         GuideSyncTest.rejects(()->sheets.save(db,owner,rev,Set.of("tea"),List.of(sample,sample)));
@@ -250,6 +259,15 @@ public class SheetReviewTest {
         long correction=sheets.save(db,fresh,second,ids,many.subList(0,1));
         var amended=db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries");
         GuideSyncTest.ok(amended.length()==25&&!initial.equals(amended.getString(0)));
+        var priorRecord=db.record(fresh,"content",initial);
+        var brokenEntry=priorRecord.getValue().put("hash","0".repeat(64));
+        db.put(fresh,"content",initial,priorRecord.getRevision(),brokenEntry);
+        GuideSyncTest.rejects(()->sheets.undo(db,fresh,correction));
+        GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getRevision()==correction);
+        db.put(fresh,"content",initial,priorRecord.getRevision()+1,priorRecord.getValue());
+        var untilUndo=new java.util.concurrent.atomic.AtomicInteger(2+allPages.length());
+        GuideSyncTest.rejects(()->sheets.undo(db,fresh,correction,()->untilUndo.getAndDecrement()>0));
+        GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getRevision()==correction);
         sheets.undo(db,fresh,correction);
         GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries").toString().equals(allPages.toString()));
         GuideSyncTest.ok(db.list(fresh,"sync").isEmpty());
