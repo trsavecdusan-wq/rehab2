@@ -1,6 +1,7 @@
 package com.rehab2.aac
 
 import android.content.Context
+import com.rehab2.rehabilitation.ChoiceOrigin
 import com.rehab2.aac.ai.AacObservation
 import com.rehab2.patient.UsageStore
 import com.rehab2.rehabilitation.LearningRepository
@@ -9,29 +10,33 @@ import com.rehab2.rehabilitation.PersonalGuide
 /** Background use only. Never retain question text, image paths or a UI context. */
 internal class AnswerMemory private constructor(private val context:Context,private val owner:String,
     private val lang:String,private val permission:UsageStore.Permission,private val started:Long,
-    val ids:List<String>,private val channel:String) {
+    val ids:List<String>,private val channel:String,private val ticket:Long,private val observation:Long) {
+    private val used=java.util.concurrent.atomic.AtomicBoolean()
+    fun active()=ChoiceOrigin.accepts(owner,ticket) && AacObservation.stillEnabled(owner,observation)
     companion object {
         fun offer(c:Context,owner:String,lang:String,ids:List<String>,channel:String="ambient"):AnswerMemory?=runCatching {
             if(owner.isBlank() || lang !in setOf("sl","uk") || ids.isEmpty() ||
-                ids.any{it !in PersonalGuide.answerIds} || AacObservation.enabledPatient(c)!=owner)return null
+                ids.any{it !in PersonalGuide.answerIds})return null
+            val ticket=ChoiceOrigin.ticket(owner)?:return null
+            val observation=AacObservation.snapshot(c,owner)?:return null
             val start=System.currentTimeMillis()
             LearningRepository(c).use {
                 val guide=PersonalGuide(it.db,owner)
                 val p=guide.permission()
                 if(!p.enabled)return null
                 val ranked=guide.rankAnswers(ids,channel)
-                if(guide.permission()!=p || AacObservation.enabledPatient(c)!=owner)return null
-                AnswerMemory(c.applicationContext,owner,lang,p,start,ranked,channel)
+                if(guide.permission()!=p || AacObservation.snapshot(c,owner)!=observation)return null
+                AnswerMemory(c.applicationContext,owner,lang,p,start,ranked,channel,ticket,observation).takeIf{it.active()}
             }
         }.getOrNull()
     }
 
     fun chosen(id:String) {
-        if(id !in ids)return
+        if(id !in ids || !active() || !used.compareAndSet(false,true))return
         runCatching {
-            if(AacObservation.enabledPatient(context)!=owner)return
+            if(AacObservation.snapshot(context,owner)!=observation)return
             LearningRepository(context).use{
-                PersonalGuide(it.db,owner).answer(id,lang,permission,started,channel)
+                PersonalGuide(it.db,owner).answer(id,lang,permission,started,channel){active()}
             }
         }
     }

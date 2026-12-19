@@ -29,6 +29,7 @@ object LiveQuestionChoices {
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
         learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
     }
+    fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
     fun item(id:String)=items[id]
     fun questionActive()=state.current!=null
     fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?=null) {
@@ -57,7 +58,7 @@ object LiveQuestionChoices {
                     runCatching { AacPatientImages.store(c).currentPatientId() }.getOrNull()!=owner) {
                     LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.invalidated"));return@post
                 }
-                if(decision==null)return@post // Ordinary conversation never replaces a pending question.
+                if(decision==null || memory?.active()==false)return@post // Ordinary conversation never replaces a pending question.
                 LiveTestSession.observationWithContext("question_recognized",text,startMs,L10n.message("monitor.system.recognized","language" to decision.language))
                 LiveTestSession.observationWithContext("question_ended","",endMs,L10n.message("monitor.system.questionEnded","start" to startMs,"end" to endMs))
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())

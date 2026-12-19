@@ -32,6 +32,9 @@ public class SheetReviewTest {
         var bad=new SheetReview.Candidate("bad","AQ==","e".repeat(64),"","","","",false);
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample,bad)));
         GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
+        var remaining=new java.util.concurrent.atomic.AtomicInteger(1);
+        GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample),()->remaining.getAndDecrement()>0));
+        GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
         long rev=sheets.save(db,owner,0,Set.of("tea"),List.of(sample));
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample)));
         GuideSyncTest.rejects(()->sheets.save(db,owner,rev,Set.of("tea"),List.of(sample,sample)));
@@ -43,6 +46,8 @@ public class SheetReviewTest {
         sets.set(owner,List.of("personal","objects","objects"));
         GuideSyncTest.ok(sets.groups(owner,List.of("objects")).get("custom").equals(List.of("objects")));
         GuideSyncTest.ok(!sets.groups("other",all).containsKey("custom"));
+        sets.clear();
+        GuideSyncTest.ok(!sets.groups(owner,all).containsKey("custom"));
         var shown=new ArrayList<String>();
         for(int page=0;page*3<all.size();page++){
             var items=sets.window(all,page);GuideSyncTest.ok(items.size()<=3);shown.addAll(items);

@@ -177,7 +177,7 @@ internal class CallActivities(
             a.runOnUiThread{
                 if(!valid()||revision!=token||!CallTranscription.enabled(a))return@runOnUiThread
                 clearAnswers()
-                if(items.isEmpty())return@runOnUiThread
+                if(items.isEmpty()||memory?.active()==false)return@runOnUiThread
                 val row=LinearLayout(a);answers=row
                 header()?.addView(row,LinearLayout.LayoutParams(-1,dp(88)))
                 layout()
@@ -191,6 +191,7 @@ internal class CallActivities(
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
                         isEnabled=false
                         setOnClickListener {
+                            if(memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
                             if(valid()&&row===answers&&parent===row&&!expanded&&CallTranscription.enabled(a)){
                                 clearAnswers();reply(item,CallNetwork.active?.language?:call.language)
                                 memory?.let{learning->io.execute{learning.chosen(item.id)}}
@@ -206,6 +207,7 @@ internal class CallActivities(
                 row.addView(Button(a).apply{text="×";contentDescription=L10n.uiText(a,"content.answer.dismiss");setOnClickListener{clearAnswers()}},LinearLayout.LayoutParams(dp(58),-1))
                 }
                 more.setOnClickListener {
+                    if(memory?.active()==false){if(row===answers)clearAnswers();return@setOnClickListener}
                     if(valid()&&row===answers&&!expanded&&CallTranscription.enabled(a)){
                         start=if(start+3<items.size)start+3 else 0
                         renderOptions()

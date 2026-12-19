@@ -120,6 +120,8 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         }.onFailure { status.text = t("screen.personal.c763b8f576e5", "p0" to failure(it)) }
     }
     private fun switchPatient(id: String?, name: String?) {
+        com.rehab2.rehabilitation.ChoiceOrigin.end()
+        com.rehab2.rehabilitation.LessonCollections.clear()
         LiveTestSession.stop()
         generationSerial++; service.cancel(); queue.clear(); clearCandidate(); audio.release()
         busy = true; status.text = t("screen.personal.e6d92aadd3a8")

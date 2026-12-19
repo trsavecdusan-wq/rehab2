@@ -17,7 +17,12 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private fun live()=!a.isFinishing&&!a.isDestroyed&&owner()==AacPatientImages.store(a).currentPatientId()
     private fun error(){if(live())Toast.makeText(a,t("error"),Toast.LENGTH_LONG).show()}
     private var dialog:AlertDialog?=null
-    private var generation=0L
+    @Volatile private var generation=0L
+    private var approval:Pair<Long,Boolean>?=null
+    private fun authorized(camera:Boolean):Boolean{
+        val pending=approval;approval=null
+        return pending==(generation to camera) && live()
+    }
     private var personal=false
     private var revision=0L
     private val batch=mutableListOf<SheetReview.Candidate>()
@@ -27,10 +32,10 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private var committed=listOf<org.json.JSONObject>()
     private var working=false
     private val pick=a.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null && live())load(uri,0)
+        if(authorized(false) && uri!=null)load(uri,0)
     }
     private val camera=a.registerForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
-        if(bitmap!=null && live())analyze(bitmap)
+        if(authorized(true) && bitmap!=null && bitmap.width in 1..1536 && bitmap.height in 1..1536)analyze(bitmap)
     }
     private fun <T> task(block:()->T,done:(T)->Unit){
         if(!live()||working)return
@@ -55,7 +60,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         d.setOnCancelListener{if(dialog===d)close()}
         d.show()
     }
-    fun close(){generation++;dialog?.dismiss();dialog=null;batch.clear();source=null;choices=emptyList();committed=emptyList()}
+    fun close(){generation++;approval=null;personal=false;dialog?.dismiss();dialog=null;batch.clear();source=null;choices=emptyList();committed=emptyList()}
     private fun LinearLayout.note(s:String){addView(TextView(a).apply{text=s;textSize=17f})}
     private fun LinearLayout.action(s:String,run:()->Unit){
         addView(Button(a).apply{text=s;setOnClickListener{if(live()&&!working)run()}})
@@ -78,13 +83,14 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 val rights=CheckBox(a).apply{text=t("rights")};addView(rights)
                 val contains=CheckBox(a).apply{text=t("contains")};addView(contains)
                 val photos=CheckBox(a).apply{text=t("personal")};addView(photos)
-                fun start(block:()->Unit){
+                fun start(isCamera:Boolean,block:()->Unit){
                     if(!rights.isChecked || (contains.isChecked && !photos.isChecked)){error();return}
                     personal=contains.isChecked
-                    runCatching{block()}.onFailure{error()}
+                    approval=generation to isCamera
+                    runCatching{block()}.onFailure{approval=null;error()}
                 }
-                if(android.os.Build.VERSION.SDK_INT>=28)action(t("file")){start{pick.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp"))}}
-                action(t("camera")){start{camera.launch(null)}}
+                if(android.os.Build.VERSION.SDK_INT>=28)action(t("file")){start(false){pick.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp"))}}
+                action(t("camera")){start(true){camera.launch(null)}}
                 if(prior.isNotEmpty())action(t("review")){saved(0)}
                 if(row?.value?.optBoolean("undo")==true)action(t("undo")){
                     task({SheetReview.undo(repository().db,owner(),revision)}){open()}
@@ -96,8 +102,17 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private fun saved(index:Int){
         val row=committed[index]
         screen(t("review")+" "+(index+1)+"/"+committed.size){
-            val bytes=android.util.Base64.decode(row.getString("image"),android.util.Base64.NO_WRAP)
-            picture(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+            val bitmap=runCatching {
+                val encoded=row.getString("image")
+                require(encoded.length in 1..300000)
+                val bytes=android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP)
+                check(com.rehab2.security.ProfileKeyEnvelope.digest(bytes)==row.getString("hash"))
+                val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
+                require(info.outWidth in 1..224 && info.outHeight in 1..224 && info.outMimeType=="image/png")
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+            }.getOrNull()
+            if(bitmap!=null)picture(bitmap) else note(t("error"))
             for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
             if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
             action(t("exit")){close()}
@@ -236,10 +251,11 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             action(t("save")){
                 val copy=batch.toList()
                 val base=revision
+                val expected=generation
                 task({
                     val ids=LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{it.id}.toSet()
-                    check(live())
-                    SheetReview.save(repository().db,owner(),base,ids,copy)
+                    check(live() && generation==expected)
+                    SheetReview.save(repository().db,owner(),base,ids,copy){generation==expected && live()}
                 }){close();open()}
             }
             action(t("exit")){close()}

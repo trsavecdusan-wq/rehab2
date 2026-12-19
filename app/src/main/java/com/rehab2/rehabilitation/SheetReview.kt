@@ -45,10 +45,15 @@ object SheetReview {
     const val HEAD="sheet_review"
     data class Candidate(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
                          val speechSl:String,val speechUk:String,val personal:Boolean)
-    fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>):Long=db.atomic {
+    @JvmOverloads fun save(db:RehabDatabase,owner:String,expected:Long,allowed:Set<String>,items:List<Candidate>,active:()->Boolean={true}):Long=db.atomic {
+        check(active())
         require(items.size in 1..24 && items.distinctBy{it.meaning}.size==items.size)
         val old=db.record(owner,"state",HEAD)
         check((old?.revision?:0)==expected)
+        // Keep the entire private review journal bounded, including superseded batches.
+        val total=(old?.value?.optLong("storedChars")?:0L)+items.sumOf{it.image.length.toLong()}
+        val count=(old?.value?.optLong("storedCount")?:0L)+items.size
+        require(total in 1..12582912L && count in 1..240L)
         val list=JSONArray()
         for(c in items){
             require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
@@ -61,12 +66,14 @@ object SheetReview {
             list.put(id)
         }
         // Only a private review batch. No activation in the patient's tree or sync outbox.
-        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list)
+        check(active())
+        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list).put("storedChars",total).put("storedCount",count)
             .put("prior",old?.value?.optJSONArray("entries")?:JSONArray()).put("undo",true))
     }
     fun undo(db:RehabDatabase,owner:String,expected:Long)=db.atomic{
         val old=checkNotNull(db.record(owner,"state",HEAD))
         check(old.revision==expected && old.value.getBoolean("undo"))
-        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false))
+        db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false)
+            .put("storedChars",old.value.getLong("storedChars")).put("storedCount",old.value.getLong("storedCount")))
     }
 }

@@ -54,8 +54,8 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val entries=value.optJSONArray("events")?:return emptyList()
         return (0 until entries.length()).mapNotNull{entries.optJSONObject(it)}.filter{includeBeforeReset||it.optLong("at")>value.optLong("since")}
     }
-    private fun append(event:JSONObject,p:UsageStore.Permission,started:Long)=db.atomic {
-        if(!p.enabled||permission()!=p)return@atomic
+    private fun append(event:JSONObject,p:UsageStore.Permission,started:Long,valid:()->Boolean={true})=db.atomic {
+        if(!p.enabled||permission()!=p||!valid())return@atomic
         val old=row()
         val value=old?.value?:JSONObject()
         if(started<=value.optLong("since"))return@atomic
@@ -63,6 +63,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val added=event.put("at",System.currentTimeMillis()).put("eventId",java.util.UUID.randomUUID().toString())
         val ordered=((0 until entries.length()).map{entries.getJSONObject(it)}+added)
             .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
+        if(!valid()){event.remove("eventId");return@atomic}
         db.put(owner,"state",KEY,old?.revision?:0,value.put("events",JSONArray(ordered.takeLast(512))).put("revision",p.revision))
     }
     /** Import only validated, confirmed actions. Never infer a choice from a caller's speech. */
@@ -100,15 +101,15 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         append(ChoiceOrigin.annotate(event,owner,started,"menu"),p,started)
     }
     /** Only an intentional tap on a displayed open-question option is a learning signal. */
-    @JvmOverloads fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long,context:String="ambient"){
+    @JvmOverloads fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long,context:String="ambient",valid:()->Boolean={true}){
         require(id in answerIds && lang in setOf("sl","uk") && context in listOf("ambient","call"))
         val row=ChoiceOrigin.annotate(JSONObject().put("module","answer").put("exercise",id)
             .put("language",lang).put("outcome","CHOSEN"),owner,started,context)
         if(!ChoiceOrigin.confirmed(row))return
         val prev=ChoiceOrigin.previous(owner,context,p.revision,since())
         if(prev.isNotEmpty())row.put("previous",prev)
-        append(row,p,started)
-        if(row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
+        append(row,p,started,valid)
+        if(valid() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
     @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient"):List<String>{
         if(ChoiceOrigin.current(owner)!="patient")return ids

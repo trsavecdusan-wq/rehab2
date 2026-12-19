@@ -9,6 +9,7 @@ object LessonCollections {
         "routine" to listOf("days","clock","date","sequence"),
         "symbols" to listOf("letters","numbers")
     )
+    @Synchronized fun clear(){profile="";temporary=emptyList()}
     @Synchronized fun set(owner:String,items:List<String>){
         require(owner.isNotBlank() && items.all{it in LearningCatalog.categories})
         temporary=items.distinct()

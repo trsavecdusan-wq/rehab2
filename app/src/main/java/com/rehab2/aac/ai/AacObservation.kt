@@ -33,6 +33,10 @@ object AacObservation {
      * Writers must recheck this identity under PatientImageStore.forCurrentPatient. */
     @Synchronized fun enabledPatient(context: Context): String? =
         if (isEnabled(context)) owner else null
+    @Synchronized fun snapshot(context:Context,profile:String):Long? =
+        if(isEnabled(context) && owner==profile)revision else null
+    fun stillEnabled(profile:String,stamp:Long)=revision==stamp && enabled && owner==profile
+
     /** Best-effort learning writes share the bounded worker; speech never waits for fsync.
      * A queued observation is dropped after a profile/permission change. */
     @Synchronized fun submit(context: Context, action: (Context) -> Unit) {

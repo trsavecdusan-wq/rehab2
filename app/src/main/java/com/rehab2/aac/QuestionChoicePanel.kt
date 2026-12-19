@@ -80,7 +80,7 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
         val selectedLanguage=AacLanguageResolver.displayLanguage(activity)
-        if(batch?.patient!=null && batch.patient!=AacPatientImages.store(activity).currentPatientId())LiveQuestionChoices.clear("patient_changed")
+        if(batch!=null && (!LiveQuestionChoices.validSource(batch) || batch.patient!=AacPatientImages.store(activity).currentPatientId()))LiveQuestionChoices.clear("patient_changed")
         if(selectedLanguage!=language && rendered!=-1L)LiveQuestionChoices.clear("display_language_changed")
         val current=LiveQuestionChoices.state.current
         if((current?.serial ?: -1L)!=rendered)render(current,selectedLanguage)
@@ -115,7 +115,7 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
                         MotionEvent.ACTION_UP -> {
                             view.isPressed=false
                             val owner=AacPatientImages.store(activity).currentPatientId()
-                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
+                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveQuestionChoices.validSource(batch) || !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
                                 LiveQuestionChoices.state.cancelTouch()
                             } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
                                 LiveQuestionChoices.selected(it,id)

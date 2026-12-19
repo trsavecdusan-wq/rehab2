@@ -8,6 +8,14 @@ object ChoiceOrigin {
     private val sources=modes+listOf("automatic","joint")
     private val contexts=listOf("ambient","call","menu","individual","joint","media")
     private var owner=""
+    private var generation=0L
+    @Synchronized fun end(){
+        generation++
+        owner="";mode="unknown";began=0;expires=0
+        forget()
+    }
+    @Synchronized fun ticket(profile:String):Long?=generation.takeIf{current(profile)=="patient"}
+    @Synchronized fun accepts(profile:String,ticket:Long)=ticket==generation && current(profile)=="patient"
     private var mode="unknown"
     private var began=0L
     private var expires=0L
@@ -18,6 +26,7 @@ object ChoiceOrigin {
 
     @Synchronized fun begin(profile:String,role:String){
         require(profile.isNotBlank() && role in modes)
+        generation++
         owner=profile;mode=role;began=System.currentTimeMillis()
         expires=System.nanoTime()+30L*60*1000000000L
         forget()

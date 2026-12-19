@@ -103,13 +103,39 @@ public class GuideSyncTest {
         }
         ok(picker.events(false).size()==100);
         ok(picker.rankAnswers(drinks).get(0).equals("coffee"));
-        for(int i=0;i<100;i++){
-            for(String sentence:List.of("Kaj želiš piti?","Що ти хочеш пити?")){
-                var offered=ids.options(sentence,new LinkedHashSet<>(drinks));
-                var ranked=picker.rankAnswers(offered);
-                ok(ranked.get(0).equals("coffee") && offered.equals(drinks) && ranked.size()==4);
+        // 96 distinct closed alternatives + 4 open questions per language.
+        for(int language=0;language<2;language++){
+            boolean uk=language==1;
+            var questions=new HashSet<String>();
+            var labels=uk ? List.of("воду","чай","сік","каву") : List.of("vodo","čaj","sok","kavo");
+            var prompts=uk ? List.of("Хочеш ","Ти хочеш ","Ви хочете ","Хочете ","Що принести, ", "Тобі принести ","Що ти хочеш, ","Що бажаєш, ")
+                       : List.of("Hočeš ","Želiš ","Bi ","Kaj želiš, ","Ti prinesem ","Želite ","Kaj ti ponudim, ","Kaj bi, ");
+            var allowed=new LinkedHashSet<>(drinks);allowed.add("not_this");
+            for(int i=0;i<4;i++)for(int j=0;j<4;j++)if(i!=j)for(String lead:prompts){
+                String q=lead+labels.get(i)+(uk?" чи ":" ali ")+labels.get(j)+"?";
+                var offered=ids.options(q,allowed);
+                ok(questions.add(q)&&offered.equals(List.of(drinks.get(i),drinks.get(j),"not_this"))&&
+                   picker.rankAnswers(offered).equals(offered));
             }
+            for(String sentence:uk?List.of("Що ти хочеш пити?","Що будеш пити?","Що бажаєш випити?","Що тобі налити?")
+                                 :List.of("Kaj želiš piti?","Kaj bi za pijačo?","Kaj boš pila?","Kaj ti lahko natočim?")){
+                var offered=ids.options(sentence,allowed);
+                var ranked=picker.rankAnswers(offered);
+                ok(questions.add(sentence)&&ranked.get(0).equals("coffee") && offered.equals(drinks) && ranked.size()==4);
+            }
+            ok(questions.size()==100);
         }
+        ok(picker.events(false).size()==100);
+        var token=roles.ticket(other);
+        ok(token!=null && roles.accepts(other,token) && !roles.accepts(a,token));
+        roles.end();
+        ok(!roles.accepts(other,token) && roles.ticket(other)==null);
+        roles.begin(other,"patient");
+        ok(!roles.accepts(other,token));
+        var late=new java.util.concurrent.atomic.AtomicInteger();
+        picker.answer("tea","sl",picker.permission(),System.currentTimeMillis(),"ambient",()->late.incrementAndGet()<2);
+        ok(late.get()>=2 && picker.events(false).size()==100);
+        System.out.println("Offline alternative and open question coverage: SL=100 UK=100 unique per language, no implicit learning");
         var policy=AnswerPolicy.INSTANCE;
         var scope=new AnswerPolicy.Session(other,1,1,true,true,true,true);
         var stop=new AnswerPolicy.Session(other,2,1,false,false,false,false);
@@ -121,6 +147,17 @@ public class GuideSyncTest {
         ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->spend.incrementAndGet()==1).get(0).equals("tea")&&spend.get()==0);
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,valid,()->spend.incrementAndGet()==1).get(0).equals("tea"));
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,v->{active.set(stop);return List.of("coffee");},()->true).equals(drinks));
+        active.set(scope);
+        AnswerPolicy.Tier delayed=v->{
+            try{Thread.sleep(1500);}catch(InterruptedException stopped){Thread.currentThread().interrupt();}
+            return List.of("coffee");
+        };
+        ok(policy.rank(drinks,drinks,false,scope,active::get,delayed,null,null).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,v->List.of("tea","tea"),()->true).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,valid,()->{active.set(stop);return true;}).equals(drinks));
+        var restarted=new AnswerPolicy.Session(other,1,1,true,false,false,false);
+        active.set(restarted);
+        ok(policy.rank(drinks,drinks,false,restarted,active::get,valid,valid,()->{throw new AssertionError();}).equals(drinks));
         active.set(new AnswerPolicy.Session(b,1,1,true,true,true,true));
         ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->true).equals(drinks));
         active.set(new AnswerPolicy.Session(other,1,2,true,true,true,true));

@@ -4,6 +4,14 @@ package com.rehab2.rehabilitation
  * A caller may use an already prepared response, never wait on a network or
  * model in the UI. No permission, provider or budget is carried across restart. */
 object AnswerPolicy {
+    // At most two in-flight lookups, no queue. Even an uncooperative optional
+    // provider cannot exhaust the local engine or indefinitely delay the AAC.
+    private val lookups by lazy {
+        java.util.concurrent.ThreadPoolExecutor(0,2,10,java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.SynchronousQueue<Runnable>(),java.util.concurrent.ThreadFactory { action->
+                Thread(action,"answer-ready").apply{isDaemon=true}
+            })
+    }
     data class Session(val owner:String,val revision:Long,val generation:Long,val enabled:Boolean,
         val allowModel:Boolean=false,val measured:Boolean=false,val allowRemote:Boolean=false)
     interface Tier {
@@ -18,14 +26,25 @@ object AnswerPolicy {
         if(!valid() || !complete(local))return base
         fun tryTier(t:Tier):List<String>?{
             if(!valid())return null
-            val top=runCatching{t.ready(base.toList())?.toList()}.getOrNull()?:return null
+            val result=try {
+                lookups.submit(java.util.concurrent.Callable {
+                    if(valid())t.ready(base.toList())?.take(4) else null
+                })
+            }catch(_:java.util.concurrent.RejectedExecutionException){return null}
+            val top=try {
+                result.get(80,java.util.concurrent.TimeUnit.MILLISECONDS)?:return null
+            }catch(e:Exception){
+                result.cancel(true)
+                if(e is InterruptedException)Thread.currentThread().interrupt()
+                return null
+            }
             if(!valid() || top.size !in 1..3 || top!=top.distinct() || !base.containsAll(top))return null
             return top+local.filterNot{it in top}
         }
         if(!sufficient){
             if(session.measured && session.allowModel && model!=null)
                 tryTier(model)?.let{return it}
-            if(remote!=null && session.allowRemote && valid() && runCatching{reserve?.invoke()==true}.getOrDefault(false))
+            if(!Thread.currentThread().isInterrupted && remote!=null && session.allowRemote && valid() && runCatching{reserve?.invoke()==true}.getOrDefault(false))
                 tryTier(remote)?.let{return it}
         }
         return if(valid())local else base
