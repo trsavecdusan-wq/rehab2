@@ -32,7 +32,8 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       g.members.length>=2&&g.members.every(d=>digest(review.inventories?.[d?.owner]));
     const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
       ?review.publisher:null;
-    const v2=review?.exchangeVersion===2;
+    const version=review?.exchangeVersion;
+    const v2=version===2 || version===3;
     if(review?.exchangeVersion!==undefined)ensure(v2);
     if(v2){
       ensure(g.epoch===1 || (number(g.retiredThrough)&&g.retiredThrough>=g.epoch-1));
@@ -50,7 +51,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
     const owners=new Set();
     const pinned=g.members.map(d=>review?.approvals?.[d?.owner]?.enrollment);
-    if(pinned.some(v=>v!==undefined)){
+    if(version===3 || pinned.some(v=>v!==undefined)){
       ensure(v2 && pinned.every(digest) && new Set(pinned).size===pinned.length);
     }
     for(const device of g.members){
@@ -71,7 +72,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
           enrollment=approval.enrollment;
         }
       }
-      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,window,v2,enrollment,slot:roster[owners.size-1],
+      members.set(k,{shared:g.id,epoch:g.epoch,ready,roster,publisher,window,v2,version,enrollment,slot:roster[owners.size-1],
         catalog:ready?review.catalog:null,inventory:ready?review.inventories[device.owner]:null});
     }
   }
@@ -124,7 +125,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         return result;
       };
       if(grant.v2){
-        ensure(body.exchangeVersion===2,412);
+        ensure(body.exchangeVersion===grant.version,412);
         // Binding is also used for device presence. Reject stale inventory or
         // epoch before it can advance lastSeen or expose a reviewed roster.
         ensure(body.shared===grant.shared && body.epoch===grant.epoch &&
@@ -141,10 +142,11 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
           ensure(body.shared===grant.shared && body.epoch===grant.epoch &&
             body.catalog===grant.catalog && body.inventory===grant.inventory,412);
           requireActive(grant);
-          return {accepted:true,epoch:grant.epoch,start:grant.window.start,end:grant.window.end};
+          return {accepted:true,epoch:grant.epoch,start:grant.window.start,end:grant.window.end,
+            ...(grant.version===3?{exchangeVersion:3}:{})};
         }
         grant.slot.lastSeen=now();
-        return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,...(grant.v2?{exchangeVersion:2}:{}),
+        return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,...(grant.v2?{exchangeVersion:grant.version}:{}),
           ...(grant.publisher?{stageCatalog:true,canPublish:grant.publisher===owner}:{}),
           devices:grant.roster.map(slot=>({...slot,self:slot===grant.slot}))};
       }
@@ -152,7 +154,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
       grant.slot.lastSeen=now();
       store??=firestoreProfileStore({env});
-      const scope=hash(JSON.stringify([grant.shared,grant.epoch]));
+      const scope=hash(JSON.stringify(grant.version===3 ? [grant.shared,grant.epoch,"activity-v3"] : [grant.shared,grant.epoch]));
       if(action==='catalog'){
         // Separate immutable storage, not the live profile feed. No plaintext,
         // device-local paths or profile layout values in either the key or metadata.

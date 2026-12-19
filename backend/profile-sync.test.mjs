@@ -347,3 +347,33 @@ test('A replacement generation requires a durable prior cutoff, exact roster and
   api.retire(g.id,2);
   for(const server of [api,start()])await assert.rejects(bind(server,1),{status:403});
 });
+
+test('Corrections require a new approved v3 group and cannot be pushed to or fetched through v2',async()=>{
+  const groupFor=version=>{
+    const g=reviewedGroup();
+    g.review.exchangeVersion=version;
+    for(const m of members)g.review.approvals[m.owner].enrollment=hash('package-'+version+m.owner);
+    return g;
+  };
+  const make=(g,store={})=>createProfileSync({groups:[g],now:()=>200,store});
+  const partial=groupFor(3);
+  delete partial.review.approvals[members[1].owner].enrollment;
+  assert.throws(()=>make(partial));
+  assert.throws(()=>make(groupFor(4)));
+  const areas=[];
+  for(const version of [2,3]){
+    const api=make(groupFor(version),{push:async area=>{areas.push(area);return {revision:1}}});
+    const owner=members[0].owner;
+    const pin=hash('package-'+version+owner);
+    const invoke=(action,extra={})=>api.handle(owner,action,body(0,{exchangeVersion:version,approvalHash:pin,...extra}));
+    const event=row('selection',0,'progress');event.id=event.eventId;
+    for(const action of ['binding','changes','push'])
+      await assert.rejects(invoke(action,{exchangeVersion:5-version,event,after:0,limit:10}),{status:412});
+    assert.equal((await invoke('binding')).exchangeVersion,version);
+    assert.equal((await invoke('binding',{enrollment:pin})).exchangeVersion??2,version);
+    await assert.rejects(invoke('push',{event,approvalHash:hash('package-'+(5-version)+owner)}),{status:403});
+    assert.equal((await invoke('push',{event})).revision,1);
+  }
+  assert.equal(areas.length,2);
+  assert.notEqual(areas[0],areas[1]);
+});

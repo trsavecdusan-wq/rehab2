@@ -60,6 +60,23 @@ public class ProfileGrantIssuerTest {
         review.put("confirmed","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));review.put("confirmed",true);
         review.put("publisher","3".repeat(64));denied(()->ProfileGrantIssuer.issue(g,requests,2));review.remove("publisher");
         check(ProfileGrantIssuer.issue(g,requests,2).size()==3);
+        review.put("exchangeVersion",3);
+        denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        for(int i=0;i<2;i++){
+            String device=(""+i).repeat(64);
+            var upgraded=ProfileGrantIssuer.parse(requests.get(device)).put("maxExchange",3);
+            byte[] updated=upgraded.toString().getBytes(StandardCharsets.UTF_8);
+            requests.put(device,updated);
+            approvals.getJSONObject(device).put("request",ProfileKeyEnvelope.digest(updated));
+            if(i==0)denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        }
+        var corrections=ProfileGrantIssuer.issue(g,requests,2);
+        for(String device:requests.keySet()){
+            check(ProfileGrantIssuer.parse(corrections.get(device)).getInt("exchangeVersion")==3);
+            check(!ProfileGrantIssuer.parse(files.get(device)).has("exchangeVersion"));
+        }
+        review.put("exchangeVersion",4);denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        review.put("exchangeVersion",2);
         requests.put("1".repeat(64),requests.get("0".repeat(64)));denied(()->ProfileGrantIssuer.issue(g,requests,2));
         System.out.println("PASS offline enrollment, two recipients, device isolation, operator review, expiry, role, replay");
     }

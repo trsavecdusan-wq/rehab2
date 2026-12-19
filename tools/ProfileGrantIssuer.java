@@ -36,9 +36,9 @@ public final class ProfileGrantIssuer {
         fields(g,"id","epoch","retiredThrough","members","review");
         fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher");
         String shared=id(g.getString("id")),catalog=digest(review.getString("catalog"));
-        long epoch=number(g,"epoch");
+        long epoch=number(g,"epoch"), exchange=number(review,"exchangeVersion");
         check(epoch>=1 && epoch<=9007199254740991L && epoch==number(review,"epoch") &&
-            Boolean.TRUE.equals(review.get("confirmed")) && number(review,"exchangeVersion")==2 &&
+            Boolean.TRUE.equals(review.get("confirmed")) && (exchange==2 || exchange==3) &&
             (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
         check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
@@ -60,7 +60,8 @@ public final class ProfileGrantIssuer {
                 byte[] request=requests.get(device);
                 check(request!=null && request.length<=8192 && a.getString("request").equals(ProfileKeyEnvelope.digest(request)));
                 JSONObject r=parse(request);
-                fields(r,"version","profile","device","permission","shared","previous","publicKey");
+                fields(r,"version","profile","device","permission","shared","previous","publicKey","maxExchange");
+                if(exchange==3 || r.has("maxExchange"))check(number(r,"maxExchange")==3);
                 check(!a.has("enrollment") && a.getString("profile").equals(local) && number(a,"epoch")==epoch &&
                     a.getString("catalog").equals(catalog) && a.getString("inventory").equals(inventory) &&
                     number(a,"start")>=0 && number(a,"start")<=now && now<number(a,"end") &&
@@ -77,6 +78,7 @@ public final class ProfileGrantIssuer {
                     .put("inventory",inventory).put("catalog",catalog).put("recipient",fingerprint)
                     .put("start",number(a,"start")).put("end",number(a,"end"))
                     .put("sealed",Base64.getEncoder().encodeToString(sealed));
+                if(exchange==3)file.put("exchangeVersion",3);
                 byte[] encoded=file.toString().getBytes(StandardCharsets.UTF_8);
                 a.put("enrollment",ProfileKeyEnvelope.digest(encoded));
                 a.remove("request");
