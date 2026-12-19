@@ -31,7 +31,8 @@ class IconReferenceTest extends GuideSyncTest {
             }
         }
         for(String id:List.of("thank_you","pain","hungry","thirsty","cold","hot","angry","sleepy")){
-            ok(allowed.contains(id) && reference.candidates(id,false,true).stream().anyMatch(tested::contains));
+            if(!allowed.contains(id))throw new AssertionError("Unexpected filter for "+id);
+            ok(reference.candidates(id,false,true).stream().anyMatch(tested::contains));
         }
         var src=Files.readString(Path.of("app/src/main/java/com/rehab2/patient/PatientIconPersonalizer.kt"));
         ok(!src.contains("asRequestBody(") && !src.contains("resolveIconFile(") && src.contains("context.assets.open(path)"));

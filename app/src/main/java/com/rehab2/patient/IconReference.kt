@@ -9,7 +9,7 @@ import java.io.InputStream
 internal object IconReference {
     val priorityIds = listOf("thank_you", "understand", "dont_understand", "pain", "cold", "hot",
         "bad", "good", "tired", "sleepy", "angry")
-    val personIds = priorityIds.toSet() + setOf("wash","wash_hands","shower","brush_teeth","hair","wc","dress","undress","clothes","shoes","food","eat","drink","water","breakfast","lunch","dinner","sleep","sit","stand","go_outside","tired", "walk", "rest", "sleepy", "need_rest", "sad", "happy", "afraid", "bad", "good",
+    val personIds = priorityIds.toSet() + setOf("wash","wash_hands","shower","brush_teeth","hair","wc","dress","undress","clothes","shoes","hungry","thirsty","food","eat","drink","water","breakfast","lunch","dinner","sleep","sit","stand","go_outside","tired", "walk", "rest", "sleepy", "need_rest", "sad", "happy", "afraid", "bad", "good",
         "feeling", "love_you", "rada_te_imam", "choose_myself", "show_you", "not_this", "not_here", "i_want",
         "cannot", "cannot_speak", "cannot_eat", "cannot_drink", "cannot_stand", "cannot_move", "cannot_understand",
         "pain", "head", "arm", "leg", "belly", "back", "chest", "throat", "chest_pain", "cannot_breathe",

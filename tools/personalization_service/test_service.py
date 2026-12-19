@@ -21,6 +21,9 @@ def png(alpha=True):
 
 class Tests(unittest.TestCase):
     def setUp(self):
+        outbound = patch.object(service.urllib.request, "build_opener", side_effect=AssertionError("External request in test"))
+        outbound.start()
+        self.addCleanup(outbound.stop)
         self.meta = {"requestId": str(uuid.uuid4()), "itemId": "tired", "meaning": "Utrujena sem."}
 
     def multipart(self, metadata=None, duplicate=False):
@@ -99,6 +102,29 @@ class Tests(unittest.TestCase):
         with Image.open(io.BytesIO(result)) as image:
             self.assertEqual(image.size, (512, 512))
             self.assertEqual(image.getchannel("A").getextrema(), (0, 255))
+
+    def test_reject_translucent_background_faint_or_animated(self):
+        for lo, hi, animated in [(2, 255, False), (0, 127, False), (0, 255, True)]:
+            image = Image.new("RGBA", (512, 512), (0, 0, 0, lo))
+            image.paste((50, 80, 90, hi), (80, 80, 420, 420))
+            out = io.BytesIO()
+            if animated:
+                image.save(out, "PNG", save_all=True, append_images=[Image.new("RGBA", (512, 512), "red")])
+            else:
+                image.save(out, "PNG")
+            with self.assertRaises(ValueError):
+                service.generate(self.meta, png(), png(), "fake", lambda *a, **k: self.response(out.getvalue()))
+
+    def test_roundtrip_with_stubbed_provider(self):
+        with patch.dict(os.environ, {"PERSONALIZATION_ACCESS_TOKEN": "test-access", "OPENAI_API_KEY": "fake"}), patch.object(service, "provider_post", return_value=self.response(png())) as fake:
+            status, headers, body = self.http("test-access")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["X-Request-Id"], self.meta["requestId"])
+            self.assertEqual(headers["X-Item-Id"], self.meta["itemId"])
+            fake.assert_called_once()
+            self.assertEqual([part[1][0] for part in fake.call_args.kwargs["files"]], ["reference.png", "system.png"])
+            with Image.open(io.BytesIO(body)) as image:
+                self.assertEqual(image.getchannel("A").getextrema(), (0, 255))
 
     def test_opaque_rejected(self):
         with self.assertRaises(ValueError):

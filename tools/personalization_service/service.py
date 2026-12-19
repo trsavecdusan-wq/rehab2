@@ -148,13 +148,13 @@ def generate(metadata, reference, system, key, post=None):
     if len(data) > MAX_IMAGE:
         raise ValueError("PROVIDER_IMAGE_SIZE")
     with Image.open(io.BytesIO(data)) as image:
-        if image.format != "PNG" or image.width != image.height or image.width not in range(256, 2049):
+        if image.format != "PNG" or image.n_frames != 1 or image.width != image.height or image.width not in range(256, 2049):
             raise ValueError("INVALID_PNG")
         rgba = image.convert("RGBA")
-        low, high = rgba.getchannel("A").getextrema()
-        if low == 255 or high == 0:
-            raise ValueError("MISSING_OR_EMPTY_ALPHA")
         rgba.thumbnail((512, 512))
+        low, high = rgba.getchannel("A").getextrema()
+        if low != 0 or high < 128:
+            raise ValueError("MISSING_OR_EMPTY_ALPHA")
         out = io.BytesIO()
         rgba.info.clear()
         rgba.save(out, format="PNG")

@@ -85,7 +85,7 @@ jobs:
 
   observation-contract:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -93,6 +93,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Test private icon endpoint (generated pixels and stubbed provider)
+        run: |
+          python3 -m pip --isolated install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: --no-deps --implementation cp --python-version 3.12 --abi cp312 --platform manylinux_2_28_x86_64 --target "$RUNNER_TEMP/rehab-image-tests" -r tests/guide-sync/pillow-ci.txt
+          env -i PATH=/usr/bin:/bin PYTHONPATH="$RUNNER_TEMP/rehab-image-tests" /usr/bin/python3.12 -B -m unittest discover -s tools/personalization_service -p 'test_service.py' -v
       - name: Test observation backend contract (simulated provider)
         run: NOVAREHAB_DISCOVER_CALL_SUITES=1 node --test backend/*.test.mjs
       - name: Test central SL and UK localization and safe CSV
