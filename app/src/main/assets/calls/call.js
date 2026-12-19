@@ -2,7 +2,7 @@
 let cfg,pc,stream,channel,after=0,stopped=false,busy=false,started=false,timer,seq=0,lastSeq=-1,failedAt=0,ice=[],assetQueue=Promise.resolve(),incoming=null,lastRestart=0;
 let booted=false,mediaPromise=null,epoch=0,retries=0,generation=0,negotiating=false,captureUpdating=false,watchdog,statsTimer,setupAt=0,lastStats=0;
 const MAX_RETRIES=3,SETUP_LIMIT=60000;
-let awaitingAnswerSince=0;
+let awaitingAnswerSince=0,refreshing=false;
 function restartDue(now){
  // Cold Android WebView startup after accepting a notification can take
  // longer than 10s. Don't roll back a live offer as its answer is being polled.
@@ -99,21 +99,45 @@ function validHeard(m){return speechProtocol!==2||(Number.isSafeInteger(m.heardE
 if($('language'))$('language').onclick=chooseLanguage;
 function shutdown(){stopped=true;globalThis.RehabPlay?.close();epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
-async function offer(){if(!pc||stopped||negotiating)return;negotiating=true;try{
- if(pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'});}
- if(pc.signalingState!=='stable')return;
- generation++;await pc.setLocalDescription(await pc.createOffer({iceRestart:started}));
- await api('signal',{kind:'offer',payload:{type:pc.localDescription.type,sdp:pc.localDescription.sdp,generation}});awaitingAnswerSince=Date.now();diag('SDP_SENT',{stage:'offer',generation});
- }finally{negotiating=false;}}
-async function networkChanged(){if(!started||!pc||stopped||Date.now()-lastRestart<5000)return;
- if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
- diag('RECONNECT',{attempt:retries});status('web.reconnecting',{attempt:retries,maximum:MAX_RETRIES});
+async function offer(){
+ if(!pc||stopped||negotiating)return;
+ const owner=pc,token=epoch,current=()=>!stopped&&epoch===token&&pc===owner;
+ negotiating=true;
  try{
-  // Refresh operator-issued TURN credentials on handover; do not discard the
-  // current working path when the configuration endpoint is temporarily offline.
-  try{const config=await api('ice');if(!stopped&&pc&&Array.isArray(config.iceServers))pc.setConfiguration?.(config);}catch(e){diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
-  if(stopped)return;if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});
- }catch(e){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
+  if(owner.signalingState==='have-local-offer')await owner.setLocalDescription({type:'rollback'});
+  if(!current()||owner.signalingState!=='stable')return;
+  const proposal=await owner.createOffer({iceRestart:started});
+  if(!current()||owner.signalingState!=='stable')return;
+  generation++;
+  await owner.setLocalDescription(proposal);
+  if(!current())return;
+  await api('signal',{kind:'offer',payload:{type:owner.localDescription.type,sdp:owner.localDescription.sdp,generation}});
+  if(!current())return;
+  awaitingAnswerSince=Date.now();diag('SDP_SENT',{stage:'offer',generation});
+ }finally{negotiating=false;}
+}
+async function networkChanged(){
+ if(!started||!pc||stopped||refreshing||negotiating||Date.now()-lastRestart<5000)return;
+ if(retries>=MAX_RETRIES){fatal('RETRY_LIMIT');return;}
+ // The native request can outlive several watchdog ticks. Only its owner
+ // may apply TURN credentials, spend a retry or signal an ICE restart.
+ const owner=pc,token=epoch,current=()=>!stopped&&epoch===token&&pc===owner;
+ const wasDown=['failed','disconnected'].includes(owner.connectionState);
+ refreshing=true;
+ try{
+  lastRestart=Date.now();retries++;if(!failedAt)failedAt=Date.now();
+  diag('RECONNECT',{attempt:retries});status('web.reconnecting',{attempt:retries,maximum:MAX_RETRIES});
+  let config;
+  try{config=await api('ice');}catch(e){if(current())diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
+  if(!current()||(wasDown&&owner.connectionState==='connected'&&!failedAt))return;
+  // A transient failure leaves the existing configuration intact.
+  if(Array.isArray(config?.iceServers)){
+   try{owner.setConfiguration?.(config);}catch(e){diag('ICE_REFRESH_FAILED',{error:errorCode(e)});}
+  }
+  if(cfg.role===cfg.caller)await offer();else await api('signal',{kind:'restart',payload:{}});
+ }catch(e){if(current()){diag('SIGNAL_ERROR',{error:errorCode(e)});if(permanent(e))fatal(errorCode(e));}}
+ finally{refreshing=false;}
+}
 // Numerical properties of the already verified AAC asset, never microphone data.
 // Scan only after playback, in bounded batches; no waveform/text/hash is logged.
 // A sample peak is not a true-peak or perceptual distortion measurement.
@@ -238,16 +262,16 @@ async function media(){if(started)return;if(mediaPromise)return mediaPromise;con
   pc.onicecandidateerror=e=>diag('ICE_ERROR',{code:e.errorCode});
   pc.onsignalingstatechange=()=>diag('SIGNALING_STATE',{signaling:owner.signalingState});
   pc.onicegatheringstatechange=()=>diag('ICE_GATHERING',{gathering:owner.iceGatheringState});
-  pc.oniceconnectionstatechange=()=>{diag('ICE_STATE',{ice:owner.iceConnectionState});if(['connected','completed'].includes(owner.iceConnectionState))connected();};
+  pc.oniceconnectionstatechange=()=>{if(stopped||owner!==pc)return;diag('ICE_STATE',{ice:owner.iceConnectionState});if(['connected','completed'].includes(owner.iceConnectionState))connected();};
   pc.ontrack=e=>{if(stopped||owner!==pc)return;let remote=$('remote').srcObject;if(!remote){remote=new MediaStream();$('remote').srcObject=remote;}if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);$('remote').play().catch(e=>diag('PLAYBACK_ERROR',{error:errorCode(e)}));diag('REMOTE_TRACK',{stage:e.track.kind,state:e.track.readyState,ms:Date.now()-setupAt});
    if(e.track.kind==='video'){awaitRemoteFrame(owner);e.track.onunmute=()=>{if(owner===pc&&!stopped)awaitRemoteFrame(owner);};}
   };
-  pc.ondatachannel=e=>bind(e.channel);
+  pc.ondatachannel=e=>{if(owner===pc&&!stopped)bind(e.channel);else e.channel.close?.();};
   pc.onconnectionstatechange=()=>{diag('PEER_STATE',{state:owner.connectionState});if(owner!==pc||stopped)return;if(owner.connectionState==='connected')connected();else if(['failed','disconnected'].includes(owner.connectionState)){globalThis.RehabPlay?.connection(false);showPortrait();if(!failedAt)failedAt=Date.now();networkChanged();}};
   stream?.getTracks().forEach(t=>pc.addTrack(t,stream));
   if(!stream?.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
   if(!stream?.getVideoTracks().length)pc.addTransceiver('video',{direction:'recvonly'});
-  if(cfg.role===cfg.caller){bind(pc.createDataChannel('aac'));await offer();}started=true;
+  if(cfg.role===cfg.caller){bind(pc.createDataChannel('aac'));await offer();}if(!stopped&&token===epoch&&pc===owner)started=true;
  })();try{await mediaPromise;}finally{mediaPromise=null;}
 }
 async function candidate(c){if(c.generation!==undefined&&(!Number.isSafeInteger(c.generation)||c.generation<generation))return;

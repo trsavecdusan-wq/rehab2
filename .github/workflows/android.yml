@@ -66,7 +66,7 @@ jobs:
           test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
           python3 tools/check_feature_register.py
           python3 tools/check_beta_review.py
-          node --test backend/calls.test.mjs backend/call-profiles.test.mjs backend/call-reports.test.mjs
+          node --test backend/calls.test.mjs backend/call-profiles.test.mjs backend/call-reports.test.mjs backend/call-media.test.mjs backend/call-ice.test.mjs
       - name: Check observation consent, deadlines and AI reservations
         if: contains(github.event.head_commit.message, '[observation only]')
         run: |

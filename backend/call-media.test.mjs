@@ -209,3 +209,33 @@ test('a rejected SDP does not starve a valid later generation or leak private co
  await run('poll()');assert.equal(run('after'),2);assert.equal(run('generation'),2);
  assert(events.some(([e])=>e==='SIGNAL_REJECTED'));assert(!JSON.stringify(events).includes('private data'));
 });
+
+test('slow ICE refresh spends one attempt despite overlapping watchdog and interface notifications',async()=>{
+ const {run}=fixture();
+ run("started=true;signals=0;configs=[];pc={setConfiguration:c=>configs.push(c.iceTransportPolicy)};api=a=>a==='ice'?new Promise(r=>resolveIce=r):++signals");
+ const first=run('networkChanged()');
+ for(let i=0;i<5;i++)await run('lastRestart=0;networkChanged()');
+ assert.equal(run('retries'),1);assert.equal(run('stopped'),false);
+ run("resolveIce({iceServers:[],iceTransportPolicy:'relay'})");await first;
+ assert.equal(run("configs.join()"),'relay');assert.equal(run('signals'),1);
+ await run("lastRestart=0;api=async a=>{if(a==='ice')throw Error('offline');signals++};networkChanged()");
+ assert.equal(run("configs.length"),1);assert.equal(run('signals'),2);
+});
+test('late TURN refresh cannot configure a successor, restart a recovered link or signal after hangup',async()=>{
+ for(const end of ["pc={setConfiguration(){writes++}}","pc.connectionState='connected';connected()","shutdown()"]){
+  const {run}=fixture();
+  run("started=true;writes=0;pc={connectionState:'failed',close(){},setConfiguration(){writes++}};api=a=>a==='ice'?new Promise(r=>resolveIce=r):++writes");
+  const pending=run("networkChanged()");
+  run(end+";resolveIce({iceServers:[]})");await pending;
+  assert.equal(run("writes"),0);assert.equal(run('refreshing'),false);
+ }
+});
+test('an SDP operation resolving after hangup cannot publish or restart the session',async()=>{
+ for(const stage of ['rollback','create','set']){
+  const {run,c}=fixture();c.stage=stage;
+  run("calls=0;started=true;api=async()=>calls++;late=()=>new Promise(r=>finish=r);pc={signalingState:stage==='rollback'?'have-local-offer':'stable',close(){},createOffer:()=>stage==='create'?late():{},setLocalDescription:()=>late(),localDescription:{type:'offer',sdp:'synthetic'}}");
+  const pending=run("offer()");await new Promise(resolve=>setImmediate(resolve));
+  run("shutdown();finish({})");await pending;
+  assert.equal(run('calls'),0);assert.equal(run("negotiating"),false);
+ }
+});
