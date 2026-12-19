@@ -436,3 +436,35 @@ async function captureState(r){
 }
 
 function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text,captureEpoch}).catch(()=>{});}
+
+let observationTrack=null;
+function observationControl(label,observing){
+ const control=$('observeLocal');
+ observationTrack=null;
+ if(!control)return;
+ control.hidden=!label;
+ control.textContent=label;
+ control.classList.toggle('busy',!!observing);
+ control.onclick=()=>NativeCall.observeLocal();
+}
+function observationVisible(){
+ const el=$('observeLocal'),video=$('local');
+ return !!(!stopped && cfg?.role==='patient' && cfg.camera && pc?.connectionState==='connected'
+    && document.visibilityState==='visible' && el && !el.hidden && el.classList.contains('busy')
+    && el.getClientRects().length && video?.getClientRects().length && stream && video.srcObject===stream
+    && !video.paused && video.readyState>=2 && video.videoWidth && video.videoHeight);
+}
+function localObservationFrame(index){
+ if(!observationVisible())return '';
+ const tracks=stream.getVideoTracks(),track=tracks[0];
+ if(tracks.length!==1 || track.readyState!=='live' || !track.enabled || track.muted ||
+    track.getSettings?.().facingMode!=='user' || (index!==0 && observationTrack!==track))return '';
+ observationTrack=track;
+ const v=$('local'),out=document.createElement('canvas'),scale=Math.min(1,320/v.videoWidth,240/v.videoHeight);
+ try {
+   out.width=Math.max(1,Math.round(v.videoWidth*scale));out.height=Math.max(1,Math.round(v.videoHeight*scale));
+   out.getContext('2d').drawImage(v,0,0,out.width,out.height);
+   const uri=out.toDataURL('image/jpeg',0.65);
+   return uri.startsWith('data:image/jpeg;base64,')?uri.slice(23):'';
+ } finally {out.width=out.height=0;}
+}

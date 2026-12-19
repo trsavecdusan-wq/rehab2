@@ -370,6 +370,53 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             }
         }
     }
+    // Never open a second camera during WebRTC. This gate only accepts a single
+    // short burst explicitly released from the on-screen local preview.
+    internal fun callWindow(a:Activity, owner:String):Int? {
+        val epoch=captureGeneration
+        return epoch.takeIf {
+            visible.get()===a && !covered() && callPermitted(a,owner,epoch)
+        }
+    }
+    private fun callPermitted(c:Context,owner:String,epoch:Int):Boolean = runCatching {
+        valid(epoch) && owner.isNotBlank() && owner==sessionPatient &&
+            sendAi && camera && remote!=null && LiveTestSession.elapsedMs() in 0L until 1800000L &&
+            (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
+            !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
+            ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED &&
+            AacPatientImages.store(c).currentPatientId()==owner &&
+            LiveCaptureSettings.load(c).let { it.camera && it.sendAi && it.callCamera }
+    }.getOrDefault(false)
+
+    internal fun callSample(owner:String,epoch:Int,start:Long,frames:List<String>,current:()->Boolean,
+                            track:(okhttp3.Call)->Unit,done:(Boolean)->Unit) {
+        val c=app ?: return done(false)
+        val session=remote ?: return done(false)
+        val local=LiveTestSession.sessionId
+        val end=LiveTestSession.elapsedMs()
+        val evidence=CaptureEvidence(owner,local,"camera")
+        fun permitted()=current() && session===remote && local.isNotBlank() &&
+            local==LiveTestSession.sessionId && callPermitted(c,owner,epoch)
+        if(!permitted() || end-start !in 500L..5000L || frames.size!=3 ||
+            frames.any{it.length !in 100..150000 || !it.startsWith("/9j/")} ||
+            !busy.compareAndSet(false,true))return done(false)
+        io.execute {
+            var accepted=false
+            try {
+                if(!permitted())return@execute
+                val body=JSONObject().put("frames",JSONArray(frames)).put("startMs",start).put("endMs",end)
+                val result=LiveBackend.request(c,"/v1/sessions/${session.id}/camera",body,session.token,
+                    onCall={call -> track(call);if(!permitted())call.cancel()},boundOrigin=session.origin)
+                if(!permitted() || result.optBoolean("simulated",true))return@execute
+                val hint=evidence.description(result.optString("text"))
+                val metadata=L10n.message("monitor.system.observation","start" to start,"end" to end,
+                    "description" to L10n.message("monitor.system.$hint"))
+                accepted=LiveTestSession.acceptCapture(evidence,start,"",metadata,::permitted)
+            } catch(_:Exception){ /* No raw frame, response or exception in diagnostics. */ }
+            finally { busy.set(false);main.post{done(accepted && permitted())} }
+        }
+    }
+
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
         if(!valid(epoch))return
         // Bind before touching any buffer. Never obtain a new destination from a later session.

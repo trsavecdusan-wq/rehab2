@@ -292,3 +292,21 @@ test('visible stop is immediate, retries a lost reply and never restarts from a 
  assert.equal(run('count'),2);assert.equal(run('captureEnabled'),false);
  assert.deepEqual(events.filter(Boolean),['stop']);assert.equal(run('stopped'),false);
 });
+
+test('observation needs visible patient control and the same live local front track throughout',()=>{
+ const {run,nodes,c}=fixture(),seen=[];
+ c.document.visibilityState='visible';
+ c.document.createElement=()=>({getContext:()=>({drawImage:(...a)=>seen.push(a)}),toDataURL:()=>'data:image/jpeg;base64,/9j/fixture'});
+ nodes.observeLocal={classList:{contains:()=>true},getClientRects:()=>[1]};
+ run("pc={connectionState:'connected'};track={readyState:'live',enabled:true,muted:false,getSettings:()=>({facingMode:'user'})};stream={getVideoTracks:()=>[track]}");
+ Object.assign(nodes.local,{srcObject:run('stream'),getClientRects:()=>[1],videoWidth:640,videoHeight:480,readyState:2,paused:false});
+ assert.equal(run('localObservationFrame(0)'),'');
+ assert.equal(run("cfg.role='patient';localObservationFrame(0)"),'/9j/fixture');
+ assert.deepEqual(seen,[[nodes.local,0,0,320,240]]);
+ for(const change of ["track={...track}","track.muted=true","track.enabled=false","track.getSettings=()=>({facingMode:'environment'})",
+ "document.visibilityState='hidden'","document.getElementById('local').srcObject={}","pc.connectionState='closed'"]){
+   run(change);assert.equal(run('localObservationFrame(1)'),'');assert.equal(run('localObservationFrame(0)'),change==='track={...track}'?'/9j/fixture':'');
+   run("track.muted=false; track.enabled=true; track.getSettings=()=>({facingMode:'user'});document.visibilityState='visible';document.getElementById('local').srcObject=stream");
+ }
+ assert.equal(seen.length,2);
+});

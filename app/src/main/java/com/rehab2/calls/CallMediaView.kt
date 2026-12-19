@@ -55,6 +55,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     })
     private val activities=CallActivities(activity,call,imageWorker,::js,answer)
     private val origin="https://novarehab.invalid"
+    private val observation=CallObservation(activity,call,view,"$origin/call.html")
     private val connectivity=activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var lastNetwork:Network?=if(Build.VERSION.SDK_INT>=23)connectivity.activeNetwork else null
     private val callback=object:ConnectivityManager.NetworkCallback(){
@@ -98,6 +99,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
                 js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
                 activities.init()
+                observation.showControl()
                 imageWorker.execute {
                     fun displayCached(){val photo=runCatching{CallPortrait.remote(activity,call.patient,call.contact)?.let{CallImageTransport.prepare(it,File(transportFolder,"portrait-${java.util.UUID.randomUUID()}.img"))}}.getOrNull()
                         activity.runOnUiThread {if(!closed&&CallContactStore.patient(activity)==call.patient&&photo!=null){val key=java.util.UUID.randomUUID().toString();synchronized(files){files[key]=Asset(photo)};js("window.setPortrait&&setPortrait("+JSONObject.quote("$origin/asset/$key")+")")}}
@@ -128,6 +130,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     }
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
+        @JavascriptInterface fun observeLocal(){ui.post{if(!closed)observation.promptOrStop()}}
         @JavascriptInterface fun playArea(on:Boolean){ui.post{if(!closed)activities.area(on)}}
         @JavascriptInterface fun mayAdapt()=!closed && activities.mayAdapt()
         @JavascriptInterface fun practice(raw:String){if(raw.length<=512)ui.post{if(!closed)activities.practice(raw)}}
@@ -288,7 +291,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             }
         }
     }
-    fun close(){if(closed)return;captureScope.close();activities.close();speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
+    fun close(){if(closed)return;observation.close();captureScope.close();activities.close();speechGate.cancel();speechRenderer.close();ui.removeCallbacksAndMessages(null);js("shutdown()");closed=true;imageGeneration.incrementAndGet();requests.forEach{it.cancel()};requests.clear();CallDiagnostics.event(activity,"MEDIA_VIEW_CLOSED");synchronized(files){files.clear()};runCatching { connectivity.unregisterNetworkCallback(callback) }
         try { view.removeJavascriptInterface("NativeCall");view.destroy() }
         finally { com.rehab2.camera.CameraOwnership.cancel(cameraLease);cameraLease=null;CallAudioSession.release(activity,this);worker.shutdownNow();transcriptionWorker.shutdownNow();imageWorker.execute{transportFolder.deleteRecursively()};imageWorker.shutdown() }
     }

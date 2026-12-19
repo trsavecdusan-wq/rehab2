@@ -23,6 +23,7 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private lateinit var ai:Switch
     private lateinit var raw:Switch
     private lateinit var answers:Switch
+    private lateinit var callCamera:Switch
     private lateinit var galleryCamera:Switch
     private lateinit var activityCamera:Switch
     private lateinit var discover:Switch
@@ -80,6 +81,16 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             choice(enabled,t("content.answer.galleryConsent")){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(galleryCamera=enabled))
                 LiveCapture.settingsChanged(this)
+                sync()
+            }
+        }
+        callCamera=toggle(t("content.answer.callCamera")) { enabled ->
+            val owner=AacPatientImages.store(this).currentPatientId()
+            choice(enabled,t("content.answer.callConsent")){
+                if(owner.isNotBlank() && owner==AacPatientImages.store(this).currentPatientId()){
+                    LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(callCamera=enabled))
+                    LiveCapture.settingsChanged(this)
+                }
                 sync()
             }
         }
@@ -267,7 +278,7 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             dialog.dismiss()
         }
     }
-    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;answers.isChecked=s.showAnswers;activityCamera.isChecked=s.activityCamera;galleryCamera.isChecked=s.galleryCamera;discover.isChecked=s.discover;callMail.isChecked=LiveReporting.callMail(this);callImages.isChecked=LiveReporting.callImages(this);callImages.isEnabled=callMail.isChecked;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
+    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;answers.isChecked=s.showAnswers;activityCamera.isChecked=s.activityCamera;galleryCamera.isChecked=s.galleryCamera;callCamera.isChecked=s.callCamera;discover.isChecked=s.discover;callMail.isChecked=LiveReporting.callMail(this);callImages.isChecked=LiveReporting.callImages(this);callImages.isEnabled=callMail.isChecked;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
         AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${EventClips.questionLabel(this,it)}" }.toTypedArray()){_,i->
