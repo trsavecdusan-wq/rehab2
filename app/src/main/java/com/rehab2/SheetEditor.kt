@@ -34,7 +34,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private var working=false
     // Resolve only actual SL/UK entries. An absent translation stays editable and
     // empty instead of being persisted under a different language.
-    private fun reviewedItems():List<AacItem> = LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{item->
+    private fun reviewedItems():List<AacItem> = LiveSuggestions.localCatalogue(a).filter{it.activeForPatient}.map{item->
         val resolver=AacLocalizedTextResolver
         fun label(language:String)=if(resolver.hasStoredLabelForLanguage(item,language))
             resolver.resolveLabel(item,language) else ""

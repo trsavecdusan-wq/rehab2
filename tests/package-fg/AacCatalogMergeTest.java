@@ -65,6 +65,23 @@ public final class AacCatalogMergeTest {
         }
         AacItem shared=parse(new JSONObject().put("id","shared").put("isRootItem",false).put("visibleUnderIds",new JSONArray(List.of("node_2","node_490"))));
         AacItem orphan=parse(new JSONObject().put("id","orphan").put("isRootItem",false));tree.add(shared);tree.add(orphan);
+        var graph=ReviewRoutes.build(tree,List.of("node_0"));
+        check(graph.path("shared").equals(List.of("node_0","node_1","node_2","shared")),"Shortest shared path");
+        check(graph.path("node_499").size()==500 && graph.path("orphan")==null,"Deep tree, cycle and orphan");
+        var reordered=new ArrayList<>(tree);
+        Collections.reverse(reordered);
+        check(ReviewRoutes.build(reordered,List.of("node_0")).path("shared").equals(graph.path("shared")),"Stable shortest path");
+        var later=parse(new JSONObject().put("id","later").put("targetPageId","custom"));
+        var placed=parse(new JSONObject().put("id","placed").put("isRootItem",false).put("placements",
+            new JSONArray().put(new JSONObject().put("pageId","custom").put("position5x5",6))));
+        var hidden=parse(new JSONObject().put("id","disabled").put("activeForPatient",false));
+        var exit=parse(new JSONObject().put("id","no").put("targetPageId","custom"));
+        var catalog=List.of(later,placed,hidden,exit);
+        var linked=ReviewRoutes.build(catalog,List.of("later","disabled","no"));
+        check(linked.path("placed").equals(List.of("later","placed")) && linked.path("disabled")==null,"Second page and inactive item");
+        check(ReviewRoutes.build(catalog,List.of("no")).path("placed")==null,"NE is not a page entrance");
+        check(ReviewRoutes.build(List.of(later,placed,placed),List.of("later")).path("placed")==null,"Ambiguous target held");
+        check(tree.size()==502 && tree.get(500).equals(shared),"Review leaves original tree intact");
         Set<String> reachable=AacCatalogGraph.INSTANCE.reachable(tree);
         check(reachable.size()==501&&reachable.contains("shared")&&!reachable.contains("orphan"),"All later pages/deep/shared routes; cycles terminate; orphan remains explicit");
         check(AacCatalogGraph.INSTANCE.storedChildren(tree.get(2),tree).contains(shared),"Shared child first route");

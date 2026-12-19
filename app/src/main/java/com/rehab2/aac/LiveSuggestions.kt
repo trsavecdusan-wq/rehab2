@@ -8,17 +8,31 @@ object LiveSuggestions {
         (event.referenceMs?.let { it==elapsedMs } ?: event.detail.startsWith("Dogodek $elapsedMs ms; vir "))
     fun catalog(c:Context):List<AacItem> = AacHomeLayout.catalog(c, AacLocalJsonLoader.loadItems(c, AacStarterContentV1.items()+AacHomeLayout.additions()))
 
+    /** Use the communicator's own merge and overlays for local review. Do not expand
+     * the projection used by network clients to include private review content. */
+    fun localCatalogue(c:Context):List<AacItem> {
+        val defaults=AacRuntimeDefaults.items()
+        val loaded=AacLocalJsonLoader.loadItems(c,defaults)
+        return SocaBeta.catalog(c,AacHomeLayout.catalog(c,AacRuntimeCatalog.merge(c,defaults,loaded)))
+    }
+
     fun review(c:Context):List<Proposal> {
         fun t(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(c,key,*args)
         val events=LiveTestSession.snapshot()
-        val items=catalog(c)
+        val items=localCatalogue(c)
         val catalog=items.associateBy{it.id}
         // A route is evidence about the active tree, never proof that the patient
         // saw or understood it. Ambiguous IDs cannot supply a trusted route.
         val active=items.groupBy{it.id}.values.mapNotNull{it.singleOrNull()}.filter{it.activeForPatient}
-        val roots=if(AacHomeLayout.enabled(c))AacHomeLayout.ids else active.filter{it.isRootItem}.map{it.id}
-        val edges=active.associate{it.id to if(it.opensSubicons)it.children else emptyList()}
-        val routesById=ReviewRoutes(roots,edges)
+        val home=when{
+            !AacHomeLayout.enabled(c)->active.filter{it.fixedTopRowPosition!=null || (it.isRootItem && !it.isHiddenUntilParent)}
+            AacGridV4.enabled(c)->AacGridV4.ordered(c,active)
+            else->AacHomeLayout.homeItems(active)
+        }
+        val byId=active.associateBy{it.id}
+        val routesById=ReviewRoutes.build(active,home.map{it.id}) { parent,stored->
+            SocaBeta.children(c,parent,byId,stored)
+        }
         fun path(target:String):String?=routesById.path(target)?.joinToString(" → "){id->
             AacLocalizedTextResolver.resolveLabel(catalog.getValue(id),com.rehab2.settings.L10n.ui(c))
         }
@@ -87,6 +101,37 @@ internal class ReviewRoutes(roots:List<String>,edges:Map<String,List<String>>){
         return route.asReversed()
     }
     companion object {
+        /** Index declared local links, including shared children and page targets.
+         * A route is structural evidence, not an assertion about the current viewport. */
+        @JvmStatic @JvmOverloads fun build(items:List<AacItem>,roots:List<String>,
+            overlay:(AacItem,List<AacItem>)->List<AacItem> ={_,stored->stored}):ReviewRoutes {
+            val active=items.groupBy{it.id}.values.mapNotNull{it.singleOrNull()}.filter{it.activeForPatient}
+            val byId=active.associateBy{it.id}
+            val visible=active.sortedBy{it.priority}.flatMap{child->
+                child.visibleUnderIds.map{it to child}
+            }.groupBy({it.first},{it.second})
+            val pages=active.flatMap{item->item.placements.filter{it.position5x5>0}.map{it.pageId to item.id}}
+                .groupBy({it.first},{it.second})
+            val first=roots.toSet()
+            val edges=active.associate{item->
+                val page=pages[item.targetPageId].orEmpty().takeIf{item.targetPageId.matches(Regex("[A-Za-z0-9_-]+"))}
+                val targets=when{
+                    item.id=="no" || item.id=="dont_understand" -> emptyList()
+                    !page.isNullOrEmpty()->page.distinct()
+                    else->{
+                        val stored=AacCareLayout.visibleChildren(item.id,
+                            item.children.mapNotNull(byId::get)+visible[item.id].orEmpty())
+                        val children=overlay(item,stored)
+                        if(item.opensSubicons || item.children.isNotEmpty() || item.id !in first ||
+                            (children.isNotEmpty() && AacGuidedPromptEngine.hasFlow(item)))
+                            children.map{it.id}.distinct() else emptyList()
+                    }
+                }
+                item.id to targets
+            }
+            return ReviewRoutes(roots,edges)
+        }
+
         @JvmStatic fun ids(detail:String):List<String>{
             if(detail.length>1024)return emptyList()
             val parts=detail.split(',').map{it.trim()}
