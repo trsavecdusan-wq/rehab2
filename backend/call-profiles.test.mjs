@@ -268,3 +268,35 @@ test('Single-use private gallery exchange needs an open receiver and never creat
   await assert.rejects(peer('photo',{session:rev.session,op:'send',payload}));
   await assert.rejects(second('photo',{session:rev.session,op:'read'}));
 });
+
+test('Photo wire limit is confined to the exchange and ciphertext is private to the receiver',async t=>{
+ const {api}=await setup();
+ const server=createBackend({deviceHashes:group.map(m=>m.owner),apiKey:'',calls:api});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const request=async(token,body,path='photo')=>{
+   const response=await fetch('http://127.0.0.1:'+server.address().port+'/v1/calls/'+path,{
+     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+   return {status:response.status,data:await response.json()};
+ };
+ const recipient={profile:'second',contact:'second_friend'};
+ const first={profile:'first',contact:'first_friend'};
+ const publicKey='x'.repeat(392);
+ const {status,data:{session}}=await request(b,{...recipient,op:'open',publicKey});
+ assert.equal(status,200);
+ assert.equal((await request(phone,{op:'request'})).data.session,session);
+ const payload=Buffer.alloc(240*1024+284,255).toString('base64url');
+ const packet={op:'send',session,payload};
+ assert.equal((await request(phone,packet,'signal')).status,413);
+ assert.equal((await request(phone,{...packet,payload:'x'.repeat(331001)})).status,413);
+ assert.equal((await request(phone,packet)).status,200);
+ const read={op:'read',session};
+ for(const [token,body] of [[a,first],[phone,{}],[b,first],[a,recipient]]){
+   const denied=await request(token,{...body,...read});
+   assert.ok(denied.status>=400);
+   assert.ok(!JSON.stringify(denied.data).includes(payload));
+ }
+ assert.equal((await request(b,{...recipient,...read})).data.payload,payload);
+ assert.equal((await request(b,{...recipient,op:'close',session})).status,200);
+ assert.equal((await request(b,{...recipient,...read})).status,404);
+});

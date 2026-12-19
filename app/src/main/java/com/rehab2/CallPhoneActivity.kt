@@ -169,7 +169,9 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
             if(ready && android.os.Build.VERSION.SDK_INT>=24 && response?.optBoolean("galleryExchange")==true){
                 button(root,t("gallery.exchange.send")){
                     if(current() && requestedBinding==null){
-                        requestedBinding=binding
+                        val selectedBinding=GalleryExchange.bindingId(this)
+                        if(selectedBinding.isBlank()||!current())return@button
+                        requestedBinding=selectedBinding
                         runCatching {selectPhoto.launch(Intent(Intent.ACTION_GET_CONTENT).apply{
                             type="image/*";addCategory(Intent.CATEGORY_OPENABLE);putExtra(Intent.EXTRA_LOCAL_ONLY,true)
                         })}.onFailure{requestedBinding=null;Toast.makeText(this,t("gallery.exchange.failed"),Toast.LENGTH_LONG).show()}

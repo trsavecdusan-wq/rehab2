@@ -282,7 +282,10 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     }
     if(action==='status')return {galleryExchange:c.approved===true&&c.incoming===true,approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
-    if(action==='photo')return photo(b,device,principal,owner,contact,c);
+    if(action==='photo'){
+      if(device&&(!valid(b.profile)||!valid(contact)||!contact.startsWith(b.profile+'_')))fail(403,'Invalid gallery scope');
+      return photo(b,device,principal,owner,contact,c);
+    }
     if(action==='ice'){
       return callIce({now});
     }

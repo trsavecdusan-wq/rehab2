@@ -35,7 +35,9 @@ object PatientGallery {
             var sample=1;while(bounds.outWidth/sample>2048||bounds.outHeight/sample>2048)sample*=2
             bitmap=BitmapFactory.decodeFile(pending.path,BitmapFactory.Options().apply {inSampleSize=sample})?:error("DECODE")
             val matrix=Matrix()
-            when(ExifInterface(pending.path).getAttributeInt(ExifInterface.TAG_ORIENTATION,1)) {
+            // The chosen transfer was already normalized on the sender. Never
+            // rotate it again on save or trust metadata inserted by a peer.
+            if(!received)when(ExifInterface(pending.path).getAttributeInt(ExifInterface.TAG_ORIENTATION,1)) {
                 2->matrix.setScale(-1f,1f);3->matrix.setRotate(180f);4->matrix.setScale(1f,-1f)
                 5->{matrix.setRotate(90f);matrix.postScale(-1f,1f)}
                 6->matrix.setRotate(90f);7->{matrix.setRotate(270f);matrix.postScale(-1f,1f)};8->matrix.setRotate(270f)

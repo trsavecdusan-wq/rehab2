@@ -24,7 +24,13 @@ internal class GalleryExchange private constructor(
 ){
     companion object{
         private const val FLAGS=Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE
-        private fun credential(a:AppCompatActivity)=runCatching{LiveBackend.deviceToken(a)}.getOrDefault("")
+        fun bindingId(a:AppCompatActivity)=runCatching{
+            val origin=LiveBackend.url(a)
+            val token=LiveBackend.deviceToken(a)
+            check(origin.isNotBlank() && token.isNotBlank() && origin==LiveBackend.url(a))
+            Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
+                .digest((origin+"\u0000"+token).toByteArray(Charsets.UTF_8)),FLAGS)
+        }.getOrDefault("")
         private fun visible(a:AppCompatActivity)=!a.isFinishing && !a.isDestroyed &&
             a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && CallNetwork.active==null
         fun available(a:AppCompatActivity,owner:String)=!CallNetwork.peer(a) && CallNetwork.enabled(a) &&
@@ -32,7 +38,7 @@ internal class GalleryExchange private constructor(
         fun choose(a:AppCompatActivity,owner:String){
             if(!visible(a)||!available(a,owner))return
             val contacts=CallContactStore.contacts(a,owner).filter{it.incoming}
-            val binding=credential(a)
+            val binding=bindingId(a)
             if(binding.isBlank())return
             val popup=AlertDialog.Builder(a).setTitle(L10n.uiText(a,"gallery.exchange.choose"))
                 .setItems(contacts.map{it.name}.toTypedArray()){_,index->
@@ -63,7 +69,7 @@ internal class GalleryExchange private constructor(
     private val lifecycle=LifecycleEventObserver{_,event->
         if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_DESTROY)cancel()
     }
-    private fun bound()=binding.isNotBlank() && binding==credential(a) && CallNetwork.peer(a)==(contact==null) &&
+    private fun bound()=binding.isNotBlank() && binding==bindingId(a) && CallNetwork.peer(a)==(contact==null) &&
         CallContactStore.patient(a)==owner && CallNetwork.enabled(a) &&
         (contact==null || (contact.incoming && CallContactStore.still(a,owner,contact)))
     private fun allowed()=!closed && CallNetwork.active==null && bound()
@@ -91,7 +97,7 @@ internal class GalleryExchange private constructor(
         check(authorized())
         return CallNetwork.request(a,"photo",body){call->
             network=call
-            if(!authorized()){call.cancel();error("EXCHANGE_CANCELLED")}
+            if(!authorized() || call.request().url.toString()!=LiveBackend.url(a).trimEnd('/')+"/v1/calls/photo"){call.cancel();error("EXCHANGE_CANCELLED")}
         }.also{network=null;check(authorized())}
     }
     private fun start(uri:Uri?){
@@ -101,9 +107,11 @@ internal class GalleryExchange private constructor(
             runCatching{
                 val bytes=if(uri!=null){
                     check(uri.scheme=="content" && allowed())
-                    checkNotNull(a.contentResolver.openInputStream(uri)).use{CallImageTransport.selected(it,::allowed)}
+                    checkNotNull(a.contentResolver.openInputStream(uri)).use{stream->
+                        CallImageTransport.selected(stream){!closed && CallNetwork.active==null}
+                    }
                 }else receive()
-                show(bytes)
+                try{check(allowed());show(bytes)}catch(failure:Exception){bytes.fill(0);throw failure}
             }.onFailure{finish("failed")}
         }.start()
     }
