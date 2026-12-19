@@ -55,6 +55,7 @@ jobs:
           set -euo pipefail
           test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
           python3 tools/check_feature_register.py
+          python3 tools/check_beta_review.py
           python3 tools/audit-settings-storage.py --check
           bash tests/beta-s0/owner-and-catalog.sh
           node --test backend/profile-sync.test.mjs
@@ -64,6 +65,7 @@ jobs:
           set -euo pipefail
           test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
           python3 tools/check_feature_register.py
+          python3 tools/check_beta_review.py
           node --test backend/calls.test.mjs backend/call-profiles.test.mjs backend/call-reports.test.mjs
       - name: Check observation consent, deadlines and AI reservations
         if: contains(github.event.head_commit.message, '[observation only]')
@@ -71,6 +73,7 @@ jobs:
           set -euo pipefail
           test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
           python3 tools/check_feature_register.py
+          python3 tools/check_beta_review.py
           node --test backend/observation-stop.test.mjs backend/ai-usage.test.mjs backend/call-transcript.test.mjs
           node --test --test-name-pattern='authenticated session contract|stop aborts an in-flight' backend/test.mjs
 
@@ -89,6 +92,7 @@ jobs:
       - name: Test central SL and UK localization and safe CSV
         run: |
           python3 tools/check_feature_register.py
+          python3 tools/check_beta_review.py
           python3 tools/sync-localization.py --check
           mkdir -p build/clock
           javac -encoding UTF-8 -d build/clock app/src/main/java/com/rehab2/aac/ReportClock.java tests/package-fg/ReportClockTest.java

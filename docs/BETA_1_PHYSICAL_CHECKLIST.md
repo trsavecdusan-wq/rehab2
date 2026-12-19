@@ -1,0 +1,33 @@
+# BETA 1 · sprejem na treh napravah
+
+Stanje je NEIZVEDENO. Ta seznam se uporabi v poznejši, ločeno odobreni fazi. Nobena točka ne dovoljuje namestitve, spremembe produkcije, javnega OTA, uporabe dejanskega profila ali klica tretji osebi. Dokaze o posamezni funkciji poveži z ID v registru in točnim commitom. Dokaz iz prejšnje različice ostane zgodovinski.
+
+## Pred prvim posegom
+
+- [ ] Potrjen varen računalnik, dovoljenje za fizični test, tri testne identitete in ločeno testno okolje. Zabeleži različico Androida, model, paket, izvorno različico in lokalno potrdi serijsko številko. V javno poročilo ne vnašaj identifikatorjev naprav.
+- [ ] Za vsako napravo posebej preveri podpis in višjo sodo kodo kandidata iz določenega commita. Zagotovi ustrezno podpisano povrnitev izvorne različice. Lihi APK sme uporabiti le ločeno odobrena obnova.
+- [ ] Zahtevaj veljavno skrbniško sejo. Ob manjkajočem dostopu, neznanih datotekah, izgubljenem ključu ali neuspelem preverjanju kopije zadrži samo to napravo. Brez novega sistemskega zaklepa, izvoza PIN-a ali obvoda.
+- [ ] Preveri svežo šifrirano kopijo in pripravo obnove. Popiši drevo z vsemi povezavami, slike, glasove, jezike, kontakte, nastavitve, učne rezultate in statistiko. Preveri zunanji pomnilnik. Obnovi celoten sintetični profil na drugi testni napravi, primerjaj vsako datoteko in simuliraj prekinitev pred in po objavi ter pomanjkanje prostora. Ob katerikoli razliki ustavi nadgradnjo.
+- [ ] Pred prvim prenosom primerjaj oba sveža popisa. Nobena tablica nima prednosti. Potrebna je potrjena skupna osnova. Vsaka sprememba po pregledu razveljavi zadevno odobritev.
+
+## Vrstni red in dokaz
+
+Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno preberi paket, podpis in različico, preveri hladen zagon, skrbniški dostop ter celoten prej zabeležen popis. Dokaz naj bo zasebni posnetek sintetične mreže in rezultat meritev brez osebnih podatkov. Ob napaki zavaruj obstoječe stanje in zabeleži ponovitev po popravku.
+
+| Vrstni red in naprava | Prej in potem | Kopija in povrnitev | Namestitev | Funkcije in odprte napake |
+|---|---|---|---|---|
+| 1 · SM-X306B | neodčitano | nepreverjeno | čaka | brez novega dokaza |
+| 2 · VOG-L29 | neodčitano | nepreverjeno | čaka | brez novega dokaza |
+| 3 · SM-T575 | neodčitano | nepreverjeno | čaka | brez novega dokaza |
+
+## Preizkusne poti
+
+- [ ] Za vseh 55 vrstic uporabi še posamezno merilo v [razvojni matriki](../DEVELOPMENT_STATUS.md#beta55). Loči uspeh, napako, blokado in neizveden test. Pri napaki zapiši pričakovani in opaženi rezultat, popravek in ponovni test.
+- [ ] AAC01–08 in S0.1–8. Zagon brez omrežja, 25 položajev, prvih pet stalnih, vse strani in globine, 58 poti, NE po eno raven. Preklop grafike samo v sintetičnem profilu. POMOČ in NUJNO brez dejanskega pošiljanja, govor in prekinitev, priklop napajanja, vrnitev na mrežo. Ne vklapljaj radia. Za odzivnost navedi število ponovitev, mediano in P95 dejansko slišnega začetka pri predpomnjenem govoru.
+- [ ] SYNC01–06 in AI07–08. Potrjena pridružitev, zavrnjena napačna vloga, brez dostopa telefona do celotnega profila. Za vsako vrsto podatkov izvedi prvo → drugo in drugo → prvo, samodejno in ročno. Preveri obe spremembi brez povezave, ponovni zagon s čakalno vrsto, sočasni konflikt, izbris, ponovitev ter iztek in preklic med prenosom. Preizkusi novo tablico in zamenjavo profila. Primerjaj skupne izide, mejo ponastavitve ter neprenos lokalnih dovoljenj in poverilnic.
+- [ ] CALL01–09. Samo odobren Wi-Fi. Telefon kliče sintetični profil, obe tablici zvonita. Sprejmi izmenično na vsaki in nato hkrati. Potrdi en medijski tok, eno poročilo ter konec zvonjenja na drugi. Vsaka tablica pokliče nazaj. Ponovi z eno nedosegljivo tablico, zavrnitvijo, prekinitvijo, menjavo povezljivosti, ozadjem in vrnitvijo iz TV. Mobilne podatke preveri ločeno po dovoljenju.
+- [ ] Preizkusi celotno skupno igro DURAKA in učno dejavnost, izpad in vrnitev. V ločenih prostorih preveri en HVALA brez podvajanja, zaprtje slike, video in obnovo mikrofona tudi pri ročnem utišanju. Prepis izključen in vključen samo z ustreznim dovoljenjem.
+- [ ] AI01–17. Na dveh umetnih profilih primerjaj učinek različnih izbir, priporočil in pomoči. Nič se ne izgovori brez izbire. Prekliči mikrofon in kamero tudi med obdelavo. Preveri statistiko brez mirovanja, stroškovne omejitve, dnevne predloge, pregled in izvoz ter zavrnitev. Zunanje generiranje samo po ločeni odobritvi na izmišljenem gradivu.
+- [ ] MAIL01–04. V izoliranem testnem nabiralniku potrdi vsebino, čas, jezik in priloge za vsak termin. Ob ponovitvi po izpadu in pri dveh pošiljateljih pričakuj en prejem na naslov in termin. Preklic naslova mora ustaviti čakajočo dostavo.
+- [ ] TV01–03. Preveri dovoljene vire, oba jezika, nedosegljiv vir in vrnitev po klicu. Brez nakupov in sprememb naročnin.
+- [ ] Zaključi testne seje, preveri ustavitev zajema in vrni komunikator na glavno mrežo. Produkcijske pogoje in uporabnikov sprejem zapiši ločeno. S0.8 ostane odprt do izpolnitve pogojev.
