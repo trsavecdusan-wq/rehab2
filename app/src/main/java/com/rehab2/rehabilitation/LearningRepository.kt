@@ -58,25 +58,43 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     }
     fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}.sortedBy{it.value.optLong("at")}
     fun evidence(owner:String)=GuideExchange.evidence(db,owner)
-    fun samples(owner:String):List<LearningPolicy.Sample>{
-        return evidence(owner).filter{ChoiceOrigin.personal(it) && it.optString("module")=="learning"}.map {v->
-        LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
-    }
-    fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
-        if(s.optBoolean("manual"))return LearningPolicy.propose(owner,kind,lang,s.getInt("level").coerceIn(2,6),s.getInt("maximum"),true,emptyList())
-        val cut=PersonalGuide(db,owner).since()
-        val last=db.list(owner,"state").firstOrNull{it.id=="learning_level_${kind}_$lang"&&it.value.optLong("at")>cut}?.value?.optInt("level")?:s.getInt("level")
-        return LearningPolicy.propose(owner,kind,lang,last.coerceIn(2,6),s.getInt("maximum"),false,samples(owner))
-    }
+    fun samples(owner:String)=GuideExchange.samples(db,owner)
+    fun proposal(owner:String,kind:String,lang:String,s:JSONObject)=GuideExchange.proposal(db,owner,kind,lang,s)
     fun acceptLevel(owner:String,kind:String,lang:String,proposal:LearningPolicy.Proposal) {
-        val id="learning_level_${kind}_$lang";val old=db.list(owner,"state").firstOrNull{it.id==id}?.value
-        write(owner,"state",id,JSONObject().put("level",proposal.level).put("previous",old?.optInt("level")?:settings(owner).getInt("level"))
-            .put("reason",proposal.reason).put("at",System.currentTimeMillis()))
+        val id="learning_level_${kind}_$lang"
+        val guide=PersonalGuide(db,owner)
+        val p=guide.permission()
+        check(p.enabled)
+        val old=db.record(owner,"state",id)?.value?.takeIf{
+            it.optLong("permission")==p.revision && it.optLong("at")>guide.since()
+        }
+        val value=JSONObject().put("level",proposal.level).put("permission",p.revision)
+            .put("reason",proposal.reason).put("at",System.currentTimeMillis())
+        val previous=when{
+            old==null->settings(owner).getInt("level")
+            old.optInt("level")==proposal.level->old.optInt("previous",proposal.level)
+            else->old.getInt("level")
+        }
+        value.put("previous",previous)
+        if(old!=null && old.has("restoreAt"))value.put("restoreAt",old.getLong("restoreAt"))
+            .put("restoreLevel",old.getInt("restoreLevel"))
+        write(owner,"state",id,value)
     }
-    fun rollbackLevels(owner:String) {db.atomic {db.list(owner,"state").filter{it.id.startsWith("learning_level_")}.forEach {
-        val current=it.value.getInt("level");val prior=it.value.optInt("previous",current)
-        db.put(owner,"state",it.id,it.revision,it.value.put("level",prior).put("previous",current).put("reason","CAREGIVER_RESTORE"))
-    }}}
+    fun rollbackLevels(owner:String) {db.atomic {
+        val guide=PersonalGuide(db,owner)
+        val permission=guide.permission()
+        val cut=guide.since()
+        if(permission.enabled)db.list(owner,"state").filter{
+            it.id.startsWith("learning_level_") && it.value.optLong("at")>cut &&
+                it.value.optLong("permission")==permission.revision
+        }.forEach {
+            val current=it.value.getInt("level");val prior=it.value.optInt("previous",current)
+            val now=System.currentTimeMillis()
+            db.put(owner,"state",it.id,it.revision,it.value.put("level",prior).put("previous",current)
+                .put("reason","CAREGIVER_RESTORE").put("restoreAt",now).put("restoreLevel",prior).put("at",now))
+        }
+        Unit
+    }}
     fun plan(owner:String)=db.list(owner,"state").firstOrNull{it.id=="learning_plan"}?.value
     fun photos(owner:String)=db.list(owner,"content").filter{it.value.optString("module")=="learning"&&!it.value.optBoolean("removed")}
     fun directory(owner:String):File {require(UUID.fromString(owner).toString()==owner);return File(c.noBackupFilesDir,"learning/$owner").apply{check(isDirectory||mkdirs())}}

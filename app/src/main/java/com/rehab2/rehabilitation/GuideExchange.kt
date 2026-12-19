@@ -120,6 +120,27 @@ internal object GuideExchange {
             .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")})
     }
 
+    fun samples(db:RehabDatabase,owner:String,after:Long=0):List<LearningPolicy.Sample>{
+        return evidence(db,owner).filter{it.optLong("at")>after && ChoiceOrigin.personal(it) && it.optString("module")=="learning"}.map {v->
+        LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
+    }
+    fun proposal(db:RehabDatabase,owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {
+        val maximum=s.getInt("maximum")
+        val initial=s.getInt("level")
+        if(s.optBoolean("manual") || ChoiceOrigin.current(owner)!="patient")return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
+        val guide=PersonalGuide(db,owner)
+        val p=guide.permission()
+        if(!p.enabled)return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
+        val cut=guide.since()
+        val choice=db.record(owner,"state","learning_level_${kind}_$lang")?.value
+        val restored=choice?.takeIf{p.enabled && it.optLong("permission")==p.revision && it.optLong("restoreAt")>cut}
+        val start=restored?.optInt("restoreLevel",initial)?:initial
+        val rows=samples(db,owner,restored?.optLong("restoreAt")?:cut)
+        if(guide.permission()!=p || guide.since()!=cut || ChoiceOrigin.current(owner)!="patient")
+            return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
+        return LearningPolicy.lesson(owner,kind,lang,start,maximum,false,rows)
+    }
+
     /** Use the same scoring rules on both tablets. Puzzle identity stays local. */
     fun gameLevel(records:List<JSONObject>,owner:String,kind:String,lang:String,level:Int):Int{
         if(kind !in setOf("memory","sorting","garden","butterfly","bubbles") || ChoiceOrigin.current(owner)!="patient")return level

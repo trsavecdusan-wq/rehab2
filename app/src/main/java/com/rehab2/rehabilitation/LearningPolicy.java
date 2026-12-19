@@ -31,6 +31,27 @@ public final class LearningPolicy {
         if(difficult>=2&&base>2)return new Proposal(base-1,"HELP_OR_RETRIES_IN_TWO_OF_THREE");
         return new Proposal(base,"KEEP_CURRENT");
     }
+    /** Replay the same ordered evidence on each tablet. Never bootstrap from a
+     * cached proposal, an unattempted exercise, or the duration of a response.
+     * Each new level needs new evidence at that level. */
+    public static Proposal lesson(String patient,String kind,String language,int start,int maximum,
+                                  boolean manual,List<Sample> history){
+        if(start<2||start>6||maximum<2||maximum>6)throw new IllegalArgumentException();
+        int cap=Math.min(3,maximum);
+        int level=Math.min(start,cap);
+        if(manual)return propose(patient,kind,language,level,cap,true,Collections.emptyList());
+        List<Sample> recent=new ArrayList<>(3);
+        Proposal current=propose(patient,kind,language,level,cap,false,recent);
+        for(Sample s:history){
+            if(!patient.equals(s.patient)||!kind.equals(s.kind)||!language.equals(s.language)||
+                !"COMPLETED".equals(s.outcome)||s.level!=level||s.correct+s.incorrect==0)continue;
+            recent.add(s);
+            if(recent.size()>3)recent.remove(0);
+            current=propose(patient,kind,language,level,cap,false,recent);
+            if(current.level!=level){level=current.level;recent.clear();}
+        }
+        return current;
+    }
     /** Stable preference-first proposal, bounded by caregiver-approved available kinds. */
     public static List<String> plan(List<String> available,List<String> preferred,int limit){
         LinkedHashSet<String> result=new LinkedHashSet<>();

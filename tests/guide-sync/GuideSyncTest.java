@@ -666,6 +666,34 @@ public class GuideSyncTest {
         var before=ChoiceOrigin.INSTANCE.annotate(new JSONObject(),b,System.currentTimeMillis(),"individual",false);
         ChoiceOrigin.INSTANCE.finishEvidence(before,b,proof);
         ok(ChoiceOrigin.INSTANCE.personal(before));
+        var study=new RehabDatabase();
+        var copy=new RehabDatabase();
+        for(var device:List.of(study,copy))device.put(b,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var settings=new JSONObject().put("level",2).put("maximum",6);
+        String skill="colors_spoken_image";
+        var lessons=new ArrayList<JSONObject>();
+        for(int i=1;i<=3;i++){
+            String uuid=id();
+            var row=new JSONObject(local.toString()).put("outcome","COMPLETED").put("at",i)
+                .put("actor","patient").put("proof",2).put("context","individual");
+            study.put(b,"result",uuid,0,row);
+            lessons.add(guide.local(b,uuid,row,p));
+        }
+        Collections.reverse(lessons);
+        for(var row:lessons)for(int replay=0;replay<2;replay++)
+            guide.receive(copy,b,row.getString("eventId"),row,p);
+        for(var device:List.of(study,copy)){
+            ok(guide.proposal(device,b,skill,"uk",settings).level==3);
+            ok(guide.proposal(device,b,skill,"sl",settings).level==2);
+            ok(guide.proposal(device,b,skill,"uk",new JSONObject(settings.toString()).put("manual",true)).level==2);
+        }
+        copy.put(b,"state","learning_level_"+skill+"_uk",0,new JSONObject().put("level",2)
+            .put("restoreAt",5L).put("restoreLevel",2).put("permission",p.getRevision()));
+        ok(guide.proposal(copy,b,skill,"uk",settings).level==2);
+        ok(guide.proposal(study,b,skill,"uk",settings).level==3);
+        new PersonalGuide(study,b).reset();
+        ok(guide.proposal(study,b,skill,"uk",settings).level==2);
+        ok(guide.report(study,b,0,10).size()==3);
         var training=new RehabDatabase();
         training.put(b,"state","usage_settings",0,new JSONObject().put("tracking",true));
         var importedIds=new ArrayList<String>();
