@@ -41,7 +41,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
     private var historyOrigin:ChoiceOrigin.Activity?=null
-    private fun canAdapt()=historyOrigin?.personalized(owner,usagePermission.enabled,settings.optBoolean("manual"))==true
+    private var gamesAdaptation=false
+    private fun canAdapt()=gamesAdaptation && historyOrigin?.personalized(owner,usagePermission.enabled,settings.optBoolean("manual"))==true
     private var preferences=emptyMap<String,JSONObject>()
     private var settingsRevision=0L
     private var closed=false
@@ -77,7 +78,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(!stored)runOnUiThread{if(current()){usageUnavailable=true;usage=null;handler.removeCallbacks(heartbeat);usageNotice?.text=L10n.uiText(this,"usage.unavailable")}}
         }
     }
-    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission,val evidence:List<JSONObject>)
+    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission,val evidence:List<JSONObject>,val adapt:Boolean)
     private val fall=object:Runnable {override fun run(){
         val g=blocks
         if(!active()||g==null||!settings.optBoolean("automaticFall")||g.level==1)return
@@ -144,10 +145,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;memories=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
         val origin=ChoiceOrigin.activity(owner)
         work({repo.db.atomic{
-            val cut=PersonalGuide(repo.db,owner).since()
+            val guide=PersonalGuide(repo.db,owner)
+            val cut=guide.since()
+            val adapt=guide.adaptation("games").enabled
             HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
-            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),repo.evidence(owner).filter{it.optString("module")=="games"})}}){data->
+            if(!adapt)emptyMap() else repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),if(!adapt)emptyList() else repo.evidence(owner).filter{it.optString("module")=="games"},adapt)}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision
+            gamesAdaptation=data.adapt
             historyOrigin=origin
             usagePermission=data.permission
             history=if(canAdapt())data.evidence else emptyList()
@@ -285,13 +289,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
         val captured=actorTicket
         val consent=usagePermission
-        if(captured!=null && origin.personalized(owner,consent.enabled,settings.optBoolean("manual"))){
+        if(captured!=null && canAdapt() && origin.personalized(owner,consent.enabled,settings.optBoolean("manual"))){
             // Remember the level for continuity. A preselected level is never a preference signal.
             val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision)
                 .put("selection",if(explicit)"patient" else "continuation")
                 .put("at",System.currentTimeMillis()).put("permission",consent.revision).put("language",language)
             worker.execute{runCatching{repo.db.atomic{
-                if(current() && ChoiceOrigin.accepts(owner,captured) && PersonalGuide(repo.db,owner).permission()==consent)
+                if(current() && ChoiceOrigin.accepts(owner,captured) && PersonalGuide(repo.db,owner).run{permission()==consent && adaptation("games").enabled})
                     repo.write(owner,"state","games_preference_$kind",preference)
             }}}
         }

@@ -208,8 +208,14 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)filtered else emptyList()
     }
     fun dailyHistory():List<JSONObject>{
-        if(!adaptation("daily").enabled)return emptyList()
-        return (if(adaptation("practice").enabled)events().filter{it.optString("module")=="practice"} else emptyList())+preferenceHistory()
+        val actor=ChoiceOrigin.ticket(owner)?:return emptyList()
+        val p=permission()
+        if(!p.enabled || !adaptation("daily").enabled)return emptyList()
+        val games=if(adaptation("games").enabled)events().filter{
+            it.optString("module")=="practice" && ChoiceOrigin.personal(it) && it.opt("shared")==false
+        } else emptyList()
+        val history=games+preferenceHistory()
+        return if(permission()==p && ChoiceOrigin.accepts(owner,actor))history else emptyList()
     }
     fun adaptation(kind:String):AnswerSetting{
         require(kind in adaptationKinds)
@@ -528,11 +534,12 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     fun levels(lang:String,shared:Boolean):JSONObject{
         val ticket=ChoiceOrigin.ticket(owner)?:return JSONObject()
         val p=permission()
-        if(!p.enabled || !adaptation("practice").enabled)return JSONObject()
+        val setting=if(shared)"practice" else "games"
+        if(!p.enabled || !adaptation(setting).enabled)return JSONObject()
         val result=db.atomic{
             val head=row()?.value?:return@atomic JSONObject()
             ActivityGuide.levels(practiceIndex(head,p)+events(),lang,shared)
         }
-        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))result else JSONObject()
+        return if(permission()==p && adaptation(setting).enabled && ChoiceOrigin.accepts(owner,ticket))result else JSONObject()
     }
 }

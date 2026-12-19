@@ -9,6 +9,35 @@ import org.json.*;
 
 public class GuideSyncTest {
     static int checks;
+    static void independentPractice(){
+        var roles=ChoiceOrigin.INSTANCE;
+        for(String lang:List.of("sl","uk"))for(int mask=0;mask<8;mask++){
+            var db=new RehabDatabase();
+            String owner=id();
+            db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var guide=new PersonalGuide(db,owner);
+            var p=guide.permission();
+            roles.begin(owner,"patient");
+            var sample=new JSONObject().put("kind","memory").put("level",2).put("outcome","COMPLETED")
+                .put("attempts",3).put("correct",3).put("errors",0).put("help",0).put("ms",2000);
+            for(boolean shared:List.of(true,false))for(int i=0;i<3;i++)
+                guide.practice(sample.toString(),lang,shared,p,System.currentTimeMillis(),roles.ticket(owner));
+            var keys=List.of("games","practice","daily");
+            for(int i=0;i<3;i++)if((mask&(1<<i))==0)
+                guide.setAdaptation(keys.get(i),guide.adaptation(keys.get(i)),false,()->true);
+            var fresh=new PersonalGuide(db,owner);
+            ok(fresh.levels(lang,false).optInt("memory",0)==((mask&1)>0?3:0));
+            ok(fresh.levels(lang,true).optInt("memory",0)==((mask&2)>0?3:0));
+            ok(fresh.dailyHistory().size()==((mask&5)==5?3:0));
+            ok(fresh.dailyHistory().stream().noneMatch(r->r.optBoolean("shared")));
+            ok(fresh.events(false).size()==6);
+            roles.begin(owner,"assistant");
+            ok(fresh.dailyHistory().isEmpty() && fresh.levels(lang,false).length()==0 && fresh.levels(lang,true).length()==0);
+            roles.begin(owner,"patient");
+            guide.reset();
+            ok(fresh.dailyHistory().isEmpty() && fresh.levels(lang,false).length()==0 && fresh.levels(lang,true).length()==0);
+        }
+    }
     static void adaptationToggles(){
         var db=new RehabDatabase();
         String owner=id(),other=id(),song=id(),source="f".repeat(64);
@@ -1674,6 +1703,7 @@ public class GuideSyncTest {
         AacReturnTest.run();
         activeCommunication();
         adaptationToggles();
+        independentPractice();
         ProfileFieldsTest.run();
         for(String suffix:List.of("1","2","3")){
             String url="https://365.rtvslo.si/vzivo/tvs"+suffix;
