@@ -276,7 +276,8 @@ test('Photo wire limit is confined to the exchange and ciphertext is private to 
  t.after(()=>new Promise(resolve=>server.close(resolve)));
  const request=async(token,body,path='photo')=>{
    const response=await fetch('http://127.0.0.1:'+server.address().port+'/v1/calls/'+path,{
-     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)})
+     .catch(e=>{throw new Error('test transfer '+path+' '+body.op+' bytes='+JSON.stringify(body).length,{cause:e})});
    return {status:response.status,data:await response.json()};
  };
  const recipient={profile:'second',contact:'second_friend'};

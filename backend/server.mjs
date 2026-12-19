@@ -45,7 +45,23 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         // Android org.json escapes '/' in base64 as '\/'. Quiet signed PCM can
         // contain many slashes, so the wire body can approach twice its decoded
         // JSON string length. pcmWav still enforces the original 8-second bound.
-        for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/v1/calls/transcribe'?700500:req.url==='/v1/calls/photo'?331000:70000))return send(413,{error:'Request too large'});chunks.push(chunk);}
+        const maxBody=req.url==='/v1/calls/transcribe'?700500:req.url==='/v1/calls/photo'?331000:70000;
+        // Returning inside a for-await over IncomingMessage can destroy the
+        // socket before the 413 arrives. Discard overflow without accumulating
+        // it, bounded by the largest call envelope and the request timeout.
+        for await(const chunk of req.iterator({destroyOnReturn:false})){
+          size+=chunk.length;
+          if(size<=maxBody)chunks.push(chunk);
+          else {
+            chunks.length=0;
+            if(size>700500){
+              res.setHeader('Connection','close');
+              req.resume();
+              return send(413,{error:'Request too large'});
+            }
+          }
+        }
+        if(size>maxBody)return send(413,{error:'Request too large'});
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,await calls(req.url.split('/').pop(),body,token,device));
       }
