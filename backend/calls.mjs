@@ -280,7 +280,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       else {discardPhoto(owner+':'+contact);cancelReviews(owner,contact);delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
     }
-    if(action==='status')return {approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
+    if(action==='status')return {galleryExchange:c.approved===true&&c.incoming===true,approved:c.approved===true,confirmation:c.confirmation||'',canCall:c.incoming===true,canReceive:c.outgoing===true,language:c.language||'sl',patientName:c.patientName||'',patientPhoto:c.approved&&(c.incoming||c.outgoing)?c.patientPhoto||'':''};
     if(!c.approved && !(device && action==='poll'))fail(403,'Caregiver approval required');
     if(action==='photo')return photo(b,device,principal,owner,contact,c);
     if(action==='ice'){

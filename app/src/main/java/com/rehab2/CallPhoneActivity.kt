@@ -12,6 +12,18 @@ import com.rehab2.settings.L10n
 /** One existing verified pairing. Home never fabricates another patient or online presence. */
 class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
     private fun t(k:String,vararg args:Pair<String,String>)=L10n.uiText(this,k,*args)
+    private var requestedBinding:String?=null
+    private val selectPhoto=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){ result->
+        val binding=requestedBinding
+        requestedBinding=null
+        val uri=result.data?.data
+        if(result.resultCode==RESULT_OK && uri?.scheme=="content" && binding!=null){
+            window.decorView.post{
+                if(foreground && !destroyed && !settingsOpen && CallNetwork.active==null)
+                    GalleryExchange.send(this,binding,uri)
+            }
+        }
+    }
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout;private lateinit var host:FrameLayout
     private val optionalWindows=CallPrompts<android.app.Dialog>()
@@ -154,6 +166,16 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
             val ready=response?.optBoolean("approved")==true&&response.optBoolean("canCall")
             status.text=when{response==null->t("phone.unavailable");!response.optBoolean("approved")->t("call.awaitingApproval","code" to response.optString("confirmation"))
                 ready->t("phone.ready");else->t("phone.incomingOnly")}
+            if(ready && android.os.Build.VERSION.SDK_INT>=24 && response?.optBoolean("galleryExchange")==true){
+                button(root,t("gallery.exchange.send")){
+                    if(current() && requestedBinding==null){
+                        requestedBinding=binding
+                        runCatching {selectPhoto.launch(Intent(Intent.ACTION_GET_CONTENT).apply{
+                            type="image/*";addCategory(Intent.CATEGORY_OPENABLE);putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                        })}.onFailure{requestedBinding=null;Toast.makeText(this,t("gallery.exchange.failed"),Toast.LENGTH_LONG).show()}
+                    }
+                }
+            }
             call.isEnabled=ready&&!starting;call.alpha=if(call.isEnabled)1f else .55f;loadPortrait()
         }}.start()
         call.setOnClickListener{

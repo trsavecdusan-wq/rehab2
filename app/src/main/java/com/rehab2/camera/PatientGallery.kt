@@ -18,7 +18,10 @@ object PatientGallery {
         require(UUID.fromString(owner).toString()==owner)
         return File(c.noBackupFilesDir,"patient-gallery/$owner")
     }
-    fun save(c:Context,owner:String,jpeg:ByteArray):File {
+    fun save(c:Context,owner:String,jpeg:ByteArray):File = store(c,owner,jpeg,false){true}
+    fun received(c:Context,owner:String,data:ByteArray,allowed:()->Boolean):File=store(c,owner,data,true,allowed)
+    private fun store(c:Context,owner:String,jpeg:ByteArray,received:Boolean,allowed:()->Boolean):File {
+        check(allowed())
         require(jpeg.size in 1..16*1024*1024)
         val folder=folder(c,owner).apply {check(isDirectory||mkdirs())}
         check(folder.usableSpace>jpeg.size*3L+8*1024*1024) {"STORAGE_FULL"}
@@ -41,7 +44,9 @@ object PatientGallery {
             // Re-encoding removes EXIF location and normalizes orientation; no public MediaStore insertion.
             java.io.FileOutputStream(pending).use {check(rotated.compress(Bitmap.CompressFormat.JPEG,92,it));it.fd.sync()}
             check(AacPatientImages.store(c).currentPatientId()==owner) {"PATIENT_CHANGED"}
-            val target=File(folder,"${System.currentTimeMillis()}-${UUID.randomUUID()}.jpg")
+            val origin=if(received)"received-" else ""
+            val target=File(folder,"${System.currentTimeMillis()}-$origin${UUID.randomUUID()}.jpg")
+            check(!target.exists() && allowed())
             android.system.Os.rename(pending.path,target.path)
             return target
         } finally {pending.delete();if(rotated!==bitmap)rotated?.recycle();bitmap?.recycle()}
@@ -70,7 +75,10 @@ object PatientGallery {
                 }.start()
             }.setNegativeButton(t("screen.camera.0d434e303c42"),null)
             .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null)
-            .apply {if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
+            .apply {
+                if(a is androidx.appcompat.app.AppCompatActivity && com.rehab2.calls.GalleryExchange.available(a,owner))
+                    setPositiveButton(t("gallery.exchange.receive")){_,_->com.rehab2.calls.GalleryExchange.choose(a,owner)}
+                if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
             .also {com.rehab2.aac.PatientHelp.attachToDialog(a,it)}
         com.rehab2.aac.LiveCapture.coverMedia(a,picker)
         picker.setOnDismissListener{com.rehab2.aac.LiveCapture.uncoverMedia(a,picker)}
