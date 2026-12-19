@@ -83,12 +83,15 @@ object LiveReporting {
     }
     fun callMail(c:Context)=prefs(c).getBoolean("callMail",true)
     fun callImages(c:Context)=prefs(c).getBoolean("callImages",false)
-    fun callReview(c: Context, patient: String, id: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}) {
+    fun callReview(c: Context, patient: String, id: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(), onStored:(Boolean)->Unit={}, review:String?=null, active:()->Boolean={true}) {
         worker.execute {
             val stored=runCatching {
                 check(owner(c)==patient)
                 if(!callMail(c))return@runCatching true
-                put(c, patient, id, "call", texts, attachments)
+                fun valid()=owner(c)==patient && active() && callMail(c) &&
+                    com.rehab2.calls.ReviewPermission.maySend(id,review,com.rehab2.calls.CallTranscription.revision(c,patient))
+                check(valid())
+                put(c, patient, id, "call", texts, attachments,review=review,valid=::valid)
             }.getOrElse { status=com.rehab2.settings.L10n.message("screen.monitor.442f4dc1f3c8").copy(failed=true);false }
             onStored(stored)
             if(stored)runCatching { flushAndSend(c) }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.7d06479a1af0") }
@@ -109,7 +112,7 @@ object LiveReporting {
         }.onFailure { status=com.rehab2.settings.L10n.message("screen.monitor.ec95c81ae4b9") } }
     }
     private fun put(c: Context, patient: String, id: String, kind: String, texts: Map<String,String>, attachments: JSONArray = JSONArray(),
-                    optedIn:List<String>?=null, config:Long=0, closedAt:Long=0): Boolean {
+                    optedIn:List<String>?=null, config:Long=0, closedAt:Long=0,review:String?=null,valid:()->Boolean={true}): Boolean {
         require(attachments.length()<=3 && attachments.toString().length<=850000)
         val to = optedIn ?: AacEmailRecipients.load(c).map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (to.isEmpty()) { status = com.rehab2.settings.L10n.message("screen.monitor.09e147cb0ca0"); return false }
@@ -120,7 +123,8 @@ object LiveReporting {
         val deliveries=JSONArray(to.map{address->val language=L10n.recipient(c,address)?:L10n.professional(c);val text=texts.getValue(language)
             JSONObject().put("id",id+"-"+L10n.recipientKey(address).take(12)).put("to",JSONArray(listOf(address))).put("language",language)
                 .put("text",if(text.length>24000)text.take(23800)+"\n"+L10n.text("mail.truncated",language) else text).put("state","waiting")})
-        save(file, JSONObject().put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("closedAt",closedAt).put("createdAt", System.currentTimeMillis())
+        check(valid())
+        save(file, JSONObject().put("reviewRevision",review).put("id", id).put("patient", patient).put("kind", kind).put("config",config).put("closedAt",closedAt).put("createdAt", System.currentTimeMillis())
             .put("to", JSONArray(to)).put("deliveries",deliveries).put("attachments",attachments).put("state", "waiting").put("attempts", 0).put("nextAt", 0))
         status = com.rehab2.settings.L10n.message("screen.monitor.df92313af302")
         return true
@@ -189,12 +193,20 @@ object LiveReporting {
             if (age > 7 * 86400000L) { file.delete(); return@forEach }
             if (row.optString("state") in setOf("accepted", "expired", "cancelled", "manual_review")) return@forEach
             val kind=row.getString("kind")
+            if(kind=="call" && !row.has("reviewRevision") &&
+                !com.rehab2.calls.ReviewPermission.maySend(row.getString("id"),null,"")){
+                // A legacy queue item cannot establish the permission it was
+                // created under. Retain it for review, never authorize by guessing.
+                row.put("state","manual_review");save(file,row);return@forEach
+            }
             val summary=kind in ScheduledReports.defaults
             if(summary&&!profileReady)return@forEach
             fun approved():Boolean {
                 if(!summary && kind!="call")return true
                 val targets=row.getJSONArray("to").let{a->(0 until a.length()).map{a.getString(it)}}
                 if(summary)return ScheduledReports.allowed(c,patient,kind,row.optLong("config"),targets)
+                if(!com.rehab2.calls.ReviewPermission.maySend(row.getString("id"),row.optString("reviewRevision",""),
+                    com.rehab2.calls.CallTranscription.revision(c,patient)))return false
                 val files=row.optJSONArray("attachments")?:JSONArray()
                 val usesImages=(0 until files.length()).any{
                     files.getJSONObject(it).optString("filename")=="uporabljene-ikone.jpg"
@@ -228,6 +240,7 @@ object LiveReporting {
                 }
                 // Compatible with deployed mail service. The translated body names the period.
                 request.remove("config")
+                request.remove("reviewRevision")
                 request.remove("firstAttempt")
                 if(summary) request.put("summaryKind",kind)
                 else if(kind=="events") request.put("stream","events")

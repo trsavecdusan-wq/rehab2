@@ -37,14 +37,14 @@ object DevelopmentDrafts {
         return (0 until array.length()).map { array.getJSONObject(it) }
     }
     @Synchronized fun rows(c:Context,patient:String=owner(c))=journal(c,patient,false)
-    private fun write(c:Context,patient:String,rows:List<JSONObject>,prior:List<JSONObject>?=null) {
+    private fun write(c:Context,patient:String,rows:List<JSONObject>,prior:List<JSONObject>?=null,permitted:()->Boolean={true}) {
         check(owner(c)==patient) { fail("profileChanged") }
         com.rehab2.data.RehabDatabase(c).use{db->
-            DraftJournal(db,patient).commit(rows,prior){owner(c)==patient}
+            DraftJournal(db,patient).commit(rows,prior){owner(c)==patient && permitted()}
         }
     }
-    @Synchronized fun propose(c:Context,patient:String,question:String,missing:String,reason:String,nearest:String,session:String,time:Long) {
-        if(owner(c)!=patient)return
+    @Synchronized fun propose(c:Context,patient:String,question:String,missing:String,reason:String,nearest:String,session:String,time:Long,permitted:()->Boolean) {
+        if(owner(c)!=patient || !permitted())return
         val key=MessageDigest.getInstance("SHA-256").digest(listOf(question.trim().lowercase(),missing,reason).joinToString("\n").toByteArray()).joinToString(""){"%02x".format(it)}
         val all=rows(c,patient)
         // Rejection survives sessions; a new timestamp alone is not new evidence.
@@ -55,30 +55,30 @@ object DevelopmentDrafts {
             .put("missing",missing.take(200)).put("reason",reason.take(1000)).put("nearest",nearest.take(200))
             .put("session",session).put("elapsedMs",time).put("createdAt",System.currentTimeMillis())
             .put("baseLanguage",L10n.ui(c)).put("parent","").put("motif","").put("labelSl","").put("labelUk","").put("speechSl","").put("speechUk","")
-        write(c,patient,all+row)
+        write(c,patient,all+row,permitted=permitted)
     }
-    @Synchronized fun proposeCall(c:Context,patient:String,p:JSONObject,session:String) {
-        if(owner(c)!=patient)return
+    @Synchronized fun proposeCall(c:Context,patient:String,p:JSONObject,session:String,permitted:()->Boolean) {
+        if(owner(c)!=patient || !permitted())return
         val question=p.optString("question");val incomingLabels=DraftContent.values(p,"label")
         val base=DraftContent.base(p);val label=incomingLabels[base]?:incomingLabels.values.firstOrNull().orEmpty()
         if(label.isBlank())return
         val all=rows(c,patient)
         if(all.any { old->DraftContent.values(old,"label").values.any { previous->incomingLabels.values.any{it.equals(previous,true)} } || old.optString("missing").equals(label,true) })return
-        propose(c,patient,question,label,p.optString("reason"),"",session,0)
+        propose(c,patient,question,label,p.optString("reason"),"",session,0,permitted)
         val row=rows(c,patient).firstOrNull { it.optString("question")==question && it.optString("missing")==label && it.optString("state")=="pending" }?:return
         row.put("baseLanguage",base)
         DraftContent.copyIncoming(row,p)
-        save(c,patient,row,false)
+        save(c,patient,row,false,permitted)
         val encoded=p.optString("imageJpeg")
-        if(encoded.isNotBlank() && encoded.length<=280000)runCatching {
+        if(encoded.isNotBlank() && encoded.length<=280000 && permitted())runCatching {
             val temp=File.createTempFile("draft-", ".jpg",directory(c,patient))
             try {
                 temp.writeBytes(android.util.Base64.decode(encoded,android.util.Base64.DEFAULT))
-                importImage(c,patient,row.getString("id"),Uri.fromFile(temp))
+                importImage(c,patient,row.getString("id"),Uri.fromFile(temp),permitted)
             } finally { temp.delete() }
         }
     }
-    @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false) {
+    @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false,permitted:()->Boolean={true}) {
         val all=rows(c,patient);check(all.any { it.getString("id")==row.getString("id") })
         val old=all.first { it.getString("id")==row.getString("id") }
         var preserve=false
@@ -100,14 +100,14 @@ object DevelopmentDrafts {
             row.put("state","approved").put("approvedAt",System.currentTimeMillis())
             row.remove("hadApproval")
         }
-        write(c,patient,all.map { if(it.getString("id")==row.getString("id"))row else it },if(preserve)all else null)
+        write(c,patient,all.map { if(it.getString("id")==row.getString("id"))row else it },if(preserve)all else null,permitted)
     }
     @Synchronized fun restore(c:Context,patient:String) {
         check(owner(c)==patient) { fail("profileChanged") }
         write(c,patient,journal(c,patient,true))
     }
-    @Synchronized fun importImage(c:Context,patient:String,id:String,uri:Uri) {
-        check(owner(c)==patient && rows(c,patient).any { it.getString("id")==id })
+    @Synchronized fun importImage(c:Context,patient:String,id:String,uri:Uri,permitted:()->Boolean={true}) {
+        check(permitted() && owner(c)==patient && rows(c,patient).any { it.getString("id")==id })
         val target=File(directory(c,patient),"$id-${UUID.randomUUID()}.img");val pending=File(target.path+".pending")
         try {
             c.contentResolver.openInputStream(uri)!!.use { input -> pending.outputStream().use { out ->
@@ -117,8 +117,11 @@ object DevelopmentDrafts {
             } }
             val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true };BitmapFactory.decodeFile(pending.path,bounds)
             check(bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192){fail("imageUnreadable")}
+            check(permitted() && owner(c)==patient)
             android.system.Os.rename(pending.path,target.path)
-            val row=rows(c,patient).first { it.getString("id")==id };row.put("image",target.name);save(c,patient,row)
+            val row=rows(c,patient).first { it.getString("id")==id }
+            row.put("image",target.name)
+            save(c,patient,row,false,permitted)
         } finally { pending.delete() }
     }
     fun image(c:Context,patient:String,id:String):File? {

@@ -24,3 +24,16 @@ class CallCaptureScope(private val session:String) {
 
     @Synchronized fun close(){closed=true}
 }
+
+/** A transcript can cross an asynchronous boundary only under its original
+ * consent. Rows without evidence can still deliver a metadata-only report. */
+object ReviewPermission {
+    fun permits(original:String,current:String,stopped:Boolean):Boolean =
+        !stopped && original.isNotBlank() && original==current
+    fun maySend(id:String,stamp:String?,current:String):Boolean {
+        if(id.startsWith("missed-") || id.startsWith("call-test-"))return true
+        if(!id.startsWith("call-"))return false
+        if(stamp=="metadata")return true
+        return stamp!=null && permits(stamp,current,false)
+    }
+}

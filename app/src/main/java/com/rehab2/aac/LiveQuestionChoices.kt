@@ -45,7 +45,7 @@ object LiveQuestionChoices {
     fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
     fun item(id:String)=items.get(id)
     fun questionActive()=state.current!=null
-    fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?=null) {
+    fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?,permitted:()->Boolean) {
         // Called on main only after capture-generation, foreground and speech-overlap checks.
         val endedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-endMs)
         val startedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-startMs)
@@ -55,7 +55,13 @@ object LiveQuestionChoices {
         val submittedAt=SystemClock.elapsedRealtime()
         val epoch=revision
         val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(owner)
+        // Re-use the exact capture authorization (including its original
+        // generation, server session, local owner and OS permission). Merely
+        // re-enabling discovery cannot authorize a previous question.
+        fun authorized()=runCatching{permitted() && LiveCapture.questionSessionValid(sessionId,owner)}.getOrDefault(false)
+        fun discover()=runCatching{LiveCaptureSettings.load(c).discover && authorized()}.getOrDefault(false)
         io.execute {
+            if(!authorized())return@execute
             val stamp=runCatching{com.rehab2.aac.ai.AacObservation.snapshot(c,owner)}.getOrNull()
             val catalog=runCatching { LiveSuggestions.catalog(c).filter { it.activeForPatient } }.getOrDefault(emptyList())
             val names=catalog.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
@@ -66,7 +72,7 @@ object LiveQuestionChoices {
                 AnswerMemory.offer(c,owner,decision.language,decision.ids,actor) else null
             val ranked=memory?.ids ?: decision?.ids.orEmpty()
             main.post {
-                if(epoch!=revision || !LiveCapture.questionSessionValid(sessionId,owner) ||
+                if(epoch!=revision || !authorized() ||
                     runCatching { AacPatientImages.store(c).currentPatientId() }.getOrNull()!=owner) {
                     LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.invalidated"));return@post
                 }
@@ -87,9 +93,8 @@ object LiveQuestionChoices {
                 }
                 LiveTestSession.record("question_candidates", decision.ids.joinToString())
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
-                if(LiveCaptureSettings.load(c).discover && (decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))) io.execute {
-                    if(!LiveCaptureSettings.load(c).discover || !LiveCapture.questionSessionValid(sessionId,owner))return@execute
-                    runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs) }
+                if(discover() && (decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))) io.execute {
+                    runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs,::discover) }
                 }
             }
         }

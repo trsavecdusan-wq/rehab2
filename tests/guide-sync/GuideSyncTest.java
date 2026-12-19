@@ -359,6 +359,14 @@ public class GuideSyncTest {
             rejects(()->a.commit(rows,legacy,()->gate.getAndDecrement()>0));
             ok(a.read(false).size()==1 && a.read(true)==null);
         }
+        var audio=new com.rehab2.aac.CaptureEvidence(owner,"original","audio");
+        for(int abort=0;abort<3;abort++){
+            var gate=new java.util.concurrent.atomic.AtomicInteger(abort);
+            // Discovery is already on again but the original lease is gone.
+            rejects(()->a.commit(rows,legacy,()->audio.permits(owner,"original",5,
+                gate.getAndDecrement()>0?5:7,true,true,false)));
+            ok(a.read(false).size()==1 && a.read(true)==null);
+        }
         a.commit(rows,legacy,()->true);
         var again=new com.rehab2.aac.DraftJournal(db,owner);
         ok(again.read(false).size()==200&&again.read(true).size()==1);
@@ -677,6 +685,19 @@ public class GuideSyncTest {
         ok(com.rehab2.aac.ReviewRoutes.ids("x,".repeat(16)+"x").isEmpty());
         verifyTrainingScope();
         callImageBinding();
+        var review=com.rehab2.calls.ReviewPermission.INSTANCE;
+        for(String name:List.of("call-final-a","call-a-7")){
+            ok(review.maySend(name,"initial","initial"));
+            ok(!review.maySend(name,"initial",""));
+            ok(!review.maySend(name,"initial","new-permission"));
+            ok(!review.maySend(name,null,"initial"));
+            ok(!review.maySend(name,"",""));
+            ok(review.maySend(name,"metadata",""));
+        }
+        ok(!review.permits("original","original",true));
+        ok(!review.permits("","",false));
+        ok(review.maySend("missed-x",null,"") && review.maySend("call-test-a",null,""));
+        ok(!review.maySend("other",null,"initial"));
         var grant=new com.rehab2.calls.CallCaptureScope("synthetic-session");
         ok(!grant.permits("synthetic-session",-1,true));
         ok(!grant.observe("synthetic-session",1,false,true));

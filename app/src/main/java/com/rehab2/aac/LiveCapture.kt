@@ -432,7 +432,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 if(kind=="audio")audioVerified=true else cameraVerified=true
                 if(kind=="audio" && original.isNotBlank()) main.post {
                     if(permitted() && audioGate.accepts(speech))
-                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body)
+                        LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body,::permitted)
                     else LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleDisplay"))
                 }
                 status=com.rehab2.settings.L10n.message("screen.monitor.39e0fe099a90", "p0" to (if(mic) if(audioVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.81a35fe2a783") else com.rehab2.settings.L10n.message("screen.monitor.1afac640b4cc")), "p1" to (if(camera) if(cameraVerified) com.rehab2.settings.L10n.message("screen.monitor.ea6ec146ddab") else com.rehab2.settings.L10n.message("screen.monitor.2a86234bcf3a") else com.rehab2.settings.L10n.message("screen.monitor.572e0228f5a1")))

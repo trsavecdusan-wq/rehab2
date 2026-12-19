@@ -42,9 +42,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     @Volatile private var closed=false
     private val captureScope=CallCaptureScope(call.id)
     @Volatile private var captureEnded=call.transcriptStopped
+    private val reviewRevision=if(call.role=="patient")CallTranscription.revision(activity,call.patient) else ""
     private fun captureAllowed()=!captureEnded&&!closed&&CallNetwork.active?.id==call.id&&
         (if(call.role=="peer")CallNetwork.peer(activity) else !CallNetwork.peer(activity)&&CallContactStore.patient(activity)==call.patient)&&
-        CallTranscription.enabled(activity)
+        CallTranscription.enabled(activity) &&
+        (call.role=="peer" || ReviewPermission.permits(reviewRevision,CallTranscription.revision(activity,call.patient),call.transcriptStopped))
     private fun permitsCapture(epoch:Long)=captureScope.permits(call.id,epoch,captureAllowed())
     private val ui=android.os.Handler(android.os.Looper.getMainLooper())
     private val speechGate=SpeechStartGate(object:SpeechStartGate.Driver {
@@ -208,7 +210,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                             }
                         }
                         if(sensitive)check(permitsCapture(epoch))
-                        if(action=="review")CallReview.accept(activity,call,result)
+                        if(action=="review")CallReview.accept(activity,call,result,reviewRevision){permitsCapture(epoch)}
                     }
                 }
                 running?.let{requests.remove(it)}

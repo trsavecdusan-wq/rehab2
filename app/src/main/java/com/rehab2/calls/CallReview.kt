@@ -19,7 +19,7 @@ object CallReview {
         if(list.size<100)list.add(Used(label.take(500),ref))
         while(selections.size>10)selections.remove(selections.keys.first())
     }
-    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,onStored:(Boolean)->Unit={}) {
+    @Synchronized fun finish(c:Context,call:CallNetwork.Active,result:JSONObject,stamp:String,onStored:(Boolean)->Unit={}) {
         if(call.role!="patient"||CallContactStore.patient(c)!=call.patient){onStored(false);return}
         val info=result.optJSONObject("call")?:JSONObject()
         L10n.init(c)
@@ -28,10 +28,13 @@ object CallReview {
         val persisted=CallReportQueue.selections(c,call)
         val used=if(persisted.length()>0)(0 until persisted.length()).map { val r=persisted.getJSONObject(it);Used(r.getString("label"),r.optJSONObject("catalogImage")) }else selections[call.id].orEmpty()
         val headers=L10n.supported().associateWith{MailReports.callHeader(it,patient,contact,call.caller,info,used.map{v->v.label})}
-        val permitted=info.optBoolean("transcription",false)&&CallTranscription.enabled(c)
+        fun current()=ReviewPermission.permits(stamp,CallTranscription.revision(c,call.patient),call.transcriptStopped)
+        val permitted=info.optBoolean("transcription",false)&&current()
         val rows=if(permitted)result.optJSONArray("rows")?:JSONArray() else JSONArray()
         val proposals=if(permitted)result.optJSONArray("proposals")?:JSONArray() else JSONArray()
-        if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
+        fun discover()=current() && LiveCaptureSettings.load(c).discover
+        if(proposals.length()>0 && discover())for(i in 0 until proposals.length())
+            DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id,::discover)
         val attachments=JSONArray()
         if(LiveReporting.callImages(c) && proposals.length()==0 && used.isNotEmpty())runCatching {
             val catalog=LiveSuggestions.catalog(c).filter{it.activeForPatient}.groupBy{it.id}
@@ -58,9 +61,9 @@ object CallReview {
             bitmap.recycle()
             if(bytes.size()<=210000)attachments.put(JSONObject().put("filename","uporabljene-ikone.jpg").put("content",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)))
         }
-        if(CallContactStore.patient(c)!=call.patient || (permitted&&!CallTranscription.enabled(c))){onStored(false);return}
+        if(CallContactStore.patient(c)!=call.patient || (permitted&&!current())){onStored(false);return}
         if(attachments.length()>0&&!LiveReporting.callImages(c))attachments.remove(0)
-        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored)
+        sendReport(c,call.patient,"call-final-"+call.id,(0 until rows.length()).map{rows.getJSONObject(it)},proposals,result.optBoolean("reviewUnavailable"),prefix=headers,extra=attachments,onStored=onStored,stamp=if(permitted)stamp else "metadata",active={!permitted||current()})
     }
     private val cursors=linkedMapOf<String,Int>()
     @Synchronized fun cursor(id:String)=cursors[id]?:0
@@ -69,16 +72,20 @@ object CallReview {
             .filter { it.isNotBlank() }.distinct().take(100)
         return JSONArray((drafts+LiveSuggestions.catalog(c).flatMap { listOfNotNull(it.labelSl,it.labelUk) }).distinct().take(300).map { it.take(160) })
     }
-    @Synchronized fun accept(c:Context,call:CallNetwork.Active,result:JSONObject) {
+    @Synchronized fun accept(c:Context,call:CallNetwork.Active,result:JSONObject,stamp:String,capture:()->Boolean) {
         if(call.role!="patient"||CallNetwork.peer(c)||CallContactStore.patient(c)!=call.patient)return
-        if(!CallTranscription.enabled(c))return
+        fun current()=capture() && ReviewPermission.permits(stamp,CallTranscription.revision(c,call.patient),call.transcriptStopped)
+        if(!current())return
         val rows=result.optJSONArray("rows")?:return
         val fresh=(0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optInt("seq")>cursor(call.id) }
         if(fresh.isEmpty())return
         val proposals=result.optJSONArray("proposals")?:JSONArray()
-        if(com.rehab2.aac.LiveCaptureSettings.load(c).discover)for(i in 0 until proposals.length())DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id)
+        fun discover()=current() && LiveCaptureSettings.load(c).discover
+        if(proposals.length()>0 && discover())for(i in 0 until proposals.length())
+            DevelopmentDrafts.proposeCall(c,call.patient,proposals.getJSONObject(i),call.id,::discover)
         val last=fresh.maxOf { it.optInt("seq") }
-        sendReport(c,call.patient,"call-"+call.id+"-"+last,fresh,proposals,result.optBoolean("reviewUnavailable"))
+        if(!current())return
+        sendReport(c,call.patient,"call-"+call.id+"-"+last,fresh,proposals,result.optBoolean("reviewUnavailable"),stamp=stamp,active=::current)
         cursors[call.id]=last;while(cursors.size>20)cursors.remove(cursors.keys.first())
     }
     /** Caregiver-only test uses a fixed synthetic example; never adds a patient draft. */
@@ -99,12 +106,12 @@ object CallReview {
         sendReport(c,patient,"call-test-"+java.util.UUID.randomUUID(),(0 until rows.length()).map { rows.getJSONObject(it) },proposals,false,true)
         return proposals.length()
     }
-    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:Map<String,String> = emptyMap(),extra:JSONArray=JSONArray(),onStored:(Boolean)->Unit={}) {
+    private fun sendReport(c:Context,patient:String,id:String,fresh:List<JSONObject>,proposals:JSONArray,reviewUnavailable:Boolean,synthetic:Boolean=false,prefix:Map<String,String> = emptyMap(),extra:JSONArray=JSONArray(),onStored:(Boolean)->Unit={},stamp:String?=null,active:()->Boolean={true}) {
         L10n.init(c)
         val attachments=JSONArray(extra.toString())
         for(i in 0 until proposals.length()) {val image=proposals.getJSONObject(i).optString("imageJpeg").takeIf{it.isNotBlank()&&it.length<=280000}
             if(image!=null)attachments.put(JSONObject().put("filename","draft-${i+1}.jpg").put("content",image))}
         val texts=L10n.supported().associateWith{language->prefix[language].orEmpty()+MailReports.callBody(language,fresh,proposals,reviewUnavailable,synthetic)}
-        LiveReporting.callReview(c,patient,id,texts,attachments,onStored)
+        LiveReporting.callReview(c,patient,id,texts,attachments,onStored,stamp,active)
     }
 }
