@@ -27,6 +27,64 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private lateinit var patient: String
     private lateinit var root: LinearLayout
+    private var grantBusy=false
+    private fun grantDialog(){
+        if(grantBusy || patient!=CallContactStore.patient(this) || com.rehab2.calls.CallNetwork.peer(this))return
+        fun label(key:String)=t("profile.sync.$key")
+        AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp"))
+            .setNegativeButton(t("call.back"),null)
+            .setNeutralButton(label("export")){_,_->requestDocument.launch("REHAB-request.json")}
+            .setPositiveButton(label("import")){_,_->chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
+            .show()
+    }
+
+    private val requestDocument=registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null)processGrant(uri,false)
+    }
+    private val chooseApproval=registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)processGrant(uri,true)
+    }
+
+    private fun processGrant(uri:android.net.Uri,install:Boolean){
+        if(!::patient.isInitialized || grantBusy || isFinishing || isDestroyed ||
+            patient!=CallContactStore.patient(this) || uri.scheme!="content")return
+        val owner=patient
+        val app=applicationContext
+        grantBusy=true
+        Thread({
+            val ok=runCatching {
+                val registration=com.rehab2.security.ProfileRegistration
+                if(install){
+                    val packet=checkNotNull(app.contentResolver.openInputStream(uri)).use{stream->
+                        val buffer=ByteArray(8193)
+                        var size=0
+                        while(size<buffer.size){
+                            val n=stream.read(buffer,size,buffer.size-size)
+                            if(n<0)break
+                            check(n>0)
+                            size+=n
+                        }
+                        check(size in 1..8192)
+                        buffer.copyOf(size)
+                    }
+                    try{registration.install(app,owner,packet)}finally{packet.fill(0)}
+                }else{
+                    val request=registration.request(app,owner)
+                    checkNotNull(app.contentResolver.openOutputStream(uri,"wt")).use{it.write(request)}
+                }
+            }.isSuccess
+            runOnUiThread{
+                grantBusy=false
+                if(!isFinishing && !isDestroyed && CallContactStore.patient(this)==owner){
+                    val key=when{!ok->"grantError";install->"granted";else->"exported"}
+                    Toast.makeText(this,t("profile.sync.$key"),Toast.LENGTH_LONG).show()
+                    if(ok && install)showProfileSync(owner)
+                }
+            }
+        },"rehab-profile-approval").start()
+    }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (!consumeGrant()) { finish(); return }
@@ -54,6 +112,7 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if(!com.rehab2.calls.CallNetwork.peer(this)){
             button(t("call.binding.title")) { tabletBinding() }
             button(t("profile.sync.title")) { showProfileSync(patient) }
+            if(android.os.Build.VERSION.SDK_INT>=23)button(t("profile.sync.access")){grantDialog()}
         }
         button(t("call.history")) { com.rehab2.calls.CallMissed.showHistory(this) }
         button(t("call.previewGrid")) {

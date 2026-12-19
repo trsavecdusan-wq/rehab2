@@ -233,6 +233,7 @@ object LiveReporting {
                 else if(kind=="events") request.put("stream","events")
                 com.rehab2.data.ProfileExchange.current(c,patient)?.let { grant->
                     grant.requireCurrent(c)
+                    if(grant.pin.isNotEmpty())request.put("approvalHash",grant.pin)
                     request.put("sharedProfile",grant.shared).put("sharedEpoch",grant.epoch)
                         .put("catalog",grant.catalog).put("inventory",grant.inventory)
                 }

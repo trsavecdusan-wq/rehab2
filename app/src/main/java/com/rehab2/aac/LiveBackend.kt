@@ -75,9 +75,27 @@ object LiveBackend {
         check(token.length in 32..256 && !token.startsWith("sk-") && '.' !in token)
         return java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it)}
     }
+    @Synchronized internal fun saveGrant(c:Context,profile:String,previous:Long,grant:JSONObject) {
+        check(LiveReporting.owner(c)==profile && profile==grant.getString("profile"))
+        check(tabletFingerprint(c)==grant.getString("device"))
+        val cfg=configuration(c)
+        val grants=if(cfg.has("profileGrants"))cfg.getJSONObject("profileGrants") else JSONObject()
+        check((grants.optJSONObject(profile)?.getLong("epoch")?:0L)==previous && grant.getLong("epoch")>previous)
+        for(other in grants.keys()){
+            if(other!=profile)check(grants.getJSONObject(other).getString("shared")!=grant.getString("shared"))
+        }
+        settings(c).save(cfg.put("profileGrants",grants.put(profile,grant)))
+    }
+
     @Synchronized fun save(c: Context, url: String, token: String) {
         val base=endpoint(url)
         requireSetting(token.length in 32..256 && !token.startsWith("sk-"), "screen.monitor.64ffe67c2461")
+        val previous=settings(c).readSnapshot()
+        if(previous!=null && previous.has("profileGrants")){
+            // Re-saving the same identity is a no-op. A credential change needs a separate reviewed migration.
+            check(endpoint(previous.getString("url"))==base && decryptToken(previous)==token)
+            return
+        }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         // Bind endpoint and encrypted device token in one authenticated, recoverable record.

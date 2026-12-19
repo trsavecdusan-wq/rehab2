@@ -309,7 +309,9 @@ test('Offline activation requires distinct sealed packages approved for every ta
     for(const field of ['inventory','catalog','epoch','shared']){
       await assert.rejects(bind(i,{[field]:'other'}),{status:412});
     }
-    const status=await api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2}));
+    await assert.rejects(api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2})),{status:403});
+    await assert.rejects(api.handle(members[i].owner,'changes',body(i,{exchangeVersion:2,approvalHash:pin(1-i)})),{status:403});
+    const status=await api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,approvalHash:pin(i)}));
     assert.ok(!JSON.stringify(status).includes(pin(i)));
   }
   clock=500;

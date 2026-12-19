@@ -20,9 +20,10 @@ import java.util.UUID
 internal object ProfileExchange {
     private const val ORIGIN="https://novarehab-backend.onrender.com"
     data class Grant(val local:String,val shared:String,val epoch:Long,val device:String,val permission:Long,
-                     val catalog:String,val inventory:String) {
+                     val catalog:String,val inventory:String,val pin:String="",val start:Long=0,val end:Long=Long.MAX_VALUE) {
+        fun active()=System.currentTimeMillis() in start until end
         fun requireCurrent(c:Context) {
-            check(local==LiveReporting.owner(c) && current(c,local)==this)
+            check(active() && local==LiveReporting.owner(c) && current(c,local)==this)
         }
         fun outbox()=OutboxScope(device,permission,catalog,inventory)
         fun authorized(db:RehabDatabase):Boolean {
@@ -31,7 +32,7 @@ internal object ProfileExchange {
         }
         fun key(c:Context):javax.crypto.SecretKey {
             requireCurrent(c)
-            return DeviceKey.get("rehab-profile-v1:$device:$local:$shared:$epoch",false)
+            return DeviceKey.get(if(pin.isEmpty())"rehab-profile-v1:$device:$local:$shared:$epoch" else "rehab-grant-v2:$pin",false)
         }
     }
 
@@ -39,7 +40,10 @@ internal object ProfileExchange {
         if(CallNetwork.peer(c))return null
         val row=LiveBackend.profileGrant(c,local)?:return null
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
-            row.optString("catalog",""),row.optString("inventory",""))
+            row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
+            row.optLong("start",0),row.optLong("end",Long.MAX_VALUE))
+        if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
+            row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
             grant.device==LiveBackend.tabletFingerprint(c))
         return grant
@@ -103,6 +107,7 @@ internal object ProfileExchange {
                       val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
+        if(!g.active())return Status("denied")
         g.requireCurrent(c)
         return RehabDatabase(c).use { db->
             val row=previous(db,g)
@@ -122,6 +127,7 @@ internal object ProfileExchange {
     // advances the success time. Do not copy exception messages or response bodies.
     @Synchronized fun catchUp(c:Context,patient:String,manual:Boolean=false):Boolean {
         val g=current(c,patient)?:return true // Local-only reports continue to work.
+        if(!g.active())return false
         g.requireCurrent(c)
         val row=RehabDatabase(c).use {previous(it,g)}
         val result=try {
@@ -154,6 +160,7 @@ internal object ProfileExchange {
         allowed()
         val identity=JSONObject().put("exchangeVersion",2).put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
             .put("catalog",grant.catalog).put("inventory",grant.inventory)
+        if(grant.pin.isNotEmpty())identity.put("approvalHash",grant.pin)
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
             allowed()
             return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
@@ -161,6 +168,7 @@ internal object ProfileExchange {
         }
         val server=request("binding")
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
+        if(grant.pin.isNotEmpty() && server.optInt("exchangeVersion")!=2)return "review"
         val devices=server.optJSONArray("devices")?:return "review"
         require(devices.length() in 1..12)
         val safe=JSONArray()

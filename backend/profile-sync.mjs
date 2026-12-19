@@ -83,12 +83,16 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       const call=body.kind==='call'&&typeof body.id==='string'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
       // An invalid grouped call must never fall back to a device-local mail receipt.
       if(body.kind==='call')ensure(call,409);
-      else if(body.kind!=='events')return {owner,body};
+      else if(body.kind!=='events'){
+        const {approvalHash,...standalone}=body;
+        return {owner,body:standalone};
+      }
       // Never reroute a pre-enrollment outbox automatically. A grouped sender must
       // name the same profile and have migrated old uncertain receipts first.
       ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
       ensure(body.sharedProfile===grant.shared && body.sharedEpoch===grant.epoch,409);
-      const {inventory,catalog,...report}=body;
+      if(grant.enrollment || body.approvalHash!==undefined)ensure(grant.enrollment && grant.enrollment===body.approvalHash,403);
+      const {inventory,catalog,approvalHash,...report}=body;
       if(!call&&body.summaryKind===undefined){
         ensure(body.stream==='events',409);
         return {owner,body:report};
@@ -111,6 +115,9 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         return result;
       };
       if(grant.v2)ensure(body.exchangeVersion===2,412);
+      if(action!=='binding' || body.enrollment===undefined){
+        if(grant.enrollment || body.approvalHash!==undefined)ensure(grant.enrollment && grant.enrollment===body.approvalHash,403);
+      }
       if(action==='binding'){
         // A pinned offline package is never returned by the service. Only a
         // locally held package for this exact device and review can be approved.
