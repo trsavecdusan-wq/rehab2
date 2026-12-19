@@ -32,27 +32,70 @@ object DirectSpeechUsage {
             .put("illustrations",total("illustrations",if(chars==null)1L else 0L))
     }
 
-    private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
-    fun attempted(c:Context,chars:Int) {
-        val app=c.applicationContext
-        val owner=AacPatientImages.store(app).currentPatientId()
-        record(app,owner,chars)
+    // Limits are opt-in per profile and device. Meter only a network dispatch,
+    // never cached playback. Changing a limit does not reset consumed slots.
+    private const val POLICY="direct_limits_v1"
+    data class Policy(val revision:Long,val speech:Int,val images:Int,val month:String,
+        val usedSpeech:Long,val usedImages:Long)
+    fun parseLimit(raw:String):Int{
+        val value=raw.trim()
+        if(value.isEmpty())return -1
+        require(value.matches(Regex("0|[1-9][0-9]{0,6}")))
+        return value.toInt()
     }
+    fun policy(db:RehabDatabase,owner:String,period:String):Policy{
+        require(period.matches(Regex("[0-9]{4}-(0[1-9]|1[0-2])")))
+        val row=db.record(owner,"state",POLICY)?:return Policy(0,-1,-1,period,0,0)
+        val v=row.value
+        fun num(key:String):Long{
+            val field=v.get(key)
+            check(field is Int || field is Long)
+            return (field as Number).toLong()
+        }
+        val stamp=v.getString("month")
+        check(stamp.matches(Regex("[0-9]{4}-(0[1-9]|1[0-2])")) && stamp<=period)
+        val speech=num("speech")
+        val images=num("images")
+        check(speech in -1L..9999999L && images in -1L..9999999L)
+        fun used(key:String)=num(key).also{check(it in 0L..9999999L)}.let{if(stamp==period)it else 0L}
+        return Policy(row.revision,speech.toInt(),images.toInt(),period,used("usedSpeech"),used("usedImages"))
+    }
+    private fun save(db:RehabDatabase,owner:String,p:Policy){
+        db.put(owner,"state",POLICY,p.revision,JSONObject().put("month",p.month)
+            .put("speech",p.speech).put("images",p.images)
+            .put("usedSpeech",p.usedSpeech).put("usedImages",p.usedImages))
+    }
+    fun edit(db:RehabDatabase,owner:String,prior:Policy,speech:String,images:String,valid:()->Boolean)=db.atomic{
+        check(valid() && policy(db,owner,month(System.currentTimeMillis()))==prior)
+        save(db,owner,prior.copy(speech=parseLimit(speech),images=parseLimit(images)))
+        check(valid())
+    }
+    fun reserve(db:RehabDatabase,owner:String,chars:Int?,period:String,valid:()->Boolean):Boolean=db.atomic{
+        check(valid())
+        require(chars==null || chars>0)
+        val limits=policy(db,owner,period)
+        val limit=if(chars==null)limits.images else limits.speech
+        if(limit>=0){
+            val used=if(chars==null)limits.usedImages else limits.usedSpeech
+            if(used>=limit)return@atomic false
+            save(db,owner,if(chars==null)limits.copy(usedImages=used+1) else limits.copy(usedSpeech=used+1))
+        }
+        val p=UsageStore(db).permission(owner)
+        if(p.enabled){
+            val old=db.record(owner,"state",ID)
+            check((old?.value?.optString("month")?:"")<=period)
+            db.put(owner,"state",ID,old?.revision?:0,increment(old?.value,period,p.revision,chars))
+        }
+        check(valid())
+        true
+    }
+    // Both provider clients already run on worker threads. Make the decision
+    // before sending. A pending queue must not count against a later consent.
+    fun attempted(c:Context,chars:Int)=record(c.applicationContext,AacPatientImages.store(c).currentPatientId(),chars)
     fun illustration(c:Context,patient:String)=record(c.applicationContext,patient,null)
-    private fun record(app:Context,owner:String,chars:Int?){
-        val at=System.currentTimeMillis()
-        worker.execute {
-            runCatching {
-                if(AacPatientImages.store(app).currentPatientId()!=owner)return@runCatching
-                RehabDatabase(app).use { db->db.atomic {
-                    val p=UsageStore(db).permission(owner)
-                    if(!p.enabled)return@atomic
-                    val old=db.record(owner,"state",ID)
-                    val period=month(at)
-                    if((old?.value?.optString("month")?:"")>period)return@atomic
-                    db.put(owner,"state",ID,old?.revision?:0,increment(old?.value,period,p.revision,chars))
-                } }
-            }
+    private fun record(app:Context,owner:String,chars:Int?)=RehabDatabase(app).use{db->
+        reserve(db,owner,chars,month(System.currentTimeMillis())){
+            AacPatientImages.store(app).currentPatientId()==owner
         }
     }
 

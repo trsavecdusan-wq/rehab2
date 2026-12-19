@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 class OpenAiAacSpeechApiClient(context: Context, private val previewConfig: AacSpeechApiConfig? = null) : AacSpeechApiClient {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val httpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val httpClient = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -53,7 +53,10 @@ class OpenAiAacSpeechApiClient(context: Context, private val previewConfig: AacS
                 .post(requestJson.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            runCatching { com.rehab2.rehabilitation.DirectSpeechUsage.attempted(appContext,trimmedText.codePointCount(0,trimmedText.length)) }
+            if(!com.rehab2.rehabilitation.DirectSpeechUsage.attempted(appContext,trimmedText.codePointCount(0,trimmedText.length))){
+                mainHandler.post { Toast.makeText(appContext,com.rehab2.settings.L10n.uiText(appContext,"cost.reached"),Toast.LENGTH_SHORT).show() }
+                return null
+            }
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.e(TAG, "OpenAI speech failed: HTTP ${response.code}")

@@ -286,9 +286,44 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         }
         label(t("screen.learningsettings.808f1c4dba88"))
     }
+    private fun limits(){
+        page(t("cost.limits"))
+        button(t("web.play.back")){budget()}
+        label(t("cost.limitScope"))
+        fun valid()=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner
+        work({
+            check(valid())
+            DirectSpeechUsage.policy(repo.db,owner,DirectSpeechUsage.month(System.currentTimeMillis()))
+        }){prior->
+            if(!valid()){finish();return@work}
+            fun field(key:String,value:Int,used:Long):EditText{
+                val title=com.rehab2.settings.L10n.text("cost."+key,userLanguage(),
+                    "used" to com.rehab2.settings.L10n.number(used,userLanguage()))
+                label(title)
+                return EditText(this).apply{
+                    inputType=android.text.InputType.TYPE_CLASS_NUMBER
+                    contentDescription=title
+                    hint=t("cost.unlimited")
+                    if(value>=0)setText(value.toString())
+                    root.addView(this)
+                }
+            }
+            val speechLimit=field("speechLimit",prior.speech,prior.usedSpeech)
+            val imageLimit=field("imageLimit",prior.images,prior.usedImages)
+            button(t("call.save")){
+                val speech=speechLimit.text.toString()
+                val images=imageLimit.text.toString()
+                if(runCatching{DirectSpeechUsage.parseLimit(speech);DirectSpeechUsage.parseLimit(images)}.isFailure){
+                    status.text=t("cost.invalid");return@button
+                }
+                work({DirectSpeechUsage.edit(repo.db,owner,prior,speech,images,::valid)}){budget()}
+            }
+        }
+    }
     private fun budget(){
         page(t("web.play.budget"))
         button(t("web.play.back")){menu()}
+        button(t("cost.limits")){limits()}
         label(t("cost.scope"))
         val token=screen
         worker.execute {

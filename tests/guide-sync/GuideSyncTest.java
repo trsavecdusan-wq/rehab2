@@ -194,6 +194,36 @@ public class GuideSyncTest {
     }
     static void directUsage(){
         var cost=DirectSpeechUsage.INSTANCE;
+        var db=new RehabDatabase();
+        String owner=id(),other=id(),month=cost.month(System.currentTimeMillis());
+        var policy=cost.policy(db,owner,month);
+        ok(policy.getSpeech()==-1 && policy.getImages()==-1 && cost.parseLimit("  ")==-1);
+        for(String bad:List.of("-1","1.5","00","10000000","1e3"))rejects(()->cost.parseLimit(bad));
+        ok(cost.reserve(db,owner,8,month,()->true) && cost.current(db,owner)==null);
+        cost.edit(db,owner,policy,"1","0",()->true);
+        rejects(()->cost.edit(db,owner,policy,"","",()->true));
+        ok(!cost.reserve(db,owner,null,month,()->true));
+        int[] checks={0};
+        rejects(()->cost.reserve(db,owner,5,month,()->++checks[0]==1));
+        ok(cost.policy(db,owner,month).getUsedSpeech()==0);
+        ok(cost.reserve(db,owner,5,month,()->true) && !cost.reserve(db,owner,5,month,()->true));
+        ok(cost.reserve(db,other,null,month,()->true));
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        ok(!cost.reserve(db,owner,3,month,()->true));
+        cost.edit(db,owner,cost.policy(db,owner,month),"1","2",()->true);
+        ok(!cost.reserve(db,owner,3,month,()->true));
+        ok(cost.reserve(db,owner,null,month,()->true));
+        ok(cost.current(db,owner).getLong("illustrations")==1);
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(3);
+        try{
+            var results=pool.invokeAll(Collections.nCopies(6,(java.util.concurrent.Callable<Boolean>)
+                ()->cost.reserve(db,owner,null,month,()->true)));
+            int successes=0;
+            for(var result:results)if(result.get())successes++;
+            ok(successes==1 && cost.current(db,owner).getLong("illustrations")==2);
+        }catch(Exception e){throw new AssertionError(e);}finally{pool.shutdownNow();}
+        ok(cost.reserve(db,owner,8,"9999-12",()->true));
+        rejects(()->cost.reserve(db,owner,3,month,()->true));
         var speech=cost.add(null,"2026-12",1,14);
         var image=cost.increment(speech,"2026-12",1,null);
         var both=cost.add(image,"2026-12",1,8);
