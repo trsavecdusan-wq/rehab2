@@ -15,7 +15,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | AAC07 | Ogledalo in fotoaparat | DA | DA | — | — | DA | — | P2 uporabnik potrdil orientacijo in posnetek. Ponoviti ob spremembi kamere. |
 | AAC08 | Vklop na napajanje, radio in MP3 | DA | DELNO | — | — | DELNO | — | Na drugi tablici potrjen priklop. Ohrani samostojen izklop radia. |
 | AI01 | Vidno dovoljeno poslušanje in ustavitev | DA | DELNO | — | — | — | — | CI 50484426246 je preveril preklic in iztek na strežniku. Fizično preveri vidnost in zaustavitev v ozadju. |
-| AI02 | Prepis videoklica in jezik | DA | DELNO | — | — | — | — | Primerjati SL in UK, dovoljenja in lokalne prevode brez zamenjave izvirnika. |
+| AI02 | Prepis videoklica in jezik | DA | DELNO | — | — | — | — | CI 50484426246 je preveril preklic pri obračunu prepisa. Primerjaj SL in UK ter lokalne prevode brez zamenjave izvirnika. |
 | AI03 | Slikovni odgovori okolice do tri, dodatni odgovori | DA | DA | — | — | — | — | 1090 lokalni preizkus na umetnem prepisu. Preizkusi dejanski vklop in govor po izbiri. |
 | AI04 | Naravni stavki in kontekst klica | DA | DELNO | — | — | — | — | Preizkusi več vprašanj v pogovoru in ločen govorni jezik. |
 | AI05 | Manjkajoči pomeni in težko dosegljive ikone | DA | DELNO | — | — | — | — | Loči obstoječi ID od manjkajočega in preveri podvojitve ter prevode. |
@@ -23,7 +23,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | AI07 | Ločen spomin in povrnitev prilagoditev | DA | DELNO | — | — | — | — | Preizkusi dva profila, izbris samo naučenega in preklic dovoljenja. |
 | AI08 | Varna uskladitev potrjenih izbir med tablicama | DA | — | — | — | — | — | Najprej potrdi strežniški povezavi, nato preveri konflikte in neodvisne preklice. |
 | AI09 | Osebne realistične ikone | DA | DELNO | — | — | — | — | 16 lokalnih preverjanj ločene storitve, vključno z odstranitvijo ICC in EXIF. Brez zunanjega pošiljanja do posebnega dovoljenja. |
-| AI10 | Kamera v komunikatorju, igrah in učenju | DA | DELNO | — | — | — | — | 1090 dodatni izbirni obseg. Fizično preveri vidnost in ustavitev. |
+| AI10 | Kamera v komunikatorju, igrah in učenju | DA | DELNO | — | — | — | — | 1090 dodatni izbirni obseg. CI 50484426246 je preveril prekinitev obdelave kamere ter pozni odgovor. Fizično preveri vidnost in ustavitev. |
 | AI11 | Kamera v klicu in galeriji | DA | DELNO | — | — | — | — | 1092 dodan ločen izbirni obseg v galeriji, brez mikrofona in pošiljanja prikazane fotografije. Preizkus na napravi in analiza v klicu še odprta. |
 | AI12 | Vidni odziv kot nepotrjen namig | DA | DELNO | — | — | — | — | Preveri zanesljivost pred uporabo za prilagajanje. Nikoli ne izbira sam. |
 | AI13 | Nadzorna plošča AI | DA | DELNO | — | — | — | — | Dopolni neodvisna stikala za ostale dejavnosti in prepis. |
@@ -36,11 +36,11 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | CALL03 | Sprejem iz ozadja, drugih aplikacij in vrnitev | DA | DELNO | — | — | DELNO | — | Na 1090 mediji v LAB po sprejemu iz Netflixa uspešni. Opozorilo LabActivity ovira vidnost. Potrebna dejanska FCM in vrnitev. |
 | CALL04 | Skupni DURAK | DA | DA | — | — | DA | — | Dve dokončani partiji v LAB 1090. Preveri tudi produkcijo. |
 | CALL05 | Skupno učenje | DA | DA | — | — | DA | — | Dve dokončani dejavnosti 6/6 v LAB 1090. Preveri tudi produkcijo. |
-| CALL06 | Dnevnik klicev in dogodkov | DA | DELNO | — | — | — | — | 1092 prikazuje čas pogovora, lokalno ali drugo tablico in prekinitev. Odprti dnevnik dejavnosti, napak in fizična potrditev. |
+| CALL06 | Dnevnik klicev in dogodkov | DA | DELNO | — | — | — | — | 1092 prikazuje čas pogovora, lokalno ali drugo tablico in prekinitev. CI 50483996377 je preveril čas sprejema in preprečitev lažnega zgrešenega klica. Odprti dnevnik dejavnosti, napak in fizična potrditev. |
 | CALL07 | Povabilo, obvestila in posodobitve telefona | DA | DELNO | — | — | DELNO | — | Preveri ponovno povezavo in zamujene klice brez zamenjave stika. |
 | CALL08 | Govor ikon in odmev | DA | DELNO | — | — | DELNO | — | Potrditi poslušanje v ločenih prostorih in nadaljevanje mikrofona. |
 | CALL09 | Prenos fotografij in ikon | DA | DELNO | — | — | — | — | Preveri izvor, dovoljenja, zasebnost in galerijo brez prepisovanja. |
-| MAIL01 | Poročilo po klicu in zgrešeni klici | DA | DELNO | — | — | DELNO | — | 1092 sekundarna tablica preskoči obvestilo o zgrešenem klicu, kadar je pošiljatelj osnovna tablica. Potrditi enkratno dostavo po izpadu. |
+| MAIL01 | Poročilo po klicu in zgrešeni klici | DA | DELNO | — | — | DELNO | — | 1092 sekundarna tablica preskoči obvestilo o zgrešenem klicu, kadar je pošiljatelj osnovna tablica. CI 50484571938 je na simuliranem ponudniku preveril ponovitev po izgubi odgovora ponudnika ali strežnika. Potrditi prejem v dejanskem nabiralniku. |
 | MAIL02 | Vmesno poročilo | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju za vključene termine. Preveri dejansko izvedbo, več terminov in prejem. |
 | MAIL03 | Večerni povzetek | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju. Potrditi prejem v jeziku posameznega naslova in prilogo. |
 | MAIL04 | Tedenski povzetek | DA | DELNO | — | — | — | — | Dodano preverjanje v ozadju. Preveriti izpad, ponovni zagon in enkratno dostavo. |
@@ -50,7 +50,7 @@ Dokazi so kumulativni. Podrobni rezultati in omejitve so v [poročilu 1092](BETA
 | SYNC01 | Samodejna sinhronizacija in nova tablica | DA | DELNO | — | DELNO | — | — | Skrbniški pregled v SL in UK, zadnji stik, zadnji uspeh, lokalna vrsta, konflikti in ročna uskladitev prek iste poti. Razvojni strežnik preveri obe odobritvi. Manjkata varna izdaja podatkovnih dovoljenj in fizični preizkus. |
 | SYNC02 | Šifriranje, pravice in preklic | DA | DELNO | — | DELNO | — | — | Ločena odobritev profila in preverjanje naprave ter generacije ključa v razvoju. Čakajoče spremembe so vezane na napravo, revizijo dovoljenja in odobreni popis. CI 50483763621 je preveril 16 primerov, tudi zadržanje starih osnutkov brez te vezave. Manjkajo dejanska dodelitev, menjava in preklic ter preverjanje telefona. Na emulatorju sintetični ključ Keystore in ločitev zapisa po profilu. |
 | SYNC03 | Mreža, podikone, slike in govor | DA | DELNO | — | — | — | — | Razlike obeh primerjanih kopij ostajajo lokalne. V CI b8e113c1 je uspelo preverjanje 22 šifriranih delov, izpada, izgubljenega predpomnilnika in novega procesa. Manjkajo sveža popisa, potrjen skupni katalog, varna aktivacija in fizični preizkus obeh smeri. |
-| SYNC04 | Stiki, klici, profil in poročanje | DA | DELNO | — | — | — | — | Skupna oznaka za prejemnika in termin oziroma klic. Simuliran poskus dostave iz dveh naprav. CI 50483265280 je potrdil zavrnitev sedmih neveljavnih vrst oznak skupinskega klica ter enako oznako obeh naprav za veljaven klic. Odprti nastavitve poročanja, stiki, zgodovina in prejem v nabiralniku. |
+| SYNC04 | Stiki, klici, profil in poročanje | DA | DELNO | — | — | — | — | Skupna oznaka za prejemnika in termin oziroma klic. Simuliran poskus dostave iz dveh naprav. CI 50483265280 je potrdil zavrnitev sedmih neveljavnih vrst oznak skupinskega klica ter enako oznako obeh naprav za veljaven klic. Preizkus HTTP 50484571938 vključuje ponovni zagon in drugega prejemnika. Odprti nastavitve poročanja, stiki, zgodovina in prejem v nabiralniku. |
 | SYNC05 | Učenje, napredek in statistika | DA | DELNO | — | DELNO | — | — | Dogodki imajo stalne oznake, prekrivajoči intervali se združujejo. Odprti starejši zapisi, celotni rezultati in skupno poročilo na napravah. Na emulatorju 2 s + 2 s s prekrivanjem 1 s = 3 s. |
 | SYNC06 | Skupni spomin AI in priljubljeno | DA | DELNO | — | DELNO | — | — | Dodana izmenjava dovoljenih dogodkov PersonalGuide. Odprti skupni predlogi, preference, ponastavitev na obeh napravah in fizični preizkus. Ponovitev izbire in konflikt istega ID na emulatorju. |
 | S0.1 | POMOČ in NUJNO | DA | DELNO | — | DA | — | — | 1092 na emulatorju po vklopu v zaščitenih nastavitvah, SL in UK, obe velikosti pisave. Fizična slišnost odprta. |

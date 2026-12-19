@@ -1,7 +1,7 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / INDIVIDUALNO PRILAGAJANJE IN SKUPNO UČENJE
+CURRENT_PACKAGE: BETA 1 / SYNC02, SYNC04, MAIL01, CALL01, CALL06, S0.7, AI01, AI02, AI10 IN AI14
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
@@ -13,6 +13,13 @@ SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisov
 TEST_RESULTS: Razvojna gradnja 43994f3e in ciljni CI potrjeni na GitHubu. Zadnja prejšnja fizična meritev 1092 / 11280 ne pokriva novih popravkov. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
+
+## 19. 12. 2026 · Oddaljena kontrolna točka BETA 1
+
+- VERIFIED · [GitHub Actions 50484571938](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50484571938) na 228df739. Osem strežniških preizkusov je uspelo. Novi test MAIL01 in SYNC04 pošlje zahtevo HTTP na zaprto povratno povezavo izvajalnika, ponovno zažene testni strežnik in ponovi zahtevo z druge izmišljene naprave. Pri izgubi odgovora ponudnika po oddaji se ponovitev zadrži za pregled (409). Pri izgubi odgovora odjemalcu po potrditvi se vrne shranjeno potrdilo brez drugega pošiljanja. Drugi prejemnik ima ločeno dostavo. Preverjeni so bili še register 55 zahtev, inventar shrambe, lastništvo in šifrirani katalog.
+- PARTIAL · Pripravljeni razvojni APK je iz 43994f3e. [Naslednje spremembe](https://github.com/trsavecdusan-wq/rehab2/compare/43994f3ece434db5f9cba1e1c169b4fe4949ab78...228df73967fb657620e95cf7303ded60cc9423ff) zajemajo strežnik, teste, CI in dokumentacijo. Razvojni APK nima podpisnega ključa izdaje in produkcijske konfiguracije Firebase. Ni namenjen za nadgradnjo obstoječih namestitev. Potrditve uporabe ostajajo odprte pri vseh 55 zahtevah.
+- BLOCKED · S0.5 ostaja odvisen od dejanskega preverjanja lastništva prve tablice. Za SYNC01–06 sta potrebna preverjena identiteta in dovoljenje za podatke vsake naprave. Pred prvim prenosom so obvezni sveži popisi in kopiji obeh tablic ter uporabnikov končni potrjeni katalog. Zvonjenje tega dovoljenja ne nadomesti. Ničesar ne prenesi samodejno iz ene tablice v drugo.
+- NOT_TESTED · Fizično odpiranje zaščitenih nastavitev, preklic med dejanskim prenosom, pravo skupno zvonjenje, dostava v nabiralnik, dejansko delovanje senzorjev in obnovitev na napravah so zunaj dovoljenega oddaljenega preizkusa. Za sprejem ostajajo obvezni. Produkcijska uvedba in javni OTA ostajata zadržana.
 
 ## 19. 12. 2026 · S0.7, AI01, AI02, AI10 in AI14
 
