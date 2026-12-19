@@ -3,6 +3,19 @@ package com.rehab2.aac
 /** Pure state machine: no speech, catalogue writes, Android or network. All access on UI thread. */
 class QuestionChoiceState(private val now: () -> Long) {
     companion object {
+        /** Never let the last row win on a duplicate meaning, even if the
+         * second row is inactive. Keep the order and original object identity. */
+        @JvmStatic fun <T:Any> uniqueActive(rows:List<T>,id:(T)->String,enabled:(T)->Boolean):Map<String,T>{
+            val seen=hashSetOf<String>()
+            val result=linkedMapOf<String,T>()
+            for(row in rows){
+                val key=id(row)
+                if(key.isBlank())continue
+                if(!seen.add(key))result.remove(key)
+                else if(enabled(row))result[key]=row
+            }
+            return result
+        }
         const val VISIBLE_MS=90000L
         @JvmStatic fun currentAt(shown:Long,at:Long)=at>=shown && at-shown in 0 until VISIBLE_MS
     }

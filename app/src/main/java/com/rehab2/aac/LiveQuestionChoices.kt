@@ -64,10 +64,11 @@ object LiveQuestionChoices {
         io.execute {
             if(!authorized())return@execute
             val stamp=runCatching{com.rehab2.aac.ai.AacObservation.snapshot(c,owner)}.getOrNull()
-            val catalog=runCatching { LiveSuggestions.catalog(c).filter { it.activeForPatient } }.getOrDefault(emptyList())
-            val names=catalog.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
+            val catalog=runCatching { LiveSuggestions.answerCatalogue(c) }.getOrDefault(emptyMap())
+            if(catalog.isEmpty() || !authorized())return@execute
+            val names=catalog.values.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
                 .associate { it.id to listOf(it.labelSl,it.labelUk.orEmpty()) }
-            val available=catalog.map { it.id }.toSet()
+            val available=catalog.keys
             val decision=com.rehab2.calls.CallQuestionIds.interpret(text,available,names)
             val memory=if(decision?.reason=="open_choices")
                 AnswerMemory.offer(c,owner,decision.language,decision.ids,actor) else null
@@ -86,7 +87,7 @@ object LiveQuestionChoices {
                 // Suggestions only. Speech requires a validated down/up on the same batch.
                 if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt,submittedAt)){
                     // Capture only the authorization predicate, never the audio request.
-                    items.attach(endedAt,catalog.associateBy { it.id },QuestionChoiceState.Permission(::authorized))
+                    items.attach(endedAt,catalog,QuestionChoiceState.Permission(::authorized))
                     learning.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     samples.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     if(stamp!=null)samples[endedAt]=stamp

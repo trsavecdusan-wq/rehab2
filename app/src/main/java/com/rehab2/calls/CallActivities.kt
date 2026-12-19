@@ -191,8 +191,7 @@ internal class CallActivities(
             val stamp=runCatching{monitor.snapshot(a,call.patient)}.getOrNull()
             var memory:com.rehab2.aac.AnswerMemory?=null
             val items=runCatching{
-                val catalog=LiveSuggestions.localCatalogue(a).groupBy{it.id}.values.mapNotNull{it.singleOrNull()}
-                    .filter{it.activeForPatient}.associateBy{it.id}
+                val catalog=LiveSuggestions.answerCatalogue(a)
                 val ids=CallQuestionIds.options(raw,catalog.keys)
                 if(CallQuestionIds.topic(raw).isNotEmpty()){
                     if(!allowed())return@execute

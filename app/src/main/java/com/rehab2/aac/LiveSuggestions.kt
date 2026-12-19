@@ -16,6 +16,11 @@ object LiveSuggestions {
         return SocaBeta.catalog(c,AacHomeLayout.catalog(c,AacRuntimeCatalog.merge(c,defaults,loaded)))
     }
 
+    /** Shared local resolver for ambient replies, video replies and image review.
+     * Do not substitute this for the separate, limited transport catalogue. */
+    fun answerCatalogue(c:Context):Map<String,AacItem> =
+        QuestionChoiceState.uniqueActive(localCatalogue(c),{it.id},{it.activeForPatient})
+
     fun review(c:Context):List<Proposal> {
         fun t(key:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(c,key,*args)
         val events=LiveTestSession.snapshot()

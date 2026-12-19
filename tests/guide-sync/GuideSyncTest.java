@@ -519,6 +519,28 @@ public class GuideSyncTest {
         }finally{pool.shutdownNow();}
     }
 
+    static void testLocalAnswers(){
+        record Icon(String key,boolean active,String picture){}
+        var trusted=new Icon("tea",true,"synthetic-private");
+        var rows=List.of(new Icon("water",true,"1"),new Icon("coffee",false,"2"),trusted,
+                new Icon("coffee",true,"3"),new Icon("water",false,"4"),new Icon("water",true,"5"),
+                new Icon("juice",true,"6"),new Icon("juice",true,"7"),new Icon("shop",false,"8"),
+                new Icon(" ",true,"empty"),new Icon("home",true,"9"));
+        var lookup=com.rehab2.calls.CallQuestionIds.INSTANCE;
+        for(int i=0;i<rows.size();i++){
+            var items=new ArrayList<>(rows);
+            Collections.rotate(items,i);
+            var menu=com.rehab2.aac.QuestionChoiceState.uniqueActive(items,Icon::key,Icon::active);
+            ok(menu.size()==2 && menu.get("tea")==trusted && menu.containsKey("home"));
+            ok(new ArrayList<>(menu.values()).equals(items.stream()
+                    .filter(item->item==trusted||item.key().equals("home")).toList()));
+            for(String q:List.of("Kaj želiš piti?","Що ти хочеш пити?")){
+                ok(lookup.interpret(q,menu.keySet(),Map.of()).getIds().equals(List.of("tea")));
+                ok(lookup.options(q,menu.keySet()).equals(List.of("tea")));
+            }
+        }
+        System.out.println("Local catalogue: 11 permutations x 6 identity, order, duplicate and SL/UK checks");
+    }
     static void tileBindings(){
         var press=new com.rehab2.aac.AacTilePress();
         var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
@@ -1066,6 +1088,7 @@ public class GuideSyncTest {
         ok(timer.read(12,"uk","call")==null);
         ok(timer.read(12,"uk")==null);
         var clock=new java.util.concurrent.atomic.AtomicLong(1000);
+        testLocalAnswers();
         var panel=new com.rehab2.aac.QuestionChoiceState(clock::get);
         ok(com.rehab2.aac.QuestionChoiceState.currentAt(500,90499));
         ok(!com.rehab2.aac.QuestionChoiceState.currentAt(500,90500));
