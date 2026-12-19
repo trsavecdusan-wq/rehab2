@@ -29,6 +29,39 @@ internal object GuideExchange {
         }
     }
 
+    /** Strict projection. Do not copy arbitrary event fields, utterances, names or local preferences. */
+    fun choice(row:JSONObject):JSONObject {
+        val id=row.getString("eventId")
+        validateId(id)
+        val kind=row.getString("module")
+        if(kind=="practice")return practiceSummary(row)
+        val out=JSONObject().put("eventId",id).put("at",number(row,"at",Long.MAX_VALUE).also{require(it>0)}).put("module",kind)
+        if(kind!="music")out.put("language",row.getString("language").also{require(it.matches(Regex("[a-zA-Z-]{2,16}")))})
+        when(kind){
+            "answer"->{
+                require(row.getString("outcome")=="CHOSEN" && row.getString("language") in setOf("sl","uk"))
+                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
+                    require(it in PersonalGuide.answerIds)
+                })
+            }
+            "choice"->{
+                require(row.getString("outcome")=="CHOSEN")
+                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
+                    require(it in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
+                })
+            }
+            "video"->{
+                out.put("source",row.getString("source").also{require(it.matches(Regex("[0-9a-f]{64}")))})
+                if(row.has("proof"))out.put("outcome",row.getString("outcome").also{require(it=="CHOSEN")})
+            }
+            "music"->out.put("exercise","music").put("track",row.get("track").also{require(it is String);validateId(it)})
+                .put("outcome",row.getString("outcome").also{require(it=="PLAYED"||it=="COMPLETED"||(row.has("proof")&&it=="CHOSEN"))})
+            else->error("UNSUPPORTED_ACTIVITY")
+        }
+        com.rehab2.rehabilitation.ChoiceOrigin.project(row,out)
+        return out
+    }
+
     /** A validated result can arrive after a learning reset. Its exercise counts
      * still belong in the clinical report, but never carry media or a transcript. */
     fun practiceSummary(row:JSONObject):JSONObject {

@@ -68,6 +68,16 @@ internal class ProfileJournal(
         val record=scope.pending(shared,epoch,event)
         db.put(local,"sync",outId(change.eventId),0,record)
     }
+    // A malformed local source is retained in the original history. Record
+    // only a scoped conflict, never a free-form track name or path.
+    fun holdInvalid(id:String)=db.atomic {
+        authorize()
+        require(UUID.fromString(id).toString()==id)
+        if(!has(id))db.put(local,"sync",outId(id),0,JSONObject().put("shared",shared)
+            .put("epoch",epoch).put("state","conflict").put("reason","projection"))
+        authorize()
+        Unit
+    }
     fun pending():List<JSONObject> {
         authorize()
         return rows().filter { scope.state(it.value)=="pending" }.map { it.value.getJSONObject("event") }
@@ -93,9 +103,25 @@ internal class ProfileJournal(
             require(box.getInt("v")==1 && nonce.size==12)
             val content=delta.open(key,nonce+decode(box.getString("ciphertext")))
             val at=try {
-                val value=JSONObject(String(content,Charsets.UTF_8))
-                check(value.get("eventId")==eventId)
-                com.rehab2.rehabilitation.GuideExchange.number(value,"at",Long.MAX_VALUE).also{require(it>0)}
+                // Old ciphertext must meet today's projection too. Validate
+                // the entire serialized object, including unparsed suffixes.
+                val wire=try {
+                    val value=JSONObject(String(content,Charsets.UTF_8))
+                    check(value.get("eventId")==eventId)
+                    val canonical=value.toString().toByteArray(Charsets.UTF_8)
+                    try{require(content.contentEquals(canonical))}finally{canonical.fill(0)}
+                    val projection=com.rehab2.rehabilitation.GuideExchange.choice(value)
+                    require(com.rehab2.rehabilitation.GuideExchange.same(value,projection))
+                    projection.getLong("at")
+                }catch(_:org.json.JSONException){null}
+                catch(_:IllegalArgumentException){null}
+                catch(_:IllegalStateException){null}
+                if(wire==null){
+                    db.put(local,"sync",row.id,row.revision,row.value.put("state","conflict"))
+                    authorize()
+                    return@atomic null
+                }
+                wire
             }finally{content.fill(0)}
             if(at<=guide.since() || guide.exclusions(permission).any{it.getString("exclude")==eventId}){
                 db.put(local,"sync",row.id,row.revision,row.value.put("state","withdrawn"))

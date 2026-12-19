@@ -8,7 +8,6 @@ import com.rehab2.calls.CallNetwork
 import com.rehab2.patient.PatientUsage
 import com.rehab2.patient.UsageStore
 import com.rehab2.rehabilitation.GuideExchange
-import com.rehab2.rehabilitation.LearningCatalog
 import com.rehab2.rehabilitation.PersonalGuide
 import com.rehab2.security.DeviceKey
 import org.json.JSONObject
@@ -51,39 +50,6 @@ internal object ProfileExchange {
     }
 
     private fun validateId(id:String) { require(UUID.fromString(id).toString()==id) }
-
-    /** Strict projection. Do not copy arbitrary event fields, utterances, names or local preferences. */
-    private fun choice(row:JSONObject):JSONObject {
-        val id=row.getString("eventId")
-        validateId(id)
-        val kind=row.getString("module")
-        if(kind=="practice")return GuideExchange.practiceSummary(row)
-        val out=JSONObject().put("eventId",id).put("at",row.getLong("at").also{require(it>0)}).put("module",kind)
-        if(kind!="music")out.put("language",row.getString("language").also{require(it.matches(Regex("[a-zA-Z-]{2,16}")))})
-        when(kind){
-            "answer"->{
-                require(row.getString("outcome")=="CHOSEN" && row.getString("language") in setOf("sl","uk"))
-                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
-                    require(it in PersonalGuide.answerIds)
-                })
-            }
-            "choice"->{
-                require(row.getString("outcome")=="CHOSEN")
-                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
-                    require(it in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
-                })
-            }
-            "video"->{
-                out.put("source",row.getString("source").also{require(it.matches(Regex("[0-9a-f]{64}")))})
-                if(row.has("proof"))out.put("outcome",row.getString("outcome").also{require(it=="CHOSEN")})
-            }
-            "music"->out.put("exercise","music").put("track",row.getString("track").also{require(it.length in 1..96)})
-                .put("outcome",row.getString("outcome").also{require(it=="PLAYED"||it=="COMPLETED"||(row.has("proof")&&it=="CHOSEN"))})
-            else->error("UNSUPPORTED_ACTIVITY")
-        }
-        com.rehab2.rehabilitation.ChoiceOrigin.project(row,out)
-        return out
-    }
 
     /** Pull confirmed activities and measured intervals through the existing stores.
      * Unsupported kinds stop the page instead of discarding unprocessed changes. */
@@ -224,7 +190,10 @@ internal object ProfileExchange {
                 val id=entry.getString("eventId")
                 if(journal.has(id))continue
                 if(remaining==0){deferred=true;break}
-                offer("aiMemory",id,choice(entry))
+                val safe=try { GuideExchange.choice(entry) }
+                catch(_:IllegalArgumentException){journal.holdInvalid(id);continue}
+                catch(_:org.json.JSONException){journal.holdInvalid(id);continue}
+                offer("aiMemory",id,safe)
             }
             for(record in db.list(patient,"observation")){
                 val row=record.value
@@ -282,7 +251,7 @@ internal object ProfileExchange {
                         "aiMemory"->{
                             require(value.getString("eventId")==delta.id)
                             check(reviewed || (value.optString("module")!="answer" && !value.has("proof")))
-                            val normalized=choice(value)
+                            val normalized=GuideExchange.choice(value)
                             require(GuideExchange.same(value,normalized))
                             require(normalized.getLong("at")<=System.currentTimeMillis()+300000)
                             guide.mergeChoice(normalized,permission)

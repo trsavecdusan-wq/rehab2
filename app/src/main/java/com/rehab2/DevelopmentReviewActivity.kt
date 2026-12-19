@@ -14,12 +14,16 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
 
     private fun t(key: String, vararg arguments: Pair<String, String>) = com.rehab2.settings.L10n.uiText(this, key, *arguments)
     private lateinit var owner:String
-    private var selected=""
+    private var selected:JSONObject?=null
     private val picker=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri!=null)runCatching { DevelopmentDrafts.importImage(this,owner,selected,uri) }
-            .onSuccess { toast(t("screen.review.96e9a11d6e64"));render() }.onFailure { toast(userError(it)) }
+        val prior=selected
+        selected=null
+        if(owner!=AacPatientImages.store(this).currentPatientId()){finish();return@registerForActivityResult}
+        if(uri!=null && prior!=null)runCatching { DevelopmentDrafts.importReviewed(this,owner,prior,uri) }
+            .onSuccess { toast(t("screen.review.96e9a11d6e64")) }.onFailure { toast(userError(it)) }
+        render()
     }
-    override fun onCreate(state:Bundle?) { super.onCreate(state);owner=state?.getString("owner")?:AacPatientImages.store(this).currentPatientId();selected=state?.getString("selected").orEmpty();render() }
+    override fun onCreate(state:Bundle?) { super.onCreate(state);owner=state?.getString("owner")?:AacPatientImages.store(this).currentPatientId();render() }
     private fun render() {
         if(owner!=AacPatientImages.store(this).currentPatientId()){finish();return}
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16) }
@@ -86,14 +90,15 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         }
         form.addView(TextView(this).apply { text=t("screen.review.bd1d52ce2fd4", "p0" to (row.optString("question")).toString(), "p1" to (row.optString("session")).toString(), "p2" to (row.optLong("elapsedMs")).toString()) })
         DevelopmentDrafts.image(this,owner,row.getString("id"))?.let { file->form.addView(ImageView(this).apply { setImageURI(android.net.Uri.fromFile(file));adjustViewBounds=true;maxHeight=240 }) }
-        fun save(approve:Boolean=false){
+        lateinit var dialog:AlertDialog
+        fun save(approve:Boolean=false):JSONObject{
             edits.forEach { (key,input)->row.put(key,input.text.toString().trim()) }
             contentEdits.forEach { (identity,input)->DraftContent.set(row,identity.first,identity.second,input.text.toString().trim()) }
-            DevelopmentDrafts.save(this,owner,row,approve)
+            return DevelopmentDrafts.saveReviewed(this,owner,original,row,approve)
         }
-        form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { save();selected=row.getString("id");picker.launch("image/*") }.onFailure { toast(userError(it)) } } })
-        form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(userError(it)) } } })
-        val dialog=AlertDialog.Builder(this).setTitle(t("screen.review.a6dc3ee548f9")).setView(ScrollView(this).apply { addView(form) })
+        form.addView(Button(this).apply { text=t("screen.review.a1b95cc15ea5");setOnClickListener { runCatching { selected=save();dialog.dismiss();render();picker.launch("image/*") }.onFailure { toast(userError(it)) } } })
+        form.addView(Button(this).apply { text=t("screen.review.a0fef8cedafb");setOnClickListener { runCatching { row.put("state","rejected");save();dialog.dismiss();render();toast(t("screen.review.b3882e950e81")) }.onFailure { toast(userError(it)) } } })
+        dialog=AlertDialog.Builder(this).setTitle(t("screen.review.a6dc3ee548f9")).setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton(t("screen.review.254e7b677684"),null).setNeutralButton(t("screen.review.72045a5bbfe4"),null).setNegativeButton(t("screen.review.0d434e303c42"),null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -105,5 +110,5 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         };dialog.show()
     }
     private fun toast(value:String)=Toast.makeText(this,value,Toast.LENGTH_LONG).show()
-    override fun onSaveInstanceState(out:Bundle){out.putString("owner",owner);out.putString("selected",selected);super.onSaveInstanceState(out)}
+    override fun onSaveInstanceState(out:Bundle){out.putString("owner",owner);super.onSaveInstanceState(out)}
 }

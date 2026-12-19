@@ -48,7 +48,7 @@ object DevelopmentDrafts {
         val key=MessageDigest.getInstance("SHA-256").digest(listOf(question.trim().lowercase(),missing,reason).joinToString("\n").toByteArray()).joinToString(""){"%02x".format(it)}
         val all=rows(c,patient)
         // Rejection survives sessions; a new timestamp alone is not new evidence.
-        if(all.any { it.optString("signature")==key })return
+        if(all.any { it.optString("signature")==key || DraftJournal.reviewed(it,question,missing,reason) })return
         if(all.size>=200)return // Bounded journal; never evict approved/rejected decisions silently.
         val row=JSONObject().put("id","draft_"+UUID.randomUUID().toString().replace("-",""))
             .put("signature",key).put("state","pending").put("question",question.take(2000))
@@ -104,7 +104,37 @@ object DevelopmentDrafts {
     }
     @Synchronized fun restore(c:Context,patient:String) {
         check(owner(c)==patient) { fail("profileChanged") }
-        write(c,patient,journal(c,patient,true))
+        val current=rows(c,patient)
+        val prior=journal(c,patient,true)
+        val result=com.rehab2.data.RehabDatabase(c).use{db->
+            DraftJournal(db,patient).restored(current,prior)
+        }
+        for((i,row) in result.withIndex())if(row!==current[i] && row.optString("state")=="approved"){
+            val id=row.getString("id")
+            val file=row.getString("image")
+            check(file.startsWith("$id-") && file.matches(Regex("draft_[a-f0-9]{32}-[a-f0-9-]{36}\\.img")))
+            val image=File(directory(c,patient),file)
+            check(image.isFile && image.length() in 1..8388608L)
+        }
+        write(c,patient,result)
+    }
+    /** Compare only the edited draft, so a new unrelated suggestion can arrive
+     * while the administrator is checking the image and speech fields. */
+    @Synchronized fun saveReviewed(c:Context,patient:String,expected:JSONObject,row:JSONObject,approve:Boolean):JSONObject{
+        val id=expected.getString("id")
+        require(row.getString("id")==id)
+        val old=rows(c,patient).single{it.getString("id")==id}
+        if(!DraftJournal.sameReview(old,expected) || old.optString("image")!=row.optString("image"))
+            throw L10n.Failure(L10n.message("ui.conflict"))
+        save(c,patient,row,approve)
+        return JSONObject(row.toString())
+    }
+    @Synchronized fun importReviewed(c:Context,patient:String,expected:JSONObject,uri:Uri){
+        val id=expected.getString("id")
+        check(owner(c)==patient) { fail("profileChanged") }
+        if(!DraftJournal.sameReview(rows(c,patient).single{it.getString("id")==id},expected))
+            throw L10n.Failure(L10n.message("ui.conflict"))
+        importImage(c,patient,id,uri)
     }
     @Synchronized fun importImage(c:Context,patient:String,id:String,uri:Uri,permitted:()->Boolean={true}) {
         check(permitted() && owner(c)==patient && rows(c,patient).any { it.getString("id")==id })

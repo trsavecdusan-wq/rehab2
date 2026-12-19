@@ -345,7 +345,48 @@ public class GuideSyncTest {
         db.put(patient,"state","usage_settings",1,new JSONObject().put("tracking",false));
         ok(!store.append(patient,"learning",session,part));
     }
+    static void selectiveRestore(){
+        int start=checks;
+        var db=new RehabDatabase();
+        var owner=id();
+        var journal=new com.rehab2.aac.DraftJournal(db,owner);
+        var original=new JSONObject().put("id","draft_"+id().replace("-","")).put("state","pending")
+            .put("labelSl","čaj").put("labelUk","чай").put("image","v1");
+        var approved=new JSONObject(original.toString()).put("state","approved");
+        var later=new JSONObject(original.toString()).put("image","v2");
+        var other=new JSONObject().put("id","draft_"+id().replace("-","")).put("state","pending");
+        var rejected=new JSONObject(other.toString()).put("state","rejected");
+        var extra=new JSONObject().put("id","draft_"+id().replace("-","")).put("state","pending");
+        ok(com.rehab2.aac.DraftJournal.sameReview(original,new JSONObject(original.toString())));
+        ok(!com.rehab2.aac.DraftJournal.sameReview(original,later));
+        ok(!com.rehab2.aac.DraftJournal.sameReview(other,rejected));
+        var reviewed=new JSONObject(rejected.toString()).put("question","Želiš čaj?").put("missing","tea").put("reason","test");
+        ok(com.rehab2.aac.DraftJournal.reviewed(reviewed," Z\u030celiš   C\u030cAJ? ","tea","test"));
+        ok(!com.rehab2.aac.DraftJournal.reviewed(reviewed,"Ne želiš čaja?","tea","test"));
+        ok(!com.rehab2.aac.DraftJournal.reviewed(reviewed,"Želiš čaj?","coffee","test"));
+        reviewed.put("question","Хочеш чай?");
+        ok(com.rehab2.aac.DraftJournal.reviewed(reviewed,"ХОЧЕШ\u00a0чай?","tea","test"));
+        var prior=List.of(original,other);
+        var changed=List.of(approved,rejected,extra);
+        rejects(()->journal.restored(changed,prior));
+        ok(journal.restored(List.of(approved,other,extra),prior).get(0)==original);
+        journal.commit(List.of(approved,other),prior,()->true);
+        journal.commit(changed,null,()->true);
+        var again=new com.rehab2.aac.DraftJournal(db,owner);
+        var restored=again.restored(again.read(false),again.read(true));
+        ok(restored.size()==3 && restored.get(0).getString("state").equals("pending"));
+        ok(restored.get(1).getString("state").equals("rejected") && restored.get(2).getString("id").equals(extra.getString("id")));
+        rejects(()->again.restored(List.of(approved,extra),prior));
+        rejects(()->again.restored(restored,prior));
+        var lease=new java.util.concurrent.atomic.AtomicInteger(2);
+        rejects(()->again.commit(restored,null,()->lease.getAndDecrement()>0));
+        ok(journal.read(false).get(0).getString("state").equals("approved"));
+        journal.commit(restored,null,()->true);
+        ok(again.read(false).size()==3 && again.read(false).get(1).getString("state").equals("rejected"));
+        System.out.println("Selective draft restore OK "+(checks-start)+" checks");
+    }
     static void draftJournal(){
+        selectiveRestore();
         var db=new RehabDatabase();
         String owner=id(),other=id();
         var a=new com.rehab2.aac.DraftJournal(db,owner);
@@ -795,6 +836,42 @@ public class GuideSyncTest {
         System.out.println("Delayed practice OK "+(checks-before)+" checks");
     }
 
+    static void checkedProjection()throws Exception{
+        int start=checks;
+        var db=new RehabDatabase();
+        String owner=id(),group=id(),track=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var guide=new PersonalGuide(db,owner);
+        var p=guide.permission();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var scope=new OutboxScope("A",1,"catalog","A");
+        var out=new ProfileJournal(db,owner,group,1,scope,()->key);
+        var exchange=GuideExchange.INSTANCE;
+        var source=new JSONObject().put("eventId",id()).put("at",1234).put("module","music")
+            .put("exercise","music").put("outcome","PLAYED").put("track",track)
+            .put("actor","automatic").put("context","media").put("proof",2);
+        var projected=exchange.choice(new JSONObject(source.toString()).put("localPath","synthetic-extra"));
+        ok(exchange.same(projected,source) && !projected.has("localPath"));
+        for(Object bad:List.of("synthetic-title","/music/private.mp3","https://invalid.example",123,"0-0-0-0-0",true)){
+            var invalid=new JSONObject(source.toString()).put("track",bad);
+            rejects(()->exchange.choice(invalid));
+        }
+        var held=id();out.holdInvalid(held);out.holdInvalid(held);
+        ok(out.has(held) && out.conflicted() && out.pending().isEmpty());
+        for(int i=0;i<4;i++){
+            String event=id();
+            var value=new JSONObject(source.toString()).put("eventId",event);
+            if(i==0)value.put("track","synthetic-title");
+            if(i==1)value.put("unapproved","extra");
+            String raw=value.toString()+(i==2?" trailing":"");
+            out.enqueue(new ProfileDelta(group,"aiMemory",event,event,0,false),raw.getBytes(StandardCharsets.UTF_8));
+            var again=new ProfileJournal(db,owner,group,1,scope,()->key);
+            ok((again.forDispatch(event,p)!=null)==(i==3));
+            ok(again.has(event) && again.pending().size()==(i==3?1:0));
+        }
+        ok(out.conflicted() && out.pending().size()==1);
+        System.out.println("Strict preference projection OK "+(checks-start)+" checks");
+    }
     static void verifiedRefinement(){
         int start=checks;
         var db=new RehabDatabase();
@@ -861,6 +938,7 @@ public class GuideSyncTest {
         System.out.println("Scoped refinements OK "+(checks-start)+" checks");
     }
     public static void main(String[] args)throws Exception{
+        checkedProjection();
         verifiedRefinement();
         delayedPractice();
         verifiedStars();
