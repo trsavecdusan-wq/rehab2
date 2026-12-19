@@ -68,8 +68,8 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       }
       if((req.url||'').startsWith('/v1/delivery/')) {
         if(!device)return send(403,{error:'Device credential required'});
-        const routed=req.url==='/v1/delivery/report'?profiles.report(owner,body):{owner,body};
-        const result=await delivery(req.url,req.method,routed.body,routed.owner);
+        const routed=req.url==='/v1/delivery/report'?await profiles.report(owner,body):{owner,body};
+        const result=await delivery(req.url,req.method,routed.body,routed.owner,routed.check);
         return send(result.code,result.data);
       }
       if(req.url==='/v1/health' && req.method==='POST' && device){
@@ -162,5 +162,10 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(!process.env.OPENAI_API_KEY || !process.env.DEVICE_TOKEN_SHA256)throw new Error('Set server OPENAI_API_KEY and DEVICE_TOKEN_SHA256');
-  createBackend().listen(Number(process.env.PORT||8080),'0.0.0.0');
+  const profiles=createProfileSync();
+  // A storage outage must not take down unrelated calling or communication.
+  // The host denies locally from configuration immediately. Every grouped
+  // request also checks the persistent floor, failing closed when unavailable.
+  profiles.persistCutoffs().catch(()=>console.error('PROFILE_RETIREMENT_NOT_CONFIRMED'));
+  createBackend({profiles}).listen(Number(process.env.PORT||8080),'0.0.0.0');
 }

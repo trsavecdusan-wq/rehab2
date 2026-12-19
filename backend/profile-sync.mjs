@@ -21,6 +21,22 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       (!grant.window || (t>=grant.window.start && t<grant.window.end)),403);
   }
   ensure(Array.isArray(groups));
+  // Only a trusted operator can raise this floor. A stale environment may
+  // never lower the persisted cutoff or learn which other devices are online.
+  const gate=shared=>hash(JSON.stringify(['revoked-through-v1',shared]));
+  async function checkFloor(shared,minimum=0){
+    store??=firestoreProfileStore({env});
+    ensure(typeof store.cutoff==='function',503);
+    const floor=await store.cutoff(gate(shared),minimum);
+    ensure(number(floor)&&floor>=minimum,503);
+    retired.set(shared,Math.max(retired.get(shared)??0,floor));
+    return retired.get(shared);
+  }
+  async function verify(grant){
+    requireActive(grant);
+    await checkFloor(grant.shared,retired.get(grant.shared)??0);
+    requireActive(grant);
+  }
   for(const g of groups){
     ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=12);
     seen.add(g.id);
@@ -77,25 +93,32 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     }
   }
   return {
-    // Called only by the trusted host after persisting the cutoff. Retire the entire
-    // old key generation, including remaining holders, until a fresh grant is loaded.
-    retire(shared,epoch){
+    // Operator only. Deny in this instance immediately. Do not acknowledge
+    // retirement until it has been committed for all instances and restarts.
+    async retire(shared,epoch){
       ensure(seen.has(shared)&&number(epoch)&&epoch>0);
-      retired.set(shared,Math.max(retired.get(shared)??0,epoch));
+      const next=Math.max(retired.get(shared)??0,epoch);
+      retired.set(shared,next);
+      return checkFloor(shared,next);
     },
-    report(owner,body){
+    async persistCutoffs(){
+      for(const [shared,minimum] of retired)if(minimum>0)await checkFloor(shared,minimum);
+    },
+    async report(owner,body){
       const grant=members.get(key(owner,body.patient));
       if(!grant){
         ensure(!Object.hasOwn(body,'sharedProfile'),403);
         return {owner,body};
       }
       requireActive(grant);
+      const check=()=>verify(grant);
+      await check();
       const call=body.kind==='call'&&typeof body.id==='string'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
       // An invalid grouped call must never fall back to a device-local mail receipt.
       if(body.kind==='call')ensure(call,409);
       else if(body.kind!=='events'){
         const {approvalHash,...standalone}=body;
-        return {owner,body:standalone};
+        return {owner,body:standalone,check};
       }
       // Never reroute a pre-enrollment outbox automatically. A grouped sender must
       // name the same profile and have migrated old uncertain receipts first.
@@ -105,7 +128,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       const {inventory,catalog,approvalHash,...report}=body;
       if(!call&&body.summaryKind===undefined){
         ensure(body.stream==='events',409);
-        return {owner,body:report};
+        return {owner,body:report,check};
       }
       ensure(Array.isArray(body.to)&&body.to.length===1&&typeof body.to[0]==='string');
       const target=body.to[0].trim().toLowerCase();
@@ -113,7 +136,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         number(body.closedAt)&&body.closedAt>0&&body.closedAt%60000===0&&body.closedAt<=body.createdAt);
       const identity=call?['call',call[2]]:['summary',body.summaryKind,body.closedAt];
       // Epoch, device, creation time, language and text cannot create a second receipt.
-      return {owner:hash('profile-mail/'+grant.shared),body:{...report,patient:grant.shared,id:hash(JSON.stringify([...identity,target]))}};
+      return {check,owner:hash('profile-mail/'+grant.shared),body:{...report,patient:grant.shared,id:hash(JSON.stringify([...identity,target]))}};
     },
     async handle(owner,action,body){
       ensure(id(body.profile),403);
@@ -121,7 +144,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       requireActive(grant);
       const checked=async op=>{
         const result=await op;
-        requireActive(grant);
+        await verify(grant);
         return result;
       };
       if(grant.v2){
@@ -134,13 +157,14 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       if(action!=='binding' || body.enrollment===undefined){
         if(grant.enrollment || body.approvalHash!==undefined)ensure(grant.enrollment && grant.enrollment===body.approvalHash,403);
       }
+      if(action==='binding' && body.enrollment!==undefined)
+        ensure(grant.v2 && grant.enrollment && grant.enrollment===body.enrollment,403);
+      await verify(grant);
+      const guard={scope:gate(grant.shared),epoch:grant.epoch};
       if(action==='binding'){
         // A pinned offline package is never returned by the service. Only a
         // locally held package for this exact device and review can be approved.
         if(body.enrollment!==undefined){
-          ensure(grant.v2 && grant.enrollment && grant.enrollment===body.enrollment,403);
-          ensure(body.shared===grant.shared && body.epoch===grant.epoch &&
-            body.catalog===grant.catalog && body.inventory===grant.inventory,412);
           requireActive(grant);
           return {accepted:true,epoch:grant.epoch,start:grant.window.start,end:grant.window.end,
             ...(grant.version===3?{exchangeVersion:3}:{})};
@@ -153,7 +177,6 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ensure(body.shared===grant.shared&&body.epoch===grant.epoch,403);
       ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
       grant.slot.lastSeen=now();
-      store??=firestoreProfileStore({env});
       const scope=hash(JSON.stringify(grant.version===3 ? [grant.shared,grant.epoch,"activity-v3"] : [grant.shared,grant.epoch]));
       if(action==='catalog'){
         // Separate immutable storage, not the live profile feed. No plaintext,
@@ -171,7 +194,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         let part;
         try{part=normalize(body.event);}catch{ensure(false);}
         ensure(valid(part.kind,part.id)&&part.expected===0&&!part.deleted&&part.id===part.eventId);
-        return checked(store.push(area,part));
+        return checked(store.push(area,part,guard));
       }
       if(action==='changes'){
         ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
@@ -188,7 +211,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         ensure(['statistics','aiMemory','learning','progress'].includes(row.kind),412);
         ensure(!row.deleted&&row.expected===0&&row.id===row.eventId,409);
       }
-      return checked(store.push(scope,row));
+      return checked(store.push(scope,row,guard));
     }
   };
 }
@@ -226,14 +249,31 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
     ensure(number(sequence),503);
     return {doc,sequence};
   }
+  function through(doc){
+    if(doc===null)return 0;
+    const value=unpack(doc);
+    ensure(number(value?.retiredThrough),503);
+    return value.retiredThrough;
+  }
   return {
+    async cutoff(scope,minimum){
+      ensure(number(minimum),503);
+      const path=root(scope);
+      for(let attempt=0;attempt<5;attempt++){
+        const doc=await request(path),floor=through(doc);
+        if(floor>=minimum)return floor;
+        if(await request(base+':commit',{writes:[write(path,{retiredThrough:minimum},doc)]}))return minimum;
+      }
+      ensure(false,503);
+    },
     async part(scope,kind,id){
       const record=unpack(await request(root(scope)+'/items/'+hash(key(kind,id))));
       if(!record)return null;
       ensure(record.id===id&&record.eventId===id&&record.kind===kind&&record.revision===1&&!record.deleted,503);
       return record.value;
     },
-    async push(scope,row){
+    async push(scope,row,guard){
+      ensure(guard && scope!==guard.scope && number(guard.epoch) && guard.epoch>0,503);
       const path=root(scope),item=path+'/items/'+hash(key(row.kind,row.id)),receipt=path+'/events/'+hash(row.eventId);
       const fingerprint=hash(JSON.stringify(row));
       for(let attempt=0;attempt<4;attempt++){
@@ -251,7 +291,12 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
         ensure(!previous||row.deleted||!immutable.has(row.kind),409);
         const revision=row.expected+1,next=sequence+1;
         ensure(number(next),503);
+        // Compare and set the cutoff in the SAME commit as the data. A
+        // concurrent retirement invalidates the precondition even on first use.
+        const fence=root(guard.scope),prior=await request(fence),floor=through(prior);
+        ensure(guard.epoch>floor,403);
         const result=await request(base+':commit',{writes:[
+          write(fence,{retiredThrough:floor},prior),
           write(path,{sequence:next},doc),
           write(item,{...row,revision,sequence:next},old,next),
           write(receipt,{fingerprint,revision},null)

@@ -58,7 +58,7 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
     const task=action();pending.set(key,{task,fingerprint});
     try{return await task;}finally{pending.delete(key);}
   }
-  return async function handle(path,method,body,owner) {
+  return async function handle(path,method,body,owner,checkGrant) {
     if(!path.startsWith('/v1/delivery/'))return null;
     if(method!=='POST')throw fail(405,'POST required');
     if(path==='/v1/delivery/status') {
@@ -91,11 +91,16 @@ export function createDelivery({env=process.env,fetcher=fetch,now=Date.now,stora
         if(await s.get(attemptKey))throw fail(409,'Gmail attempt already recorded; manual review required');
         // Token failures are safe to retry: no send has started yet.
         const access=await gmail.accessToken();
+        await checkGrant?.();
         if(!await s.put(attemptKey,{createdAt:body.createdAt,fingerprint,state:'attempted'},true))throw fail(409,'Gmail attempt already recorded; manual review required');
+        // A revocation after recording the attempt leaves an uncertain
+        // receipt for review. Never retry by silently using another sender.
+        await checkGrant?.();
         const providerId=await gmail.send(raw,access);
         await s.put(key,{...record,accepted:true,providerId});
         return {code:200,data:{state:'accepted',providerId}};
       }
+      await checkGrant?.();
       const r=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':digest(root)},body:JSON.stringify({from:env.REPORT_FROM,to:body.to,subject:mailSubject(body.kind,body.language),text:body.text,...(attachments.length?{attachments}:{})})});
       if(!r.ok)throw fail(502,'Mail provider did not accept report');
       const result=await r.json();if(typeof result.id!=='string')throw fail(502,'Invalid mail receipt');

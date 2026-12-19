@@ -18,7 +18,7 @@ function row(id,expected=0,kind='aiMemory'){
 }
 // Synthetic emulator of the exact document paths, preconditions and atomic commit.
 function fixture(){
-  const docs=new Map();let sequence=0,drop=false,offline=false;
+  const docs=new Map();let sequence=0,drop=false,offline=false,intercept=null;
   async function fetcher(url,req){
     if(offline)throw new Error('offline');
     const path=url.split('/v1/')[1],data=req.body&&JSON.parse(req.body);
@@ -30,7 +30,8 @@ function fixture(){
       return ok([...docs.values()].filter(d=>d.name.startsWith(prefix)&&n(d)>Number(q.where.fieldFilter.value.integerValue))
         .sort((a,b)=>n(a)-n(b)).slice(0,q.limit).map(document=>({document})));
     }
-    assert.ok(path.endsWith(':commit'));assert.equal(data.writes.length,3);
+    assert.ok(path.endsWith(':commit'));assert.ok([1,4].includes(data.writes.length));
+    if(intercept && data.writes.length===4){const f=intercept;intercept=null;await f();}
     for(const {update,currentDocument:c} of data.writes){
       const old=docs.get(update.name);
       if(old?c.updateTime!==old.updateTime:c.exists!==false)return {status:409};
@@ -41,9 +42,10 @@ function fixture(){
   }
   const restart=(groups=[group])=>createProfileSync({groups,store:firestoreProfileStore({
     env:{FIRESTORE_MAIL_PROJECT:'synthetic'},fetcher,access:async()=>'test'})});
-  return {restart,lose:()=>{drop=true;},offline:v=>{offline=v;},
+  return {restart,beforeCommit:f=>{intercept=f;},lose:()=>{drop=true;},offline:v=>{offline=v;},
     omit:n=>{for(const [path,d] of docs)if(path.includes('/items/')&&Number(d.fields.sequence.integerValue)===n)docs.delete(path)}};
 }
+const fakeCutoff=async(_,minimum)=>minimum;
 function channel(api,i){
   return {push:event=>api.handle(members[i].owner,'push',body(i,{event})),
     changes:(after=0,limit=32)=>api.handle(members[i].owner,'changes',body(i,{after,limit}))};
@@ -102,8 +104,8 @@ test('one send per profile, recipient, time or call, including concurrent reques
     const report={patient:members[i].profile,sharedProfile:'shared',sharedEpoch:1,...approved(i),
       kind:'events',summaryKind:'interim',closedAt:120000,id:'local-id-'+i,
       to:['one@example.invalid'],language:'sl',text:'Povzetek',createdAt:180000,...extra};
-    const routed=profiles.report(members[i].owner,report);
-    return deliver('/v1/delivery/report','POST',routed.body,routed.owner);
+    const routed=await profiles.report(members[i].owner,report);
+    return deliver('/v1/delivery/report','POST',routed.body,routed.owner,routed.check);
   };
   const races=await Promise.allSettled([send(0),send(1)]);
   assert.ok(races.some(x=>x.status==='fulfilled'));assert.equal(sent,1);
@@ -125,7 +127,7 @@ test('no first exchange until both inventories and the final catalog are confirm
     assert.equal(status.ready,false);
     await assert.rejects(channel(api,0).push(row('first')),{status:412});
     await assert.rejects(channel(api,1).changes(),{status:412});
-    assert.throws(()=>api.report(members[0].owner,{kind:'events',patient:'local0'}),{status:412});
+    await assert.rejects(api.report(members[0].owner,{kind:'events',patient:'local0'}),{status:412});
   }
   const api=fixture().restart();
   for(const extra of [{catalog:hash('unconfirmed')},approved(1),{inventory:undefined}]){
@@ -137,7 +139,7 @@ test('no first exchange until both inventories and the final catalog are confirm
   assert.equal((await channel(api,1).changes()).records.length,0);
 });
 test('roster contains no credentials, hashes, local profiles or inferred online state',async()=>{
-  const api=createProfileSync({groups:[group],now:()=>123});
+  const api=createProfileSync({groups:[group],now:()=>123,store:{cutoff:fakeCutoff}});
   const get=i=>api.handle(members[i].owner,'binding',body(i));
   assert.deepEqual(await get(0),{shared:'shared',epoch:1,ready:true,devices:[
     {number:1,self:true,lastSeen:123},{number:2,self:false,lastSeen:0}]});
@@ -168,24 +170,24 @@ test('catalog transfer is opt-in, publisher-only, resumable and separate from pr
   await assert.rejects(get(other),{status:412});
 });
 
-test('grouped calls require a stable call ID before delivery routing',()=>{
+test('grouped calls require a stable call ID before delivery routing',async()=>{
   const api=fixture().restart();
   const id='b'.repeat(48);
   const report=(i,key,more={})=>api.report(members[i].owner,{
     patient:members[i].profile,sharedProfile:group.id,sharedEpoch:group.epoch,
     ...approved(i),kind:'call',id:key,to:['one@example.invalid'],...more
   });
-  const a=report(0,'call-final-'+id);
-  const b=report(1,'missed-'+id+'-012345abcdef');
+  const a=await report(0,'call-final-'+id);
+  const b=await report(1,'missed-'+id+'-012345abcdef');
   assert.equal(a.owner,b.owner);
   assert.equal(a.body.id,b.body.id);
   for(const key of [undefined,null,12,['missed-'+id],'other','call-final-'+id.slice(1),'missed-'+id+'-extra']){
-    assert.throws(()=>report(0,key),{status:409});
+    await assert.rejects(report(0,key),{status:409});
   }
-  assert.throws(()=>report(1,'call-final-'+id,{sharedEpoch:2}),{status:409});
-  assert.throws(()=>report(1,'call-final-'+id,{inventory:hash('changed')}),{status:412});
+  await assert.rejects(report(1,'call-final-'+id,{sharedEpoch:2}),{status:409});
+  await assert.rejects(report(1,'call-final-'+id,{inventory:hash('changed')}),{status:412});
   const local={patient:'solo',kind:'call',id:'legacy'};
-  assert.deepEqual(api.report('solo-owner',local),{owner:'solo-owner',body:local});
+  assert.deepEqual(await api.report('solo-owner',local),{owner:'solo-owner',body:local});
 });
 
 test('HTTP grouped mail survives lost provider and client replies across server restarts',async t=>{
@@ -243,7 +245,7 @@ function reviewedGroup(){
 }
 test('Reviewed activity grants are bound to each device, approved inventory, epoch and validity window',async()=>{
   let clock=99;
-  const g=reviewedGroup(),opts={groups:[g],now:()=>clock,store:{}};
+  const g=reviewedGroup(),opts={groups:[g],now:()=>clock,store:{cutoff:fakeCutoff}};
   const api=createProfileSync(opts);
   const binding=(i,extra={})=>api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,...extra}));
   await assert.rejects(binding(0),{status:403});
@@ -263,23 +265,23 @@ test('Reviewed activity grants are bound to each device, approved inventory, epo
 test('Retirement withholds in-flight pages, blocks both grant holders and survives configured restart',async()=>{
   const g=reviewedGroup();
   const gate=Promise.withResolvers();
-  const opts={groups:[g],now:()=>200,store:{changes:()=>gate.promise}};
+  const opts={groups:[g],now:()=>200,store:{cutoff:fakeCutoff,changes:()=>gate.promise}};
   const api=createProfileSync(opts);
   const req=body(0,{exchangeVersion:2,after:0,limit:10});
   const pending=api.handle(members[0].owner,'changes',req);
-  api.retire(group.id,1);
+  await api.retire(group.id,1);
   gate.resolve({records:[],next:0,more:false});
   await assert.rejects(pending,{status:403});
   for(const service of [api,createProfileSync({...opts,groups:[{...g,retiredThrough:1}]})]){
     for(const [i,m] of members.entries()){
       await assert.rejects(service.handle(m.owner,'binding',body(i,{exchangeVersion:2})),{status:403});
-      assert.throws(()=>service.report(m.owner,{kind:'events',patient:m.profile}),{status:403});
+      await assert.rejects(service.report(m.owner,{kind:'events',patient:m.profile}),{status:403});
     }
   }
 });
 test('Reviewed activity protocol rejects unsupported writes before they can block a receiving tablet',async()=>{
   let writes=0;
-  const api=createProfileSync({groups:[reviewedGroup()],now:()=>200,store:{push:async()=>++writes}});
+  const api=createProfileSync({groups:[reviewedGroup()],now:()=>200,store:{cutoff:fakeCutoff,push:async()=>++writes}});
   const send=event=>api.handle(members[0].owner,'push',body(0,{exchangeVersion:2,event}));
   for(const kind of ['aiMemory','learning','progress','statistics']){
     const value=row('choice',0,kind);
@@ -302,7 +304,7 @@ test('Offline activation requires distinct sealed packages approved for every ta
   assert.throws(()=>createProfileSync({groups:[g]}));
   approval(1).enrollment=pin(1);
   let clock=200;
-  const api=createProfileSync({groups:[g],now:()=>clock,store:{}});
+  const api=createProfileSync({groups:[g],now:()=>clock,store:{cutoff:fakeCutoff}});
   const bind=(i,extra={})=>api.handle(members[i].owner,'binding',body(i,{exchangeVersion:2,enrollment:pin(i),...extra}));
   for(const i of [0,1]){
     assert.deepEqual(await bind(i),{accepted:true,epoch:1,start:100,end:500});
@@ -318,7 +320,7 @@ test('Offline activation requires distinct sealed packages approved for every ta
   clock=500;
   await assert.rejects(bind(0),{status:403});
   clock=300;
-  api.retire(group.id,1);
+  await api.retire(group.id,1);
   await assert.rejects(bind(1),{status:403});
   await assert.rejects(createProfileSync({groups:[reviewedGroup()],now:()=>200})
       .handle(members[0].owner,'binding',body(0,{exchangeVersion:2,enrollment:pin(0)})),{status:403});
@@ -328,7 +330,7 @@ test('A replacement generation requires a durable prior cutoff, exact roster and
   const g=reviewedGroup();
   g.epoch=g.review.epoch=2;
   for(const a of Object.values(g.review.approvals))a.epoch=2;
-  const start=()=>createProfileSync({groups:[g],now:()=>200,store:{}});
+  const start=()=>createProfileSync({groups:[g],now:()=>200,store:{cutoff:fakeCutoff}});
   assert.throws(start);
   g.retiredThrough=1;
   const stale=hash('retired');
@@ -345,7 +347,7 @@ test('A replacement generation requires a durable prior cutoff, exact roster and
   assert.equal((await bind(api,1)).devices[0].lastSeen,0);
   assert.equal((await bind(api,0)).epoch,2);
   g.retiredThrough=2;
-  api.retire(g.id,2);
+  await api.retire(g.id,2);
   for(const server of [api,start()])await assert.rejects(bind(server,1),{status:403});
 });
 
@@ -356,7 +358,7 @@ test('Corrections require a new approved v3 group and cannot be pushed to or fet
     for(const m of members)g.review.approvals[m.owner].enrollment=hash('package-'+version+m.owner);
     return g;
   };
-  const make=(g,store={})=>createProfileSync({groups:[g],now:()=>200,store});
+  const make=(g,store={})=>createProfileSync({groups:[g],now:()=>200,store:{cutoff:fakeCutoff,...store}});
   const partial=groupFor(3);
   delete partial.review.approvals[members[1].owner].enrollment;
   assert.throws(()=>make(partial));
@@ -395,5 +397,71 @@ test('An unavailable first, middle or final correction never advances the v3 cur
     assert.equal((await read()).next,3);
     f.omit(gap);
     await assert.rejects(read(),{status:503});
+  }
+});
+
+test('Retirement is monotone across stale hosts, simultaneous commits, retries and restart',async()=>{
+  const f=fixture(),stale=f.restart(),admin=f.restart();
+  const g=channel(stale,0);
+  const event=row('cancelled');
+  const routed=await stale.report(members[0].owner,{patient:'local0',sharedProfile:'shared',sharedEpoch:1,
+    ...approved(0),kind:'events',stream:'events'});
+  await routed.check();
+  f.beforeCommit(async()=>assert.equal(await admin.retire('shared',1),1));
+  await assert.rejects(g.push(event),{status:403});
+  await assert.rejects(routed.check(),{status:403});
+  for(const api of [stale,f.restart()]){
+    await assert.rejects(channel(api,1).changes(),{status:403});
+    await assert.rejects(api.handle(members[0].owner,'binding',body(0)),{status:403});
+    await assert.rejects(api.report(members[1].owner,{patient:'local1',kind:'call'}),{status:403});
+  }
+  await Promise.all([f.restart().retire('shared',2),f.restart().retire('shared',3)]);
+  assert.equal(await f.restart().retire('shared',1),3);
+  const next={...group,epoch:4,review:{...review,epoch:4},retiredThrough:3};
+  const api=f.restart([next]);
+  await api.persistCutoffs();
+  assert.equal((await api.handle(members[0].owner,'binding',body(0,{epoch:4}))).epoch,4);
+  f.offline(true);
+  await assert.rejects(api.handle(members[0].owner,'binding',body(0,{epoch:4})),/offline/);
+  f.offline(false);
+  f.lose();
+  await assert.rejects(api.retire('shared',4),/lost/);
+  await assert.rejects(f.restart([next]).handle(members[1].owner,'binding',body(1,{epoch:4})),{status:403});
+  assert.equal(await api.retire('shared',4),4);
+});
+
+test('Configured retirement persists even without an incoming profile request',async()=>{
+  const f=fixture();
+  const old=f.restart();
+  await f.restart([{...group,retiredThrough:1}]).persistCutoffs();
+  await assert.rejects(channel(old,0).push(row('never')),{status:403});
+  await assert.rejects(channel(f.restart(),1).changes(),{status:403});
+  const bad=createProfileSync({groups:[group],store:{cutoff:async()=>-1}});
+  await assert.rejects(bad.handle(members[1].owner,'binding',body(1)),{status:503});
+});
+
+test('Recheck group authorization after obtaining provider access and immediately before delivery',async()=>{
+  for(const pause of ['token','reservation']){
+    const f=fixture(),api=f.restart(),ledger=new Map();
+    const routed=await api.report(members[0].owner,{patient:'local0',kind:'events',stream:'events',
+      id:'test-123456',to:['one@example.invalid'],text:'synthetic',createdAt:180000,
+      sharedProfile:'shared',sharedEpoch:1,...approved(0)});
+    let sent=0;
+    const deliver=createDelivery({now:()=>180000,env:{MAIL_PROVIDER:'gmail',GMAIL_CLIENT_ID:'test',
+      GMAIL_CLIENT_SECRET:'test',GMAIL_REFRESH_TOKEN:'test',REPORT_FROM:'sender@example.invalid'},
+      storage:{async get(k){return ledger.get(k);},async put(k,v){
+        ledger.set(k,v);
+        if(k.endsWith('gmail-attempt.json') && pause==='reservation')await f.restart().retire('shared',1);
+        return true;
+      }},
+      fetcher:async url=>{
+        if(url.includes('oauth2')){
+          if(pause==='token')await f.restart().retire('shared',1);
+          return {ok:true,json:async()=>({access_token:'test',expires_in:3600})};
+        }
+        sent++;throw Error('unexpected delivery');
+      }});
+    await assert.rejects(deliver('/v1/delivery/report','POST',routed.body,routed.owner,routed.check),{status:403});
+    assert.equal(sent,0);
   }
 });
