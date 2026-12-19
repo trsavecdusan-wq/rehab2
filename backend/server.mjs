@@ -20,7 +20,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
     if(!r.ok) throw Object.assign(new Error('Provider unavailable'),{status:502});
     return r.json();
   }
-  function reap(){for(const [id,s] of sessions) if(s.expires<now()){s.controller.abort();sessions.delete(id);}}
+  function reap(){for(const [id,s] of sessions) if(s.expires<=now()){s.controller.abort();sessions.delete(id);}}
   const timer=setInterval(reap,30000); timer.unref();
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store'); res.setHeader('Content-Type','application/json');
@@ -100,6 +100,10 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         return send(201,{id,token:access,expiresIn:1800});
       }
       if(!session || parts[3]!==sessionEntry[0] || parts[2]!=='sessions')return send(403,{error:'Session required'});
+      // Reading the request body may outlive consent, a replacement or the session itself.
+      const current=()=>sessions.get(sessionEntry[0])===session && !session.controller.signal.aborted &&
+        !res.destroyed && now()<session.expires;
+      if(!current())return send(410,{error:'Session stopped'});
       if(session.busy || session.count>=240)return send(429,{error:'Session limit reached'});
       const budget=quota.get(session.owner)||{start:now(),count:0};
       if(now()-budget.start>=3600000){budget.start=now();budget.count=0;}
@@ -111,6 +115,9 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       session.busy=true;session.count++;budget.count++;quota.set(session.owner,budget);
       const disconnected=new AbortController();
       const onClose=()=>{if(!res.writableEnded)disconnected.abort();};res.once('close',onClose);
+      // Abort active provider work at the deadline, independently of the idle reaper.
+      const deadline=setTimeout(()=>session.controller.abort(),Math.max(0,session.expires-now()));
+      deadline.unref();
       const captureSignal=AbortSignal.any([session.controller.signal,disconnected.signal]);
       try{
         let observation;
@@ -124,6 +131,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
           for(const language of new Set([session.language,...supportedLanguages]))form.append('languages[]',language);
           form.set('prompt','Transcribe speech in its original language. The conversation may contain long silence, isolated words and unclear vocalizations. Transcribe only audible words, never complete missing speech or infer speaker identity.');
           await usage.reserve(session.owner,'audio',wav.length-44);
+          if(!current()||captureSignal.aborted)return send(410,{error:'Session stopped'});
           const result=await upstream('audio/transcriptions',{method:'POST',body:form,signal:captureSignal});
           observation={type:'transcript',text:String(result.text||'').slice(0,2000),uncertain:true,speaker:'unknown',confirmation:'pending'};
         }else{
@@ -131,6 +139,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
           const frames=body.frames.map(f=>decode(f,400000));
           if(frames.some(b=>b[0]!==255||b[1]!==216))return send(400,{error:'JPEG required'});
           await usage.reserve(session.owner,'vision');
+          if(!current()||captureSignal.aborted)return send(410,{error:'Session stopped'});
           const response=await upstream('responses',{method:'POST',signal:captureSignal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
             model:visionModel,store:false,max_output_tokens:400,
             instructions:'Describe only observable changes in head position, gaze or facial expression across these three chronological frames, about 0.5 seconds apart. Motor limitations may constrain movement. Do not identify people or infer emotion, pain, understanding, consent, agreement, intention, diagnosis or the meaning of gestures. No visible movement is not a negative answer. Select no_clear_event unless clearly observable. A smile describes visible lip movement only. Output JSON with event (head_up_down, head_left_right, head_turn, gaze_away, smile, expression_change, no_clear_event) and uncertainty (always true). No other fields.',
@@ -142,9 +151,9 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
           if(!['head_up_down','head_left_right','head_turn','gaze_away','smile','expression_change','no_clear_event'].includes(parsed.event))throw new Error('Invalid model output');
           observation={type:'visible_movement',text:parsed.event,uncertain:true,speaker:'unknown',confirmation:'pending'};
         }
-        if(session.controller.signal.aborted)return send(410,{error:'Session stopped'});
+        if(!current()||captureSignal.aborted)return send(410,{error:'Session stopped'});
         send(200,{...observation,startMs:body.startMs,endMs:body.endMs,source:'ai',simulated:false});
-      }finally{session.busy=false;res.removeListener('close',onClose);}
+      }finally{clearTimeout(deadline);session.busy=false;res.removeListener('close',onClose);}
     }catch(error){if(res.destroyed)return;if(!res.headersSent)send(error.status||502,{error:'Request failed; communicator remains available'});else res.end();}
   });
   server.on('close',()=>{clearInterval(timer);for(const s of sessions.values())s.controller.abort();sessions.clear();});

@@ -14,14 +14,18 @@ TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in ko
 UPDATED_AT: 2026-12-19
 ```
 
+## 19. 12. 2026 · S0.7, AI01, AI02, AI10 in AI14
+
+Po branju telesa zahteve in po čakanju na rezervacijo porabe razvojni strežnik ponovno preveri veljavnost seje. Rok prekine tudi zahtevo v teku. Rezultat po izteku ali preklicu se zavrže. Pri prepisu klica, pregledu in pripravi slik se preklic preveri pred rezervacijo in po njej. Že opravljena rezervacija ostane v previdni oceni stroška. Dejanski račun ponudnika je ločen. Testi z nadomestnim ponudnikom ne potrjujejo fizične ustavitve senzorjev.
+
 ## 19. 12. 2026 · CALL01 in CALL06, sprejem na več napravah
 
-Razvojni strežnik po napaki pri zapisovanju sprejema zavrže stari predpomnilnik in počaka na uspešno branje zgodovine. Druga naprava lahko sprejme klic le, če zapis še vedno kaže zvonjenje brez sprejema. Pri že potrjenem sprejemu ponovitev ohrani izvajalca in čas sprejema tudi po napaki pri shranjevanju poročila. Preizkusi uporabljajo izmišljene podatke in nadomestno shrambo. Produkcijsko povezovanje ostaja zadržano.
+Razvojni strežnik po napaki pri zapisovanju sprejema zavrže stari predpomnilnik in počaka na uspešno branje zgodovine. Druga naprava lahko sprejme klic le, če zapis še vedno kaže zvonjenje brez sprejema. Pri že potrjenem sprejemu ponovitev ohrani izvajalca in čas sprejema tudi po napaki pri shranjevanju poročila. Preizkusi uporabljajo izmišljene podatke in nadomestno shrambo. [GitHub Actions 50483996377](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483996377) na 0db60617 je potrdil 53 preizkusov, vključno s štirimi novimi primeri. Produkcijsko povezovanje ostaja zadržano.
 
 ## 19. 12. 2026 · Oddaljena razvojna veja, SYNC04 in SYNC02
 
 - VERIFIED · Popravek 4412400b je vključil strogo preverjanje oznak skupinskega klica. [GitHub Actions 50483265280](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483265280) na 5da817b6 je uspešno zaključil razvojno gradnjo, namensko preverjanje in preizkus omejitev delovne postaje. Vseh sedem strežniških testov izmenjave profila je uspelo. Uspešni so bili tudi pregled registra, popis shrambe, preizkusi lastništva, šifriranega kataloga, prevedene aplikacije, govornega zamika in radijskih napisov. Razvojna opravila ne prejmejo nastavitev Firebase ali ključev izdaje. Izdajni opravili sta bili preskočeni. Arhiv debug 17308480289 je izhodišče za primerjavo, brez dovoljenja za namestitev.
-- PARTIAL · SYNC02. Prejšnja vrsta je ločila lokalni in skupni profil ter generacijo ključa. Obnovljeno dovoljenje z isto generacijo bi lahko prevzelo stare osnutke. Dodatna vezava je lokalna in šifrirana. Neujemanje je konflikt, vsebina se ohrani. Preverjanje pred in po zahtevku ne more preklicati že oddanega zahtevka. Potrebna sta oddaljeni preizkus popravka in kasnejše preverjanje dejanske menjave dovoljenja med delovanjem.
+- PARTIAL · SYNC02. Prejšnja vrsta je ločila lokalni in skupni profil ter generacijo ključa. Obnovljeno dovoljenje z isto generacijo bi lahko prevzelo stare osnutke. Dodatna vezava je lokalna in šifrirana. Neujemanje je konflikt, vsebina se ohrani. Preverjanje pred in po zahtevku ne more preklicati že oddanega zahtevka. [GitHub Actions 50483763621](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483763621) na 43994f3e je potrdil vseh 16 preverjanj pravil v prevedenem Androidovem razredu ter razvojno gradnjo. [Arhiv debug](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483763621/artifacts/17307844568) ima SHA-256 bde452c15d34f9c9c8fbf88635a20803458458beceaa1dfbc2551f67058d0003 za ZIP. Odprta ostajata preizkus šifrirane baze na napravi in dejanski preklic med prenosom.
 - BLOCKED · Prvi prenos pravega profila, fizični preizkusi in potrditev produkcijske pošte ostajajo zadržani. Nobenega posega v osebne slike, mrežo, naprave, javni OTA ali produkcijo.
 
 ## Oddaljeni pregled pred nadaljevanjem BETA 1
