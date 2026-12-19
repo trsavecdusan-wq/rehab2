@@ -108,10 +108,21 @@ object SheetReview {
                 .put("sl",c.sl).put("uk",c.uk).put("speechSl",c.speechSl).put("speechUk",c.speechUk))
             list.put(id)
         }
+        // Newest approved proposals first. A second page cannot hide the first
+        // batch. A revised meaning keeps its previous image in the undo snapshot.
+        val prior=old?.value?.optJSONArray("entries")?:JSONArray()
+        val known=items.mapTo(mutableSetOf()){it.meaning}
+        check(prior.length()<=240)
+        for(i in 0 until prior.length()){
+            val id=prior.getString(i)
+            val record=checkNotNull(db.record(owner,"content",id)).value
+            check(record.getString("module")=="sheet_review")
+            if(known.add(record.getString("meaning")))list.put(id)
+        }
         // Only a private review batch. No activation in the patient's tree or sync outbox.
         check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list).put("storedChars",total).put("storedCount",count)
-            .put("prior",old?.value?.optJSONArray("entries")?:JSONArray()).put("undo",true))
+            .put("prior",prior).put("undo",true))
     }
     @JvmOverloads fun undo(db:RehabDatabase,owner:String,expected:Long,active:()->Boolean={true})=db.atomic{
         check(active())

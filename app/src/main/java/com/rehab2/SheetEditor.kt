@@ -68,16 +68,26 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private fun LinearLayout.picture(b:Bitmap?,height:Int=180){
         if(b!=null)addView(ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setImageBitmap(b)},-1,(height*a.resources.displayMetrics.density).toInt())
     }
-    fun open(){
+    fun open(){readIndex(null)}
+    private fun readIndex(resume:Int?){
         if(!live()||working)return
         task({
             val db=repository().db
             val row=db.record(owner(),"state",SheetReview.HEAD)
             val ids=row?.value?.optJSONArray("entries")
-            val prior=(0 until (ids?.length()?:0)).map{checkNotNull(db.record(owner(),"content",ids!!.getString(it))).value}
+            val prior=(0 until (ids?.length()?:0)).map{
+                val id=ids!!.getString(it)
+                val entry=checkNotNull(db.record(owner(),"content",id)).value
+                check(entry.getString("module")=="sheet_review")
+                org.json.JSONObject().put("id",id).put("hash",entry.getString("hash")).put("meaning",entry.getString("meaning"))
+            }
             Triple(row,prior,LiveSuggestions.catalog(a).filter{it.activeForPatient}.distinctBy{it.id})
         }){(row,prior,items)->
             revision=row?.revision?:0;choices=items;committed=prior
+            if(resume!=null && resume in regions.indices && source!=null){
+                edit(resume)
+                return@task
+            }
             screen(t("title")){
                 note(t("notice"))
                 val rights=CheckBox(a).apply{text=t("rights")};addView(rights)
@@ -102,20 +112,22 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         }
     }
     private fun saved(index:Int){
-        val row=committed[index]
-        screen(t("review")+" "+(index+1)+"/"+committed.size){
-            val bitmap=runCatching {
-                val encoded=row.getString("image")
-                val bytes=SheetReview.verifiedPng(encoded,row.getString("hash"))
-                val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
-                require(info.outWidth in 1..224 && info.outHeight in 1..224 && info.outMimeType=="image/png")
-                BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-            }.getOrNull()
-            if(bitmap!=null)picture(bitmap) else note(t("error"))
-            for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
-            if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
-            action(t("exit")){close()}
+        val entry=committed[index]
+        task({
+            val row=checkNotNull(repository().db.record(owner(),"content",entry.getString("id"))).value
+            check(row.getString("module")=="sheet_review" && row.getString("meaning")==entry.getString("meaning"))
+            val bytes=SheetReview.verifiedPng(row.getString("image"),entry.getString("hash"))
+            val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
+            require(info.outWidth in 1..224 && info.outHeight in 1..224 && info.outMimeType=="image/png")
+            row to checkNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+        }){(row,bitmap)->
+            screen(t("review")+" "+(index+1)+"/"+committed.size){
+                picture(bitmap)
+                for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
+                if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
+                action(t("exit")){close()}
+            }
         }
     }
     private fun load(uri:android.net.Uri,page:Int){
@@ -135,7 +147,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         }
     }
     private fun edit(i:Int){
-        if(i>=regions.size || batch.size>=24){approve();return}
+        if(i>=regions.size || batch.size>=24){approve(i);return}
         val original=source?:return
         val points=regions[i].clone()
         screen(t("title")+" "+(i+1)+"/"+regions.size){
@@ -171,7 +183,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             note(t("corners"))
             action(t("use")){preview(i,points,0)}
             action(t("skip")){edit(i+1)}
-            if(batch.isNotEmpty())action(t("approve")){approve()}
+            if(batch.isNotEmpty())action(t("approve")){approve(i)}
             action(t("exit")){close()}
         }
     }
@@ -245,8 +257,11 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             }
         }
     }
-    private fun approve(){
-        if(batch.isEmpty()){close();return}
+    private fun approve(next:Int){
+        if(batch.isEmpty()){
+            if(next in regions.indices)edit(next) else close()
+            return
+        }
         screen(t("approve")){
             note(t("notice"))
             for(item in batch.toList()){
@@ -254,8 +269,14 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 picture(BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=2}),96)
                 note(item.meaning+" · "+item.sl+" / "+item.uk)
                 note(item.speechSl+" / "+item.speechUk)
-                action(t("skip")){batch.remove(item);approve()}
+                if(committed.any{it.getString("meaning")==item.meaning})note(t("replaceDraft"))
+                action(t("skip")){batch.remove(item);approve(next)}
             }
+            if(next>=regions.size && batch.size<24 && regions.size<48)action(t("manual")){
+                regions=regions+listOf(floatArrayOf(0f,0f,1f,0f,1f,1f,0f,1f,1f))
+                edit(regions.lastIndex)
+            }
+            if(next in regions.indices)note(t("continueAfter"))
             action(t("save")){
                 val copy=batch.toList()
                 val base=revision
@@ -264,7 +285,10 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                     val ids=LiveSuggestions.catalog(a).filter{it.activeForPatient}.map{it.id}.toSet()
                     check(live() && generation==expected)
                     SheetReview.save(repository().db,owner(),base,ids,copy){generation==expected && live()}
-                }){close();open()}
+                }){
+                    batch.clear()
+                    if(next in regions.indices)readIndex(next) else {close();open()}
+                }
             }
             action(t("exit")){close()}
         }

@@ -10,11 +10,13 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: 8c023e9a · 426 preverjanj GuideSync na JVM in 245 strežniških testov. f65594c2 · 88 ciljnih testov klicev. Brez APK, fizične ali produkcijske potrditve.
+TEST_RESULTS: 696d3d48 · 474 preverjanj GuideSync na JVM. 8c023e9a · 245 strežniških testov. f65594c2 · 88 ciljnih testov klicev. Brez APK, fizične ali produkcijske potrditve.
 UPDATED_AT: 2026-12-19
 ```
 
 ## Dokazi med napravama in omejitve
+
+[SYNC05, AI08 in MAIL02–04 pri 696d3d48](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493935354) · sintetika na JVM. Po izpadu in ponovnem branju je bilo 641 enkratnih dogodkov, od tega 129 zunaj zadnjih 512. Preizkušeni so prekinitev transakcije, ponovitev istega ID, zavrnjen konflikt, preklic dostopa po menjavi dovoljenja in ohranitev statistike ob ponastavitvi. Sprememba preprečuje prihodnjo izgubo. Starih podatkov, že zavrženih v prejšnjih različicah, ne obnovi. Ni dokaza o dostavi na dejanski naslov.
 
 [AI18 in AI19 ede85ef7](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493690687) · 463 preverjanj GuideSync. Samo namenoma izbrani odprti odgovor s potrjenim zaključkom lokalnega govora lahko ustvari preferenco. Zavrnitev, napaka, iztek vloge in ponovitev ne veljajo. Potrditev lokalnega predvajalnika ne dokazuje, da je oddaljeni sogovornik slišal izgovorjavo.
 
@@ -109,7 +111,7 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | SYNC02 | DELNO | [profile-sync.mjs](backend/profile-sync.mjs) · [DeviceKey](app/src/main/java/com/rehab2/security/DeviceKey.kt) | e67c72e6 · ProfileGrantIssuerTest in profile-sync.test.mjs | Preveriti uvoz in preklic na fizičnih napravah ter trajno hrambo meje preklica pri upravljavcu | Zavrni vlogo telefona in staro generacijo tudi po ponovnem zagonu |
 | SYNC03 | DELNO | [ReviewedCatalog](app/src/main/java/com/rehab2/data/ReviewedCatalog.java) | ✓ ReviewedCatalogTest | Aktivacija po svežem popisu obeh naprav | Potrjen skupni katalog, brez samodejne izbire vira |
 | SYNC04 | DELNO | [LiveReporting](app/src/main/java/com/rehab2/aac/LiveReporting.kt) · [profile-sync.mjs](backend/profile-sync.mjs) | ✓ call-reports.test.mjs | Prenos stikov, zgodovine, profila in nastavitev poročanja | Dvosmerne spremembe in en naslovnik na termin |
-| SYNC05 | DELNO | [UsageStore](app/src/main/java/com/rehab2/patient/UsageStore.kt) · [LearningRepository](app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt) · [GuideExchange](app/src/main/java/com/rehab2/rehabilitation/GuideExchange.kt) | e67c72e6 · GuideSyncTest, deduplikacija in ponastavitev priporočil | Še sinhronizacija drugih dejavnosti ter preverjanje duplikatov v dolgem obdobju | Brez povezave, ponovitev, spor istega ID in skupni seštevek |
+| SYNC05 | DELNO | [UsageStore](app/src/main/java/com/rehab2/patient/UsageStore.kt) · [LearningRepository](app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt) · [GuideExchange](app/src/main/java/com/rehab2/rehabilitation/GuideExchange.kt) | 696d3d48 · 641 enkratnih dogodkov, 512 v delovnem naboru in 129 v arhivu. Preverjeni prekinitev, ponovitev, ponastavitev in preklic | Preveriti dolgotrajno delovanje z dejansko šifrirano bazo in izmenjavo med napravama | Brez povezave, ponovitev, spor istega ID in skupni seštevek |
 | SYNC06 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | ✓ GuideSyncTest | Uskladiti še predloge, priljubljene in izbris | Enake naučene izbire ter preklic na dveh napravah |
 | S0.1 | DELNO | [PatientHelp](app/src/main/java/com/rehab2/aac/PatientHelp.kt) | — | Preveriti vse poti do pomoči pri skritem pasu | SL in UK, dosegljivost in slišnost brez zunanjega klica |
 | S0.2 | DELNO | [AacHomeTransaction](app/src/main/java/com/rehab2/aac/AacHomeTransaction.kt) | ✓ RecoverableFileSetTest | Preveriti vse zapisovalnike drevesa | Po prekinitvi le zadnje celovito stanje |

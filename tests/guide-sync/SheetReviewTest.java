@@ -74,6 +74,25 @@ public class SheetReviewTest {
         sheets.undo(db,owner,rev);
         GuideSyncTest.ok(db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").isEmpty());
         GuideSyncTest.ok(db.list(owner,"sync").isEmpty());
+        var many=new ArrayList<SheetReview.Candidate>();
+        var ids=new HashSet<String>();
+        for(int i=0;i<25;i++){
+            String meaning="synthetic_"+i;ids.add(meaning);
+            many.add(new SheetReview.Candidate(meaning,data,digest,"Slika","Зображення","Slika.","Зображення.",false));
+        }
+        var fresh=UUID.randomUUID().toString();
+        long first=sheets.save(db,fresh,0,ids,many.subList(0,24));
+        var firstPage=db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries");
+        String initial=firstPage.getString(0);
+        long second=sheets.save(db,fresh,first,ids,many.subList(24,25));
+        var allPages=db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries");
+        GuideSyncTest.ok(allPages.length()==25 && allPages.getString(1).equals(initial));
+        long correction=sheets.save(db,fresh,second,ids,many.subList(0,1));
+        var amended=db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries");
+        GuideSyncTest.ok(amended.length()==25&&!initial.equals(amended.getString(0)));
+        sheets.undo(db,fresh,correction);
+        GuideSyncTest.ok(db.record(fresh,"state","sheet_review").getValue().getJSONArray("entries").toString().equals(allPages.toString()));
+        GuideSyncTest.ok(db.list(fresh,"sync").isEmpty());
         var sets=LessonCollections.INSTANCE;
         var all=LearningCatalog.INSTANCE.getCategories();
         sets.set(owner,List.of("personal","objects","objects"));
