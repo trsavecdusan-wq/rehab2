@@ -177,6 +177,20 @@ object SheetReview {
     data class Candidate @JvmOverloads constructor(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
                          val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false,val pattern:String="")
 
+    /** A local comparison witness, never persisted or sent. A missing image is
+     * distinct from a failed read. The editor must decode the very same bytes. */
+    data class Reference(val meaning:String,val digest:String?)
+    fun reference(id:String,bytes:ByteArray?):Reference{
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,160}")))
+        if(bytes==null)return Reference(id,null)
+        require(bytes.size in 1..16777216)
+        return Reference(id,com.rehab2.security.ProfileKeyEnvelope.digest(bytes))
+    }
+    fun verifyReferences(ids:Set<String>,seen:Map<String,Reference>,load:(String)->ByteArray?){
+        require(ids.size in 1..24 && seen.keys==ids)
+        for(id in ids)check(seen.getValue(id)==reference(id,load(id)))
+    }
+
     // Hints only: the user still has to choose the ID and confirm both languages.
     fun matchingLabels(text:String,labels:List<List<String>>):List<Int>{
         if(text.isBlank()||text.length>300)return emptyList()

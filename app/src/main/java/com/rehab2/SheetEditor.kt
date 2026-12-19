@@ -26,6 +26,16 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private var personal=false
     private var revision=0L
     private val batch=mutableListOf<SheetReview.Candidate>()
+    private val references=mutableMapOf<String,SheetReview.Reference>()
+    private fun clearBatch(){batch.clear();references.clear()}
+    private fun original(item:AacItem):ByteArray? {
+        val file=AacPatientImages.resolve(a,item)?:return null
+        val size=file.length()
+        require(file.isFile && size in 1..16777216L)
+        val bytes=ByteArray(size.toInt())
+        java.io.DataInputStream(file.inputStream()).use{it.readFully(bytes);check(it.read()==-1)}
+        return bytes
+    }
     private var source:Bitmap?=null
     private var regions=listOf<FloatArray>()
     private var detected=0
@@ -71,10 +81,11 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         d.setOnCancelListener{if(dialog===d)close()}
         d.show()
     }
-    fun close(){generation++;approval=null;personal=false;dialog?.dismiss();dialog=null;batch.clear();source=null;choices=emptyList();committed=emptyList()}
+    fun close(){generation++;approval=null;personal=false;dialog?.dismiss();dialog=null;clearBatch();source=null;choices=emptyList();committed=emptyList()}
     private fun LinearLayout.note(s:String){addView(TextView(a).apply{text=s;textSize=17f})}
     private fun LinearLayout.action(s:String,run:()->Unit){
-        addView(Button(a).apply{text=s;setOnClickListener{if(live()&&!working)run()}})
+        val screen=generation
+        addView(Button(a).apply{text=s;setOnClickListener{if(live()&&!working&&generation==screen&&isShown)run()}})
     }
     private fun LinearLayout.picture(b:Bitmap?,height:Int=180){
         if(b==null)return
@@ -178,7 +189,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     }
     private fun analyze(image:Bitmap){
         task({SheetImage.proposals(image)}){list->
-            source=image;regions=list;detected=list.size;batch.clear();edit(0)
+            source=image;regions=list;detected=list.size;clearBatch();edit(0)
         }
     }
     private fun edit(i:Int,prior:FloatArray?=null){
@@ -288,35 +299,57 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                     }
                     val sl=field("sl");val saySl=field("saySl");val uk=field("uk");val sayUk=field("sayUk")
                     val notice=TextView(a);addView(notice)
+                    var witness:SheetReview.Reference?=null
+                    var selection=0L
+                    val screen=generation
+                    fun reset(){
+                        selection++
+                        witness=null
+                        before.setImageDrawable(null)
+                        for(field in listOf(sl,uk,saySl,sayUk))field.setText("")
+                        notice.text=""
+                    }
                     selector.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
-                        override fun onNothingSelected(parent:AdapterView<*>?){}
+                        override fun onNothingSelected(parent:AdapterView<*>?){reset()}
                         override fun onItemSelected(parent:AdapterView<*>?,v:View?,position:Int,id:Long){
-                            before.setImageDrawable(null)
+                            if(screen!=generation || !live() || position!=selector.selectedItemPosition)return
+                            reset()
                             val chosen=choices.getOrNull(position-1)?:return
+                            val ticket=selection
                             sl.setText(chosen.labelSl);saySl.setText(chosen.speakTextSl?:chosen.labelSl)
                             uk.setText(chosen.labelUk.orEmpty());sayUk.setText(chosen.speakTextUk?:chosen.labelUk.orEmpty())
                             notice.text=if(committed.any{it.optString("meaning")==chosen.id}||batch.any{it.meaning==chosen.id})t("duplicate") else ""
-                            val screen=generation
                             executor.execute{
-                                val bitmap=runCatching {
-                                    val f=AacPatientImages.resolve(a,chosen)?:return@runCatching null
-                                    val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                                    BitmapFactory.decodeFile(f.path,opt)
-                                    if(opt.outWidth !in 1..16000||opt.outHeight !in 1..16000)return@runCatching null
-                                    opt.inJustDecodeBounds=false
-                                    while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize.coerceAtLeast(1)>320)
-                                        opt.inSampleSize=opt.inSampleSize.coerceAtLeast(1)*2
-                                    BitmapFactory.decodeFile(f.path,opt)
-                                }.getOrNull()
-                                a.runOnUiThread{if(live()&&generation==screen&&selector.selectedItemPosition==position)before.setImageBitmap(bitmap)}
+                                val result=runCatching {
+                                    check(live() && generation==screen)
+                                    val bytes=original(chosen)
+                                    val seen=SheetReview.reference(chosen.id,bytes)
+                                    val bitmap=bytes?.let{
+                                        val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                                        BitmapFactory.decodeByteArray(it,0,it.size,opt)
+                                        require(opt.outWidth in 1..16000 && opt.outHeight in 1..16000)
+                                        opt.inJustDecodeBounds=false
+                                        opt.inSampleSize=1
+                                        while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2
+                                        checkNotNull(BitmapFactory.decodeByteArray(it,0,it.size,opt))
+                                    }
+                                    seen to bitmap
+                                }
+                                a.runOnUiThread{
+                                    if(live()&&generation==screen&&ticket==selection&&selector.selectedItemPosition==position)
+                                        result.fold({(seen,bitmap)->before.setImageBitmap(bitmap);witness=seen},{error()})
+                                }
                             }
                         }
                     }
                     action(t("add")){
                         val chosen=choices.getOrNull(selector.selectedItemPosition-1)
-                        if(chosen==null || listOf(sl,uk,saySl,sayUk).any{it.text.isBlank()} ||
+                        val seen=witness
+                        if(chosen==null || seen==null || seen.meaning!=chosen.id ||
+                            listOf(sl,uk,saySl,sayUk).any{it.text.isBlank()} ||
                             batch.any{it.meaning==chosen.id})error()
                         else{
+                            references[chosen.id]=seen
                             batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
                                 uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal,
                                 SheetReview.adjusted(regions[i],points,rotation,i>=detected),quality.pattern))
@@ -344,7 +377,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 note(item.meaning+" · "+item.sl+" / "+item.uk)
                 note(item.speechSl+" / "+item.speechUk)
                 if(committed.any{it.getString("meaning")==item.meaning})note(t("replaceDraft"))
-                action(t("skip")){batch.remove(item);approve(next)}
+                action(t("skip")){references.remove(item.meaning);batch.remove(item);approve(next)}
             }
             if(next>=regions.size && batch.size<24 && regions.size<48)action(t("manual")){
                 regions=regions+listOf(floatArrayOf(0f,0f,1f,0f,1f,1f,0f,1f,1f))
@@ -354,14 +387,20 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             action(t("save")){
                 val copy=batch.toList()
                 val reviewed=choices.toList()
+                val seen=references.toMap()
                 val base=revision
                 val expected=generation
                 task({
-                    val ids=SheetReview.verifiedLinks(reviewed,reviewedItems(),copy.map{it.meaning}.toSet()){it.id}
+                    val current=reviewedItems()
+                    val ids=SheetReview.verifiedLinks(reviewed,current,copy.map{it.meaning}.toSet()){it.id}
+                    SheetReview.verifyReferences(ids,seen){id->
+                        check(live() && generation==expected)
+                        original(current.single{it.id==id})
+                    }
                     check(live() && generation==expected)
                     SheetReview.save(repository().db,owner(),base,ids,copy){generation==expected && live()}
                 }){
-                    batch.clear()
+                    clearBatch()
                     if(next in regions.indices)readIndex(next) else {close();open()}
                 }
             }

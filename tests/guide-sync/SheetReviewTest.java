@@ -170,6 +170,18 @@ public class SheetReviewTest {
         String owner=UUID.randomUUID().toString();
         var encoder=Base64.getEncoder();
         byte[] source=png(40);
+        var seenA=sheets.reference("one",source);
+        var seenB=sheets.reference("two",null);
+        var seen=Map.of("one",seenA,"two",seenB);
+        sheets.verifyReferences(seen.keySet(),seen,key->key.equals("one")?source.clone():null);
+        GuideSyncTest.ok(seenA.equals(sheets.reference("one",source.clone())));
+        GuideSyncTest.rejects(()->sheets.verifyReferences(seen.keySet(),seen,key->null));
+        GuideSyncTest.rejects(()->sheets.verifyReferences(seen.keySet(),seen,key->source));
+        GuideSyncTest.rejects(()->sheets.verifyReferences(seen.keySet(),seen,key->key.equals("one")?png(41):null));
+        GuideSyncTest.rejects(()->sheets.verifyReferences(Set.of("one"),seen,key->source));
+        GuideSyncTest.rejects(()->sheets.verifyReferences(Set.of("two"),Map.of("two",seenA),key->source));
+        GuideSyncTest.rejects(()->sheets.reference("one",new byte[0]));
+        GuideSyncTest.rejects(()->sheets.reference("",null));
         var data=encoder.encodeToString(source);
         var digest=hash(source);
         GuideSyncTest.ok(Arrays.equals(source,sheets.verifiedPng(data,digest)));
