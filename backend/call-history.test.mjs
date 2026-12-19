@@ -14,7 +14,7 @@ async function fixture(){
   const peer=(a,b={})=>api(a,b,token,false);await peer('claim',{invite,secret});return peer;
  }
  const peer=await pair('profile_friend','a');
- return {patient,peer,pair,advance:n=>time+=n,restart:()=>api=createCalls({store,now:()=>time})};
+ return {patient,peer,pair,records,advance:n=>time+=n,restart:()=>api=createCalls({store,now:()=>time})};
 }
 test('missed ringing survives restart and repeated history reads do not duplicate records',async()=>{
  const f=await fixture();const call=await f.peer('start');f.advance(45001);f.restart();
@@ -68,4 +68,21 @@ test('final report has timing even with transcription disabled and no AI request
  const report=await f.patient('finishReview',{id:call.id,contact:'profile_friend',catalog:[]});
  assert.equal(report.call.endedAt-report.call.acceptedAt,3000);assert.equal(report.call.transcription,false);assert.deepEqual(report.rows,[]);assert.deepEqual(report.proposals,[]);
  await assert.rejects(f.peer('configure',{patientName:'spoof'}),{status:403});
+});
+
+test('history projects only authorized timing and contact fields on both roles',async()=>{
+ const f=await fixture(); const {id}=await f.peer('start');
+ await f.patient('accept',{contact:'profile_friend',id});f.advance(3000);
+ await f.peer('end',{id});
+ const row=[...f.records.values()].find(x=>x.history?.length).history[0];
+ Object.assign(row,{futurePrivateField:'synthetic only',transcript:'test',reportDelivered:true,missedMailOwner:false});
+ f.restart();
+ for(const device of [true,false]){
+  const {history}=device?await f.patient('history',{profile:'profile'}):await f.peer('history');
+  assert.equal(history.length,1);const h=history[0];
+  const fields=['id','caller','contact','startedAt','acceptedAt','endedAt','outcome','ringUntil'];
+  if(device)fields.push('handledHere');
+  assert.deepEqual(Object.keys(h).sort(),fields.sort());
+  assert.equal(h.endedAt-h.acceptedAt,3000);
+ }
 });

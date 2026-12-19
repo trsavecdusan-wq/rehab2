@@ -77,7 +77,41 @@ public class GuideSyncTest {
             ok(policy.resolve(ref,owner,()->owner,key->file)==null);
         }finally{java.nio.file.Files.deleteIfExists(image);}
     }
+    static void historyCache(){
+        var db=new RehabDatabase();
+        String owner=id(),other=id(),hash="b".repeat(64),one="a".repeat(48),two="d".repeat(48);
+        var cache=new com.rehab2.calls.CallHistoryCache(db,owner,hash,true);
+        var missed=new JSONObject().put("id",one).put("contact",other+"_friend").put("caller","patient")
+            .put("startedAt",10).put("outcome","missed").put("transcript","synthetic").put("handledHere",true);
+        var next=new JSONObject(missed.toString()).put("id",two).put("startedAt",11);
+        kotlin.jvm.functions.Function0<JSONObject> none=()->new JSONObject().put("read",new JSONArray()).put("rows",new JSONArray());
+        kotlin.jvm.functions.Function0<JSONObject> legacy=()->none.invoke().put("rows",new JSONArray().put(missed));
+        var old=cache.load(100,legacy);
+        ok(old.getRows().size()==1&&!old.getRows().get(0).has("transcript")&&!old.getRows().get(0).has("handledHere"));
+        var received=new JSONArray().put(missed).put(next);
+        cache.update(100,received,Set.of(),none,()->true);
+        var read=cache.update(100,null,Set.of(one),none,()->true);
+        ok(read.getRead().equals(Set.of(one)) && read.getRows().size()==2);
+        var reopened=new com.rehab2.calls.CallHistoryCache(db,owner,hash,true);
+        ok(reopened.load(101,()->{throw new AssertionError();}).getRead().equals(Set.of(one)));
+        ok(new com.rehab2.calls.CallHistoryCache(db,other,hash,true).load(101,none).getRows().isEmpty());
+        ok(new com.rehab2.calls.CallHistoryCache(db,owner,"c".repeat(64),true).load(101,none).getRows().isEmpty());
+        var tablet=new com.rehab2.calls.CallHistoryCache(db,owner,hash,false);
+        ok(tablet.load(101,none).getRows().isEmpty());
+        rejects(()->tablet.update(101,received,Set.of(),none,()->true));
+        var safe=new JSONObject(missed.toString()).put("contact",owner+"_friend").put("missedMailOwner",false);
+        var stored=tablet.update(101,new JSONArray().put(safe),Set.of(),none,()->true);
+        ok(!stored.getRows().get(0).getBoolean("missedMailOwner")&&!stored.getRows().get(0).has("transcript"));
+        rejects(()->cache.update(101,new JSONArray().put(next).put(next),Set.of(),none,()->true));
+        var checks=new java.util.concurrent.atomic.AtomicInteger();
+        rejects(()->cache.update(101,new JSONArray(),Set.of(),none,()->checks.incrementAndGet()<3));
+        ok(cache.load(101,none).getRows().size()==2);
+        ok(cache.load(30*86400000L+11,none).getRows().isEmpty());
+        cache.update(102,new JSONArray(),Set.of(),none,()->true);
+        ok(cache.load(103,legacy).getRows().isEmpty());
+    }
     static void callLedger(){
+        historyCache();
         var db=new RehabDatabase();
         String a=id(),b=id(),key="c".repeat(48),second="d".repeat(48);
         var q=new com.rehab2.calls.CallReportLedger(db,a);

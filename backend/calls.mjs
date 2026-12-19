@@ -97,7 +97,12 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
         // a hang-up time or attribute a missed call to an answering tablet.
         const lost=h.outcome==='accepted'&&!calls.has(h.id);
         const outcome=lost?'interrupted':h.outcome==='ringing'&&h.ringUntil<=now()?'missed':h.outcome;
-        return {...h,contact:route.local(h.contact),outcome:lost?'ended':outcome,
+        // Only history fields belong on the wire. Future store columns, report
+        // details and internal authorization markers stay on the server.
+        return {id:h.id,caller:h.caller,startedAt:h.startedAt,ringUntil:h.ringUntil,
+          ...(h.acceptedAt!=null?{acceptedAt:h.acceptedAt}:{}),
+          ...(h.endedAt!=null?{endedAt:h.endedAt}:{}),
+          contact:route.local(h.contact),outcome:lost?'ended':outcome,
           ...(lost?{interrupted:true}:{}),
           ...(device&&h.acceptedAt&&answeredBy?{handledHere:principal===answeredBy}:{}),
           ...(device&&route.secondary?{missedMailOwner:false}:{})};
