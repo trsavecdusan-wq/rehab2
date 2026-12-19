@@ -67,3 +67,47 @@ Primerjaj dva sveža, ločeno identificirana popisa in dokazano članstvo v iste
 | Statistika, klici, učenje, poročila | Izvor dogodka, stabilni ID in vsebino | Enak dogodek šteje enkrat. Različni vsebini istega ID sta konflikt. Seštevkov brez dogodkov ne seštevaj. |
 
 Za vsako vrstico loči enako, samo na prvi, samo na drugi, spremenjeno, nerešeno in nepreverjeno. Ne sklepaj o novejšem zapisu samo iz ure ali odsotnosti datoteke. Nobena naprava nima prednosti. Ob spremembi popisa razveljavi predlog. Uporabi le uporabnikov potrjeni katalog po razrešitvi vseh sporov in dokazani povrnitvi. Telefon dobi samo polja svoje vloge. Ta faza se konča brez zapisa na naprave.
+
+## Kontrolni postopek za obe tablici in telefon
+
+Orodja spodaj so namenjena preverjeni zasebni postaji po varnostni odobritvi. V CI sodijo samo sintetični primeri. Orodja ne upravljajo naprav. Ne zaganjaj jih nad osebnimi podatki na računalniku z odprtim varnostnim incidentom. Priprava ne vključuje prenosa na strežnik.
+
+### Pred prvo povezavo USB
+
+1. Zaupanja vredna postaja ima dokazljivo podprt sistem in aktualne varnostne popravke. Primerjaj `winver` in zadnjo uspešno varnostno posodobitev z [Microsoftovim seznamom izdaj](https://learn.microsoft.com/en-us/windows/release-health/release-information). Pri Windows 10 Pro 22H2 dokumentiraj veljavnost ESU in dejansko nameščene popravke. Druga možnost je neodvisna, preverjena in posodobljena postaja.
+2. Na prizadeti postaji zahtevaj zaključen pregled incidenta. Iz obstoječih dogodkov Windows Defender → Operational poveži začetek 1000 in konec 1001 po identifikatorju pregleda ter preveri vrsto pregleda. [Dogodek 1002](https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus) pomeni prekinitev. Če dokaz že obstaja, pregleda ne ponavljaj. Preglej le spremembe od zadnjega veljavnega izvida, odprta opozorila, izvor zagona, neuspešne ukrepe in nove izjeme. Čist izvid sam ne dokaže celovitosti sistema. Če zaupanja ni mogoče obnoviti, uporabi drugo varno postajo. Pred morebitno obnovo sistema najprej neodvisno preveri dostop do šifriranih kopij in ključev DPAPI.
+3. Na neodvisni postaji preveri dejavnost računov, nedavne seje, spremembe pooblastil in dnevnik dostopov do podpisovanja. Ne zaupaj podpisnemu ključu samo zaradi pravilnega javnega odtisa. Ob sumu izpostavitve zadrži podpis do preiskave. Ne menjaj ključa samodejno.
+4. Po odobritvi fizične faze sledi [pravilom postaje](WORKSTATION_SAFETY.md). Pred delom uporabi samo svež `tools/Invoke-RehabLightCheck.ps1 -Task Status` in upoštevaj vse pragove. Ohrani `.novarehab-remote-only`. Nizka obremenitev ne dokazuje varnosti.
+
+### Zasebna primerjava in odločitve o slikah
+
+- Za vsako tablico zajemi ločeno kopijo in svež popis. Po uspešnem preverjanju arhivov uporabi `CompareProfileArchives` in `compare_profile_inventory.py`. Oba popisa morata biti zajeta neodvisno in vezana na ustrezno napravo. Preveri izvoz dejanskega profila in ločene osebne vezave. Samo primerjanje datotek ne pokaže vseh trenutno prikazanih slik.
+- Zasebni delovni imenik mora biti zunaj repozitorija, zaščiten in brez samodejnega nalaganja. Ukaze izvajaj na zaupanja vredni kopiji orodij s Python 3.11 ali novejšim. Poti so primeri. `--manifest` je manifest preverjene zbirke 0.6, ob katerem ostaneta mapi `REALISTIC` in `ILLUSTRATED`.
+
+```bash
+python3 tools/plan_soca06_mapping.py --manifest "$PACK/manifest.json" \
+  --catalogue "$FIRST" --second-catalogue "$SECOND" --output "$PRIVATE/differences.json"
+```
+
+- Preglej položaje, stike, pomene, prehode, napise, govor, sliko in oznake osebnih vezav. `home_equal=null` pomeni, da primerjava izvornih mest ni mogoča. `catalogue_order_equal` primerja le vrstni red zapisov. Ob neujemanjih ohrani obe obliki. Ne izbiraj glavne tablice. Sporni cilji, neznani viri in osebne slike se ne prevežejo.
+- Šele po pregledu pripravi zasebni JSON z odtisi `source_manifest_sha256`, `stored_catalogue_sha256`, `second_catalogue_sha256` iz poročila, `confirmed=true` in objektom `decisions`. Za vsak ID zbirke vpiši `"KEEP"` za ohranitev ali objekt s polji `concept` (ciljni ID), `image` (shared_image_id), `styles` (samo pregledani ključi realistic oziroma illustrated z odtisi SHA-256), `meaningReviewed=true` in `personalChecked=true`. Pred tem mora pregled zajeti obe dejanski osebni vezavi, pomen v kontekstu, govor in tekst v SL in UK ter zadržane grafične izreze. Izpuščeni slog ohrani obstoječi vir.
+- Ponovi isti ukaz z dodatkom `--review "$PRIVATE/decisions.json"` in novim imenom izhoda. Nastane izključen predlog za `GraphicStyleStore.Binding`. Aktivacija ni dovoljena. Preverjanje odtisa še ne potrjuje pravilnega pomena ali dekodiranja PNG.
+- Ločeno pripravi končni potrjeni skupni katalog in sveži popis vsake naprave po [postopku dodelitve](PROFILE_ENROLLMENT.md). Izvoz slikovnih odločitev ni indeks `ReviewedCatalog`. Sprememba katerega koli vira zahteva nov pregled. Na poskusnem profilu preveri začasno shrambo, obe smeri, izpad in ponovitev, sočasna urejanja ter ohranitev izvirnikov. Ob konfliktu ali preklicu zadrži aktivacijo.
+
+### AI20 · ocena meritev brez vklopa modela
+
+`python3 tools/check_beta_evidence.py model politika.json meritev.json` preveri samo lokalne meritve. Politiko izberi neodvisno pred meritvijo. Oba dokumenta vsebujeta enake vrednosti `device` (model naprave), `artifact`, `model`, `system` (SHA-256 aplikacije, modela in identitete sistemske gradnje brez osebnih podatkov), `language` (sl ali uk), `channel` (call ali ambient). Ne vključuj osebnih izjav.
+
+- Politika vsebuje `start`, `end` (sekunde UTC), `runs` (vsaj 20 meritev za P95), `maxP95ms`, `maxMiB`, `minSeconds`, `maxExtraMWhPerHour`. Zgornja meja P95 je čas čakanja obstoječe poti 80 ms. To ni izmerjen rezultat.
+- Meritev vsebuje `measuredAt`, `latencyMs` (seznam), `peakMiB`, `seconds`, `baselineMWh`, `assistedMWh`. Uporabi dve enako dolgi ponovitvi enake naloge z enakimi pogoji napajanja in enako svetlostjo zaslona. Zabeleži porabljeno energijo vsake, ne stanja baterije v odstotkih.
+- Koda izhoda 0 potrjuje le skladnost meritev, 1 preseženo mejo, 2 neustrezne podatke. Nobena ne omogoči modela, ne dovoli zunanjega prenosa in ne nadomesti ločene privolitve ali proračuna.
+
+### S0.8 · preverjanje verige dokazil
+
+Za vsako napravo posebej uporabi zasebno mapo z imenom modela pod isto korensko mapo. Tja sodijo le naslednji dokumenti in šifrirani arhiv. Ne premikaj izvirnikov, ključev ali delovnega imenika DPAPI.
+
+1. `package.json` je točen standardni izhod zadnjega popolnega preverjanja z `--installed` in `--recovery`. Vključuje odtisa obeh APK, njun paket, različici in kodi.
+2. `result.json` in arhiv z izvirnim imenom `.rhb` sta iz istega uspešnega postopka ColdBackup. Odtis kandidata v bralniku mora ustrezati redno podpisanemu APK. Ista kopija ne sme predstavljati dveh naprav.
+3. `rehearsal.json` evidentira ločeno dejansko preverjanje obnovitve. Vsebuje `device`, `verifiedAt`, `expiresAt` (sekunde UTC) ter odtise SHA-256 `backup`, `candidate`, `original`, `recovery`, `packageReceipt`, `backupReceipt` za arhiv, tri APK in obe predhodni datoteki JSON v tem vrstnem redu. Odgovorna oseba potrdi vsak izid posebej z logično vrednostjo v `keyAvailable`, `restoredSeparately`, `externalVerified`, `interruptionSafe`, `outOfSpaceSafe`, `contentCompared`, `identityChecked`. Ne prepisuj privzetih vrednosti. Hrani dejanske dokaze ločeno. Orodje samo ne izvaja obnove.
+4. V neodvisno pregledanem zasebnem dokumentu pripravi po en ključ SM-X306B, VOG-L29 in SM-T575. Vsaka vrednost je objekt z odtisi `candidate` (isti redni podpisani APK), `reader` (odobreni pomožni APK) in `review` (preverjeni rehearsal.json). Odtise izrazi s 64 malimi šestnajstiškimi znaki.
+5. `python3 tools/check_beta_evidence.py devices odobritve.json "$PRIVATE"` preveri ujemanje in ponovno izračuna odtise kopij. Izpis je omejen na modele in stanja. `CONSISTENT` pomeni notranjo skladnost podatkov. Ne zagotavlja resničnosti zapisov, izvora ključev ali varnosti računalnika. Napake obravnavaj za vsako napravo posebej. Za končni sprejem so dodatno obvezna dokazila vseh ostalih 59 vrstic registra, dejanske funkcije na napravah in potrditev uporabnika.
