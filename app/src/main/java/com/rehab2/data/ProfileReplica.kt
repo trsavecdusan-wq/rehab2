@@ -31,6 +31,13 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
                 result[Ref("profile",id)]=value.toString()
             }
         }
+        if(ProfileFields.enabled(g.version,"language")){
+            val doc=com.rehab2.patient.ProfileDocument.read(c,g.local)
+            for(key in ProfileFields.languages){
+                val value=runCatching{ProfileFields.language(doc,key)}.getOrNull()?:continue
+                if(value.isNotEmpty())result[Ref("language",key)]=value
+            }
+        }
         if(ProfileFields.enabled(g.version,"reporting")){
             val p=LiveReporting.reportingPrefs(c,g.local)
             for(key in ScheduledReports.defaults.keys){
@@ -57,6 +64,16 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         allowed()
         when(r.kind){
             "profile"->SettingsStore(c,db).project(g,r.field,old,data)
+            "language"->{
+                if(com.rehab2.calls.CallNetwork.active!=null)return false
+                val original=com.rehab2.patient.ProfileDocument.read(c,g.local)
+                if(runCatching{ProfileFields.language(original,r.field)}.getOrNull()!=old)return false
+                com.rehab2.patient.ProfileDocument.update(c,g.local,true){doc->
+                    check(com.rehab2.calls.CallNetwork.active==null)
+                    allowed()
+                    ProfileFields.applyLanguage(doc,r.field,old,data)
+                }
+            }
             "reporting"->ScheduledReports.applyTimes(c,g.local,r.field,old,data,::allowed)
             "proposal"->if(!DevelopmentDrafts.acceptWording(c,g.local,r.field,old,data,::allowed))return false
             "contact"->{

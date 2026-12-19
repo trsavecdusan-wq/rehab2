@@ -13,14 +13,25 @@ import java.util.UUID
 internal class ProfileFields(private val db:RehabDatabase,private val local:String,
     private val shared:String,private val epoch:Long,private val version:Int){
     companion object {
-        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32)
-        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32)
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64)
         val causal=bits.keys+"favorite"
-        fun enabled(version:Int,kind:String)=version in 7..66 && ((version-3) and bits.getValue(kind))!=0
+        fun enabled(version:Int,kind:String)=version in 7..130 && ((version-3) and bits.getValue(kind))!=0
         private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
             "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
             "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
             "games.gardenLevel" to 1..6,"games.coffeeLevel" to 1..3,"games.memoriesLevel" to 1..3)
+        val languages=setOf("primaryLanguage","secondaryLanguage","displayLanguage","speechLanguage","learningLanguage")
+        fun language(doc:JSONObject,key:String):String{
+            require(key in languages)
+            if(!doc.has(key))return ""
+            return (doc.get(key) as String).also{require(it in setOf("","sl","uk"))}
+        }
+        fun applyLanguage(doc:JSONObject,key:String,before:String,next:String){
+            validate("language",key,next)
+            check(language(doc,key)==before)
+            doc.put(key,next)
+        }
         val preferences=bounds.keys+setOf("learning.instructionLanguage","learning.wordLanguage")
         fun schedule(field:String,raw:String):String{
             require(field in setOf("interim","evening","weekly") && raw.length in 1..80)
@@ -60,6 +71,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
                     if(range==null)require(data in setOf("sl","uk"))
                     else require(data.toInt().toString()==data && data.toInt() in range)
                 }
+                "language"->require(field in languages && data in setOf("sl","uk"))
                 "contact"->decode(field,data)
                 "reporting"->require(schedule(field,data)==data)
                 else->error("UNKNOWN_FIELD")

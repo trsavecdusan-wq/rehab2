@@ -169,3 +169,11 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] Na B spremeni število krogov, na A uro tedenskega poročila. Na drugi napravi preveri obe spremembi, lokalno privolitev in nespremenjene prejemnike. Ob odprtem urejevalniku sprejmi oddaljeno spremembo. Starega obrazca ni dovoljeno shraniti čez novo uro.
 - [ ] Brez povezave izberi različni vrednosti na A in B, znova zaženi napravi in vzpostavi povezavo. V zaščitenem pregledu primerjaj obe vrednosti. Pred potrditvijo prekliči dostop in preveri zavrnitev. Z veljavnim dostopom preveri razrešitev in ponovitev brez podvojitve.
 - [ ] Z izrecnim dovoljenjem ustvari izmišljen predlog v obeh jezikih. Na drugi strani preveri osnutek brez vsebine vprašanja in datotek. Preveri zavrnitev, lastno sliko, starejšo odobritev in nespremenjeno mrežo.
+
+## Dopolnitev po preverjanju 57f1bb07
+
+- [ ] Na sintetičnem profilu preveri prikaz obeh zapisov povezanega stika. Med pregledom spremeni eno lokalno pravico. Stara izbira se mora zavrniti. Po ponovnem pregledu primerjaj položaj, smer klicev in nespremenjeno povezavo.
+- [ ] Preveri dva različna jezika za prikaz in govor, ločen jezik učenja ter odsotnost prenosa brez nove odobritve. Jezik sogovornika med klicem ne sme postati trajna nastavitev.
+- [ ] Na simuliranem sprejemniku preveri, da brez dovoljenj za opazovanje, kamero, zunanjo storitev in posamezni vzorec ni prenosa. S sintetičnim motivom preveri tri lokalne sličice. Prekliči pred tretjo, nato ponovi s prehodom v ozadje in preklicem med odgovorom. Video in govor morata ostati neodvisna.
+- [ ] Po skupni igri in učni nalogi preveri oznaki v dnevniku ter enkratno štetje. Ob prekinitvi mora biti prikazana tehnična oznaka. Po izključitvi statistike se dejavnost ne izpiše.
+- [ ] Po izpadu ob več terminih preveri skupne podatke, lokalne prejemnike in po eno dostavo na termin ter prejemnika. Uporabi samo nadzorovan preskusni poštni predal.

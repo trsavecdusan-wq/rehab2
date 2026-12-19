@@ -17,7 +17,7 @@ class FieldTransferTest extends GuideSyncTest {
         int writes;
         Tablet(String profile,SecretKey key){
             db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
-            fields=new ProfileFields(db,owner,profile,3,66);
+            fields=new ProfileFields(db,owner,profile,3,130);
             journal=new ProfileJournal(db,owner,profile,3,new OutboxScope(owner,permission(),"scope",owner),()->key);
         }
         long permission(){return new PersonalGuide(db,owner).permission().getRevision();}
@@ -34,11 +34,11 @@ class FieldTransferTest extends GuideSyncTest {
         void deliver(Tablet to){
             for(var record:journal.dispatchBatch()){
                 String id=record.getString("eventId");
-                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),66);
+                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),130);
                 long n=to.journal.cursor();
                 to.journal.receive(n,page(packet,n+1),true,(delta,bytes)->{
-                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,66,null);
-                    to.journal.reconcile(delta,wire,66,to.permission());
+                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,130,null);
+                    to.journal.reconcile(delta,wire,130,to.permission());
                     to.fields.receive(delta.kind,delta.id,wire);
                     to.journal.rememberRemote(delta.eventId);
                     return Unit.INSTANCE;
@@ -54,18 +54,28 @@ class FieldTransferTest extends GuideSyncTest {
         var setting=new ProfileFields.Ref("profile","games.memoryPairs");
         var schedule=new ProfileFields.Ref("reporting","weekly");
         var contact=new ProfileFields.Ref("contact","demo");
+        var lang=new ProfileFields.Ref("language","speechLanguage");
+        var rules=ProfileFields.Companion;
+        ok(!rules.enabled(66,"language") && rules.enabled(67,"language") && !rules.enabled(67,"contact"));
+        rejects(()->rules.validate("language","controlsSide","sl"));
+        rejects(()->rules.validate("language","speechLanguage",""));
+        var doc=new JSONObject().put("displayLanguage","uk").put("other","keep");
+        rules.applyLanguage(doc,"speechLanguage","","sl");
+        rejects(()->rules.applyLanguage(doc,"speechLanguage","","uk"));
+        ok(doc.getString("speechLanguage").equals("sl") && doc.getString("displayLanguage").equals("uk") &&
+            doc.getString("other").equals("keep"));
         var draft=new ProfileFields.Ref("proposal","draft_"+id().replace("-",""));
         a.values.put(setting,"3");a.values.put(contact,new JSONArray(List.of("Демо","friends","","","uk")).toString());
-        b.values.put(schedule,"10:25");
+        b.values.put(schedule,"10:25");b.values.put(lang,"uk");
         b.values.put(draft,new JSONArray(List.of("pending","uk","ČAJ","Čaj, prosim.","ЧАЙ","Хочу чаю.")).toString());
         a.open().capture();b.open().capture();a.open().capture();
-        ok(a.journal.pending().size()==2 && b.journal.pending().size()==2);
+        ok(a.journal.pending().size()==2 && b.journal.pending().size()==3);
         a.deliver(b);b.deliver(a);
         b.interrupt=true;
         rejects(()->b.open().drain());
         b.interrupt=false;
-        ok(b.open().drain() && a.open().drain() && b.writes==2 && a.writes==2);
-        ok(a.values.equals(b.values) && a.values.size()==4);
+        ok(b.open().drain() && a.open().drain() && b.writes==2 && a.writes==3);
+        ok(a.values.equals(b.values) && a.values.size()==5);
         a.open().capture();b.open().capture();
         ok(a.journal.pending().isEmpty() && b.journal.pending().isEmpty());
         a.values.put(setting,"4");b.values.put(setting,"6");

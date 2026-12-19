@@ -12,7 +12,7 @@ const allowedRoles = new Set(['patient','contact','caregiver','therapist']);
 const synchronizedKinds = new Set([
   'layout','contentManifest','imageChunk','speechChunk','translation','contact',
   'callHistory','profile','learning','statistics','progress','aiMemory',
-  'proposal','favorite','reporting'
+  'proposal','favorite','reporting','language'
 ]);
 export const immutable = new Set(['statistics','learning','callHistory','imageChunk','speechChunk']);
 const exactKeys = (obj,keys) => obj && typeof obj==='object' && !Array.isArray(obj) &&

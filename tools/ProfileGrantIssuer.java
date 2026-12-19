@@ -34,17 +34,17 @@ public final class ProfileGrantIssuer {
         // Only the transport contract may leave the offline review. Suppress
         // accidental annotations or unrelated configuration in operator input.
         fields(g,"id","epoch","retiredThrough","members","review");
-        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText");
+        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages");
         String shared=id(g.getString("id")),catalog=digest(review.getString("catalog"));
         long epoch=number(g,"epoch"), exchange=number(review,"exchangeVersion");
-        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText"};
+        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText","patientLanguages"};
         int mask=exchange>=3?(int)exchange-3:0;
         for(int i=0;i<flags.length;i++){
             if((mask & (1<<i))!=0)check(Boolean.TRUE.equals(review.get(flags[i])));
             else check(!review.has(flags[i]));
         }
         check(epoch>=1 && epoch<=9007199254740991L && epoch==number(review,"epoch") &&
-            Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=66) &&
+            Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=130) &&
             (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
         check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
