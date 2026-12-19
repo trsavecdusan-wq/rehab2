@@ -183,7 +183,7 @@ object SheetReview {
     }
     const val HEAD="sheet_review"
     data class Candidate @JvmOverloads constructor(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
-                         val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false,val pattern:String="")
+                         val speechSl:String,val speechUk:String,val personal:Boolean,val adjusted:Boolean=false,val pattern:String="",val baseline:String="")
 
     /** A local comparison witness, never persisted or sent. A missing image is
      * distinct from a failed read. The editor must decode the very same bytes. */
@@ -194,6 +194,15 @@ object SheetReview {
         require(bytes.size in 1..16777216)
         return Reference(id,com.rehab2.security.ProfileKeyEnvelope.digest(bytes))
     }
+    /** Bind a private draft to the exact reviewed label, speech and image.
+     * Only this digest goes into the encrypted review, never the active catalogue. */
+    fun baseline(ref:Reference,sl:String,uk:String,speechSl:String,speechUk:String):String{
+        val value=JSONArray(listOf("source1",ref.meaning,ref.digest?:"absent",sl,uk,speechSl,speechUk))
+        return com.rehab2.security.ProfileKeyEnvelope.digest(value.toString().toByteArray(Charsets.UTF_8))
+    }
+    fun matches(row:JSONObject,ref:Reference,sl:String,uk:String,speechSl:String,speechUk:String)=
+        row.optString("meaning")==ref.meaning && row.opt("baseline")==baseline(ref,sl,uk,speechSl,speechUk)
+
     fun verifyReferences(ids:Set<String>,seen:Map<String,Reference>,load:(String)->ByteArray?){
         require(ids.size in 1..24 && seen.keys==ids)
         for(id in ids)check(seen.getValue(id)==reference(id,load(id)))
@@ -300,10 +309,11 @@ object SheetReview {
             require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
             verifiedPng(c.image,c.hash)
             require(c.pattern.isEmpty()||patternFormat.matches(c.pattern))
+            require(c.baseline.isEmpty() || c.baseline.matches(Regex("[a-f0-9]{64}")))
             require(listOf(c.sl,c.uk,c.speechSl,c.speechUk).all{it.isNotBlank() && it.length<=300})
             val id="sheet_"+UUID.randomUUID()
             db.put(owner,"content",id,0,JSONObject().put("module","sheet_review").put("image",c.image)
-                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal).put("adjusted",c.adjusted).put("pattern",c.pattern)
+                .put("hash",c.hash).put("meaning",c.meaning).put("personal",c.personal).put("baseline",c.baseline).put("adjusted",c.adjusted).put("pattern",c.pattern)
                 .put("sl",c.sl).put("uk",c.uk).put("speechSl",c.speechSl).put("speechUk",c.speechUk))
             list.put(id)
         }

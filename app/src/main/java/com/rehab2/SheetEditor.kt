@@ -36,6 +36,15 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         java.io.DataInputStream(file.inputStream()).use{it.readFully(bytes);check(it.read()==-1)}
         return bytes
     }
+    private fun smallPreview(bytes:ByteArray?)=bytes?.let{
+        val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+        BitmapFactory.decodeByteArray(it,0,it.size,opt)
+        require(opt.outWidth in 1..16000 && opt.outHeight in 1..16000)
+        opt.inJustDecodeBounds=false
+        opt.inSampleSize=1
+        while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2
+        checkNotNull(BitmapFactory.decodeByteArray(it,0,it.size,opt))
+    }
     private var source:Bitmap?=null
     private var regions=listOf<FloatArray>()
     private var detected=0
@@ -205,9 +214,26 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
             require(info.outWidth in 1..224 && info.outHeight in 1..224 && info.outMimeType=="image/png")
-            row to checkNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
-        }){(row,bitmap)->
+            val proposed=checkNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+            val current=reviewedItems().singleOrNull{it.id==entry.getString("meaning")}
+            val details=current?.let{item->
+                val active=original(item)
+                val same=SheetReview.matches(row,SheetReview.reference(item.id,active),
+                    item.labelSl,item.labelUk.orEmpty(),item.speakTextSl.orEmpty(),item.speakTextUk.orEmpty())
+                Triple(item,smallPreview(active),same)
+            }
+            Triple(row,proposed,details)
+        }){(row,bitmap,details)->
             screen(t("review")+" "+(index+1)+"/"+committed.size){
+                if(details?.third!=true)note(t("stale"))
+                if(details!=null){
+                    val (active,image,_)=details
+                    note(t("current"))
+                    if(image!=null)picture(image)
+                    note(active.labelSl+" / "+active.labelUk.orEmpty())
+                    note(active.speakTextSl.orEmpty()+" / "+active.speakTextUk.orEmpty())
+                }
+                note(t("proposal"))
                 picture(bitmap)
                 for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
                 (row.opt("adjusted") as? Boolean)?.let{note(t(if(it)"adjusted" else "unchanged"))}
@@ -364,15 +390,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                                     check(live() && generation==screen)
                                     val bytes=original(chosen)
                                     val seen=SheetReview.reference(chosen.id,bytes)
-                                    val bitmap=bytes?.let{
-                                        val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                                        BitmapFactory.decodeByteArray(it,0,it.size,opt)
-                                        require(opt.outWidth in 1..16000 && opt.outHeight in 1..16000)
-                                        opt.inJustDecodeBounds=false
-                                        opt.inSampleSize=1
-                                        while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2
-                                        checkNotNull(BitmapFactory.decodeByteArray(it,0,it.size,opt))
-                                    }
+                                    val bitmap=smallPreview(bytes)
                                     seen to bitmap
                                 }
                                 a.runOnUiThread{
@@ -392,7 +410,9 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                             references[chosen.id]=seen
                             batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
                                 uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal,
-                                SheetReview.adjusted(regions[i],points,rotation,i>=detected),quality.pattern))
+                                SheetReview.adjusted(regions[i],points,rotation,i>=detected),quality.pattern,
+                                SheetReview.baseline(seen,chosen.labelSl,chosen.labelUk.orEmpty(),
+                                    chosen.speakTextSl.orEmpty(),chosen.speakTextUk.orEmpty())))
                             edit(i+1)
                         }
                     }

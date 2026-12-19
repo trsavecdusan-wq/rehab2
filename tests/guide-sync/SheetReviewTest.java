@@ -28,6 +28,36 @@ public class SheetReviewTest {
         }finally{g.dispose();}
         return SheetCaption.INSTANCE.sample(224,112,img.getRGB(0,0,224,112,null,0,224));
     }
+    private static void reviewBaseline() {
+        int start=GuideSyncTest.checks;
+        var sheet=SheetReview.INSTANCE;
+        var db=new RehabDatabase();
+        var owner=GuideSyncTest.id();
+        var original=sheet.reference("tea",png(64));
+        var base=sheet.baseline(original,"Čaj","Чай","Čaj.","Чай.");
+        var bytes=png(72);
+        var proposal=new SheetReview.Candidate("tea",Base64.getEncoder().encodeToString(bytes),hash(bytes),
+            "Topel čaj","Теплий чай","Čaj, prosim.","Чаю, будь ласка.",false,true,"",base);
+        long version=sheet.save(db,owner,0,Set.of("tea"),List.of(proposal));
+        var id=db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").getString(0);
+        var row=db.record(owner,"content",id).getValue();
+        GuideSyncTest.ok(sheet.matches(row,original,"Čaj","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,sheet.reference("tea",png(65)),"Čaj","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,sheet.reference("tea",null),"Čaj","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,sheet.reference("water",png(64)),"Čaj","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,original,"Voda","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,original,"Čaj","Вода","Čaj.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,original,"Čaj","Чай","Voda.","Чай."));
+        GuideSyncTest.ok(!sheet.matches(row,original,"Čaj","Чай","Čaj.","Вода."));
+        var legacy=new org.json.JSONObject(row.toString());
+        legacy.remove("baseline");
+        GuideSyncTest.ok(!sheet.matches(legacy,original,"Čaj","Чай","Čaj.","Чай."));
+        GuideSyncTest.ok(db.record(GuideSyncTest.id(),"content",id)==null);
+        GuideSyncTest.ok(db.record(owner,"state","sheet_review").getRevision()==version);
+        sheet.undo(db,owner,version);
+        GuideSyncTest.ok(db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").length()==0);
+        System.out.println("Sheet baseline OK "+(GuideSyncTest.checks-start)+" checks");
+    }
     static void captions(){
         var labels=List.of(List.of("voda","вода"),List.of("čaj","чай"),List.of("mleko","молоко"),
             List.of("juha","суп"),List.of("kruh","хліб"),List.of("jabolko","яблуко"),
@@ -163,6 +193,7 @@ public class SheetReviewTest {
         System.out.println("Sheet decode budget: 14 checks");
         silhouetteCoverage();
         captions();
+        reviewBaseline();
         var sheets=SheetReview.INSTANCE;
         int exact=0,review=0,clipped=0;
         for(int i=0;i<100;i++){
