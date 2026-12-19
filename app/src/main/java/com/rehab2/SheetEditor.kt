@@ -152,13 +152,10 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         task({
             val db=repository().db
             val row=db.record(owner(),"state",SheetReview.HEAD)
-            val ids=row?.value?.optJSONArray("entries")
-            val prior=(0 until (ids?.length()?:0)).map{
-                val id=ids!!.getString(it)
-                val entry=checkNotNull(db.record(owner(),"content",id)).value
-                check(entry.getString("module")=="sheet_review")
-                org.json.JSONObject().put("id",id).put("hash",entry.getString("hash")).put("meaning",entry.getString("meaning"))
-                    .put("pattern",entry.optString("pattern",""))
+            val ids=row?.value?.getJSONArray("entries")?:org.json.JSONArray()
+            val prior=SheetReview.reviewIndex(ids){id->
+                check(live())
+                checkNotNull(db.record(owner(),"content",id)).value
             }
             Triple(row,prior,reviewedItems())
         }){(row,prior,items)->
@@ -169,6 +166,15 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             }
             screen(t("title")){
                 note(t("notice"))
+                val (plain,edits)=SheetReview.reviewedCounts(prior)
+                val known=plain+edits
+                if(known>0){
+                    val pct=java.text.NumberFormat.getPercentInstance(java.util.Locale.forLanguageTag(L10n.professional(a)))
+                    pct.maximumFractionDigits=1
+                    note(t("review")+" · "+known+"/"+prior.size)
+                    note(t("unchanged")+" · "+plain+" ("+pct.format(plain.toDouble()/known)+")")
+                    note(t("adjusted")+" · "+edits+" ("+pct.format(edits.toDouble()/known)+")")
+                }
                 val rights=CheckBox(a).apply{text=t("rights")};addView(rights)
                 val contains=CheckBox(a).apply{text=t("contains")};addView(contains)
                 val photos=CheckBox(a).apply{text=t("personal")};addView(photos)
@@ -204,7 +210,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
             screen(t("review")+" "+(index+1)+"/"+committed.size){
                 picture(bitmap)
                 for(key in listOf("meaning","sl","speechSl","uk","speechUk"))note(row.getString(key))
-                if(row.has("adjusted"))note(t(if(row.getBoolean("adjusted"))"adjusted" else "unchanged"))
+                (row.opt("adjusted") as? Boolean)?.let{note(t(if(it)"adjusted" else "unchanged"))}
                 if(committed.size>1)action(t("next")){saved((index+1)%committed.size)}
                 action(t("exit")){close()}
             }

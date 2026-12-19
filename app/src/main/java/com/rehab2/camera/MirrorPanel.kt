@@ -163,7 +163,12 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
                                 photo.isEnabled=(config?.photo==true);switch.isEnabled=true
                                 message.text=if(review!=null && config?.photo!=true)t("screen.camera.be2ccb19d300") else ""
                                 val seconds=config?.rearSeconds?:0
-                                if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(valid(token)&&policy.returnToFront(token))restart()},seconds*1000L)
+                                if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({
+                                    // A worksheet timeout must never start a second camera.
+                                    if(valid(token)){
+                                        if(review!=null)exit() else if(policy.returnToFront(token))restart()
+                                    }
+                                },seconds*1000L)
                             }catch(_:Exception){fail()}
                         }
                         override fun onConfigureFailed(s:CameraCaptureSession){s.close();if(valid(token))fail()}

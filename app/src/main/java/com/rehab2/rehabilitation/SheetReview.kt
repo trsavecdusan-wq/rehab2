@@ -220,6 +220,27 @@ object SheetReview {
         return manual||turns!=0||(0..7).any{i->original[i]!=edited[i]}
     }
     fun counts(entries:List<Candidate>)=entries.count{!it.adjusted} to entries.count{it.adjusted}
+
+    /** Only the current approved pointers, never superseded versions. A missing
+     * marker in an older proposal is not evidence that the crop was accepted. */
+    fun reviewIndex(entries:JSONArray,load:(String)->JSONObject):List<JSONObject>{
+        require(entries.length()<=240)
+        val seen=hashSetOf<String>()
+        return (0 until entries.length()).map{i->
+            val id=entries.getString(i)
+            val item=load(id)
+            val key=item.getString("meaning")
+            check(item.getString("module")=="sheet_review" && seen.add(key))
+            JSONObject().put("id",id).put("hash",item.getString("hash")).put("meaning",key)
+                .put("pattern",item.optString("pattern","")).also{summary->
+                    (item.opt("adjusted") as? Boolean)?.let{summary.put("adjusted",it)}
+                }
+        }
+    }
+    fun reviewedCounts(index:List<JSONObject>):Pair<Int,Int>{
+        val known=index.mapNotNull{it.opt("adjusted") as? Boolean}
+        return known.count{!it} to known.count{it}
+    }
     /** Reject a stale link even when the editor still sees the same ID. A change to a
      * different entry, or to the iteration order of the catalogue, is harmless. */
     fun <T> verifiedLinks(reviewed:List<T>,current:List<T>,selected:Set<String>,key:(T)->String):Set<String>{

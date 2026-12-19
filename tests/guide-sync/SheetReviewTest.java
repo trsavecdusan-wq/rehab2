@@ -100,7 +100,56 @@ public class SheetReviewTest {
             " within margin without warning="+unflagged+" requiring review="+corrected);
         GuideSyncTest.ok(fingerprints.size()==100 && enclosed==100 && unflagged+corrected==100);
     }
+    private static List<org.json.JSONObject> reopen(RehabDatabase db,String owner){
+        var ids=db.record(owner,"state","sheet_review").getValue().getJSONArray("entries");
+        return SheetReview.INSTANCE.reviewIndex(ids,id->db.record(owner,"content",id).getValue());
+    }
+    private static void reviewRates(){
+        var db=new RehabDatabase();
+        String owner=UUID.randomUUID().toString();
+        var sheets=SheetReview.INSTANCE;
+        float[] proposed={0,0,1,0,1,1,0,1};
+        var ids=new HashSet<String>();
+        long version=0;
+        for(int batch=0;batch<5;batch++){
+            var items=new ArrayList<SheetReview.Candidate>();
+            for(int j=0;j<20;j++){
+                int n=batch*20+j;
+                String id="symbol_"+n;
+                ids.add(id);
+                var points=proposed.clone();
+                if(n%5==0)points[0]=0.05f;
+                byte[] source=png(40+n);
+                items.add(new SheetReview.Candidate(id,Base64.getEncoder().encodeToString(source),hash(source),
+                        "čaj","чай","Čaj.","Чай.",false,sheets.adjusted(proposed,points,0,false)));
+            }
+            version=sheets.save(db,owner,version,ids,items);
+            var view=reopen(db,owner);
+            var rate=sheets.reviewedCounts(view);
+            GuideSyncTest.ok(rate.getFirst()==16*(batch+1)&&rate.getSecond()==4*(batch+1));
+            GuideSyncTest.ok(view.stream().noneMatch(r->r.has("image")||r.has("speechSl")||r.has("sl")));
+        }
+        var view=reopen(db,owner);
+        var unknown=new ArrayList<>(view);
+        unknown.add(new org.json.JSONObject());
+        unknown.add(new org.json.JSONObject().put("adjusted","false"));
+        GuideSyncTest.ok(sheets.reviewedCounts(unknown).equals(sheets.reviewedCounts(view)));
+        var legacy=sheets.reviewIndex(new org.json.JSONArray().put("old"),id->new org.json.JSONObject()
+                .put("meaning","old").put("hash","legacy").put("module","sheet_review"));
+        GuideSyncTest.ok(sheets.reviewedCounts(legacy).getFirst()==0&&sheets.reviewedCounts(legacy).getSecond()==0);
+        byte[] source=png(150);
+        var replacement=new SheetReview.Candidate("symbol_1",Base64.getEncoder().encodeToString(source),hash(source),
+                "čaj","чай","Čaj.","Чай.",false,true);
+        version=sheets.save(db,owner,version,ids,List.of(replacement));
+        var after=sheets.reviewedCounts(reopen(db,owner));
+        GuideSyncTest.ok(after.getFirst()==79&&after.getSecond()==21);
+        sheets.undo(db,owner,version);
+        GuideSyncTest.ok(sheets.reviewedCounts(reopen(db,owner)).equals(sheets.reviewedCounts(view)));
+        GuideSyncTest.ok(db.list(owner,"sync").isEmpty());
+        System.out.println("Sheet review audit: 100 scripted crops 80 unchanged 20 adjusted, replacement 79/21, undo 80/20");
+    }
     static void run(){
+        reviewRates();
         var decoder=SheetReview.INSTANCE;
         for(int[] size:List.of(new int[]{1536,1536},new int[]{2592,1944},new int[]{1944,2592},
                 new int[]{16000,1},new int[]{1,16000},new int[]{8000,6000},new int[]{1537,1})){
