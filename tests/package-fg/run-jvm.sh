@@ -5,7 +5,7 @@ mkdir -p build/fg-test-libs build/package-fg-jvm
 # Test runtime only; not included in the APK or its Gradle dependencies.
 json=build/fg-test-libs/json.jar
 if [ ! -f "$json" ]; then
-  curl --fail --location --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$json"
+  bash tests/package-fg/download-json.sh
 fi
 echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $json" | sha256sum --check
 stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24" -name '*.jar' -print -quit)
@@ -13,9 +13,6 @@ test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
 # Separate JVM classpath: do not substitute the Android Os stub for host atomic moves.
 mkdir -p build/s0-images-jvm
-javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/beta-s0/FirstOwnerArchiveTest.java tests/package-fg/ReviewedCatalogTest.java
-java -cp "build/s0-images-jvm:$cp" FirstOwnerArchiveTest
-java -cp "build/s0-images-jvm:$cp" ReviewedCatalogTest
 javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/patient-images/PatientImageStoreTest.java tests/patient-images/PatientProfileSwitcherTest.java tests/patient-images/SeedImportTest.java tests/patient-images/MigrationBackupTest.java tests/patient-images/PersonalIconZipTest.java tests/patient-images/ImageRestoreTest.java tests/patient-images/GridTransactionTest.java
 for test in PatientImageStoreTest PatientProfileSwitcherTest SeedImportTest MigrationBackupTest PersonalIconZipTest ImageRestoreTest GridTransactionTest; do
   java -cp "build/s0-images-jvm:$cp" "$test"

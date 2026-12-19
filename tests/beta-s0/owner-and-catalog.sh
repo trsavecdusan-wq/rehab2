@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+if [ -e .novarehab-remote-only ]; then exit 75; fi
+src=app/src/main/java/com/rehab2
+out=build/owner-and-catalog
+mkdir -p "$out"
+javac -encoding UTF-8 -d "$out" "$src/data/ProtectedEnvelope.java" "$src/security/FirstOwnerArchive.java" tests/beta-s0/FirstOwnerArchiveTest.java
+java -cp "$out" FirstOwnerArchiveTest
+bash tests/package-fg/download-json.sh
+cp="$out:build/fg-test-libs/json.jar"
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/ProfileDelta.java" "$src/data/ReviewedCatalog.java" tests/package-fg/ReviewedCatalogTest.java
+java -cp "$cp" ReviewedCatalogTest

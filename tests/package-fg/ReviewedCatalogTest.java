@@ -52,6 +52,13 @@ public final class ReviewedCatalogTest {
         var resumed=new ReviewedCatalog(root,"profile",1,approved,()->key,n);
         check(resumed.stage(32)&&n.reads==count);
         check(resumed.stage(0)&&n.reads==count);
+        var proof=new ReviewedCatalog.Verification();
+        check(!proof.fresh("profile",100));
+        proof.record("profile",100);
+        check(proof.fresh("profile",101)&&!proof.fresh("other",101));
+        check(!proof.fresh("profile",99)&&!proof.fresh("profile",100+86400000L));
+        check(!new ReviewedCatalog.Verification().fresh("profile",101));
+        proof.clear();check(!proof.fresh("profile",101));
         check(!new ReviewedCatalog(root,"other",1,approved,()->key,n).stage(2));
         check(!new ReviewedCatalog(root,"profile",2,approved,()->key,n).stage(2));
         reject(()->new ReviewedCatalog(root,"profile",1,approved,()->{throw new SecurityException();},n).stage(0));
@@ -59,6 +66,10 @@ public final class ReviewedCatalogTest {
         check(staged.length==count);
         Files.write(staged[0].toPath(),new byte[]{1,2});
         check(!resumed.stage(0)&&resumed.stage(1)&&n.reads==count+3);
+        // Eviction of an encrypted entry between two processes must not be a success.
+        Files.delete(staged[0].toPath());
+        var restarted=new ReviewedCatalog(root,"profile",1,approved,()->key,n);
+        check(!restarted.stage(0)&&restarted.stage(1)&&n.reads==count+4);
         byte[] first=n.delivered.values().iterator().next();
         first[14]^=1;
         reject(()->new ReviewedCatalog(new File(root,"second"),"profile",1,approved,()->key,n).stage(32));

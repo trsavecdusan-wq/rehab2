@@ -12,6 +12,20 @@ import java.util.*;
  * for the active catalog, the gallery, external storage or any preferences.
  * The encrypted cache is disposable. A new process revalidates every part. */
 public final class ReviewedCatalog {
+    /** A persisted timestamp alone cannot prove that Android retained the cache.
+     * Revalidate at process start, binding changes and on a bounded schedule. */
+    public static final class Verification {
+        private Object binding;
+        private long verifiedAt;
+        public synchronized void clear(){binding=null;verifiedAt=0;}
+        public synchronized void record(Object current,long now){
+            binding=Objects.requireNonNull(current);verifiedAt=now;
+        }
+        public synchronized boolean fresh(Object current,long now){
+            return binding!=null && binding.equals(current) && now>=verifiedAt &&
+                now-verifiedAt<24L*60*60*1000;
+        }
+    }
     public static final int CHUNK=128*1024;
     private static final int MAX_INDEX=180*1024;
     private static final Set<String> TYPES=new HashSet<>(Arrays.asList("layout","translation","imageChunk","speechChunk"));

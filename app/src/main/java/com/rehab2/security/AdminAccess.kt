@@ -60,7 +60,8 @@ class AdminAccessFragment:Fragment() {
     private fun attach(value:AlertDialog) {
         dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=value
         value.setOnCancelListener{close()}
-        value.show();value.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        value.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        value.show()
     }
     private fun work(task:()->Any,done:(Any)->Unit) {
         val host=activity?:return
@@ -115,8 +116,7 @@ class AdminAccessFragment:Fragment() {
             .setPositiveButton(t("continue"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val secret=CharArray(field.length())
-            field.text.getChars(0,secret.size,secret,0)
+            val secret=field.readSecret()
             val scratch=CharArray(64)
             val format=try{FirstOwnerArchive.checkInput(secret,scratch)}finally{scratch.fill(0.toChar())}
             if(format!=FirstOwnerArchive.Result.VALID_FORMAT){
@@ -147,7 +147,10 @@ class AdminAccessFragment:Fragment() {
     }
     private fun showFailure(){attach(AlertDialog.Builder(activity).setTitle(t("unavailable")).setMessage(t("recoveryHelp"))
         .setPositiveButton(t("owner")){_,_->confirmOwner()}.setNegativeButton(t("cancel")){_,_->close()}.create())}
+    // Keep credentials out of saved view state and immutable String objects.
+    private fun EditText.readSecret()=CharArray(length()).also { text.getChars(0,it.size,it,0) }
     private fun input()=EditText(activity).apply {
+        isSaveEnabled=false
         inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         setSingleLine();textSize=22f;hint="PIN"
         filters=arrayOf(android.text.InputFilter.LengthFilter(12))
@@ -160,7 +163,7 @@ class AdminAccessFragment:Fragment() {
             .setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val pin=field.text.toString().toCharArray();field.text.clear()
+            val pin=field.readSecret();field.text.clear()
             form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
             val app=activity.applicationContext
             work({try{AdminPinStore(app).verify(role,pin)}finally{pin.fill('\u0000')}}) { value->
@@ -199,7 +202,7 @@ class AdminAccessFragment:Fragment() {
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if(android.os.SystemClock.elapsedRealtime()-authorizedAt>300000){toast("expired");close();return@setOnClickListener}
-            val pin=first.text.toString().toCharArray();val confirmation=repeat.text.toString().toCharArray()
+            val pin=first.readSecret();val confirmation=repeat.readSecret()
             val valid=PinVerifier.valid(pin)&&pin.contentEquals(confirmation);confirmation.fill('\u0000')
             if(!valid){pin.fill('\u0000');toast("format");return@setOnClickListener}
             first.text.clear();repeat.text.clear();form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false

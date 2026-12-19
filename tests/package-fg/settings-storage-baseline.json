@@ -232,6 +232,9 @@
       "preferences_typed_write": 6,
       "file_write": 1
     },
+    "app/src/main/java/com/rehab2/data/ProfileExchange.kt": {
+      "encrypted_database": 4
+    },
     "app/src/main/java/com/rehab2/data/ProtectedEnvelope.java": {
       "file_write": 1
     },
@@ -242,6 +245,9 @@
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/data/RestorePublication.java": {
+      "file_write": 1
+    },
+    "app/src/main/java/com/rehab2/data/ReviewedCatalog.java": {
       "file_write": 1
     },
     "app/src/main/java/com/rehab2/data/VerifiedZipSource.java": {

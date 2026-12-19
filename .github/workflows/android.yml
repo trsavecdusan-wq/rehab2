@@ -69,6 +69,7 @@ jobs:
           java -cp build/missed-policy MissedCallPolicyTest
       - name: Test recoverable critical document writes
         run: |
+          bash tests/beta-s0/owner-and-catalog.sh
           javac -encoding UTF-8 -d build/beta-s0 app/src/main/java/com/rehab2/data/RecoverableFileStore.java tests/beta-s0/RecoverableFileStoreTest.java
           java -cp build/beta-s0 RecoverableFileStoreTest
           javac -encoding UTF-8 -cp build/beta-s0 -d build/beta-s0 app/src/main/java/com/rehab2/data/RecoverableFileSet.java tests/beta-s0/RecoverableFileSetTest.java
@@ -154,6 +155,8 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
+        env:
+          REHAB_VERIFY_MIRROR: '1'
         run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:assembleDebug
 
       - name: Test compiled profile languages and unchanged OTA selection

@@ -74,6 +74,12 @@ internal object ProfileExchange {
      * Unsupported kinds stop the page instead of discarding unprocessed changes. */
     private fun matches(row:JSONObject,g:Grant)=row.optString("shared")==g.shared && row.optLong("epoch")==g.epoch
     private const val STATUS="exchange_status"
+    private val catalogProof=ReviewedCatalog.Verification()
+    private fun catalogState(row:JSONObject,g:Grant):String {
+        val state=row.optString("catalogState","local")
+        return if(state=="staged" && !catalogProof.fresh(g,android.os.SystemClock.elapsedRealtime()))
+            "transferring" else state
+    }
     private fun previous(db:RehabDatabase,g:Grant)=db.record(g.local,"sync",STATUS)?.value?.takeIf {
         matches(it,g) && it.optString("device")==g.device && it.optLong("permission")==g.permission &&
             it.optString("catalog")==g.catalog && it.optString("inventory")==g.inventory
@@ -89,7 +95,7 @@ internal object ProfileExchange {
             val row=previous(db,g)
             val states=db.list(patient,"sync").filter{matches(it.value,g)}.map{it.value.optString("state")}
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
-                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),row.optString("catalogState","local"),row.optLong("verified"))
+                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"))
         }
     }
 
@@ -109,6 +115,10 @@ internal object ProfileExchange {
         row.put("result",result)
         if(result=="success")row.put("last",System.currentTimeMillis())
         if(result=="denied"||result=="mismatch"){row.remove("devices");row.remove("checked")}
+        if(result in listOf("denied","mismatch","review")){
+            catalogProof.clear()
+            row.remove("verified");row.put("catalogState","local")
+        }
         RehabDatabase(c).use{ db->
             val old=db.record(patient,"sync",STATUS)
             if(old?.value?.toString()!=row.toString())db.put(patient,"sync",STATUS,old?.revision?:0,row)
@@ -222,8 +232,12 @@ internal object ProfileExchange {
         // Keep attachment progress independent from time-critical activity reports.
         // Existing active AAC storage is never a download destination.
         if(!server.optBoolean("stageCatalog",false)){
+            catalogProof.clear()
+            row.remove("verified")
             row.put("catalogState","local")
-        }else if(activityResult=="success"&&(manual||row.optString("catalogState")!="staged")){
+        }else if(activityResult=="success"&&(manual||catalogState(row,grant)!="staged")){
+            catalogProof.clear()
+            row.remove("verified")
             val state=try {
                 val reader=object:ReviewedCatalog.Transport {
                     override fun fetch(part:ProfileDelta):ByteArray? {
@@ -248,6 +262,8 @@ internal object ProfileExchange {
                 }
                 val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{grant.key(c)},reader)
                 if(cache.stage(4)){
+                    grant.requireCurrent(c)
+                    catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
                     row.put("verified",System.currentTimeMillis())
                     "staged"
                 }else "transferring"
