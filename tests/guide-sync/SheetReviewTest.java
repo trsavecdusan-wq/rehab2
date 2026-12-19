@@ -361,6 +361,13 @@ public class SheetReviewTest {
         var seenA=sheets.reference("one",source);
         var seenB=sheets.reference("two",null);
         var seen=Map.of("one",seenA,"two",seenB);
+        String active=hash(source),otherHash=hash(png(43));
+        GuideSyncTest.ok(sheets.similarReference(seenA,active,"",""));
+        GuideSyncTest.ok(sheets.similarReference(seenA,otherHash,outline,sheets.pattern(64,64,p2)));
+        GuideSyncTest.ok(!sheets.similarReference(seenB,active,outline,outline));
+        GuideSyncTest.ok(!sheets.similarReference(seenA,otherHash,outline,sheets.pattern(64,64,mirrored)));
+        GuideSyncTest.ok(!sheets.similarReference(seenA,otherHash,"",""));
+        System.out.println("Selected sheet image duplicate hints: 5 checks");
         sheets.verifyReferences(seen.keySet(),seen,key->key.equals("one")?source.clone():null);
         GuideSyncTest.ok(seenA.equals(sheets.reference("one",source.clone())));
         GuideSyncTest.rejects(()->sheets.verifyReferences(seen.keySet(),seen,key->null));

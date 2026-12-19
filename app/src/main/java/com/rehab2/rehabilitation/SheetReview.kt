@@ -219,6 +219,12 @@ object SheetReview {
         require(bytes.size in 1..16777216)
         return Reference(id,com.rehab2.security.ProfileKeyEnvelope.digest(bytes))
     }
+    /** Only the currently selected local reference can be compared. A hint
+     * is not authority to replace a file, identifier or direction of movement. */
+    fun similarReference(ref:Reference,hash:String,proposed:String,shown:String):Boolean {
+        val digest=ref.digest?:return false
+        return (hash.matches(Regex("[a-f0-9]{64}")) && digest==hash) || resembles(proposed,shown)
+    }
     /** Bind a private draft to the exact reviewed label, speech and image.
      * Only this digest goes into the encrypted review, never the active catalogue. */
     fun baseline(ref:Reference,sl:String,uk:String,speechSl:String,speechUk:String):String{

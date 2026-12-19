@@ -45,6 +45,17 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2
         checkNotNull(BitmapFactory.decodeByteArray(it,0,it.size,opt))
     }
+    private fun previewPattern(bitmap:Bitmap?):String {
+        if(bitmap==null)return ""
+        val scale=minOf(1f,224f/maxOf(bitmap.width,bitmap.height))
+        val small=Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt().coerceIn(1,224),
+            (bitmap.height*scale).toInt().coerceIn(1,224),true)
+        try{
+            val pixels=IntArray(small.width*small.height)
+            small.getPixels(pixels,0,small.width,0,0,small.width,small.height)
+            return SheetReview.pattern(small.width,small.height,pixels)
+        }finally{if(small!==bitmap)small.recycle()}
+    }
     private var source:Bitmap?=null
     private var originalBoard:Bitmap?=null
     private var regions=listOf<FloatArray>()
@@ -390,6 +401,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                     }
                     val sl=field("sl");val saySl=field("saySl");val uk=field("uk");val sayUk=field("sayUk")
                     val notice=TextView(a);addView(notice)
+                    val candidateDigest=result.second
                     var witness:SheetReview.Reference?=null
                     var selection=0L
                     val screen=generation
@@ -411,16 +423,21 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                             uk.setText(chosen.labelUk.orEmpty());sayUk.setText(chosen.speakTextUk?:chosen.labelUk.orEmpty())
                             notice.text=if(committed.any{it.optString("meaning")==chosen.id}||batch.any{it.meaning==chosen.id})t("duplicate") else ""
                             executor.execute{
-                                val result=runCatching {
+                                val inspected=runCatching {
                                     check(live() && generation==screen)
                                     val bytes=original(chosen)
                                     val seen=SheetReview.reference(chosen.id,bytes)
                                     val bitmap=smallPreview(bytes)
-                                    seen to bitmap
+                                    val same=SheetReview.similarReference(seen,candidateDigest,quality.pattern,previewPattern(bitmap))
+                                    Triple(seen,bitmap,same)
                                 }
                                 a.runOnUiThread{
                                     if(live()&&generation==screen&&ticket==selection&&selector.selectedItemPosition==position)
-                                        result.fold({(seen,bitmap)->before.setImageBitmap(bitmap);witness=seen},{error()})
+                                        inspected.fold({(seen,bitmap,same)->
+                                            before.setImageBitmap(bitmap)
+                                            if(same)notice.text=t("duplicate")
+                                            witness=seen
+                                        },{error()})
                                 }
                             }
                         }

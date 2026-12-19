@@ -8,7 +8,7 @@ public class IndividualGuideTest {
         return new JSONObject().put("eventId",UUID.randomUUID().toString()).put("help",0).put("language","uk").put("module","practice").put("shared",false)
             .put("exercise",k).put("outcome",result).put("errors",0)
             .put("proof",2).put("actor","patient").put("context","individual")
-            .put("correct",6).put("attempts",6);
+            .put("correct",Set.of("durak","easy").contains(k)?0:6).put("attempts",6);
     }
     static List<JSONObject> separate(JSONObject sample){
         var result=new ArrayList<JSONObject>();
@@ -18,6 +18,25 @@ public class IndividualGuideTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         ActivityGuide g=ActivityGuide.INSTANCE;
+        int contracts=0;
+        for(var kind:List.of("durak","easy","objects","sorting","shapes","routine","lesson","memory","puzzle")){
+            boolean card=kind.equals("durak")||kind.equals("easy");
+            for(boolean shared:List.of(true,false)){
+                for(String outcome:List.of("WON","LOST","DRAW","COMPLETED","STOPPED","DECLINED")){
+                    var sample=game(kind,outcome).put("shared",shared).put("context",shared?"joint":"individual");
+                    boolean valid=(shared||!kind.equals("lesson")) &&
+                        (card?Set.of("WON","LOST","DRAW").contains(outcome):outcome.equals("COMPLETED"));
+                    check(g.scoredPractice(sample)==valid);
+                    if(!valid)check(!g.levels(separate(sample),"uk",shared).has(kind));
+                    sample.put("correct",card?1:7);
+                    check(!g.scoredPractice(sample));
+                    sample.put("correct",card?0:6).put("errors",1);
+                    check(!g.scoredPractice(sample));
+                    contracts++;
+                }
+            }
+        }
+        System.out.println("Practice: "+contracts+" outcome/role combinations and inconsistent counters");
         var ambiguous=game("durak","WON");ambiguous.remove("shared");
         check(!g.levels(separate(ambiguous),"uk",false).has("durak"));
         ambiguous.put("shared","false");
@@ -62,7 +81,7 @@ public class IndividualGuideTest {
         check(!g.levels(separate(memory),"uk",false).has("memory"));
         memory.put("attempts",9);
         check(!g.levels(separate(memory),"uk",true).has("memory"));
-        JSONObject puzzle=game("puzzle","COMPLETED").put("attempts",2).put("errors",0);
+        JSONObject puzzle=game("puzzle","COMPLETED").put("correct",2).put("attempts",2).put("errors",0);
         check(g.levels(separate(puzzle),"uk",false).getInt("puzzle")==3);
         puzzle.put("attempts",0);
         check(!g.levels(separate(puzzle),"uk",false).has("puzzle"));

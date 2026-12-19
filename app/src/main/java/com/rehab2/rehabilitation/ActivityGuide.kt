@@ -88,11 +88,18 @@ object ActivityGuide {
     }
     fun scoredPractice(row:JSONObject):Boolean{
         val shared=row.opt("shared") as? Boolean ?:return false
-        return row.optString("module")=="practice" && ChoiceOrigin.patientEvidence(row) &&
-            practiceCounts(row) &&
-            row.optString("context")== (if(shared)"joint" else "individual") &&
-            row.optString("language").isNotBlank() && row.optInt("attempts")>0 &&
-            row.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")
+        if(row.optString("module")!="practice" || !ChoiceOrigin.patientEvidence(row) ||
+            !practiceCounts(row) || row.optString("context")!=(if(shared)"joint" else "individual") ||
+            row.optString("language").isBlank() || row.optInt("attempts")<=0)return false
+        // Mirror play-ui's terminal outcomes and play-engine's patient-side counters.
+        // Inconsistent legacy rows stay in clinical history but never raise difficulty.
+        val kind=row.optString("exercise")
+        val outcome=row.optString("outcome")
+        if(kind=="durak" || kind=="easy")return outcome in setOf("WON","LOST","DRAW") &&
+            row.getInt("correct")==0 && row.getInt("errors")==0
+        if(kind=="lesson" && !shared)return false
+        return kind in setOf("memory","objects","shapes","sorting","routine","lesson","puzzle") &&
+            outcome=="COMPLETED" && row.getInt("attempts")==row.getInt("correct")+row.getInt("errors")
     }
     fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
         val log=ChoiceOrigin.unambiguous(events).filter{
