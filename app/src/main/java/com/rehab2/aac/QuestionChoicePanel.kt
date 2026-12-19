@@ -96,6 +96,11 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         var displayRecorded=false
         var ready=0
         val observation=LiveQuestionChoices.observation(batch)
+        val attempt=if(batch.offset==0 && observation!=null &&
+            com.rehab2.aac.ai.AacObservation.stillEnabled(batch.patient,observation) &&
+            LiveQuestionChoices.firstFrame(batch))
+            SuggestionTiming.begin(observation,batch.language,batch.submittedAt-batch.endedAt,
+                batch.readyAt-batch.receivedAt) else null
         batch.ids.forEachIndexed { index,id ->
             val item=LiveQuestionChoices.item(id) ?: return@forEachIndexed
             requests+=loader.load({AacPatientImages.resolve(activity,item)}) { bitmap ->
@@ -110,22 +115,21 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
                 cards[index].visibility=View.VISIBLE
                 if(!displayRecorded){displayRecorded=true;LiveTestSession.record("question_displayed","question=${batch.serial}; ids=${batch.ids}; latencyMs=${SystemClock.elapsedRealtime()-batch.endedAt}")}
                 LiveTestSession.record("question_image_ready","question=${batch.serial}; id=$id")
-                if(++ready==batch.ids.size && batch.offset==0 && panel.isShown){
-                    // Report local preparation and deliberate queueing separately. The next
-                    // frame callback is a rendering proxy, never proof that the patient saw it.
-                    panel.postOnAnimation {
+                if(++ready==batch.ids.size && attempt!=null && observation!=null && panel.isShown){
+                    fun finish(committed:Boolean){
                         if(running && panel.isShown && rendered==batch.serial && LiveQuestionChoices.validSource(batch) &&
                             LiveQuestionChoices.state.current?.serial==batch.serial && LiveTestSession.active &&
-                            LiveCapture.questionSessionValid(LiveTestSession.sessionId,batch.patient)){
-                            val elapsed=SystemClock.elapsedRealtime()
-                            val hold=batch.readyAt-batch.receivedAt
-                            val local=elapsed-batch.submittedAt-hold
-                            val input=batch.submittedAt-batch.endedAt
-                            if(observation!=null && com.rehab2.aac.ai.AacObservation.stillEnabled(batch.patient,observation) &&
-                                LiveQuestionChoices.firstFrame(batch))
-                                SuggestionTiming.add(observation,batch.language,local,input,hold)
+                            LiveCapture.questionSessionValid(LiveTestSession.sessionId,batch.patient) &&
+                            com.rehab2.aac.ai.AacObservation.stillEnabled(batch.patient,observation)){
+                            val local=SystemClock.elapsedRealtime()-batch.submittedAt-(batch.readyAt-batch.receivedAt)
+                            SuggestionTiming.finish(attempt,local,committed)
                         }
                     }
+                    val tree=panel.viewTreeObserver
+                    if(android.os.Build.VERSION.SDK_INT>=29 && panel.isHardwareAccelerated && tree.isAlive){
+                        tree.registerFrameCommitCallback { finish(true) }
+                        panel.invalidate()
+                    }else panel.postOnAnimation{finish(false)}
                 }
                 val press=AacTilePress()
                 cards[index].setOnTouchListener { view,event ->

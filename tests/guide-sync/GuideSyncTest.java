@@ -703,6 +703,25 @@ public class GuideSyncTest {
         ok(timer.read(9,"uk")==null&&timer.read(10,"sl").getCount()==1);
         timer.clear();
         ok(timer.read(10,"sl")==null);
+        for(int i=1;i<=100;i++){
+            var frame=timer.begin(11,"uk",1,1000);
+            timer.finish(frame,i,true);
+            timer.finish(frame,1,false);
+        }
+        timer.begin(11,"uk",1,0); // simulated missing bitmap
+        timer.add(11,"uk",40000,1,0);
+        metrics=timer.read(11,"uk");
+        ok(metrics.getCount()==100&&metrics.getCommitted()==100&&metrics.getEstimated()==1);
+        ok(metrics.getP95()==95&&metrics.getTotalP95()==1095&&metrics.getIncomplete()==1);
+        var stale=timer.begin(11,"uk",1,0);
+        for(int i=0;i<201;i++)timer.add(12,"sl",i,2,0);
+        timer.finish(stale,500,true);
+        ok(timer.begin(11,"uk",1,0)==null && timer.read(11,"uk")==null);
+        ok(timer.read(12,"sl").getCount()==200&&timer.read(12,"sl").getMedian()==100);
+        var incomplete=timer.begin(12,"uk",5,0);
+        ok(timer.read(12,"uk").getCount()==0&&timer.read(12,"uk").getIncomplete()==1);
+        timer.clear();timer.finish(incomplete,40,true);
+        ok(timer.read(12,"uk")==null);
         var clock=new java.util.concurrent.atomic.AtomicLong(1000);
         var panel=new com.rehab2.aac.QuestionChoiceState(clock::get);
         ok(com.rehab2.aac.QuestionChoiceState.currentAt(500,90499));

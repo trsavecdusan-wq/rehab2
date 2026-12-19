@@ -142,10 +142,14 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             fun n(v:Number)=com.rehab2.settings.L10n.number(v,userLanguage())
             for(lang in listOf("sl","uk")){
                 val stats=com.rehab2.aac.SuggestionTiming.read(stamp,lang)?:continue
-                label(lang.uppercase(java.util.Locale.ROOT)+" · "+t("origin.frames")+" "+n(stats.count)+
-                    "\n"+t("origin.local")+" · P50 "+n(stats.median)+" ms · P95 "+n(stats.p95)+" ms"+
+                val timing=if(stats.count>0){
+                    val source=t(if(stats.committed>0)"origin.presented" else "origin.estimate")
+                    "\n"+source+" · "+n(stats.count)+" · P50 "+n(stats.median)+" ms · P95 "+n(stats.p95)+" ms"+
+                        "\n"+t("origin.withWait")+" · P95 "+n(stats.totalP95)+" ms"
+                }else ""
+                label(lang.uppercase(java.util.Locale.ROOT)+" · "+t("origin.incomplete")+" "+n(stats.incomplete)+timing+
                     "\n"+t("origin.input")+" · P95 "+n(stats.inputP95)+" ms"+
-                    "\n"+t("origin.held")+" "+n(stats.held))
+                    "\n"+t("origin.held")+" "+n(stats.held)+" · "+t("origin.estimate")+" "+n(stats.estimated))
             }
         }
         for(role in ChoiceOrigin.modes)button(t("origin."+role)){
