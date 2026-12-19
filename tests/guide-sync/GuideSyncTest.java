@@ -525,7 +525,69 @@ public class GuideSyncTest {
         rejects(()->roles.project(disputed,disputed));
         roles.project(new JSONObject().put("module","music"),new JSONObject());
     }
+    static void correctedPreference(){
+        var left=new RehabDatabase();var right=new RehabDatabase();
+        String owner=id(),other=id();
+        for(var db:List.of(left,right))for(String who:List.of(owner,other))
+            db.put(who,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var a=new PersonalGuide(left,owner);var b=new PersonalGuide(right,owner);
+        var roles=ChoiceOrigin.INSTANCE;
+        roles.begin(owner,"patient");
+        var p=a.permission();
+        var rows=new ArrayList<JSONObject>();
+        for(int i=1;i<=3;i++){
+            var r=new JSONObject().put("eventId",id()).put("at",i).put("proof",2).put("actor","patient")
+                .put("context","ambient").put("language","sl").put("module","answer").put("exercise","tea")
+                .put("outcome","CHOSEN").put("previous","water");
+            rows.add(r);a.mergeChoice(r,p);
+        }
+        var drinks=List.of("water","tea","coffee","juice");
+        ok(a.rankAnswers(drinks).get(0).equals("tea"));
+        String target=rows.get(1).getString("eventId");
+        var old=roles.ticket(owner);
+        rejects(()->left.atomic(()->{a.exclude(target,p);throw new IllegalStateException("interrupted");}));
+        ok(a.exclusions(p).isEmpty() && a.reviewChoices(p).size()==3);
+        old=roles.ticket(owner);
+        a.exclude(target,p);
+        ok(!roles.accepts(owner,old)&&a.reviewChoices(p).size()==2&&a.rankAnswers(drinks).equals(drinks));
+        rejects(()->a.exclude(target,p));
+        ok(a.events(true).size()==3);
+        var sent=new ArrayList<JSONObject>();
+        a.history(p,false).iterator().forEachRemaining(sent::add);
+        ok(sent.size()==2);
+        var e=a.exclusions(p).get(0);
+        String eid=e.getString("eventId");
+        long now=System.currentTimeMillis();
+        rejects(()->b.mergeExclusion(eid,new JSONObject(e.toString()).put("text","forbidden"),p,now));
+        rejects(()->b.mergeExclusion(eid,new JSONObject(e.toString()).put("targetAt",0),p,now));
+        rejects(()->b.mergeExclusion(eid,new JSONObject(e.toString()).put("exclude",eid),p,now));
+        rejects(()->b.mergeExclusion(id(),e,p,now));
+        b.mergeExclusion(eid,e,p,now);
+        var after=roles.ticket(owner);
+        b.mergeExclusion(eid,e,p,now);
+        ok(roles.accepts(owner,after));
+        Collections.reverse(rows);
+        for(var r:rows)b.mergeChoice(r,p);
+        ok(b.rankAnswers(drinks).equals(drinks)&&b.explanation().isEmpty());
+        ok(new PersonalGuide(right,owner).reviewChoices(p).size()==2);
+        ok(new PersonalGuide(right,other).exclusions(p).isEmpty());
+        var pick=new JSONObject().put("eventId",id()).put("at",4).put("proof",2).put("actor","patient")
+                .put("context","media").put("track",id()).put("module","music").put("exercise","music").put("outcome","CHOSEN");
+        b.mergeChoice(pick,p);
+        ok(b.preferenceHistory().size()==1);
+        b.exclude(pick.getString("eventId"),p);
+        ok(b.preferenceHistory().isEmpty() && b.events(true).size()==4);
+        b.reset();
+        b.mergeExclusion(eid,e,p,now);
+        ok(b.exclusions(p).isEmpty() && b.reviewChoices(p).isEmpty() && b.events(true).size()==4);
+        left.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        rejects(()->a.mergeExclusion(eid,e,p,now));
+        rejects(()->a.exclude(rows.get(0).getString("eventId"),p));
+        ok(a.reviewChoices(p).isEmpty());
+        roles.end();
+    }
     public static void main(String[] args)throws Exception{
+        correctedPreference();
         projectionAndRanking();
         incomingSurfaces();
         tileBindings();

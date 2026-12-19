@@ -84,9 +84,58 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("ui.save")){LessonCollections.set(owner,chosen.toList());menu()}
         button(t("web.play.back")){menu()}
     }
+    private fun reviewChoices(){
+        page(t("origin.review"))
+        button(t("web.play.back")){originSettings()}
+        label(t("origin.reviewHint"))
+        val shown=screen
+        val origin=ChoiceOrigin.activity(owner)
+        fun active()=!closed && shown==screen && origin.currentFor(owner) &&
+            com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner
+        val guide=PersonalGuide(repo.db,owner)
+        work({
+            check(active())
+            val permission=guide.permission()
+            permission to guide.reviewChoices(permission)
+        }){(permission,rows)->
+            if(!active()){finish();return@work}
+            root.watchRecommendation({active()}){if(!closed && screen==shown)finish()}
+            if(rows.isEmpty())label(t("origin.noPicks"))
+            val formatter=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                java.text.DateFormat.MEDIUM,java.util.Locale.forLanguageTag(userLanguage()))
+            rows.forEachIndexed{index,row->
+                val key=row.optString("exercise")
+                val name=when(row.optString("module")){
+                    "answer"->t(if(key=="food")"origin.food" else "content.answer.$key")
+                    "video"->t("tv.title")
+                    "music"->t("music.title")
+                    else->when(key){
+                        "games","music","drawing"->t("$key.title")
+                        "communication","puzzle","social"->t("web.play.$key")
+                        in LearningCatalog.categories->LearningCatalog.category(key,userLanguage())
+                        else->t("origin.title")
+                    }
+                }
+                val time=formatter.format(java.util.Date(row.getLong("at")))
+                val item=com.rehab2.settings.L10n.number(index+1,userLanguage())+" · "+name+" · "+time
+                button(item){
+                    if(!active())return@button
+                    AlertDialog.Builder(this).setTitle(item).setMessage(t("origin.excludeHint"))
+                        .setNegativeButton(t("web.play.no"),null)
+                        .setPositiveButton(t("origin.exclude")){_,_->
+                            if(active())work({
+                                check(active())
+                                guide.exclude(row.getString("eventId"),permission)
+                            }){reviewChoices()}
+                        }.show()
+                }
+            }
+        }
+    }
     private fun originSettings(){
         page(t("origin.title"))
         label(t("origin.info"))
+        button(t("origin.review")){reviewChoices()}
         val monitor=com.rehab2.aac.ai.AacObservation
         val stamp=runCatching{monitor.snapshot(this,owner)}.getOrNull()
         if(stamp!=null){

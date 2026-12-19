@@ -20,7 +20,7 @@ import java.util.UUID
 internal object ProfileExchange {
     private const val ORIGIN="https://novarehab-backend.onrender.com"
     data class Grant(val local:String,val shared:String,val epoch:Long,val device:String,val permission:Long,
-                     val catalog:String,val inventory:String,val pin:String="",val start:Long=0,val end:Long=Long.MAX_VALUE) {
+                     val catalog:String,val inventory:String,val pin:String="",val start:Long=0,val end:Long=Long.MAX_VALUE,val version:Int=2) {
         fun active()=System.currentTimeMillis() in start until end
         fun requireCurrent(c:Context) {
             check(active() && local==LiveReporting.owner(c) && current(c,local)==this)
@@ -41,7 +41,8 @@ internal object ProfileExchange {
         val row=LiveBackend.profileGrant(c,local)?:return null
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
             row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
-            row.optLong("start",0),row.optLong("end",Long.MAX_VALUE))
+            row.optLong("start",0),row.optLong("end",Long.MAX_VALUE),row.optInt("exchangeVersion",2))
+        check(grant.version==2 || (grant.version==3 && row.has("enrollment")))
         if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
             row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
@@ -162,7 +163,7 @@ internal object ProfileExchange {
             if(!grant.authorized(access))throw PermissionChanged()
         }
         allowed()
-        val identity=JSONObject().put("exchangeVersion",2).put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
+        val identity=JSONObject().put("exchangeVersion",grant.version).put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
             .put("catalog",grant.catalog).put("inventory",grant.inventory)
         if(grant.pin.isNotEmpty())identity.put("approvalHash",grant.pin)
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
@@ -172,7 +173,7 @@ internal object ProfileExchange {
         }
         val server=request("binding")
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
-        if(grant.pin.isNotEmpty() && server.optInt("exchangeVersion")!=2)return "review"
+        if((grant.pin.isNotEmpty() || server.has("exchangeVersion")) && server.optInt("exchangeVersion")!=grant.version)return "review"
         val devices=server.optJSONArray("devices")?:return "review"
         require(devices.length() in 1..12)
         val safe=JSONArray()
@@ -211,9 +212,12 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
-            val reviewed=server.optInt("exchangeVersion",1)==2
+            val reviewed=server.optInt("exchangeVersion",1) in 2..3
             if(reviewed){
                 guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
+                if(grant.version==3)for(exclusion in guide.exclusions(permission)){
+                    offer("progress",exclusion.getString("eventId"),exclusion)
+                }
                 for(record in db.list(patient,"result")){
                     if(journal.has(record.id))continue
                     val summary=GuideExchange.local(patient,record.id,record.value,permission)?:continue
@@ -269,7 +273,10 @@ internal object ProfileExchange {
                         }
                         "progress"->{
                             check(reviewed)
-                            guide.mergeReset(delta.id,value,permission,System.currentTimeMillis())
+                            if(value.has("exclude")){
+                                check(grant.version==3)
+                                guide.mergeExclusion(delta.id,value,permission,System.currentTimeMillis())
+                            }else guide.mergeReset(delta.id,value,permission,System.currentTimeMillis())
                         }
                         "learning"->{
                             check(reviewed)

@@ -52,6 +52,78 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         }
         Unit
     }
+    // A correction is a negative learning decision, not an edit of the clinical ledger.
+    // Key by target rather than arrival order. Corrections can precede their target.
+    private fun correctionKey(p:UsageStore.Permission)="guide_exclusions_v1_"+p.revision
+    fun exclusions(p:UsageStore.Permission):List<JSONObject>{
+        check(p.enabled && permission()==p)
+        val v=db.record(owner,"state",correctionKey(p))?.value ?:return emptyList()
+        check(v.length()<=1024)
+        val cut=since()
+        return v.keys().asSequence().map{key->
+            v.getJSONObject(key).also{check(it.getString("exclude")==key)}
+        }.filter{it.getLong("targetAt")>cut}.toList()
+    }
+    private fun allowedPicks(rows:List<JSONObject>,p:UsageStore.Permission):List<JSONObject>{
+        val exclusions=exclusions(p)
+        if(exclusions.isEmpty())return rows
+        val ids=exclusions.map{it.getString("exclude")}.toHashSet()
+        // Previous meaning has no event ID on older records. Do not retain a
+        // transition that might have been attributed to an excluded selection.
+        val boundary=exclusions.maxOf{it.getLong("at")}
+        return rows.filterNot{it.optString("eventId") in ids}.map{
+            if(it.has("previous") && it.optLong("at")<=boundary)
+                JSONObject(it.toString()).apply{remove("previous")} else it
+        }
+    }
+    fun mergeExclusion(id:String,event:JSONObject,p:UsageStore.Permission,now:Long)=db.atomic {
+        check(p.enabled && permission()==p)
+        GuideExchange.validateId(id)
+        val target=event.getString("exclude")
+        GuideExchange.validateId(target)
+        require(event.length()==4 && id==event.get("eventId") && id!=target)
+        val at=GuideExchange.number(event,"at",now+300000)
+        val targetAt=GuideExchange.number(event,"targetAt",at)
+        require(targetAt>0)
+        if(targetAt<=since())return@atomic
+        val key=correctionKey(p)
+        val old=db.record(owner,"state",key)
+        val values=JSONObject()
+        for(row in exclusions(p)){
+            val previous=row.getString("exclude")
+            if(row.getString("eventId")==id) {
+                require(GuideExchange.same(event,row))
+                return@atomic
+            }
+            if(previous==target){
+                require(row.getLong("targetAt")==targetAt)
+                if(row.getLong("at")>at || (row.getLong("at")==at && row.getString("eventId")>id))return@atomic
+            }
+            values.put(previous,row)
+        }
+        check(values.put(target,JSONObject(event.toString())).length()<=1024)
+        check(permission()==p)
+        ChoiceOrigin.invalidate(owner)
+        db.put(owner,"state",key,old?.revision?:0,values)
+        Unit
+    }
+    fun reviewChoices(p:UsageStore.Permission):List<JSONObject> = db.atomic {
+        if(!p.enabled || permission()!=p)return@atomic emptyList<JSONObject>()
+        val value=row()?.value?:return@atomic emptyList<JSONObject>()
+        val list=events()+preferences(value,p)+overflow(value,p)
+        val cut=value.optLong("since")
+        allowedPicks(list,p).filter{ChoiceOrigin.confirmed(it) && it.has("eventId") && it.optLong("at")>cut}
+            .distinctBy{it.getString("eventId")}
+            .sortedWith(compareByDescending<JSONObject>{it.getLong("at")}.thenByDescending{it.getString("eventId")}).take(24)
+    }
+    fun exclude(target:String,p:UsageStore.Permission)=db.atomic {
+        val pick=reviewChoices(p).single{it.getString("eventId")==target}
+        val now=System.currentTimeMillis()
+        val at=pick.getLong("at")
+        val id=java.util.UUID.randomUUID().toString()
+        mergeExclusion(id,JSONObject().put("eventId",id).put("exclude",target)
+            .put("targetAt",at).put("at",maxOf(now,at)),p,now)
+    }
     fun events(includeBeforeReset:Boolean=false):List<JSONObject>{
         val p=permission()
         if(!p.enabled)return emptyList()
@@ -101,7 +173,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val value=head.value
         if(value.optLong("revision")!=p.revision)return emptyList()
         val a=value.optJSONArray("events")?:return emptyList()
-        val picks=recentPicks(preferences(value,p)+(0 until a.length()).map{a.getJSONObject(it)},value.optLong("since"))
+        val picks=recentPicks(allowedPicks(preferences(value,p)+(0 until a.length()).map{a.getJSONObject(it)},p),value.optLong("since"))
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)picks else emptyList()
     }
     fun dailyHistory()=events().filter{it.optString("module")=="practice"}+preferenceHistory()
@@ -115,7 +187,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val current=(0 until active.length()).map{active.getJSONObject(it)}.filter{
             it.optLong("at")>value.optLong("since") && it.optString("module")=="answer"
         }
-        return if(permission()==p)older+current else emptyList()
+        return if(permission()==p)allowedPicks(older+current,p) else emptyList()
     }
     // The ranking window is deliberately bounded. Reports and an offline
     // outbox must still see older entries until the permission revision changes.
@@ -176,6 +248,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(head.optLong("revision")!=p.revision)return@sequence
         val size=archiveSize(head,p)
         val cut=head.optLong("since")
+        val excluded=if(includeBeforeReset)emptySet() else exclusions(p).map{it.getString("exclude")}.toSet()
         var read=0L
         while(read<size){
             check(permission()==p)
@@ -184,7 +257,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             check(items.length() in n..128)
             for(i in 0 until n){
                 val event=items.getJSONObject(i)
-                if(includeBeforeReset||event.optLong("at")>cut)yield(event)
+                if(includeBeforeReset || (event.optLong("at")>cut && event.optString("eventId") !in excluded))yield(event)
             }
             read+=n
         }
@@ -192,7 +265,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val entries=head.optJSONArray("events")?:JSONArray()
         for(i in 0 until entries.length()){
             val event=entries.getJSONObject(i)
-            if(includeBeforeReset||event.optLong("at")>cut)yield(event)
+            if(includeBeforeReset || (event.optLong("at")>cut && event.optString("eventId") !in excluded))yield(event)
         }
         check(permission()==p)
     }

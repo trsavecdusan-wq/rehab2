@@ -46,7 +46,7 @@ internal object ProfileRegistration {
         }
         val pub=store().getCertificate(alias).publicKey.encoded
         check(validate(c,local)==(device to permission))
-        return JSONObject().put("version",1).put("device",device).put("profile",local)
+        return JSONObject().put("version",1).put("maxExchange",3).put("device",device).put("profile",local)
             .put("permission",permission).put("shared",prior?.getString("shared")?:"")
             .put("previous",prior?.getLong("epoch")?:0L)
             .put("publicKey",Base64.encodeToString(pub,Base64.NO_WRAP)).toString().toByteArray()
@@ -63,6 +63,8 @@ internal object ProfileRegistration {
         check(ProfileKeyEnvelope.digest(ks.getCertificate(alias).publicKey.encoded)==packet.getString("recipient"))
         val shared=packet.getString("shared")
         val epoch=packet.getLong("epoch")
+        val version=if(packet.has("exchangeVersion"))3 else 2
+        if(version==3)require(packet.get("exchangeVersion")==3)
         val prior=LiveBackend.profileGrant(c,local)
         check(shared.matches(id) && epoch>0)
         if(prior!=null)check(prior.getString("shared")==shared && prior.getLong("epoch")<epoch &&
@@ -72,9 +74,9 @@ internal object ProfileRegistration {
         val row=JSONObject().put("profile",local).put("shared",shared).put("epoch",epoch)
             .put("inventory",packet.getString("inventory").also{require(it.matches(digest))})
             .put("catalog",packet.getString("catalog").also{require(it.matches(digest))})
-            .put("exchangeVersion",2).put("enrollment",ProfileKeyEnvelope.digest(bytes))
+            .put("exchangeVersion",version).put("enrollment",ProfileKeyEnvelope.digest(bytes))
         val verify=LiveBackend.request(c,"/v1/profile/binding",row,track=false,boundOrigin=ORIGIN)
-        check(verify.getBoolean("accepted") && verify.getLong("epoch")==epoch && verify.getLong("start")==start &&
+        check(verify.optInt("exchangeVersion",2)==version && verify.getBoolean("accepted") && verify.getLong("epoch")==epoch && verify.getLong("start")==start &&
             verify.getLong("end")==end && System.currentTimeMillis() in start until end)
         // Bind recovery after interruption to this exact sealed file, never another
         // key for the same profile or generation.
