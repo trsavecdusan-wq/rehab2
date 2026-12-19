@@ -116,6 +116,29 @@ public class ProfileGrantIssuerTest {
             review.put("musicBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
             review.remove("musicBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         }
+        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule"};
+        for(int v:new int[]{7,11,19,34}){
+            review.put("exchangeVersion",v);
+            for(int j=0;j<flags.length;j++){
+                review.remove(flags[j]);
+                if(((v-3)&(1<<j))!=0)review.put(flags[j],true);
+            }
+            for(String device:requests.keySet()){
+                denied(()->ProfileGrantIssuer.issue(g,requests,2));
+                byte[] updated=ProfileGrantIssuer.parse(requests.get(device)).put("maxExchange",v)
+                    .toString().getBytes(StandardCharsets.UTF_8);
+                requests.put(device,updated);
+                approvals.getJSONObject(device).put("request",ProfileKeyEnvelope.digest(updated));
+            }
+            var packets=ProfileGrantIssuer.issue(g,requests,2);
+            for(String device:requests.keySet()){
+                var packet=ProfileGrantIssuer.parse(packets.get(device));
+                for(String f:flags)check(review.has(f)?Boolean.TRUE.equals(packet.get(f)):!packet.has(f));
+            }
+            review.remove("contactDirectory");
+            denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        }
+        for(String f:flags)review.remove(f);
         review.put("exchangeVersion",4);
         review.put("tvBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         review.remove("tvBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));

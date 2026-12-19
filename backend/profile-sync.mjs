@@ -49,12 +49,13 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
       ?review.publisher:null;
     const version=review?.exchangeVersion;
-    const v2=[2,3,4,5,6].includes(version);
-    // Each encrypted stream is separately approved. v4 TV only, v5 music
-    // only, v6 both. A new APK or a higher number never widens an old grant.
-    const tv=version===4 || version===6, music=version===5 || version===6;
-    if(tv || review?.tvBookmarks!==undefined)ensure(tv && review?.tvBookmarks===true && ready);
-    if(music || review?.musicBookmarks!==undefined)ensure(music && review?.musicBookmarks===true && ready);
+    const v2=number(version) && version>=2 && version<=34;
+    // v3 + exact, independently reviewed flags. No ordering of privileges.
+    const mask=v2 && version>=3 ? version-3 : 0;
+    ["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule"].forEach((field,i)=>{
+      if(mask & (1<<i))ensure(ready && review?.[field]===true);
+      else ensure(review?.[field]===undefined);
+    });
     if(review?.exchangeVersion!==undefined)ensure(v2);
     if(v2){
       ensure(g.epoch===1 || (number(g.retiredThrough)&&g.retiredThrough>=g.epoch-1));
@@ -210,11 +211,14 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       try{row=normalize(body.event);}catch{ensure(false);}
       // No automatic replacement of AAC content before reviewed local staging.
       ensure(!['layout','contentManifest','imageChunk','speechChunk','translation'].includes(row.kind),412);
+      const mask=grant.version>=3 ? grant.version-3 : 0;
+      const field={contact:4,profile:8,reporting:16}[row.kind];
+      if(field)ensure((mask & field)!==0,412);
       if(grant.v2){
         // This feed contains immutable events only. Mutable documents and assets
         // require their own review and cannot stall the activity cursor.
         ensure(['statistics','aiMemory','learning','progress'].includes(row.kind) ||
-          ([4,5,6].includes(grant.version) && row.kind==='favorite'),412);
+          field || ((mask & 3)!==0 && row.kind==='favorite'),412);
         ensure(!row.deleted&&row.expected===0&&row.id===row.eventId,409);
       }
       return checked(store.push(scope,row,guard));

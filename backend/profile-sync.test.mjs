@@ -529,3 +529,31 @@ test('music and television approvals cannot imply one another or reuse a previou
   }
   assert.equal(areas.size,4);
 });
+
+test('all 32 scope combinations require exact review, enrollment and immutable field writes',async()=>{
+  const flags=["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule"],areas=new Set();
+  for(let mask=0;mask<32;mask++){
+    const g=reviewedGroup(),v=mask+3;
+    g.review.exchangeVersion=v;
+    flags.forEach((f,i)=>{if(mask & (1<<i))g.review[f]=true;});
+    for(const m of members)g.review.approvals[m.owner].enrollment=hash(v+m.owner);
+    const make=group=>createProfileSync({groups:[group],now:()=>200,store:{cutoff:fakeCutoff,
+      async push(area){areas.add(area);return {revision:1};}}});
+    for(const f of flags){
+      const bad=structuredClone(g);
+      if(g.review[f])delete bad.review[f];else bad.review[f]=true;
+      assert.throws(()=>make(bad));
+    }
+    const api=make(g);
+    for(const [kind,bits] of Object.entries({contact:4,profile:8,reporting:16,favorite:3,statistics:32})){
+      const event=row('selection',0,kind);event.id=event.eventId;
+      const push=extra=>api.handle(members[0].owner,'push',body(0,{event,exchangeVersion:v,approvalHash:hash(v+members[0].owner),...extra}));
+      if(bits===32 || (mask & bits)){
+        assert.equal((await push()).revision,1);
+        await assert.rejects(push({event:{...event,expected:1}}),{status:409});
+        await assert.rejects(push({approvalHash:hash(v+members[1].owner)}),{status:403});
+      }else await assert.rejects(push(),{status:412});
+    }
+  }
+  assert.equal(areas.size,32);
+});

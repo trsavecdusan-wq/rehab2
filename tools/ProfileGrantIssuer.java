@@ -34,14 +34,17 @@ public final class ProfileGrantIssuer {
         // Only the transport contract may leave the offline review. Suppress
         // accidental annotations or unrelated configuration in operator input.
         fields(g,"id","epoch","retiredThrough","members","review");
-        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks","musicBookmarks");
+        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule");
         String shared=id(g.getString("id")),catalog=digest(review.getString("catalog"));
         long epoch=number(g,"epoch"), exchange=number(review,"exchangeVersion");
-        boolean tv=exchange==4 || exchange==6, music=exchange==5 || exchange==6;
-        if(tv || review.has("tvBookmarks"))check(tv && Boolean.TRUE.equals(review.get("tvBookmarks")));
-        if(music || review.has("musicBookmarks"))check(music && Boolean.TRUE.equals(review.get("musicBookmarks")));
+        String[] flags={"tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule"};
+        int mask=exchange>=3?(int)exchange-3:0;
+        for(int i=0;i<flags.length;i++){
+            if((mask & (1<<i))!=0)check(Boolean.TRUE.equals(review.get(flags[i])));
+            else check(!review.has(flags[i]));
+        }
         check(epoch>=1 && epoch<=9007199254740991L && epoch==number(review,"epoch") &&
-            Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=6) &&
+            Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=34) &&
             (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
         check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
@@ -85,8 +88,7 @@ public final class ProfileGrantIssuer {
                     .put("start",number(a,"start")).put("end",number(a,"end"))
                     .put("sealed",Base64.getEncoder().encodeToString(sealed));
                 if(exchange>=3)file.put("exchangeVersion",exchange);
-                if(tv)file.put("tvBookmarks",true);
-                if(music)file.put("musicBookmarks",true);
+                for(String flag:flags)if(review.has(flag))file.put(flag,true);
                 byte[] encoded=file.toString().getBytes(StandardCharsets.UTF_8);
                 a.put("enrollment",ProfileKeyEnvelope.digest(encoded));
                 a.remove("request");
