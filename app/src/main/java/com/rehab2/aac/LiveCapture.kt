@@ -40,6 +40,46 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     @Volatile private var keepRaw = false
     private var app: Context? = null
     private var visible = WeakReference<Activity>(null)
+    private var focusIdentity: Any? = null
+    private var observer: android.view.ViewTreeObserver? = null
+    private var focusListener: android.view.ViewTreeObserver.OnWindowFocusChangeListener? = null
+    @Volatile private var ambientEpoch = -1
+    private fun detachFocus() {
+        focusIdentity = null
+        val tree = observer?.takeIf { it.isAlive } ?: visible.get()?.window?.decorView?.viewTreeObserver
+        if (tree?.isAlive == true) focusListener?.let { tree.removeOnWindowFocusChangeListener(it) }
+        observer = null
+        focusListener = null
+    }
+    private fun pauseAmbient() {
+        if (ambientEpoch < 0) return
+        stopCapture()
+        LiveBackend.cancel()
+        LiveQuestionChoices.clear("foreground_left")
+    }
+    private fun watch(a:Activity) {
+        detachFocus()
+        val tree = a.window.decorView.viewTreeObserver
+        if (!tree.isAlive) return
+        val key = Any()
+        focusIdentity = key
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focus ->
+            if (focusIdentity === key && visible.get() === a && !covered() && LiveTestSession.active) {
+                if (!focus) pauseAmbient()
+                else if (ambientEpoch < 0 && sessionReady && allowed(a)) resumeCapture()
+            }
+        }
+        tree.addOnWindowFocusChangeListener(listener)
+        observer = tree
+        focusListener = listener
+    }
+    private fun visibleStop(a:Activity):Boolean {
+        val control = if (covered()) galleryStop.get() else a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)
+        if (control == null) return false
+        return CaptureVisibility.permits(visible.get() === a && !a.isFinishing && !a.isDestroyed,
+            control.hasWindowFocus(),control.isShown && control.alpha > 0f,control.isEnabled && control.isClickable,
+            control.isAttachedToWindow,com.rehab2.calls.CallNetwork.active != null)
+    }
     @Volatile private var generation = 0
     private val resources=CaptureResourceGate()
     private val captureGeneration get()=resources.generation
@@ -122,6 +162,16 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         mic = microphone; camera = useCamera; audioVerified = false; cameraVerified = false
         val settings=LiveCaptureSettings.load(activity);sendAi=settings.sendAi;keepRaw=settings.keepRaw
         val epoch = ++generation
+        val startingOwner = sessionPatient
+        val startingSession = LiveTestSession.sessionId
+        fun openingAllowed(): Boolean = runCatching {
+            val current = LiveCaptureSettings.load(activity)
+            epoch == generation && LiveTestSession.active && startingSession == LiveTestSession.sessionId &&
+                startingOwner == AacPatientImages.store(activity).currentPatientId() &&
+                sendAi && current.sendAi &&
+                (!microphone || (mic && current.microphone && ContextCompat.checkSelfPermission(activity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)) &&
+                (!useCamera || (camera && current.camera && ContextCompat.checkSelfPermission(activity,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED))
+        }.getOrDefault(false)
         if ((!mic && !camera) || !sendAi) { sessionReady=true;status = com.rehab2.settings.L10n.message("screen.monitor.11b53f4b30ce");resumeCapture();done(true);return }
         status = com.rehab2.settings.L10n.message("screen.monitor.3d410154af64")
         io.execute {
@@ -129,18 +179,23 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             val result = runCatching {
                 val origin=LiveBackend.url(activity)
                 check(origin.isNotEmpty()){"BACKEND_NOT_CONFIGURED"}
-                val health=LiveBackend.request(activity,"/v1/health",JSONObject().put("camera",useCamera),boundOrigin=origin)
+                val guard: (okhttp3.Call)->Unit = { if(!openingAllowed())it.cancel() }
+                val health=LiveBackend.request(activity,"/v1/health",JSONObject().put("camera",useCamera),onCall=guard,boundOrigin=origin)
                 check(health.optBoolean("ready") && health.optInt("protocol")==1)
-                check(epoch == generation)
+                check(openingAllowed())
                 val response=LiveBackend.request(activity,"/v1/sessions",JSONObject().put("consent",true).put("replace",true)
-                    .put("microphone",microphone).put("camera",useCamera).put("language",AacLanguageResolver.readSelectedLanguageCode(activity)),boundOrigin=origin)
+                    .put("microphone",microphone).put("camera",useCamera).put("language",AacLanguageResolver.readSelectedLanguageCode(activity)),onCall=guard,boundOrigin=origin)
                 val id=response.getString("id");val token=response.getString("token")
                 check(id.matches(Regex("[a-f0-9]{32}"))&&token.matches(Regex("[a-f0-9]{64}"))){"BACKEND_SESSION_RESPONSE"}
                 created=RemoteSession(id,token,origin)
             }
             main.post {
-                if (epoch != generation || !LiveTestSession.active) {
+                if (!openingAllowed()) {
                     created?.let{deleteRemote(activity,it)}
+                    if(epoch == generation && LiveTestSession.active) {
+                        LiveTestSession.stop()
+                        if(!activity.isFinishing&&!activity.isDestroyed)done(false)
+                    }
                 } else if (result.isSuccess) {
                     remote=created
                     sessionReady=true
@@ -215,12 +270,12 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     private fun resumeCapture() {
         val a=visible.get() ?: return
         LiveTestSession.validate(a)
-        if (!unlocked(a) || !policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
+        if (com.rehab2.calls.CallNetwork.active != null || !unlocked(a) || !policy.mayCapture(allowed(a),LiveTestSession.active,sessionReady)) return
         if(LiveTestSession.elapsedMs()>=1800000){LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return}
         stopCapture(); val epoch=captureGeneration
         LiveTestSession.attach(a)
-        if(a.javaClass.simpleName!="LiveTestActivity" &&
-            a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)?.visibility!=android.view.View.VISIBLE)return
+        if (!visibleStop(a)) return
+        ambientEpoch=epoch
         if(mic && !activityOnly(a) && !covered()) {
             if(ContextCompat.checkSelfPermission(a,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(epoch)
             else { mic=false; status=com.rehab2.settings.L10n.message("screen.monitor.cec80fc114ff") }
@@ -232,13 +287,13 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         main.post(object:Runnable{override fun run(){
             if(!valid(epoch))return
             app?.let { LiveTestSession.validate(it) }
-            if(!unlocked(a) || !allowed(a) || (a.javaClass.simpleName!="LiveTestActivity" &&
-                a.findViewById<android.view.View>(com.rehab2.R.id.btnLiveTestStop)?.isShown!=true)){stopCapture();LiveQuestionChoices.clear("screen_locked");return}
+            if (!unlocked(a) || !allowed(a) || !visibleStop(a)) { pauseAmbient(); return }
             if(LiveTestSession.elapsedMs()>=1800000) { LiveTestSession.stop();status=com.rehab2.settings.L10n.message("screen.monitor.8f6ad2bfe921").copy(failed=true);return }
             main.postDelayed(this,1000)
         }})
     }
     private fun stopCapture() = resources.stop {
+        ambientEpoch = -1
         cameraSerial++
         EventVideo.cancel()
         val rec=recording;recording=null;runCatching { rec?.stop() }
@@ -360,19 +415,20 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             val c=app;val epoch=captureGeneration
             fun permitted()=!covered()&&c!=null&&valid(epoch)&&owner==sessionPatient&&sessionId==LiveTestSession.sessionId&&camera&&
                 EventClips.prefs(c,owner).getBoolean("capture",false)&&EventClips.prefs(c,owner).getBoolean("video",false)&&
-                visible.get()?.let{allowed(it)&&unlocked(it)}==true
+                ambientEpoch==epoch&&visible.get()?.let{allowed(it)&&unlocked(it)&&visibleStop(it)}==true
             if(!permitted()||EventVideo.active){done(null);return@post}
             // The coordinator waits for onClosed before granting the event recorder.
             releaseCameraLease()
             EventVideo.start(c!!,::permitted){result->
                 done(result)
-                if(valid(epoch)&&camera&&visible.get()?.let{allowed(it)&&unlocked(it)}==true)startCamera(c,epoch)
+                if(valid(epoch)&&camera&&ambientEpoch==epoch&&visible.get()?.let{allowed(it)&&unlocked(it)&&visibleStop(it)}==true)startCamera(c,epoch)
             }
         }
     }
     // Never open a second camera during WebRTC. This gate only accepts a single
     // short burst explicitly released from the on-screen local preview.
     internal fun callWindow(a:Activity, owner:String):Int? {
+        if (com.rehab2.calls.CallNetwork.active != null && visible.get() === a) pauseAmbient()
         val epoch=captureGeneration
         return epoch.takeIf {
             visible.get()===a && !covered() && callPermitted(a,owner,epoch)
@@ -427,7 +483,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         val scope=CaptureEvidence(owner,localSession,kind)
         val permission=if(kind=="audio")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
         fun allowedNow(raw:Boolean=false,external:Boolean=false):Boolean {
-            if(!valid(epoch) || !scope.matches(sessionPatient,LiveTestSession.sessionId))return false
+            if(ambientEpoch!=epoch || !valid(epoch) || !scope.matches(sessionPatient,LiveTestSession.sessionId))return false
             val settings=LiveCaptureSettings.load(context)
             val actual=runCatching{AacPatientImages.store(context).currentPatientId()}.getOrNull()?:return false
             return scope.permits(actual,LiveTestSession.sessionId,epoch,captureGeneration,
@@ -461,7 +517,8 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         io.execute {
             try {
                 if(!permitted())return@execute
-                val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,session.token,boundOrigin=session.origin)
+                val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,session.token,
+                    onCall={if(!permitted())it.cancel()},boundOrigin=session.origin)
                 if(!permitted())return@execute
                 if(kind=="audio" && !audioGate.accepts(speech)){LiveTestSession.recordSystem("audio_excluded",L10n.message("monitor.system.speechOverlap"));return@execute}
                 check(!result.optBoolean("simulated",true))
@@ -500,7 +557,9 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(a:Activity){
         if(a is com.rehab2.MainActivity || a is com.rehab2.CallPhoneActivity)
             LiveReporting.foreground(a)
+        if(visible.get() !== a) pauseAmbient()
         visible=WeakReference(a)
+        watch(a)
         LiveTestSession.validate(a)
         if(!allowed(a))return
         if(LiveTestSession.active)resumeCapture()
@@ -512,7 +571,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             if(m||cam)start(a,m,cam){} else if(s.microphone||s.camera)status=com.rehab2.settings.L10n.message("screen.monitor.b08f9549cc41").copy(failed=true)
         }
     }
-    override fun onActivityPaused(a:Activity){if(visible.get()===a){visible.clear();stopCapture();LiveBackend.cancel();LiveQuestionChoices.clear("foreground_left")}}
+    override fun onActivityPaused(a:Activity){if(visible.get()===a){detachFocus();visible.clear();stopCapture();LiveBackend.cancel();LiveQuestionChoices.clear("foreground_left")}}
     override fun onActivityCreated(a:Activity,b:Bundle?){
         if(activityCount==0 && b==null && a.intent?.action==android.content.Intent.ACTION_MAIN)policy.newLaunch()
         activityCount++
@@ -521,6 +580,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     override fun onActivityStopped(a:Activity){}
     override fun onActivitySaveInstanceState(a:Activity,b:Bundle){}
     override fun onActivityDestroyed(a:Activity){
+        if (visible.get()===a) onActivityPaused(a)
         activityCount=(activityCount-1).coerceAtLeast(0)
         if(activityCount==0 && !a.isChangingConfigurations && LiveTestSession.active)LiveTestSession.stop()
     }

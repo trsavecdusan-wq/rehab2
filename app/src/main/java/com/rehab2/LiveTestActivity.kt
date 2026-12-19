@@ -84,7 +84,6 @@ class LiveTestActivity : com.rehab2.settings.LocalizedActivity() {
                     finish()
                 }.show()
         }
-        button(t("screen.monitor.595668727f12")) { LiveTestSession.stop() }
         status = text("")
         text(t("screen.monitor.563c7df55c56"))
         val note = EditText(this).apply { hint = t("screen.monitor.1fccebd2dc1e"); root.addView(this) }
@@ -110,7 +109,13 @@ class LiveTestActivity : com.rehab2.settings.LocalizedActivity() {
         button(t("screen.monitor.614ce7d4cf90")) { startActivity(Intent(this, PatientPersonalizationActivity::class.java)) }
         button(t("screen.monitor.f4322d2a9715")) { LiveTestSession.clear(); report.text = LiveTestSession.report(this@LiveTestActivity) }
         button(t("screen.monitor.0d434e303c42")) { finish() }
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(LiveTestSession.cameraStop(this@LiveTestActivity),
+                LinearLayout.LayoutParams(-1, -2))
+            addView(ScrollView(this@LiveTestActivity).apply { addView(root) },
+                LinearLayout.LayoutParams(-1, 0, 1f))
+        })
         SettingsGuide.install(this, SettingsGuideTopics.live)
     }
     override fun onSaveInstanceState(outState: Bundle) {

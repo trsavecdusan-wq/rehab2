@@ -193,3 +193,11 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] Na vsaki globini in strani podikon preveri NE, tudi takoj po začetku govora ter po menjavi števila stolpcev. Preveri en sam korak, natančno številko strani in vsa stalna mesta.
 - [ ] Pri lastnem testnem besedilu preveri prikaz izvirnika in ločenega prevoda SL/UK, manjkajoč prevod, besedilo z zanikanjem in preklic pred prikazom. Pošlji le v ločen testni predal z dovoljenjem.
 - [ ] Z umetnim ponudnikom preveri neodvisni omejitvi porabe, izčrpanje, menjavo meseca UTC in predvajanje iz predpomnilnika po izčrpanju.
+
+## Dopolnitev za S0.2, SYNC04 in nadzor zajema
+
+- [ ] V izolirani namestitvi z umetnim katalogom nad 512 KiB spremeni en napis. Preveri število pomenov, primerjaj osebne vezave iz testnega kompleta ter vseh 25 položajev pred zapisom in po ponovnem zagonu. Ob zastarelem urejevalniku mora sprememba spodleteti brez izgube novejše različice.
+- [ ] Na izključno sintetični kopiji prekini prvi zagon oziroma uvoz arhiva med objavama datotek. Po zagonu primerjaj obe datoteki in vse povezave. Preveri zavrnitev neveljavne in ponovljene vsebine brez prepisa. Ne prekinjaj delujoče pacientove namestitve.
+- [ ] Na obeh napravah nastavi različna para začetne in najvišje ravni brez povezave. Po povezavi mora biti viden spor dveh parov. Izberi enega in preveri obe napravi. Vmes prekliči dovoljenje za načrt in preveri, da po preklicu pregleda ni mogoče potrditi.
+- [ ] Preveri ujemanje ene zgodovine istega klica pri različnih lokalnih ID. Na telefonu se ne prikažejo podatki drugega kontakta. Po preklicu povezave stari telefon ne sme prejeti poznejšega seznama.
+- [ ] Med dovoljenim poskusom zajema v dveh oknih, med igro, učenjem, galerijo in ob zasuku zaslona mora biti vidna tipka za takojšnjo ustavitev. Ob izgubi fokusa preveri sprostitev kamere in mikrofona. Med prenosom dveh zahtev preveri preklic obeh in zavrnitev zapoznelega odgovora. Pri klicu preizkusi še ločeno potrditev kratkega vzorca, brez zagona dodatne kamere.

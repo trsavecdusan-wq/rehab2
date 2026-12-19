@@ -30,7 +30,7 @@ object LiveBackend {
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
-    @Volatile private var current: Call? = null
+    private val transfers = CaptureTransfers<Call> { it.cancel() }
     // Image drafts may take longer, without changing audio/signaling deadlines.
     private val reviewClient = client.newBuilder().readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).build()
     private fun file(c: Context) = java.io.File(c.noBackupFilesDir, "live-backend.json")
@@ -121,7 +121,7 @@ object LiveBackend {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, Base64.decode(json.getString("iv"), Base64.NO_WRAP))) }
         return String(cipher.doFinal(Base64.decode(json.getString("token"), Base64.NO_WRAP)), Charsets.UTF_8)
     }
-    fun cancel() { current?.cancel() }
+    fun cancel() { transfers.stop() }
     fun request(c: Context, path: String, body: JSONObject? = JSONObject(), token: String? = null, track: Boolean = true, onCall: ((Call) -> Unit)? = null, boundOrigin: String? = null): JSONObject {
         // One immutable read prevents a concurrent settings save pairing an old token
         // with a new endpoint. A session token must remain bound to its issuing origin,
@@ -134,11 +134,13 @@ object LiveBackend {
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $credential")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
         val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client
-        val call = selected.newCall(request.build()); if (track) current = call
-        onCall?.invoke(call)
-        try { return call.execute().use { response ->
+        val call = selected.newCall(request.build())
+        if (track) transfers.begin(call)
+        try {
+            onCall?.invoke(call)
+            return call.execute().use { response ->
             if(!response.isSuccessful)throw HttpFailure(response.code)
             JSONObject(response.body?.string() ?: "{}")
-        } } finally { if (current === call) current = null }
+        } } finally { if (track) transfers.end(call) }
     }
 }
