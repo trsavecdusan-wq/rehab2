@@ -175,8 +175,9 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
         if(expected.retained.isNotEmpty()){
             check(review)
             val row=checkNotNull(db.record(local,"sync",key(r)))
-            row.value.remove("retained")
-            db.put(local,"sync",row.id,row.revision,row.value)
+            val resolved=JSONObject(row.value.toString())
+            resolved.remove("retained")
+            db.put(local,"sync",row.id,row.revision,resolved)
         }
         receive(r.kind,id,v)
         val raw=v.toString().toByteArray()

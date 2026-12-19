@@ -1198,10 +1198,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     // The full red ribbon is optional. Its compact alternative shares the same
     // local speech dialog and never takes a communicator slot or contacts a third party.
     private fun refreshHelpEntry() {
-        val full = com.rehab2.aac.AacIconPresentation.urgentBar(this)
-        findViewById<View>(R.id.urgentHelpHost).visibility = if (full) View.VISIBLE else View.GONE
+        val entry = com.rehab2.aac.HelpEntry.entry(com.rehab2.aac.AacIconPresentation.urgentBar(this))
+        findViewById<View>(R.id.urgentHelpHost).visibility =
+            if (entry == com.rehab2.aac.HelpEntry.Entry.FULL) View.VISIBLE else View.GONE
         findViewById<android.widget.Button>(R.id.compactUrgentHelp).apply {
-            visibility = if (full) View.GONE else View.VISIBLE
+            visibility = if (entry == com.rehab2.aac.HelpEntry.Entry.COMPACT) View.VISIBLE else View.GONE
             text = patientText("content.aac.word.help.label", patientDisplayLanguage(), "SOS")
             contentDescription = com.rehab2.aac.PatientHelp.title(this@MainActivity)
             if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_SP)
@@ -2207,7 +2208,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         else completeMainAacSpeechLock()
     }
 
-    fun speakUrgentHelp(text: String, language: String, item: AacItem?) {
+    fun speakUrgentHelp(text: String, language: String, item: AacItem?, unavailable: () -> Unit) {
         tilePress.cancel()
         mainAacTapId++
         cancelPendingMainIconSpeech()
@@ -2223,7 +2224,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         shouldLockMainAacInputOnSpeechStart=false
         unlockMainAacInput()
         communicationUsage.selected()
-        aacAudioPlayer.speakUrgentText(text,language,item)
+        aacAudioPlayer.speakUrgentText(text,language,item,unavailable)
     }
 
     private fun openMainAacHelpShortcuts() {

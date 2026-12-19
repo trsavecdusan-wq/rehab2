@@ -40,18 +40,33 @@ class AdminAccessFragment:Fragment() {
     private var dialog:AlertDialog?=null
     private var started=false
     private var active=true
-    private var ownerPending=false
+    private val windowState=AdminWindow()
     private var authorizedAt=0L
     private var ownerReset=false
     private var enrollmentStore:AdminPinStore?=null
     private val role:String get()=arguments!!.getString("role")!!
     private fun t(key:String,vararg args:Pair<String,String>)=L10n.uiText(activity,"security.pin.$key",*args)
     override fun onCreate(state:Bundle?){super.onCreate(state);if(state!=null){active=false}}
-    override fun onResume(){super.onResume();if(!active){close();return};if(!started){started=true;checkState()}}
-    override fun onDestroy(){active=false;completion=null;dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;super.onDestroy()}
+    override fun onResume(){
+        super.onResume()
+        if(!active){close();return}
+        windowState.resume()
+        if(windowState.awaitingOwner)return
+        if(openOwnerForm())return
+        if(!windowState.usable){close();return}
+        if(!started){started=true;checkState()}
+    }
+    override fun onPause(){
+        windowState.pause()
+        if(active && !windowState.awaitingOwner)close()
+        super.onPause()
+    }
+    override fun onDestroy(){windowState.close();active=false;completion=null;dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;super.onDestroy()}
     private fun close(success:Boolean=false) {
         if(!active&&fragmentManager==null)return
-        active=false;val done=if(success)completion else null;completion=null
+        active=false;val done=if(success && windowState.usable && isResumed)completion else null;completion=null
+        windowState.close()
+        enrollmentStore=null
         dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null
         fragmentManager?.beginTransaction()?.remove(this)?.commitAllowingStateLoss()
         if(activity?.isFinishing==false&&activity?.isDestroyed==false)done?.invoke()
@@ -65,10 +80,12 @@ class AdminAccessFragment:Fragment() {
     }
     private fun work(task:()->Any,done:(Any)->Unit) {
         val host=activity?:return
+        val ticket=windowState.work()
         worker.execute {
             val result=runCatching{task()}
             host.runOnUiThread {
                 if(!active||activity!==host||host.isFinishing||host.isDestroyed)return@runOnUiThread
+                if(!isResumed || !windowState.finish(ticket)){close();return@runOnUiThread}
                 result.onSuccess{done(it)}.onFailure{showFailure()}
             }
         }
@@ -116,6 +133,7 @@ class AdminAccessFragment:Fragment() {
             .setPositiveButton(t("continue"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
             val secret=field.readSecret()
             val scratch=CharArray(64)
             val format=try{FirstOwnerArchive.checkInput(secret,scratch)}finally{scratch.fill(0.toChar())}
@@ -163,10 +181,13 @@ class AdminAccessFragment:Fragment() {
             .setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
+            form.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled=false
             val pin=field.readSecret();field.text.clear()
             form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
             val app=activity.applicationContext
             work({try{AdminPinStore(app).verify(role,pin)}finally{pin.fill('\u0000')}}) { value->
+                form.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled=true
                 val result=value as AdminPinStore.Result
                 form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
                 when {
@@ -180,19 +201,25 @@ class AdminAccessFragment:Fragment() {
         }
     }
     private fun confirmOwner() {
+        if(!active || !isResumed || !windowState.canSubmit){close();return}
         val manager=activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if(android.os.Build.VERSION.SDK_INT<23||!manager.isDeviceSecure){toast("deviceLockRequired");close();return}
         val intent=manager.createConfirmDeviceCredentialIntent(t("ownerTitle"),t("ownerHelp"))
         if(intent==null){toast("deviceLockRequired");close();return}
-        ownerPending=true
-        runCatching{startActivityForResult(intent,OWNER_REQUEST)}.onFailure{ownerPending=false;toast("unavailable");close()}
+        if(!windowState.requestOwner(android.os.SystemClock.elapsedRealtime())){close();return}
+        runCatching{startActivityForResult(intent,OWNER_REQUEST)}.onFailure{toast("unavailable");close()}
     }
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode!=OWNER_REQUEST||!ownerPending||!active)return
-        ownerPending=false
-        if(resultCode!=Activity.RESULT_OK){close();return}
-        authorizedAt=android.os.SystemClock.elapsedRealtime();ownerReset=true;newPin()
+        if(requestCode!=OWNER_REQUEST||!windowState.awaitingOwner||!active)return
+        if(!windowState.returned(resultCode==Activity.RESULT_OK,android.os.SystemClock.elapsedRealtime())){close();return}
+        if(isResumed && !openOwnerForm())close()
+    }
+    private fun openOwnerForm():Boolean{
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(!windowState.takeOwner(now))return false
+        authorizedAt=now;ownerReset=true;newPin()
+        return true
     }
     private fun newPin() {
         val first=input();val repeat=input().apply{hint=t("repeat")}
@@ -201,6 +228,7 @@ class AdminAccessFragment:Fragment() {
             .setView(body).setPositiveButton(t("save"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
             if(android.os.SystemClock.elapsedRealtime()-authorizedAt>300000){toast("expired");close();return@setOnClickListener}
             val pin=first.readSecret();val confirmation=repeat.readSecret()
             val valid=PinVerifier.valid(pin)&&pin.contentEquals(confirmation);confirmation.fill('\u0000')

@@ -15,7 +15,7 @@ import com.rehab2.ui.RehabDesign
  * It speaks requests only; there is no message delivery API behind these controls.
  */
 object PatientHelp {
-    val ids = listOf("urgent_help", "call_nurse", "cannot_breathe", "chest_pain", "call_doctor", "emergency")
+    val ids = HelpEntry.ids
     private val dialogs = java.util.WeakHashMap<Activity, AlertDialog>()
     private val modules = setOf("GamesActivity", "LearningActivity", "MusicActivity", "LocalMusicActivity", "DrawingActivity", "AllowedAppsActivity", "CallContactsActivity", "AacCommunicatorActivity")
     private fun language(a:Activity)=if(a is com.rehab2.RecoveryActivity)L10n.recoveryLanguage(a) else AacLanguageResolver.displayLanguage(a)
@@ -59,9 +59,16 @@ object PatientHelp {
             val language = if(recovery)language(a) else AacLanguageResolver.readSelectedLanguageCode(a)
             val text = L10n.text("help.urgent.$id.speech",language)
             val item = items[id]
+            notice.text=label(a,"notice")
+            val missing:()->Unit={
+                if(dialogs[a]?.isShowing==true && notice.isAttachedToWindow &&
+                    (recovery || owner==AacPatientImages.store(a).currentPatientId())){
+                    notice.text=label(a,"voiceUnavailable")
+                }
+            }
             if(recovery)fallback?.speak(text,language)
-            else if (a is com.rehab2.MainActivity) a.speakUrgentHelp(text,language,item)
-            else speaker?.speakUrgentText(text,language,item)
+            else if (a is com.rehab2.MainActivity) a.speakUrgentHelp(text,language,item,missing)
+            else speaker?.speakUrgentText(text,language,item,missing)
         }
         val body = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL;setPadding(8,8,8,8);setBackgroundColor(RehabDesign.SURFACE)}
         body.addView(notice)

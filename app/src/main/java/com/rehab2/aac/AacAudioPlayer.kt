@@ -74,6 +74,7 @@ class AacAudioPlayer(
     private var requestedSpeed = 1.0
     private var requestedLanguage = "sl"
     private var requestedLocalOnly = false
+    private var urgentUnavailable: (() -> Unit)? = null
     private data class PlaybackDetails(val source:String="review", val voice:String="unknown", val encodedSpeed:Double?=null, val rate:Float=1f)
     private fun currentRequest(serial:Int) = !released && serial==speechRequestSerial && requestSelection==AacPatientVoiceSettings.selectionToken(context)
     private fun playVerified(file:File?, voice:String=requestedVoice, source:String="cache_verified") =
@@ -195,14 +196,14 @@ class AacAudioPlayer(
                 val directAudioFile = item.audioSl.takeIf { it.isNotBlank() }?.let { File(it) }
                 if (playRetained(directAudioFile)) {
                     traceAudio("selected path=direct audio file=${directAudioFile?.absolutePath}")
-                    Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.direct", "id" to item.id), Toast.LENGTH_SHORT).show()
+
                     return@playGeneratedSpeechOrFallback
                 }
 
                 val cachedAudioFile = speechCache.getExistingCacheFile(item.id, speechLanguageCode)
                 if (playRetained(cachedAudioFile)) {
                     traceAudio("selected path=cached audio file=${cachedAudioFile?.absolutePath}")
-                    Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.cache", "id" to item.id), Toast.LENGTH_SHORT).show()
+
                     return@playGeneratedSpeechOrFallback
                 }
             } else {
@@ -258,12 +259,13 @@ class AacAudioPlayer(
     /** Urgent communication never waits for a server. Keeps the same call microphone gate,
      * cancellation tokens, normalization and radio ducking as ordinary patient speech.
      */
-    fun speakUrgentText(text: String, languageCode: String, item: AacItem? = null) {
+    fun speakUrgentText(text: String, languageCode: String, item: AacItem? = null, unavailable: (() -> Unit)? = null) {
         val trimmed = AacPatientVoiceSettings.text(context,text,languageCode).trim()
-        if(trimmed.isEmpty())return
+        if(trimmed.isEmpty()){unavailable?.invoke();return}
         traceAudio("URGENT_SPEECH_REQUEST local_only=true")
         beginSpeechRequest(false,languageCode)
         requestedLocalOnly = true
+        urgentUnavailable = unavailable
         speechListener?.onSpeechRequested(trimmed,languageCode,item,false)
         val voice=AacPatientVoiceSettings.voice(context,false)
         val speed=AacPatientVoiceSettings.speed(context)
@@ -606,7 +608,7 @@ class AacAudioPlayer(
             pendingTextToSpeak = text
             pendingLanguageCode = AacLanguageResolver.normalize(languageCode)
             traceAudio("TTS not ready; queued text")
-            Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.preparing", "text" to text), Toast.LENGTH_SHORT).show()
+
             return
         }
 
@@ -618,7 +620,7 @@ class AacAudioPlayer(
         }
 
         traceAudio("TTS speak request text='${text.take(80)}' language=${AacLanguageResolver.normalize(languageCode)} voice=${textToSpeech?.voice?.name ?: "unknown"}")
-        Toast.makeText(context, com.rehab2.settings.L10n.uiText(context, "audio.local", "text" to text), Toast.LENGTH_SHORT).show()
+
         val utteranceId = "aac_${speechRequestSerial}"
         val file = runCatching { File.createTempFile("aac-tts-", ".wav", context.cacheDir) }.getOrNull()
         if (file == null) { notifySpeechError(); return }
@@ -726,6 +728,7 @@ class AacAudioPlayer(
     }
 
     private fun nextSpeechRequestSerial(): Int {
+        urgentUnavailable = null
         speechRequestSerial += 1
         return speechRequestSerial
     }
@@ -762,6 +765,7 @@ class AacAudioPlayer(
     }
 
     private fun notifySpeechCompleted() {
+        urgentUnavailable = null
         com.rehab2.aac.LiveTestSession.record("playback_end")
         if (!isSpeechActive) return
         isSpeechActive = false
@@ -783,6 +787,10 @@ class AacAudioPlayer(
     }
 
     private fun notifySpeechError() {
+        val serial=speechRequestSerial
+        val warn=urgentUnavailable
+        urgentUnavailable=null
+        if(warn!=null)mainHandler.post{if(!released && serial==speechRequestSerial)warn()}
         com.rehab2.aac.LiveTestSession.record("speech_error")
         isSpeechActive = false
         abandonMusicAudioFocus()
