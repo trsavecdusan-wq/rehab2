@@ -135,6 +135,11 @@ internal object ProfileExchange {
         val g=checkNotNull(status.binding)
         check(d in status.decisions && g.version>=7)
         g.requireCurrent(c)
+        // Refresh approval and all heads. A cached conflict must not be used
+        // after server-side revocation, offline, or over an unseen revision.
+        catchUp(c,g.local)
+        val fresh=ProfileExchange.status(c,g.local)
+        check(fresh.binding==g && fresh.result=="conflict" && d in fresh.decisions)
         RehabDatabase(c).use{replica(c,g,it).choose(d,value)}
     }
 

@@ -235,8 +235,11 @@
       "preferences_typed_write": 6,
       "file_write": 1
     },
+    "app/src/main/java/com/rehab2/data/ProfileReplica.kt": {
+      "catalog_store": 1
+    },
     "app/src/main/java/com/rehab2/data/ProfileExchange.kt": {
-      "encrypted_database": 6
+      "encrypted_database": 7
     },
     "app/src/main/java/com/rehab2/data/ProtectedEnvelope.java": {
       "file_write": 1

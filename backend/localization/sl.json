@@ -6855,6 +6855,7 @@
   "ui.rollbackChoose": "Izberite vsaj eno združljivo nastavitev.",
   "ui.historyUnsaved": "Najprej shranite ali opustite svoje pripravljene spremembe v meniju.",
   "ui.historyIncludeReason": "V PDF vključi tudi izvirni razlog oziroma opombo",
+  "ui.source.profile_sync": "Sinhronizacija profila",
   "ui.source.manual": "Ročno urejanje",
   "ui.source.csv": "Uvoz CSV",
   "ui.source.template": "Uporaba predloge",

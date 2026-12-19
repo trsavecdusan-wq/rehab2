@@ -49,10 +49,10 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
       ?review.publisher:null;
     const version=review?.exchangeVersion;
-    const v2=number(version) && version>=2 && version<=34;
+    const v2=number(version) && version>=2 && version<=66;
     // v3 + exact, independently reviewed flags. No ordering of privileges.
     const mask=v2 && version>=3 ? version-3 : 0;
-    ["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule"].forEach((field,i)=>{
+    ["tvBookmarks","musicBookmarks","contactDirectory","profilePreferences","reportSchedule","proposalText"].forEach((field,i)=>{
       if(mask & (1<<i))ensure(ready && review?.[field]===true);
       else ensure(review?.[field]===undefined);
     });
@@ -212,7 +212,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       // No automatic replacement of AAC content before reviewed local staging.
       ensure(!['layout','contentManifest','imageChunk','speechChunk','translation'].includes(row.kind),412);
       const mask=grant.version>=3 ? grant.version-3 : 0;
-      const field={contact:4,profile:8,reporting:16}[row.kind];
+      const field={contact:4,profile:8,reporting:16,proposal:32}[row.kind];
       if(field)ensure((mask & field)!==0,412);
       if(grant.v2){
         // This feed contains immutable events only. Mutable documents and assets

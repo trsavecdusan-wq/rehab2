@@ -6855,6 +6855,7 @@
   "ui.rollbackChoose": "Виберіть принаймні один сумісний параметр.",
   "ui.historyUnsaved": "Спочатку збережіть або скасуйте підготовлені зміни в меню.",
   "ui.historyIncludeReason": "Додати до PDF оригінал причини або примітки",
+  "ui.source.profile_sync": "Синхронізація профілю",
   "ui.source.manual": "Ручне редагування",
   "ui.source.csv": "Імпорт CSV",
   "ui.source.template": "Застосування шаблону",
