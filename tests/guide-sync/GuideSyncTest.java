@@ -213,6 +213,8 @@ public class GuideSyncTest {
         }
         roles.begin(owner,"demo");
         ok(a.preferenceHistory().isEmpty() && b.preferenceHistory().isEmpty());
+        ok(a.recommendations(List.of(song),Set.of(song)).isEmpty());
+        ok(b.recommendations(List.of(other),Set.of(other)).isEmpty());
         roles.begin(owner,"patient");
         a.reset();
         var reset=a.resetEvent(a.permission());

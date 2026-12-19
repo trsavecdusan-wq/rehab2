@@ -184,7 +184,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learning.a516a8d6c1a9")){startActivity(Intent(this,LocalMusicActivity::class.java))}
         button(t("screen.learning.3ba8d22778d9")){defer();finishActivity()}
     }
-    private fun illustrated(key:String,title:String,spoken:String,action:()->Unit){
+    private fun illustrated(key:String,title:String,spoken:String,valid:()->Boolean={true},action:()->Unit){
+        val sourcePage=screen
         val symbol=when(key){
             "objects"->"🍎";"routine"->"📆";"symbols"->"🔢";"all"->"▦";"custom"->"⭐"
             "personal"->"🖼";"shapes"->"▲ ●";"colors"->"🎨";"clock"->"🕒";"days","date"->"📅"
@@ -197,11 +198,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val text=android.text.SpannableString(if(symbol.isBlank())title else "$symbol  $title")
         if(symbol.isNotBlank())text.setSpan(android.text.style.RelativeSizeSpan(1.45f),0,symbol.length,0)
         val card=button(title){
-            if(foreground && CallNetwork.active==null){speech.stop();action()}
+            if(foreground && CallNetwork.active==null && sourcePage==screen && valid()){speech.stop();action()}
         }
         card.text=text;card.contentDescription=title;card.minHeight=dp(88)
         card.setOnLongClickListener{
-            if(current() && foreground && CallNetwork.active==null && !busy)
+            if(current() && foreground && CallNetwork.active==null && !busy && sourcePage==screen && valid())
                 speech.play(spoken,wordLanguage(),settings.optString("voice"))
             true
         }
@@ -255,6 +256,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 if(adapted&&!scope.permits(owner,guide)){home();return}
                 page(t("web.play.daily"))
                 message.text=t("web.play.optional")
+                val shown=screen
+                fun valid()=!adapted || scope.token?.let{ChoiceOrigin.accepts(owner,it)}==true
+                if(adapted)root.watchRecommendation({shown==screen && !closed && valid()}){
+                    if(current() && screen==shown){speech.stop();home()}
+                }
                 button(t("web.play.back")){home()}
                 LessonCollections.window(ordered,index).forEach{k->
                     val title=when(k){
@@ -269,7 +275,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                         "puzzle"->com.rehab2.settings.L10n.text("games.puzzle.title",lang)
                         else->LearningCatalog.category(k,lang)
                     }
-                    illustrated(k,title,spoken){
+                    illustrated(k,title,spoken,::valid){
                         if(adapted&&!scope.permits(owner,guide)){home();return@illustrated}
                         if(scope.token!=null && p.enabled)worker.execute{runCatching{
                             if(current() && scope.permits(owner,guide))

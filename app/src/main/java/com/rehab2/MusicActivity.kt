@@ -1,5 +1,7 @@
 package com.rehab2
 
+import com.rehab2.rehabilitation.ChoiceOrigin
+import com.rehab2.rehabilitation.watchRecommendation
 import com.rehab2.ui.RehabDesign
 
 import android.graphics.*
@@ -41,6 +43,8 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var failed=false
     private var desiredPlay=false
     private var generation=0L
+    private var suggestionTicket:Long?=null
+    private fun validPicks()=suggestionTicket?.let{ChoiceOrigin.accepts(owner,it)}==true
     private var recommended=emptyList<String>()
     private var favoritesOnly=false
     private var shown=20
@@ -81,6 +85,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
         owner=AacPatientImages.store(this).currentPatientId();db=RehabDatabase(this);store=LocalMusicStore(this)
         page();status.text=t("loading")
+        val initialTicket=ChoiceOrigin.ticket(owner)
         worker.execute{val result=runCatching{
             val record=db.list(owner,"state").firstOrNull{it.id=="music_preferences"}
             val list=store.getAllTracks()
@@ -92,7 +97,10 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             Triple(list,record,allowed to picks)
         };runOnUiThread{if(current())result.fold({(list,record,allowed)->
             runCatching{favorites=MusicPreferences.favorites(owner,record?.value)}.onFailure{status.text=t("storageError");return@fold}
-            revision=record?.revision?:0;tracks=list;permission=allowed.first;recommended=allowed.second;library()
+            revision=record?.revision?:0;tracks=list;permission=allowed.first
+            suggestionTicket=initialTicket
+            recommended=if(validPicks())allowed.second else emptyList()
+            library()
         },{status.text=t("storageError")})}}
     }
     private fun page(){playButton=null;rhythmButton=null;cover=null
@@ -109,10 +117,20 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
         if(tracks.isEmpty())return
-        if(!favoritesOnly&&recommended.isNotEmpty())status.text=L10n.uiText(this,"web.play.musicPicks")
+        if(!validPicks())recommended=emptyList()
+        val panel=root
+        if(!favoritesOnly&&recommended.isNotEmpty()){
+            status.text=L10n.uiText(this,"web.play.musicPicks")
+            panel.watchRecommendation({root===panel && !closed && validPicks()}){
+                if(current() && root===panel){recommended=emptyList();library()}
+            }
+        }
         status.append(" · "+L10n.uiText(this,"origin."+com.rehab2.rehabilitation.ChoiceOrigin.current(owner)))
         if(!favoritesOnly)recommended.forEach{id->tracks.firstOrNull{it.id==id}?.let{track->
-            button("✦ "+track.displayName){select(track)}
+            button("✦ "+track.displayName){
+                if(root===panel && validPicks())select(track)
+                else if(root===panel){recommended=emptyList();library()}
+            }
         }}
         button(t(if(favoritesOnly)"all" else "favorites")){favoritesOnly=!favoritesOnly;shown=20;library()}
         val list=tracks.filter{!favoritesOnly||it.id in favorites}.sortedByDescending{it.id in favorites}

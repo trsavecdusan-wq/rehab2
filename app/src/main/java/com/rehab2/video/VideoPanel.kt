@@ -9,6 +9,8 @@ import android.view.*
 import android.webkit.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
+import com.rehab2.rehabilitation.ChoiceOrigin
+import com.rehab2.rehabilitation.watchRecommendation
 import com.rehab2.MainActivity
 import com.rehab2.calls.CallContactStore
 import com.rehab2.calls.CallNetwork
@@ -73,16 +75,28 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
     fun show(){
         if(!ready())return
         val root=page(t("title"))
-        val role=com.rehab2.rehabilitation.ChoiceOrigin.current(catalog.owner)
-        root.tile(title(com.rehab2.settings.L10n.uiText(a,"origin."+role),16f))
+        val role=ChoiceOrigin.current(catalog.owner)
+        val badge=title(L10n.uiText(a,"origin."+role),16f)
+        root.tile(badge)
+        val ticket=ChoiceOrigin.ticket(catalog.owner)
+        fun valid()=ticket!=null && ChoiceOrigin.accepts(catalog.owner,ticket)
         val items=sources()
-        val best=runCatching{catalog.preferred(items,lang)}.getOrNull()
+        val best=runCatching{catalog.preferred(items,lang)}.getOrNull()?.takeIf{valid()}
         if(items.isEmpty())root.tile(title(t("empty")))
         items.chunked(2).forEach{pair->
             val line=row()
             for(v in pair){
                 val label=(if(v==best)t("fav")+"\n" else "")+v.name
-                val tile=button(label,if(v==best)teal else blue){choose(v)}
+                var suggested=v==best
+                val tile=button(label,if(suggested)teal else blue){
+                    if(!suggested || valid())choose(v)
+                }
+                if(suggested)tile.watchRecommendation({valid()}){
+                    suggested=false
+                    tile.text=v.name
+                    (tile.background as? android.graphics.drawable.GradientDrawable)?.setColor(blue)
+                    badge.text=L10n.uiText(a,"origin."+ChoiceOrigin.current(catalog.owner))
+                }
                 tile.minimumHeight=dp(100)
                 line.tile(tile,0,1f)
             }

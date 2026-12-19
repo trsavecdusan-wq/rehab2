@@ -335,8 +335,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         }
         return out
     }
-    fun recommendations(ids:List<String>,favorites:Set<String>)=ActivityGuide.recommendations(
-        preferenceHistory(),ids,favorites)
+    fun recommendations(ids:List<String>,favorites:Set<String>):List<String>{
+        val ticket=ChoiceOrigin.ticket(owner)?:return emptyList()
+        val p=permission()
+        if(!p.enabled)return emptyList()
+        val picks=ActivityGuide.recommendations(preferenceHistory(),ids,favorites)
+        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))picks else emptyList()
+    }
     fun levels(lang:String,shared:Boolean):JSONObject{
         val ticket=ChoiceOrigin.ticket(owner)?:return JSONObject()
         val p=permission()
