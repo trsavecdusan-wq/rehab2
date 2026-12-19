@@ -11,7 +11,8 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,k,*args)
     private lateinit var patient: String
     private lateinit var root: LinearLayout
-    private var screenSerial=0
+    @Volatile private var screenSerial=0
+    private var starting=false
     override fun onCreate(state: Bundle?) { super.onCreate(state); patient=CallContactStore.patient(this); showContacts()
         val selected=intent.getStringExtra("contactIcon")
         runCatching{CallContactStore.contacts(this,patient).firstOrNull{it.iconId==selected&&it.outgoing}}.getOrNull()?.let{choose(it)}
@@ -55,17 +56,28 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
         }.start()
         text(t("call.videoBeforeAccept"))
         button(t("call.start")) {
-            val allowed=patient==CallContactStore.patient(this) && runCatching {
-                CallContactStore.contacts(this,patient).any { CallContactStore.identity(it.iconId)==CallContactStore.identity(contact.iconId) && it.outgoing }
-            }.getOrDefault(false)
+            if(starting || serial!=screenSerial)return@button
+            val allowed=contact.outgoing && CallContactStore.still(this,patient,contact)
             if(!allowed){Toast.makeText(this,t("call.notAllowed"),Toast.LENGTH_LONG).show();return@button}
             if(!com.rehab2.calls.CallNetwork.enabled(this)){Toast.makeText(this,t("call.enableRequired"),Toast.LENGTH_LONG).show();return@button}
             if(!com.rehab2.calls.CallNetwork.mediaPermissions(this))return@button
+            starting=true
             Thread {
-                val key=com.rehab2.calls.CallNetwork.key(this,contact)
-                val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"start",org.json.JSONObject().put("contact",key))}
+                val key=patient+"_"+CallContactStore.identity(contact.iconId)
+                fun current()=!isFinishing && !isDestroyed && serial==screenSerial
+                val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,patient,contact,"start",::current)}
                 runOnUiThread {
-                    if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
+                    starting=false
+                    if(!current() || !CallContactStore.still(this,patient,contact)){
+                        val id=result.getOrNull()?.optString("id")
+                        if(id!=null && id.matches(Regex("[a-f0-9]{48}")))Thread{
+                            runCatching{
+                                if(!com.rehab2.calls.CallNetwork.peer(this))com.rehab2.calls.CallNetwork.request(this,"end",
+                                    org.json.JSONObject().put("profile",patient).put("id",id).put("contact",key))
+                            }
+                        }.start()
+                        return@runOnUiThread
+                    }
                     if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}
                     else Toast.makeText(this,t("call.startFailed"),Toast.LENGTH_LONG).show()
                 }

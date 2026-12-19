@@ -56,11 +56,22 @@ object CallContactStore {
         require(validPhone(contact.phone))
         require(contact.email.isEmpty() || (contact.email.length<=254 && contact.email.matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))))
     }
-    @Synchronized fun save(c: Context, expectedPatient: String, contact: Contact): Boolean {
+    /** A null baseline is a create-only editor. Never turn a stale create into
+     * an edit, even when the new row was added using a historic icon alias. */
+    fun unchanged(expected:String,current:String,icon:String,before:Contact?,stored:ReadResult):Boolean{
+        if(expected.isBlank() || expected!=current || stored.damaged || icon.isBlank())return false
+        if(before!=null && before.iconId!=icon)return false
+        val rows=stored.contacts.filter{identity(it.iconId)==identity(icon)}
+        return if(before==null)rows.isEmpty() else rows.singleOrNull()==before
+    }
+    fun still(c:Context,expected:String,before:Contact):Boolean = runCatching{
+        patient(c)==expected && unchanged(expected,patient(c),before.iconId,before,read(c,expected)) && patient(c)==expected
+    }.getOrDefault(false)
+    @Synchronized fun save(c: Context, expectedPatient: String, contact: Contact,before:Contact?): Boolean {
         validate(contact)
         if (patient(c) != expectedPatient) return false
         val stored = read(c, expectedPatient)
-        if (stored.damaged) return false
+        if (!unchanged(expectedPatient,patient(c),contact.iconId,before,stored)) return false
         val existing = stored.contacts
         val updated = existing.filterNot { identity(it.iconId) == identity(contact.iconId) } + contact
         val json = JSONArray().apply { updated.forEach { v -> put(JSONObject()

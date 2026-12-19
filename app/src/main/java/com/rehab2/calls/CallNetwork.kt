@@ -45,7 +45,28 @@ object CallNetwork {
             return result
         }catch(e:Exception){CallDiagnostics.failure(c,action,e);throw e}
     }
-    fun configure(c:Context,contact:CallContactStore.Contact)=request(c,"configure",JSONObject().put("contact",key(c,contact)).put("outgoing",contact.outgoing).put("incoming",contact.incoming).put("language",contact.language).put("patientName",CallIdentity.patientName(c)).put("patientPhoto",if(contact.outgoing||contact.incoming)CallPortrait.outgoing(c) else "")).also{CallPush.register(c)}
+    private val configurationLock=Any()
+    // Bind to the profile that opened the editor. Re-read the stored row
+    // before photo preparation, before dispatch and before any follow-up.
+    fun configure(c:Context,patient:String,contact:CallContactStore.Contact,
+                  next:String?=null,active:()->Boolean={true}):JSONObject=synchronized(configurationLock){
+        require(next==null || next=="invite" || next=="start")
+        fun checked(){
+            check(active() && !peer(c) && CallContactStore.still(c,patient,contact))
+            if(next=="start")check(contact.outgoing && enabled(c))
+        }
+        checked()
+        val key=patient+"_"+CallContactStore.identity(contact.iconId)
+        fun payload()=JSONObject().put("profile",patient).put("contact",key)
+        val config=payload().put("outgoing",contact.outgoing).put("incoming",contact.incoming)
+            .put("language",contact.language).put("patientName",CallIdentity.patientName(c))
+            .put("patientPhoto",if(contact.outgoing||contact.incoming)CallPortrait.outgoing(c) else "")
+        checked()
+        val result=request(c,"configure",config){checked()}
+        checked()
+        CallPush.register(c)
+        if(next==null)result else request(c,next,payload()){checked()}
+    }
     fun mediaPermissions(a:Activity):Boolean {
         val s=CallContactStore.settings(a)
         val needed=mutableListOf<String>()

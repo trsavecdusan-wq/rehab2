@@ -182,10 +182,10 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             .setItems(items.map { AacLocalizedTextResolver.resolveLabel(it,language) }.toTypedArray()) { _, index ->
                 val item=items[index]
                 val existing=runCatching { CallContactStore.contacts(this,patient).firstOrNull { CallContactStore.identity(it.iconId)==CallContactStore.identity(item.id) } }.getOrElse { return@setItems }
-                edit(existing ?: CallContactStore.Contact(item.id,AacLocalizedTextResolver.resolveLabel(item,language).take(100)))
+                edit(existing ?: CallContactStore.Contact(item.id,AacLocalizedTextResolver.resolveLabel(item,language).take(100)),existing)
             }.setNegativeButton(t("call.cancel"),null).show()
     }
-    private fun edit(contact: CallContactStore.Contact) {
+    private fun edit(contact: CallContactStore.Contact,before:CallContactStore.Contact?=contact) {
         val form=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,8,24,8) }
         val name=EditText(this).apply { setText(contact.name); hint=t("call.contactName"); maxLines=1; filters=arrayOf(android.text.InputFilter.LengthFilter(100)) }
         val phone=EditText(this).apply { setText(contact.phone); hint=t("call.phoneHint"); inputType=android.text.InputType.TYPE_CLASS_PHONE; maxLines=1 }
@@ -207,13 +207,13 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             if(language.text.isBlank()||!CallContactStore.validLanguage(value.language)){language.error=t("call.invalidLanguage");return@setOnClickListener}
             if(!CallContactStore.validPhone(value.phone)){phone.error=t("call.invalidPhone");return@setOnClickListener}
             if(value.email.isNotEmpty()&&!android.util.Patterns.EMAIL_ADDRESS.matcher(value.email).matches()){email.error=t("call.invalidEmail");return@setOnClickListener}
-            val ok=runCatching { CallContactStore.save(this,patient,value) }.getOrDefault(false)
-            if(ok) { dialog.dismiss(); render();Thread{val saved=runCatching{com.rehab2.calls.CallNetwork.configure(this,value)}.isSuccess;runOnUiThread{if(!saved)Toast.makeText(this,t("call.savedLocalOnly"),Toast.LENGTH_LONG).show()}}.start() } else name.error=t("call.invalidNameProfile")
+            val ok=runCatching { CallContactStore.save(this,patient,value,before) }.getOrDefault(false)
+            if(ok) { dialog.dismiss(); render();Thread{val saved=runCatching{com.rehab2.calls.CallNetwork.configure(this,patient,value)}.isSuccess;runOnUiThread{if(!saved)Toast.makeText(this,t("call.savedLocalOnly"),Toast.LENGTH_LONG).show()}}.start() } else name.error=t("call.invalidNameProfile")
         } }; dialog.show()
     }
     private fun invite(contact:CallContactStore.Contact){
-        Thread{val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,contact);com.rehab2.calls.CallNetwork.request(this,"invite",org.json.JSONObject().put("contact",com.rehab2.calls.CallNetwork.key(this,contact)))}
-            runOnUiThread{if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
+        Thread{val result=runCatching{com.rehab2.calls.CallNetwork.configure(this,patient,contact,"invite"){!isFinishing && !isDestroyed}}
+            runOnUiThread{if(isFinishing||isDestroyed||!CallContactStore.still(this,patient,contact))return@runOnUiThread
                 if(result.isSuccess){val response=result.getOrThrow()
                     // The old live server accepts /call only. Add the preference only after
                     // the server creating this invitation advertises localized pages.
@@ -231,6 +231,10 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if(contact.email.isNotBlank())choices.add("email" to (t("call.emailOption")+": "+contact.email))
         choices.add("other" to t("call.otherShare"))
         AlertDialog.Builder(this).setTitle(t("call.sendInvitation")).setItems(choices.map{it.second}.toTypedArray()){_,index->
+            if(isFinishing || isDestroyed || !CallContactStore.still(this,patient,contact)){
+                Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show()
+                return@setItems
+            }
             val target=when {
                 choices[index].first=="sms"->Intent(Intent.ACTION_SENDTO,android.net.Uri.fromParts("smsto",contact.phone,null)).putExtra("sms_body",message)
                 choices[index].first=="email"-> {
@@ -246,18 +250,33 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             try{startActivity(target)}catch(_:android.content.ActivityNotFoundException){Toast.makeText(this,t("call.shareAppMissing"),Toast.LENGTH_LONG).show()}
         }.setNegativeButton(t("call.back"),null).show()
     }
-    private fun checkPhones(){Thread{val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"status")};runOnUiThread{
+    private fun checkPhones(){Thread{val result=runCatching{com.rehab2.calls.CallNetwork.request(this,"status",org.json.JSONObject().put("profile",patient))};runOnUiThread{
         if(isFinishing||patient!=CallContactStore.patient(this))return@runOnUiThread
         val list=result.getOrNull()?.optJSONArray("contacts")
         if(list==null){Toast.makeText(this,t("call.serverUnavailable"),Toast.LENGTH_LONG).show();return@runOnUiThread}
         val contacts=CallContactStore.contacts(this,patient)
-        val rows=(0 until list.length()).map{list.getJSONObject(it)}.filter{row->contacts.any{com.rehab2.calls.CallNetwork.key(this,it)==row.optString("contact")}}
+        fun key(c:CallContactStore.Contact)=patient+"_"+CallContactStore.identity(c.iconId)
+        val rows=(0 until list.length()).map{list.getJSONObject(it)}.filter{row->contacts.any{key(it)==row.optString("contact")}}
         AlertDialog.Builder(this).setTitle(t("call.comparePhones"))
-            .setItems(rows.map{row->val name=contacts.first{com.rehab2.calls.CallNetwork.key(this,it)==row.optString("contact")}.name;"$name: ${row.optString("confirmation")} ${if(row.optBoolean("approved")) t("call.confirmed") else t("call.waiting")}"}.toTypedArray()){_,index->
+            .setItems(rows.map{row->val name=contacts.first{key(it)==row.optString("contact")}.name;"$name: ${row.optString("confirmation")} ${if(row.optBoolean("approved")) t("call.confirmed") else t("call.waiting")}"}.toTypedArray()){_,index->
                 val row=rows[index]
+                val reviewed=contacts.singleOrNull{key(it)==row.optString("contact")}?:return@setItems
+                if(!CallContactStore.still(this,patient,reviewed))return@setItems
                 AlertDialog.Builder(this).setTitle("${row.optString("confirmation")}").setMessage(t("call.confirmCodeHelp"))
-                    .setPositiveButton(t("call.confirm")){_,_->updatePhone("approve",row)}.setNeutralButton(t("call.revoke")){_,_->updatePhone("revoke",row)}.setNegativeButton(t("call.back"),null).show()
+                    .setPositiveButton(t("call.confirm")){_,_->updatePhone("approve",row,reviewed)}.setNeutralButton(t("call.revoke")){_,_->updatePhone("revoke",row,reviewed)}.setNegativeButton(t("call.back"),null).show()
             }.setNegativeButton(t("call.back"),null).show()
     }}.start()}
-    private fun updatePhone(action:String,row:org.json.JSONObject){Thread{val ok=runCatching{com.rehab2.calls.CallNetwork.request(this,action,row)}.isSuccess;runOnUiThread{Toast.makeText(this,if(ok)t("call.serverSaved") else t("call.changeUnconfirmed"),Toast.LENGTH_LONG).show()}}.start()}
+    private fun updatePhone(action:String,row:org.json.JSONObject,reviewed:CallContactStore.Contact){
+        Thread{
+            val ok=runCatching{
+                val body=org.json.JSONObject().put("profile",patient).put("contact",row.getString("contact"))
+                    .put("confirmation",row.getString("confirmation"))
+                fun valid()=CallContactStore.still(this,patient,reviewed) && !com.rehab2.calls.CallNetwork.peer(this)
+                check(valid())
+                com.rehab2.calls.CallNetwork.request(this,action,body){check(valid())}
+            }.isSuccess
+            runOnUiThread{if(!isFinishing && patient==CallContactStore.patient(this))
+                Toast.makeText(this,if(ok)t("call.serverSaved") else t("call.changeUnconfirmed"),Toast.LENGTH_LONG).show()}
+        }.start()
+    }
 }

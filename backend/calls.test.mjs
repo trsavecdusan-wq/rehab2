@@ -67,3 +67,26 @@ if(process.env.NOVAREHAB_DISCOVER_CALL_SUITES!=='1'){
   await import('./call-page.test.mjs');
   await import('./call-history.test.mjs');
 }
+
+test('a stale caregiver screen cannot revoke the replacement phone',async()=>{
+  const values=new Map();
+  const api=createCalls({store:{get:async k=>structuredClone(values.get(k)||{contacts:{}}),
+    put:async(k,v)=>values.set(k,structuredClone(v))}});
+  const owner='synthetic'.repeat(7),contact='example';
+  const send=(a,extra={})=>api(a,{contact,...extra},owner,true);
+  await send('configure',{outgoing:true,incoming:true});
+  async function pair(secret){
+    const {invite}=await send('invite');
+    const token=createHash('sha256').update(owner).digest('hex')+'.'+secret;
+    const {confirmation}=await api('claim',{invite,secret},token,false);
+    return {confirmation,status:()=>api('status',{},token,false)};
+  }
+  const old=await pair('b'.repeat(64)),current=await pair('d'.repeat(64));
+  assert.notEqual(old.confirmation,current.confirmation);
+  for(const confirmation of [old.confirmation,'',null,true]){
+    await assert.rejects(send('revoke',{confirmation}),{status:409});
+    assert.equal((await current.status()).approved,true);
+  }
+  await send('revoke',{confirmation:current.confirmation});
+  await assert.rejects(current.status(),{status:401});
+});

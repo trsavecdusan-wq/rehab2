@@ -150,3 +150,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 ### AI04, AI19 · kratka vprašanja
 
 - [ ] Z odobrenim umetnim profilom preizkusi »Kaj pa čaj?« in »А як щодо чаю?« v klicu in ob spremljanju okolice. Ponovi z dodatkom o limoni, manjkajočim pomenom in dvoumnim imenom. Brez namernega dotika se ne sme spremeniti statistika izbir ali sprožiti govor. Primerjaj prikazani jezik in ločeni jezik govora.
+
+## Pregled stikov in čakalne vrste po obnovi
+
+- [ ] CALL07, S0.7, SYNC04. V izoliranem okolju odpri isto osebo v dveh urejevalnikih. Spremeni naslov, dovoljenja ali aktivni profil. Starejše okno ne sme prepisati zapisa, prikazati povabila drugemu profilu ali začeti klica z novimi podatki. Preveri tudi dve sočasni izbiri KLIČI. Uporabi samo nadomestno storitev za dostavo.
+- [ ] Med odprtim pregledom potrdi drugo izmišljeno napravo na testnem strežniku. Preklic iz zastarelega pregleda mora dobiti 409 in ne sme prekiniti nove povezave. Preveri še veljaven preklic po osvežitvi.
+- [ ] SYNC06, S0.3. Brez omrežja zaporedoma dodaj in odstrani priljubljene vire, nato obnovi sintetično kopijo v drugačnem vrstnem redu vrstic. Preveri zaporedje po prijavi, ponovitvi in ponovnem zagonu. Odvisnik od spornega zapisa ne sme prehiteti predhodnika ali ustaviti drugih virov.

@@ -1147,6 +1147,31 @@ public class GuideSyncTest {
         roles.end();
         System.out.println("Answer pause OK "+(checks-before)+" checks");
     }
+    static void reviewedContacts(){
+        int start=checks;
+        var store=com.rehab2.calls.CallContactStore.INSTANCE;
+        String owner=id(),other=id(),symbol="person_synthetic";
+        var seen=new com.rehab2.calls.CallContactStore.Contact(symbol,"Example","friends",true,true,true,"","a@example.invalid","sl");
+        var rows=new com.rehab2.calls.CallContactStore.ReadResult(List.of(seen),0);
+        var empty=new com.rehab2.calls.CallContactStore.ReadResult(List.of(),0);
+        ok(store.unchanged(owner,owner,symbol,null,empty));
+        ok(store.unchanged(owner,owner,symbol,seen,rows));
+        ok(!store.unchanged(owner,other,symbol,seen,rows));
+        ok(!store.unchanged(owner,other,symbol,null,empty));
+        ok(!store.unchanged(owner,owner,symbol,null,rows));
+        ok(!store.unchanged(owner,owner,symbol,seen,empty));
+        ok(!store.unchanged(owner,owner,"person_other",seen,rows));
+        ok(!store.unchanged(owner,owner,symbol,seen,new com.rehab2.calls.CallContactStore.ReadResult(List.of(seen),1)));
+        ok(!store.unchanged(owner,owner,symbol,seen,new com.rehab2.calls.CallContactStore.ReadResult(List.of(seen,seen),0)));
+        for(int mask=1;mask<256;mask++){
+            var changed=new com.rehab2.calls.CallContactStore.Contact(symbol,(mask&1)==0?"Example":"Changed",
+                (mask&2)==0?"friends":"family",(mask&4)==0,(mask&8)==0,(mask&16)==0,
+                (mask&32)==0?"":"123",(mask&64)==0?"a@example.invalid":"b@example.invalid",(mask&128)==0?"sl":"uk");
+            ok(!store.unchanged(owner,owner,symbol,seen,new com.rehab2.calls.CallContactStore.ReadResult(List.of(changed),0)));
+        }
+        System.out.println("Reviewed contact bindings OK "+(checks-start)+" checks");
+    }
+
     static void restoredStars()throws Exception{
         int start=checks;
         for(int version:List.of(4,5,6)){
@@ -1442,6 +1467,7 @@ public class GuideSyncTest {
         tvBookmarks();
         musicBookmarks();
         restoredStars();
+        reviewedContacts();
         answerPause();
         verifiedPhotoApproval();
         checkedProjection();

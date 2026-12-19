@@ -235,6 +235,9 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     }
     if(action==='approve' || action==='revoke'){
       if(!device)fail(403,'Caregiver required');
+      // Modern settings include the reviewed phone code. A stale dialog
+      // must not disconnect a replacement phone. Older clients omit it.
+      if(action==='revoke' && b.confirmation!==undefined && b.confirmation!==(c.confirmation||''))fail(409,'Pairing changed');
       if(action==='approve') {if(!c.peerHash || b.confirmation!==c.confirmation)fail(409,'Confirm the phone code');c.approved=true;}
       else {cancelReviews(owner,contact);delete c.peerHash;delete c.peerPush;delete c.confirmation;delete c.inviteHash;delete c.inviteApproved;delete c.inviteExpires;c.approved=false;for(const [key,v] of calls)if(v.owner===owner&&v.contact===contact)drop(key);}
       await save(owner,r);return {saved:true};
