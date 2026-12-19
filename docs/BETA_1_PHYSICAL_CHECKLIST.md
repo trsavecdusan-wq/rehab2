@@ -208,3 +208,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] CALL06, MAIL01 · prikaži sintetično poročilo in odpri izvoz. Sprememba profila ali vloge oziroma ponovna izdelava dejavnosti mora prekiniti čakajoči izvoz. Ob nespremenjeni seji primerjaj dokument s prikazom. Preizkusi še preklic izbirnika.
 - [ ] SYNC01, SYNC03 · po ponovnem zagonu s potrjeno sintetično povezavo in brez terminov pošte preveri prenos v obe smeri. Prekini prenos večjega kataloga, nadaljuj, zamenjaj testni del enake dolžine in potrdi zavrnitev. Brez aktivacije pravega kataloga.
 - [ ] AI07, AI13, AI16 · ločeno izključi prilagoditev samostojnih iger, nato različico za skupni klic. Preveri ročno izbiro, nadaljevanje igre, ponovni zagon in dogodke ob spremembi vloge.
+
+## SYNC03 in SYNC05 · ločena preizkusa pred sprejemom
+
+- [ ] Za preizkus pripravi dva ločena potrjena sintetična popisa in preverljivi kopiji. Ob spremembi kateregakoli popisa ali odobrenega kataloga zadrži pošiljanje. Priprava indeksa ni odobritev za prenos.
+- [ ] Uporabi različico pregleda 1 s 25 potrjenimi ID-ji, več ravnmi, skupnim otrokom, osebnim testnim motivom, obema jezikoma in zvočnima referencama. Preveri prekinitve med deli, nov proces, nedosegljivo stran, napačno vrsto in umik dostopa. Starejši paket je lahko preverjen le po bajtih. Grafična ustreznost, izgovorjava, dejanska aktivacija in povrnitev potrebujejo ločen dokaz.
+- [ ] Privzeto zavrni prenos povrnjenih učnih ravni pri starem pooblastilu. Na ločenem profilu odobri prenos povrnitev in preveri obe smeri, ločitev jezikov, sočasna popravka in ponastavitev pred prihodom starega dogodka. Preveri ohranitev rezultatov vaj in lokalnega ročnega načina.

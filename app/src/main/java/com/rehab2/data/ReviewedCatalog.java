@@ -82,6 +82,53 @@ public final class ReviewedCatalog {
             length=(int)size;
         }
     }
+    /** Build an index only from an explicit map of opaque IDs. No directory
+     * discovery, phone enrollment or network call. The exact output digest
+     * must be separately reviewed and pinned before publishing. */
+    public static byte[] prepare(Map<String,String> selected,Source source,LayoutCheck check)throws Exception {
+        guard(check!=null && selected!=null && selected.size()>0 && selected.size()<=1600);
+        Map<String,String> items=new TreeMap<>(selected);
+        Map<String,String> resources=new TreeMap<>();
+        JSONArray index=new JSONArray();
+        String layout=null;
+        for(Map.Entry<String,String> e:items.entrySet()){
+            guard(e.getKey().matches("[a-zA-Z0-9_-]{1,64}")&&TYPES.contains(e.getValue()));
+            if("layout".equals(e.getValue())){guard(layout==null);layout=e.getKey();}
+            else resources.put(e.getKey(),e.getValue());
+        }
+        guard(layout!=null);
+        long total=0;
+        byte[] buffer=new byte[32768];
+        try{
+            for(Map.Entry<String,String> e:items.entrySet()){
+                MessageDigest hash=MessageDigest.getInstance("SHA-256");
+                int length=0;
+                boolean grid=e.getKey().equals(layout);
+                try(InputStream in=source.open(e.getKey())){
+                    for(int n;(n=in.read(buffer))!=-1;){
+                        guard(n>0);
+                        total+=n;length+=n;
+                        guard(length<=(grid?4:32)*1024*1024 && total<=512L*1024*1024);
+                        hash.update(buffer,0,n);
+                    }
+                }
+                guard(length>0);
+                byte[] digest=hash.digest();
+                if(grid){
+                    byte[] data=new byte[length];
+                    try(DataInputStream in=new DataInputStream(source.open(layout))){
+                        in.readFully(data);
+                        guard(in.read()==-1 && MessageDigest.isEqual(digest,hash.digest(data)));
+                        check.verify(data,Collections.unmodifiableMap(resources));
+                    }finally{Arrays.fill(data,(byte)0);}
+                }
+                index.put(new JSONArray().put(e.getKey()).put(e.getValue()).put(length).put(hex(digest)));
+            }
+        }finally{Arrays.fill(buffer,(byte)0);}
+        byte[] manifest=("{\"v\":1,\"items\":"+index+"}").getBytes(StandardCharsets.UTF_8);
+        guard(manifest.length<=MAX_INDEX);
+        return manifest;
+    }
     private List<Entry> parse(byte[] manifest)throws Exception {
         guard(manifest.length<=MAX_INDEX&&digest(manifest).equals(catalog));
         org.json.JSONTokener input=new org.json.JSONTokener(StandardCharsets.UTF_8.newDecoder()
@@ -145,7 +192,15 @@ public final class ReviewedCatalog {
         try{save(part,cipher);return clear;}catch(Exception failed){Arrays.fill(clear,(byte)0);throw failed;}
     }
     /** Returns true only for a complete, authenticated local candidate. Never activates it. */
+    public interface LayoutCheck {
+        void verify(byte[] layout,Map<String,String> resources)throws Exception;
+    }
     public synchronized boolean stage(int maxDownloads)throws Exception {
+        return stage(maxDownloads,null);
+    }
+    /** Optional application-level check, after verifying the complete index and all
+     * media. Does not expose source paths, write plaintext or fetch a second copy. */
+    public synchronized boolean stage(int maxDownloads,LayoutCheck check)throws Exception {
         guard(maxDownloads>=0&&maxDownloads<=32);
         budget=maxDownloads;
         byte[] index=receive(part("contentManifest","index",0));
@@ -171,18 +226,33 @@ public final class ReviewedCatalog {
                 }
             }
         }
+        Map<String,String> resources=new HashMap<>();
+        byte[] layout=null;
+        try{
         for(Entry e:entries){
+            boolean capture=check!=null && e.kind.equals("layout");
+            if(capture){
+                guard(e.length<=4*1024*1024);
+                layout=new byte[e.length];
+            }else resources.put(e.id,e.kind);
             MessageDigest sha=MessageDigest.getInstance("SHA-256");
             for(int offset=0;offset<e.length;offset+=CHUNK){
                 byte[] bytes=receive(part(e.kind,e.id,offset/CHUNK));
                 if(bytes==null)return false;
-                try{guard(bytes.length==Math.min(CHUNK,e.length-offset));sha.update(bytes);}
+                try{guard(bytes.length==Math.min(CHUNK,e.length-offset));sha.update(bytes);
+                    if(capture)System.arraycopy(bytes,0,layout,offset,bytes.length);}
                 finally{Arrays.fill(bytes,(byte)0);}
             }
             guard(hex(sha.digest()).equals(e.sha));
         }
         access.key();
+        if(check!=null){
+            guard(layout!=null);
+            check.verify(layout,Collections.unmodifiableMap(resources));
+            access.key();
+        }
         return true;
+        }finally{if(layout!=null)Arrays.fill(layout,(byte)0);}
     }
     private void publishPart(ProfileDelta part,byte[] plain)throws Exception {
         access.key();

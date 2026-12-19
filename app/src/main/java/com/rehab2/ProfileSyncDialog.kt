@@ -43,7 +43,7 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
         if((s.tvConflicts?:0)>0)appendLine(label("tvConflict")+" "+s.tvConflicts)
         for((name,bit) in ProfileFields.flags)if((s.fields and bit)!=0)appendLine(label(name+"Active"))
         append(label(s.catalogState))
-        if(s.catalogState=="staged")append(" "+time(s.verified))
+        if(s.catalogState in setOf("staged","graphChecked"))append(" "+time(s.verified))
     }
     val review=dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
     fun valid()=dialog.isShowing && !isFinishing && !isDestroyed &&

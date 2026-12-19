@@ -99,7 +99,7 @@ internal object ProfileExchange {
     private val catalogProof=ReviewedCatalog.Verification()
     private fun catalogState(row:JSONObject,g:Grant):String {
         val state=row.optString("catalogState","local")
-        return if(state=="staged" && !catalogProof.fresh(g,android.os.SystemClock.elapsedRealtime()))
+        return if(state in setOf("staged","graphChecked") && !catalogProof.fresh(g,android.os.SystemClock.elapsedRealtime()))
             "transferring" else state
     }
     private fun previous(db:RehabDatabase,g:Grant)=db.record(g.local,"sync",STATUS)?.value?.takeIf {
@@ -355,7 +355,7 @@ internal object ProfileExchange {
             catalogProof.clear()
             row.remove("verified")
             row.put("catalogState","local")
-        }else if(activityResult=="success"&&(manual||catalogState(row,grant)!="staged")){
+        }else if(activityResult=="success"&&(manual||catalogState(row,grant) !in setOf("staged","graphChecked"))){
             catalogProof.clear()
             row.remove("verified")
             val state=try {
@@ -381,11 +381,14 @@ internal object ProfileExchange {
                     }
                 }
                 val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{allowed();grant.key(c)},reader)
-                if(cache.stage(4)){
+                var graph=false
+                if(cache.stage(4){bytes,resources->
+                    graph=com.rehab2.aac.AacTransferReview.verifiedGraph(bytes,resources)
+                }){
                     allowed()
                     catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
                     row.put("verified",System.currentTimeMillis())
-                    "staged"
+                    if(graph)"graphChecked" else "staged"
                 }else "transferring"
             }catch(e:LiveBackend.HttpFailure){
                 if(e.code==401||e.code==403||e.code==412)throw e
