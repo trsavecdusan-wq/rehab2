@@ -76,6 +76,29 @@ public final class CompareProfileArchivesTest {
         String summary=report.toString(StandardCharsets.UTF_8);
         ok(summary.contains("filesChanged=1") && summary.contains("identical=25") && summary.contains("activation=false"));
         ok(!summary.contains("synthetic") && !summary.contains("Вода") && !summary.contains(DIR));
+        // Same declared paths and labels can still point at different photo contents.
+        String privatePath="external-0/NovaRehab/icons/patient/hidden.png";
+        for(var inventory:List.of(a,b)){
+            inventory.entries.get("synthetic_1").put("imagePath","hidden.png").put("iconSource","PATIENT_PHOTO");
+            inventory.entries.get("synthetic_2").put("imagePath","patient/hidden.png");
+            inventory.entries.get("synthetic_3").put("imagePath","icons/system/alternate.png");
+            inventory.entries.get("synthetic_4").put("imagePath","/other/hidden.png");
+            inventory.entries.get("synthetic_5").put("imagePath","patient/../hidden.png");
+            inventory.files.put(privatePath,inventory.files.get(DIR+"/synthetic_photo.png"));
+            ok(inventory.declared("synthetic_4")==null && inventory.declared("synthetic_5")==null);
+            ok(inventory.reusedImages()==1);
+        }
+        a.files.put("external-0/NovaRehab/icons/system/alternate.png",a.files.get(DIR+"/aac_items.json"));
+        report.reset();
+        try{
+            System.setOut(new PrintStream(report));
+            CompareProfileArchives.compare(a,b);
+            CompareProfileArchives.compare(c,a);
+        }finally{System.setOut(before);}
+        summary=report.toString(StandardCharsets.UTF_8);
+        ok(summary.contains("declaredImageDifferent=2 resolvedOnOne=1 unresolvedOnBoth=22"));
+        ok(summary.contains("differingSlots=2 differingTopSlots=1"));
+        ok(!summary.contains("hidden") && !summary.contains("synthetic") && !summary.contains("Вода"));
         reject(snapshot(3));reject(snapshot(4));reject(snapshot(5));
         byte[] corrupt=snapshot(1);corrupt[corrupt.length-5]^=1;reject(corrupt);
         reject(Arrays.copyOf(snapshot(0),100));

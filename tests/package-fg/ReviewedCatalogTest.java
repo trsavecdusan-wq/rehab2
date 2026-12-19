@@ -74,10 +74,32 @@ public final class ReviewedCatalogTest {
         first[14]^=1;
         reject(()->new ReviewedCatalog(new File(root,"second"),"profile",1,approved,()->key,n).stage(32));
         first[14]^=1;
+        // A caller reusing its index buffer must never poison the immutable remote manifest.
+        var frozen=new Network();
+        byte[] input=index.clone();
+        var isolated=new ReviewedCatalog(new File(root,"frozen"),"profile",1,approved,()->key,frozen);
+        isolated.publish(input,id->{Arrays.fill(input,(byte)0);return allowed.open(id);});
+        check(isolated.stage(32)&&frozen.delivered.size()==count);
+        var denied=new Network();
+        var closed=new ReviewedCatalog(new File(root,"denied"),"profile",1,approved,()->{throw new SecurityException();},denied);
+        reject(()->closed.stage(1));
+        reject(()->closed.publish(index,id->{throw new AssertionError("opened source after revocation");}));
+        check(denied.reads==0 && denied.delivered.isEmpty());
+        for(Object value:List.of("1",1.01,0,-1)){
+            JSONArray badItems=new JSONArray(items.toString());
+            badItems.getJSONArray(0).put(2,value);
+            byte[] bad=new JSONObject().put("v",1).put("items",badItems).toString().getBytes(StandardCharsets.UTF_8);
+            reject(()->new ReviewedCatalog(root,"profile",1,ReviewedCatalog.digest(bad),()->key,denied)
+                .publish(bad,id->{throw new AssertionError("opened malformed input");}));
+        }
+        byte[] extra=Arrays.copyOf(index,index.length+1);extra[extra.length-1]='x';
+        reject(()->new ReviewedCatalog(root,"profile",1,ReviewedCatalog.digest(extra),()->key,denied)
+            .publish(extra,id->{throw new AssertionError("read after trailing data");}));
+        check(denied.reads==0);
         items.getJSONArray(1).put(0,"grid");
         byte[] duplicate=new JSONObject().put("v",1).put("items",items).toString().getBytes(StandardCharsets.UTF_8);
         reject(()->new ReviewedCatalog(root,"profile",1,ReviewedCatalog.digest(duplicate),()->key,n).publish(duplicate,allowed));
         reject(()->source.publish(duplicate,allowed));
-        System.out.println("PASS catalog: 22 sealed records, >2 MiB image, restart, duplicate, lost response, changed input, tamper, revocation, scope.");
+        System.out.println("PASS catalog: 22 sealed records, >2 MiB image, restart, duplicate, lost response, changed input, immutable manifest, typed lengths, tamper, revocation before read, scope.");
     }
 }

@@ -73,7 +73,10 @@ public final class ReviewedCatalog {
         Entry(JSONArray row)throws Exception{
             guard(row.length()==4);
             id=row.getString(0);kind=row.getString(1);sha=row.getString(3);
-            long size=row.getLong(2);
+            guard(row.get(0) instanceof String && row.get(1) instanceof String && row.get(3) instanceof String);
+            Object supplied=row.get(2);
+            guard(supplied instanceof Integer || supplied instanceof Long);
+            long size=((Number)supplied).longValue();
             guard(id.matches("[a-zA-Z0-9_-]{1,64}")&&TYPES.contains(kind)&&sha.matches("[a-f0-9]{64}")&&
                 size>0&&size<=32L*1024*1024);
             length=(int)size;
@@ -81,8 +84,10 @@ public final class ReviewedCatalog {
     }
     private List<Entry> parse(byte[] manifest)throws Exception {
         guard(manifest.length<=MAX_INDEX&&digest(manifest).equals(catalog));
-        JSONObject root=new JSONObject(new String(manifest,StandardCharsets.UTF_8));
-        guard(root.length()==2&&root.getInt("v")==1);
+        org.json.JSONTokener input=new org.json.JSONTokener(StandardCharsets.UTF_8.newDecoder()
+            .decode(java.nio.ByteBuffer.wrap(manifest)).toString());
+        JSONObject root=new JSONObject(input);
+        guard(input.nextClean()==0 && root.length()==2 && Integer.valueOf(1).equals(root.get("v")));
         JSONArray items=root.getJSONArray("items");
         guard(items.length()>0&&items.length()<=1600);
         ArrayList<Entry> entries=new ArrayList<>();
@@ -132,6 +137,7 @@ public final class ReviewedCatalog {
         if(present!=null)return present;
         if(budget<=0)return null;
         budget--;
+        access.key();
         byte[] cipher=remote.fetch(part);
         if(cipher==null)return null;
         guard(cipher.length<=MAX_INDEX+28);
@@ -160,6 +166,7 @@ public final class ReviewedCatalog {
         return true;
     }
     private void publishPart(ProfileDelta part,byte[] plain)throws Exception {
+        access.key();
         byte[] previous=remote.fetch(part);
         if(previous==null){
             remote.publish(part,part.seal(access.key(),plain));
@@ -169,6 +176,7 @@ public final class ReviewedCatalog {
         }
     }
     private void scan(Entry e,Source source,boolean upload)throws Exception {
+        access.key();
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(source.open(e.id)))){
             MessageDigest sha=MessageDigest.getInstance("SHA-256");
             for(int offset=0;offset<e.length;offset+=CHUNK){
@@ -188,9 +196,17 @@ public final class ReviewedCatalog {
     /** Source must be an immutable reviewed export, never a live device directory.
      * Publish the manifest last. Interrupted publishing is safe to repeat. */
     public synchronized void publish(byte[] manifest,Source source)throws Exception {
-        List<Entry> entries=parse(manifest);
-        for(Entry e:entries)scan(e,source,false);
-        for(Entry e:entries)scan(e,source,true);
-        publishPart(part("contentManifest","index",0),manifest);
+        guard(manifest.length<=MAX_INDEX);
+        // Keep the approved bytes across both scans. A source may hand control
+        // back to a UI or a transport which reuses the caller's byte buffer.
+        byte[] approved=manifest.clone();
+        try{
+            access.key();
+            List<Entry> entries=parse(approved);
+            for(Entry e:entries)scan(e,source,false);
+            for(Entry e:entries)scan(e,source,true);
+            publishPart(part("contentManifest","index",0),approved);
+            access.key();
+        }finally{Arrays.fill(approved,(byte)0);}
     }
 }

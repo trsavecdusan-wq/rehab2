@@ -14,8 +14,45 @@ public final class CompareProfileArchives {
         final Map<String,JSONObject> entries=new LinkedHashMap<>();
         final Map<String,byte[]> files=new HashMap<>();
         int missingLinks,duplicateLinks,slotConflicts,missingPages,invalidPositions;
+        final Map<String,Map<Integer,Set<String>>> positions=new HashMap<>();
+        // Inspect only declared paths inside the already verified archive. A fallback
+        // image, profile override or style overlay may differ on the actual device.
+        static String declaredPath(JSONObject item) {
+            String name=item.optString("imagePath","").trim().replace('\\','/');
+            if(name.isEmpty() || name.startsWith("/") || name.contains(":"))return null;
+            if(name.startsWith("NovaRehab/icons/"))name=name.substring("NovaRehab/icons/".length());
+            else if(name.startsWith("icons/"))name=name.substring(6);
+            else if(!name.matches("(system|arasaac|custom|patient|places|soca)/.*")){
+                String dir=switch(item.optString("iconSource","SYSTEM")){
+                    case "CUSTOM","CUSTOM_PHOTO" -> "custom";
+                    case "PATIENT","PATIENT_PHOTO" -> "patient";
+                    case "PLACE_PHOTO" -> "places";
+                    case "SYSTEM" -> "system";
+                    case "SOCA" -> "soca";
+                    case "ARASAAC" -> "arasaac";
+                    default -> null;
+                };
+                if(dir==null)return null;
+                name=dir+"/"+name;
+            }
+            try{path(name);}catch(IOException invalid){return null;}
+            return "external-0/NovaRehab/icons/"+name;
+        }
+        byte[] declared(String id){
+            String key=declaredPath(entries.get(id));
+            return key==null?null:files.get(key);
+        }
+        int reusedImages(){
+            Map<String,Integer> seen=new HashMap<>();
+            for(String id:entries.keySet()){
+                byte[] hash=declared(id);
+                if(hash!=null)seen.merge(Base64.getEncoder().encodeToString(hash),1,Integer::sum);
+            }
+            return (int)seen.values().stream().filter(n->n>1).count();
+        }
         void index(byte[] bytes)throws Exception{
-            var input=new JSONTokener(new String(bytes,StandardCharsets.UTF_8));
+            var input=new JSONTokener(StandardCharsets.UTF_8.newDecoder()
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString());
             Object raw=input.nextValue();
             check(input.nextClean()==0);
             JSONArray rows=raw instanceof JSONArray?(JSONArray)raw:((JSONObject)raw).getJSONArray("items");
@@ -48,6 +85,8 @@ public final class CompareProfileArchives {
                         invalidPositions++;continue;
                     }
                     pages.add(page);
+                    positions.computeIfAbsent(page,x->new HashMap<>())
+                        .computeIfAbsent((Integer)position,x->new HashSet<>()).add(row.getString("id"));
                     if(!slots.computeIfAbsent(page,x->new HashSet<>()).add((Integer)position))slotConflicts++;
                 }
             }
@@ -131,6 +170,29 @@ public final class CompareProfileArchives {
     static void compare(Inventory left,Inventory right){
         var a=left.entries;var b=right.entries;
         int changedFiles=0,commonFiles=0;
+        int verifiedPairs=0,imageMismatch=0,oneSideOnly=0,unresolved=0;
+        for(String id:a.keySet()){
+            if(!b.containsKey(id))continue;
+            byte[] x=left.declared(id), y=right.declared(id);
+            if(x==null && y==null)unresolved++;
+            else if(x==null || y==null)oneSideOnly++;
+            else if(MessageDigest.isEqual(x,y))verifiedPairs++;
+            else imageMismatch++;
+        }
+        var pages=new HashSet<>(left.positions.keySet());
+        pages.addAll(right.positions.keySet());
+        int differingSlots=0,firstRow=0;
+        for(var page:pages){
+            var x=left.positions.getOrDefault(page,Collections.emptyMap());
+            var y=right.positions.getOrDefault(page,Collections.emptyMap());
+            for(int i=1;i<=25;i++)if(!Objects.equals(x.get(i),y.get(i))){
+                differingSlots++;if(i<=5)firstRow++;
+            }
+        }
+        System.out.printf("declaredImageSame=%d declaredImageDifferent=%d resolvedOnOne=%d unresolvedOnBoth=%d%n",
+            verifiedPairs,imageMismatch,oneSideOnly,unresolved);
+        System.out.printf("reusedImageGroupsFirst=%d reusedImageGroupsSecond=%d differingSlots=%d differingTopSlots=%d%n",
+            left.reusedImages(),right.reusedImages(),differingSlots,firstRow);
         for(var e:left.files.entrySet()){
             byte[] other=right.files.get(e.getKey());
             if(other==null)continue;
