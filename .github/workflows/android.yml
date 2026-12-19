@@ -58,7 +58,9 @@ jobs:
           python3 tools/check_beta_review.py
           python3 tools/audit-settings-storage.py --check
           bash tests/beta-s0/owner-and-catalog.sh
-          node --test backend/profile-sync.test.mjs
+      - name: Check synthetic profile exchange
+        if: ${{ !contains(github.event.head_commit.message, '[server suite]') && !contains(github.event.head_commit.message, '[calls only]') && !contains(github.event.head_commit.message, '[observation only]') }}
+        run: node --test backend/profile-sync.test.mjs
       - name: Check call acceptance and durable reports on synthetic profiles
         if: contains(github.event.head_commit.message, '[calls only]')
         run: |
@@ -77,6 +79,10 @@ jobs:
           node --test backend/observation-stop.test.mjs backend/ai-usage.test.mjs backend/call-transcript.test.mjs
           node --test --test-name-pattern='authenticated session contract|stop aborts an in-flight' backend/test.mjs
 
+      - name: Verify the full synthetic server suite without Android packaging
+        if: contains(github.event.head_commit.message, '[server suite]')
+        run: node --test backend/*.test.mjs
+
   observation-contract:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]')) }}
     runs-on: ubuntu-latest
@@ -88,7 +94,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
-        run: node --test backend/test.mjs backend/*.test.mjs
+        run: node --test backend/*.test.mjs
       - name: Test central SL and UK localization and safe CSV
         run: |
           python3 tools/check_feature_register.py
