@@ -25,7 +25,7 @@ object AacObservation {
         if (!prefs.contains(scoped)) prefs.edit().putBoolean(scoped,
             com.rehab2.aac.AacPatientImages.store(context).ownsLegacyImages(id) && prefs.getBoolean("usage_observation", false)).commit()
         val value = prefs.getBoolean(scoped, false)
-        if (owner != id || enabled != value) revision++
+        if (owner != id || enabled != value) {revision++;com.rehab2.aac.SuggestionTiming.clear()}
         owner = id; enabled = value
         return value
     }
@@ -62,6 +62,7 @@ object AacObservation {
     @Synchronized fun setEnabled(context: Context, value: Boolean) {
         context.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE).edit().putBoolean(key(context), value).commit()
         revision++
+        com.rehab2.aac.SuggestionTiming.clear()
         isEnabled(context)
     }
     fun record(context: Context, screen: String, type: AacEventType, itemId: String? = null,

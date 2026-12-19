@@ -12,22 +12,30 @@ import java.util.concurrent.Executors
 object LiveQuestionChoices {
     val state = QuestionChoiceState { SystemClock.elapsedRealtime() }
     private val main=Handler(Looper.getMainLooper())
+    private val observers=java.util.WeakHashMap<QuestionChoicePanel,Boolean>()
+    fun observe(panel:QuestionChoicePanel,enabled:Boolean){
+        if(enabled)observers[panel]=true else observers.remove(panel)
+    }
+    private fun changed(){observers.keys.toList().forEach{it.refreshSoon()}}
     private val io=Executors.newSingleThreadExecutor()
     private var revision=0L
     private var cutoff=0L
     private var items=emptyMap<String,AacItem>()
     private var session=""
     // Keep distinct bindings for a visible batch and a pending one, including pagination.
+    private val samples=mutableMapOf<Long,Long>()
+    fun observation(batch:QuestionChoiceState.Batch)=samples[batch.endedAt]
+    fun firstFrame(batch:QuestionChoiceState.Batch)=samples.remove(batch.endedAt)!=null
     private val learning=mutableMapOf<Long,AnswerMemory>()
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
-        learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
+        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
         com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
     fun clear(reason:String) {
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
-        learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
+        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
     }
     fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
     fun item(id:String)=items[id]
@@ -39,8 +47,10 @@ object LiveQuestionChoices {
         if(owner!=state.patient || sessionId!=session || startedAt<cutoff || endedAt<=cutoff || state.isAnswering()) {
             LiveTestSession.recordSystem("question_stale",L10n.message("monitor.system.staleSelection"));return
         }
+        val submittedAt=SystemClock.elapsedRealtime()
         val epoch=revision
         io.execute {
+            val stamp=runCatching{com.rehab2.aac.ai.AacObservation.snapshot(c,owner)}.getOrNull()
             val catalog=runCatching { LiveSuggestions.catalog(c).filter { it.activeForPatient } }.getOrDefault(emptyList())
             val names=catalog.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
                 .associate { it.id to listOf(it.labelSl,it.labelUk.orEmpty()) }
@@ -65,10 +75,13 @@ object LiveQuestionChoices {
                 if(decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
                 // Suggestions only. Speech requires a validated down/up on the same batch.
-                if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt)){
+                if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt,submittedAt)){
                     items=catalog.associateBy { it.id }
                     learning.keys.retainAll(setOfNotNull(state.current?.endedAt))
+                    samples.keys.retainAll(setOfNotNull(state.current?.endedAt))
+                    if(stamp!=null)samples[endedAt]=stamp
                     if(memory!=null)learning[endedAt]=memory
+                    changed()
                 }
                 LiveTestSession.record("question_candidates", decision.ids.joinToString())
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)

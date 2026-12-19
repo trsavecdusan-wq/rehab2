@@ -34,28 +34,32 @@ object ActivityGuide {
     /** Keep every allowed option visible, balancing recent sessions and prior choices. */
     fun daily(choices:List<String>,log:List<JSONObject>,language:String,now:Long):List<String>{
         val today=since("day",now)
-        val rows=log.filter{ChoiceOrigin.confirmed(it) && it.optLong("at") in (now-28L*86400000)..now&&
-            it.optString("language") in setOf("",language)&&it.optString("outcome") !in setOf("ACTIVE","PAUSED")}
-            .sortedByDescending{it.optLong("at")}
+        val rows=log.filter{it.optLong("at") in (now-28L*86400000)..now &&
+            it.optString("language") in setOf("",language)}.sortedByDescending{it.optLong("at")}
         fun kind(v:JSONObject)=when(v.optString("module")){
             "learning"->v.optString("category")
-            "games","practice"->if(v.optBoolean("shared"))"social" else if(v.optString("exercise")=="puzzle")"puzzle" else "games"
+            "games","practice"->if(v.optString("exercise")=="puzzle")"puzzle" else "games"
             "drawing"->"drawing"
-            else->v.optString("exercise")
+            "choice","music"->v.optString("exercise")
+            else->""
         }
         val rotated=choices.distinct().sortedBy{Math.floorMod(choices.indexOf(it)+(today/86400000).toInt(),choices.size)}
         return rotated.sortedBy{k->
-            val r=rows.filter{kind(it)==k}
-            val fresh=r.firstOrNull()
-            val decline=r.firstOrNull{it.optString("outcome")!="OBSERVED"}?.optString("outcome") in listOf("STOPPED","DECLINED")
-            val help=r.take(5).count{it.optInt("help")>0}
-            // Smoothed choice frequency by day. A session with multiple segments counts once.
-            val days=r.filter{it.optString("outcome")=="CHOSEN"}
-                .map{since("day",it.optLong("at"))}.distinct().size
-            val negative=r.filter{it.optString("outcome")=="DECLINED"}.map{since("day",it.optLong("at"))}.distinct().size
-            val preference=(days+1.0)/(days+negative+2.0)
-            (if(decline)100 else 0)+(if((fresh?.optLong("at")?:0)>=today)40 else 0)-
-                10*preference-(if(help>=2)2 else 0)
+            // Aggregate positive preference only from explicit selections. Clinical
+            // outcomes can defer today's offer, never count as a like or dislike.
+            val same=rows.filter{kind(it)==k}
+            val selected=same.filter{ChoiceOrigin.confirmed(it)}
+            val attended=same.firstOrNull{
+                ChoiceOrigin.personal(it) && it.optString("context")=="individual" &&
+                    it.optString("outcome") in setOf("DECLINED","COMPLETED","STOPPED") && it.optLong("at")>=today
+            }
+            val days=selected.map{since("day",it.optLong("at"))}.distinct().size
+            val postpone=when{
+                attended?.optString("outcome") in listOf("DECLINED","STOPPED")->100
+                attended!=null || (selected.firstOrNull()?.optLong("at")?:0)>=today->40
+                else->0
+            }
+            postpone-10.0*(days+1)/(days+2)
         }
     }
 

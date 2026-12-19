@@ -163,10 +163,32 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learning.a516a8d6c1a9")){startActivity(Intent(this,LocalMusicActivity::class.java))}
         button(t("screen.learning.3ba8d22778d9")){defer();finishActivity()}
     }
+    private fun illustrated(key:String,title:String,spoken:String,action:()->Unit){
+        val symbol=when(key){
+            "objects"->"🍎";"routine"->"📆";"symbols"->"🔢";"all"->"▦";"custom"->"⭐"
+            "personal"->"🖼";"shapes"->"▲ ●";"colors"->"🎨";"clock"->"🕒";"days","date"->"📅"
+            "sequence","sequence_next"->"① ② ③";"letters"->if(wordLanguage()=="uk")"А Б В" else "A B C"
+            "numbers"->"123";"spoken_image"->"🔊 → 🖼";"same_image"->"🖼 = 🖼";"object_photo"->"📷"
+            "word_image"->"💬 → 🖼";"image_word"->"🖼 → 💬"
+            "music"->"♫";"games"->"🎲";"drawing"->"🖌";"social"->"📞";"communication"->"💬";"puzzle"->"🧩"
+            else->""
+        }
+        val text=android.text.SpannableString(if(symbol.isBlank())title else "$symbol  $title")
+        if(symbol.isNotBlank())text.setSpan(android.text.style.RelativeSizeSpan(1.45f),0,symbol.length,0)
+        val card=button(title){
+            if(foreground && CallNetwork.active==null){speech.stop();action()}
+        }
+        card.text=text;card.contentDescription=title;card.minHeight=dp(88)
+        card.setOnLongClickListener{
+            if(current() && foreground && CallNetwork.active==null && !busy)
+                speech.play(spoken,wordLanguage(),settings.optString("voice"))
+            true
+        }
+    }
     private fun sections(groups:Map<String,List<String>>,index:Int){
         page(t("lessons.title"))
         LessonCollections.window(groups.keys.toList(),index).forEach{id->
-            button(t("lessons.$id")){categories(groups,index,id,0)}
+            illustrated(id,t("lessons.$id"),com.rehab2.settings.L10n.text("lessons.$id",wordLanguage())){categories(groups,index,id,0)}
         }
         if(groups.size>3)button(t("content.answer.more")){sections(groups,if(index==0)1 else 0)}
         button(t("web.play.back")){home()}
@@ -175,11 +197,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         page(t("lessons.$id"))
         val values=groups.getValue(id)
         LessonCollections.window(values,index).forEach{key->
-            val action=button(LearningCatalog.category(key,uiLanguage())){category=key;chooseMode()}
-            action.minHeight=dp(88)
-            action.setOnLongClickListener{
-                speech.play(LearningCatalog.category(key,wordLanguage()),wordLanguage(),settings.optString("voice"))
-                true
+            illustrated(key,LearningCatalog.category(key,uiLanguage()),LearningCatalog.category(key,wordLanguage())){
+                category=key;chooseMode()
             }
         }
         if(values.size>3)button(t("content.answer.more")){
@@ -207,33 +226,44 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             options.add("communication")
             options.add("music")
             if(CallNetwork.enabled(this))options.add("social")
-            val log=if(!p.enabled||s.optBoolean("manual")||ChoiceOrigin.current(owner)!="patient")emptyList() else guide.events()
+            val log=if(!p.enabled||s.optBoolean("manual")||ChoiceOrigin.current(owner)!="patient")emptyList() else guide.events()+repo.evidence(owner)
             ActivityGuide.daily(options,log,lang,started) to p
         }){(ordered,p)->
-            message.text=t("web.play.optional")
-            ordered.forEachIndexed{i,k->
-                val title=when(k){
-                    "music","drawing","games"->t(k+".title")
-                    "social","communication"->t("web.play."+k)
-                    "puzzle"->t("games.puzzle.title")
-                    else->LearningCatalog.category(k,uiLanguage())
-                }
-                button((if(i<3)"✦ " else "")+title){
-                    if(!foreground||CallNetwork.active!=null)return@button
-                    if(p.enabled)worker.execute{runCatching{if(current())guide.choice(k,lang,p,started)}}
-                    when(k){
-                        "music"->startActivity(Intent(this,MusicActivity::class.java))
-                        "games","puzzle"->startActivity(Intent(this,GamesActivity::class.java).putExtra("suggestPuzzle",k=="puzzle"))
-                        "drawing"->startActivity(Intent(this,DrawingActivity::class.java))
-                        "communication","social"->finishActivity()
-                        else->{
-                            category=k;previousCategory=k;offset=0;pendingPlan=emptyList();programSpent=0
-                            mode=if(k=="sequence")"sequence_next" else "spoken_image"
-                            automatic=true;propose()
+            fun show(index:Int){
+                page(t("web.play.daily"))
+                message.text=t("web.play.optional")
+                button(t("web.play.back")){home()}
+                LessonCollections.window(ordered,index).forEach{k->
+                    val title=when(k){
+                        "music","drawing","games"->t(k+".title")
+                        "social","communication"->t("web.play."+k)
+                        "puzzle"->t("games.puzzle.title")
+                        else->LearningCatalog.category(k,uiLanguage())
+                    }
+                    val spoken=when(k){
+                        "music","drawing","games"->com.rehab2.settings.L10n.text(k+".title",lang)
+                        "social","communication"->com.rehab2.settings.L10n.text("web.play."+k,lang)
+                        "puzzle"->com.rehab2.settings.L10n.text("games.puzzle.title",lang)
+                        else->LearningCatalog.category(k,lang)
+                    }
+                    illustrated(k,title,spoken){
+                        if(p.enabled)worker.execute{runCatching{if(current())guide.choice(k,lang,p,started)}}
+                        when(k){
+                            "music"->startActivity(Intent(this,MusicActivity::class.java))
+                            "games","puzzle"->startActivity(Intent(this,GamesActivity::class.java).putExtra("suggestPuzzle",k=="puzzle"))
+                            "drawing"->startActivity(Intent(this,DrawingActivity::class.java))
+                            "communication","social"->finishActivity()
+                            else->{
+                                category=k;previousCategory=k;offset=0;pendingPlan=emptyList();programSpent=0
+                                mode=if(k=="sequence")"sequence_next" else "spoken_image"
+                                automatic=true;propose()
+                            }
                         }
                     }
                 }
+                if(ordered.size>3)button(t("content.answer.more")){show(if((index+1)*3<ordered.size)index+1 else 0)}
             }
+            show(0)
         }
     }
     private fun defer(){val data=JSONObject().put("last",System.currentTimeMillis()).put("deferredUntil",System.currentTimeMillis()+4*60*60*1000L)
@@ -246,7 +276,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val values=(if(category=="sequence")listOf("sequence_next") else LearningCatalog.modes)
             .filter{it!="object_photo"||category=="personal"}.sortedBy{if(it=="spoken_image")0 else 1}
         LessonCollections.window(values,index).forEach{id->
-            button(LearningCatalog.mode(id,uiLanguage())){mode=id;propose()}
+            illustrated(id,LearningCatalog.mode(id,uiLanguage()),LearningCatalog.mode(id,wordLanguage())){mode=id;propose()}
         }
         if(values.size>3)button(t("content.answer.more")){chooseMode(if(index==0)1 else 0)}
         button(t("web.play.back")){home()}

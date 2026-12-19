@@ -87,6 +87,18 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun originSettings(){
         page(t("origin.title"))
         label(t("origin.info"))
+        val monitor=com.rehab2.aac.ai.AacObservation
+        val stamp=runCatching{monitor.snapshot(this,owner)}.getOrNull()
+        if(stamp!=null){
+            fun n(v:Number)=com.rehab2.settings.L10n.number(v,userLanguage())
+            for(lang in listOf("sl","uk")){
+                val stats=com.rehab2.aac.SuggestionTiming.read(stamp,lang)?:continue
+                label(lang.uppercase(java.util.Locale.ROOT)+" · "+t("origin.frames")+" "+n(stats.count)+
+                    "\n"+t("origin.local")+" · P50 "+n(stats.median)+" ms · P95 "+n(stats.p95)+" ms"+
+                    "\n"+t("origin.input")+" · P95 "+n(stats.inputP95)+" ms"+
+                    "\n"+t("origin.held")+" "+n(stats.held))
+            }
+        }
         for(role in ChoiceOrigin.modes)button(t("origin."+role)){
             if(owner==com.rehab2.aac.AacPatientImages.store(this).currentPatientId()){
                 ChoiceOrigin.begin(owner,role);menu()

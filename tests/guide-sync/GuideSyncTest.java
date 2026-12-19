@@ -21,6 +21,35 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         SheetReviewTest.run();
+        var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;
+        for(int i=1;i<=100;i++)timer.add(9,"uk",i,2*i,i%2);
+        var metrics=timer.read(9,"uk");
+        ok(metrics.getCount()==100&&metrics.getMedian()==50&&metrics.getP95()==95&&metrics.getInputP95()==190&&metrics.getHeld()==50);
+        ok(timer.read(9,"sl")==null&&timer.read(10,"uk")==null);
+        timer.add(10,"sl",10,0,0);
+        ok(timer.read(9,"uk")==null&&timer.read(10,"sl").getCount()==1);
+        timer.clear();
+        ok(timer.read(10,"sl")==null);
+        var clock=new java.util.concurrent.atomic.AtomicLong(1000);
+        var panel=new com.rehab2.aac.QuestionChoiceState(clock::get);
+        panel.reset("synthetic");
+        var meanings=List.of("water","tea","juice","coffee");
+        ok(panel.offer("synthetic","q1","sl",meanings,900,930));
+        var batch=panel.getCurrent();
+        ok(batch.getIds().size()==3&&!panel.isAnswering()&&panel.choose(batch.getSerial(),"tea")==null);
+        ok(panel.more(batch.getSerial())&&!panel.down(batch.getSerial(),"tea"));
+        batch=panel.getCurrent();
+        ok(batch.getIds().equals(List.of("coffee"))&&!panel.isAnswering());
+        clock.addAndGet(1000);
+        ok(panel.offer("synthetic","q2","uk",meanings,1800,1900));
+        clock.addAndGet(19000);
+        panel.tick();batch=panel.getCurrent();
+        ok(batch.getReadyAt()-batch.getReceivedAt()==19000&&batch.getReceivedAt()-batch.getSubmittedAt()==100);
+        ok(panel.down(batch.getSerial(),"tea"));
+        clock.addAndGet(90001);
+        ok(panel.choose(batch.getSerial(),"tea")==null&&!panel.isAnswering());
+        panel.reset("other");
+        ok(!panel.offer("synthetic","q3","sl",meanings,clock.get()));
         var db=new RehabDatabase();
         String a=id(),b=id(),other=id(),shared=id(),event=id();
         for(String owner:List.of(a,b,other))db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
@@ -170,6 +199,18 @@ public class GuideSyncTest {
         picker.answer("tea","sl",picker.permission(),System.currentTimeMillis(),"ambient",()->late.incrementAndGet()<2);
         ok(late.get()>=2 && picker.events(false).size()==100);
         System.out.println("Offline alternative and open question coverage: SL=100 UK=100 unique per language, no implicit learning");
+        var planner=ActivityGuide.INSTANCE;
+        long day=planner.since("day",System.currentTimeMillis())+60000;
+        var options=List.of("objects","days","colors","communication");
+        var selected=roles.annotate(new JSONObject().put("module","choice").put("exercise","objects")
+            .put("outcome","CHOSEN").put("at",day-86400000L).put("language","uk"),other,System.currentTimeMillis(),"menu",false);
+        var observed=roles.annotate(new JSONObject().put("module","learning").put("category","objects")
+            .put("outcome","DECLINED").put("at",day).put("language","uk"),other,System.currentTimeMillis(),"individual",false);
+        ok(planner.daily(options,List.of(selected),"uk",day).get(0).equals("objects"));
+        ok(planner.daily(options,List.of(selected,observed),"uk",day).get(3).equals("objects"));
+        ok(planner.daily(options,List.of(selected,observed),"sl",day).equals(planner.daily(options,List.of(),"sl",day)));
+        observed.put("actor","demo");
+        ok(planner.daily(options,List.of(selected,observed),"uk",day).get(0).equals("objects"));
         var policy=AnswerPolicy.INSTANCE;
         var scope=new AnswerPolicy.Session(other,1,1,true,true,true,true);
         var stop=new AnswerPolicy.Session(other,2,1,false,false,false,false);

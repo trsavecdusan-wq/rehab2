@@ -48,7 +48,7 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         commands.addView(status,LinearLayout.LayoutParams(0,-1,1f))
         more.text="↻"
         more.contentDescription=t("content.answer.more")
-        more.setOnClickListener { LiveQuestionChoices.state.more(rendered) }
+        more.setOnClickListener { if(LiveQuestionChoices.state.more(rendered))refreshSoon() }
         commands.addView(more,LinearLayout.LayoutParams(dp(54),-1))
         commands.addView(android.widget.Button(activity).apply{
             text="×";contentDescription=t("content.answer.dismiss")
@@ -94,10 +94,12 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         more.visibility=if((batch?.options?.size?:0)>3)View.VISIBLE else View.GONE
         if(batch==null)return
         var displayRecorded=false
+        var ready=0
+        val observation=LiveQuestionChoices.observation(batch)
         batch.ids.forEachIndexed { index,id ->
             val item=LiveQuestionChoices.item(id) ?: return@forEachIndexed
             requests+=loader.load({AacPatientImages.resolve(activity,item)}) { bitmap ->
-                if(!running || rendered!=batch.serial || LiveQuestionChoices.state.current?.serial!=batch.serial)return@load
+                if(!running || rendered!=batch.serial || !LiveQuestionChoices.validSource(batch) || LiveQuestionChoices.state.current?.serial!=batch.serial)return@load
                 if(AacPatientImages.store(activity).currentPatientId()!=batch.patient)return@load
                 if(bitmap==null){LiveTestSession.record("question_missing_image",id);return@load}
                 images[index].setImageBitmap(bitmap)
@@ -108,6 +110,23 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
                 cards[index].visibility=View.VISIBLE
                 if(!displayRecorded){displayRecorded=true;LiveTestSession.record("question_displayed","question=${batch.serial}; ids=${batch.ids}; latencyMs=${SystemClock.elapsedRealtime()-batch.endedAt}")}
                 LiveTestSession.record("question_image_ready","question=${batch.serial}; id=$id")
+                if(++ready==batch.ids.size && batch.offset==0 && panel.isShown){
+                    // Report local preparation and deliberate queueing separately. The next
+                    // frame callback is a rendering proxy, never proof that the patient saw it.
+                    panel.postOnAnimation {
+                        if(running && panel.isShown && rendered==batch.serial && LiveQuestionChoices.validSource(batch) &&
+                            LiveQuestionChoices.state.current?.serial==batch.serial && LiveTestSession.active &&
+                            LiveCapture.questionSessionValid(LiveTestSession.sessionId,batch.patient)){
+                            val elapsed=SystemClock.elapsedRealtime()
+                            val hold=batch.readyAt-batch.receivedAt
+                            val local=elapsed-batch.submittedAt-hold
+                            val input=batch.submittedAt-batch.endedAt
+                            if(observation!=null && com.rehab2.aac.ai.AacObservation.stillEnabled(batch.patient,observation) &&
+                                LiveQuestionChoices.firstFrame(batch))
+                                SuggestionTiming.add(observation,batch.language,local,input,hold)
+                        }
+                    }
+                }
                 cards[index].setOnTouchListener { view,event ->
                     when(event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> { view.parent.requestDisallowInterceptTouchEvent(true);LiveQuestionChoices.state.down(batch.serial,id);view.isPressed=true }
@@ -129,7 +148,8 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
             }
         }
     }
-    fun resume(){running=true;handler.removeCallbacks(refresh);handler.post(refresh)}
-    fun pause(){panel.visibility=View.GONE;running=false;handler.removeCallbacks(refresh);requests.forEach{it.cancel(true)};rendered=-2L;LiveQuestionChoices.state.cancelTouch()}
+    fun refreshSoon(){if(running){handler.removeCallbacks(refresh);handler.post(refresh)}}
+    fun resume(){running=true;LiveQuestionChoices.observe(this,true);refreshSoon()}
+    fun pause(){LiveQuestionChoices.observe(this,false);panel.visibility=View.GONE;running=false;handler.removeCallbacks(refresh);requests.forEach{it.cancel(true)};rendered=-2L;LiveQuestionChoices.state.cancelTouch()}
     fun close(){pause();loader.close()}
 }
