@@ -53,11 +53,16 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
         val r=d.view.ref
         return when(r.kind){
             "profile"->com.rehab2.settings.SettingsCatalog.byId.getValue(r.field).title.get(L10n.ui(this))
+            "proposal"->label("proposalField")
             "reporting"->L10n.uiText(this,"summary."+r.field)
             else->label("contactField")+" · "+r.field
         }
     }
     fun display(d:ProfileReplica.Decision,v:String):String{
+        if(d.view.ref.kind=="proposal"){
+            val a=com.rehab2.aac.SharedProposal.parse(d.view.ref.field,v)
+            return label(if(a[0]=="rejected")"declined" else "draft")+" · "+a.drop(2).joinToString(" · ")
+        }
         if(d.view.ref.kind!="contact")return v
         val row=ProfileFields.decode(d.view.ref.field,v)
         return listOf(row.name,row.phone,row.email,row.language,L10n.uiText(this,"call."+row.group))

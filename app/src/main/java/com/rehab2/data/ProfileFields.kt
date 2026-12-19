@@ -13,10 +13,10 @@ import java.util.UUID
 internal class ProfileFields(private val db:RehabDatabase,private val local:String,
     private val shared:String,private val epoch:Long,private val version:Int){
     companion object {
-        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16)
-        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16)
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32)
         val causal=bits.keys+"favorite"
-        fun enabled(version:Int,kind:String)=version in 7..34 && ((version-3) and bits.getValue(kind))!=0
+        fun enabled(version:Int,kind:String)=version in 7..66 && ((version-3) and bits.getValue(kind))!=0
         private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
             "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
             "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
@@ -39,6 +39,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
             return CallContactStore.Contact(field,s[0],s[1],phone=s[2],email=s[3],language=s[4]).also{require(contact(it)==raw)}
         }
         fun validate(kind:String,field:String,data:String){
+            if(kind=="proposal"){com.rehab2.aac.SharedProposal.parse(field,data);return}
             require(data.length in 1..1600 && field.length in 1..160)
             when(kind){
                 "profile"->{

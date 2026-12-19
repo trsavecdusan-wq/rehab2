@@ -43,6 +43,12 @@ object DevelopmentDrafts {
             DraftJournal(db,patient).commit(rows,prior){owner(c)==patient && permitted()}
         }
     }
+    @Synchronized internal fun acceptWording(c:Context,patient:String,id:String,prior:String,wording:String,allowed:()->Unit):Boolean{
+        allowed()
+        val updated=SharedProposal.project(rows(c,patient),id,prior,wording)?:return false
+        write(c,patient,updated,permitted={allowed();true})
+        return true
+    }
     @Synchronized fun propose(c:Context,patient:String,question:String,missing:String,reason:String,nearest:String,session:String,time:Long,permitted:()->Boolean) {
         if(owner(c)!=patient || !permitted())return
         val key=MessageDigest.getInstance("SHA-256").digest(listOf(question.trim().lowercase(),missing,reason).joinToString("\n").toByteArray()).joinToString(""){"%02x".format(it)}

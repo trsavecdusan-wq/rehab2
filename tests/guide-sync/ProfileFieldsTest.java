@@ -20,12 +20,12 @@ class ProfileFieldsTest extends GuideSyncTest {
         ok(!raw.contains("true") && !raw.contains("demo"));
         String id=id();
         var sample=change("demo",raw,id);
-        for(int v=1;v<=35;v++){
+        for(int v=1;v<=67;v++){
             final int version=v;
             for(String kind:List.of("contact","profile","reporting")){
                 int bit=kind.equals("contact")?4:kind.equals("profile")?8:16;
                 var wire=bit==4?sample:bit==8?change("learning.rounds","5",id):change("weekly","09:15",id);
-                if(v>=3 && v<=34 && ((v-3)&bit)!=0)policy.checkWire(kind,id,wire,v);
+                if(v>=3 && v<=66 && ((v-3)&bit)!=0)policy.checkWire(kind,id,wire,v);
                 else rejects(()->policy.checkWire(kind,id,wire,version));
             }
         }
@@ -38,6 +38,32 @@ class ProfileFieldsTest extends GuideSyncTest {
         rejects(()->policy.validate("reporting","weekly","03:15,04:16"));
         rejects(()->policy.validate("reporting","to.evening","a@example.invalid"));
         ok(policy.schedule("interim","17:00, 12:00").equals("12:00,17:00"));
+        var proposals=com.rehab2.aac.SharedProposal.INSTANCE;
+        String draft="draft_"+id().replace("-","");
+        var row=new JSONObject().put("id",draft).put("question","private").put("session","private")
+            .put("state","approved").put("image","private").put("parent","private").put("baseLanguage","sl")
+            .put("labelSl","ČAJ").put("speechSl","Želim čaj.").put("labelUk","ЧАЙ").put("speechUk","Хочу чаю.");
+        String words=proposals.encode(row);
+        ok(!words.contains("private") && !words.contains("approved") && words.contains("ЧАЙ"));
+        var proposal=change(draft,words,id);
+        for(int i=1;i<=67;i++){
+            int v=i;
+            if(v>=35 && v<=66)policy.checkWire("proposal",id,proposal,v);
+            else rejects(()->policy.checkWire("proposal",id,proposal,v));
+        }
+        rejects(()->policy.validate("proposal",draft,new JSONArray(words).put("private").toString()));
+        rejects(()->policy.validate("proposal",draft,new JSONArray(words).put(0,"approved").toString()));
+        var imported=proposals.project(List.of(),draft,"",words);
+        var local=imported.get(0);
+        ok(!local.has("image") && local.getString("question").isEmpty() && local.getString("state").equals("pending"));
+        String rejected=proposals.encode(row.put("state","rejected"));
+        ok(proposals.project(List.of(row),draft,rejected,words)==null);
+        ok(proposals.project(imported,draft,"",rejected)==null);
+        ok(proposals.project(imported,draft,words,rejected).get(0).getString("state").equals("rejected"));
+        ok(proposals.project(imported,"draft_"+id().replace("-",""),"",words)==null);
+        local.put("image","private");
+        ok(proposals.project(imported,draft,words,rejected)==null);
+        ok(proposals.encode(row.put("speechSl",""))==null);
         var a=new RehabDatabase();var b=new RehabDatabase();
         String x=id(),y=id(),shared=id();
         for(String patient:List.of(x,y))(patient.equals(x)?a:b).put(patient,"state","usage_settings",0,new JSONObject().put("tracking",true));

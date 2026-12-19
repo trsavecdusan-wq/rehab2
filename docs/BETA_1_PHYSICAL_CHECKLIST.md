@@ -161,3 +161,11 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 - [ ] AAC09. Uporabi testni list s širokim robom, oznako zunaj okvirja ter večdelnimi simboli. Preveri izrez obeh delov in odsotnost sosednje slike. Izberi isti pomen z drugo velikostjo fotografije in nato obrnjen motiv. Namig o podobnosti ne sme zamenjati izbire ali shraniti slike.
 - [ ] AI18 in AI16. Vsi neposredni klicatelji so popisani v tests/guide-sync/OriginEntryPoints.java. Na zaslonu najprej uporabi pomočnika, nato potrjeno pacientovo vlogo v novi seji. Primerjaj izid in premike obeh igralcev med igro s kartami in vodeno vajo. Zaključek brez osebnih poskusov ne sme spremeniti zahtevnosti. Ločeno preveri demonstracijo, samodejno glasbo, prostovoljno izbiro vira, odgovor na klic in dnevni predlog.
+
+### SYNC04 in SYNC06 · samo odobren sintetični profil po potrditvi varnosti
+
+- [ ] Z obeh naprav izvozi zahtevek z enakimi izrecnimi izbirami. Preveri zavrnitev zamenjanih datotek in ene dodatne izbire. Pri starem dovoljenju ne sme nastati prenos novih polj.
+- [ ] Vnesi izmišljeni stik na A, na B preveri ime, jezik in izklop klicev. Spremeni jezik na B. Na A preveri vrnitev. Že povezanega stika ni dovoljeno prevezati.
+- [ ] Na B spremeni število krogov, na A uro tedenskega poročila. Na drugi napravi preveri obe spremembi, lokalno privolitev in nespremenjene prejemnike. Ob odprtem urejevalniku sprejmi oddaljeno spremembo. Starega obrazca ni dovoljeno shraniti čez novo uro.
+- [ ] Brez povezave izberi različni vrednosti na A in B, znova zaženi napravi in vzpostavi povezavo. V zaščitenem pregledu primerjaj obe vrednosti. Pred potrditvijo prekliči dostop in preveri zavrnitev. Z veljavnim dostopom preveri razrešitev in ponovitev brez podvojitve.
+- [ ] Z izrecnim dovoljenjem ustvari izmišljen predlog v obeh jezikih. Na drugi strani preveri osnutek brez vsebine vprašanja in datotek. Preveri zavrnitev, lastno sliko, starejšo odobritev in nespremenjeno mrežo.

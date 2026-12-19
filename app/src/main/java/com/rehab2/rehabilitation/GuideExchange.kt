@@ -34,7 +34,7 @@ internal object GuideExchange {
      * revisions do not on their own authorize receipt or access. */
     fun checkedActivity(kind:String,id:String,bytes:ByteArray,version:Int,outgoingRevision:Long?):JSONObject{
         validateId(id)
-        require(version in 1..34)
+        require(version in 1..66)
         val value=JSONObject(String(bytes,Charsets.UTF_8))
         val encoded=value.toString().toByteArray(Charsets.UTF_8)
         try{require(bytes.contentEquals(encoded))}finally{encoded.fill(0)}
@@ -63,7 +63,7 @@ internal object GuideExchange {
                     require(target!=id)
                 }else require(value.length()==2)
             }
-            "profile","reporting","contact"->com.rehab2.data.ProfileFields.checkWire(kind,id,value,version)
+            "profile","reporting","contact","proposal"->com.rehab2.data.ProfileFields.checkWire(kind,id,value,version)
             "favorite"->{
                 com.rehab2.data.TvBookmarks.checkWire(id,value,version)
             }

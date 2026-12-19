@@ -1,6 +1,8 @@
 package com.rehab2.data
 
 import android.content.Context
+import com.rehab2.aac.DevelopmentDrafts
+import com.rehab2.aac.SharedProposal
 import com.rehab2.aac.LiveReporting
 import com.rehab2.aac.ScheduledReports
 import com.rehab2.calls.CallContactStore
@@ -39,6 +41,12 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         if(ProfileFields.enabled(g.version,"contact")){
             for((id,contact) in directory())result[Ref("contact",id)]=ProfileFields.contact(contact)
         }
+        if(ProfileFields.enabled(g.version,"proposal")){
+            for(row in DevelopmentDrafts.rows(c,g.local)){
+                val raw=SharedProposal.encode(row)?:continue
+                result[Ref("proposal",row.getString("id"))]=raw
+            }
+        }
         allowed()
         return result
     }
@@ -62,6 +70,7 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         when(r.kind){
             "profile"->SettingsStore(c,db).project(g,r.field,old,data)
             "reporting"->ScheduledReports.applyTimes(c,g.local,r.field,old,data,::allowed)
+            "proposal"->if(!DevelopmentDrafts.acceptWording(c,g.local,r.field,old,data,::allowed))return false
             "contact"->{
                 val before=directory()[r.field]
                 if(before!=null && (before.incoming || before.outgoing))return false
@@ -99,9 +108,9 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         check(selected.isNotEmpty() && (selected==decision.local || selected in view.choices))
         check(fields.read(view.ref)==view && (snapshot()[view.ref]?:"")==decision.local)
         if(selected!=decision.local)check(project(view,decision.local,selected))
+        check(snapshot()[view.ref]==selected)
         db.atomic{
             allowed()
-            check(snapshot()[view.ref]==selected)
             fields.publish(view,selected,journal,true)
             allowed()
         }
