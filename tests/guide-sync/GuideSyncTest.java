@@ -1,0 +1,87 @@
+import com.rehab2.data.*;
+import com.rehab2.patient.UsageStore;
+import com.rehab2.rehabilitation.*;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.KeyGenerator;
+import kotlin.Unit;
+import org.json.*;
+
+public class GuideSyncTest {
+    static int checks;
+    static String id(){return UUID.randomUUID().toString();}
+    static void ok(boolean v){checks++;if(!v)throw new AssertionError("case "+checks);}
+    static void rejects(Runnable block){
+        try{block.run();}catch(RuntimeException e){checks++;return;}
+        throw new AssertionError("unexpected acceptance "+checks);
+    }
+    static JSONObject page(JSONObject event,long seq){
+        var entry=new JSONObject(event.toString()).put("revision",1).put("sequence",seq);
+        return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
+    }
+    public static void main(String[] args)throws Exception{
+        var db=new RehabDatabase();
+        String a=id(),b=id(),other=id(),shared=id(),event=id();
+        for(String owner:List.of(a,b,other))db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var one=new PersonalGuide(db,a);
+        var two=new PersonalGuide(db,b);
+        var p=two.permission();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var left=new ProfileJournal(db,a,shared,1,new OutboxScope("A",1,"catalog","A"),()->key);
+        var right=new ProfileJournal(db,b,shared,1,new OutboxScope("B",1,"catalog","B"),()->key);
+        one.choice("music","uk",one.permission(),System.currentTimeMillis());
+        var choice=one.events(false).get(0);
+        String cid=choice.getString("eventId");
+        left.enqueue(new ProfileDelta(shared,"aiMemory",cid,cid,0,false),choice.toString().getBytes(StandardCharsets.UTF_8));
+        var packet=page(left.pending().get(0),1);
+        ok(!packet.toString().contains("music"));
+        rejects(()->right.receive(0,packet,(d,raw)->{
+            two.mergeChoice(new JSONObject(new String(raw,StandardCharsets.UTF_8)),p);
+            throw new IllegalStateException("interrupted");
+        }));
+        ok(two.events(false).isEmpty()&&right.cursor()==0);
+        right.receive(0,packet,(d,raw)->{
+            two.mergeChoice(new JSONObject(new String(raw,StandardCharsets.UTF_8)),p);
+            right.rememberRemote(d.eventId);
+            return Unit.INSTANCE;
+        });
+        ok(right.has(cid)&&right.cursor()==1);
+        two.mergeChoice(choice,p);
+        ok(two.events(false).size()==1&&new PersonalGuide(db,other).events(false).isEmpty());
+        rejects(()->two.mergeChoice(new JSONObject(choice.toString()).put("exercise","games"),p));
+        rejects(()->right.receive(0,packet,(d,raw)->Unit.INSTANCE));
+        var practice=new JSONObject().put("eventId",id()).put("at",1L).put("durationMs",250L);
+        ok(GuideExchange.INSTANCE.same(practice,new JSONObject(practice.toString())));
+        two.reset();
+        var reset=two.resetEvent(p);
+        String rid=reset.getString("eventId");
+        long now=System.currentTimeMillis();
+        one.mergeReset(rid,reset,one.permission(),now);
+        one.mergeReset(rid,reset,one.permission(),now);
+        ok(one.events(false).isEmpty()&&one.events(true).size()==1&&one.resetEvent(one.permission())==null);
+        one.mergeChoice(choice,one.permission());
+        ok(one.events(false).isEmpty());
+        rejects(()->one.mergeReset(rid,new JSONObject(reset.toString()).put("at",now+999999),p,now));
+        var guide=GuideExchange.INSTANCE;
+        var local=new JSONObject().put("module","learning").put("exercise","colors_spoken_image")
+            .put("category","colors").put("at",now).put("language","uk").put("level",2)
+            .put("guideRevision",1).put("outcome","COMPLETED").put("correct",3).put("incorrect",0)
+            .put("repeats",0).put("help",0).put("pauses",0).put("durationMs",1000)
+            .put("target","synthetic-private").put("photo","synthetic-private");
+        var data=guide.local(a,event,local,p);
+        ok(!data.toString().contains("private")&&!data.has("guideRevision"));
+        guide.receive(db,b,event,data,p);guide.receive(db,b,event,data,p);
+        ok(guide.imported(db,b).size()==1&&guide.imported(db,other).isEmpty());
+        rejects(()->guide.receive(db,b,event,new JSONObject(data.toString()).put("correct",2),p));
+        rejects(()->guide.receive(db,b,event,new JSONObject(data.toString()).put("photo","foreign"),p));
+        ok(guide.local(a,id(),local.put("outcome","PAUSED"),p)==null);
+        db.put(b,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        rejects(()->guide.receive(db,b,event,data,p));
+        rejects(()->two.mergeChoice(choice,p));
+        ok(guide.imported(db,b).isEmpty()&&two.events(false).isEmpty());
+        db.put(b,"state","usage_settings",2,new JSONObject().put("tracking",true));
+        ok(guide.imported(db,b).isEmpty()&&two.resetEvent(two.permission())==null);
+        ok(one.events(true).size()==1);
+        System.out.println("GuideSync OK "+checks+" checks with compiled Android logic and synthetic store");
+    }
+}

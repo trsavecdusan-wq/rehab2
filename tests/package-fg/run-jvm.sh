@@ -13,6 +13,10 @@ test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/OutboxScopeTest.java
 java -cp "build/package-fg-jvm:$cp" OutboxScopeTest
+# Isolate the synthetic store and Android Base64 stand-in from all other tests.
+mkdir -p build/guide-jvm
+javac -encoding UTF-8 -cp "$cp" -d build/guide-jvm tests/guide-sync/*.java
+java -cp "build/guide-jvm:$cp" GuideSyncTest
 # Separate JVM classpath: do not substitute the Android Os stub for host atomic moves.
 mkdir -p build/s0-images-jvm
 javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/patient-images/PatientImageStoreTest.java tests/patient-images/PatientProfileSwitcherTest.java tests/patient-images/SeedImportTest.java tests/patient-images/MigrationBackupTest.java tests/patient-images/PersonalIconZipTest.java tests/patient-images/ImageRestoreTest.java tests/patient-images/GridTransactionTest.java

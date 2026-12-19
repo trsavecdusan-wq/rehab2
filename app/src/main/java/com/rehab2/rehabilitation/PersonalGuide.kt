@@ -11,13 +11,39 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val games=setOf("durak","easy","memory","objects","sorting","shapes","routine","puzzle","lesson")
         private const val KEY="individual_guide"
     }
-    private fun row()=db.list(owner,"state").firstOrNull{it.id==KEY}
+    private fun row()=db.record(owner,"state",KEY)
     fun permission()=UsageStore(db).permission(owner)
     fun since()=row()?.value?.optLong("since")?:0L
     fun reset()=db.atomic {
         val old=row()
         val value=old?.value?:JSONObject()
-        db.put(owner,"state",KEY,old?.revision?:0,value.put("since",System.currentTimeMillis()))
+        val now=maxOf(System.currentTimeMillis(),value.optLong("since"))
+        val p=permission()
+        value.remove("reset")
+        if(p.enabled)value.put("reset",JSONObject().put("eventId",java.util.UUID.randomUUID().toString())
+            .put("at",now).put("permission",p.revision))
+        db.put(owner,"state",KEY,old?.revision?:0,value.put("since",now))
+    }
+    fun resetEvent(p:UsageStore.Permission):JSONObject? {
+        check(p.enabled && permission()==p)
+        val reset=row()?.value?.optJSONObject("reset")?:return null
+        if(reset.optLong("permission")!=p.revision)return null
+        return JSONObject().put("eventId",reset.getString("eventId")).put("at",reset.getLong("at"))
+    }
+    fun mergeReset(id:String,event:JSONObject,p:UsageStore.Permission,now:Long)=db.atomic {
+        check(p.enabled && permission()==p)
+        GuideExchange.validateId(id)
+        require(event.length()==2 && event.get("eventId")==id)
+        val at=GuideExchange.number(event,"at",now+300000)
+        require(at>0)
+        val old=row()
+        val value=old?.value?:JSONObject()
+        // A reset is a monotone learning cutoff, not deletion of clinical results.
+        if(at>value.optLong("since")){
+            value.remove("reset")
+            db.put(owner,"state",KEY,old?.revision?:0,value.put("since",at))
+        }
+        Unit
     }
     fun events(includeBeforeReset:Boolean=false):List<JSONObject>{
         val p=permission()
@@ -33,12 +59,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val value=old?.value?:JSONObject()
         if(started<=value.optLong("since"))return@atomic
         val entries=if(value.optLong("revision")==p.revision)value.optJSONArray("events")?:JSONArray() else JSONArray()
-        while(entries.length()>=512)entries.remove(0)
-        entries.put(event.put("at",System.currentTimeMillis()).put("eventId",java.util.UUID.randomUUID().toString()))
-        db.put(owner,"state",KEY,old?.revision?:0,value.put("events",entries).put("revision",p.revision))
+        val added=event.put("at",System.currentTimeMillis()).put("eventId",java.util.UUID.randomUUID().toString())
+        val ordered=((0 until entries.length()).map{entries.getJSONObject(it)}+added)
+            .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
+        db.put(owner,"state",KEY,old?.revision?:0,value.put("events",JSONArray(ordered.takeLast(512))).put("revision",p.revision))
     }
     /** Import only validated, confirmed actions. Never infer a choice from a caller's speech. */
-    internal fun mergeChoice(event:JSONObject,permission:UsageStore.Permission):Unit = db.atomic {
+    fun mergeChoice(event:JSONObject,permission:UsageStore.Permission):Unit = db.atomic {
         check(permission.enabled && this.permission()==permission)
         val old=row()
         val value=old?.value?:JSONObject()
@@ -47,8 +74,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val list=(0 until entries.length()).map{entries.getJSONObject(it)}
         val existing=list.firstOrNull{it.optString("eventId")==event.getString("eventId")}
         if(existing!=null){
-            check(existing.keys().asSequence().toSet()==event.keys().asSequence().toSet() &&
-                existing.keys().asSequence().all{existing.get(it)==event.get(it)}){"PROFILE_EVENT_CONFLICT"}
+            check(GuideExchange.same(existing,event)){"PROFILE_EVENT_CONFLICT"}
             return@atomic
         }
         val ordered=(list+event).sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})

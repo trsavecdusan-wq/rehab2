@@ -103,8 +103,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(choices.isEmpty()){automatic=false;message.text=t("screen.learning.111ddb3020c0");return}
         work({
             val usage=com.rehab2.patient.UsageStore(repo.db).permission(owner)
-            val cut=PersonalGuide(repo.db,owner).since()
-            val history=if(!usage.enabled||settings.optBoolean("manual")) emptyList() else repo.results(owner).map{it.value}.filter{it.optLong("at")>cut}
+            val history=if(!usage.enabled||settings.optBoolean("manual")) emptyList() else repo.evidence(owner).filter{it.optString("module")=="learning"}
             val lang=settings.getString("wordLanguage")
             val k=ActivityGuide.order(choices,previousCategory,history,lang).first()
             val ids=LearningCatalog.items(k,lang,personal).map{it.id}
@@ -183,7 +182,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             if(CallNetwork.enabled(this))options.add("social")
             val cut=guide.since()
             val log=if(!p.enabled||s.optBoolean("manual"))emptyList() else
-                repo.db.list(owner,"result").map{it.value}.filter{it.optLong("at")>cut}+guide.events()
+                repo.evidence(owner)+guide.events()
             val observed=if(!p.enabled||s.optBoolean("manual"))emptyList() else
                 guide.intervals(maxOf(cut,started-28L*86400000),started).flatMap{(key,spans)->
                     spans.groupBy{ActivityGuide.since("day",it.start)}.map{(day,_)->
@@ -235,7 +234,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             if(automatic&&(!foreground||CallNetwork.active!=null)){home();return@work}
             level=if(automatic&&!settings.optBoolean("manual"))proposal.level.coerceAtMost(3) else proposal.level;session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
-            record=JSONObject().put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
+            record=JSONObject().put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
             transition();page(LearningCatalog.mode(mode,uiLanguage()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uiLanguage())

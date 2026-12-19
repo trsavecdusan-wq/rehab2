@@ -7,6 +7,7 @@ import com.rehab2.aac.LiveReporting
 import com.rehab2.calls.CallNetwork
 import com.rehab2.patient.PatientUsage
 import com.rehab2.patient.UsageStore
+import com.rehab2.rehabilitation.GuideExchange
 import com.rehab2.rehabilitation.LearningCatalog
 import com.rehab2.rehabilitation.PersonalGuide
 import com.rehab2.security.DeviceKey
@@ -145,7 +146,7 @@ internal object ProfileExchange {
             if(!grant.authorized(access))throw PermissionChanged()
         }
         allowed()
-        val identity=JSONObject().put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
+        val identity=JSONObject().put("exchangeVersion",2).put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
             .put("catalog",grant.catalog).put("inventory",grant.inventory)
         fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
             allowed()
@@ -192,6 +193,15 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
+            val reviewed=server.optInt("exchangeVersion",1)==2
+            if(reviewed){
+                guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
+                for(record in db.list(patient,"result")){
+                    if(journal.has(record.id))continue
+                    val summary=GuideExchange.local(patient,record.id,record.value,permission)?:continue
+                    offer("learning",record.id,summary)
+                }
+            }
             // Pre-ID history remains local. Never assign a fresh event ID on every scan.
             for(row in guide.events())if(row.has("eventId"))offer("aiMemory",row.getString("eventId"),choice(row))
             for(record in db.list(patient,"observation")){
@@ -210,6 +220,7 @@ internal object ProfileExchange {
                 }
             }
             for(event in journal.pending().take(24)){
+                if(!reviewed && event.getString("kind") !in setOf("statistics","aiMemory"))return@let "review"
                 allowed()
                 val response=try{request("push"){put("event",event)}}catch(e:LiveBackend.HttpFailure){
                     if(e.code!=409)throw e
@@ -232,9 +243,20 @@ internal object ProfileExchange {
                             segment.put("permissionRevision",permission.revision)
                             check(usage.append(patient,value.getString("activity"),value.getString("session"),segment))
                         }
+                        "progress"->{
+                            check(reviewed)
+                            guide.mergeReset(delta.id,value,permission,System.currentTimeMillis())
+                        }
+                        "learning"->{
+                            check(reviewed)
+                            GuideExchange.receive(db,patient,delta.id,value,permission)
+                        }
                         "aiMemory"->{
                             require(value.getString("eventId")==delta.id)
-                            guide.mergeChoice(choice(value),permission)
+                            val normalized=choice(value)
+                            require(GuideExchange.same(value,normalized))
+                            require(normalized.getLong("at")<=System.currentTimeMillis()+300000)
+                            guide.mergeChoice(normalized,permission)
                         }
                         else->error("UNSUPPORTED_DELTA")
                     }

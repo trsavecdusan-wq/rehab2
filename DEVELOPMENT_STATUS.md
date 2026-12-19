@@ -14,6 +14,10 @@ TEST_RESULTS: Razvojna gradnja 43994f3e in ciljni CI potrjeni na GitHubu. Zadnja
 UPDATED_AT: 2026-12-19
 ```
 
+## AI07, AI08, AI15, SYNC05 in SYNC06 · individualno učenje
+
+[CI 50487815707](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50487815707) je na 874522e9 potrdil vseh 11 preizkusov strežniške sinhronizacije. Po odobritvi protokola 2 tablica prenese mejo ponastavitve naučenih prilagoditev in povzetke zaključenih učnih nalog ter iger. Podatki brez označene veljavne privolitve ostanejo lokalni. Čas ponastavitve omeji uporabo dokazov pri učenju in pusti klinične rezultate nedotaknjene. Preverjanje uporablja prevedene razrede Android, nadomestno podatkovno zbirko in sintetične identitete.
+
 ## Nadaljevanje po 298c2520 · oddaljena integracija
 
 Izhodiščni register vsebuje 55 zahtev. V njem je bilo 5 programskih oznak DA, 49 DELNO in ena brez oznake. Pri AI08 že obstaja del poti prek PersonalGuide in ProfileExchange. Preverjanje celotne poti ostaja odprto. Za ta sklop uporabljamo gostovane izvajalce, prevajanje razredov Android brez pakiranja APK in izmišljene podatke.
