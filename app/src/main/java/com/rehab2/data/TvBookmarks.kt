@@ -41,6 +41,18 @@ internal class TvBookmarks(
         require(source.matches(hex))
         return "tv_"+digest("$space:$source")
     }
+    // A compact index allows protected status to surface pending human
+    // decisions without listing the entire profile or revealing the sources.
+    private val conflictKey="tv_conflict_"+space
+    fun conflicts()=db.record(local,"state",conflictKey)?.value?.length()?:0
+    private fun updateConflict(source:String,heads:JSONObject){
+        val row=db.record(local,"state",conflictKey)
+        val index=row?.value?:JSONObject()
+        val unresolved=heads.keys().asSequence().map{heads.get(it) as Boolean}.toSet().size>1
+        if(index.has(source)==unresolved)return
+        if(unresolved)index.put(source,true) else index.remove(source)
+        db.put(local,"state",conflictKey,row?.revision?:0,index)
+    }
     data class Mark(val revision:Long,val starred:Boolean,val conflict:Boolean)
     fun read(source:String):Mark{
         val row=db.record(local,"state",key(source))?:return Mark(0,false,false)
@@ -72,6 +84,7 @@ internal class TvBookmarks(
         heads.put(id,star)
         check(heads.length()<=24 && seen.length()<4096)
         seen.put(id,hash)
+        updateConflict(source,heads)
         db.put(local,"state",key,row?.revision?:0,JSONObject().put("heads",heads).put("seen",seen))
     }
 

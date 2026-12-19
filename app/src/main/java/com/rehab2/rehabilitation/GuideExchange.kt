@@ -243,9 +243,9 @@ internal object GuideExchange {
     /** Use the same scoring rules on both tablets. Puzzle identity stays local. */
     fun gameLevel(records:List<JSONObject>,owner:String,kind:String,lang:String,level:Int):Int{
         if(kind !in setOf("memory","sorting","garden","butterfly","bubbles") || ChoiceOrigin.current(owner)!="patient")return level
-        val recent=records.filter{it.optString("module")=="games" && ChoiceOrigin.personal(it) &&
+        val recent=ChoiceOrigin.unambiguous(records).filter{it.optString("module")=="games" && ChoiceOrigin.personal(it) &&
             it.optString("context")=="individual" && it.optString("exercise")==kind && it.optString("language")==lang &&
-            it.has("eventId")}.distinctBy{it.getString("eventId")}.takeLast(3)
+            it.has("eventId")}.sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.getString("eventId")}).takeLast(3)
         if(recent.size!=3)return level
         val normalized=runCatching{
             recent.map{r->
@@ -265,6 +265,39 @@ internal object GuideExchange {
                 maxOf(if(memory)2 else 1,level-1)
             else->level
         }
+    }
+
+    /** Only compare the last four independent attempts. In particular a
+     * replaced photograph can retain its local ID, but not its fingerprint.
+     * A remote summary has no photo identity. Never use it to identify one. */
+    fun withSupport(records:List<JSONObject>,owner:String,kind:String,lang:String,level:Int,next:Int,
+                    photo:String?,fingerprint:String?):Int{
+        val actor=ChoiceOrigin.ticket(owner)?:return level
+        if(kind !in games || kind in setOf("coffee","memories"))return level
+        val minimum=if(kind=="memory")2 else 1
+        if(level !in minimum..6 || next !in minimum..6)return level
+        val attempts=ChoiceOrigin.unambiguous(records).filter{
+            it.optString("module")=="games" && it.optString("exercise")==kind &&
+                it.optString("language")==lang && it.optString("context")=="individual" && ChoiceOrigin.personal(it)
+        }.sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.getString("eventId")}).takeLast(4)
+        val lower=attempts.size==4 && attempts.all{v->
+            runCatching{
+                val id=v.getString("eventId")
+                if(v.has("game"))GameRecord.validate(owner,id,v)
+                else {
+                    if(kind=="puzzle")return@runCatching false
+                    require(same(v,summary(id,v)))
+                }
+                val help=v.opt("help")
+                v.getString("outcome")=="COMPLETED" && number(v,"level",6)==level.toLong() &&
+                    (help is Int || help is Long) && number(v,"help",1000000)>=0 &&
+                    (kind!="puzzle" || (photo!=null && fingerprint!=null &&
+                        v.getJSONObject("game").getString("photo")==photo &&
+                        v.getJSONObject("game").getString("fingerprint")==fingerprint))
+            }.getOrDefault(false)
+        } && attempts.count{it.getInt("help")>0}>=3
+        if(!ChoiceOrigin.accepts(owner,actor))return level
+        return if(lower)(level-1).coerceAtLeast(minimum) else next
     }
 
     /** Resetting recommendations must not rewrite earlier clinical totals. */

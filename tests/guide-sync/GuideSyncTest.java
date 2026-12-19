@@ -1210,12 +1210,22 @@ public class GuideSyncTest {
         ok(new PersonalGuide(left,a).events(false).isEmpty() && new PersonalGuide(right,b).events(false).isEmpty());
         String concurrent=id();
         var independent=new JSONObject().put("eventId",concurrent).put("source",source).put("star",true).put("parents",new JSONArray());
+        ok(second.conflicts()==0);
+        rejects(()->right.atomic(()->{
+            check.apply(concurrent,independent);
+            if(check.conflicts()!=1)throw new AssertionError();
+            throw new IllegalStateException("before commit");
+        }));
+        ok(check.conflicts()==0 && check.read(source).equals(remove));
         check.apply(concurrent,independent);
+        ok(new TvBookmarks(right,b,shared,7).conflicts()==1);
+        ok(new TvBookmarks(right,b,shared,8).conflicts()==0 && first.conflicts()==0);
         ok(check.read(source).getConflict() && !check.read(source).getStarred());
         rejects(()->check.apply(concurrent,new JSONObject(independent.toString()).put("star",false)));
         rejects(()->check.edit(source,remove,true,in,()->true));
         var resolved=check.edit(source,check.read(source),false,in,()->true);
         ok(!resolved.getStarred()&&!resolved.getConflict());
+        ok(new TvBookmarks(right,b,shared,7).conflicts()==0);
         check.apply(concurrent,independent);
         ok(check.read(source).equals(resolved));
         for(var bad:List.of(new JSONObject(independent.toString()).put("url","synthetic"),
@@ -1231,7 +1241,69 @@ public class GuideSyncTest {
         ok(check.read(source).equals(resolved));
         System.out.println("TV bookmark transactions OK "+(checks-start)+" checks");
     }
+    static void verifiedGameHelp(){
+        int start=checks;
+        var guide=GuideExchange.INSTANCE;
+        String owner=id(),other=id(),photo=id(),print="9".repeat(64);
+        var roles=ChoiceOrigin.INSTANCE;
+        roles.begin(owner,"patient");
+        for(String lang:List.of("sl","uk")){
+            for(String kind:List.of("garden","sorting","butterfly","bubbles","memory","blocks","memories","coffee","puzzle")){
+                var attempts=new ArrayList<JSONObject>();
+                for(int n=0;n<4;n++){
+                    String uid=id();
+                    var value=new JSONObject().put("eventId",uid).put("at",n+10).put("level",3)
+                        .put("module","games").put("exercise",kind).put("outcome","COMPLETED")
+                        .put("language",lang).put("proof",2).put("actor","patient").put("context","individual")
+                        .put("help",n==0?0:1).put("pauses",0).put("correct",kind.equals("blocks")?0:3)
+                        .put("incorrect",0).put("durationMs",2500);
+                    if(kind.equals("puzzle")){
+                        var game=new PhotoPuzzle(3,photo,print,n);
+                        for(int i=0;i<game.getSize();i++){game.select(i);game.place(i);}
+                        value.put("game",game.snapshot()).put("patient",owner).put("session",uid)
+                            .put("sequence",1).put("generation",1);
+                    }
+                    attempts.add(value);
+                }
+                boolean voluntary=kind.equals("memories")||kind.equals("coffee");
+                int expected=voluntary?3:2;
+                ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,print)==expected);
+                Collections.reverse(attempts);
+                ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,print)==expected);
+                ok(guide.withSupport(attempts,other,kind,lang,3,3,photo,print)==3);
+                ok(guide.withSupport(attempts,owner,kind,lang.equals("sl")?"uk":"sl",3,3,photo,print)==3);
+                ok(guide.withSupport(Collections.nCopies(4,attempts.get(0)),owner,kind,lang,3,3,photo,print)==3);
+                if(kind.equals("puzzle")){
+                    ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,"8".repeat(64))==3);
+                    ok(guide.withSupport(attempts,owner,kind,lang,3,3,id(),print)==3);
+                    ok(guide.withSupport(attempts,owner,kind,lang,3,3,null,null)==3);
+                    ok(GameRecord.INSTANCE.puzzleProposal(attempts,owner,lang,3,photo,print)==3);
+                }
+                var late=new JSONObject(attempts.get(0).toString()).put("actor","assistant");
+                attempts.add(late);
+                ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,print)==3);
+                attempts.remove(late);
+                attempts.get(0).put("outcome","STOPPED");
+                ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,print)==3);
+                attempts.get(0).put("outcome","COMPLETED").put("help","1");
+                ok(guide.withSupport(attempts,owner,kind,lang,3,3,photo,print)==3);
+                attempts.forEach(row->row.put("help",0));
+                if(kind.equals("puzzle")){
+                    ok(GameRecord.INSTANCE.puzzleProposal(attempts,owner,lang,3,photo,print)==4);
+                    ok(GameRecord.INSTANCE.puzzleProposal(attempts,owner,lang,3,photo,"8".repeat(64))==3);
+                }else if(!voluntary&&!kind.equals("blocks")){
+                    ok(guide.gameLevel(attempts,owner,kind,lang,3)==4);
+                    var disputed=new ArrayList<>(attempts.subList(0,3));
+                    disputed.add(late);
+                    ok(guide.gameLevel(disputed,owner,kind,lang,3)==3);
+                }
+            }
+        }
+        roles.end();
+        System.out.println("Game assistance and photo identity OK "+(checks-start)+" checks");
+    }
     public static void main(String[] args)throws Exception{
+        verifiedGameHelp();
         tvBookmarks();
         answerPause();
         verifiedPhotoApproval();

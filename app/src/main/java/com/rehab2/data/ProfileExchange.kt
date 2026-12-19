@@ -101,7 +101,8 @@ internal object ProfileExchange {
         .put("permission",g.permission).put("catalog",g.catalog).put("inventory",g.inventory)
 
     data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
-                      val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0)
+                      val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0,
+                      val tvConflicts:Int?=null)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
         if(!g.active())return Status("denied")
@@ -116,7 +117,8 @@ internal object ProfileExchange {
                 }
             }
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
-                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"))
+                states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"),
+                if(g.version==4 && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch).conflicts() else null)
         }
     }
 

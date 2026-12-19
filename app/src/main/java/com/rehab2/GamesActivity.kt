@@ -242,11 +242,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 in TargetGame.kinds->GameRecord.targetProposal(history,owner,kind,lang,default)
                 else->default
             }
-            val recent=history.filter{it.optString("exercise")==kind&&it.optString("language")==lang&&
-                it.optInt("level")==default&&it.optString("outcome")=="COMPLETED"&&
-                (kind!="puzzle"||it.optJSONObject("game")?.optString("photo")==photo?.id)}.takeLast(4)
-            val suggested=if(kind !in listOf("coffee","memories")&&recent.size==4&&recent.count{it.optInt("help")>0}>=3)
-                (default-1).coerceAtLeast(levels.first()) else next
+            val suggested=GuideExchange.withSupport(history,owner,kind,lang,default,next,photo?.id,photo?.fingerprint)
             if(suggested!=default&&suggested in levels){
                 initial=suggested
                 select.setSelection(levels.indexOf(suggested))

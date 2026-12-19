@@ -833,6 +833,8 @@
   "tv.title": "TV / VIDEO",
   "tv.back": "NAZAJ V KOMUNIKATOR",
   "tv.radio": "RADIO · VSE POSTAJE",
+  "profile.sync.tvScope": "Prenos vključuje dejavnosti, statistiko in oznake priljubljenih TV-virov.",
+  "profile.sync.tvConflict": "Različne oznake preverite v TV / VIDEO. Odprtih odločitev",
   "profile.sync.tvApproval": "Dovolim tudi izmenjavo oznak priljubljenih TV-virov (v4). Izberite na obeh tablicah ob izvozu zahtevka in uvozu odobritve. Povezave in prijavni podatki se ne prenašajo.",
   "tv.addStar": "☆ Dodaj med priljubljene",
   "tv.removeStar": "★ Odstrani iz priljubljenih",
