@@ -5,14 +5,20 @@ CURRENT_PACKAGE: BETA 1 / 60 zahtev · 1.2.1094 / 11282 · preverjanje razvojneg
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
-NEXT_PACKAGE: Na isti kodi opraviti skupno regresijo. Razvojni APK samo po uspehu. Fizični sprejem in produkcija ostaneta ločena.
+NEXT_PACKAGE: Preveri razvojni APK iz iste izvorne kode. Fizični sprejem in produkcija ostaneta ločena.
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
-USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
-SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: 8e2a727c · Android 15.157 preverjanj GuideSync in en neuspešen HTTP. 8934a734 · po popravku 217 od 217 strežniških testov.
+USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, produkcijskega podpisovanja ali produkcijskih podatkov.
+SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez produkcijskega podpisa. Brez javnega OTA.
+TEST_RESULTS: 45b0a4ba · skupna oddaljena regresija uspešna · GitHub Actions 50546735508
 UPDATED_AT: 2026-12-19
 ```
+
+### Skupna regresija 1.2.1094 / 11282
+
+[GitHub Actions za 45b0a4ba](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50546735508) · oba opravila uspešna na gostovanih izvajalnikih. Med preverjanji so bili 217 strežniških testov, vseh 1.024 kombinacij obsegov dovoljenj, 18 preizkusov slikovne storitve, 271 preverjanj varnega zapisovanja ob izpadih in 15.157 preverjanj GuideSync s prevedeno logiko Androida in sintetično shrambo. Pregled se ujema s 60 ID-ji. Presoja programske izvedbe ostaja 56 DA in 4 DELNO. Fizičnih preizkusov te različice ni bilo.
+
+Naslednji korak z nespremenjeno izvorno kodo je en razvojni APK. V [zagonih razvojne veje](https://github.com/trsavecdusan-wq/rehab2/actions/workflows/android.yml?query=branch%3Acodex%2Fdevelopment-package-f-g) preveri uspeh opravila build-debug za ta dokumentacijski commit in datoteko `debug-verification.json` ob APK. Podpis debug ne dovoljuje nadgradnje obstoječih naprav. Pred morebitno namestitvijo so potrebni potrjena varnost računalnika, ustrezen redni podpis, preverjena kopija in pot povrnitve po [kontrolnem seznamu](docs/BETA_1_PHYSICAL_CHECKLIST.md).
 
 ### Pregled 60 zahtev za 1.2.1094 / 11282
 

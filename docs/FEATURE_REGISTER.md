@@ -2,6 +2,12 @@
 
 Pregled različice 1.2.1094 · kandidat v oddaljenem okolju, prejšnje meritve so zgodovinske · 19. 12. 2026
 
+### Skupna regresija 1.2.1094 / 11282
+
+[GitHub Actions za 45b0a4ba](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50546735508) · oba opravila uspešna na gostovanih izvajalnikih. Med preverjanji so bili 217 strežniških testov, vseh 1.024 kombinacij obsegov dovoljenj, 18 preizkusov slikovne storitve, 271 preverjanj varnega zapisovanja ob izpadih in 15.157 preverjanj GuideSync s prevedeno logiko Androida in sintetično shrambo. Pregled se ujema s 60 ID-ji. Presoja programske izvedbe ostaja 56 DA in 4 DELNO. Fizičnih preizkusov te različice ni bilo.
+
+Naslednji korak z nespremenjeno izvorno kodo je en razvojni APK. V [zagonih razvojne veje](https://github.com/trsavecdusan-wq/rehab2/actions/workflows/android.yml?query=branch%3Acodex%2Fdevelopment-package-f-g) preveri uspeh opravila build-debug za ta dokumentacijski commit in datoteko `debug-verification.json` ob APK. Podpis debug ne dovoljuje nadgradnje obstoječih naprav. Pred morebitno namestitvijo so potrebni potrjena varnost računalnika, ustrezen redni podpis, preverjena kopija in pot povrnitve po [kontrolnem seznamu](BETA_1_PHYSICAL_CHECKLIST.md).
+
 ### Pregled 60 zahtev za 1.2.1094 / 11282
 
 Razvojni pregled na veji `codex/development-package-f-g` od `746fc6eb`. Dokazi za to različico so oddaljeni. V stolpcu za izvedbo je DA ocena, da je zahtevana programska pot povezana in da ima ustrezen dokaz iz pregleda in preizkusov. Niti ta ocena niti število preverjanj ne potrjujeta delovanja na fizični napravi. V vrsticah ima prednost zapis 1094. Starejši dokazi in takratne odprte naloge ostajajo zgodovina. Pri nobeni od 60 zahtev za to različico še ni fizičnega ali uporabniškega sprejema.
