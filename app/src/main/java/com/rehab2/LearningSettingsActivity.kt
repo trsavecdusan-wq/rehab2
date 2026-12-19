@@ -235,7 +235,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             val guide=PersonalGuide(repo.db,owner)
             val cut=guide.since()
             val rows=(repo.db.list(owner,"result").map{it.value}.filter{it.optString("module") in setOf("learning","games","drawing")}+
-                guide.events(true).filter{it.optString("module")!="choice"}).filter{it.optLong("at") in from..now}
+                guide.history(guide.permission(),true).filter{it.optString("module")!="choice" && it.optLong("at") in from..now}
+                    .toList()).filter{it.optLong("at") in from..now}
             val allowed=data.optJSONArray("allowed")
             val categories=LearningCatalog.categories.filter{key->(allowed==null||(0 until allowed.length()).any{allowed.optString(it)==key})&&
                 (key!="personal"||repo.photos(owner).size>=2)}

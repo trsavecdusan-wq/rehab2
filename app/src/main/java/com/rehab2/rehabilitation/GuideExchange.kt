@@ -164,7 +164,7 @@ internal object GuideExchange {
                 local(owner,r.id,r.value,p)?.let{add(it)}
         }
         imported(db,owner).forEach{add(it)}
-        guide.events(true).filter{it.has("eventId") && it.optString("module") in setOf("practice","video","music")}.forEach{add(it)}
+        guide.history(p,true).filter{it.has("eventId") && it.optString("module") in setOf("practice","video","music")}.forEach{add(it)}
         check(guide.permission()==p)
         rows.values.toList()
     }

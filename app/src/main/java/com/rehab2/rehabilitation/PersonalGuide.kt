@@ -54,6 +54,62 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val entries=value.optJSONArray("events")?:return emptyList()
         return (0 until entries.length()).mapNotNull{entries.optJSONObject(it)}.filter{includeBeforeReset||it.optLong("at")>value.optLong("since")}
     }
+    // The ranking window is deliberately bounded. Reports and an offline
+    // outbox must still see older entries until the permission revision changes.
+    private fun pageKey(revision:Long,index:Long)="guide_page_${revision}_$index"
+    private fun archiveSize(value:JSONObject,p:UsageStore.Permission):Long =
+        if(value.optLong("revision")==p.revision)value.optLong("archived").also{require(it>=0)} else 0L
+    private fun page(revision:Long,index:Long,record:RehabDatabase.Record?=db.record(owner,"state",pageKey(revision,index))):JSONArray{
+        val value=checkNotNull(record).value
+        check(value.getLong("revision")==revision && value.getLong("index")==index)
+        return value.getJSONArray("events")
+    }
+    private fun persist(value:JSONObject,expected:Long,p:UsageStore.Permission,ordered:List<JSONObject>,valid:()->Boolean={true}){
+        check(ordered.size<=513)
+        var size=archiveSize(value,p)
+        if(ordered.size>512){
+            val index=size/128
+            val key=pageKey(p.revision,index)
+            val row=db.record(owner,"state",key)
+            val items=if(row==null)JSONArray() else page(p.revision,index,row)
+            check(items.length().toLong()==size%128)
+            db.put(owner,"state",key,row?.revision?:0,JSONObject().put("revision",p.revision)
+                .put("index",index).put("events",items.put(ordered.first())))
+            size++
+        }
+        check(permission()==p && valid())
+        db.put(owner,"state",KEY,expected,value.put("events",JSONArray(ordered.takeLast(512)))
+            .put("revision",p.revision).put("archived",size))
+    }
+    /** Snapshot the head before reading append-only pages. Ignore a concurrent
+     * append past the snapshot boundary. Never advance on a missing page. */
+    fun history(p:UsageStore.Permission,includeBeforeReset:Boolean):Sequence<JSONObject> = sequence {
+        if(!p.enabled)return@sequence
+        check(permission()==p)
+        val head=row()?.value?:return@sequence
+        if(head.optLong("revision")!=p.revision)return@sequence
+        val size=archiveSize(head,p)
+        val cut=head.optLong("since")
+        var read=0L
+        while(read<size){
+            check(permission()==p)
+            val items=page(p.revision,read/128)
+            val n=minOf(128L,size-read).toInt()
+            check(items.length() in n..128)
+            for(i in 0 until n){
+                val event=items.getJSONObject(i)
+                if(includeBeforeReset||event.optLong("at")>cut)yield(event)
+            }
+            read+=n
+        }
+        check(permission()==p)
+        val entries=head.optJSONArray("events")?:JSONArray()
+        for(i in 0 until entries.length()){
+            val event=entries.getJSONObject(i)
+            if(includeBeforeReset||event.optLong("at")>cut)yield(event)
+        }
+        check(permission()==p)
+    }
     private fun append(event:JSONObject,p:UsageStore.Permission,started:Long,valid:()->Boolean={true})=db.atomic {
         if(!p.enabled||permission()!=p||!valid())return@atomic
         val old=row()
@@ -64,7 +120,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val ordered=((0 until entries.length()).map{entries.getJSONObject(it)}+added)
             .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
         if(!valid()){event.remove("eventId");return@atomic}
-        db.put(owner,"state",KEY,old?.revision?:0,value.put("events",JSONArray(ordered.takeLast(512))).put("revision",p.revision))
+        persist(value,old?.revision?:0,p,ordered,valid)
     }
     /** Import only validated, confirmed actions. Never infer a choice from a caller's speech. */
     fun mergeChoice(event:JSONObject,permission:UsageStore.Permission):Unit = db.atomic {
@@ -75,12 +131,15 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val entries=if(value.optLong("revision")==permission.revision)value.optJSONArray("events")?:JSONArray() else JSONArray()
         val list=(0 until entries.length()).map{entries.getJSONObject(it)}
         val existing=list.firstOrNull{it.optString("eventId")==event.getString("eventId")}
+            ?: if(archiveSize(value,permission)>0)history(permission,true).firstOrNull{
+                it.optString("eventId")==event.getString("eventId")
+            } else null
         if(existing!=null){
             check(GuideExchange.same(existing,event)){"PROFILE_EVENT_CONFLICT"}
             return@atomic
         }
         val ordered=(list+event).sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
-        db.put(owner,"state",KEY,old?.revision?:0,value.put("events",JSONArray(ordered.takeLast(512))).put("revision",permission.revision))
+        persist(value,old?.revision?:0,permission,ordered)
     }
     fun practice(raw:String,lang:String,shared:Boolean,p:UsageStore.Permission,started:Long){
         require(raw.length<=512)

@@ -16,6 +16,8 @@ UPDATED_AT: 2026-12-19
 
 ## Dokazi med napravama in omejitve
 
+[AAC09 f04c42f7](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493334946) · 438 preverjanj GuideSync. Zavrnjene so bile spremenjene, prevelike in nedokončane slike, tudi če je bil izračunan nov povzetek. Preizkus 100 umetnih motivov meri meje izrezov. Število ročnih popravkov na resničnem listu še ni izmerjeno.
+
 [Preizkus e67c72e6](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492014513) je prestal 409 preverjanj GuideSync. Samostojno učenje in igre uporabijo en rezultat za isti dogodek. Povzetek druge tablice ne more postati igralna plošča za nadaljevanje. Menjava izvajalca ohrani rezultate in prepreči napačno pripisovanje. Podrobnosti o upravljanju članstva so v [postopku odobritve](docs/PROFILE_ENROLLMENT.md).
 
 [Preizkus 6746b1f2](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492422663) je odkril neposredno zapisane črke v izboru učne zbirke. Popravek uporablja obstoječi jezikovni ključ `content.learning.letters`. [Ponovitev 8c023e9a](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492682787) je uspešna. Preverjeni so jezika, zavrnjena zastarela odobritev ob ponovnem zagonu, zamenjava seje in časovne meritve z izmišljeno uro. Čas do prvega prikaza v zaščitenem pregledu je ocena do naslednjega okvirja. Meritve na napravi še ni.
@@ -115,11 +117,11 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | S0.6 | DELNO | [ApkTrust](app/src/main/java/com/rehab2/update/ApkTrust.kt) · [GitHubUpdateClient](app/src/main/java/com/rehab2/update/GitHubUpdateClient.kt) | — | Preizkus poti za povrnitev iz vsake izvorne različice | Ločeno odobrena obnova, isti podpis in brez OTA |
 | S0.7 | DELNO | [server.mjs](backend/server.mjs) | ✓ observation-stop.test.mjs | Preklic vseh vrst prenosa med izvajanjem | Brez pozne dostave po preklicu na obeh tablicah |
 | S0.8 | DELNO | [PatientSnapshot](app/src/main/java/com/rehab2/data/PatientSnapshot.kt) | ✓ PatientArchiveTest | Odprta merila vseh predhodnih vrstic | Dokazi treh naprav in ločen sprejem uporabnika |
-| AAC09 | DELNO | [SheetEditor](app/src/main/java/com/rehab2/SheetEditor.kt) | 7b940b10 in 7ca39be0 · 80 od 100 okvirjev v mejah, vseh 20 delnih označenih. Prekinitev in razveljavitev na JVM | Potrditi čitljivost, osebne slike, dejanski uvoz in povrnitev po prekinitvi na Androidu | 100 motivov, ročni popravki in povrnitev |
-| AAC10 | DELNO | [LessonCollections](app/src/main/java/com/rehab2/rehabilitation/LessonCollections.kt) | 7b940b10 · dosegljivih 10 kategorij, največ tri možnosti na strani, začasna skupina omejena na profil | Preveriti premor, vrnitev, glas in ohranitev napredka SL in UK na zaslonu | Obe vlogi, SL in UK, brez izgube napredka |
+| AAC09 | DELNO | [SheetEditor](app/src/main/java/com/rehab2/SheetEditor.kt) | f04c42f7 · preverjanje PNG, celovitosti in preklica razveljavitve. 80 od 100 okvirjev v mejah, vseh 20 delnih označenih. Prekinitev in razveljavitev na JVM | Potrditi čitljivost, osebne slike, dejanski uvoz in povrnitev po prekinitvi na Androidu | 100 motivov, ročni popravki in povrnitev |
+| AAC10 | DELNO | [LessonCollections](app/src/main/java/com/rehab2/rehabilitation/LessonCollections.kt) | 8c023e9a · dosegljivih 10 kategorij, največ tri možnosti na strani, začasna skupina omejena na profil | Preveriti premor, vrnitev, glas in ohranitev napredka SL in UK na zaslonu | Obe vlogi, SL in UK, brez izgube napredka |
 | AI18 | DELNO | [ChoiceOrigin](app/src/main/java/com/rehab2/rehabilitation/ChoiceOrigin.kt) | 7ca39be0 · 100 drugih dogodkov in 100 osebnih, preklic ob zapisu, ponovna seja | Preveriti nadaljevanje igre po spremembi vloge in zagon na napravi | 100 predstavitev in 100 izbir za ločena profila |
 | AI19 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | 7ca39be0 · 100 različnih vprašanj SL in 100 UK o pijači na JVM brez omrežja | Še druge teme, meritev P95 do dejanskega prikaza in ločeno prepoznava govora | 100 SL in 100 UK ter fizični P95 pod 500 ms |
-| AI20 | DELNO | [AnswerPolicy](app/src/main/java/com/rehab2/rehabilitation/AnswerPolicy.kt) | 7ca39be0 · simulatorki višjih ravni, zamuda, prekinitev, napačna ponudba in zavrnjen proračun | Višji ravni ostajata izključeni do ločene odobritve in meritev na cilju | Višji ravni sta izključeni do meritev in odobritve |
+| AI20 | DELNO | [AnswerPolicy](app/src/main/java/com/rehab2/rehabilitation/AnswerPolicy.kt) | 8c023e9a · simulaciji višjih ravni, zamuda, prekinitev, napačna ponudba in zavrnjen proračun | Višji ravni ostajata izključeni do ločene odobritve in meritev na cilju | Višji ravni sta izključeni do meritev in odobritve |
 
 <!-- end-beta55 -->
 

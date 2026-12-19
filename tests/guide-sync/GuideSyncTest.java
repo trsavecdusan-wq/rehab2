@@ -15,6 +15,45 @@ public class GuideSyncTest {
         try{block.run();}catch(RuntimeException e){checks++;return;}
         throw new AssertionError("unexpected acceptance "+checks);
     }
+    static void verifyOfflineHistory(){
+        var db=new RehabDatabase();
+        String owner=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var entries=new JSONArray();
+        for(int i=1;i<=512;i++)entries.put(new JSONObject().put("eventId",id()).put("at",i)
+            .put("module","music").put("track",id()).put("outcome","PLAYED"));
+        db.put(owner,"state","individual_guide",0,new JSONObject().put("revision",1).put("events",entries));
+        var memory=new PersonalGuide(db,owner);
+        var p=memory.permission();
+        var reports=GuideExchange.INSTANCE;
+        // Crash before commit rolls back both the overflow page and the head.
+        rejects(()->db.atomic(()->{
+            memory.music(id(),true,p,System.currentTimeMillis());
+            throw new IllegalStateException("interrupted");
+        }));
+        ok(db.record(owner,"state","guide_page_1_0")==null && memory.events(false).size()==512);
+        for(int i=0;i<129;i++)memory.music(id(),false,p,System.currentTimeMillis());
+        var reopened=new PersonalGuide(db,owner);
+        ok(reopened.events(false).size()==512 && db.record(owner,"state","guide_page_1_1")!=null);
+        var sent=new HashSet<String>();
+        reopened.history(p,false).iterator().forEachRemaining(e->sent.add(e.getString("eventId")));
+        ok(sent.size()==641 && sent.contains(entries.getJSONObject(0).getString("eventId")));
+        var original=entries.getJSONObject(0);
+        reopened.mergeChoice(original,p);
+        rejects(()->reopened.mergeChoice(new JSONObject(original.toString()).put("track",id()),p));
+        ok(reports.report(db,owner,1,6).size()==5 && reports.report(db,owner,0,Long.MAX_VALUE).size()==641);
+        var stream=reopened.history(p,true).iterator();
+        stream.next();
+        reopened.reset();
+        ok(!reopened.history(p,false).iterator().hasNext());
+        ok(reports.report(db,owner,0,Long.MAX_VALUE).size()==641);
+        db.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        rejects(()->stream.forEachRemaining(v->{}));
+        ok(reports.report(db,owner,0,Long.MAX_VALUE).isEmpty());
+        db.put(owner,"state","usage_settings",2,new JSONObject().put("tracking",true));
+        ok(!reopened.history(reopened.permission(),true).iterator().hasNext());
+        System.out.println("Offline guide: 641 unique events, 512 active, 129 archived, replay/reset/revocation checked");
+    }
     static JSONObject page(JSONObject event,long seq){
         var entry=new JSONObject(event.toString()).put("revision",1).put("sequence",seq);
         return new JSONObject().put("next",seq).put("records",new JSONArray().put(entry));
@@ -285,6 +324,7 @@ public class GuideSyncTest {
         db.put(b,"state","usage_settings",2,new JSONObject().put("tracking",true));
         ok(guide.imported(db,b).isEmpty()&&two.resetEvent(two.permission())==null);
         ok(one.events(true).size()==1);
+        verifyOfflineHistory();
         System.out.println("GuideSync OK "+checks+" checks with compiled Android logic and synthetic store");
     }
 }

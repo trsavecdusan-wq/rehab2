@@ -221,8 +221,13 @@ internal object ProfileExchange {
                 }
             }
             // Pre-ID history remains local. Never assign a fresh event ID on every scan.
-            for(row in guide.events())if(row.has("eventId") && (reviewed || (row.optString("module")!="answer" && !row.has("proof"))))
-                offer("aiMemory",row.getString("eventId"),choice(row))
+            for(entry in guide.history(permission,false)){
+                if(!entry.has("eventId") || (!reviewed && (entry.optString("module")=="answer" || entry.has("proof"))))continue
+                val id=entry.getString("eventId")
+                if(journal.has(id))continue
+                if(remaining==0){deferred=true;break}
+                offer("aiMemory",id,choice(entry))
+            }
             for(record in db.list(patient,"observation")){
                 val row=record.value
                 if(row.optString("module")!=PatientUsage.MODULE||row.optString("owner")!=patient)continue
