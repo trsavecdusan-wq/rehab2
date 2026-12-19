@@ -201,6 +201,14 @@ public final class ReviewedCatalog {
     /** Optional application-level check, after verifying the complete index and all
      * media. Does not expose source paths, write plaintext or fetch a second copy. */
     public synchronized boolean stage(int maxDownloads,LayoutCheck check)throws Exception {
+        return stage(maxDownloads,check,null);
+    }
+    /** Inspect types from the first authenticated chunk only. The buffer is borrowed
+     * and cleared on return. No result may be used until stage completes. */
+    public interface PrefixCheck {
+        void examine(String kind,byte[] prefix,int length)throws Exception;
+    }
+    public synchronized boolean stage(int maxDownloads,LayoutCheck check,PrefixCheck examine)throws Exception {
         guard(maxDownloads>=0&&maxDownloads<=32);
         budget=maxDownloads;
         byte[] index=receive(part("contentManifest","index",0));
@@ -240,7 +248,12 @@ public final class ReviewedCatalog {
                 byte[] bytes=receive(part(e.kind,e.id,offset/CHUNK));
                 if(bytes==null)return false;
                 try{guard(bytes.length==Math.min(CHUNK,e.length-offset));sha.update(bytes);
-                    if(capture)System.arraycopy(bytes,0,layout,offset,bytes.length);}
+                    if(capture)System.arraycopy(bytes,0,layout,offset,bytes.length);
+                    else if(offset==0 && examine!=null && !e.kind.equals("layout")){
+                        access.key();
+                        examine.examine(e.kind,bytes,e.length);
+                    }
+                }
                 finally{Arrays.fill(bytes,(byte)0);}
             }
             guard(hex(sha.digest()).equals(e.sha));

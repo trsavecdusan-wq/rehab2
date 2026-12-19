@@ -355,7 +355,7 @@ internal object ProfileExchange {
             catalogProof.clear()
             row.remove("verified")
             row.put("catalogState","local")
-        }else if(activityResult=="success"&&(manual||catalogState(row,grant) !in setOf("staged","graphChecked"))){
+        }else if(activityResult=="success"&&(manual||catalogState(row,grant) !in setOf("staged","graphChecked","typeMismatch"))){
             catalogProof.clear()
             row.remove("verified")
             val state=try {
@@ -382,13 +382,18 @@ internal object ProfileExchange {
                 }
                 val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{allowed();grant.key(c)},reader)
                 var graph=false
-                if(cache.stage(4){bytes,resources->
+                var typesMatch=true
+                if(cache.stage(4,{bytes,resources->
                     graph=com.rehab2.aac.AacTransferReview.verifiedGraph(bytes,resources)
-                }){
+                },{kind,head,length->
+                    if(!com.rehab2.aac.AacTransferReview.matches(kind,head,length))typesMatch=false
+                })){
                     allowed()
-                    catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
-                    row.put("verified",System.currentTimeMillis())
-                    if(graph)"graphChecked" else "staged"
+                    if(graph && !typesMatch)"typeMismatch" else {
+                        catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
+                        row.put("verified",System.currentTimeMillis())
+                        if(graph)"graphChecked" else "staged"
+                    }
                 }else "transferring"
             }catch(e:LiveBackend.HttpFailure){
                 if(e.code==401||e.code==403||e.code==412)throw e

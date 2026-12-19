@@ -86,5 +86,34 @@ class AacTransferReviewTest extends GuideSyncTest {
         AacCatalogueTest.denied(()->ReviewedCatalog.prepare(invalid,source,review::verify));
         AacCatalogueTest.denied(()->ReviewedCatalog.prepare(Map.of("../grid","layout"),source,review::verify));
         ok(client.stage(0,review::verify));
+        List<byte[]> borrowed=new ArrayList<>();
+        int[] bad={0};
+        ok(client.stage(0,review::verify,(kind,head,length)->{
+            borrowed.add(head);
+            if(!review.matches(kind,head,length))bad[0]++;
+        }));
+        ok(borrowed.size()==4 && bad[0]==3);
+        for(byte[] buf:borrowed)ok(Arrays.equals(buf,new byte[buf.length]));
+        var picture=new byte[24];
+        var header=java.nio.ByteBuffer.wrap(picture);
+        header.putLong(0x89504E470D0A1A0AL).putInt(13).putInt(0x49484452).putInt(1024).putInt(1024);
+        ok(review.matches("imageChunk",picture,picture.length));
+        ok(!review.matches("speechChunk",picture,picture.length));
+        header.putInt(16,0);
+        ok(!review.matches("imageChunk",picture,picture.length));
+        header.putInt(16,12000).putInt(20,12000);
+        ok(!review.matches("imageChunk",picture,picture.length));
+        var voice=new byte[ReviewedCatalog.CHUNK];
+        System.arraycopy("RIFF0000WAVE".getBytes(StandardCharsets.US_ASCII),0,voice,0,12);
+        ok(review.matches("speechChunk",voice,voice.length+1));
+        ok(!review.matches("imageChunk",voice,voice.length+1));
+        ok(!review.matches("translation",voice,voice.length+1));
+        var label="Hvala Дякую".getBytes(StandardCharsets.UTF_8);
+        ok(review.matches("translation",label,label.length));
+        label[0]=(byte)255;
+        ok(!review.matches("translation",label,label.length));
+        for(int i=0;i<12;i++)
+            ok(!review.matches("speechChunk",new byte[i],i));
+        AacCatalogueTest.denied(()->client.stage(0,review::verify,(kind,head,length)->consent[0]=false));
     }
 }

@@ -906,6 +906,7 @@
   "profile.sync.lessonResetsActive": "Vključena je izmenjava skrbniških povrnitev učne ravni.",
   "profile.sync.resetField": "Povrnitev učne ravni",
   "profile.sync.graphChecked": "Preverjeni so vsi glavni položaji, povezave in sklici na datoteke ločene kopije. Videz in govor še nista potrjena. Mreža ostaja enaka. Zadnje preverjanje",
+  "profile.sync.typeMismatch": "Oblika slike, prevoda ali govora se ne ujema z napovedano vrsto ali ni podprta. Preverite ločeno kopijo in ponovno izberite SINHRONIZIRAJ ZDAJ. Mreža je nespremenjena.",
   "profile.sync.tvApproval": "Dovolim tudi izmenjavo oznak priljubljenih TV-virov. Izberite na obeh tablicah ob izvozu zahtevka in uvozu odobritve. Povezave in prijavni podatki se ne prenašajo.",
   "tv.addStar": "☆ Dodaj med priljubljene",
   "tv.removeStar": "★ Odstrani iz priljubljenih",
