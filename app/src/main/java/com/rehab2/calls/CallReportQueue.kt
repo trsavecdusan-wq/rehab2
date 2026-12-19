@@ -15,21 +15,82 @@ object CallReportQueue {
     private data class Status(val key:String,val attempts:Int=0)
     @Volatile private var currentStatus=Status("empty")
     fun status(c:Context):String {val value=currentStatus;return com.rehab2.settings.L10n.uiText(c,"call.queue.${value.key}","attempts" to com.rehab2.settings.L10n.number(value.attempts,com.rehab2.settings.L10n.ui(c)))}
-    private fun file(c:Context,call:CallNetwork.Active):File {
-        require(call.id.matches(Regex("[a-f0-9]{48}")) && call.patient.matches(Regex("[A-Za-z0-9_-]+")))
-        return File(c.noBackupFilesDir,"call-reports/${call.patient}/${call.id}.json").also{it.parentFile?.mkdirs()}
+    private fun <T> ledger(c:Context,patient:String,block:(CallReportLedger)->T):T =
+        com.rehab2.data.RehabDatabase(c).use{db->block(CallReportLedger(db,patient))}
+
+    // Admit only an exact profile/call pair. Do not copy cached provider output
+    // into the database or modify an unreadable pre-upgrade file.
+    private fun legacy(c:Context,patient:String,id:String):File{
+        require(id.matches(Regex("[0-9a-f]{48}")) && java.util.UUID.fromString(patient).toString()==patient)
+        val root=c.noBackupFilesDir.canonicalFile
+        val file=File(root,"call-reports/$patient/$id.json")
+        check(file.canonicalFile==file)
+        return file
     }
-    private fun read(f:File)=JSONObject(AtomicFile(f).openRead().bufferedReader().use{it.readText()})
-    private fun save(f:File,row:JSONObject){val a=AtomicFile(f);val out=a.startWrite();try{out.write(row.toString().toByteArray(Charsets.UTF_8));a.finishWrite(out)}catch(e:Exception){a.failWrite(out);throw e}}
+    private fun legacyRow(file:File,patient:String,id:String):JSONObject {
+        require(file.isFile && file.length() in 1..16L*1024*1024)
+        val raw=AtomicFile(file).openRead().use{input->
+            val bytes=ByteArray(file.length().toInt().also{require(it in 1..16*1024*1024)})
+            java.io.DataInputStream(input).readFully(bytes)
+            check(input.read()==-1)
+            bytes
+        }
+        try {
+            val parser=org.json.JSONTokener(String(raw,Charsets.UTF_8))
+            val v=parser.nextValue()
+            require(v is JSONObject && parser.nextClean()=='\u0000')
+            require(v.getString("patient")==patient && v.getString("id")==id)
+            return v
+        }finally{raw.fill(0)}
+    }
+    private fun loadOld(c:Context,patient:String,queue:CallReportLedger){
+        val folder=File(c.noBackupFilesDir,"call-reports/$patient")
+        if(!folder.exists())return
+        check(folder.canonicalFile==File(c.noBackupFilesDir.canonicalFile,"call-reports/$patient"))
+        val files=checkNotNull(folder.listFiles())
+        for(f in files.filter{it.extension=="json"}.sortedBy{it.lastModified()}){
+            runCatching{
+                val id=f.nameWithoutExtension
+                if(queue.contains(id)||id==CallNetwork.active?.id)return@runCatching
+                val old=legacyRow(legacy(c,patient,id),patient,id)
+                if(!old.optBoolean("expired"))queue.begin(old)
+            }.onFailure{currentStatus=Status("unavailable")}
+        }
+    }
+    private fun acknowledge(c:Context,patient:String,id:String) {
+        ledger(c,patient){it.retire(id,false)}
+        // Same retention rule as before, and only for the verified, delivered item.
+        val old=legacy(c,patient,id)
+        if(old.isFile){
+            val row=legacyRow(old,patient,id)
+            if(!row.optBoolean("expired"))check(old.delete())
+        }
+    }
     @Synchronized fun remember(c:Context,call:CallNetwork.Active) {
         if(call.role!="patient")return
-        runCatching { val f=file(c,call);if(!f.exists())save(f,JSONObject().put("id",call.id).put("contact",call.contact).put("name",call.name).put("caller",call.caller).put("patient",call.patient).put("language",call.language).put("createdAt",System.currentTimeMillis()).put("selections",JSONArray())) }
-            .onFailure{currentStatus=Status("saveFailed")}
+        runCatching {
+            ledger(c,call.patient){queue->
+                if(!queue.contains(call.id)){
+                    val file=legacy(c,call.patient,call.id)
+                    val row=if(file.exists())legacyRow(file,call.patient,call.id)
+                        else JSONObject().put("id",call.id).put("contact",call.contact).put("name",call.name)
+                            .put("caller",call.caller).put("patient",call.patient).put("language",call.language)
+                            .put("createdAt",System.currentTimeMillis()).put("selections",JSONArray())
+                    check(!row.optBoolean("expired")&&row.getString("contact")==call.contact)
+                    queue.begin(row)
+                }
+                if(call.transcriptStopped)queue.stop(call.id)
+            }
+        }.onFailure{currentStatus=Status("saveFailed")}
     }
     @Synchronized fun selection(c:Context,call:CallNetwork.Active,label:String,image:File?) {
-        remember(c,call);runCatching { val f=file(c,call);val r=read(f);val a=r.optJSONArray("selections")?:JSONArray();if(a.length()<100)a.put(JSONObject().put("label",label.take(500)).put("file",image?.path?:""));r.put("selections",a);save(f,r) }.onFailure{currentStatus=Status("selectionFailed")}
+        if(call.role!="patient")return
+        remember(c,call)
+        runCatching{ledger(c,call.patient){it.selection(call.id,label,image?.path?:"")}}
+            .onFailure{currentStatus=Status("selectionFailed")}
     }
-    @Synchronized fun selections(c:Context,call:CallNetwork.Active):JSONArray=runCatching{read(file(c,call)).optJSONArray("selections")?:JSONArray()}.getOrDefault(JSONArray())
+    @Synchronized fun selections(c:Context,call:CallNetwork.Active):JSONArray=
+        ledger(c,call.patient){it.read(call.id)?.optJSONArray("selections")?:JSONArray()}
     fun finish(c:Context,call:CallNetwork.Active){remember(c,call);retry(c)}
     fun retry(c:Context){
         if(CallNetwork.peer(c)||!working.compareAndSet(false,true))return
@@ -37,40 +98,43 @@ object CallReportQueue {
         Thread {
             try {
                 val patient=CallContactStore.patient(app)
-                val folder=File(app.noBackupFilesDir,"call-reports/$patient")
                 val now=System.currentTimeMillis()
-                val file=folder.listFiles().orEmpty().filter{it.extension=="json"}.sortedBy{it.lastModified()}.firstOrNull{f->
-                    runCatching{val r=read(f);r.optString("id")!=CallNetwork.active?.id&&!r.optBoolean("expired")&&r.optLong("nextAt")<=now}.getOrDefault(false)
+                val row=ledger(app,patient){
+                    loadOld(app,patient,it)
+                    it.next(now,CallNetwork.active?.id)
                 }?:return@Thread
-                val row=read(file)
-                if(now-row.getLong("createdAt")>7*86400000L){row.remove("result");row.remove("selections");row.put("expired",true);save(file,row);currentStatus=Status("expired");return@Thread}
+                val id=row.getString("id")
+                if(now-row.getLong("createdAt")>7*86400000L){
+                    ledger(app,patient){it.retire(id,true)}
+                    currentStatus=Status("expired")
+                    return@Thread
+                }
                 val call=CallNetwork.Active(row.getString("id"),row.getString("contact"),row.optString("name"),row.getString("caller"),"patient",patient,row.optString("language","sl"))
                 try {
                     check(CallContactStore.patient(app)==patient)
                     val body=JSONObject().put("id",call.id).put("contact",call.contact)
                     if(!row.optBoolean("mailQueued")) {
-                        CallNetwork.request(app,"end",body)
+                        CallNetwork.request(app,"end",body.put("stopForCall",row.optBoolean("stopForCall")))
                         // A cached payload is not current authorization. The server replays its
                         // existing result only after checking caller, handler and pairing.
-                        val include=CallTranscription.enabled(app)
+                        val include=!row.optBoolean("stopForCall")&&CallTranscription.enabled(app)
                         val result=CallNetwork.request(app,"finishReview",JSONObject(body.toString())
                             .put("includeTranscript",include)
                             .put("catalog",if(include) CallReview.catalog(app) else org.json.JSONArray()))
                         check(include||result.optBoolean("delivered")||result.optJSONObject("call")?.optBoolean("transcription")==false)
-                        if(result.optBoolean("delivered")){file.delete();currentStatus=Status("received");return@Thread}
-                        // Keep any pre-upgrade pending payload sealed until the queue commits.
+                        if(result.optBoolean("delivered")){acknowledge(app,patient,id);currentStatus=Status("received");return@Thread}
                         check(!include||CallTranscription.enabled(app))
                         check(CallContactStore.patient(app)==patient)
                         val latch=CountDownLatch(1);var stored=false
                         CallReview.finish(app,call,result){ok->stored=ok;latch.countDown()}
                         check(latch.await(45,TimeUnit.SECONDS)&&stored)
-                        row.put("mailQueued",true);row.remove("result");row.remove("selections");save(file,row)
+                        ledger(app,patient){it.queued(id)}
                     }
                     check(CallContactStore.patient(app)==patient)
                     check(CallNetwork.request(app,"ackReview",body).optBoolean("acknowledged"))
-                    file.delete();currentStatus=Status(if(com.rehab2.aac.LiveReporting.callMail(app))"queued" else "mailOff")
+                    acknowledge(app,patient,id);currentStatus=Status(if(com.rehab2.aac.LiveReporting.callMail(app))"queued" else "mailOff")
                 }catch(_:Exception){
-                    val attempts=row.optInt("attempts")+1;row.put("attempts",attempts).put("nextAt",now+minOf(3600000L,30000L*(1L shl minOf(attempts,6))));save(file,row)
+                    val attempts=ledger(app,patient){it.postpone(id,now)}
                     currentStatus=Status("retry",attempts);CallDiagnostics.event(app,"FINAL_REPORT_PENDING",JSONObject().put("attempt",attempts))
                 }
             }catch(_:Exception){currentStatus=Status("unavailable")}

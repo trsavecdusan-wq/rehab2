@@ -54,6 +54,43 @@ public class GuideSyncTest {
         ok(!reopened.history(reopened.permission(),true).iterator().hasNext());
         System.out.println("Offline guide: 641 unique events, 512 active, 129 archived, replay/reset/revocation checked");
     }
+    static void callLedger(){
+        var db=new RehabDatabase();
+        String a=id(),b=id(),key="c".repeat(48),second="d".repeat(48);
+        var q=new com.rehab2.calls.CallReportLedger(db,a);
+        var row=new JSONObject().put("id",key).put("patient",a).put("caller","peer").put("createdAt",1L)
+            .put("contact","test-contact").put("result",new JSONObject().put("rows","old"));
+        rejects(()->db.atomic(()->{q.begin(row);throw new IllegalStateException();}));
+        ok(!q.contains(key)&&q.next(5L,null)==null);
+        q.begin(row);
+        ok(q.next(5L,key)==null&&!q.read(key).has("result"));
+        var other=new com.rehab2.calls.CallReportLedger(db,b);
+        rejects(()->other.begin(row));
+        ok(other.next(5L,null)==null&&other.read(key)==null);
+        rejects(()->q.begin(new JSONObject(row.toString()).put("contact","different")));
+        rejects(()->q.begin(new JSONObject(row.toString()).put("id","../bad")));
+        q.selection(key,"synthetic","");q.stop(key);q.begin(row);
+        var reopened=new com.rehab2.calls.CallReportLedger(db,a);
+        ok(reopened.read(key).getBoolean("stopForCall"));
+        ok(reopened.read(key).getJSONArray("selections").length()==1);
+        q.begin(new JSONObject(row.toString()).put("id",second));
+        ok(q.next(100L,key).getString("id").equals(second));
+        ok(q.postpone(key,100L)==1);
+        ok(q.next(101L,null).getString("id").equals(second));
+        q.retire(second,true);
+        ok(q.next(101L,null)==null);
+        ok(q.next(61000L,null).getString("id").equals(key));
+        q.queued(key);
+        ok(reopened.read(key).getBoolean("mailQueued")&&!reopened.read(key).has("selections"));
+        rejects(()->q.selection(key,"late",""));
+        rejects(()->db.atomic(()->{q.retire(key,false);throw new IllegalStateException();}));
+        ok(reopened.read(key).getBoolean("mailQueued"));
+        q.retire(key,false);q.retire(key,false);q.begin(row);
+        ok(q.contains(key)&&q.next(70000L,null)==null&&q.read(key)==null);
+        ok(db.record(a,"state","call_queue_"+key).getValue().length()==1);
+        ok(db.list(a,"sync").isEmpty()&&db.list(b,"state").isEmpty());
+        System.out.println("Call ledger: interruption, replay, stop, profile isolation, retry, receipt and expiry checked");
+    }
     static void answerOrderAfterSync(){
         var left=new RehabDatabase();
         var right=new RehabDatabase();
@@ -120,6 +157,7 @@ public class GuideSyncTest {
         grant.close();
         ok(!grant.permits("synthetic-session",6,true));
         ok(!grant.observe("synthetic-session",7,true,true));
+        callLedger();
         answerOrderAfterSync();
         SheetReviewTest.run();
         var timer=com.rehab2.aac.SuggestionTiming.INSTANCE;

@@ -120,9 +120,13 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         @JavascriptInterface fun cancelInvitation(){ui.post{if(!closed)activities.silence()}}
         @JavascriptInterface fun choosePhoto(id:Int){ui.post{if(!closed)activities.photos(id)}}
         @JavascriptInterface fun stopTranscription(){
+            val first=!captureEnded
             captureEnded=true
             call.transcriptStopped=true
             captureScope.close()
+            if(first && call.role=="patient")runCatching{
+                imageWorker.execute{CallReportQueue.remember(activity.applicationContext,call)}
+            }
             ui.post{if(!closed)activities.question("")}
         }
         @JavascriptInterface fun question(text:String,epoch:Long){
