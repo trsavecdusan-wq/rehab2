@@ -8,11 +8,15 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Pred nadaljevanjem dela z osebnimi podatki preveriti varnost delovne postaje. Do takrat brez osebnih kod ali povezovanja naprav.
+USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
 TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
+
+## Oddaljeni pregled pred nadaljevanjem BETA 1
+
+Izhodišče ce7d18a5 na razvojni veji. Zaporedje petih commitov od f879eba0 in seznam sprememb 36 datotek sta pregledana na GitHubu. Commiti nimajo potrjenega podpisa. Različice odvisnosti aplikacije so nespremenjene. Vsi obstoječi zahtevki ostajajo v registru. Ciljno preverjanje mora teči brez konfiguracije Firebase in brez podpisovanja. V izoliranem preizkusu obdelave oznak klicev na izmišljenih primerih je prvotna izvedba prestala 6 od 13 preverjanj, popravek pa 13 od 13. Preizkus uporablja nadomestno funkcijo za izračun identitete in ne dostavlja pošte. Preverjanje na gostovanem izvajalniku in fizična potrditev ostajata odprta. Brez posegov v OTA, naprave in produkcijo.
 
 ## 19. 12. 2026 · S0.5 in SYNC03 po izpadu
 

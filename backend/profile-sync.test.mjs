@@ -166,3 +166,23 @@ test('catalog transfer is opt-in, publisher-only, resumable and separate from pr
   assert.equal((await get(other,1,{catalog:hash('next')})).value,null);
   await assert.rejects(get(other),{status:412});
 });
+
+test('grouped calls require a stable call ID before delivery routing',()=>{
+  const api=fixture().restart();
+  const id='b'.repeat(48);
+  const report=(i,key,more={})=>api.report(members[i].owner,{
+    patient:members[i].profile,sharedProfile:group.id,sharedEpoch:group.epoch,
+    ...approved(i),kind:'call',id:key,to:['one@example.invalid'],...more
+  });
+  const a=report(0,'call-final-'+id);
+  const b=report(1,'missed-'+id+'-012345abcdef');
+  assert.equal(a.owner,b.owner);
+  assert.equal(a.body.id,b.body.id);
+  for(const key of [undefined,null,12,['missed-'+id],'other','call-final-'+id.slice(1),'missed-'+id+'-extra']){
+    assert.throws(()=>report(0,key),{status:409});
+  }
+  assert.throws(()=>report(1,'call-final-'+id,{sharedEpoch:2}),{status:409});
+  assert.throws(()=>report(1,'call-final-'+id,{inventory:hash('changed')}),{status:412});
+  const local={patient:'solo',kind:'call',id:'legacy'};
+  assert.deepEqual(api.report('solo-owner',local),{owner:'solo-owner',body:local});
+});

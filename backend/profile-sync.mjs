@@ -43,8 +43,10 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         ensure(!Object.hasOwn(body,'sharedProfile'),403);
         return {owner,body};
       }
-      const call=body.kind==='call'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
-      if(!call&&body.kind!=='events')return {owner,body};
+      const call=body.kind==='call'&&typeof body.id==='string'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
+      // An invalid grouped call must never fall back to a device-local mail receipt.
+      if(body.kind==='call')ensure(call,409);
+      else if(body.kind!=='events')return {owner,body};
       // Never reroute a pre-enrollment outbox automatically. A grouped sender must
       // name the same profile and have migrated old uncertain receipts first.
       ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
