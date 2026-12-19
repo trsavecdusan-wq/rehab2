@@ -1161,6 +1161,30 @@ public class GuideSyncTest {
             ok(ids.options(q,menu).equals(List.of("yes","no","tea")));
         ok(picker.events(false).size()==100);
         System.out.println("AI04/19: 24 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
+        var care=new HashSet<>(List.of("yes","no","wc","diaper","wc_diaper_change","repeat","dont_understand"));
+        var specificCare=Map.of(
+                "wc",List.of("Ali želiš na stranišče?","Bi šla na toaleto?","Хочеш у туалет?","Чи хочеш до вбиральні?"),
+                "wc_diaper_change",List.of("Ali želiš zamenjavo plenice?","Naj ti zamenjam plenico?","Чи хочеш змінити підгузок?","Тобі поміняти памперс?"));
+        specificCare.forEach((meaning, prompts)->{
+            for(String prompt:prompts){
+                var expected=List.of("yes","no",meaning);
+                ok(ids.options(prompt,care).equals(expected));
+                ok(ids.interpret(prompt,care,Map.of()).getIds().equals(expected));
+                var partial=new HashSet<>(care);partial.remove(meaning);
+                var offered=ids.interpret(prompt,partial,Map.of());
+                ok(offered.getMissing().equals(List.of(meaning)) && offered.getIds().equals(List.of("repeat","dont_understand")));
+            }
+        });
+        for(String prompt:List.of("Želiš menjavo rjuhe?","Тобі поміняти простирадло?",
+                "Želiš plenico?","Ti prinesem plenico?","Хочеш підгузок?","Тобі принести памперс?",
+                "Te boli na stranišču?", "Чи болить у туалеті?",
+                "Želiš plenico in WC?","Хочеш підгузок і туалет?")){
+            ok(ids.options(prompt,care).isEmpty());
+            ok(ids.interpret(prompt,care,Map.of()).getIds().equals(List.of("repeat","dont_understand")));
+        }
+        ok(ids.options("Kaj z\u030celis\u030c piti?",menu).equals(drinks));
+        ok(ids.options("Що ти хочеш і\u0308сти?",menu).equals(List.of("soup","bread","food")));
+        System.out.println("Care semantics: 44 call, ambient and missing-ID checks, plus 2 NFC prompts");
         // 96 distinct closed alternatives + 4 open questions per language.
         for(int language=0;language<2;language++){
             boolean uk=language==1;

@@ -15,7 +15,7 @@ object CallQuestionIds {
     fun find(text:String,available:Set<String>):List<String> = options(text,available).take(3)
     fun topic(text:String):List<String>{
         if(text.length>512)return emptyList()
-        val raw=text.trim().lowercase(java.util.Locale.ROOT).replace(0x27.toChar(),'’').replace(Regex("""\s+""")," ")
+        val raw=java.text.Normalizer.normalize(text.trim(),java.text.Normalizer.Form.NFC).lowercase(java.util.Locale.ROOT).replace(0x27.toChar(),'’').replace(Regex("""\s+""")," ")
         if(raw.count{it=='?'}>1 || raw.length>240)return emptyList()
         val stem=raw.trimEnd('?','!','.',' ')
         // A time qualifier changes neither the requested topic nor the patient's intentions.

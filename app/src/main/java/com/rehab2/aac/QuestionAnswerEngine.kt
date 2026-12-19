@@ -13,7 +13,7 @@ object QuestionAnswerEngine {
         "food" to "hran[aeoiu]|jesti|lačna|lačen|їж[аіу]|їсти|голодна|голодний",
         "thirsty" to "žejna|žejen|piti|спрага|пити",
         "wc" to "stranišč[aeu]?|toalet[aeou]?|wc|туалет[уіом]*|вбиральн[яюі]",
-        "wc_diaper_change" to "plenic[aeou]|menjav[aeou]|підгуз[а-яіїєґ]*|памперс[а-яіїєґ]*",
+        "diaper" to "plenic[aeou]|підгуз[а-яіїєґ]*|памперс[а-яіїєґ]*",
         "blanket" to "odej[aeoiu]|ковдр[аоуиі]", "cold" to "zebe|mraz|mrzlo|hladno|холодно|мерзнеш",
         "hot" to "vroč[eao]|vročin[aeou]|спекотно|жарко|спека",
         "head" to "glav[aeoiu]|голов[аоуиі]", "belly" to "trebuh[aou]?|жив[іо]т[аоуі]*",
@@ -26,6 +26,7 @@ object QuestionAnswerEngine {
     private val pain = words("boli|bolijo|bolečin[aeou]|болить|болять|біль")
     private val desire = words("bi|želiš|hočeš|želite|ponudim|prinesem|хочеш|хочете|бажаєш|принести|потрібн[аоеі]")
     private val company = words("družb[aeou]|obisk|pride|pridem|ostanem|pridi|компані[яюї]|прий[дт][а-яіїєґ]*|залишитися|побути")
+    private val changeDiaper = words("(?:za)?menjav[aeou]|zamenja[tmš]|zamenjati|menjati|menjam|змінити|зміню|зміну|поміняти|поміняю|замінити|заміну")
     private val travel = words("iti|gremo|greva|peljem|oditi|підемо|піти|поїхати|відвезти")
     private val negatedVerb = words("nočeš|ne želiš|ne želite|ne bi|ni|nisi|ne boli|ne zebe|не хочеш|не бажаєш|не болить|не холодно")
 
@@ -87,12 +88,18 @@ object QuestionAnswerEngine {
         }
         if(selected.size>1)return unclear("unclear_choice_intent")
         if (words("kaj|kje|koga|kam|що|де|кого|куди").containsMatchIn(text)) return unclear("open_question_needs_manual_choice")
+        // The SL generic diaper tile also speaks a change request.
+        // Never infer a change from a visit to the toilet,
+        // or a diaper from an unrelated "menjava" (e.g. a bed sheet).
+        val care=ordered.any{it=="wc" || it=="diaper"}
+        if(care && (ordered.size!=1 || pain.containsMatchIn(text)))return unclear("unclear_care_question")
         val third = when {
             "thirsty" in ordered -> "thirsty"
             "food" in ordered -> "food"
             "cold" in ordered -> "blanket"
             "hot" in ordered -> "hot"
-            "wc" in ordered || "wc_diaper_change" in ordered -> "wc_diaper_change"
+            "wc" in ordered -> "wc"
+            "diaper" in ordered -> if(changeDiaper.containsMatchIn(text))"wc_diaper_change" else return unclear("unspecified_care_action")
             pain.containsMatchIn(text) -> selected.singleOrNull() ?: "pain"
             company.containsMatchIn(text) -> selected.singleOrNull() ?: "come_to_me"
             travel.containsMatchIn(text) -> selected.singleOrNull()
