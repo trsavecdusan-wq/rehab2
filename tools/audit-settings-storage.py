@@ -20,6 +20,10 @@ CALLS = {
     "file_write": r"\b(?:writeText|writeBytes|FileOutputStream|AtomicFile)\s*\(",
     "encrypted_database": r"\bRehabDatabase\s*(?:\.\s*open\s*)?\(",
     "catalog_store": r"\bSettingsStore\s*\(",
+    "aac_document": r"\bAacDocumentStore\s*\.\s*store\s*\(",
+    "aac_raw": r"\brawStore\s*\(",
+    "aac_pair": r"\bAacHomeTransaction\s*\.\s*commit\s*\(",
+    "aac_path": r"\b(?:getAacItemsFile|getProfilesDataDir)\s*\(",
     "profile_document": r"\bProfileDocument\s*\.\s*(?:read|write|save|update)\s*\(",
 }
 

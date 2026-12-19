@@ -39,6 +39,20 @@ class StorageInventoryTest(unittest.TestCase):
         source = 'ProfileDocument.update(c) { doc -> } /* ProfileDocument.update(c) */'
         self.assertEqual(audit.access_counts(audit.code_only(source)), {"profile_document": 1})
 
+    def test_catalogue_review_boundaries(self):
+        code = '''fun rawStore(file: File) = TODO()
+        /* AacDocumentStore.store(file) */
+        val text = "getAacItemsFile(context)"
+        AacDocumentStore
+            .store(file)
+        AacDocumentStore.rawStore(file, false)
+        AacHomeTransaction.commit(items, profile)
+        getProfilesDataDir(context)
+        AacStoragePaths.getAacItemsFile(context)
+        '''
+        self.assertEqual(audit.access_counts(code),
+                         {"aac_document": 1, "aac_raw": 1, "aac_pair": 1, "aac_path": 2})
+
     def test_mask_retains_line_numbers_without_literals(self):
         source = 'val a="SECRET"\n// secret\nfile.writeText("PRIVATE")'
         masked = audit.code_only(source)
