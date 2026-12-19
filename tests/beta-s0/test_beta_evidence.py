@@ -1,0 +1,130 @@
+"""Only synthetic local files on the hosted runner."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"tools"))
+import check_beta_evidence as gate
+
+
+def save(path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return gate.sha(path)
+
+
+class ModelTests(unittest.TestCase):
+    def setUp(self):
+        scope = dict(device=gate.MODELS[0], artifact="a"*64, model="b"*64, system="c"*64,
+                     language="uk", channel="ambient")
+        self.policy = dict(scope, start=1, end=20, runs=20, maxP95ms=100, maxMiB=300,
+                           minSeconds=1800, maxExtraMWhPerHour=15)
+        self.sample = dict(scope, measuredAt=8, latencyMs=list(range(1,21)), peakMiB=200,
+                           seconds=1800, assistedMWh=55, baselineMWh=50)
+
+    def test_metrics_and_no_activation(self):
+        r = gate.model_report(self.policy, self.sample, 10)
+        self.assertEqual((r["medianMs"], r["p95Ms"], r["extraMWhPerHour"]), (10.5, 19, 10))
+        self.assertTrue(r["measurementsWithinLimits"])
+        self.assertFalse(r["optionalTierEnabled"] or r["remoteAuthorized"])
+
+    def test_bound_by_existing_provider_timeout_and_other_limits(self):
+        r = gate.model_report(self.policy, dict(self.sample, latencyMs=[81]*20,
+                              peakMiB=301, assistedMWh=80), 10)
+        self.assertEqual(r["failed"], ["latency","memory","energy"])
+        self.assertFalse(r["measurementsWithinLimits"])
+
+    def test_invalid_or_unrelated_samples(self):
+        for change in (dict(device="SM-T575"), dict(language="sl"), dict(channel="call"),
+                       dict(artifact="d"*64), dict(model="e"*64), dict(system="f"*64),
+                       dict(peakMiB=True), dict(seconds=1), dict(measuredAt=11),
+                       dict(assistedMWh=float("nan")), dict(latencyMs=[1]*19),
+                       dict(latencyMs=[1]*19+[float("inf")]), dict(transcript="fixture")):
+            with self.assertRaises(ValueError):
+                gate.model_report(self.policy, dict(self.sample, **change), 10)
+        with self.assertRaises(ValueError):
+            gate.model_report(self.policy, self.sample, 20)
+
+
+class DeviceTests(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.root, self.approved = Path(root.name), {}
+        self.name = "12345678-1234-4567-8123-123456789abc.rhb"
+        for i, device in enumerate(gate.MODELS):
+            self.record(device, bytes([i]))
+        self.first = self.root/gate.MODELS[0]
+
+    def record(self, model, content):
+        folder = self.root/model
+        folder.mkdir(exist_ok=True)
+        apk = dict(source=gate.SOURCE, signed=True, certificate=gate.HISTORICAL, staged="d"*64,
+                   signedSha256="a"*64, installedSha256="b"*64, recoverySha256="c"*64,
+                   recoveryMetadata=True, restored=False, approvedForInstall=False, target=list(gate.TARGET),
+                   installed=["com.rehab2","1.2.1092",11280], recovery=["com.rehab2","1.2.1092",11283])
+        save(folder/"package.json", apk)
+        file = folder/self.name
+        file.write_bytes(content)
+        backup = dict(status="VERIFIED_ENCRYPTED_BACKUP", sha256=gate.sha(file), file=self.name,
+                      sourceVersionCode="11280", candidateHash="a"*64, readerHash="e"*64, files="1", bytes="10")
+        save(folder/"result.json", backup)
+        proof = dict(device=model, backup=backup["sha256"], candidate="a"*64, original="b"*64,
+                     recovery="c"*64, keyAvailable=True, restoredSeparately=True, externalVerified=True,
+                     interruptionSafe=True, outOfSpaceSafe=True, contentCompared=True, identityChecked=True,
+                     verifiedAt=5, expiresAt=12, packageReceipt=gate.sha(folder/"package.json"),
+                     backupReceipt=gate.sha(folder/"result.json"))
+        self.approved[model] = dict(candidate="a"*64, reader="e"*64, review=save(folder/"rehearsal.json", proof))
+
+    def test_only_consistency(self):
+        r = gate.check_set(self.root, self.approved, 10)
+        self.assertTrue(r["consistent"])
+        self.assertFalse(r["approvedForInstall"] or r["physicallyVerified"])
+        self.assertFalse(gate.check_set(self.root, self.approved, 12)["consistent"])
+
+    def test_duplicate_archive(self):
+        self.record(gate.MODELS[1], bytes([0]))
+        r = gate.check_set(self.root, self.approved, 10)
+        self.assertEqual(list(r["devices"].values()).count("DUPLICATE_BACKUP"), 2)
+
+    def test_changed_archive_isolated(self):
+        (self.first/self.name).write_bytes(b"changed")
+        r = gate.check_set(self.root, self.approved, 10)
+        self.assertFalse(r["consistent"])
+        self.assertEqual(list(r["devices"].values()).count("CONSISTENT"), 2)
+
+    def test_wrong_inputs(self):
+        for file, field, value in (("result","file","../backup"), ("result","readerHash","9"*64),
+                                   ("result","sourceVersionCode","11270"), ("package","certificate","d"*64),
+                                   ("package","target",["com.rehab2","1.2.1094",11283]),
+                                   ("package","signedSha256","f"*64), ("package","recoveryMetadata",False),
+                                   ("rehearsal","restoredSeparately",False), ("rehearsal","externalVerified",False)):
+            path = self.first/(file+".json")
+            original = gate.read(path)
+            previous = self.approved[gate.MODELS[0]]["review"]
+            value_hash = save(path, dict(original, **{field:value}))
+            if file != "rehearsal":
+                receipt = self.first/"rehearsal.json"
+                prior = gate.read(receipt)
+                value_hash = save(receipt, dict(prior, **{("packageReceipt" if file == "package" else "backupReceipt"): value_hash}))
+            self.approved[gate.MODELS[0]]["review"] = value_hash
+            self.assertFalse(gate.check_set(self.root, self.approved, 10)["consistent"])
+            if file != "rehearsal":
+                save(receipt, prior)
+            save(path, original)
+            self.approved[gate.MODELS[0]]["review"] = previous
+
+    def test_review_is_independent_and_json_unambiguous(self):
+        self.approved[gate.MODELS[0]]["review"] = "0"*64
+        self.assertFalse(gate.check_set(self.root, self.approved, 10)["consistent"])
+        with self.assertRaises(ValueError):
+            gate.check_set(self.root, {}, 10)
+        path = self.first/"result.json"
+        path.write_text('{"files":"1","files":"2"}')
+        with self.assertRaises(ValueError):
+            gate.read(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

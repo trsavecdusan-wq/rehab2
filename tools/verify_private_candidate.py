@@ -87,6 +87,17 @@ def rollback_check(installed, restore):
             "wrong recovery target")
 
 
+def recovery_pair(installed, recovery, recovery_sha, tools, certificate):
+    require(not installed.samefile(recovery), "duplicate APK")
+    original_sha = sha(installed)
+    live = inspect(installed, tools, certificate, original_sha)
+    undo = inspect(recovery, tools, certificate, recovery_sha)
+    rollback_check(live, undo)
+    require(sha(installed) == original_sha and sha(recovery) == recovery_sha, "pair changed")
+    return dict(installed=list(live), installedSha256=original_sha,
+                recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tools", type=Path, required=True)
@@ -109,12 +120,10 @@ def main():
     if args.signed:
         require(args.expected_cert == HISTORICAL, "independent certificate does not match history")
         result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools)
-        result["signed"] = True
+        result.update(signed=True, certificate=HISTORICAL, target=list(TARGET))
     if all(pair):
-        live = inspect(args.installed, args.tools, HISTORICAL, sha(args.installed))
-        undo = inspect(args.recovery, args.tools, HISTORICAL, args.recovery_sha256)
-        rollback_check(live, undo)
-        result["recoveryMetadata"] = True
+        result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL))
+        require(sha(args.signed) == result["signedSha256"], "signed candidate changed")
     require(sha(args.staged) == args.staged_sha256, "staging artifact changed")
     print(json.dumps(result, sort_keys=True))
 

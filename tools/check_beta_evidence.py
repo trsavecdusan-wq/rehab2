@@ -1,0 +1,153 @@
+"""Offline consistency checks only. Never contacts a device, signs, restores or approves."""
+import argparse
+import hashlib
+import json
+import math
+import re
+import statistics
+import time
+from pathlib import Path
+from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha
+
+MODELS = ("SM-X306B", "VOG-L29", "SM-T575")
+DIGEST = re.compile("[0-9a-f]{64}")
+ARCHIVE = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.rhb")
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "duplicate fields")
+    return obj
+
+
+def read(path, expected=None):
+    require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= 1024*1024, "input")
+    data = path.read_bytes()
+    if expected is not None:
+        require(hashlib.sha256(data).hexdigest() == digest(expected), "unreviewed data")
+    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
+
+
+def digest(value):
+    require(isinstance(value, str) and DIGEST.fullmatch(value), "digest")
+    return value
+
+
+def positive(x):
+    require(type(x) in (float, int) and math.isfinite(x) and x > 0, "positive measurement")
+    return x
+
+
+def model_report(policy, sample, now):
+    # The limits must come from an independent prior review, never from the measurements.
+    keys = {"device", "artifact", "model", "language", "channel", "system"}
+    require(set(policy) == keys | {"start", "end", "runs", "maxP95ms", "maxMiB", "minSeconds",
+                                   "maxExtraMWhPerHour"}, "policy")
+    require(set(sample) == keys | {"measuredAt", "latencyMs", "peakMiB", "baselineMWh",
+                                   "assistedMWh", "seconds"}, "measurements")
+    require(all(policy[k] == sample[k] for k in keys), "different scope")
+    for k in ("artifact", "model", "system"):
+        digest(policy[k])
+    require(policy["device"] in MODELS and policy["language"] in ("sl", "uk")
+            and policy["channel"] in ("call", "ambient"), "unsupported scope")
+    require(positive(policy["start"]) <= positive(sample["measuredAt"]) <= now < positive(policy["end"]), "time")
+    values = sample["latencyMs"]
+    require(type(policy["runs"]) is int and isinstance(values, list)
+            and 20 <= policy["runs"] <= len(values) <= 10000, "sample size")
+    ordered = sorted(positive(v) for v in values)
+    p95 = ordered[math.ceil(0.95 * len(values))-1]
+    duration = positive(sample["seconds"])
+    require(duration >= positive(policy["minSeconds"]), "short measurement")
+    # Two equal-length runs of the same workload, with and without the model.
+    delta = (positive(sample["assistedMWh"]) - positive(sample["baselineMWh"])) * 3600 / duration
+    require(math.isfinite(delta), "battery")
+    peak = positive(sample["peakMiB"])
+    limits = {"latency": (p95, min(80, positive(policy["maxP95ms"]))),
+              "memory": (peak, positive(policy["maxMiB"])),
+              "energy": (delta, positive(policy["maxExtraMWhPerHour"]))}
+    failed = [k for k, (value, limit) in limits.items() if value > limit]
+    return dict(count=len(values), medianMs=statistics.median(ordered), p95Ms=p95, peakMiB=peak,
+                extraMWhPerHour=delta, failed=failed, measurementsWithinLimits=not failed,
+                optionalTierEnabled=False, remoteAuthorized=False)
+
+
+def handoff(folder, expected, now):
+    require(folder.is_dir() and not folder.is_symlink(), "private directory")
+    proof = read(folder/"rehearsal.json", digest(expected["review"]))
+    result = read(folder/"package.json", digest(proof["packageReceipt"]))
+    require(result["signed"] is True and result["recoveryMetadata"] is True
+            and result["approvedForInstall"] is False and result["restored"] is False
+            and result["source"] == SOURCE and result["certificate"] == HISTORICAL
+            and result["target"] == list(TARGET), "signing metadata")
+    live, recovery = result["installed"], result["recovery"]
+    for row in (live, recovery, result["target"]):
+        require(isinstance(row, list) and len(row) == 3 and type(row[2]) is int
+                and re.fullmatch(r"1\.2\.[0-9]+", row[1]), "package version")
+    rollback_check(tuple(live), tuple(recovery))
+    require(len({digest(result[k]) for k in ("staged","signedSha256","installedSha256","recoverySha256")}) == 4,
+            "reused artifact")
+    backup = read(folder/"result.json", digest(proof["backupReceipt"]))
+    require(backup["status"] == "VERIFIED_ENCRYPTED_BACKUP" and backup["candidateHash"] ==
+            result["signedSha256"] == digest(expected["candidate"]) and
+            backup["readerHash"] == digest(expected["reader"]) and
+            backup["sourceVersionCode"] == str(live[2]), "wrong backup pair")
+    for name in ("bytes", "files"):
+        require(re.fullmatch("[1-9][0-9]{0,17}", backup[name]), "counter")
+    require(ARCHIVE.fullmatch(backup["file"]), "archive path")
+    archive = folder/backup["file"]
+    require(archive.is_file() and not archive.is_symlink() and archive.stat().st_size > 0
+            and sha(archive) == digest(backup["sha256"]), "archive changed")
+    # Independent operator record binds the restore drill to this exact backup and pair.
+    require(positive(proof["verifiedAt"]) <= now < positive(proof["expiresAt"]), "stale evidence")
+    require(proof["device"] == folder.name and proof["backup"] == backup["sha256"]
+            and proof["candidate"] == result["signedSha256"] and proof["original"] == result["installedSha256"]
+            and proof["recovery"] == result["recoverySha256"] and proof["packageReceipt"] == sha(folder/"package.json")
+            and proof["backupReceipt"] == sha(folder/"result.json"), "rehearsal for another device or backup")
+    for k in ("keyAvailable", "restoredSeparately", "externalVerified", "interruptionSafe",
+              "outOfSpaceSafe", "contentCompared", "identityChecked"):
+        require(proof[k] is True, "missing rehearsal evidence")
+    return backup["sha256"]
+
+
+def check_set(root, approved, now):
+    require(set(approved) == set(MODELS), "target set")
+    states, used = {}, {}
+    candidate = {digest(item["candidate"]) for item in approved.values()}
+    require(len(candidate) == 1, "different beta candidates")
+    for model in MODELS:
+        try:
+            fingerprint = handoff(root/model, approved[model], now)
+            if fingerprint in used:
+                states[model] = states[used[fingerprint]] = "DUPLICATE_BACKUP"
+            else:
+                used[fingerprint] = model
+                states[model] = "CONSISTENT"
+        except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError):
+            states[model] = "MISSING_OR_INCONSISTENT"
+    return dict(devices=states, consistent=all(s == "CONSISTENT" for s in states.values()),
+                approvedForInstall=False, physicallyVerified=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["model", "devices"])
+    parser.add_argument("review", type=Path)
+    parser.add_argument("input", type=Path)
+    args = parser.parse_args()
+    try:
+        approved = read(args.review)
+        if args.mode == "model":
+            result = model_report(approved, read(args.input), int(time.time()))
+            ok = result["measurementsWithinLimits"]
+        else:
+            result = check_set(args.input, approved, int(time.time()))
+            ok = result["consistent"]
+        print(json.dumps(result, allow_nan=False))
+        return 0 if ok else 1
+    except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError):
+        print('{"result":"INVALID_EVIDENCE","optionalTierEnabled":false,"approvedForInstall":false}')
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

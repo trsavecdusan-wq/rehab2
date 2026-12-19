@@ -47,10 +47,10 @@ def exercise(root):
         cert = re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", info)[1]
         return output, cert
 
-    def fixture(label, attr="", payload=b"synthetic"):
+    def fixture(label, attr="", payload=b"synthetic", version="1.2.1094", code=11282):
         xml = root/"AndroidManifest.xml"
         xml.write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-                       'package="com.rehab2" android:versionCode="11282" android:versionName="1.2.1094">'
+                       f'package="com.rehab2" android:versionCode="{code}" android:versionName="{version}">'
                        '<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34"/>'
                        '<application '+attr+'/></manifest>', encoding="ascii")
         unsigned = root/(label+"-raw.apk")
@@ -86,7 +86,17 @@ def exercise(root):
         rejected(policy.rollback_check, source, bad)
     rejected(policy.rollback_check, policy.TARGET, rollback)
     rejected(policy.rollback_check, (*source[:2],11189), rollback)
-    print("Signing rehearsal passed: two disposable signers, matched payload, 14 negative cases")
+    live, _ = sign(fixture("live", version=source[1], code=source[2]), second, "old")
+    undo, _ = sign(fixture("undo", version=source[1], code=rollback[2]), second, "restore")
+    digest = policy.sha(undo)
+    pair = policy.recovery_pair(live, undo, digest, tools, other)
+    require(pair["installed"] == list(source) and pair["recovery"] == list(rollback)
+            and pair["installedSha256"] == policy.sha(live) and pair["recoverySha256"] == digest,
+            "wrong recovery handoff")
+    rejected(policy.recovery_pair, live, undo, "0"*64, tools, other)
+    rejected(policy.recovery_pair, live, undo, digest, tools, cert)
+    rejected(policy.recovery_pair, live, live, policy.sha(live), tools, other)
+    print("Signing rehearsal passed: disposable signers, matched payload and recovery pair, 17 negative cases")
 
 
 if __name__ == "__main__":
