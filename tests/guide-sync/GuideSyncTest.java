@@ -100,6 +100,32 @@ public class GuideSyncTest {
         ok(!player.levels("uk",false).has("memory")&&!player.levels("sl",true).has("memory"));
         ok(player.preferenceHistory().isEmpty() && player.events(false).size()==9);
         roles.begin(owner,"demo");ok(player.levels("uk",true).length()==0);
+        var second=new RehabDatabase();
+        second.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var ambient=new JSONArray();
+        for(int i=0;i<512;i++)ambient.put(new JSONObject().put("eventId",id()).put("at",1000+i)
+             .put("proof",2).put("actor","automatic").put("context","media").put("module","music")
+             .put("track",id()).put("outcome","PLAYED"));
+        second.put(owner,"state","individual_guide",0,new JSONObject().put("events",ambient).put("revision",1));
+        var copy=new PersonalGuide(second,owner);
+        var played=player.events(false);
+        Collections.reverse(played);
+        int stamp=100;
+        for(var item:played){
+            var record=new JSONObject(item.toString()).put("at",stamp--);
+            copy.mergeChoice(record,copy.permission());
+            copy.mergeChoice(record,copy.permission());
+        }
+        roles.begin(owner,"patient");
+        copy=new PersonalGuide(second,owner);
+        ok(copy.levels("uk",true).getInt("memory")==3);
+        ok(!copy.levels("sl",true).has("memory")&&!copy.levels("uk",false).has("memory"));
+        ok(copy.preferenceHistory().isEmpty());
+        copy.reset();
+        ok(copy.levels("uk",true).length()==0);
+        var afterReset=new ArrayList<JSONObject>();
+        copy.history(copy.permission(),true).iterator().forEachRemaining(afterReset::add);
+        ok(afterReset.size()==521);
         roles.end();
     }
     static void historyCache(){

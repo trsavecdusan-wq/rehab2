@@ -22,6 +22,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val p=permission()
         value.remove("reset")
         value.remove("answerOverflowV1")
+        value.remove("practiceOverflowV1")
         value.remove("preferenceOverflowV1")
         if(p.enabled)value.put("reset",JSONObject().put("eventId",java.util.UUID.randomUUID().toString())
             .put("at",now).put("permission",p.revision))
@@ -46,6 +47,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(at>value.optLong("since")){
             value.remove("reset")
             value.put("preferenceOverflowV1",JSONArray(preferences(value,p).filter{it.getLong("at")>at}))
+            value.put("practiceOverflowV1",JSONArray(practiceIndex(value,p).filter{it.getLong("at")>at}))
             value.put("answerOverflowV1",JSONArray(overflow(value,p).filter{it.getLong("at")>at}))
             ChoiceOrigin.invalidate(owner)
             db.put(owner,"state",KEY,old?.revision?:0,value.put("since",at))
@@ -205,9 +207,24 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(value.optLong("revision")!=p.revision){
             value.remove("answerOverflowV1")
             value.remove("preferenceOverflowV1")
+            value.remove("practiceOverflowV1")
         }
         if(ordered.size>512){
             val evicted=ordered.first()
+            if(ActivityGuide.scoredPractice(evicted) && evicted.getLong("at")>value.optLong("since")){
+                // Keep the five most recent attributable games per mode, activity and
+                // language, even when delayed sync delivers them out of order.
+                val counts=mutableMapOf<Triple<String,String,String>,Int>()
+                val kept=(practiceIndex(value,p)+evicted)
+                    .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")})
+                    .asReversed().filter{
+                        val group=Triple(it.getString("language"),it.getString("context"),it.getString("exercise"))
+                        val n=(counts[group]?:0)+1
+                        counts[group]=n
+                        n<=5
+                    }.take(360).asReversed()
+                value.put("practiceOverflowV1",JSONArray(kept))
+            }
             if(evicted.optString("module") in setOf("choice","music","video") && ChoiceOrigin.confirmed(evicted)){
                 val kept=recentPicks(preferences(value,p)+evicted,value.optLong("since"))
                 value.put("preferenceOverflowV1",JSONArray(kept))
@@ -415,11 +432,22 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val picks=ActivityGuide.recommendations(preferenceHistory(),ids,favorites)
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))picks else emptyList()
     }
+    private fun practiceIndex(value:JSONObject,p:UsageStore.Permission):List<JSONObject>{
+        if(value.optLong("revision")!=p.revision)return emptyList()
+        val rows=value.optJSONArray("practiceOverflowV1")?:return emptyList()
+        check(rows.length()<=360)
+        return (0 until rows.length()).map{rows.getJSONObject(it)}.filter{
+            it.getLong("at")>value.optLong("since") && ActivityGuide.scoredPractice(it)
+        }
+    }
     fun levels(lang:String,shared:Boolean):JSONObject{
         val ticket=ChoiceOrigin.ticket(owner)?:return JSONObject()
         val p=permission()
         if(!p.enabled)return JSONObject()
-        val result=ActivityGuide.levels(events(),lang,shared)
+        val result=db.atomic{
+            val head=row()?.value?:return@atomic JSONObject()
+            ActivityGuide.levels(practiceIndex(head,p)+events(),lang,shared)
+        }
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))result else JSONObject()
     }
 }

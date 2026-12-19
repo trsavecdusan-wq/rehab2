@@ -115,9 +115,9 @@ globalThis.RehabPlay=(()=>{
  function create(kind,by){
   if(!permitted(kind)||!E.kinds.includes(kind))return;
   photo=null;
-  if(local){reported=false;localHints=0;resumed=false;spent=0;started=performance.now();solo=E.start(kind,levels[kind]===3?3:2);save();render();return;}
+  if(local){reported=false;localHints=0;resumed=false;spent=0;started=performance.now();solo=E.start(kind,E.approvedLevel(levels[kind],()=>SoloGame.mayAdapt()));save();render();return;}
   if(!owner){send({op:'offer',kind,serial});return;}
-  if(!host){host=E.session(++serial,kind,by,levels[kind]===3?3:2);sync();}
+  if(!host){host=E.session(++serial,kind,by,levels[kind],()=>NativeCall.mayAdapt());sync();}
  }
  function act(action,x){
   if(local){

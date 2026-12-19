@@ -138,14 +138,18 @@ const PlayEngine = (() => {
   return g.level===3?choices[0]:choices[Math.floor(Math.random()*choices.length)];
  }
  // Full views are inexpensive; an old action cannot apply to a new turn or a new game.
- function session(id,kind,inviter,level){
+ function approvedLevel(level,isCurrent){
+  if(level!==3)return 2;
+  try{return isCurrent()===true?3:2;}catch{return 2;}
+ }
+ function session(id,kind,inviter,level,isCurrent){
   let g=null,rev=0,ended=false;
   return {
    state:p=>({id,kind,inviter,rev,ended,game:g?view(g,p):null}),
    act(p,m){
     if(ended||m.id!==id||m.rev!==rev||![0,1].includes(p))return false;
     if(m.action==='exit')ended=true;
-    else if(!g&&m.action==='accept'&&p!==inviter)g=start(kind,level);
+    else if(!g&&m.action==='accept'&&p!==inviter)g=start(kind,isCurrent===undefined?level:approvedLevel(level,isCurrent));
     else if(g?.kind==='lesson'&&!g.done&&!g.paused&&m.action==='page'&&g.turn===1&&p===1){
      g.page=1-g.page;g.prompt='';g.options=lessonOptions(g.page);
     }
@@ -165,6 +169,6 @@ const PlayEngine = (() => {
   const correct=!g||cards(g)?0:g.kind==='memory'?(g.score?.[0]||0):Math.max(0,attempts-errors);
   return {attempts,correct,errors,help:(g?.assisted||0)+(g?.tips||0)+hints};
  }
- return {start,move,legal,view,bot,session,kinds,card,cards,contribution};
+ return {start,move,legal,view,bot,approvedLevel,session,kinds,card,cards,contribution};
 })();
 if(typeof module!=='undefined')module.exports=PlayEngine;

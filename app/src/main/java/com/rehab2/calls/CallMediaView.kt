@@ -127,6 +127,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private fun js(code:String){if(!closed)view.evaluateJavascript(code,null)}
     inner class Bridge {
         @JavascriptInterface fun playArea(on:Boolean){ui.post{if(!closed)activities.area(on)}}
+        @JavascriptInterface fun mayAdapt()=!closed && activities.mayAdapt()
         @JavascriptInterface fun practice(raw:String){if(raw.length<=512)ui.post{if(!closed)activities.practice(raw)}}
         @JavascriptInterface fun invitation(kind:String,token:Long){ui.post{if(!closed)activities.invite(kind,token)}}
         @JavascriptInterface fun cancelInvitation(){ui.post{if(!closed)activities.silence()}}

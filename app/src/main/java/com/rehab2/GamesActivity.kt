@@ -126,7 +126,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             layout.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{leaveSolo()}})
             val currentLevels=if(actor!=null && ChoiceOrigin.accepts(owner,actor))levels else JSONObject()
-            solo=SoloPlayView(this,saved,currentLevels,{event->
+            solo=SoloPlayView(this,saved,currentLevels,{
+                actor!=null && ChoiceOrigin.accepts(owner,actor) && CallNetwork.active==null
+            },{event->
                 if(current()&&permission.enabled)worker.execute{runCatching{if(current())guide.practice(event,lang,false,permission,opened,actor)}}
             }){raw->
                 if(current()&&foreground&&CallNetwork.active==null)worker.execute{

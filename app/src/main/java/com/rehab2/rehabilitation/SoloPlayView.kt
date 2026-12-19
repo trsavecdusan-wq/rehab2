@@ -6,7 +6,7 @@ import com.rehab2.settings.L10n
 import org.json.JSONObject
 
 /** Only local assets can report bounded results or save a profile-local card position. */
-class SoloPlayView(a:Activity, saved:String, levels:JSONObject, private val record:(String)->Unit, private val savePosition:(String)->Unit) {
+class SoloPlayView(a:Activity, saved:String, levels:JSONObject, private val permitted:()->Boolean, private val record:(String)->Unit, private val savePosition:(String)->Unit) {
     val view=WebView(a)
     private val origin="https://novarehab.invalid/"
     @Volatile private var closed=false
@@ -33,6 +33,7 @@ class SoloPlayView(a:Activity, saved:String, levels:JSONObject, private val reco
         }
         view.loadUrl(origin+"solo.html")
     }
+    @JavascriptInterface fun mayAdapt()=!closed && permitted()
     @JavascriptInterface fun practice(raw:String){
         if(!closed&&raw.length<=512)view.post{if(!closed)record(raw)}
     }

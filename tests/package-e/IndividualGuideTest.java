@@ -5,7 +5,7 @@ import org.json.*;
 
 public class IndividualGuideTest {
     static JSONObject game(String k,String result){
-        return new JSONObject().put("language","uk").put("module","practice")
+        return new JSONObject().put("language","uk").put("module","practice").put("shared",false)
             .put("exercise",k).put("outcome",result).put("errors",0)
             .put("proof",2).put("actor","patient").put("context","individual")
             .put("correct",6).put("attempts",6);
@@ -13,6 +13,10 @@ public class IndividualGuideTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         ActivityGuide g=ActivityGuide.INSTANCE;
+        var ambiguous=game("durak","WON");ambiguous.remove("shared");
+        check(!g.levels(Collections.nCopies(3,ambiguous),"uk",false).has("durak"));
+        ambiguous.put("shared","false");
+        check(!g.levels(Collections.nCopies(3,ambiguous),"uk",false).has("durak"));
         List<JSONObject> log=new ArrayList<>(Collections.nCopies(3,game("durak","WON")));
         check(g.levels(log,"uk",false).getInt("durak")==3);
         check(!g.levels(log,"sl",false).has("durak"));

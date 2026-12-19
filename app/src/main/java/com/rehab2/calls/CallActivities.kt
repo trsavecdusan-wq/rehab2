@@ -18,7 +18,7 @@ internal class CallActivities(
     private val a:Activity,private val call:CallNetwork.Active,private val io:ExecutorService,
     private val js:(String)->Unit,private val reply:(AacItem,String)->Unit
 ) {
-    private var closed=false
+    @Volatile private var closed=false
     private var enabled=false
     private var expanded=false
     private var permission:com.rehab2.patient.UsageStore.Permission?=null
@@ -29,6 +29,8 @@ internal class CallActivities(
         val s=SettingsStore(a,repo.db).read(call.patient).values
         s.optBoolean("gamesEnabled")&&s.optBoolean("puzzlePhotosEnabled")
     }}.getOrDefault(false)
+    fun mayAdapt()=!closed && call.role=="patient" && CallNetwork.active?.id==call.id &&
+        player!=null && com.rehab2.rehabilitation.ChoiceOrigin.accepts(call.patient,player)
     fun practice(raw:String){
         val p=permission?:return
         if(!valid()||!enabled||!p.enabled||raw.length>512)return

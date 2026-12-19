@@ -82,11 +82,16 @@ object ActivityGuide {
                 (if(key==recent)4 else 0))
         }.filter{it.second>0}.sortedByDescending{it.second}.take(3).map{it.first}
     }
+    fun scoredPractice(row:JSONObject):Boolean{
+        val shared=row.opt("shared") as? Boolean ?:return false
+        return row.optString("module")=="practice" && row.optInt("proof")==2 && row.optString("actor")=="patient" &&
+            row.optString("context")== (if(shared)"joint" else "individual") &&
+            row.optString("language").isNotBlank() && row.optInt("attempts")>0 &&
+            row.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")
+    }
     fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
         val log=events.filter{
-            it.optString("module")=="practice" && it.optInt("proof")==2 && it.optString("actor")=="patient" &&
-                it.optString("context")== (if(shared)"joint" else "individual") &&
-                it.optString("language")==lang && it.optBoolean("shared")==shared && it.optInt("attempts")>0
+            scoredPractice(it) && it.optString("language")==lang && it.optBoolean("shared")==shared
         }
         val result=JSONObject()
         for(kind in listOf("durak","easy","objects","shapes","sorting","routine","lesson","memory","puzzle")){

@@ -36,3 +36,24 @@ test('a memory match by the other player and a card trick are not personal hits'
   assert.equal(E.contribution(game).correct,0);
  }
 });
+
+test('choose the difficulty at acceptance, never reuse a stale role from invitation time',()=>{
+  let authorized=true;
+  const check=()=>authorized;
+  for(const broken of [undefined,()=>1,()=>{throw new Error('closed')}])
+    assert.equal(E.approvedLevel(3,broken),2);
+  assert.equal(E.approvedLevel(3,check),3);
+  assert.equal(E.approvedLevel(2,check),2);
+  for(const by of [0,1]){
+    authorized=true;
+    const pending=E.session(11,'memory',by,3,check);
+    authorized=false;
+    assert.ok(pending.act(1-by,{id:11,rev:0,action:'accept'}));
+    assert.equal(pending.state(0).game.level,2);
+    authorized=true;
+    const fresh=E.session(12,'memory',by,3,check);
+    assert.ok(fresh.act(1-by,{id:12,rev:0,action:'accept'}));
+    authorized=false;
+    assert.equal(fresh.state(0).game.level,3);
+  }
+});
