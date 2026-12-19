@@ -59,6 +59,14 @@ internal object ProfileExchange {
             g.requireCurrent(c)
             if(!g.authorized(db))return@use null
             val stars=TvBookmarks(db,local,g.shared,g.epoch,music)
+            val previous=LiveBackend.profileGrant(c,g.local)?.optInt("precedingVersion",0)?:0
+            if(TvBookmarks.permitted(previous,music)){
+                val journal=ProfileJournal(db,g.local,g.shared,g.epoch,g.outbox()){g.key(c)}
+                stars.carry(previous,g.version,journal,ids){
+                    g.requireCurrent(c)
+                    g.authorized(db)
+                }
+            }
             val snapshot=db.atomic{ids.associateWith{stars.read(it)}}
             g.requireCurrent(c)
             if(g.authorized(db))Marks(g,snapshot,music) else null
@@ -216,6 +224,13 @@ internal object ProfileExchange {
                 if(guide.permission()!=permission)throw PermissionChanged()
                 grant.key(c)
             }
+            val previous=LiveBackend.profileGrant(c,patient)?.optInt("precedingVersion",0)?:0
+            if(previous>=4)for(music in listOf(false,true)){
+                TvBookmarks(db,patient,grant.shared,grant.epoch,music).carry(previous,grant.version,journal,emptyList()){
+                    allowed()
+                    true
+                }
+            }
             val replica=if(grant.version>=7)ProfileReplica(c,db,grant,journal) else null
             replica?.capture()
             val queued=journal.pending().size
@@ -232,7 +247,7 @@ internal object ProfileExchange {
             val reviewed=server.optInt("exchangeVersion",1) in 2..66
             val version=if(reviewed)grant.version else 1
             if(reviewed){
-                guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
+                guide.exchangeCutoff(permission)?.let{offer("progress",it.getString("eventId"),it)}
                 if(grant.version>=3)for(exclusion in guide.exclusions(permission)){
                     offer("progress",exclusion.getString("eventId"),exclusion)
                 }
@@ -288,6 +303,7 @@ internal object ProfileExchange {
                 journal.receive(after,page,grant.version>=3){delta,bytes->
                     check(!delta.deleted&&delta.expected==0L&&delta.id==delta.eventId)
                     val value=GuideExchange.checkedActivity(delta.kind,delta.id,bytes,version,null)
+                    journal.reconcile(delta,value,version,permission.revision)
                     when(delta.kind){
                         "statistics"->{
                             val segment=value.getJSONObject("segment")

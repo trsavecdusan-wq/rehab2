@@ -130,6 +130,42 @@ internal class ProfileJournal(
         require(box.getInt("v")==1 && nonce.size==12)
         return delta.open(key,nonce+decode(box.getString("ciphertext")))
     }
+    /** During key rotation two independently sealed copies of the SAME
+     * event can race. A server collision alone is never a receipt. Resolve
+     * only inside receive(), after decryption, wire validation and comparison. */
+    fun reconcile(delta:ProfileDelta,wire:JSONObject,version:Int,permission:Long){
+        val id=delta.eventId
+        check(delta.patient==shared && delta.id==id && delta.expected==0L && !delta.deleted)
+        val prior=db.record(local,"sync",outId(id))?:return
+        val row=prior.value
+        check(belongs(row))
+        if(row.optString("state") !in setOf("pending","conflict"))return
+        if(!row.has("event"))return
+        // Disallow a stale scope even for a previously rejected push.
+        if(scope.state(JSONObject(row.toString()).put("state","pending"))!="pending")return
+        val event=row.getJSONObject("event")
+        check(event.getString("kind")==delta.kind && event.getString("id")==id && event.getString("eventId")==id &&
+            event.get("deleted")==false && event.getLong("expected")==0L)
+        val bytes=openPayload(event,id,authorize())
+        val guide=com.rehab2.rehabilitation.GuideExchange
+        val sent=try{guide.checkedActivity(delta.kind,id,bytes,version,permission)}finally{bytes.fill(0)}
+        val other=JSONObject(wire.toString())
+        if(delta.kind=="statistics"){
+            val a=sent.remove("segment") as JSONObject
+            val b=other.remove("segment") as JSONObject
+            a.remove("permissionRevision");b.remove("permissionRevision")
+            check(guide.same(a,b))
+        }
+        if(delta.kind in ProfileFields.causal){
+            check(TvBookmarks.parents(sent)==TvBookmarks.parents(other))
+            sent.remove("parents");other.remove("parents")
+        }
+        check(guide.same(sent,other))
+        row.remove("event");row.remove("scope")
+        db.put(local,"sync",prior.id,prior.revision,row.put("state","sent").put("revision",1))
+        authorize()
+    }
+
     /** Re-open the durable entry just before dispatch. A previously enumerated
      * request is not authority to send after a correction, reset or role change.
      * Hold superseded ciphertext locally. Never rewrite a clinical result or an

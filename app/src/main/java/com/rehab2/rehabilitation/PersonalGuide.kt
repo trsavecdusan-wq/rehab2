@@ -23,6 +23,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val now=maxOf(System.currentTimeMillis(),value.optLong("since"))
         val p=permission()
         value.remove("reset")
+        value.remove("receivedReset")
         value.remove("answerOverflowV1")
         value.remove("practiceOverflowV1")
         value.remove("preferenceOverflowV1")
@@ -37,6 +38,14 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(reset.optLong("permission")!=p.revision)return null
         return JSONObject().put("eventId",reset.getString("eventId")).put("at",reset.getLong("at"))
     }
+    /** A remote cutoff is not a new local reset. Keep its original event id
+     * so a newly authorized epoch can carry it even if the initiator left. */
+    fun exchangeCutoff(p:UsageStore.Permission):JSONObject?{
+        resetEvent(p)?.let{return it}
+        val r=row()?.value?.optJSONObject("receivedReset")?:return null
+        if(r.optLong("permission")!=p.revision || r.optLong("at")!=since())return null
+        return JSONObject().put("eventId",r.getString("eventId")).put("at",r.getLong("at"))
+    }
     fun mergeReset(id:String,event:JSONObject,p:UsageStore.Permission,now:Long)=db.atomic {
         check(p.enabled && permission()==p)
         GuideExchange.validateId(id)
@@ -48,6 +57,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         // A reset is a monotone learning cutoff, not deletion of clinical results.
         if(at>value.optLong("since")){
             value.remove("reset")
+            value.put("receivedReset",JSONObject().put("eventId",id).put("at",at).put("permission",p.revision))
             value.put("preferenceOverflowV1",JSONArray(preferences(value,p).filter{it.getLong("at")>at}))
             value.put("practiceOverflowV1",JSONArray(practiceIndex(value,p).filter{it.getLong("at")>at}))
             value.put("answerOverflowV1",JSONArray(overflow(value,p).filter{it.getLong("at")>at}))

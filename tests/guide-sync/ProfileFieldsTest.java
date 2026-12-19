@@ -115,6 +115,79 @@ class ProfileFieldsTest extends GuideSyncTest {
         ok(incoming!=null && in.forDispatch(resolved,pb,34)!=null);
         ok(new ProfileFields(b,x,shared,7,34).read(ref).getRevision()==0);
         ok(new ProfileFields(b,y,shared,8,34).read(ref).getRevision()==0);
+        rotation();
         System.out.println("PASS typed profile fields, exact grants, interrupted writes, stale review, concurrent edits and replay");
+    }
+    static void rotation() throws Exception {
+        var db=new RehabDatabase();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var oldKey=KeyGenerator.getInstance("AES").generateKey();
+        String patient=id(),shared=id(),source="f".repeat(64),legacy="a".repeat(64);
+        db.put(patient,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var guide=new PersonalGuide(db,patient);
+        var p=guide.permission();
+        var scope=new OutboxScope("first",p.getRevision(),"scope","left");
+        var old=new TvBookmarks(db,patient,shared,7,true);
+        var oldJournal=new ProfileJournal(db,patient,shared,7,scope,()->oldKey);
+        old.edit(source,old.read(source),true,oldJournal,()->true);
+        old.edit(source,old.read(source),false,oldJournal,()->true);
+        old.edit(legacy,old.read(legacy),true,oldJournal,()->true);
+        for(var rec:db.list(patient,"state")){
+            var v=rec.getValue();
+            if(!legacy.equals(v.optString("source")))continue;
+            v.remove("space");v.remove("source");
+            db.put(patient,"state",rec.getId(),rec.getRevision(),v);
+        }
+        var fresh=new TvBookmarks(db,patient,shared,8,true);
+        var out=new ProfileJournal(db,patient,shared,8,scope,()->key);
+        fresh.carry(4,6,out,List.of(source),()->true);
+        fresh.carry(6,4,out,List.of(source),()->true);
+        ok(out.pending().isEmpty());
+        int[] checks={0};
+        rejects(()->fresh.carry(6,6,out,List.of(),()->++checks[0]==1));
+        ok(out.pending().isEmpty() && fresh.read(source).getRevision()==0);
+        fresh.carry(6,6,out,List.of(),()->true);
+        ok(fresh.read(source).getRevision()==1 && !fresh.read(source).getStarred());
+        ok(out.pending().size()==1 && fresh.read(legacy).getRevision()==0);
+        var packet=out.pending().get(0);
+        var vote=packet.getString("eventId");
+        var remote=new ProfileJournal(db,patient,shared,8,scope,()->key);
+        var value=new JSONObject().put("eventId",vote).put("source",source).put("star",false)
+            .put("parents",new JSONArray()).put("media","music");
+        var delta=new ProfileDelta(shared,"favorite",vote,vote,0,false);
+        // Same identifier is not enough. Preserve a genuinely different draft.
+        out.finish(vote,null);
+        ok(out.conflicted());
+        rejects(()->remote.reconcile(delta,new JSONObject(value.toString()).put("star",true),6,p.getRevision()));
+        ok(out.conflicted());
+        var other=new RehabDatabase();
+        var sender=new ProfileJournal(other,id(),shared,8,new OutboxScope("other",1,"scope","right"),()->key);
+        sender.enqueue(delta,value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var sent=sender.pending().get(0);
+        ok(!sent.getJSONObject("value").toString().equals(packet.getJSONObject("value").toString()));
+        rejects(()->out.receive(0,page(sent,1),true,(d,raw)->{
+            out.reconcile(d,GuideExchange.INSTANCE.checkedActivity(d.kind,d.id,raw,6,null),6,p.getRevision());
+            throw new IllegalStateException();
+        }));
+        ok(out.conflicted() && out.cursor()==0);
+        out.receive(0,page(sent,1),true,(d,raw)->{
+            var payload=GuideExchange.INSTANCE.checkedActivity(d.kind,d.id,raw,6,null);
+            out.reconcile(d,payload,6,p.getRevision());
+            fresh.apply(d.id,payload);
+            return Unit.INSTANCE;
+        });
+        ok(!out.conflicted() && out.cursor()==1);
+        fresh.carry(6,6,out,List.of(legacy),()->true);
+        fresh.carry(6,6,out,List.of(source,legacy),()->true);
+        ok(out.pending().size()==1 && fresh.read(legacy).getStarred());
+        ok(!fresh.read(source).getStarred() && fresh.read(source).getRevision()==1);
+        ok(new TvBookmarks(db,patient,shared,8,false).read(source).getRevision()==0);
+        var reset=new JSONObject().put("eventId",id()).put("at",200);
+        guide.mergeReset(reset.getString("eventId"),reset,p,210);
+        var reopened=new PersonalGuide(db,patient);
+        ok(reopened.resetEvent(p)==null && GuideExchange.INSTANCE.same(reset,reopened.exchangeCutoff(p)));
+        reopened.reset();
+        ok(!reopened.exchangeCutoff(p).getString("eventId").equals(reset.getString("eventId")));
+        System.out.println("PASS key rotation, independent ciphertext, tombstone, rollback, preserved reset");
     }
 }

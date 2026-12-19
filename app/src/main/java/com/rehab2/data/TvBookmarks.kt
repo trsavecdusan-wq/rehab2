@@ -91,7 +91,48 @@ internal class TvBookmarks @JvmOverloads constructor(
         check(heads.length()<=24 && seen.length()<4096)
         seen.put(id,hash)
         updateConflict(source,heads)
-        db.put(local,"state",key,row?.revision?:0,JSONObject().put("heads",heads).put("seen",seen))
+        db.put(local,"state",key,row?.revision?:0,JSONObject().put("heads",heads).put("seen",seen).put("space",space).put("source",source))
+    }
+
+    /** Carry only signed-off media scopes across adjacent key generations.
+     * Each prior head remains a separate vote, including a removal. Old opaque
+     * source keys are never reversed or guessed. With a known local source
+     * the previous record can be addressed directly even before indexing. */
+    fun carry(previous:Int,current:Int,journal:ProfileJournal,known:Collection<String>,allowed:()->Boolean){
+        if(epoch<=1 || !permitted(previous,music) || !permitted(current,music))return
+        val old=TvBookmarks(db,local,shared,epoch-1,music)
+        val marker="tv_migrated_"+space
+        val indexed=db.record(local,"sync",marker)!=null
+        if(indexed && known.isEmpty())return
+        db.atomic{
+            check(allowed())
+            val sources=known.toMutableSet()
+            if(!indexed){
+                db.list(local,"state").filter{it.value.optString("space")==old.space}.forEach{
+                    val source=it.value.getString("source")
+                    check(it.id==old.key(source))
+                    sources.add(source)
+                }
+            }
+            for(source in sources){
+                val prior=db.record(local,"state",old.key(source))?:continue
+                val heads=prior.value.getJSONObject("heads")
+                check(heads.length() in 1..24)
+                for(id in heads.keys()){
+                    if(journal.has(id))continue
+                    val value=JSONObject().put("eventId",id).put("source",source).put("star",heads.get(id))
+                        .put("parents",JSONArray())
+                    if(music)value.put("media","music")
+                    apply(id,value)
+                    val bytes=value.toString().toByteArray()
+                    try{journal.enqueue(ProfileDelta(shared,"favorite",id,id,0,false),bytes)}
+                    finally{bytes.fill(0)}
+                }
+            }
+            if(!indexed && db.record(local,"sync",marker)==null)
+                db.put(local,"sync",marker,0,JSONObject().put("previous",epoch-1))
+            check(allowed())
+        }
     }
 
     fun edit(source:String,expected:Mark,star:Boolean,journal:ProfileJournal,allowed:()->Boolean)=db.atomic{

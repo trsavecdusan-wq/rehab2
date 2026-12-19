@@ -83,6 +83,7 @@ internal object ProfileRegistration {
             .put("inventory",packet.getString("inventory").also{require(it.matches(digest))})
             .put("catalog",packet.getString("catalog").also{require(it.matches(digest))})
             .put("exchangeVersion",version).put("enrollment",ProfileKeyEnvelope.digest(bytes))
+        // Local continuity only. Not a request flag or a new server permission.
         val verify=LiveBackend.request(c,"/v1/profile/binding",row,track=false,boundOrigin=ORIGIN)
         check(verify.optInt("exchangeVersion",2)==version && verify.getBoolean("accepted") && verify.getLong("epoch")==epoch && verify.getLong("start")==start &&
             verify.getLong("end")==end && System.currentTimeMillis() in start until end)
@@ -99,6 +100,10 @@ internal object ProfileRegistration {
         }
         DeviceKey.get(target,false)
         check(validate(c,local)==(device to permission) && System.currentTimeMillis() in start until end)
+        if(prior!=null && prior.getLong("epoch")==epoch-1 && prior.optLong("permission")==permission &&
+            prior.optString("profile")==local && prior.optString("enrollment").matches(digest)){
+            row.put("precedingVersion",prior.optInt("exchangeVersion",2))
+        }
         LiveBackend.saveGrant(c,local,prior?.getLong("epoch")?:0L,row.put("device",device)
             .put("permission",permission).put("start",start).put("end",end))
     }
