@@ -142,11 +142,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
             if(first && call.role=="patient")runCatching{
                 imageWorker.execute{CallReportQueue.remember(activity.applicationContext,call)}
             }
-            ui.post{if(!closed)activities.question("")}
+            ui.post{if(!closed)activities.question(""){false}}
         }
         @JavascriptInterface fun question(text:String,epoch:Long){
             if(text.length<=512)ui.post{
-                if(!closed)activities.question(if(text.isBlank()||permitsCapture(epoch))text else "")
+                if(!closed)activities.question(text){permitsCapture(epoch)}
             }
         }
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {

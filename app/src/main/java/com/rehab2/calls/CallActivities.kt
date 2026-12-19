@@ -173,31 +173,39 @@ internal class CallActivities(
         completion=null
         if(valid() && kind=="completed" && CallTranscription.enabled(a))delivery?.invoke(kind)
     }
-    fun question(raw:String){
+    // Keep the original poll epoch and both participants' permission through
+    // image loading, selection, and the final preference transaction.
+    fun question(raw:String,allowed:()->Boolean){
         if(!valid())return
-        if(raw.isBlank()||!CallTranscription.enabled(a)){replyEpoch++;completion=null;clearAnswers();return}
+        val submitted=android.os.SystemClock.elapsedRealtime()
+        if(raw.isBlank()||!allowed()){replyEpoch++;completion=null;clearAnswers();return}
         // Invalidate the previous row synchronously, before reading any
         // new catalog data. An old callback cannot cancel the pending offer.
         clearAnswers()
         val token=revision
         val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(call.patient)
         io.execute {
+            if(!allowed())return@execute
+            val lang=if(raw.any{it in 'А'..'я'||it in "ієґїІЄҐЇ"})"uk" else "sl"
+            val monitor=com.rehab2.aac.ai.AacObservation
+            val stamp=runCatching{monitor.snapshot(a,call.patient)}.getOrNull()
             var memory:com.rehab2.aac.AnswerMemory?=null
             val items=runCatching{
-                val catalog=LiveSuggestions.catalog(a).filter{it.activeForPatient}.associateBy{it.id}
+                val catalog=LiveSuggestions.localCatalogue(a).groupBy{it.id}.values.mapNotNull{it.singleOrNull()}
+                    .filter{it.activeForPatient}.associateBy{it.id}
                 val ids=CallQuestionIds.options(raw,catalog.keys)
                 if(CallQuestionIds.topic(raw).isNotEmpty()){
-                    val lang=if(raw.any{it in 'А'..'я'||it in "ієґїІЄҐЇ"})"uk" else "sl"
+                    if(!allowed())return@execute
                     memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call")
                 }
                 (memory?.ids?:ids).mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())
             a.runOnUiThread{
-                if(!valid()||revision!=token||!CallTranscription.enabled(a))return@runOnUiThread
+                if(!valid()||revision!=token||!allowed())return@runOnUiThread
                 if(items.isEmpty()||memory?.active()==false)return@runOnUiThread
                 val row=LinearLayout(a).apply{isMotionEventSplittingEnabled=false};answers=row
                 val shown=android.os.SystemClock.elapsedRealtime()
-                fun currentRow()=revision==token && row===answers && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
+                fun currentRow()=revision==token && row===answers && allowed() && QuestionChoiceState.currentAt(shown,android.os.SystemClock.elapsedRealtime())
                 val expiry=object:Runnable {
                     override fun run(){
                         if(row!==answers)return
@@ -220,9 +228,22 @@ internal class CallActivities(
                 layout()
                 var start=0
                 val more=Button(a).apply{text="↻";contentDescription=L10n.uiText(a,"content.answer.more")}
+                var firstPage=true
                 fun renderOptions(){
                 row.removeAllViews()
-                items.drop(start).take(3).forEach{item->
+                val page=items.drop(start).take(3)
+                val attempt=if(firstPage && stamp!=null && monitor.stillEnabled(call.patient,stamp))
+                    SuggestionTiming.begin(stamp,lang,0,0,"call") else null
+                firstPage=false
+                val loaded=mutableSetOf<ImageButton>()
+                fun presented(committed:Boolean){
+                    if(attempt==null || stamp==null || !valid() || !currentRow() || expanded ||
+                        !monitor.stillEnabled(call.patient,stamp) || memory?.active()==false ||
+                        !row.isShown || !row.hasWindowFocus() || loaded.size!=page.size ||
+                        loaded.any{it.parent!==row || !it.isShown || it.width<=0 || it.height<=0})return
+                    SuggestionTiming.finish(attempt,android.os.SystemClock.elapsedRealtime()-submitted,committed)
+                }
+                page.forEach{item->
                     val b=ImageButton(a).apply{
                         scaleType=ImageView.ScaleType.FIT_CENTER
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
@@ -253,7 +274,7 @@ internal class CallActivities(
                                 reply(item,CallNetwork.active?.language?:call.language)
                                 memory?.let{learning->learning.pending(item.id)?.let{receipt->
                                     completion={kind->io.execute{
-                                        learning.delivered(receipt,kind){replyEpoch==epoch && CallTranscription.enabled(a)}
+                                        learning.delivered(receipt,kind){replyEpoch==epoch && allowed()}
                                     }}
                                 }}
                             }
@@ -261,7 +282,17 @@ internal class CallActivities(
                     }
                     row.addView(b,LinearLayout.LayoutParams(0,-1,1f))
                     loader.load({AacPatientImages.resolve(a,item)}) { bitmap->
-                        if(valid()&&currentRow()&&b.parent===row&&memory?.active()!=false&&bitmap!=null){b.setImageBitmap(bitmap);b.isEnabled=true}
+                        if(valid()&&currentRow()&&b.parent===row&&memory?.active()!=false&&bitmap!=null){
+                            b.setImageBitmap(bitmap)
+                            b.isEnabled=true
+                            if(attempt!=null && loaded.add(b) && loaded.size==page.size && row.isShown){
+                                val tree=row.viewTreeObserver
+                                if(android.os.Build.VERSION.SDK_INT>=29 && row.isHardwareAccelerated && tree.isAlive){
+                                    tree.registerFrameCommitCallback { presented(true) }
+                                    row.invalidate()
+                                }else row.postOnAnimation{presented(false)}
+                            }
+                        }
                     }
                 }
                 if(items.size>3)row.addView(more,LinearLayout.LayoutParams(dp(58),-1))

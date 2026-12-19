@@ -830,7 +830,25 @@ public class GuideSyncTest {
         ok(timer.read(12,"sl").getCount()==200&&timer.read(12,"sl").getMedian()==100);
         var incomplete=timer.begin(12,"uk",5,0);
         ok(timer.read(12,"uk").getCount()==0&&timer.read(12,"uk").getIncomplete()==1);
+        ok(timer.begin(12,"uk",0,0,"unknown")==null);
+        var poll=new com.rehab2.calls.CallCaptureScope("sim");
+        ok(poll.observe("sim",7,true,true));
+        var pendingCall=timer.begin(12,"uk",0,0,"call");
+        ok(!poll.observe("sim",8,false,true));
+        ok(poll.observe("sim",9,true,true));
+        if(poll.permits("sim",7,true))timer.finish(pendingCall,1,true);
+        ok(timer.read(12,"uk","call").getIncomplete()==1);
+        for(int i=1;i<=100;i++){
+            var frame=timer.begin(12,"uk",0,0,"call");
+            if(poll.permits("sim",9,true))timer.finish(frame,i*3,true);
+        }
+        var calls=timer.read(12,"uk","call");
+        ok(calls.getCount()==100 && calls.getMedian()==150 && calls.getP95()==285);
+        ok(calls.getIncomplete()==1 && timer.read(12,"uk").getIncomplete()==1);
+        ok(timer.read(12,"sl","call")==null && timer.read(12,"sl").getCount()==200);
         timer.clear();timer.finish(incomplete,40,true);
+        timer.finish(pendingCall,300,true);
+        ok(timer.read(12,"uk","call")==null);
         ok(timer.read(12,"uk")==null);
         var clock=new java.util.concurrent.atomic.AtomicLong(1000);
         var panel=new com.rehab2.aac.QuestionChoiceState(clock::get);

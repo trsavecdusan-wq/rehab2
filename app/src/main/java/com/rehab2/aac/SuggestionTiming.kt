@@ -13,10 +13,11 @@ object SuggestionTiming {
                      val incomplete:Int,val committed:Int,val estimated:Int,val totalP95:Long)
 
     @Synchronized fun clear(){revision=-1;buffers.clear()}
-    @Synchronized fun begin(stamp:Long,lang:String,input:Long,hold:Long):Attempt?{
+    @JvmOverloads @Synchronized fun begin(stamp:Long,lang:String,input:Long,hold:Long,channel:String="ambient"):Attempt?{
+        if(channel!="ambient" && channel!="call")return null
         if(lang !in listOf("sl","uk") || stamp<0 || input<0 || hold<0 || stamp<revision)return null
         if(revision!=stamp){clear();revision=stamp}
-        val samples=buffers.getOrPut(lang){java.util.ArrayDeque()}
+        val samples=buffers.getOrPut("$channel:$lang"){java.util.ArrayDeque()}
         if(samples.size>=200)samples.removeFirst()
         return Attempt(input,hold).also{samples.addLast(it)}
     }
@@ -30,9 +31,10 @@ object SuggestionTiming {
     @Synchronized fun add(stamp:Long,lang:String,local:Long,input:Long,hold:Long){
         if(local>=0)begin(stamp,lang,input,hold)?.let{finish(it,local,false)}
     }
-    @Synchronized fun read(stamp:Long,lang:String):Stats? {
+    @JvmOverloads @Synchronized fun read(stamp:Long,lang:String,channel:String="ambient"):Stats? {
+        if(channel!="ambient" && channel!="call")return null
         if(stamp!=revision)return null
-        val samples=buffers[lang]?:return null
+        val samples=buffers["$channel:$lang"]?:return null
         fun percentile(entries:List<Long>,p:Int)=if(entries.isEmpty())0L else entries.sorted()[(entries.size*p+99)/100-1]
         val done=samples.filter{it.local!=null}
         val committed=done.filter{it.committed}

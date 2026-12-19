@@ -144,16 +144,17 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         val stamp=runCatching{monitor.snapshot(this,owner)}.getOrNull()
         if(stamp!=null){
             fun n(v:Number)=com.rehab2.settings.L10n.number(v,userLanguage())
-            for(lang in listOf("sl","uk")){
-                val stats=com.rehab2.aac.SuggestionTiming.read(stamp,lang)?:continue
+            for(channel in listOf("ambient","call"))for(lang in listOf("sl","uk")){
+                val stats=com.rehab2.aac.SuggestionTiming.read(stamp,lang,channel)?:continue
+                val live=channel=="call"
                 val timing=if(stats.count>0){
                     val source=t(if(stats.committed>0)"origin.presented" else "origin.estimate")
                     "\n"+source+" · "+n(stats.count)+" · P50 "+n(stats.median)+" ms · P95 "+n(stats.p95)+" ms"+
-                        "\n"+t("origin.withWait")+" · P95 "+n(stats.totalP95)+" ms"
+                        (if(live)"" else "\n"+t("origin.withWait")+" · P95 "+n(stats.totalP95)+" ms")
                 }else ""
-                label(lang.uppercase(java.util.Locale.ROOT)+" · "+t("origin.incomplete")+" "+n(stats.incomplete)+timing+
-                    "\n"+t("origin.input")+" · P95 "+n(stats.inputP95)+" ms"+
-                    "\n"+t("origin.held")+" "+n(stats.held)+" · "+t("origin.estimate")+" "+n(stats.estimated))
+                label((if(live)t("call.videoTitle")+" · " else "")+lang.uppercase(java.util.Locale.ROOT)+" · "+t("origin.incomplete")+" "+n(stats.incomplete)+timing+
+                    (if(live)"\n" else "\n"+t("origin.input")+" · P95 "+n(stats.inputP95)+" ms"+
+                        "\n"+t("origin.held")+" "+n(stats.held)+" · ")+t("origin.estimate")+" "+n(stats.estimated))
             }
         }
         for(role in ChoiceOrigin.modes)button(t("origin."+role)){
