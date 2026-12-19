@@ -62,6 +62,12 @@ internal object ProfileExchange {
                 out.put("level",row.getInt("level").also{require(it in 2..3)})
                 for(k in listOf("correct","help","errors","attempts"))out.put(k,row.getInt(k).also{require(it in 0..1000)})
             }
+            "answer"->{
+                require(row.getString("outcome")=="CHOSEN" && row.getString("language") in setOf("sl","uk"))
+                out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
+                    require(it in PersonalGuide.answerIds)
+                })
+            }
             "choice"->{
                 require(row.getString("outcome")=="CHOSEN")
                 out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{
@@ -203,7 +209,8 @@ internal object ProfileExchange {
                 }
             }
             // Pre-ID history remains local. Never assign a fresh event ID on every scan.
-            for(row in guide.events())if(row.has("eventId"))offer("aiMemory",row.getString("eventId"),choice(row))
+            for(row in guide.events())if(row.has("eventId") && (reviewed || row.optString("module")!="answer"))
+                offer("aiMemory",row.getString("eventId"),choice(row))
             for(record in db.list(patient,"observation")){
                 val row=record.value
                 if(row.optString("module")!=PatientUsage.MODULE||row.optString("owner")!=patient)continue
@@ -253,6 +260,7 @@ internal object ProfileExchange {
                         }
                         "aiMemory"->{
                             require(value.getString("eventId")==delta.id)
+                            check(reviewed || value.optString("module")!="answer")
                             val normalized=choice(value)
                             require(GuideExchange.same(value,normalized))
                             require(normalized.getLong("at")<=System.currentTimeMillis()+300000)

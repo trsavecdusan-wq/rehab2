@@ -164,12 +164,15 @@ internal class CallActivities(
         if(raw.isBlank()||!CallTranscription.enabled(a)){clearAnswers();return}
         val token=++revision
         io.execute {
+            var memory:com.rehab2.aac.AnswerMemory?=null
             val items=runCatching{
                 val catalog=LiveSuggestions.catalog(a).filter{it.activeForPatient}.associateBy{it.id}
                 val ids=CallQuestionIds.options(raw,catalog.keys)
-                val pick=if(com.rehab2.aac.ai.AacObservation.enabledPatient(a)==call.patient)
-                    AacUsageStats.topSuggestion(a,ids.toList()) else null
-                ids.sortedByDescending{it==pick}.mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
+                if(CallQuestionIds.topic(raw).isNotEmpty()){
+                    val lang=if(raw.any{it in 'А'..'я'||it in "ієґїІЄҐЇ"})"uk" else "sl"
+                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids)
+                }
+                (memory?.ids?:ids).mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())
             a.runOnUiThread{
                 if(!valid()||revision!=token||!CallTranscription.enabled(a))return@runOnUiThread
@@ -190,6 +193,7 @@ internal class CallActivities(
                         setOnClickListener {
                             if(valid()&&row===answers&&parent===row&&!expanded&&CallTranscription.enabled(a)){
                                 clearAnswers();reply(item,CallNetwork.active?.language?:call.language)
+                                memory?.let{learning->io.execute{learning.chosen(item.id)}}
                             }
                         }
                     }

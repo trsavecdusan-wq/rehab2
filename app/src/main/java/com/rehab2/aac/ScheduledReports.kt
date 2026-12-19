@@ -36,10 +36,11 @@ internal object ScheduledReports {
         val drafts=DevelopmentDrafts.rows(c,owner).filter{it.optLong("createdAt") in from until to}
         return LearningRepository(c).use{repo->
             val guide=PersonalGuide(repo.db,owner)
-            val events=guide.events().filter{it.optLong("at") in from until to}
+            val consent=guide.permission()
+            val events=com.rehab2.rehabilitation.GuideExchange.report(repo.db,owner,from,to)
             val measured=measuredMs(guide.intervals(from,to).values.flatten(),from)
-            val enabled=guide.permission().enabled
-            check(owner==LiveReporting.owner(c))
+            val enabled=consent.enabled
+            check(owner==LiveReporting.owner(c) && guide.permission()==consent)
             L10n.supported().associateWith{lang->
                 fun n(v:Number)=L10n.number(v,lang)
                 buildString{
@@ -49,7 +50,7 @@ internal object ScheduledReports {
                         "pending" to n(drafts.count{it.optString("state")=="pending"})))
                     if(enabled)append(L10n.text("summary.stats",lang,
                         "seconds" to n(measured/1000),
-                        "practice" to n(events.count{it.optString("module")=="practice"}),
+                        "practice" to n(events.count{it.optString("module") in setOf("practice","games","learning")}),
                         "stops" to n(events.count{it.optString("outcome") in setOf("STOPPED","DECLINED")}),
                         "music" to n(events.count{it.optString("module")=="music" && it.optString("outcome")=="PLAYED"}),
                         "video" to n(events.count{it.optString("module")=="video"})))

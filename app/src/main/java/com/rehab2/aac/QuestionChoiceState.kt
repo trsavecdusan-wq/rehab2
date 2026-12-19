@@ -17,7 +17,7 @@ class QuestionChoiceState(private val now: () -> Long) {
     fun offer(owner: String, text: String, language: String, ids: List<String>, end: Long): Boolean {
         if(owner != patient || owner.isBlank() || end <= latestEnd || end>now() || now()-end > 45000 || answered) return false
         latestEnd=end
-        if(current?.question == text && current?.ids == ids) return true
+        if(current?.question == text && current?.options == ids.distinct()) { pending=null;return true }
         val options=ids.distinct()
         if(options.isEmpty())return false
         val batch=Batch(++serial,owner,text,language,options.take(3),end,now(),options)

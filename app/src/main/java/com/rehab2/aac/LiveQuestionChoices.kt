@@ -17,14 +17,16 @@ object LiveQuestionChoices {
     private var cutoff=0L
     private var items=emptyMap<String,AacItem>()
     private var session=""
+    // Keep distinct bindings for a visible batch and a pending one, including pagination.
+    private val learning=mutableMapOf<Long,AnswerMemory>()
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
-        revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
+        learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
     fun clear(reason:String) {
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
-        revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
+        learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
     }
     fun item(id:String)=items[id]
     fun questionActive()=state.current!=null
@@ -46,12 +48,9 @@ object LiveQuestionChoices {
                 if(choices.isNotEmpty() && it.reason=="open_question_needs_manual_choice")
                     it.copy(ids=choices,reason="open_choices") else it
             }
-            val ranked=decision?.ids.orEmpty().let { ids ->
-                if(decision?.reason=="open_choices" && com.rehab2.aac.ai.AacObservation.enabledPatient(c)==owner){
-                    val favorite=runCatching { AacUsageStats.topSuggestion(c,ids) }.getOrNull()
-                    ids.sortedByDescending{it==favorite}
-                }else ids
-            }
+            val memory=if(decision?.reason=="open_choices")
+                AnswerMemory.offer(c,owner,decision.language,decision.ids) else null
+            val ranked=memory?.ids ?: decision?.ids.orEmpty()
             main.post {
                 if(epoch!=revision || !LiveCapture.questionSessionValid(sessionId,owner) ||
                     runCatching { AacPatientImages.store(c).currentPatientId() }.getOrNull()!=owner) {
@@ -66,6 +65,8 @@ object LiveQuestionChoices {
                 // Suggestions only. Speech requires a validated down/up on the same batch.
                 if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt)){
                     items=catalog.associateBy { it.id }
+                    learning.keys.retainAll(setOfNotNull(state.current?.endedAt))
+                    if(memory!=null)learning[endedAt]=memory
                 }
                 LiveTestSession.record("question_candidates", decision.ids.joinToString())
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
@@ -78,6 +79,10 @@ object LiveQuestionChoices {
     }
     fun selected(batch:QuestionChoiceState.Batch,id:String) {
         revision++;cutoff=SystemClock.elapsedRealtime()
+        val memory=learning[batch.endedAt]
+        learning.clear()
+        if(memory!=null && state.current==batch && state.isAnswering() && batch.patient==state.patient && id in batch.ids)
+            io.execute{memory.chosen(id)}
         LiveTestSession.record("tap",id)
         LiveTestSession.record(if(id=="not_this")"question_rejected" else "question_selected",
             "question=${batch.serial}; id=$id; patient=${batch.patient}; selectionMs=${SystemClock.elapsedRealtime()-batch.endedAt}")

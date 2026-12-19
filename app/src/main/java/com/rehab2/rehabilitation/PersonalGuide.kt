@@ -9,6 +9,7 @@ import org.json.JSONObject
 class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     companion object {
         val games=setOf("durak","easy","memory","objects","sorting","shapes","routine","puzzle","lesson")
+        val answerIds=setOf("water","tea","juice","coffee","soup","bread","food","home","outside","room","shop")
         private const val KEY="individual_guide"
     }
     private fun row()=db.record(owner,"state",KEY)
@@ -96,6 +97,19 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long){
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
         append(JSONObject().put("module","choice").put("exercise",kind).put("language",lang).put("outcome","CHOSEN"),p,started)
+    }
+    /** Only an intentional tap on a displayed open-question option is a learning signal. */
+    fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long){
+        require(id in answerIds && lang in setOf("sl","uk"))
+        append(JSONObject().put("module","answer").put("exercise",id).put("language",lang).put("outcome","CHOSEN"),p,started)
+    }
+    fun rankAnswers(ids:List<String>):List<String>{
+        if(ids.isEmpty() || ids.any{it !in answerIds})return ids
+        // IDs are semantic across languages. Ties retain the original catalogue order.
+        val counts=events().asSequence().filter{it.optString("module")=="answer" &&
+            it.optString("outcome")=="CHOSEN" && it.optString("exercise") in ids}
+            .map{it.getString("exercise")}.toList().takeLast(24).groupingBy{it}.eachCount()
+        return ids.sortedByDescending{counts[it]?:0}
     }
     fun video(id:String,lang:String){
         require(id.matches(Regex("[0-9a-f]{64}")))

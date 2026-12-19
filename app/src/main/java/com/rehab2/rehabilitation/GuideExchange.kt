@@ -88,6 +88,28 @@ internal object GuideExchange {
         db.put(owner,"sync",key,0,JSONObject().put("permission",p.revision).put("summary",accepted))
     }
 
+    /** Resetting recommendations must not rewrite earlier clinical totals. */
+    fun report(db:RehabDatabase,owner:String,from:Long,to:Long):List<JSONObject> = db.atomic {
+        val guide=PersonalGuide(db,owner)
+        val p=guide.permission()
+        if(!p.enabled)return@atomic emptyList<JSONObject>()
+        val rows=linkedMapOf<String,JSONObject>()
+        fun add(row:JSONObject) {
+            if(row.optLong("at") !in from until to)return
+            val key=row.getString("eventId")
+            val old=rows[key]
+            if(old==null)rows[key]=row else check(same(old,row)){"RESULT_CONFLICT"}
+        }
+        for(r in db.list(owner,"result")){
+            if(r.value.optLong("at") in from until to)
+                local(owner,r.id,r.value,p)?.let{add(it)}
+        }
+        imported(db,owner).forEach{add(it)}
+        guide.events(true).filter{it.has("eventId") && it.optString("module") in setOf("practice","video","music")}.forEach{add(it)}
+        check(guide.permission()==p)
+        rows.values.toList()
+    }
+
     fun imported(db:RehabDatabase,owner:String):List<JSONObject>{
         val p=UsageStore(db).permission(owner)
         if(!p.enabled)return emptyList()
