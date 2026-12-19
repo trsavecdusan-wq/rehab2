@@ -42,6 +42,49 @@ object SheetReview {
         }
         return out.ifEmpty{listOf(Box(0,0,w,h,true))}
     }
+    /** Hints for a human reviewer. A border or dark scene can be intentional. */
+    data class Quality(val tiny:Boolean,val edge:Boolean,val faint:Boolean,val empty:Boolean)
+    fun quality(w:Int,h:Int,pixels:IntArray):Quality{
+        require(w in 1..224 && h in 1..224 && pixels.size==w*h)
+        var min=255;var max=0;var visible=0;var border=0
+        pixels.forEachIndexed{i,p->
+            val alpha=p ushr 24
+            if(alpha>=32)visible++
+            val dark=minOf(p ushr 16 and 255,p ushr 8 and 255,p and 255)
+            val tone=255-(255-dark)*alpha/255
+            min=minOf(min,tone);max=maxOf(max,tone)
+            if(tone<205 && (i%w==0 || i%w==w-1 || i/w==0 || i/w==h-1))border++
+        }
+        return Quality(minOf(w,h)<32,border>0,max-min<24 || visible*100<pixels.size,visible==0)
+    }
+
+    /** Validate the exact private PNG produced by the editor again at commit and replay. */
+    fun verifiedPng(image:String,hash:String):ByteArray {
+        require(image.length in 1..300000 && hash.matches(Regex("[0-9a-f]{64}")))
+        val bytes=android.util.Base64.decode(image,android.util.Base64.NO_WRAP)
+        require(bytes.size in 57..225000 && com.rehab2.security.ProfileKeyEnvelope.digest(bytes)==hash)
+        val data=java.nio.ByteBuffer.wrap(bytes)
+        require(data.long==0x89504e470d0a1a0aUL.toLong())
+        var body=false
+        while(data.remaining()>=12){
+            val offset=data.position()
+            val n=data.int
+            require(n in 0..data.remaining()-8)
+            val type=data.int
+            if(offset==8)require(type==0x49484452)
+            when(type){
+                0x49484452->require(offset==8 && n==13 && data.int in 1..224 && data.int in 1..224)
+                0x49444154->body=body || n>0
+                0x49454e44->require(body && n==0 && data.remaining()==4)
+                0x6163544c->error("ANIMATED")
+            }
+            data.position(offset+8+n)
+            val crc=java.util.zip.CRC32().apply{update(bytes,offset+4,4+n)}
+            require(crc.value.toInt()==data.int)
+            if(type==0x49454e44)return bytes
+        }
+        error("INCOMPLETE")
+    }
     const val HEAD="sheet_review"
     data class Candidate(val meaning:String,val image:String,val hash:String,val sl:String,val uk:String,
                          val speechSl:String,val speechUk:String,val personal:Boolean)
@@ -57,7 +100,7 @@ object SheetReview {
         val list=JSONArray()
         for(c in items){
             require(c.meaning in allowed && c.meaning.matches(Regex("[A-Za-z0-9_-]{1,160}")))
-            require(c.image.length in 1..300000 && c.hash.matches(Regex("[0-9a-f]{64}")))
+            verifiedPng(c.image,c.hash)
             require(listOf(c.sl,c.uk,c.speechSl,c.speechUk).all{it.isNotBlank() && it.length<=300})
             val id="sheet_"+UUID.randomUUID()
             db.put(owner,"content",id,0,JSONObject().put("module","sheet_review").put("image",c.image)
@@ -70,9 +113,11 @@ object SheetReview {
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",list).put("storedChars",total).put("storedCount",count)
             .put("prior",old?.value?.optJSONArray("entries")?:JSONArray()).put("undo",true))
     }
-    fun undo(db:RehabDatabase,owner:String,expected:Long)=db.atomic{
+    @JvmOverloads fun undo(db:RehabDatabase,owner:String,expected:Long,active:()->Boolean={true})=db.atomic{
+        check(active())
         val old=checkNotNull(db.record(owner,"state",HEAD))
         check(old.revision==expected && old.value.getBoolean("undo"))
+        check(active())
         db.put(owner,"state",HEAD,expected,JSONObject().put("entries",old.value.getJSONArray("prior")).put("undo",false)
             .put("storedChars",old.value.getLong("storedChars")).put("storedCount",old.value.getLong("storedCount")))
     }

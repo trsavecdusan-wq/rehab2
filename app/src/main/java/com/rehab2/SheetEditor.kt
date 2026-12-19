@@ -93,7 +93,9 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                 action(t("camera")){start(true){camera.launch(null)}}
                 if(prior.isNotEmpty())action(t("review")){saved(0)}
                 if(row?.value?.optBoolean("undo")==true)action(t("undo")){
-                    task({SheetReview.undo(repository().db,owner(),revision)}){open()}
+                    val expected=generation
+                    val base=revision
+                    task({SheetReview.undo(repository().db,owner(),base){live() && generation==expected}}){open()}
                 }
                 action(t("exit")){close()}
             }
@@ -104,9 +106,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         screen(t("review")+" "+(index+1)+"/"+committed.size){
             val bitmap=runCatching {
                 val encoded=row.getString("image")
-                require(encoded.length in 1..300000)
-                val bytes=android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP)
-                check(com.rehab2.security.ProfileKeyEnvelope.digest(bytes)==row.getString("hash"))
+                val bytes=SheetReview.verifiedPng(encoded,row.getString("hash"))
                 val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
                 require(info.outWidth in 1..224 && info.outHeight in 1..224 && info.outMimeType=="image/png")
@@ -179,15 +179,20 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private fun preview(i:Int,points:FloatArray,rotation:Int){
         task({
             val cropped=SheetImage.crop(checkNotNull(source),points,rotation)
-            cropped to SheetImage.encode(cropped)
-        }){(image,result)->
+            val pixels=IntArray(cropped.width*cropped.height)
+            cropped.getPixels(pixels,0,cropped.width,0,0,cropped.width,cropped.height)
+            Triple(cropped,SheetImage.encode(cropped),SheetReview.quality(cropped.width,cropped.height,pixels))
+        }){(image,result,quality)->
             screen(t("review")){
                 picture(image)
+                if(quality.tiny)note(t("small"))
+                if(quality.edge)note(t("edge"))
+                if(quality.faint)note(t("faint"))
                 val duplicate=batch.any{it.hash==result.second}||committed.any{it.optString("hash")==result.second}
                 note(t(if(duplicate)"duplicate" else "inspect"))
                 action(t("rotate")){preview(i,points,(rotation+1)%4)}
                 action(t("adjust")){edit(i)}
-                if(choices.isNotEmpty()){
+                if(choices.isNotEmpty()&&!quality.empty){
                     val selector=Spinner(a)
                     selector.adapter=ArrayAdapter(a,android.R.layout.simple_spinner_dropdown_item,
                         listOf(t("meaning"))+choices.map{it.labelSl+" / "+it.labelUk.orEmpty()+" · "+it.id})
@@ -245,7 +250,10 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         screen(t("approve")){
             note(t("notice"))
             for(item in batch.toList()){
+                val data=android.util.Base64.decode(item.image,android.util.Base64.NO_WRAP)
+                picture(BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=2}),96)
                 note(item.meaning+" · "+item.sl+" / "+item.uk)
+                note(item.speechSl+" / "+item.speechUk)
                 action(t("skip")){batch.remove(item);approve()}
             }
             action(t("save")){

@@ -3,6 +3,19 @@ import com.rehab2.rehabilitation.*;
 import java.util.*;
 
 public class SheetReviewTest {
+    private static String hash(byte[] bytes){
+        try{return com.rehab2.security.ProfileKeyEnvelope.digest(bytes);}
+        catch(Exception e){throw new AssertionError(e);}
+    }
+    private static byte[] png(int width){
+        try{
+            var b=new java.awt.image.BufferedImage(width,36,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            b.setRGB(16,16,0xff884400);
+            var out=new java.io.ByteArrayOutputStream();
+            if(!javax.imageio.ImageIO.write(b,"png",out))throw new AssertionError();
+            return out.toByteArray();
+        }catch(Exception e){throw new AssertionError(e);}
+    }
     static void run(){
         var sheets=SheetReview.INSTANCE;
         int exact=0,review=0,clipped=0;
@@ -28,7 +41,25 @@ public class SheetReviewTest {
         GuideSyncTest.ok(exact>=75&&clipped==20);
         var db=new RehabDatabase();
         String owner=UUID.randomUUID().toString();
-        var sample=new SheetReview.Candidate("tea","AQ==","e".repeat(64),"čaj","чай","Čaj, prosim.","Чаю, будь ласка.",false);
+        var encoder=Base64.getEncoder();
+        byte[] source=png(40);
+        var data=encoder.encodeToString(source);
+        var digest=hash(source);
+        GuideSyncTest.ok(Arrays.equals(source,sheets.verifiedPng(data,digest)));
+        byte[] corrupt=source.clone();corrupt[40]^=1;
+        for(var badBytes:List.of(png(225),corrupt,Arrays.copyOf(source,source.length-12),Arrays.copyOf(source,source.length+2))){
+            GuideSyncTest.rejects(()->sheets.verifiedPng(encoder.encodeToString(badBytes),hash(badBytes)));
+        }
+        var rgba=new int[40*36];
+        GuideSyncTest.ok(sheets.quality(40,36,rgba).getEmpty());
+        Arrays.fill(rgba,0xffdddddd);
+        GuideSyncTest.ok(sheets.quality(40,36,rgba).getFaint());
+        rgba[0]=0xff333333;
+        GuideSyncTest.ok(sheets.quality(40,36,rgba).getEdge()&&!sheets.quality(40,36,rgba).getFaint());
+        GuideSyncTest.ok(sheets.quality(10,10,new int[100]).getTiny());
+        var wrongHash=new SheetReview.Candidate("tea",data,"0".repeat(64),"čaj","чай","Čaj.","Чай.",false);
+        GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(wrongHash)));
+        var sample=new SheetReview.Candidate("tea",data,digest,"čaj","чай","Čaj, prosim.","Чаю, будь ласка.",false);
         var bad=new SheetReview.Candidate("bad","AQ==","e".repeat(64),"","","","",false);
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample,bad)));
         GuideSyncTest.ok(db.list(owner,"content").isEmpty()&&db.list(owner,"state").isEmpty());
@@ -38,6 +69,8 @@ public class SheetReviewTest {
         long rev=sheets.save(db,owner,0,Set.of("tea"),List.of(sample));
         GuideSyncTest.rejects(()->sheets.save(db,owner,0,Set.of("tea"),List.of(sample)));
         GuideSyncTest.rejects(()->sheets.save(db,owner,rev,Set.of("tea"),List.of(sample,sample)));
+        GuideSyncTest.rejects(()->sheets.undo(db,owner,rev,()->false));
+        GuideSyncTest.ok(db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").length()==1);
         sheets.undo(db,owner,rev);
         GuideSyncTest.ok(db.record(owner,"state","sheet_review").getValue().getJSONArray("entries").isEmpty());
         GuideSyncTest.ok(db.list(owner,"sync").isEmpty());

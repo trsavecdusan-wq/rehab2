@@ -10,7 +10,7 @@ EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: 7ca39be0 · 397 preverjanj GuideSync na JVM. 7b940b10 · 243 strežniških testov. Brez APK, fizične ali produkcijske potrditve.
+TEST_RESULTS: 8c023e9a · 426 preverjanj GuideSync na JVM in 245 strežniških testov. f65594c2 · 88 ciljnih testov klicev. Brez APK, fizične ali produkcijske potrditve.
 UPDATED_AT: 2026-12-19
 ```
 
@@ -18,7 +18,9 @@ UPDATED_AT: 2026-12-19
 
 [Preizkus e67c72e6](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492014513) je prestal 409 preverjanj GuideSync. Samostojno učenje in igre uporabijo en rezultat za isti dogodek. Povzetek druge tablice ne more postati igralna plošča za nadaljevanje. Menjava izvajalca ohrani rezultate in prepreči napačno pripisovanje. Podrobnosti o upravljanju članstva so v [postopku odobritve](docs/PROFILE_ENROLLMENT.md).
 
-[Preizkus 6746b1f2](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492422663) je odkril neposredno zapisane črke v izboru učne zbirke. Popravek uporablja obstoječi jezikovni ključ `content.learning.letters`. Rezultat ponovitve je treba preveriti.
+[Preizkus 6746b1f2](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492422663) je odkril neposredno zapisane črke v izboru učne zbirke. Popravek uporablja obstoječi jezikovni ključ `content.learning.letters`. [Ponovitev 8c023e9a](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50492682787) je uspešna. Preverjeni so jezika, zavrnjena zastarela odobritev ob ponovnem zagonu, zamenjava seje in časovne meritve z izmišljeno uro. Čas do prvega prikaza v zaščitenem pregledu je ocena do naslednjega okvirja. Meritve na napravi še ni.
+
+[CALL02 f65594c2](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50493128654) je prestal 88 ciljnih preizkusov. Počasna osvežitev TURN uporabi samo en poskus. Po koncu klica se zapoznela ponudba SDP ne pošlje. Testi uporabljajo sintetične podatke brez javnega releja.
 
 ## PR 5 · preverjanje na razvojni veji · 19. 12. 2026
 
@@ -84,7 +86,7 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | AI16 | DELNO | [GameRecord](app/src/main/java/com/rehab2/rehabilitation/GameRecord.kt) · [LearningPolicy](app/src/main/java/com/rehab2/rehabilitation/LearningPolicy.java) | e67c72e6 · GuideSyncTest, trije primerljivi rezultati spomina | Preizkus drugih iger, slikovne sestavljanke s sklicem na lokalno sliko in nasprotnika DURAK | Preveri pomoč, izklop in povrnitev brez ocene po hitrosti |
 | AI17 | DELNO | [PatientUsage](app/src/main/java/com/rehab2/patient/PatientUsage.kt) | — | Celovit zajem dejavnosti in združitev intervalov | Mirovanje, prekrivanje in ponovni zagon |
 | CALL01 | DELNO | [calls.mjs](backend/calls.mjs) · [call-profiles.mjs](backend/call-profiles.mjs) | ✓ call-profiles.test.mjs | Celotna večnapravna dostava in obnova po prekinitvi | Potrjena skupina, en sprejem, tretja naprava nedosegljiva |
-| CALL02 | DELNO | [call-ice.mjs](backend/call-ice.mjs) | — | Preveriti iztek in obnovo TURN med klicem | Odobren TURN in Wi-Fi, mobilno po posebnem dovoljenju |
+| CALL02 | DELNO | [call-ice.mjs](backend/call-ice.mjs), [call.js](app/src/main/assets/calls/call.js) | f65594c2 · prekrivanje osvežitev, prekinitev SDP, veljavnost poverilnic | Preveriti iztek in obnovo TURN med dejanskim klicem | Odobren TURN in Wi-Fi, mobilno po posebnem dovoljenju |
 | CALL03 | DELNO | [CallPush](app/src/main/java/com/rehab2/calls/CallPush.kt) · [CallPushWork](app/src/main/java/com/rehab2/calls/CallPushWork.kt) | ✓ MissedCallPolicyTest | Odpraviti prekrivanje opozorila pri vračanju iz ozadja | FCM, klic med uporabo druge aplikacije, vrnitev |
 | CALL04 | DA | [CallActivities](app/src/main/java/com/rehab2/calls/CallActivities.kt) | — | Produkcijska ponovitev celotne igre | Partija DURAKA in enak izid obeh udeležencev |
 | CALL05 | DA | [CallActivities](app/src/main/java/com/rehab2/calls/CallActivities.kt) | — | Produkcijska ponovitev vodene dejavnosti | Šest korakov, vloge in enak zaključek |
