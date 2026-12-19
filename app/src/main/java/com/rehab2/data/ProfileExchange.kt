@@ -57,16 +57,10 @@ internal object ProfileExchange {
         val id=row.getString("eventId")
         validateId(id)
         val kind=row.getString("module")
+        if(kind=="practice")return GuideExchange.practiceSummary(row)
         val out=JSONObject().put("eventId",id).put("at",row.getLong("at").also{require(it>0)}).put("module",kind)
         if(kind!="music")out.put("language",row.getString("language").also{require(it.matches(Regex("[a-zA-Z-]{2,16}")))})
         when(kind){
-            "practice"->{
-                out.put("exercise",row.getString("exercise").also{require(it in PersonalGuide.games)})
-                out.put("outcome",row.getString("outcome").also{require(it in setOf("STOPPED","DECLINED","COMPLETED","WON","LOST","DRAW"))})
-                out.put("shared",row.getBoolean("shared")).put("durationMs",row.getLong("durationMs").also{require(it in 0..86400000L)})
-                out.put("level",row.getInt("level").also{require(it in 2..3)})
-                for(k in listOf("correct","help","errors","attempts"))out.put(k,row.getInt(k).also{require(it in 0..1000)})
-            }
             "answer"->{
                 require(row.getString("outcome")=="CHOSEN" && row.getString("language") in setOf("sl","uk"))
                 out.put("outcome","CHOSEN").put("exercise",row.getString("exercise").also{

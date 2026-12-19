@@ -725,7 +725,78 @@ public class GuideSyncTest {
         System.out.println("Verified stars OK "+(checks-before)+" checks");
     }
 
+    static void delayedPractice()throws Exception{
+        int before=checks;
+        var source=new RehabDatabase();
+        String owner=id(),group=id(),other=id();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var ledger=new ProfileJournal(source,owner,group,5,new OutboxScope("A",1,"catalog","A"),()->key);
+        var roles=ChoiceOrigin.INSTANCE;
+        var exchange=GuideExchange.INSTANCE;
+        var rows=new ArrayList<JSONObject>();
+        for(int i=1;i<=3;i++){
+            String event=id();
+            var value=new JSONObject().put("eventId",event).put("module","practice").put("exercise","lesson")
+                .put("at",i).put("shared",true).put("language","uk").put("level",2).put("outcome","COMPLETED")
+                .put("proof",2).put("actor","patient").put("context","joint").put("attempts",3).put("correct",3)
+                .put("errors",0).put("durationMs",1234).put("help",0);
+            var wire=exchange.practiceSummary(new JSONObject(value.toString()).put("privateText","not transmitted"));
+            ok(exchange.same(value,wire));
+            rows.add(wire);
+            ledger.enqueue(new ProfileDelta(group,"aiMemory",event,event,0,false),wire.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        var leaseDb=new RehabDatabase();
+        leaseDb.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var listener=new PersonalGuide(leaseDb,owner);
+        roles.begin(owner,"patient");
+        rejects(()->listener.answer("tea","sl",listener.permission(),System.currentTimeMillis(),"call",
+            ()->leaseDb.record(owner,"state","individual_guide")==null));
+        ok(listener.events(true).isEmpty() && listener.explanation().isEmpty());
+        ok(roles.previous(owner,"call",listener.permission().getRevision(),0).isEmpty());
+        roles.end();
+        var packets=ledger.pending();
+        ok(packets.size()==3);
+        for(boolean first:List.of(false,true)){
+            var db=new RehabDatabase();
+            db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            var guide=new PersonalGuide(db,owner);
+            var p=guide.permission();
+            var dest=new ProfileJournal(db,owner,group,5,new OutboxScope("B",1,"catalog","B"),()->key);
+            roles.begin(owner,"patient");
+            if(first)guide.reset();
+            rejects(()->dest.receive(0,page(packets.get(0),1),true,(delta,bytes)->{
+                guide.mergeChoice(new JSONObject(new String(bytes,StandardCharsets.UTF_8)),p);
+                throw new IllegalStateException("interrupt");
+            }));
+            ok(dest.cursor()==0 && exchange.report(db,owner,0,10).isEmpty());
+            for(int i=0;i<3;i++)dest.receive(i,page(packets.get(i),i+1),true,(delta,bytes)->{
+                var row=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
+                ok(exchange.same(row,exchange.practiceSummary(row)));
+                guide.mergeChoice(row,p);
+                dest.rememberRemote(delta.eventId);
+                return Unit.INSTANCE;
+            });
+            if(!first){ok(guide.levels("uk",true).getInt("lesson")==3);guide.reset();}
+            var reopened=new PersonalGuide(db,owner);
+            for(var row:rows)reopened.mergeChoice(row,p);
+            ok(dest.cursor()==3 && dest.pending().isEmpty());
+            ok(reopened.levels("uk",true).length()==0 && reopened.preferenceHistory().isEmpty());
+            ok(!reopened.history(p,false).iterator().hasNext());
+            ok(exchange.report(db,owner,0,10).size()==3 && exchange.report(db,owner,1,2).size()==1);
+            ok(exchange.report(db,other,0,10).isEmpty());
+            for(String field:List.of("privateText","attempts","shared"))
+                rejects(()->reopened.mergeChoice(new JSONObject(rows.get(0).toString()).put("eventId",id()).put(field,"1"),p));
+            rejects(()->reopened.mergeChoice(new JSONObject(rows.get(0).toString()).put("correct",2),p));
+            db.put(owner,"state","usage_settings",1,new JSONObject().put("tracking",false));
+            rejects(()->reopened.mergeChoice(rows.get(0),p));
+            ok(exchange.report(db,owner,0,10).isEmpty());
+            roles.end();
+        }
+        System.out.println("Delayed practice OK "+(checks-before)+" checks");
+    }
+
     public static void main(String[] args)throws Exception{
+        delayedPractice();
         verifiedStars();
         correctedPreference();
         projectionAndRanking();

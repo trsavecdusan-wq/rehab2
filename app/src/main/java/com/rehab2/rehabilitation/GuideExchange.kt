@@ -29,6 +29,24 @@ internal object GuideExchange {
         }
     }
 
+    /** A validated result can arrive after a learning reset. Its exercise counts
+     * still belong in the clinical report, but never carry media or a transcript. */
+    fun practiceSummary(row:JSONObject):JSONObject {
+        val id=row.getString("eventId")
+        validateId(id)
+        require(row.get("module")=="practice")
+        val out=JSONObject().put("eventId",id).put("module","practice")
+            .put("at",number(row,"at",Long.MAX_VALUE).also{require(it>0)})
+            .put("language",row.getString("language").also{require(it.matches(Regex("[a-zA-Z-]{2,16}")))})
+        out.put("exercise",row.getString("exercise").also{require(it in PersonalGuide.games)})
+        out.put("outcome",row.getString("outcome").also{require(it in setOf("STOPPED","DECLINED","COMPLETED","WON","LOST","DRAW"))})
+        out.put("shared",row.get("shared").also{require(it is Boolean)}).put("durationMs",number(row,"durationMs",86400000L))
+        out.put("level",number(row,"level",3).also{require(it>=2)}.toInt())
+        for(k in listOf("correct","help","errors","attempts"))out.put(k,number(row,k,1000).toInt())
+        ChoiceOrigin.project(row,out)
+        return out
+    }
+
     fun summary(id:String,v:JSONObject):JSONObject {
         validateId(id)
         val module=v.getString("module")

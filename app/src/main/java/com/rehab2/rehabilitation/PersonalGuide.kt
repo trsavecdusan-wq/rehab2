@@ -257,6 +257,9 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         check(permission()==p && valid())
         db.put(owner,"state",KEY,expected,value.put("events",JSONArray(ordered.takeLast(512)))
             .put("revision",p.revision).put("archived",size))
+        // An asynchronous speech/role lease can expire during encryption. Fail
+        // inside the same transaction so neither overflow nor head is committed.
+        check(permission()==p && valid())
     }
     /** Snapshot the head before reading append-only pages. Ignore a concurrent
      * append past the snapshot boundary. Never advance on a missing page. */
@@ -305,7 +308,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         check(permission.enabled && this.permission()==permission)
         val old=row()
         val value=old?.value?:JSONObject()
-        if(event.getLong("at")<=value.optLong("since"))return@atomic
+        if(event.getLong("at")<=value.optLong("since")){
+            // A reset cannot undo an already authorized result in transit. Retain
+            // only the strict practice projection. All adaptive readers enforce
+            // the cutoff and the receiver marks this ID as already exchanged.
+            if(event.optString("module")!="practice")return@atomic
+            check(GuideExchange.same(event,GuideExchange.practiceSummary(event)))
+        }
         val entries=if(value.optLong("revision")==permission.revision)value.optJSONArray("events")?:JSONArray() else JSONArray()
         val list=(0 until entries.length()).map{entries.getJSONObject(it)}
         val existing=list.firstOrNull{it.optString("eventId")==event.getString("eventId")}
