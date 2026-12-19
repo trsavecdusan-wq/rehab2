@@ -49,7 +49,10 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const publisher=ready&&digest(review.publisher)&&g.members.some(d=>d.owner===review.publisher)
       ?review.publisher:null;
     const version=review?.exchangeVersion;
-    const v2=version===2 || version===3;
+    const v2=version===2 || version===3 || version===4;
+    // A previous activity grant never implicitly permits TV bookmarks.
+    if(version===4 || review?.tvBookmarks!==undefined)
+      ensure(version===4 && review.tvBookmarks===true && ready);
     if(review?.exchangeVersion!==undefined)ensure(v2);
     if(v2){
       ensure(g.epoch===1 || (number(g.retiredThrough)&&g.retiredThrough>=g.epoch-1));
@@ -67,7 +70,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     const roster=g.members.map((_,i)=>({number:i+1,lastSeen:0}));
     const owners=new Set();
     const pinned=g.members.map(d=>review?.approvals?.[d?.owner]?.enrollment);
-    if(version===3 || pinned.some(v=>v!==undefined)){
+    if(version>=3 || pinned.some(v=>v!==undefined)){
       ensure(v2 && pinned.every(digest) && new Set(pinned).size===pinned.length);
     }
     for(const device of g.members){
@@ -167,7 +170,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
         if(body.enrollment!==undefined){
           requireActive(grant);
           return {accepted:true,epoch:grant.epoch,start:grant.window.start,end:grant.window.end,
-            ...(grant.version===3?{exchangeVersion:3}:{})};
+            ...(grant.version>=3?{exchangeVersion:grant.version}:{})};
         }
         grant.slot.lastSeen=now();
         return {shared:grant.shared,epoch:grant.epoch,ready:grant.ready,...(grant.v2?{exchangeVersion:grant.version}:{}),
@@ -177,7 +180,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       ensure(body.shared===grant.shared&&body.epoch===grant.epoch,403);
       ensure(grant.ready&&body.catalog===grant.catalog&&body.inventory===grant.inventory,412);
       grant.slot.lastSeen=now();
-      const scope=hash(JSON.stringify(grant.version===3 ? [grant.shared,grant.epoch,"activity-v3"] : [grant.shared,grant.epoch]));
+      const scope=hash(JSON.stringify(grant.version>=3 ? [grant.shared,grant.epoch,"activity-v"+grant.version] : [grant.shared,grant.epoch]));
       if(action==='catalog'){
         // Separate immutable storage, not the live profile feed. No plaintext,
         // device-local paths or profile layout values in either the key or metadata.
@@ -198,7 +201,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       }
       if(action==='changes'){
         ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
-        return checked(store.changes(scope,body.after,body.limit,grant.version===3));
+        return checked(store.changes(scope,body.after,body.limit,grant.version>=3));
       }
       ensure(action==='push',404);
       let row;
@@ -208,7 +211,8 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       if(grant.v2){
         // This feed contains immutable events only. Mutable documents and assets
         // require their own review and cannot stall the activity cursor.
-        ensure(['statistics','aiMemory','learning','progress'].includes(row.kind),412);
+        ensure(['statistics','aiMemory','learning','progress'].includes(row.kind) ||
+          (grant.version===4 && row.kind==='favorite'),412);
         ensure(!row.deleted&&row.expected===0&&row.id===row.eventId,409);
       }
       return checked(store.push(scope,row,guard));

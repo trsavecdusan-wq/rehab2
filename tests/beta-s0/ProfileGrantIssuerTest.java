@@ -76,6 +76,31 @@ public class ProfileGrantIssuerTest {
             check(!ProfileGrantIssuer.parse(files.get(device)).has("exchangeVersion"));
         }
         review.put("exchangeVersion",4);denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        review.put("tvBookmarks",true);
+        denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        for(int i=0;i<2;i++){
+            String device=(""+i).repeat(64);
+            var upgraded=ProfileGrantIssuer.parse(requests.get(device)).put("maxExchange",4);
+            byte[] updated=upgraded.toString().getBytes(StandardCharsets.UTF_8);
+            requests.put(device,updated);
+            approvals.getJSONObject(device).put("request",ProfileKeyEnvelope.digest(updated));
+            if(i==0)denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        }
+        var bookmarks=ProfileGrantIssuer.issue(g,requests,2);
+        for(String device:requests.keySet()){
+            var packet=ProfileGrantIssuer.parse(bookmarks.get(device));
+            check(packet.getInt("exchangeVersion")==4 && Boolean.TRUE.equals(packet.get("tvBookmarks")));
+            check(!ProfileGrantIssuer.parse(corrections.get(device)).has("tvBookmarks"));
+        }
+        review.put("tvBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        review.remove("tvBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        review.put("exchangeVersion",3);denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        for(String device:requests.keySet()){
+            var older=ProfileGrantIssuer.parse(requests.get(device)).put("maxExchange",3);
+            byte[] updated=older.toString().getBytes(StandardCharsets.UTF_8);
+            requests.put(device,updated);
+            approvals.getJSONObject(device).put("request",ProfileKeyEnvelope.digest(updated));
+        }
         review.put("exchangeVersion",2);
         requests.put("1".repeat(64),requests.get("0".repeat(64)));denied(()->ProfileGrantIssuer.issue(g,requests,2));
         System.out.println("PASS offline enrollment, two recipients, device isolation, operator review, expiry, role, replay");

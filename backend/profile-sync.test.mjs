@@ -465,3 +465,42 @@ test('Recheck group authorization after obtaining provider access and immediatel
     assert.equal(sent,0);
   }
 });
+
+test('TV bookmarks require explicit v4 review, scoped enrollment and an independent immutable feed',async()=>{
+  function config(v){
+    const g=reviewedGroup();
+    g.review.exchangeVersion=v;
+    if(v===4)g.review.tvBookmarks=true;
+    for(const m of members)g.review.approvals[m.owner].enrollment=hash('package-'+v+m.owner);
+    return g;
+  }
+  const pushes=[],reads=[];
+  const make=g=>createProfileSync({groups:[g],now:()=>200,store:{cutoff:fakeCutoff,
+    async push(area){ pushes.push(area);return {revision:1}; },
+    async changes(area,start,n,strict){ reads.push([area,strict]);return {records:[],next:0,more:false}; }}});
+  for(const [v,flag] of [[4,false],[4,'true'],[3,true],[2,true]]){
+    const g=config(v);g.review.tvBookmarks=flag;
+    assert.throws(()=>make(g));
+  }
+  const missing=config(4);delete missing.review.approvals[members[0].owner].enrollment;
+  assert.throws(()=>make(missing));
+  for(const v of [2,3,4]){
+    const api=make(config(v));
+    const owner=members[0].owner,approvalHash=hash('package-'+v+owner);
+    const send=(action,extra={})=>api.handle(owner,action,body(0,{exchangeVersion:v,approvalHash,...extra}));
+    const event=row('selection',0,'favorite');event.id=event.eventId;
+    if(v<4){await assert.rejects(send('push',{event}),{status:412});}
+    else{
+      assert.equal((await send('binding',{enrollment:approvalHash})).exchangeVersion,4);
+      await assert.rejects(send('push',{event,exchangeVersion:3}),{status:412});
+      await assert.rejects(send('push',{event,approvalHash:hash('wrong')}),{status:403});
+      await assert.rejects(send('push',{event:{...event,kind:'contact'}}),{status:412});
+      await assert.rejects(send('push',{event:{...event,expected:1}}),{status:409});
+      assert.equal((await send('push',{event})).revision,1);
+    }
+    await send('changes',{after:0,limit:10});
+  }
+  assert.equal(new Set(reads.map(([area])=>area)).size,3);
+  assert.deepEqual(reads.map(([,strict])=>strict),[false,true,true]);
+  assert.deepEqual(pushes,[reads[2][0]]);
+});
