@@ -22,7 +22,7 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 ## Preizkusne poti
 
-- [ ] Za vseh 55 vrstic uporabi še posamezno merilo v [razvojni matriki](../DEVELOPMENT_STATUS.md#beta55). Loči uspeh, napako, blokado in neizveden test. Pri napaki zapiši pričakovani in opaženi rezultat, popravek in ponovni test.
+- [ ] Za vseh 60 vrstic uporabi še posamezno merilo v [razvojni matriki](../DEVELOPMENT_STATUS.md#beta55). Loči uspeh, napako, blokado in neizveden test. Pri napaki zapiši pričakovani in opaženi rezultat, popravek in ponovni test.
 - [ ] AAC01–08 in S0.1–8. Zagon brez omrežja, 25 položajev, prvih pet stalnih, vse strani in globine, 58 poti, NE po eno raven. Preklop grafike samo v sintetičnem profilu. POMOČ in NUJNO brez dejanskega pošiljanja, govor in prekinitev, priklop napajanja, vrnitev na mrežo. Ne vklapljaj radia. Za odzivnost navedi število ponovitev, mediano in P95 dejansko slišnega začetka pri predpomnjenem govoru.
 - [ ] SYNC01–06 in AI07–08. Potrjena pridružitev, zavrnjena napačna vloga, brez dostopa telefona do celotnega profila. Za vsako vrsto podatkov izvedi prvo → drugo in drugo → prvo, samodejno in ročno. Preveri obe spremembi brez povezave, ponovni zagon s čakalno vrsto, sočasni konflikt, izbris, ponovitev ter iztek in preklic med prenosom. Preizkusi novo tablico in zamenjavo profila. Primerjaj skupne izide, mejo ponastavitve ter neprenos lokalnih dovoljenj in poverilnic.
 - [ ] CALL01–09. Samo odobren Wi-Fi. Telefon kliče sintetični profil, obe tablici zvonita. Sprejmi izmenično na vsaki in nato hkrati. Potrdi en medijski tok, eno poročilo ter konec zvonjenja na drugi. Vsaka tablica pokliče nazaj. Ponovi z eno nedosegljivo tablico, zavrnitvijo, prekinitvijo, menjavo povezljivosti, ozadjem in vrnitvijo iz TV. Mobilne podatke preveri ločeno po dovoljenju.
@@ -31,3 +31,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] MAIL01–04. V izoliranem testnem nabiralniku potrdi vsebino, čas, jezik in priloge za vsak termin. Ob ponovitvi po izpadu in pri dveh pošiljateljih pričakuj en prejem na naslov in termin. Preklic naslova mora ustaviti čakajočo dostavo.
 - [ ] TV01–03. Preveri dovoljene vire, oba jezika, nedosegljiv vir in vrnitev po klicu. Brez nakupov in sprememb naročnin.
 - [ ] Zaključi testne seje, preveri ustavitev zajema in vrni komunikator na glavno mrežo. Produkcijske pogoje in uporabnikov sprejem zapiši ločeno. S0.8 ostane odprt do izpolnitve pogojev.
+
+## Dopolnitev iz PR 5
+
+- [ ] AI18 in AI19. Predstavitve, pomočnik, samodejno predvajanje in skupna igra brez osebne atribucije ne utrjujejo izbir. Potrjeni osebni način jasno označi. Izvedi 100 potrjenih in 100 drugih dogodkov ter ločeno 100 SL in 100 UK preizkusov. Od začetka razvrščanja do vidne ponudbe izmeri P95 na vsaki tablici. Cilj je manj kot 500 ms. Razpoznavo meri posebej.
+- [ ] AI20. Brez povezave preveri lokalno možnost. Prekliči med zahtevo, zamenjaj profil, ponovi po zagonu. Višji ravni ostajata izključeni do ločene odobritve in meritev virov.
+- [ ] AAC09 in AAC10. Uporabi samo odobreno umetno gradivo. Izmeri 100 motivov, preveri izvirnike, korekcije, zavrnitev, prekinitve in razveljavitev. Preveri prostovoljno vadbo, preskok, premor in vrnitev. Preštej slikovne tarče in primerjaj statistiko SL ter UK.

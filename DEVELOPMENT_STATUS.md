@@ -1,7 +1,7 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / pregled 55 zahtev, AI04, AI07–08, SYNC02, SYNC05–06 in povzetki
+CURRENT_PACKAGE: BETA 1 / 60 zahtev, AI04, AI07–08, SYNC02, SYNC05–06 in povzetki
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
@@ -22,11 +22,15 @@ UPDATED_AT: 2026-12-19
 
 [2d593b3d · razvojna veja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50489385625) · 12 uspešnih strežniških testov, izdaja za dva izmišljena prejemnika v Javi ter kontrola 55 vrstic. Neodvisni zagon istega commita na drugi veji je pokazal preširok pogoj za dostop do podpisovanja. Na tej razvojni veji sme opravilo za podpis rednega APK odslej teči le na natančno določenem main. Pravila izdaj z oznako ostanejo enaka. Obstoječih drugih vej to ne spremeni.
 
+## Integracija PR 5 · 5de35fe1 na fb4a8aa5
+
+Ohranjenih vseh 55 izvirnih vrstic. Specifikacija, dodatne vrstice in preverjevalnik so preneseni brez zamenjave novejših datotek. CI 50489772298 je opravil 243 strežniških testov. Kontrola shrambe je zahtevala pregled novega branja v ProfileRegistration.validate. En dostop do RehabDatabase preveri dovoljenje za spremljanje in njegovo revizijo. Dovoljenje, zasebni ključ in žeton naprave se ne prenesejo na drugo tablico. Javni zahtevek vsebuje oznaki naprave in profila, javni ključ, revizijo in predhodno povezavo. Odobritev je šifrirana za posameznega prejemnika. Aktivacija na napravah ni izvedena. Prvi prenos je zadržan do svežih popisov in potrditve uporabnika.
+
 <a id="beta55"></a>
 
-## BETA 1 · pregled vseh 55 zahtev po 298c2520
+## BETA 1 · 60 zahtev po pregledu 298c2520 in PR 5
 
-Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj vključuje prenos potrjenih izbir in meje ponastavitve. **5 DA, 50 DELNO, brez končnega sprejema.** Oznaka DA je programska ocena iz registra. V tem pregledu ni bilo novega emulatorja, fizičnega ali produkcijskega preizkusa. Vse vrstice čakajo na uporabnikovo končno potrditev. [Register](docs/FEATURE_REGISTER.md) loči stare dokaze po fazah. [Kontrolni seznam](docs/BETA_1_PHYSICAL_CHECKLIST.md) določa varno zaporedje.
+Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj vključuje prenos potrjenih izbir in meje ponastavitve. [PR 5](docs/AAC_INNOVATIONS_2026-12-19.md) dodaja pet zahtev, ločenih od izhodiščnih 55. Pri vseh petih manjka končni dokaz. Oznaka DA je programska ocena iz registra. V tem pregledu ni bilo novega emulatorja, fizičnega ali produkcijskega preizkusa. Vse vrstice čakajo na uporabnikovo končno potrditev. [Register](docs/FEATURE_REGISTER.md) loči stare dokaze po fazah. [Kontrolni seznam](docs/BETA_1_PHYSICAL_CHECKLIST.md) določa varno zaporedje.
 
 [Gostovani CI b210fe92](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50488055692) je uspešno izvedel 241 strežniških testov, preverjanje registra, varnostna preverjanja in prevajanje razredov Android. GuideSyncTest je opravil 21 preverjanj s sintetično shrambo. Navedeni uspešni preizkusi preverjajo posamezne dele iz tega zagona. Pomišljaj pomeni, da ni neposrednega novega dokaza. Nobena vrstica ne pomeni potrditve celotne poti do uporabnika.
 
@@ -87,6 +91,11 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | S0.6 | DELNO | [ApkTrust](app/src/main/java/com/rehab2/update/ApkTrust.kt) · [GitHubUpdateClient](app/src/main/java/com/rehab2/update/GitHubUpdateClient.kt) | — | Preizkus poti za povrnitev iz vsake izvorne različice | Ločeno odobrena obnova, isti podpis in brez OTA |
 | S0.7 | DELNO | [server.mjs](backend/server.mjs) | ✓ observation-stop.test.mjs | Preklic vseh vrst prenosa med izvajanjem | Brez pozne dostave po preklicu na obeh tablicah |
 | S0.8 | DELNO | [PatientSnapshot](app/src/main/java/com/rehab2/data/PatientSnapshot.kt) | ✓ PatientArchiveTest | Odprta merila vseh predhodnih vrstic | Dokazi treh naprav in ločen sprejem uporabnika |
+| AAC09 | — | [AacPackImportPreflight](app/src/main/java/com/rehab2/aac/AacPackImportPreflight.kt) | — | Predlogi izrezov in pregled serije | 100 motivov, ročni popravki in povrnitev |
+| AAC10 | — | [LearningActivity](app/src/main/java/com/rehab2/LearningActivity.kt) | — | Začasne skupine in največ tri tarče | Obe vlogi, SL in UK, brez izgube napredka |
+| AI18 | — | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | — | Ločiti izvor od izvedbe | 100 predstavitev in 100 izbir za ločena profila |
+| AI19 | — | [AnswerMemory](app/src/main/java/com/rehab2/aac/AnswerMemory.kt) | — | Razširitev razvrščanja in razlage | 100 SL in 100 UK ter fizični P95 pod 500 ms |
+| AI20 | — | [LiveQuestionChoices](app/src/main/java/com/rehab2/aac/LiveQuestionChoices.kt) | — | Ločene ravni z dovoljenji in omejitvami | Višji ravni sta izključeni do meritev in odobritve |
 
 <!-- end-beta55 -->
 
