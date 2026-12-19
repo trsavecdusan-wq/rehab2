@@ -17,14 +17,15 @@ import java.util.*;
  * patient writers and schema migrations must not start during a cold backup.
  */
 public final class BackupReader extends Instrumentation {
-    private String mode,expected,key;
+    private String mode,expected,commitment;
     @Override public Application newApplication(ClassLoader ignored,String className,Context context)throws InstantiationException,IllegalAccessException,ClassNotFoundException {
         return Instrumentation.newApplication(Application.class,context);
     }
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
-        mode=args==null?null:args.getString("mode");expected=args==null?null:args.getString("candidateHash");key=args==null?null:args.getString("backupKey");
-        if(args!=null)args.remove("backupKey");start();
+        mode=args==null?null:args.getString("mode");expected=args==null?null:args.getString("candidateHash");commitment=args==null?null:args.getString("keyCommitment");
+        if(args!=null&&args.containsKey("backupKey")){args.remove("backupKey");mode=null;}
+        start();
     }
     static String hex(byte[] value){StringBuilder s=new StringBuilder();for(byte b:value)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
     static String digest(File file)throws Exception {
@@ -115,11 +116,7 @@ public final class BackupReader extends Instrumentation {
         Bundle result=new Bundle();File session=null;char[] password=null;String phase="request";
         try {
             if(!("backup".equals(mode)||"inventory".equals(mode)||"storage-inventory".equals(mode))||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException("BACKUP_REQUEST");
-            if("backup".equals(mode)) {
-                if(key==null||!key.matches("[A-Za-z0-9_-]{64}"))throw new IOException("BACKUP_REQUEST");
-                password=key.toCharArray();
-            }
-            key=null;
+            if("backup".equals(mode)&&(commitment==null||!commitment.matches("[0-9a-f]{64}")))throw new IOException("BACKUP_REQUEST");
             phase="storage";Context c=getTargetContext();if(!c.getPackageName().equals("com.rehab2"))throw new IOException("BACKUP_TARGET");
             File base=new File(c.getNoBackupFilesDir(),"backup-v1");if(!base.isDirectory()&&!base.mkdirs())throw new IOException("BACKUP_STORAGE");
             if(!base.getCanonicalFile().equals(new File(c.getNoBackupFilesDir().getCanonicalFile(),"backup-v1")))throw new IOException("BACKUP_BOUNDARY");
@@ -139,12 +136,22 @@ public final class BackupReader extends Instrumentation {
                 phase="storage-names";storageInventory(c,loader,result);
             } else {
             Class<?> type=loader.loadClass("com.rehab2.data.PatientBackups");Object api=type.getField("INSTANCE").get(null);
+            phase="handoff";
+            File files=c.getExternalFilesDir(null);
+            if(files==null)throw new IOException("BACKUP_EXPORT_STORAGE");
+            File exportRoot=new File(files.getCanonicalFile(),"backup-exports");
+            if(!exportRoot.equals(exportRoot.getCanonicalFile()))throw new IOException("BACKUP_EXPORT_BOUNDARY");
+            if(!exportRoot.isDirectory()&&!exportRoot.mkdir())throw new IOException("BACKUP_EXPORT_STORAGE");
+            password=RecoveryHandoff.receive(exportRoot,expected,commitment,60000,challenge->{
+                Bundle status=new Bundle();
+                status.putString("handoff",challenge);
+                sendStatus(1,status);
+            });
             phase="snapshot";Object backup=type.getMethod("create",Context.class,char[].class).invoke(api,c,password);
             File archive=(File)backup.getClass().getMethod("getArchive").invoke(backup);
             String sha=(String)backup.getClass().getMethod("getSha256").invoke(backup);
-            phase="export";File exportRoot=new File(c.getExternalFilesDir(null),"backup-exports");
-            if(!exportRoot.getCanonicalFile().equals(new File(c.getExternalFilesDir(null).getCanonicalFile(),"backup-exports")))throw new IOException("BACKUP_EXPORT_BOUNDARY");
-            if(!exportRoot.isDirectory()&&!exportRoot.mkdir())throw new IOException("BACKUP_EXPORT_STORAGE");
+            phase="export";
+            if(!exportRoot.equals(exportRoot.getCanonicalFile()))throw new IOException("BACKUP_EXPORT_BOUNDARY");
             File exported=new File(exportRoot,archive.getName());try(InputStream input=new FileInputStream(archive)){copy(input,exported,64L*1024*1024*1024+64L*1024*1024);}
             if(!digest(exported).equals(sha))throw new IOException("BACKUP_EXPORT_HASH");
             result.putString("status","VERIFIED_ENCRYPTED_BACKUP");result.putString("file",exported.getName());result.putString("sha256",sha);
@@ -166,7 +173,7 @@ public final class BackupReader extends Instrumentation {
             }
             result.putString("codeLocations",locations.toString());
         }finally {
-            key=null;if(password!=null)Arrays.fill(password,'\0');
+            if(password!=null)Arrays.fill(password,'\0');
             // This session contains only the embedded signed APK, never patient content.
             if(session!=null){File apk=new File(session,"verified-reader.apk");apk.delete();session.delete();}
         }

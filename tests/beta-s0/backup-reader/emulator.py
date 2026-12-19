@@ -36,8 +36,32 @@ def backup_reader_ui(active,owner,pref,marker):
  assert shell('cat '+unknown)=='synthetic preservation sentinel' and shell('cat '+legacy)==config
  # Backup must fail rather than omit an unreviewed module; source credentials stay untouched.
  def backup():
-  return adb('shell','am','instrument','-w','-e','mode','backup','-e','candidateHash',candidate_hash,
-             '-e','backupKey','a'*64,reader)
+  import base64,tempfile
+  # The device-side secret is synthetic. Only an encrypted packet is transferred.
+  binding=hashlib.sha256(b'RHB1.'+candidate_hash.encode()+b'.'+b'a'*64).hexdigest()
+  with tempfile.TemporaryDirectory() as work:
+   log=Path(work)/'status'
+   with log.open('wb') as stdout:
+    proc=sp.Popen(['adb','shell','am','instrument','-w','-r','-e','mode','backup','-e','candidateHash',candidate_hash,
+                   '-e','keyCommitment',binding,reader],stdout=stdout,stderr=sp.DEVNULL)
+    try:
+     until=time.monotonic()+75
+     while time.monotonic()<until:
+      match=re.search(rb'INSTRUMENTATION_STATUS: handoff=RHB1\.([a-f0-9-]{36})\.([A-Za-z0-9_-]{563})\r?\n',log.read_bytes())
+      if match:break
+      if proc.poll() is not None:raise AssertionError('missing reader handshake')
+      time.sleep(.1)
+     else:raise AssertionError('reader handshake timeout')
+     pub=Path(work)/'public.der'
+     pub.write_bytes(base64.urlsafe_b64decode(match[2]+b'='))
+     packet=Path(work)/'sealed.bin'
+     sp.run(['openssl','pkeyutl','-encrypt','-pubin','-inkey',str(pub),'-keyform','DER','-out',str(packet),
+             '-pkeyopt','rsa_padding_mode:oaep','-pkeyopt','rsa_oaep_md:sha256','-pkeyopt','rsa_mgf1_md:sha256'],input=b'a'*64,check=True)
+     adb('push',str(packet),'/sdcard/Android/data/com.rehab2/files/backup-exports/handoff-'+match[1].decode()+'/sealed.bin')
+     assert proc.wait(timeout=100)==0
+    finally:
+     if proc.poll() is None:proc.kill();proc.wait()
+   return log.read_text().replace('\r','')
  rejected=backup()
  (out/'cold-backup-refused.txt').write_text(rejected)
  # Synthetic emulator only: preference filenames help diagnose strict inventory refusals.

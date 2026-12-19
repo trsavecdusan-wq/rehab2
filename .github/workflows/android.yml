@@ -18,6 +18,18 @@ permissions:
   contents: read
 
 jobs:
+  escrow-interop:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[escrow]')
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Synthetic DPAPI and Java handoff
+        shell: pwsh
+        run: ./tests/beta-s0/backup-reader/HandoffTest.ps1
+
   workstation-safety:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, '[verify only]')
     runs-on: windows-latest
@@ -49,6 +61,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Check cold reader against Android SDK without packaging or a device
+        if: contains(github.event.head_commit.message, '[escrow]')
+        run: |
+          set -euo pipefail
+          jar="$ANDROID_HOME/platforms/android-34/android.jar"
+          if ! test -f "$jar"; then sdkmanager "platforms;android-34"; fi
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$RUNNER_TEMP" tests/beta-s0/backup-reader/{BackupReader,RecoveryHandoff}.java
+          python3 -m py_compile tests/beta-s0/backup-reader/emulator.py
       - name: Check synthetic access and profile exchange
         if: ${{ !contains(github.event.head_commit.message, '[calls only]') && !contains(github.event.head_commit.message, '[observation only]') }}
         run: |
