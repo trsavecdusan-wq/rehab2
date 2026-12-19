@@ -8,11 +8,11 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const a='A'.repeat(48),b='B'.repeat(48),peerKey='c'.repeat(64),phone=hash(a)+'.'+peerKey;
 const group=[{owner:hash(a),profile:'first'},{owner:hash(b),profile:'second'}];
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup(offline=false,configured=group,secondaryId='friend'){
+async function setup(offline=false,configured=group,secondaryId='friend',now=Date.now){
  const records=new Map(),reports=new Map(),sent=[];
  const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v)),
  reports:{get:async(k,id)=>reports.get(k+id),put:async(k,id,v)=>reports.set(k+id,v)}};
- const api=createCalls({groups:[configured],store,push:async(token,id,event,expires,contact)=>{
+ const api=createCalls({groups:[configured],store,now,push:async(token,id,event,expires,contact)=>{
     sent.push([token,id,event,contact]);if(offline&&token==='a'.repeat(32))return new Promise(()=>{});return {sent:true}
  }});
  const tablet=(i)=>(action,params={})=>api(action,{profile:group[i].profile,contact:group[i].profile+'_'+(i?secondaryId:'friend'),...params},i?b:a,true);
@@ -173,4 +173,61 @@ test('Different contact IDs retain the original phone pair across two incoming a
  assert.ok(history.every(h=>h.contact==='second_local_friend'&&h.missedMailOwner===false));
  assert.ok((await first('history')).history.every(h=>h.contact==='first_friend'));
  assert.equal((await peer('history')).history.length,3);
+});
+
+test('An uncommitted answer frees the second tablet only after a successful history read',async()=>{
+ const {first,second,peer,store,sent}=await setup();
+ const {id}=await peer('start');
+ const {put,get}=store;
+ store.put=async()=>{throw Error('offline write')};
+ await assert.rejects(first('accept',{id}),/offline write/);
+ store.put=put;
+ store.get=async()=>{throw Error('offline read')};
+ await assert.rejects(second('accept',{id}),/offline read/);
+ store.get=get;
+ assert.equal((await second('poll',{id})).state,'ringing');
+ assert.deepEqual(await second('accept',{id}),{accepted:true});
+ await assert.rejects(first('end',{id}),{status:409});
+ await tick();
+ assert.deepEqual(sent.map(([token,,event])=>token[0]+event),['aring','bring','aend']);
+ assert.equal((await peer('poll',{id})).state,'accepted');
+ await second('end',{id});
+ assert.equal((await second('history')).history[0].handledHere,true);
+});
+for(const fault of ['lost write acknowledgement','report snapshot'])test('Retry after '+fault+' keeps the winner and original timestamp',async()=>{
+ let time=100000;
+ const {first,second,peer,store,sent}=await setup(false,group,'friend',()=>time);
+ const {id}=await peer('start');
+ const target=fault==='report snapshot'?store.reports:store;
+ const put=target.put;
+ target.put=async(...args)=>{
+   if(target===store)await put(...args);
+   throw Error('simulated outage');
+ };
+ await assert.rejects(second('accept',{id}),/simulated outage/);
+ target.put=put;
+ time+=2500;
+ await assert.rejects(first('accept',{id}),{status:409});
+ await assert.rejects(first('end',{id}),{status:409});
+ assert.deepEqual(await first('poll',{id}),{state:'idle'});
+ assert.deepEqual(await second('accept',{id}),{accepted:true});
+ assert.deepEqual(await second('accept',{id}),{accepted:true});
+ assert.equal((await second('history')).history[0].acceptedAt,100000);
+ assert.equal((await store.reports.get(hash(a),id)).call.acceptedAt,100000);
+ await tick();
+ assert.deepEqual(sent.map(([token,,event])=>token[0]+event),['aring','bring','aend']);
+ await peer('end',{id});
+});
+test('Phone hang-up after a committed answer cannot create a missed call on snapshot failure',async()=>{
+ const {second,peer,store}=await setup();
+ const {id}=await peer('start');
+ const put=store.reports.put;
+ store.reports.put=async()=>{throw Error('temporary outage')};
+ await assert.rejects(second('accept',{id}),/temporary outage/);
+ store.reports.put=put;
+ await peer('end',{id});
+ const history=(await second('history')).history;
+ assert.equal(history.length,1);
+ assert.equal(history[0].outcome,'ended');
+ assert.equal(history[0].handledHere,true);
 });

@@ -35,7 +35,23 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
   }
   function drop(key){const v=calls.get(key);for(const c of v?.capture?.jobs?.values()||[])c.abort();calls.delete(key);}
   async function record(owner,force=false){let c=cache.get(owner);if(!force && c && c.until>now())return structuredClone(c.value);const value=await store.get(owner);cache.set(owner,{value,until:now()+30000});return structuredClone(value);}
-  async function save(owner,r){await store.put(owner,r);cache.delete(owner);}
+  async function save(owner,r){
+    // A lost response can mean a committed write. Never reuse the pre-write cached record.
+    try{await store.put(owner,r);}finally{cache.delete(owner);}
+  }
+  function reconcileAccepts(owner,r){
+    for(const [key,v] of calls){
+      if(v.owner!==owner||!v.uncertainAccept)continue;
+      const h=r.history?.find(h=>h.id===key);
+      if(h?.outcome==='ringing'&&!h.acceptedAt){
+        // Only a confirmed uncommitted answer frees the reservation.
+        if(v.caller==='peer')v.handler=null;
+      }else if(h?.outcome!=='accepted'||h.answeredBy!==v.handler){
+        fail(503,'Call acceptance needs reconciliation');
+      }
+      delete v.uncertainAccept;
+    }
+  }
   function reap(){for(const [k,b] of audioBudgets)if(b.until<=now())audioBudgets.delete(k);for(const [k,c] of calls)if(c.expires<=now())drop(k);for(const [k,c] of cache)if(c.until<=now())cache.delete(k);for(const [k,c] of limits)if(c.until<=now())limits.delete(k);}
   async function execute(action,b,token,device){
     reap();const principal=device?hash(token):String(token).split('.')[0];
@@ -53,6 +69,9 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
+    // After an ambiguous write, the first successful read reconciles the reservation
+    // before another tablet can accept, decline or receive any signaling.
+    reconcileAccepts(owner,r);
     // Bounded maintenance after authenticated use; never logs report content.
     reports.cleanup?.().catch(()=>{});
     if(action==='history'){
@@ -218,7 +237,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     if(action==='end'){
       const h=(r.history||[]).find(h=>h.id===b.id);
       await snapshot(b.id,v,c,h,true);
-      if(h){h.endedAt=now();h.outcome=v.state==='accepted'?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
+      if(h){h.endedAt=now();h.outcome=(v.state==='accepted'||h.outcome==='accepted')?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
       drop(b.id);
       if(device)notify([c.peerPush].filter(Boolean),b.id,'end',now(),contact);
       if(!device||v.state==='ringing')notify(profiles.targets(owner,contact,c,device?principal:null),b.id,'end',now(),contact);
@@ -231,7 +250,14 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       // Preserve the reservation across transient writes, including retries, but a
       // delayed decline from another member must not close the winning session.
       const h=(r.history||[]).find(h=>h.id===b.id);
-      if(h){h.outcome='accepted';h.acceptedAt=now();if(device)h.answeredBy=principal;await save(owner,r);}
+      if(!h)fail(503,'Call history unavailable');
+      if(h.outcome==='ringing'){
+        h.outcome='accepted';h.acceptedAt=now();if(device)h.answeredBy=principal;
+        try{await save(owner,r);}catch(error){v.uncertainAccept=true;throw error;}
+      }else if(h.outcome!=='accepted'||h.answeredBy!==v.handler){
+        fail(409,'Call state changed');
+      }
+      // Retrying a failed snapshot must preserve the first acceptance time.
       await snapshot(b.id,v,c,h);
       v.state='accepted';v.expires=now()+7200000;
       if(device&&profiles.grouped(owner))notify(profiles.targets(owner,contact,c,principal),b.id,'end',now(),contact);

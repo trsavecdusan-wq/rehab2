@@ -14,6 +14,10 @@ TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in ko
 UPDATED_AT: 2026-12-19
 ```
 
+## 19. 12. 2026 · CALL01 in CALL06, sprejem na več napravah
+
+Razvojni strežnik po napaki pri zapisovanju sprejema zavrže stari predpomnilnik in počaka na uspešno branje zgodovine. Druga naprava lahko sprejme klic le, če zapis še vedno kaže zvonjenje brez sprejema. Pri že potrjenem sprejemu ponovitev ohrani izvajalca in čas sprejema tudi po napaki pri shranjevanju poročila. Preizkusi uporabljajo izmišljene podatke in nadomestno shrambo. Produkcijsko povezovanje ostaja zadržano.
+
 ## 19. 12. 2026 · Oddaljena razvojna veja, SYNC04 in SYNC02
 
 - VERIFIED · Popravek 4412400b je vključil strogo preverjanje oznak skupinskega klica. [GitHub Actions 50483265280](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50483265280) na 5da817b6 je uspešno zaključil razvojno gradnjo, namensko preverjanje in preizkus omejitev delovne postaje. Vseh sedem strežniških testov izmenjave profila je uspelo. Uspešni so bili tudi pregled registra, popis shrambe, preizkusi lastništva, šifriranega kataloga, prevedene aplikacije, govornega zamika in radijskih napisov. Razvojna opravila ne prejmejo nastavitev Firebase ali ključev izdaje. Izdajni opravili sta bili preskočeni. Arhiv debug 17308480289 je izhodišče za primerjavo, brez dovoljenja za namestitev.
