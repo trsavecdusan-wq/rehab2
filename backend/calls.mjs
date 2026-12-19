@@ -267,6 +267,11 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     if(v.peerHash!==c.peerHash){drop(b.id);fail(403,'Call membership changed');}
     if(device&&v.handler&&v.handler!==principal)fail(409,'Call handled on another device');
     if(action==='end'){
+      // The end request can overtake a withdrawal sent on the transcription worker.
+      if(b.stopForCall===true && v.capture){
+        v.capture.patient=false;v.capture.peer=false;v.capture.stopped=true;v.capture.rows=[];
+        v.capture.epoch++;for(const job of v.capture.jobs.values())job.abort();v.capture.jobs.clear();
+      }
       const h=(r.history||[]).find(h=>h.id===b.id);
       await snapshot(b.id,v,c,h,true);
       if(h){h.endedAt=now();h.outcome=(v.state==='accepted'||h.outcome==='accepted')?'ended':v.caller===role?'missed':'declined';await save(owner,r);}
@@ -306,7 +311,11 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       v.capture??={patient:false,peer:false,epoch:0,rows:[],seq:0,jobs:new Map(),count:0,lastReview:-Infinity,lastAudio:{}};
       const t=v.capture;
       if(action==='consent'){
-        t[role]=b.enabled===true;t.epoch++;
+        // A visible stop is scoped to this call. Rebooting a WebView or a late
+        // initial preference cannot restart either side after that decision.
+        if(b.stopForCall===true)t.stopped=true;
+        t[role]=!t.stopped&&b.enabled===true;t.epoch++;
+        if(t.stopped){t.patient=false;t.peer=false;}
         for(const controller of t.jobs.values())controller.abort();t.jobs.clear();
         if(!t[role])t.rows=[];
         await snapshot(b.id,v,c,(r.history||[]).find(h=>h.id===b.id));

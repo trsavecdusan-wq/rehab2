@@ -201,3 +201,29 @@ for(const cached of [false,true])test('opt-out before final delivery omits both 
  await f.patient('ackReview');
  assert.equal((await f.patient('finishReview',{catalog:[]})).delivered,true);
 });
+
+for(const side of ['patient','peer'])test('a session stop survives WebView consent replay by '+side,async()=>{
+ let hits=0;
+ const f=await fixture({transcribe:async()=>{hits++;return 'synthetic';}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await f.patient('selection',{text:'synthetic'});
+ await f[side]('consent',{stopForCall:true,enabled:false});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ const poll=await f.patient('poll');
+ assert.equal(poll.state,'accepted');assert.deepEqual(poll.transcripts,[]);
+ assert.deepEqual(poll.consent,{patient:false,peer:false});
+ await assert.rejects(f.peer('transcribe',{audio:audio()}),{status:403});
+ assert.equal(hits,0);
+ await f.peer('end');
+ const report=await f.patient('finishReview',{catalog:[]});
+ assert.deepEqual(report.rows,[]);assert.equal(report.call.transcription,false);
+});
+
+test('hangup overtaking stop discards transcript from the final report',async()=>{
+ const f=await fixture();
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await f.patient('selection',{text:'synthetic'});
+ await f.peer('end',{stopForCall:true});
+ const report=await f.patient('finishReview',{catalog:[]});
+ assert.deepEqual(report.rows,[]);assert.equal(report.call.transcription,false);
+});

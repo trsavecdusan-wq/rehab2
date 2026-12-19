@@ -33,7 +33,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     private val requests=java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
     @Volatile private var closed=false
     private val captureScope=CallCaptureScope(call.id)
-    private fun captureAllowed()=!closed&&CallNetwork.active?.id==call.id&&
+    @Volatile private var captureEnded=call.transcriptStopped
+    private fun captureAllowed()=!captureEnded&&!closed&&CallNetwork.active?.id==call.id&&
         (if(call.role=="peer")CallNetwork.peer(activity) else !CallNetwork.peer(activity)&&CallContactStore.patient(activity)==call.patient)&&
         CallTranscription.enabled(activity)
     private fun permitsCapture(epoch:Long)=captureScope.permits(call.id,epoch,captureAllowed())
@@ -118,6 +119,12 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         @JavascriptInterface fun invitation(kind:String,token:Long){ui.post{if(!closed)activities.invite(kind,token)}}
         @JavascriptInterface fun cancelInvitation(){ui.post{if(!closed)activities.silence()}}
         @JavascriptInterface fun choosePhoto(id:Int){ui.post{if(!closed)activities.photos(id)}}
+        @JavascriptInterface fun stopTranscription(){
+            captureEnded=true
+            call.transcriptStopped=true
+            captureScope.close()
+            ui.post{if(!closed)activities.question("")}
+        }
         @JavascriptInterface fun question(text:String,epoch:Long){
             if(text.length<=512)ui.post{
                 if(!closed)activities.question(if(text.isBlank()||permitsCapture(epoch))text else "")
@@ -156,7 +163,11 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
-                    if(action=="consent") b.put("enabled",captureAllowed())
+                    if(action=="consent"){
+                        if(b.optBoolean("stopForCall"))stopTranscription()
+                        b.put("enabled",b.optBoolean("enabled")&&captureAllowed())
+                        if(captureEnded)b.put("stopForCall",true)
+                    }
                     val sensitive=action=="review"||action=="selection"||action=="transcribe"
                     val epoch=b.optLong("captureEpoch",-1L)
                     if(sensitive)check(permitsCapture(epoch))

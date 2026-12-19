@@ -19,7 +19,9 @@ object CallNetwork {
             .header("Authorization","Bearer $token").post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return pairingClient.newCall(request).execute().use{r->check(r.isSuccessful){"Pairing unavailable"};JSONObject(r.body?.string()?:"{}")}
     }
-    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,val language:String="sl")
+    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,val language:String="sl"){
+        @Volatile var transcriptStopped=false
+    }
     @Volatile var active:Active?=null
     fun peer(c:Context)=c.getSharedPreferences("call_role",Context.MODE_PRIVATE).getBoolean("peer",false)
     fun enabled(c:Context)=!com.rehab2.recovery.StartupRecovery.needed(c) && !com.rehab2.recovery.StartupRecovery.isolated(c) && (peer(c)||c.getSharedPreferences("aac_calls_v1_${CallContactStore.patient(c)}",Context.MODE_PRIVATE).getBoolean("enabled",false))
@@ -57,6 +59,6 @@ object CallNetwork {
     fun stop(c:Context){val v=active;active=null;if(v!=null){
         if(v.role=="patient")CallReportQueue.remember(c.applicationContext,v)
         // Hangup never waits for a previous call's AI/report queue.
-        Thread{runCatching{request(c.applicationContext,"end",JSONObject().put("id",v.id).put("contact",v.contact))};if(v.role=="patient")CallReportQueue.retry(c.applicationContext)}.start()
+        Thread{runCatching{request(c.applicationContext,"end",JSONObject().put("id",v.id).put("contact",v.contact).put("stopForCall",v.transcriptStopped))};if(v.role=="patient")CallReportQueue.retry(c.applicationContext)}.start()
     }}
 }

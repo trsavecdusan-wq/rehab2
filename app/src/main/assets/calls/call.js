@@ -333,8 +333,34 @@ function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLan
 // Tap the existing WebRTC microphone; never open a competing recorder.
 let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false,lastReviewed=0,queuedAudio=null,preferenceSent=false;
 function clearSamples(){samples=[];sampleCount=0;}
-let captureGeneration=0,captureEpoch;
+let captureGeneration=0,captureEpoch,stopRequested=false,stopPending=false,stopConfirmed=false;
+function captureIndicator(show,canStop){
+ const bar=$('captureBar');
+ if(bar)bar.hidden=!show;
+ $('capture').hidden=!canStop;
+}
+async function withdrawCapture(){
+ if(stopPending||stopConfirmed||stopped)return;
+ stopPending=true;
+ try{
+  const result=await api('consent',{enabled:false,stopForCall:true});
+  if(stopped)return;
+  stopConfirmed=result?.consent?.[cfg.role]===false;
+  if(stopConfirmed)$('captureStatus').textContent=t('web.transcriptionOff');
+ }catch{ /* retry on an accepted poll, never restore capture on error */ }
+ finally{stopPending=false;}
+}
+$('capture').onclick=()=>{
+ if(stopped||stopRequested||!myConsent)return;
+ stopRequested=true;
+ stopCapture();NativeCall.stopTranscription?.();
+ if(cfg.role==='patient')NativeCall.question?.('',-1);
+ captureIndicator(true,false);
+ $('captureStatus').textContent=t('web.transcriptionUnavailable');
+ void withdrawCapture();
+};
 function observeCaptureScope(r){
+ if(stopRequested){void withdrawCapture();return;}
  const active=r.consent?.patient===true&&r.consent?.peer===true;
  if((captureEnabled&&!active)||captureEpoch!==r.captureEpoch){
   stopCapture();
@@ -377,6 +403,7 @@ async function startCapture(){
 }
 async function captureState(r){
  if(stopped)return;
+ if(stopRequested){void withdrawCapture();return;}
  if(!preferenceSent){
   await api('consent',{enabled:cfg.transcription===true});
   preferenceSent=true;
@@ -385,7 +412,9 @@ async function captureState(r){
  }
  const token=captureGeneration;
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
- $('capture').textContent=t(myConsent?'web.transcriptionStop':'web.transcriptionStart');
+ captureIndicator(myConsent,myConsent);
+ $('capture').textContent=t('web.transcriptionStop');
+ if(enabled&&!captureEnabled)$('captureStatus').textContent=t('web.transcriptionActive');
  if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{
   if(stopped||token!==captureGeneration)return;
   stopCapture();$('captureStatus').textContent=t('web.transcriptionUnavailable');return;

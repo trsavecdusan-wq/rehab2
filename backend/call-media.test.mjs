@@ -6,7 +6,7 @@ const code=readFileSync(new URL('../app/src/main/assets/calls/call-l10n.js',impo
 function fixture(){
  const timers=new Map();let timerId=0;
  const tick=delay=>{for(const [id,t] of [...timers])if(t.delay===delay){timers.delete(id);t.f();}};
- const events=[],nodes=Object.fromEntries(['end','local','remote','status','capture','captureStatus','aac','label','symbol'].map(id=>[id,{textContent:'',srcObject:null,play:async()=>{},style:{}}]));
+ const events=[],nodes=Object.fromEntries(['end','local','remote','status','captureBar','capture','captureStatus','aac','label','symbol'].map(id=>[id,{textContent:'',srcObject:null,play:async()=>{},style:{}}]));
  const c=vm.createContext({document:{getElementById:id=>nodes[id],documentElement:{}},NativeCall:{diagnostic:(n,s)=>events.push([n,JSON.parse(s)]),speechGateReady:(token,allowed)=>events.push(['ACK',{token,allowed}]),ended(){}},Map,Promise,Date,setTimeout:(f,delay)=>{timers.set(++timerId,{f,delay});return timerId;},clearTimeout:id=>timers.delete(id),setInterval:()=>1,clearInterval(){},URL:{revokeObjectURL(){}},navigator:{mediaDevices:{}},MediaStream:class{getTracks(){return []}addTrack(){}},events});
  vm.runInContext(code,c);vm.runInContext("cfg={uiLanguage:REHAB_TEST_UI,id:'call',role:'peer',caller:'patient',microphone:true,camera:true,transcription:false};setupAt=Date.now();",c);
  return {c,events,nodes,tick,run:s=>vm.runInContext(s,c)};
@@ -271,4 +271,24 @@ test('a finished review cannot alter a later consent session',async()=>{
  finish({rows:[{seq:2}]})`);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(run('lastReviewed'),0);assert.equal(nodes.captureStatus.textContent,'');
+});
+
+test('visible stop is immediate, retries a lost reply and never restarts from a stale poll',async()=>{
+ const {run,nodes,events}=fixture();
+ await run(`cfg.role='patient';preferenceSent=true;captureEpoch=2;
+ NativeCall.stopTranscription=()=>events.push('stop');
+ NativeCall.question=q=>events.push(q);
+ count=0;api=async(action,body)=>{if(!body.stopForCall||body.enabled)throw Error('wrong request');
+ if(++count===1)throw Error('temporarily offline');return {consent:{patient:false,peer:false}}};
+ allowed={captureEpoch:2,consent:{patient:true,peer:true}};
+ captureState(allowed)`);
+ assert.equal(nodes.captureBar.hidden,false);assert.equal(nodes.capture.hidden,false);
+ nodes.capture.onclick();
+ assert.equal(run('captureEnabled'),false);assert.equal(nodes.capture.hidden,true);
+ await new Promise(resolve=>setImmediate(resolve));
+ await run(`captureState({...allowed,transcripts:[{seq:1,source:'peer_microphone',text:'old'}]})`);
+ assert.equal(run('stopConfirmed'),true);
+ await run('captureState(allowed)');
+ assert.equal(run('count'),2);assert.equal(run('captureEnabled'),false);
+ assert.deepEqual(events.filter(Boolean),['stop']);assert.equal(run('stopped'),false);
 });

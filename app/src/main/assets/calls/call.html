@@ -10,6 +10,9 @@
 video{object-fit:contain;background:#000}#remote{display:block;width:100%;height:100%}
 #local{position:absolute;right:10px;top:10px;width:25%;height:30%;max-width:220px;max-height:165px;border:2px solid white;border-radius:8px;box-shadow:0 2px 6px #000}
 #aac{display:none;align-items:center;gap:8px;flex:none;max-height:22%;overflow:hidden}#symbol{max-height:18vh;max-width:35%;object-fit:contain}#label{font-size:20px;overflow-wrap:anywhere}
+#captureBar:not([hidden]){display:flex;align-items:center;gap:6px;flex:none;padding:2px 6px;background:#1a2934}
+#captureStatus{font-size:14px;flex:1;overflow-wrap:anywhere}
+#capture{min-height:48px;max-width:60%;padding:5px 8px;border:2px solid #fff;border-radius:6px;background:#754000;color:#fff;font-size:16px;font-weight:bold}
 #end{flex:none;min-height:52px;width:100%;border:0;background:#a92525;color:white;padding:10px;font-size:20px;font-weight:bold}
 @media(max-height:300px){#status{padding:2px;font-size:14px;min-height:22px}#end{min-height:48px;padding:4px}#local{right:4px;top:4px}}
 </style><link rel="stylesheet" href="play.css"></head><body>
@@ -17,6 +20,6 @@ video{object-fit:contain;background:#000}#remote{display:block;width:100%;height
 <div id="videos"><video id="remote" aria-label="" autoplay playsinline></video><div id="portrait"><span id="neutral">👤</span><img id="portraitImage" hidden alt=""><span id="remoteName"></span></div><video id="local" aria-label="" autoplay playsinline muted></video></div>
 <div hidden class="play" id="playBoard" role="region"></div>
 <div id="aac"><img id="symbol" alt=""><span id="label"></span></div>
-<div hidden><button id="capture"></button><div id="captureStatus"></div></div>
+<div id="captureBar" hidden><div id="captureStatus" role="status"></div><button id="capture" type="button" hidden></button></div>
 <button id="end"></button><script src="call-l10n.js"></script><script src="play-engine.js"></script><script src="play-ui.js"></script><script src="call.js"></script>
 </body></html>
