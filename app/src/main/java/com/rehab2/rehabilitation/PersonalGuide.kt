@@ -12,6 +12,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val topics=listOf(listOf("water","tea","juice","coffee"),listOf("soup","bread","food"),
             listOf("home","outside","room","shop"))
         val answerIds=topics.flatten().toSet()
+        val adaptationKinds=listOf("music","video","daily","learning","games","practice")
         private const val KEY="individual_guide"
     }
     private fun row()=db.record(owner,"state",KEY)
@@ -188,9 +189,33 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(value.optLong("revision")!=p.revision)return emptyList()
         val a=value.optJSONArray("events")?:return emptyList()
         val picks=recentPicks(allowedPicks(preferences(value,p)+(0 until a.length()).map{a.getJSONObject(it)},p),value.optLong("since"))
-        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)picks else emptyList()
+        val music=adaptation("music").enabled
+        val video=adaptation("video").enabled
+        val daily=adaptation("daily").enabled
+        val filtered=picks.filter{when(it.optString("module")){
+            "music"->music
+            "video"->video
+            "choice"->daily && (it.optString("exercise")!="music" || music)
+            else->false
+        }}
+        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)filtered else emptyList()
     }
-    fun dailyHistory()=events().filter{it.optString("module")=="practice"}+preferenceHistory()
+    fun dailyHistory():List<JSONObject>{
+        if(!adaptation("daily").enabled)return emptyList()
+        return (if(adaptation("practice").enabled)events().filter{it.optString("module")=="practice"} else emptyList())+preferenceHistory()
+    }
+    fun adaptation(kind:String):AnswerSetting{
+        require(kind in adaptationKinds)
+        val r=db.record(owner,"state","adapt_v1_"+kind)?:return AnswerSetting(true,0)
+        return AnswerSetting(r.value.opt("enabled")==true,r.revision)
+    }
+    fun setAdaptation(kind:String,previous:AnswerSetting,enabled:Boolean,valid:()->Boolean)=db.atomic{
+        check(valid() && previous==adaptation(kind))
+        if(enabled==previous.enabled)return@atomic
+        db.put(owner,"state","adapt_v1_"+kind,previous.revision,JSONObject().put("enabled",enabled))
+        check(valid())
+        ChoiceOrigin.invalidate(owner)
+    }
     // Local control, independent of recording permission and sharing grants.
     // Unknown/corrupt state must never enable learning.
     data class AnswerSetting(val enabled:Boolean,val revision:Long)
@@ -477,6 +502,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val p=permission()
         if(!p.enabled)return emptyList()
         val cut=since()
+        if(!adaptation("music").enabled)return emptyList()
         val stars=db.record(owner,"state","music_preferences")
         val verified=com.rehab2.music.MusicPreferences.confirmed(owner,stars?.value,p.revision,cut)
         val picks=ActivityGuide.recommendations(preferenceHistory(),ids,verified.intersect(favorites))
@@ -494,7 +520,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     fun levels(lang:String,shared:Boolean):JSONObject{
         val ticket=ChoiceOrigin.ticket(owner)?:return JSONObject()
         val p=permission()
-        if(!p.enabled)return JSONObject()
+        if(!p.enabled || !adaptation("practice").enabled)return JSONObject()
         val result=db.atomic{
             val head=row()?.value?:return@atomic JSONObject()
             ActivityGuide.levels(practiceIndex(head,p)+events(),lang,shared)

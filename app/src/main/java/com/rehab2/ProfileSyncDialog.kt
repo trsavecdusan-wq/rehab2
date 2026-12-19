@@ -4,7 +4,7 @@ import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import com.rehab2.calls.CallContactStore
 import com.rehab2.data.ProfileExchange
-import com.rehab2.data.ProfileReplica
+import com.rehab2.data.FieldCoordinator
 import com.rehab2.data.ProfileFields
 import com.rehab2.settings.L10n
 
@@ -49,7 +49,7 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
     fun valid()=dialog.isShowing && !isFinishing && !isDestroyed &&
         lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
         CallContactStore.patient(this)==patient && !com.rehab2.calls.CallNetwork.peer(this)
-    fun title(d:ProfileReplica.Decision):String{
+    fun title(d:FieldCoordinator.Decision):String{
         val r=d.view.ref
         return when(r.kind){
             "profile"->com.rehab2.settings.SettingsCatalog.byId.getValue(r.field).title.get(L10n.ui(this))
@@ -58,7 +58,7 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             else->label("contactField")+" · "+r.field
         }
     }
-    fun display(d:ProfileReplica.Decision,v:String):String{
+    fun display(d:FieldCoordinator.Decision,v:String):String{
         if(d.view.ref.kind=="proposal"){
             val a=com.rehab2.aac.SharedProposal.parse(d.view.ref.field,v)
             return label(if(a[0]=="rejected")"declined" else "draft")+" · "+a.drop(2).joinToString(" · ")

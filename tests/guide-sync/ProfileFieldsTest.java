@@ -116,6 +116,7 @@ class ProfileFieldsTest extends GuideSyncTest {
         ok(new ProfileFields(b,x,shared,7,34).read(ref).getRevision()==0);
         ok(new ProfileFields(b,y,shared,8,34).read(ref).getRevision()==0);
         rotation();
+        FieldTransferTest.run();
         System.out.println("PASS typed profile fields, exact grants, interrupted writes, stale review, concurrent edits and replay");
     }
     static void rotation() throws Exception {

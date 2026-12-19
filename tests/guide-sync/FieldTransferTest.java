@@ -1,0 +1,96 @@
+import com.rehab2.data.*;
+import com.rehab2.rehabilitation.*;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import java.util.*;
+import kotlin.Unit;
+import org.json.*;
+
+class FieldTransferTest extends GuideSyncTest {
+    static final class Tablet {
+        final RehabDatabase db=new RehabDatabase();
+        final String owner=id();
+        final ProfileFields fields;
+        final ProfileJournal journal;
+        final Map<ProfileFields.Ref,String> values=new HashMap<>();
+        boolean allow=true,stuck=false,interrupt=false;
+        int writes;
+        Tablet(String profile,SecretKey key){
+            db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+            fields=new ProfileFields(db,owner,profile,3,66);
+            journal=new ProfileJournal(db,owner,profile,3,new OutboxScope(owner,permission(),"scope",owner),()->key);
+        }
+        long permission(){return new PersonalGuide(db,owner).permission().getRevision();}
+        FieldCoordinator open(){
+            return new FieldCoordinator(db,fields,journal,()->{
+                if(!allow)throw new IllegalStateException();return Unit.INSTANCE;
+            },()->new HashMap<>(values),(view,before,data)->{
+                if(stuck || !values.getOrDefault(view.getRef(),"").equals(before))return false;
+                values.put(view.getRef(),data);writes++;
+                if(interrupt)throw new IllegalStateException("restarted before marker");
+                return true;
+            });
+        }
+        void deliver(Tablet to){
+            for(var record:journal.dispatchBatch()){
+                String id=record.getString("eventId");
+                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),66);
+                long n=to.journal.cursor();
+                to.journal.receive(n,page(packet,n+1),true,(delta,bytes)->{
+                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,66,null);
+                    to.journal.reconcile(delta,wire,66,to.permission());
+                    to.fields.receive(delta.kind,delta.id,wire);
+                    to.journal.rememberRemote(delta.eventId);
+                    return Unit.INSTANCE;
+                });
+                journal.finish(id,1L);
+            }
+        }
+    }
+    static void run() throws Exception{
+        SecretKey key=KeyGenerator.getInstance("AES").generateKey();
+        String patient=id();
+        var a=new Tablet(patient,key);var b=new Tablet(patient,key);
+        var setting=new ProfileFields.Ref("profile","games.memoryPairs");
+        var schedule=new ProfileFields.Ref("reporting","weekly");
+        var contact=new ProfileFields.Ref("contact","demo");
+        var draft=new ProfileFields.Ref("proposal","draft_"+id().replace("-",""));
+        a.values.put(setting,"3");a.values.put(contact,new JSONArray(List.of("Демо","friends","","","uk")).toString());
+        b.values.put(schedule,"10:25");
+        b.values.put(draft,new JSONArray(List.of("pending","uk","ČAJ","Čaj, prosim.","ЧАЙ","Хочу чаю.")).toString());
+        a.open().capture();b.open().capture();a.open().capture();
+        ok(a.journal.pending().size()==2 && b.journal.pending().size()==2);
+        a.deliver(b);b.deliver(a);
+        b.interrupt=true;
+        rejects(()->b.open().drain());
+        b.interrupt=false;
+        ok(b.open().drain() && a.open().drain() && b.writes==2 && a.writes==2);
+        ok(a.values.equals(b.values) && a.values.size()==4);
+        a.open().capture();b.open().capture();
+        ok(a.journal.pending().isEmpty() && b.journal.pending().isEmpty());
+        a.values.put(setting,"4");b.values.put(setting,"6");
+        a.open().capture();b.open().capture();b.deliver(a);a.deliver(b);
+        ok(!a.open().drain() && !b.open().drain());
+        var decision=b.open().decisions().get(0);
+        ok(decision.getLocal().equals("6") && decision.getView().getChoices().equals(List.of("4","6")));
+        b.allow=false;
+        rejects(()->b.open().choose(decision,"4"));
+        b.allow=true;b.values.put(setting,"5");
+        rejects(()->b.open().choose(decision,"4"));
+        var latest=b.open().decisions().get(0);
+        rejects(()->b.open().choose(latest,"2"));
+        b.open().choose(latest,"5");
+        b.deliver(a);ok(a.open().drain() && a.values.equals(b.values));
+        a.values.put(schedule,"12:00");a.open().capture();a.deliver(b);
+        b.values.put(schedule,"08:00");
+        ok(!b.open().drain() && b.values.get(schedule).equals("08:00"));
+        b.stuck=true;
+        rejects(()->b.open().choose(b.open().decisions().get(0),"12:00"));
+        b.stuck=false;
+        b.open().choose(b.open().decisions().get(0),"12:00");
+        b.deliver(a);ok(a.open().drain() && b.open().drain() && a.values.equals(b.values));
+        b.values.remove(contact);b.open().capture();
+        ok(b.journal.pending().isEmpty() && a.values.containsKey(contact));
+        System.out.println("PASS two synthetic field adapters, offline concurrent edits, interrupted projection and reviewed conflict");
+    }
+}

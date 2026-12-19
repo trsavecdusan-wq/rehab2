@@ -173,12 +173,18 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             val call=guide.explain("call")
             val scores=if(call.values.any{it.sequences>0})call else guide.explain("ambient")
             check(setting==guide.answerSetting())
-            setting to scores
-        }){(setting,scores)->
+            Triple(setting,scores,PersonalGuide.adaptationKinds.associateWith{guide.adaptation(it)})
+        }){(setting,scores,sections)->
             if(!active())return@work
             label(t("origin.rankingInfo"))
             button(t(if(setting.enabled)"origin.pauseRanking" else "origin.resumeRanking")){
                 if(active())work({guide.setAnswerSetting(setting,!setting.enabled,::active)}){originSettings()}
+            }
+            label(t("origin.adaptInfo"))
+            for((kind,previous) in sections){
+                button(t("origin.adapt."+kind)+" · "+t(if(previous.enabled)"origin.adaptPause" else "origin.adaptResume")){
+                    if(active())work({guide.setAdaptation(kind,previous,!previous.enabled,::active)}){originSettings()}
+                }
             }
             if(!setting.enabled)return@work
             label(t("origin.weights"))

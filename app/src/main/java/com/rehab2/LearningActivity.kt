@@ -256,7 +256,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             options.add("communication")
             options.add("music")
             if(CallNetwork.enabled(this))options.add("social")
-            val log=if(s.optBoolean("manual")||!scope.permits(owner,guide))emptyList() else guide.dailyHistory()+repo.evidence(owner)
+            val log=if(s.optBoolean("manual")||!scope.permits(owner,guide)||!guide.adaptation("daily").enabled)emptyList() else guide.dailyHistory()+repo.evidence(owner)
             Triple(ActivityGuide.daily(options,log,lang,started),p,log.isNotEmpty())
         }){(ordered,p,adapted)->
             fun show(index:Int){
@@ -326,7 +326,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val guide=PersonalGuide(repo.db,owner)
         val evidence=ChoiceOrigin.annotate(JSONObject(),owner,scope.started,"individual")
         work({
-            val adapt=!settings.optBoolean("manual") && scope.permits(owner,guide)
+            val adapt=!settings.optBoolean("manual") && scope.permits(owner,guide) && guide.adaptation("learning").enabled
             repo.proposal(owner,kind,lang,if(adapt)settings else JSONObject(settings.toString()).put("manual",true)) to adapt
         }){(proposal,adapt)->
             if(adapt&&!scope.permits(owner,guide)){home();return@work}

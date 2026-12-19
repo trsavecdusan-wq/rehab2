@@ -9,6 +9,39 @@ import org.json.*;
 
 public class GuideSyncTest {
     static int checks;
+    static void adaptationToggles(){
+        var db=new RehabDatabase();
+        String owner=id(),other=id(),song=id(),source="f".repeat(64);
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var one=new PersonalGuide(db,owner);var two=new PersonalGuide(db,other);
+        var origin=ChoiceOrigin.INSTANCE;
+        origin.begin(owner,"patient");
+        var permission=one.permission();
+        one.selectedMusic(song,origin.mediaTap(owner,permission,song));
+        one.video(source,"sl",origin.mediaTap(owner,permission,source));
+        ok(one.preferenceHistory().size()==2);
+        for(String kind:List.of("music","video","daily","learning","games","practice")){
+            var ticket=origin.ticket(owner);
+            var baseline=one.adaptation(kind);
+            int[] gate={0};
+            rejects(()->one.setAdaptation(kind,baseline,false,()->++gate[0]==1));
+            ok(one.adaptation(kind).equals(baseline));
+            one.setAdaptation(kind,baseline,false,()->true);
+            var fresh=new PersonalGuide(db,owner);
+            ok(!fresh.adaptation(kind).getEnabled() && two.adaptation(kind).getEnabled());
+            ok(!origin.accepts(owner,ticket));
+            rejects(()->one.setAdaptation(kind,baseline,true,()->true));
+            if(kind.equals("music")||kind.equals("video")){
+                ok(fresh.preferenceHistory().size()==1 && !fresh.preferenceHistory().get(0).getString("module").equals(kind));
+            }
+            if(kind.equals("daily"))ok(fresh.dailyHistory().isEmpty());
+            fresh.setAdaptation(kind,fresh.adaptation(kind),true,()->true);
+            ok(fresh.preferenceHistory().size()==2 && fresh.events(false).size()==2 && fresh.permission().equals(permission));
+        }
+        rejects(()->one.adaptation("contacts"));
+        db.put(other,"state","adapt_v1_learning",0,new JSONObject().put("enabled","true"));
+        ok(!two.adaptation("learning").getEnabled() && one.adaptation("learning").getEnabled());
+    }
     static String id(){return UUID.randomUUID().toString();}
     static void ok(boolean v){checks++;if(!v)throw new AssertionError("case "+checks);}
     static void rejects(Runnable block){
@@ -1463,7 +1496,21 @@ public class GuideSyncTest {
         System.out.println("Game assistance and photo identity OK "+(checks-start)+" checks");
     }
     public static void main(String[] args)throws Exception{
+        adaptationToggles();
         ProfileFieldsTest.run();
+        for(String suffix:List.of("1","2","3")){
+            String url="https://365.rtvslo.si/vzivo/tvs"+suffix;
+            var first=new com.rehab2.video.VideoAttempt(url);
+            ok(first.permits(url+"/") && first.permits(url+"#here"));
+            for(String changed:List.of(url+"?payment",url+"//",url+"/subscribe",url.replace("365.","other."),url.replace("https","http"),"intent://example.invalid"))
+                ok(!first.permits(changed));
+            ok(!first.finish(url,false) && first.finish(url+"/",true) && !first.finish(url,true));
+            var failed=new com.rehab2.video.VideoAttempt(url);
+            failed.fail();ok(!failed.finish(url,true));
+            var next=new com.rehab2.video.VideoAttempt(url);
+            next.close();ok(!next.permits(url) && !next.finish(url,true));
+        }
+        ok(!new com.rehab2.video.VideoAttempt("https://example.invalid/a").permits("https://example.invalid/a/"));
         OriginEntryPoints.audit();
         verifiedGameHelp();
         tvBookmarks();

@@ -215,7 +215,8 @@ internal object GuideExchange {
             byId[r.id]=JSONObject(v.toString()).put("eventId",r.id)
         }
         if(guide.permission()!=p || ChoiceOrigin.current(owner)!="patient")return@atomic emptyList<JSONObject>()
-        byId.values.filter{it.optLong("at")>cut && ChoiceOrigin.personal(it) && it.optString("context")=="individual"}
+        val enabled=setOf("learning","games").filter{guide.adaptation(it).enabled}
+        byId.values.filter{it.optString("module") in enabled && it.optLong("at")>cut && ChoiceOrigin.personal(it) && it.optString("context")=="individual"}
             .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")})
     }
 
@@ -229,13 +230,13 @@ internal object GuideExchange {
         if(s.optBoolean("manual") || ChoiceOrigin.current(owner)!="patient")return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
         val guide=PersonalGuide(db,owner)
         val p=guide.permission()
-        if(!p.enabled)return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
+        if(!p.enabled || !guide.adaptation("learning").enabled)return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
         val cut=guide.since()
         val choice=db.record(owner,"state","learning_level_${kind}_$lang")?.value
         val restored=choice?.takeIf{p.enabled && it.optLong("permission")==p.revision && it.optLong("restoreAt")>cut}
         val start=LessonCollections.visibleCount(restored?.optInt("restoreLevel",initial)?:initial,maximum)
         val rows=samples(db,owner,restored?.optLong("restoreAt")?:cut)
-        if(guide.permission()!=p || guide.since()!=cut || ChoiceOrigin.current(owner)!="patient")
+        if(guide.permission()!=p || !guide.adaptation("learning").enabled || guide.since()!=cut || ChoiceOrigin.current(owner)!="patient")
             return LearningPolicy.lesson(owner,kind,lang,initial,maximum,true,emptyList())
         return LearningPolicy.lesson(owner,kind,lang,start,maximum,false,rows)
     }

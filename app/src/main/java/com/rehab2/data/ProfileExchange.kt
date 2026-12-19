@@ -110,7 +110,7 @@ internal object ProfileExchange {
 
     data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
                       val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0,
-                      val tvConflicts:Int?=null,val musicConflicts:Int?=null,val fields:Int=0,val decisions:List<ProfileReplica.Decision> = emptyList(),val binding:Grant?=null)
+                      val tvConflicts:Int?=null,val musicConflicts:Int?=null,val fields:Int=0,val decisions:List<FieldCoordinator.Decision> = emptyList(),val binding:Grant?=null)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
         if(!g.active())return Status("denied")
@@ -124,7 +124,7 @@ internal object ProfileExchange {
                     else->state
                 }
             }
-            val decisions=if(g.version>=7 && scope!=null)replica(c,g,db).decisions() else emptyList()
+            val decisions=if(g.version>=7 && scope!=null)replica(c,g,db).coordinator().decisions() else emptyList()
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
                 states.count{it=="conflict"}+decisions.size,row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"),
                 if(TvBookmarks.permitted(g.version,false) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch).conflicts() else null,
@@ -139,7 +139,7 @@ internal object ProfileExchange {
             g.key(c)
         })
 
-    @Synchronized fun resolve(c:Context,status:Status,d:ProfileReplica.Decision,value:String){
+    @Synchronized fun resolve(c:Context,status:Status,d:FieldCoordinator.Decision,value:String){
         val g=checkNotNull(status.binding)
         check(d in status.decisions && g.version>=7)
         g.requireCurrent(c)
@@ -148,7 +148,7 @@ internal object ProfileExchange {
         catchUp(c,g.local)
         val fresh=ProfileExchange.status(c,g.local)
         check(fresh.binding==g && fresh.result=="conflict" && d in fresh.decisions)
-        RehabDatabase(c).use{replica(c,g,it).choose(d,value)}
+        RehabDatabase(c).use{replica(c,g,it).coordinator().choose(d,value)}
     }
 
     // One writer for both manual and scheduled runs. Only a fully drained exchange
@@ -231,7 +231,7 @@ internal object ProfileExchange {
                     true
                 }
             }
-            val replica=if(grant.version>=7)ProfileReplica(c,db,grant,journal) else null
+            val replica=if(grant.version>=7)ProfileReplica(c,db,grant,journal).coordinator() else null
             replica?.capture()
             val queued=journal.pending().size
             var remaining=(24-queued).coerceAtLeast(0)

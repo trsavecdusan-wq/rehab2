@@ -26,6 +26,7 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
     private var dialog:Dialog?=null
     private var editor:AlertDialog?=null
     private var web:WebView?=null
+    private var attempt:VideoAttempt?=null
     private var previous:Source?=null
     private var external=false
     private var interrupted=false
@@ -49,8 +50,10 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         addView(v,LinearLayout.LayoutParams(width,-2,weight).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
     }
     private fun disposeWeb(){
-        web?.let{it.onPause();it.stopLoading();(it.parent as? ViewGroup)?.removeView(it);it.destroy()}
+        attempt?.close();attempt=null
+        val old=web
         web=null
+        old?.let{it.onPause();it.stopLoading();(it.parent as? ViewGroup)?.removeView(it);it.destroy()}
     }
     @Volatile private var bookmarkView=0L
     fun close(){bookmarkView++;editor?.dismiss();editor=null;disposeWeb();dialog?.dismiss();dialog=null}
@@ -227,9 +230,20 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         val view=runCatching{WebView(a)}.getOrElse{fail();return}
         val tap=catalog.tap(v)
         web=view;previous=v
-        val pinned=Uri.parse(v.target)
+        val load=VideoAttempt(v.target)
+        attempt=load
+        val retry=button(t("retry")){
+            if(ready() && attempt===load && v in sources())openWeb(v)
+        }.apply{visibility=View.GONE}
+        root.tile(retry)
+        fun errorState(){
+            if(attempt!==load)return
+            load.fail()
+            info.visibility=View.VISIBLE;info.text=t("unavailable")
+            retry.visibility=View.VISIBLE
+        }
         // No JS bridge, downloads, popups, file access, intents or cross-site top-level navigation.
-        fun permitted(url:Uri)=url.buildUpon().fragment(null).build()==pinned
+        fun permitted(url:Uri)=load.permits(url.toString())
         view.settings.apply{
             allowFileAccess=false;allowContentAccess=false;javaScriptEnabled=true;domStorageEnabled=true
             javaScriptCanOpenWindowsAutomatically=false;setSupportMultipleWindows(true)
@@ -242,23 +256,32 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
             @Deprecated("Compatibility")
             override fun shouldOverrideUrlLoading(w:WebView,url:String)=!permitted(Uri.parse(url))
             override fun onPageStarted(w:WebView,url:String,icon:android.graphics.Bitmap?){
-                if(!permitted(Uri.parse(url))){w.stopLoading();info.text=t("unavailable")}
+                if(web===w && !load.permits(url)){errorState();w.stopLoading()}
             }
             override fun onPageCommitVisible(w:WebView,url:String){
-                if(web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout")))info.visibility=View.GONE
+                if(web===w && load.loading() && load.permits(url)){info.visibility=View.GONE;retry.visibility=View.GONE}
             }
             override fun onPageFinished(w:WebView,url:String){
-                if(ready()&&web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout"))){
-                    info.visibility=View.GONE
+                if(web===w && load.finish(url,ready() && v in sources())){
+                    info.visibility=View.GONE;retry.visibility=View.GONE
                     runCatching{catalog.record(v,tap)}
                 }
             }
-            override fun onReceivedError(w:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame){info.visibility=View.VISIBLE;info.text=t("unavailable")}}
-            override fun onReceivedHttpError(w:WebView,r:WebResourceRequest,e:WebResourceResponse){if(r.isForMainFrame){info.visibility=View.VISIBLE;info.text=t("unavailable")}}
+            override fun onReceivedError(w:WebView,r:WebResourceRequest,e:WebResourceError){if(web===w && r.isForMainFrame)errorState()}
+            @Deprecated("Compatibility")
+            override fun onReceivedError(w:WebView,code:Int,message:String?,url:String?){
+                if(Build.VERSION.SDK_INT<23 && web===w)errorState()
+            }
+            override fun onReceivedSslError(w:WebView,h:SslErrorHandler,e:android.net.http.SslError){
+                h.cancel()
+                if(web===w && load.permits(e.url.orEmpty()))errorState()
+            }
+            override fun onReceivedHttpError(w:WebView,r:WebResourceRequest,e:WebResourceResponse){if(web===w && r.isForMainFrame)errorState()}
         }
         root.addView(view,LinearLayout.LayoutParams(-1,(a.resources.displayMetrics.heightPixels-dp(330)).coerceAtLeast(dp(280))))
         view.postDelayed({
-            if(web===view && info.visibility==View.VISIBLE && info.text==t("wait")){
+            if(web===view && load.loading() && info.visibility==View.VISIBLE){
+                retry.visibility=View.VISIBLE
                 info.text=t("timeout")
             }
         },15000)
