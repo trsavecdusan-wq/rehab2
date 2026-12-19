@@ -1,4 +1,5 @@
 import com.rehab2.security.ProfileKeyEnvelope;
+import com.rehab2.data.ReviewedCatalog;
 import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -108,10 +109,63 @@ public final class ProfileGrantIssuer {
         List<Path> distinct=new ArrayList<>();
         Path catalog=directory.resolve("catalog.json");
         verifyFile(catalog,review.getString("catalog"),180*1024,distinct);
+        // Recreate the Android index from the independently reviewed resources.
+        // Never follow a path supplied in a layout, enumerate user files or choose a publisher.
+        Path assets=directory.resolve("assets");
+        check(Files.isDirectory(assets,LinkOption.NOFOLLOW_LINKS));
+        byte[] manifest;
+        try(var stream=Files.newInputStream(catalog,LinkOption.NOFOLLOW_LINKS)){
+            manifest=stream.readNBytes(180*1024+1);
+        }
+        check(manifest.length<=180*1024 && ReviewedCatalog.digest(manifest).equals(review.getString("catalog")));
+        JSONArray entries=parse(manifest).getJSONArray("items");
+        Map<String,String> selected=new HashMap<>();
+        check(entries.length()>0 && entries.length()<=1600);
+        for(int i=0;i<entries.length();i++){
+            JSONArray row=entries.getJSONArray(i);
+            check(selected.put(row.getString(0),row.getString(1))==null);
+        }
+        // prepare validates opaque IDs and sizes before opening a resource.
+        byte[] rebuilt=ReviewedCatalog.prepare(selected,key->{
+            Path file=assets.resolve(key);
+            check(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS));
+            return Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS);
+        },ProfileGrantIssuer::checkReferences);
+        check(MessageDigest.isEqual(manifest,rebuilt));
         for(String owner:inventories.keySet()){
             verifyFile(directory.resolve(digest(owner)+".inventory"),
                 inventories.getString(owner),64*1024*1024,distinct);
         }
+    }
+    // Android additionally checks the full navigation graph and media headers.
+    private static void checkReferences(byte[] bytes,Map<String,String> resources){
+        JSONObject layout=parse(bytes);
+        JSONArray rows=layout.getJSONArray("items"),home=layout.getJSONArray("home");
+        check(number(layout,"reviewVersion")==1 && home.length()==25 && rows.length()>=25 && rows.length()<=10000);
+        Set<String> used=new HashSet<>(),ids=new HashSet<>(),slots=new HashSet<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i),media=row.getJSONObject("media");
+            String id=row.getString("id");
+            check(!id.isBlank() && ids.add(id) && media.get("personal") instanceof Boolean);
+            boolean personal=media.getBoolean("personal");
+            if(Set.of("CUSTOM","CUSTOM_PHOTO","PATIENT","PATIENT_PHOTO","PLACE_PHOTO").contains(row.optString("iconSource")))
+                check(personal);
+            check(media.has("image")!=media.has("builtin"));
+            if(media.has("image"))reference(resources,used,media.getString("image"),"imageChunk");
+            else check(!personal && id.equals(media.getString("builtin")));
+            if(media.has("translation"))reference(resources,used,media.getString("translation"),"translation");
+            if(media.has("speech")){
+                JSONObject languages=media.getJSONObject("speech");
+                fields(languages,"sl","uk");
+                for(String language:languages.keySet())reference(resources,used,languages.getString(language),"speechChunk");
+            }
+        }
+        for(int i=0;i<25;i++)check(ids.contains(home.getString(i)) && slots.add(home.getString(i)));
+        check(used.equals(resources.keySet()));
+    }
+    private static void reference(Map<String,String> resources,Set<String> used,String key,String type){
+        check(type.equals(resources.get(key)));
+        used.add(key);
     }
     private static void verifyFile(Path p,String expected,int limit,List<Path> distinct)throws Exception{
         check(Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS));

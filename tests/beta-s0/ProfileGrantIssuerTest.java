@@ -16,7 +16,21 @@ public class ProfileGrantIssuerTest {
         Path dir=Files.createTempDirectory("synthetic-profile-");
         Path evidence=Files.createDirectory(dir.resolve("reviewed"));
         JSONObject g=new JSONObject(input.toString()),r=g.getJSONObject("review");
-        Path index=Files.writeString(evidence.resolve("catalog.json"),"synthetic reviewed index");
+        Path assets=Files.createDirectory(evidence.resolve("assets"));
+        JSONArray home=new JSONArray(),rows=new JSONArray();
+        for(int i=0;i<25;i++){
+            String id="s"+i;
+            home.put(id);
+            JSONObject media=new JSONObject().put("personal",i==0);
+            if(i==0)media.put("image","photo");else media.put("builtin",id);
+            rows.put(new JSONObject().put("id",id).put("media",media));
+        }
+        JSONObject layout=new JSONObject().put("reviewVersion",1).put("home",home).put("items",rows);
+        Files.writeString(assets.resolve("grid"),layout.toString());
+        Path photo=Files.writeString(assets.resolve("photo"),"synthetic photo");
+        byte[] prepared=com.rehab2.data.ReviewedCatalog.prepare(Map.of("grid","layout","photo","imageChunk"),
+            key->Files.newInputStream(assets.resolve(key)),(data,refs)->check(refs.size()==1));
+        Path index=Files.write(evidence.resolve("catalog.json"),prepared);
         String hash=ProfileKeyEnvelope.digest(Files.readAllBytes(index));
         r.put("catalog",hash);
         for(var e:requests.entrySet()){
@@ -41,11 +55,18 @@ public class ProfileGrantIssuerTest {
         Files.writeString(index,"new index");
         denied(()->ProfileGrantIssuer.main(args));
         check(!Files.exists(out));
-        Files.writeString(index,"synthetic reviewed index");
+        Files.write(index,prepared);
+        Files.writeString(photo,"changed");
+        denied(()->ProfileGrantIssuer.main(args));
+        check(!Files.exists(out));
+        Files.writeString(photo,"synthetic photo");
         ProfileGrantIssuer.main(args);
         check(Files.isRegularFile(out.resolve("group.json")));
         Path separate=Files.createDirectory(dir.resolve("aliased"));
         Files.createLink(separate.resolve("catalog.json"),index);
+        Path extra=Files.createDirectory(separate.resolve("assets"));
+        Files.createLink(extra.resolve("grid"),assets.resolve("grid"));
+        Files.createLink(extra.resolve("photo"),photo);
         Files.createLink(separate.resolve(a.getFileName()),a);
         Files.createLink(separate.resolve(b.getFileName()),a);
         JSONObject inv=r.getJSONObject("inventories");
