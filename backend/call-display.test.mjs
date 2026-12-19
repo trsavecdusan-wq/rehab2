@@ -31,6 +31,12 @@ test('automatic transcription honors persisted opt-out and has no modal confirma
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false]);
  assert.equal(nodes.capture.onclick,undefined); // Call UI cannot enable the caregiver's setting.
+ // Even an old affirmative poll cannot override this view's persisted opt-out.
+ await vm.runInContext('captureState({consent:{patient:true,peer:true}})',context);
+ assert.equal(nodes.capture.onclick,undefined);
+ assert.equal(nodes.capture.hidden,true);
+ assert.equal(vm.runInContext('captureEnabled',context),false);
+ assert.deepEqual(requests,[false]);
  vm.runInContext('preferenceSent=false;cfg={uiLanguage:REHAB_TEST_UI,role:"patient",transcription:true};',context);
  await vm.runInContext('captureState({consent:{patient:false,peer:false}})',context);
  assert.deepEqual(requests,[false,true]);

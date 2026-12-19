@@ -60,11 +60,7 @@ object LiveQuestionChoices {
             val names=catalog.filter { it.id.startsWith("person_") && it.id !in setOf("person_other","person_see","person_come","person_where_is","person_tell") }
                 .associate { it.id to listOf(it.labelSl,it.labelUk.orEmpty()) }
             val available=catalog.map { it.id }.toSet()
-            val choices=com.rehab2.calls.CallQuestionIds.options(text,available)
-            val decision=QuestionAnswerEngine.analyze(text,available,names)?.let {
-                if(choices.isNotEmpty() && it.reason=="open_question_needs_manual_choice")
-                    it.copy(ids=choices,reason="open_choices") else it
-            }
+            val decision=com.rehab2.calls.CallQuestionIds.interpret(text,available,names)
             val memory=if(decision?.reason=="open_choices")
                 AnswerMemory.offer(c,owner,decision.language,decision.ids) else null
             val ranked=memory?.ids ?: decision?.ids.orEmpty()

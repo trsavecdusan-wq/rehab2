@@ -346,6 +346,34 @@ public class GuideSyncTest {
         var foods=List.of("soup","bread","food");
         var places=List.of("home","outside","room","shop");
         var catalog=new HashSet<String>(foods);catalog.addAll(places);
+        for(String lang:List.of("sl","uk")){
+            boolean uk=lang.equals("uk");
+            var list=new LinkedHashMap<List<String>,List<String>>();
+            list.put(drinks,uk?List.of("Що ти хочеш пити","Що ти питимеш","Що хочете пити","Що тобі налити","Що ви будете пити","Що хотіла б випити","Що будемо пити","Що ти бажаєш випити"):
+                List.of("Kaj želiš piti","Kaj bi rad popil","Kaj bi rada popila","Kaj bi radi pili","Kaj boste pili","Kaj boš pila","Kaj bi za pijačo","Kaj ti lahko natočim"));
+            list.put(foods,uk?List.of("Що ти хочеш їсти","Що будеш їсти","Що ви будете їсти","Що ти їстимеш","Що хотіла б з’їсти","Що хочете їсти"):
+                List.of("Kaj želiš jesti","Kaj bi za kosilo","Kaj boš jedel","Kaj bi rada jedla","Kaj bi radi pojedli","Kaj boste jedli"));
+            list.put(places,uk?List.of("Куди підемо","Куди ти хочеш піти","Куди ти хотіла б піти","Куди ви хочете піти","Куди ми підемо","Куди нам піти"):
+                List.of("Kam bi šla","Kam greva","Kam bi rad šel","Kam bi rada šla","Kam želite iti","Kam naj greva"));
+            var when=uk?List.of("зараз","сьогодні","завтра","увечері","вранці"):List.of("zdaj","danes","jutri","zvečer","zjutraj");
+            var corpus=new HashSet<String>();
+            var available=new HashSet<>(catalog);available.addAll(drinks);
+            for(var entry:list.entrySet())for(String stem:entry.getValue())for(String time:when){
+                String question=stem+" "+time+"?";
+                var answer=ids.interpret(question,available,Map.of());
+                ok(corpus.add(question)&&answer!=null&&answer.getLanguage().equals(lang)&&answer.getReason().equals("open_choices")
+                    &&answer.getMissing().isEmpty()&&answer.getIds().equals(entry.getKey())
+                    &&ids.options(question,available).equals(answer.getIds())&&ids.find(question,available).size()<=3);
+            }
+            ok(corpus.size()==100);
+        }
+        ok(ids.interpret("Kaj želiš piti?",Set.of("tea"),Map.of()).getMissing().isEmpty());
+        ok(ids.interpret("Що ти хочеш пити?",Set.of("repeat"),Map.of()).getMissing().equals(drinks));
+        ok(ids.topic("Kaj želiš piti? Kam greva?").isEmpty());
+        ok(ids.topic("Kaj želiš piti brez sladkorja?").isEmpty());
+        ok(ids.topic("Що ти хочеш пити сьогодні чи завтра?").isEmpty());
+        ok(picker.events(false).size()==100);
+        System.out.println("AI19: 100 SL + 100 UK time-qualified open questions, ambient and call results agree");
         for(String q:List.of("Kaj želiš jesti?", "Що ти хочеш їсти?", "Kaj bi za kosilo?", "Що бажаєш на обід?")){
             ok(ids.options(q,catalog).equals(foods) && picker.rankAnswers(foods).equals(foods));
         }

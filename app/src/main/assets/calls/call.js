@@ -337,7 +337,10 @@ let captureGeneration=0,captureEpoch,stopRequested=false,stopPending=false,stopC
 function captureIndicator(show,canStop){
  const bar=$('captureBar');
  if(bar)bar.hidden=!show;
- $('capture').hidden=!canStop;
+ const control=$('capture');
+ control.hidden=!canStop;
+ if(canStop)control.onclick=requestTranscriptionStop;
+ else if(control.onclick)control.onclick=null;
 }
 async function withdrawCapture(){
  if(stopPending||stopConfirmed||stopped)return;
@@ -350,7 +353,7 @@ async function withdrawCapture(){
  }catch{ /* retry on an accepted poll, never restore capture on error */ }
  finally{stopPending=false;}
 }
-$('capture').onclick=()=>{
+function requestTranscriptionStop(){
  if(stopped||stopRequested||!myConsent)return;
  stopRequested=true;
  stopCapture();NativeCall.stopTranscription?.();
@@ -358,10 +361,10 @@ $('capture').onclick=()=>{
  captureIndicator(true,false);
  $('captureStatus').textContent=t('web.transcriptionUnavailable');
  void withdrawCapture();
-};
+}
 function observeCaptureScope(r){
  if(stopRequested){void withdrawCapture();return;}
- const active=r.consent?.patient===true&&r.consent?.peer===true;
+ const active=cfg.transcription===true&&r.consent?.patient===true&&r.consent?.peer===true;
  if((captureEnabled&&!active)||captureEpoch!==r.captureEpoch){
   stopCapture();
   if(cfg.role==='patient')NativeCall.question?.('',-1);
@@ -411,7 +414,8 @@ async function captureState(r){
   return;
  }
  const token=captureGeneration;
- myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
+ myConsent=cfg.transcription===true&&r.consent?.[cfg.role]===true;
+ const enabled=myConsent&&r.consent?.patient===true&&r.consent?.peer===true;
  captureIndicator(myConsent,myConsent);
  $('capture').textContent=t('web.transcriptionStop');
  if(enabled&&!captureEnabled)$('captureStatus').textContent=t('web.transcriptionActive');

@@ -242,7 +242,7 @@ test('an SDP operation resolving after hangup cannot publish or restart the sess
 
 test('a later poll cancels pending capture startup before questions and review, without stopping video',async()=>{
  const {run,events}=fixture();
- run(`cfg.role='patient';preferenceSent=true;NativeCall.question=q=>events.push(q);
+ run(`cfg.role='patient';cfg.transcription=true;preferenceSent=true;NativeCall.question=q=>events.push(q);
  stream={getAudioTracks:()=>[{}],getTracks:()=>[{stop(){events.push('video stopped')}}]};
  api=async action=>{events.push(action);return {}};
  AudioContext=class{resume(){return new Promise(f=>{resumeAudio=f})}close(){return Promise.resolve()}
@@ -264,7 +264,7 @@ test('grant response cannot authorize text delivered before the grant',async()=>
 });
 test('a finished review cannot alter a later consent session',async()=>{
  const {run,nodes}=fixture();
- await run(`cfg.role='patient';preferenceSent=true;captureEpoch=2;captureEnabled=true;transcriptAfter=2;
+ await run(`cfg.role='patient';cfg.transcription=true;preferenceSent=true;captureEpoch=2;captureEnabled=true;transcriptAfter=2;
  api=()=>new Promise(resolve=>{finish=resolve});
  captureState({captureEpoch:2,consent:{patient:true,peer:true}})`);
  run(`observeCaptureScope({captureEpoch:4,consent:{patient:true,peer:true}});captureEnabled=true;
@@ -275,7 +275,7 @@ test('a finished review cannot alter a later consent session',async()=>{
 
 test('visible stop is immediate, retries a lost reply and never restarts from a stale poll',async()=>{
  const {run,nodes,events}=fixture();
- await run(`cfg.role='patient';preferenceSent=true;captureEpoch=2;
+ await run(`cfg.role='patient';cfg.transcription=true;preferenceSent=true;captureEpoch=2;
  NativeCall.stopTranscription=()=>events.push('stop');
  NativeCall.question=q=>events.push(q);
  count=0;api=async(action,body)=>{if(!body.stopForCall||body.enabled)throw Error('wrong request');
