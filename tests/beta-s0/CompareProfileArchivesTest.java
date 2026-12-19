@@ -22,7 +22,7 @@ public final class CompareProfileArchivesTest {
     static byte[] snapshot(int variant)throws Exception{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(data)){
-            out.writeInt(0x52484131);out.writeInt(5);
+            out.writeInt(0x52484131);out.writeInt(variant>=6?9:5);
             entry(out,"external-0",null);entry(out,"external-0/NovaRehab",null);entry(out,DIR,null);
             JSONArray rows=new JSONArray();
             for(int i=1;i<=25;i++){
@@ -38,6 +38,19 @@ public final class CompareProfileArchivesTest {
             entry(out,DIR+"/aac_items.json",rows.toString().getBytes(StandardCharsets.UTF_8));
             byte[] media=new byte[300000];media[299999]=(byte)variant;
             entry(out,DIR+(variant==3?"/AAC_ITEMS.json":variant==4?"/../bad":"/synthetic_photo.png"),media);
+            if(variant>=6){
+                var docs=new JSONArray();
+                for(String name:List.of("aac_usage_synthetic","aac_language_settings","patient_icon_presentation",
+                        variant==8?"aac_language_settings":variant==6?"call_history_synthetic":"aac_fixed_answer_display")){
+                    var row=new JSONObject().put("key","sensitive").put("type","string")
+                        .put("value",name.startsWith("aac_usage")?"private-value-"+variant:"unchanged");
+                    docs.put(new JSONObject().put("name",name).put("entries",new JSONArray().put(row)));
+                }
+                entry(out,"preferences.json",new JSONObject().put("schema",1).put("documents",docs).toString().getBytes(StandardCharsets.UTF_8));
+                entry(out,"clinical.rdb",new byte[]{(byte)variant});
+                entry(out,"speech-settings.json",new byte[]{4});
+                entry(out,DIR+"/sample.AAC",new byte[]{(byte)variant});
+            }
             out.writeInt(0x454e4431);
         }
         return data.toByteArray();
@@ -76,6 +89,23 @@ public final class CompareProfileArchivesTest {
         String summary=report.toString(StandardCharsets.UTF_8);
         ok(summary.contains("filesChanged=1") && summary.contains("identical=25") && summary.contains("activation=false"));
         ok(!summary.contains("synthetic") && !summary.contains("Вода") && !summary.contains(DIR));
+        ok(summary.contains("settings=NOT_VERIFIED"));
+        var first=encrypted(snapshot(6));var second=encrypted(snapshot(7));
+        report.reset();
+        try{
+            System.setOut(new PrintStream(report));
+            CompareProfileArchives.compare(first,second);
+        }finally{System.setOut(before);}
+        summary=report.toString(StandardCharsets.UTF_8);
+        for(String label:List.of("settings.usage","soundFiles","database","imageFiles"))
+            ok(summary.contains(label+" onlyFirst=0 onlySecond=0 same=0 changed=1"));
+        ok(summary.contains("settings.voice onlyFirst=0 onlySecond=0 same=1 changed=0"));
+        ok(summary.contains("settings.calls onlyFirst=1 onlySecond=0 same=0 changed=0"));
+        ok(summary.contains("settings.other onlyFirst=0 onlySecond=1 same=0 changed=0"));
+        ok(summary.contains("statisticsEvents=NOT_VERIFIED automaticMerge=false"));
+        for(String secret:List.of("synthetic","sensitive","private-value","clinical.rdb","sample.AAC","aac_usage"))
+            ok(!summary.contains(secret));
+        reject(snapshot(8));
         // Same declared paths and labels can still point at different photo contents.
         String privatePath="external-0/NovaRehab/icons/patient/hidden.png";
         for(var inventory:List.of(a,b)){

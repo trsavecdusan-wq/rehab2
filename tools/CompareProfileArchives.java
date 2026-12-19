@@ -13,6 +13,47 @@ public final class CompareProfileArchives {
     static final class Inventory {
         final Map<String,JSONObject> entries=new LinkedHashMap<>();
         final Map<String,byte[]> files=new HashMap<>();
+        final Map<String,Map<String,byte[]>> preferenceGroups=new TreeMap<>();
+        boolean hasPreferences;
+
+        // Snapshot output is sorted by file and entry key. Retain one digest per
+        // document. No values, filenames, profile identifiers or hashes go to stdout.
+        void preferences(byte[] bytes)throws Exception{
+            var input=new JSONTokener(StandardCharsets.UTF_8.newDecoder()
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString());
+            JSONObject root=new JSONObject(input);
+            check(!hasPreferences && input.nextClean()==0 && root.getInt("schema")==1);
+            JSONArray docs=root.getJSONArray("documents");
+            check(docs.length()<=2000);
+            Set<String> names=new HashSet<>();
+            for(int i=0;i<docs.length();i++){
+                JSONObject doc=docs.getJSONObject(i);
+                String name=doc.getString("name");
+                check(!name.isBlank() && names.add(name));
+                String category=name.startsWith("aac_usage_")?"usage":
+                    name.startsWith("call_history_")?"calls":
+                    name.equals("patient_voice_roles")||name.equals("aac_language_settings")?"voice":
+                    name.equals("aac_grid_settings")||name.equals("aac_home_layout")||
+                    name.equals("aac_patient_pages")||name.equals("patient_icon_presentation")?"presentation":"other";
+                JSONArray rows=doc.getJSONArray("entries");
+                check(rows.length()<=20000);
+                MessageDigest hash=MessageDigest.getInstance("SHA-256");
+                String previous=null;
+                for(int j=0;j<rows.length();j++){
+                    JSONObject row=rows.getJSONObject(j);
+                    String key=row.getString("key");
+                    check(previous==null || previous.compareTo(key)<0);
+                    previous=key;
+                    String type=row.getString("type");
+                    check(Set.of("string","int","long","float","boolean","strings").contains(type)&&!row.isNull("value"));
+                    byte[] data=new JSONArray().put(key).put(type).put(row.get("value")).toString()
+                            .getBytes(StandardCharsets.UTF_8);
+                    try{hash.update(data);hash.update((byte)0);}finally{Arrays.fill(data,(byte)0);}
+                }
+                preferenceGroups.computeIfAbsent(category,k->new HashMap<>()).put(name,hash.digest());
+            }
+            hasPreferences=true;
+        }
         int missingLinks,duplicateLinks,slotConflicts,missingPages,invalidPositions;
         final Map<String,Map<Integer,Set<String>>> positions=new HashMap<>();
         // Inspect only declared paths inside the already verified archive. A fallback
@@ -134,12 +175,13 @@ public final class CompareProfileArchives {
                 check(length==0 && MessageDigest.isEqual(expected,hash.digest()));
                 dirs.add(path);continue;
             }
-            if(path.equals("external-0/NovaRehab/data/aac_items.json")){
+            if(path.equals("external-0/NovaRehab/data/aac_items.json") || path.equals("preferences.json")){
                 check(length>0&&length<=16777216);
                 byte[] selected=in.readNBytes((int)length);
                 try{
                     check(selected.length==length && MessageDigest.isEqual(expected,hash.digest(selected)));
-                    inventory.index(selected);
+                    if(path.equals("preferences.json"))inventory.preferences(selected);
+                    else inventory.index(selected);
                 }finally{Arrays.fill(selected,(byte)0);}
             }else{
                 for(long remaining=length;remaining>0;){
@@ -183,7 +225,37 @@ public final class CompareProfileArchives {
         }
         return counts.isEmpty();
     }
+    static void countGroup(String label,Map<String,byte[]> first,Map<String,byte[]> second){
+        int same=0,changed=0;
+        for(var e:first.entrySet()){
+            byte[] other=second.get(e.getKey());
+            if(other==null)continue;
+            if(MessageDigest.isEqual(e.getValue(),other))same++;else changed++;
+        }
+        System.out.printf("%s onlyFirst=%d onlySecond=%d same=%d changed=%d%n",
+                label,first.size()-same-changed,second.size()-same-changed,same,changed);
+    }
+    static String fileGroup(String path){
+        String lower=path.toLowerCase(Locale.ROOT);
+        if(path.equals("speech-settings.json"))return "speechSettings";
+        if(path.equals("clinical.rdb"))return "database";
+        if(lower.matches(".*[.](ogg|mp3|wav|aac|m4a|opus|flac)"))return "soundFiles";
+        if(lower.matches(".*[.](png|webp|jpg|jpeg|heic)"))return "imageFiles";
+        return "remaining";
+    }
     static void compare(Inventory left,Inventory right){
+        Map<String,Map<String,byte[]>> leftGroups=new HashMap<>(),rightGroups=new HashMap<>();
+        left.files.forEach((name,hash)->leftGroups.computeIfAbsent(fileGroup(name),k->new HashMap<>()).put(name,hash));
+        right.files.forEach((name,hash)->rightGroups.computeIfAbsent(fileGroup(name),k->new HashMap<>()).put(name,hash));
+        for(String kind:List.of("speechSettings","database","soundFiles","imageFiles","remaining"))
+            countGroup(kind,leftGroups.getOrDefault(kind,Map.of()),rightGroups.getOrDefault(kind,Map.of()));
+        if(left.hasPreferences && right.hasPreferences){
+            for(String kind:List.of("usage","calls","voice","presentation","other")){
+                countGroup("settings."+kind,left.preferenceGroups.getOrDefault(kind,Map.of()),
+                    right.preferenceGroups.getOrDefault(kind,Map.of()));
+            }
+        }else System.out.println("settings=NOT_VERIFIED");
+        System.out.println("statisticsEvents=NOT_VERIFIED automaticMerge=false");
         var a=left.entries;var b=right.entries;
         int changedFiles=0,commonFiles=0;
         int verifiedPairs=0,imageMismatch=0,oneSideOnly=0,unresolved=0;
