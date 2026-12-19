@@ -9,7 +9,9 @@ import org.json.JSONObject
 class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     companion object {
         val games=setOf("durak","easy","memory","objects","sorting","shapes","routine","puzzle","lesson")
-        val answerIds=setOf("water","tea","juice","coffee","soup","bread","food","home","outside","room","shop")
+        val topics=listOf(listOf("water","tea","juice","coffee"),listOf("soup","bread","food"),
+            listOf("home","outside","room","shop"))
+        val answerIds=topics.flatten().toSet()
         private const val KEY="individual_guide"
     }
     private fun row()=db.record(owner,"state",KEY)
@@ -357,11 +359,12 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         append(row,p,started,valid)
         if(valid() && row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
-    @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient"):List<String>{
+    @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient",language:String=""):List<String>{
         val actor=ChoiceOrigin.ticket(owner)?:return ids
         fun context():AnswerPolicy.Session {
             val p=permission()
-            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.accepts(owner,actor))
+            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.accepts(owner,actor),
+                language=language,channel=channel,actor=actor)
         }
         val session=context()
         val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)
@@ -376,8 +379,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         if(!consent.enabled)return emptyMap()
         val previous=if(channel.isEmpty())"" else ChoiceOrigin.previous(owner,channel,consent.revision,cut)
         val history=rankingHistory()
-        return listOf(listOf("water","tea","coffee","juice"),listOf("soup","bread","food"),
-            listOf("room","shop","home","outside")).flatMap{ids->
+        return topics.flatMap{ids->
                 ChoiceOrigin.reasons(history,ids,previous).filterValues{it.score>0}.toList()
             }.toMap().takeIf{permission()==consent && since()==cut}.orEmpty()
     }

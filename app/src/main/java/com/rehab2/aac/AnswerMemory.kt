@@ -26,7 +26,7 @@ internal class AnswerMemory private constructor(private val context:Context,priv
                     val p=guide.permission()
                     if(!p.enabled || !ChoiceOrigin.accepts(owner,ticket))return@atomic null
                     AnswerMemory(c.applicationContext,owner,lang,p,start,
-                        guide.rankAnswers(ids,channel),channel,ticket,observation)
+                        guide.rankAnswers(ids,channel,lang),channel,ticket,observation)
                 }
             }
             result?.takeIf{it.active() && AacObservation.snapshot(c,owner)==observation}

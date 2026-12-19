@@ -1018,7 +1018,8 @@ public class GuideSyncTest {
         observed.put("actor","demo");
         ok(planner.daily(options,List.of(selected,observed),"uk",day).get(0).equals("objects"));
         var policy=AnswerPolicy.INSTANCE;
-        var scope=new AnswerPolicy.Session(other,1,1,true,true,true,true);
+        var liveActor=Objects.requireNonNull(roles.ticket(other));
+        var scope=new AnswerPolicy.Session(other,1,1,true,true,true,true,"uk","ambient",liveActor);
         var stop=new AnswerPolicy.Session(other,2,1,false,false,false,false);
         var active=new java.util.concurrent.atomic.AtomicReference<>(scope);
         var spend=new java.util.concurrent.atomic.AtomicInteger();
@@ -1049,8 +1050,22 @@ public class GuideSyncTest {
         ok(policy.rank(drinks,drinks,false,restarted,active::get,valid,valid,()->{throw new AssertionError();}).equals(drinks));
         active.set(new AnswerPolicy.Session(b,1,1,true,true,true,true));
         ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->true).equals(drinks));
-        active.set(new AnswerPolicy.Session(other,1,2,true,true,true,true));
+        active.set(new AnswerPolicy.Session(other,1,2,true,true,true,true,"uk","ambient",liveActor));
         ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->true).equals(drinks));
+        for(var bad:List.of(
+                new AnswerPolicy.Session(other,1,1,true,true,true,true),
+                new AnswerPolicy.Session(other,1,1,true,true,true,true,"xx","call",liveActor),
+                new AnswerPolicy.Session(other,1,1,true,true,true,true,"sl","unapproved",liveActor))){
+            ok(policy.rank(drinks,drinks,false,bad,()->bad,unpaid,unpaid,()->true).equals(drinks));
+        }
+        active.set(scope);
+        var mixed=List.of("water","tea","room");
+        ok(policy.rank(mixed,mixed,false,scope,active::get,unpaid,unpaid,()->true).equals(mixed));
+        var different=new AnswerPolicy.Session(other,1,1,true,true,true,true,"sl","ambient",liveActor);
+        ok(policy.rank(drinks,drinks,false,scope,active::get,v->{active.set(different);return List.of("tea");},unpaid,()->true).equals(drinks));
+        active.set(scope);
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,unpaid,()->{roles.begin(other,"assistant");return true;}).equals(drinks));
+        ok(refused.get()==0);
         roles.begin(other,"assistant");
         ok(picker.rankAnswers(drinks).equals(drinks));
         roles.begin(other,"patient");
