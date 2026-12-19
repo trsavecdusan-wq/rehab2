@@ -20,6 +20,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var owner:String;private lateinit var repo:LearningRepository;private lateinit var speech:LearningSpeech
     private lateinit var root:LinearLayout;private lateinit var message:TextView
     private var settings=JSONObject();private var personal=emptyList<LearningCatalog.Item>();private var session:ActivitySession?=null
+    private var actorTicket:Long?=null
     private var record=JSONObject();private var category="objects";private var mode="word_image";private var level=2
     private var items=emptyList<LearningCatalog.Item>();private var target:LearningCatalog.Item?=null;private var choices=emptyList<LearningCatalog.Item>()
     private var round=0;private var helped=false;private var answered=false;private var wordPlayed=false;private var shown=0L;private var activeAt=0L
@@ -258,6 +259,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             if(automatic&&(!foreground||CallNetwork.active!=null)){home();return@work}
             level=proposal.level.coerceAtMost(3);session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
+            actorTicket=ChoiceOrigin.ticket(owner)
             record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
@@ -266,10 +268,10 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             fun begin(){val s=session?:return
                 if(s.accept(owner,s.generation())){transition();s.start(owner,s.generation());transition();duration=0;activeAt=SystemClock.elapsedRealtime();round=0
                     if(automatic){
-                        if(usagePermission.enabled&&!settings.optBoolean("manual")&&proposal.level==level)
-                            worker.execute{runCatching{if(current()&&PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}}
+                        if(usagePermission.enabled&&ChoiceOrigin.personal(record)&&!settings.optBoolean("manual")&&proposal.level==level)
+                            worker.execute{runCatching{if(current()&&ChoiceOrigin.current(owner)=="patient"&&PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}}
                         nextQuestion()
-                    }else if(proposal.level==level)work({repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()} else nextQuestion()}
+                    }else if(proposal.level==level && usagePermission.enabled && ChoiceOrigin.personal(record))work({if(ChoiceOrigin.current(owner)=="patient" && PersonalGuide(repo.db,owner).permission()==usagePermission)repo.acceptLevel(owner,kind,lang,proposal)}){nextQuestion()} else nextQuestion()}
             }
             if(automatic){begin();return@work}
             button(t("screen.learning.8b4a9d6f2c45")){begin()}
@@ -291,7 +293,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }
         round=value.getInt("round");helped=value.optBoolean("helped");answered=value.optBoolean("answered");wordPlayed=value.optBoolean("wordPlayed");duration=value.getLong("durationMs");responseElapsed=value.optLong("responseElapsed");activeAt=0
         automatic=value.optBoolean("automatic");previousCategory=category;offset=value.optInt("offset")
-        record=JSONObject(value.toString());session=ActivitySession.restorePaused(owner,id,language,value.getLong("generation"));transition();pausedPage()
+        actorTicket=null
+        record=JSONObject(value.toString()).put("level",level);session=ActivitySession.restorePaused(owner,id,language,value.getLong("generation"));transition();pausedPage()
     }.onFailure{message.text=t("screen.learning.b558be38ea3d")}}
     private fun nextQuestion(){val s=session?:return;if(s.state()!=ActivitySession.State.ACTIVE)return
         if(round>=settings.getInt("rounds")){complete();return}
@@ -387,7 +390,9 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private fun pausedPage(){page(t("screen.learning.7d03e278e7bb"));message.text=t("screen.learning.64cf5733ffbd")
         button(t("screen.learning.a7753802b39b")){if(CallNetwork.active==null&&session?.resumeByPatient(owner)==true){transition();activeAt=SystemClock.elapsedRealtime();shown=activeAt;renderQuestion()}}
         button(t("screen.learning.9a8b424098c6")){stopSession();home()}}
-    private fun persist(outcome:String){val s=session?:return;record.put("sequence",record.optLong("sequence")+1);val value=JSONObject(record.toString()).put("outcome",outcome).put("durationMs",duration+if(activeAt>0)SystemClock.elapsedRealtime()-activeAt else 0)
+    private fun persist(outcome:String){val s=session?:return
+        ChoiceOrigin.finishEvidence(record,owner,actorTicket)
+        record.put("sequence",record.optLong("sequence")+1);val value=JSONObject(record.toString()).put("outcome",outcome).put("durationMs",duration+if(activeAt>0)SystemClock.elapsedRealtime()-activeAt else 0)
         value.put("offset",offset).put("category",category).put("mode",mode).put("round",round).put("target",target?.id.orEmpty()).put("choices",JSONArray(choices.map{it.id}))
             .put("generation",s.generation()).put("helped",helped).put("answered",answered).put("wordPlayed",wordPlayed).put("responseElapsed",responseElapsed).put("contentStamp",contentStamp())
         val responses=value.getJSONArray("responses");val correct=value.getInt("correct");val incorrect=value.getInt("incorrect")

@@ -80,6 +80,40 @@ public class GuideSyncTest {
         db.put(b,"result",event,0,local);
         ok(guide.report(db,b,1,now+1).size()==1);
         ok(guide.local(a,id(),local.put("outcome","PAUSED"),p)==null);
+        ChoiceOrigin.INSTANCE.begin(b,"patient");
+        var proof=ChoiceOrigin.INSTANCE.ticket(b);
+        var before=ChoiceOrigin.INSTANCE.annotate(new JSONObject(),b,System.currentTimeMillis(),"individual",false);
+        ChoiceOrigin.INSTANCE.finishEvidence(before,b,proof);
+        ok(ChoiceOrigin.INSTANCE.personal(before));
+        var training=new RehabDatabase();
+        training.put(b,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var importedIds=new ArrayList<String>();
+        for(int i=0;i<3;i++){
+            String round=id();importedIds.add(round);
+            var record=new JSONObject(before.toString()).put("eventId",round).put("at",100+i)
+                .put("exercise","memory").put("module","games").put("outcome","COMPLETED")
+                .put("language","uk").put("level",2).put("correct",2).put("incorrect",0)
+                .put("durationMs",1000).put("help",0).put("pauses",0);
+            guide.receive(training,b,round,record,p);
+            guide.receive(training,b,round,record,p);
+            var wrong=new JSONObject(record.toString()).put("context","joint");
+            rejects(()->guide.summary(round,wrong));
+        }
+        var history=guide.evidence(training,b);
+        ok(history.size()==3 && guide.gameLevel(history,b,"memory","uk",2)==3);
+        ok(guide.gameLevel(history,b,"memory","sl",2)==2);
+        ok(guide.gameLevel(history,b,"memory","uk",3)==3);
+        ok(guide.gameLevel(history,other,"memory","uk",2)==2);
+        history.get(2).put("help",1);
+        ok(guide.gameLevel(history,b,"memory","uk",2)==2);
+        ChoiceOrigin.INSTANCE.begin(b,"assistant");
+        ChoiceOrigin.INSTANCE.finishEvidence(before,b,proof);
+        ok(!ChoiceOrigin.INSTANCE.personal(before) && guide.evidence(training,b).isEmpty());
+        ChoiceOrigin.INSTANCE.begin(b,"patient");
+        ok(guide.evidence(training,b).size()==3);
+        new PersonalGuide(training,b).reset();
+        ok(guide.evidence(training,b).isEmpty() && guide.report(training,b,0,1000).size()==3);
+        ChoiceOrigin.INSTANCE.end();
         var ids=com.rehab2.calls.CallQuestionIds.INSTANCE;
         var drinks=ids.topic("Kaj želiš piti?");
         ok(drinks.size()==4 && drinks.equals(ids.topic("Що ти хочеш пити?")));

@@ -65,8 +65,14 @@ object ChoiceOrigin {
             out.put("previous",v.getString("previous"))
         }
     }
+    fun finishEvidence(row:JSONObject,profile:String,token:Long?){
+        // A paused exercise can outlive its actor, including across a process restart.
+        // Never promote unknown or assisted history to independent practice.
+        if(row.optString("actor")=="patient" && (token==null || !accepts(profile,token)))
+            row.put("actor","unknown")
+    }
     fun personal(v:JSONObject)=v.optInt("proof")==2 && v.optString("actor")=="patient" &&
-        v.optString("context") in contexts && v.optString("context")!="joint"
+        v.optString("context") in contexts && v.optString("context")!="joint" && !v.optBoolean("shared")
     fun confirmed(v:JSONObject)=personal(v) && when(v.optString("module")){
         "answer"->v.optString("context") in listOf("ambient","call") && v.optString("outcome")=="CHOSEN"
         "choice"->v.optString("context")=="menu" && v.optString("outcome")=="CHOSEN"

@@ -28,6 +28,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var message:TextView
     private var settings=JSONObject()
     private var session:ActivitySession?=null
+    private var actorTicket:Long?=null
     private var record=JSONObject()
     private var memory:MemoryGame?=null
     private var blocks:FallingBlocks?=null
@@ -74,7 +75,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(!stored)runOnUiThread{if(current()){usageUnavailable=true;usage=null;handler.removeCallbacks(heartbeat);usageNotice?.text=L10n.uiText(this,"usage.unavailable")}}
         }
     }
-    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission,val cut:Long)
+    private data class HomeData(val snapshot:SettingsStore.Snapshot,val records:List<JSONObject>,val preferences:Map<String,JSONObject>,val permission:com.rehab2.patient.UsageStore.Permission,val evidence:List<JSONObject>)
     private val fall=object:Runnable {override fun run(){
         val g=blocks
         if(!active()||g==null||!settings.optBoolean("automaticFall")||g.level==1)return
@@ -138,8 +139,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         work({repo.db.atomic{
             val cut=PersonalGuide(repo.db,owner).since()
             HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
-            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),cut)}}){data->
-            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=if(data.permission.enabled)records.filter{com.rehab2.rehabilitation.ChoiceOrigin.personal(it)&&it.optLong("at")>data.cut&&(!it.has("guideRevision")||it.optLong("guideRevision")==data.permission.revision)} else emptyList();preferences=data.preferences;usagePermission=data.permission
+            repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),repo.evidence(owner).filter{it.optString("module")=="games"})}}){data->
+            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision
+            history=data.evidence;preferences=data.preferences;usagePermission=data.permission
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
             if(intent.getBooleanExtra("suggestPuzzle",false)&&values.optBoolean("puzzlePhotosEnabled")){
                 intent.removeExtra("suggestPuzzle")
@@ -192,7 +194,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
         val levels=when(kind){"memory"->(2..6).toList();"coffee","memories"->(1..3).toList();else->(1..6).toList()}
         val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
-        val default=preferences[kind]?.takeIf{it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
+        val default=preferences[kind]?.takeIf{usagePermission.enabled && ChoiceOrigin.current(owner)=="patient" &&
+            it.optLong("permission")==usagePermission.revision && it.optString("language")==L10n.ui(this) &&
+            it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
         root.addView(select,LinearLayout.LayoutParams(-1,dp(64)))
         val lang=L10n.ui(this)
@@ -200,12 +204,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         if(kind in listOf("puzzle","memories")&&photo!=null){
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.reference")},LinearLayout.LayoutParams(-1,dp(160)))
         }
-        if(usagePermission.enabled){
-            val next=when(kind){
+        if(usagePermission.enabled && ChoiceOrigin.current(owner)=="patient"){
+            val remote=history.any{it.optString("exercise")==kind && it.optString("language")==lang && !it.has("game")}
+            val next=if(remote && kind!="puzzle")GuideExchange.gameLevel(history,owner,kind,lang,default) else when(kind){
                 "memory"->GameRecord.memoryProposal(history,owner,lang,default)
                 "sorting"->GameRecord.sortingProposal(history,owner,lang,default)
                 "garden"->GameRecord.gardenProposal(history,owner,lang,default)
-                "puzzle"->if(photo!=null)GameRecord.puzzleProposal(history,owner,lang,default,photo.id,photo.fingerprint) else default
+                "puzzle"->if(photo!=null)GameRecord.puzzleProposal(history.filter{it.has("game")},owner,lang,default,photo.id,photo.fingerprint) else default
                 in TargetGame.kinds->GameRecord.targetProposal(history,owner,kind,lang,default)
                 else->default
             }
@@ -243,14 +248,24 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memories=if(kind=="memories")puzzlePhoto!!.let{MemoriesGame(level,it.id,it.fingerprint)}else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
+        actorTicket=ChoiceOrigin.ticket(owner)
         record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
-        val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision).put("at",System.currentTimeMillis())
-        worker.execute{runCatching{repo.write(owner,"state","games_preference_$kind",preference)}}
+        val captured=actorTicket
+        val consent=usagePermission
+        if(captured!=null && consent.enabled){
+            val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision)
+                .put("at",System.currentTimeMillis()).put("permission",consent.revision).put("language",language)
+            worker.execute{runCatching{repo.db.atomic{
+                if(current() && ChoiceOrigin.accepts(owner,captured) && PersonalGuide(repo.db,owner).permission()==consent)
+                    repo.write(owner,"state","games_preference_$kind",preference)
+            }}}
+        }
         persist("ACTIVE");render()
     }
     private fun restore(value:JSONObject){runCatching {
         GameRecord.validate(owner,value.getString("session"),value)
+        actorTicket=null
         record=JSONObject(value.toString());val kind=value.getString("exercise")
         memory=if(kind=="memory")MemoryGame.restore(value.getJSONObject("game"))else null
         blocks=if(kind=="blocks")FallingBlocks.restore(value.getJSONObject("game"))else null
@@ -431,6 +446,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true||coffee?.complete==true||memories?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
+        ChoiceOrigin.finishEvidence(record,owner,actorTicket)
         record.put("sequence",record.optLong("sequence")+1)
         val value=JSONObject(record.toString()).put("outcome",outcome).put("generation",s.generation()).put("game",memory?.snapshot()?:blocks?.snapshot()?:target?.snapshot()?:sorting?.snapshot()?:garden?.snapshot()?:coffee?.snapshot()?:memories?.snapshot()?:puzzle!!.snapshot())
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)

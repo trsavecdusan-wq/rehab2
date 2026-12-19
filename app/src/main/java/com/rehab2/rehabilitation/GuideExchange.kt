@@ -48,12 +48,16 @@ internal object GuideExchange {
                 require(result.getInt("level") in 2..6)
                 result.put("repeats",number(v,"repeats",1000000))
             }
-            "games"->require(exercise in games)
+            "games"->{
+                require(exercise in games)
+                require(result.getInt("level") in (if(exercise=="memory")2..6 else 1..6))
+            }
             else->error("UNSUPPORTED_RESULT")
         }
         for(k in listOf("correct","incorrect","help","pauses"))result.put(k,number(v,k,1000000))
         if(outcome=="DECLINED")require(result.getInt("correct")==0&&result.getInt("incorrect")==0)
         ChoiceOrigin.project(v,result)
+        if(result.has("proof"))require(result.getString("context")=="individual")
         return result
     }
 
@@ -87,6 +91,60 @@ internal object GuideExchange {
             return
         }
         db.put(owner,"sync",key,0,JSONObject().put("permission",p.revision).put("summary",accepted))
+    }
+
+    /** Prefer the detailed local row only when it agrees with the imported projection.
+     * An imported summary is evidence, never a resumable game or an instruction to play. */
+    fun evidence(db:RehabDatabase,owner:String):List<JSONObject> = db.atomic {
+        val guide=PersonalGuide(db,owner)
+        val p=guide.permission()
+        if(!p.enabled || ChoiceOrigin.current(owner)!="patient")return@atomic emptyList<JSONObject>()
+        val cut=guide.since()
+        val byId=linkedMapOf<String,JSONObject>()
+        for(r in imported(db,owner))byId[r.getString("eventId")]=r
+        for(r in db.list(owner,"result")){
+            if(r.value.optLong("guideRevision")!=p.revision)continue
+            val v=r.value
+            if(v.optString("module") !in setOf("games","learning"))continue
+            if(byId.containsKey(r.id)){
+                val projection=runCatching{local(owner,r.id,v,p)}.getOrNull()
+                if(projection==null || !same(projection,byId.getValue(r.id))){
+                    byId.remove(r.id)
+                    continue
+                }
+            }
+            byId[r.id]=JSONObject(v.toString()).put("eventId",r.id)
+        }
+        if(guide.permission()!=p || ChoiceOrigin.current(owner)!="patient")return@atomic emptyList<JSONObject>()
+        byId.values.filter{it.optLong("at")>cut && ChoiceOrigin.personal(it) && it.optString("context")=="individual"}
+            .sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.getString("eventId")})
+    }
+
+    /** Use the same scoring rules on both tablets. Puzzle identity stays local. */
+    fun gameLevel(records:List<JSONObject>,owner:String,kind:String,lang:String,level:Int):Int{
+        if(kind !in setOf("memory","sorting","garden","butterfly","bubbles") || ChoiceOrigin.current(owner)!="patient")return level
+        val recent=records.filter{it.optString("module")=="games" && ChoiceOrigin.personal(it) &&
+            it.optString("context")=="individual" && it.optString("exercise")==kind && it.optString("language")==lang &&
+            it.has("eventId")}.distinctBy{it.getString("eventId")}.takeLast(3)
+        if(recent.size!=3)return level
+        val normalized=runCatching{
+            recent.map{r->
+                val id=r.getString("eventId")
+                if(r.has("game")){
+                    val validated=GameRecord.validate(owner,id,r)
+                    summary(id,JSONObject(r.toString()).put("correct",validated.correct).put("incorrect",validated.incorrect))
+                }else summary(id,r)
+            }
+        }.getOrNull()?:return level
+        if(normalized.any{it.getString("outcome")!="COMPLETED" || it.getInt("level")!=level ||
+            it.getInt("correct")<1 || it.getInt("help")!=0 || (kind=="memory" && it.getInt("correct")!=level)})return level
+        val memory=kind=="memory"
+        return when{
+            normalized.all{it.getInt("incorrect")==0}->minOf(6,level+1)
+            normalized.count{it.getInt("incorrect")>it.getInt("correct")*(if(memory)2 else 1)}>=2->
+                maxOf(if(memory)2 else 1,level-1)
+            else->level
+        }
     }
 
     /** Resetting recommendations must not rewrite earlier clinical totals. */

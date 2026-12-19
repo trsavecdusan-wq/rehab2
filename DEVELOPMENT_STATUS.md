@@ -1,18 +1,28 @@
 # Razvojno stanje REHAB
 
 ```text
-CURRENT_PACKAGE: BETA 1 / 60 zahtev, AI18–20 in AAC09–10
+CURRENT_PACKAGE: BETA 1 / 60 zahtev · PR 5 in skupno učenje
 CURRENT_STATUS: PARTIAL
 CURRENT_EFFORT: UNVERIFIED
 REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne spremembe
-NEXT_PACKAGE: Uvajanje in preklic dovoljenj za profil. Brez aktivacije neodobrenega kataloga.
+NEXT_PACKAGE: Preveri združene rezultate in dokončaj manjkajoče vrste prenosa po odobritvi.
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: NO
 USER_ACTION: Samo oddaljeno delo. Brez lokalnih preizkusov, naprav, podpisovanja ali produkcijskih podatkov.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
-TEST_RESULTS: b210fe92 · 241 strežniških testov, razredi Android in JVM uspešni. Na SM-T575 ostaja odprta odzivnost LabActivity. Skupina v produkciji ni potrjena.
+TEST_RESULTS: 7ca39be0 · 397 preverjanj GuideSync na JVM. 7b940b10 · 243 strežniških testov. Brez APK, fizične ali produkcijske potrditve.
 UPDATED_AT: 2026-12-19
 ```
+
+## PR 5 · preverjanje na razvojni veji · 19. 12. 2026
+
+Prevzeti so navodila in vseh pet ID iz [PR 5](https://github.com/trsavecdusan-wq/rehab2/pull/5) pri `5de35fe1`. Izhodišče ostaja zadnja razvojna koda. Sledi pregleda vseh zahtev so v [matriki](#beta55), koraki za poznejši prevzem pa v [kontrolnem seznamu](docs/BETA_1_PHYSICAL_CHECKLIST.md).
+
+- [4d86fcc8](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50490004211) povezuje 60 ID z izvornimi datotekami. Zgodovinski dokazi za 55 ID so ohranjeni.
+- [6c111559](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50490433002) je na JVM prestal 348 preverjanj. [7b940b10](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50491191984) je prestal 383 preverjanj in 243 strežniških testov. Števila se prekrivajo.
+- [7ca39be0](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50491599508) je prestal 397 preverjanj. Umetni primeri obsegajo v vsakem jeziku 96 vprašanj z dvema možnostma in štiri odprta. Ni bilo samodejnega učenja iz prikaza. Prikaza, zvoka in P95 na tablici nismo merili.
+- Pri AAC09 je 80 od 100 sintetičnih primerov izpolnilo pogoje za predlagani okvir. Vseh 20 odrezanih motivov je bilo označenih. Ročnih popravkov nismo merili. Test uporablja ustvarjene matrike pikslov. Androidov PDF, fotoaparat ter uporabniška ocena kakovosti ostajajo odprti. Potrditev shrani le zasebno serijo v šifrirani podatkovni zbirki. Samodejnega vpisa v osebni katalog ali sinhronizacije slik ni.
+- Pri AAC10 preverjanje pokriva poti po kategorijah in omejitev velikosti strani. Pri AI20 sta ponudnika simulirana. Dostop do zunanjih modelov je izključen. Nobena sprememba ne potrjuje pripravljenosti za uporabo pri pacientu.
 
 ## Potrjene izbire in poročanje · 5c95e4a6
 
@@ -97,11 +107,11 @@ Izhodišče je imelo pet programskih oznak DA, 49 DELNO in eno prazno. AI08 zdaj
 | S0.6 | DELNO | [ApkTrust](app/src/main/java/com/rehab2/update/ApkTrust.kt) · [GitHubUpdateClient](app/src/main/java/com/rehab2/update/GitHubUpdateClient.kt) | — | Preizkus poti za povrnitev iz vsake izvorne različice | Ločeno odobrena obnova, isti podpis in brez OTA |
 | S0.7 | DELNO | [server.mjs](backend/server.mjs) | ✓ observation-stop.test.mjs | Preklic vseh vrst prenosa med izvajanjem | Brez pozne dostave po preklicu na obeh tablicah |
 | S0.8 | DELNO | [PatientSnapshot](app/src/main/java/com/rehab2/data/PatientSnapshot.kt) | ✓ PatientArchiveTest | Odprta merila vseh predhodnih vrstic | Dokazi treh naprav in ločen sprejem uporabnika |
-| AAC09 | DELNO | [SheetEditor](app/src/main/java/com/rehab2/SheetEditor.kt) | Čaka CI | Preveriti interaktivni izrez, zasebno serijo, kakovost slike in povrnitev | 100 motivov, ročni popravki in povrnitev |
-| AAC10 | DELNO | [LessonCollections](app/src/main/java/com/rehab2/rehabilitation/LessonCollections.kt) | Čaka CI | Preveriti ohranitev prekinjene vaje in dejanske slikovne tarče | Obe vlogi, SL in UK, brez izgube napredka |
-| AI18 | DELNO | [ChoiceOrigin](app/src/main/java/com/rehab2/rehabilitation/ChoiceOrigin.kt) | GuideSyncTest · 6c111559 | Preveriti spremembo izvajalca med vajo in obnovo po prekinitvi | 100 predstavitev in 100 izbir za ločena profila |
-| AI19 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | GuideSyncTest · 6c111559 | Izmeriti prikaz vmesnika in razpoznavo ločeno | 100 SL in 100 UK ter fizični P95 pod 500 ms |
-| AI20 | DELNO | [AnswerPolicy](app/src/main/java/com/rehab2/rehabilitation/AnswerPolicy.kt) | GuideSyncTest · 6c111559 | Višji ravni le kot simulirana ponudnika brez produkcijskega klica | Višji ravni sta izključeni do meritev in odobritve |
+| AAC09 | DELNO | [SheetEditor](app/src/main/java/com/rehab2/SheetEditor.kt) | 7b940b10 in 7ca39be0 · 80 od 100 okvirjev v mejah, vseh 20 delnih označenih. Prekinitev in razveljavitev na JVM | Potrditi čitljivost, osebne slike, dejanski uvoz in povrnitev po prekinitvi na Androidu | 100 motivov, ročni popravki in povrnitev |
+| AAC10 | DELNO | [LessonCollections](app/src/main/java/com/rehab2/rehabilitation/LessonCollections.kt) | 7b940b10 · dosegljivih 10 kategorij, največ tri možnosti na strani, začasna skupina omejena na profil | Preveriti premor, vrnitev, glas in ohranitev napredka SL in UK na zaslonu | Obe vlogi, SL in UK, brez izgube napredka |
+| AI18 | DELNO | [ChoiceOrigin](app/src/main/java/com/rehab2/rehabilitation/ChoiceOrigin.kt) | 7ca39be0 · 100 drugih dogodkov in 100 osebnih, preklic ob zapisu, ponovna seja | Preveriti nadaljevanje igre po spremembi vloge in zagon na napravi | 100 predstavitev in 100 izbir za ločena profila |
+| AI19 | DELNO | [PersonalGuide](app/src/main/java/com/rehab2/rehabilitation/PersonalGuide.kt) | 7ca39be0 · 100 različnih vprašanj SL in 100 UK o pijači na JVM brez omrežja | Še druge teme, meritev P95 do dejanskega prikaza in ločeno prepoznava govora | 100 SL in 100 UK ter fizični P95 pod 500 ms |
+| AI20 | DELNO | [AnswerPolicy](app/src/main/java/com/rehab2/rehabilitation/AnswerPolicy.kt) | 7ca39be0 · simulatorki višjih ravni, zamuda, prekinitev, napačna ponudba in zavrnjen proračun | Višji ravni ostajata izključeni do ločene odobritve in meritev na cilju | Višji ravni sta izključeni do meritev in odobritve |
 
 <!-- end-beta55 -->
 

@@ -57,17 +57,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         db.put(owner,"result",id,old?.revision?:0,value);true
     }
     fun results(owner:String)=db.list(owner,"result").filter{it.value.optString("module")=="learning"}.sortedBy{it.value.optLong("at")}
-    fun evidence(owner:String):List<JSONObject>{
-        val guide=PersonalGuide(db,owner)
-        val p=guide.permission()
-        if(!p.enabled)return emptyList()
-        val cut=guide.since()
-        val local=db.list(owner,"result").map{it.value}.filter{
-            !it.has("guideRevision") || it.optLong("guideRevision")==p.revision
-        }
-        return (local+GuideExchange.imported(db,owner)).filter{it.optLong("at")>cut}
-            .sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.optString("eventId",it.optString("session"))})
-    }
+    fun evidence(owner:String)=GuideExchange.evidence(db,owner)
     fun samples(owner:String):List<LearningPolicy.Sample>{
         return evidence(owner).filter{ChoiceOrigin.personal(it) && it.optString("module")=="learning"}.map {v->
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
