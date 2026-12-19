@@ -30,7 +30,6 @@ This project uses a signed release APK pipeline for GitHub Releases.
 - Tag format: `v1.0.0`, `v1.0.1`, and so on.
 - Stable release asset name: `rehab-release.apk`
 
-## Tablet Install Note
+## Existing installations
 
-- If the currently installed tablet build was signed with the debug key, the first move to the signed release APK may require uninstall and reinstall.
-- After that, future signed release APKs should install over each other normally, as long as the same signing key is used.
+For [BETA 1 preparation](BETA_1_PREPARATION_1094.md), never use a public tag or release. Stop on any certificate mismatch. Preserve the installed application and all its data. A debug artifact is ineligible for in-place upgrades. Verify the encrypted backup and recovery path before any later approved upgrade.
