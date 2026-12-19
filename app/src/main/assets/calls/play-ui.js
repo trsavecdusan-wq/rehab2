@@ -3,7 +3,7 @@ globalThis.RehabPlay=(()=>{
  const E=PlayEngine, el=id=>document.getElementById(id);
  const board=el('playBoard'),toggle=el('playToggle'),video=el('videos');
  const icons=['🂡','🃏','🧠','🍎','🧺','🔷','🧼','🧩','📚'];
- let spent=0;
+ let spent=0,localHints=0,resumed=false;
  function clock(on){
   if(started)spent+=performance.now()-started;
   started=on?performance.now():0;
@@ -18,7 +18,7 @@ globalThis.RehabPlay=(()=>{
   reported=true;clock(false);
   const outcome=declined?'DECLINED':!g.done?'STOPPED':E.cards(g)?(g.hand.length?'LOST':g.other?'WON':'DRAW'):'COMPLETED';
   const event={kind:g?.kind||state.kind,outcome,level:g?.level||2,ms:Math.round(spent),
-   attempts:g?.attempts||0,correct:g?.kind==='memory'?(g.score?.[0]||0):(g?.round||0),help:g?.assisted||g?.tips||0,errors:g?.errors||0};
+   ...E.contribution(g,localHints),resumed:local&&resumed};
   (local?SoloGame:NativeCall).practice?.(JSON.stringify(event));
  }
  let local=false,owner=false,enabled=false,ready=false,visible=false,other=false;
@@ -81,7 +81,7 @@ globalThis.RehabPlay=(()=>{
  function receiveState(s){
   const fresh=s&&state?.id!==s.id,had=!!state;
   if(s?.ended&&state?.game)report(s.game);
-  if(fresh){reported=false;started=spent=0;spoken='';}
+  if(fresh){reported=false;localHints=0;started=spent=0;spoken='';}
   state=s&&!s.ended?s:null;
   clock(measuring());
   if(state?.game?.done)report(state.game);
@@ -115,7 +115,7 @@ globalThis.RehabPlay=(()=>{
  function create(kind,by){
   if(!permitted(kind)||!E.kinds.includes(kind))return;
   photo=null;
-  if(local){reported=false;spent=0;started=performance.now();solo=E.start(kind,levels[kind]===3?3:2);save();render();return;}
+  if(local){reported=false;localHints=0;resumed=false;spent=0;started=performance.now();solo=E.start(kind,levels[kind]===3?3:2);save();render();return;}
   if(!owner){send({op:'offer',kind,serial});return;}
   if(!host){host=E.session(++serial,kind,by,levels[kind]===3?3:2);sync();}
  }
@@ -166,7 +166,7 @@ globalThis.RehabPlay=(()=>{
   const g=local?(solo?E.view(solo,0):null):state?.game;
   if(!g&&!state){
    line(name('menu'),'lead');
-   if(local&&saved)btn('▶ '+name('resume'),()=>{solo=saved;reported=false;spent=0;started=performance.now();render();});
+   if(local&&saved)btn('▶ '+name('resume'),()=>{solo=saved;reported=false;localHints=0;resumed=true;spent=0;started=performance.now();render();});
    for(const k of E.kinds.filter(permitted))btn(title(k),()=>create(k));
    return;
   }
@@ -222,7 +222,8 @@ globalThis.RehabPlay=(()=>{
    if(g.kind==='lesson'&&g.turn===0&&!g.helped)btn('? '+name('help'),()=>act('help'));
    line((g.correct===false?name('again')+' ':'')+g.round+' / 6');
   }
-  const hint=()=>{
+  const hint=(requested=false)=>{
+   if(requested&&owner&&measuring())localHints++;
    area.classList.add('hint');
    if(E.cards(g)&&g.moves.length){
     const cards=[...area.querySelectorAll('.possible')];
@@ -230,7 +231,7 @@ globalThis.RehabPlay=(()=>{
     suggested?.classList.add('selected');
    }
    if(E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
-  if(!g.done&&mine&&g.kind!=='lesson'){btn('? '+name('help'),()=>{if(local)solo.tips=(solo.tips||0)+1;hint();});tipTimer=setTimeout(hint,20000);}
+  if(!g.done&&mine&&g.kind!=='lesson'){btn('? '+name('help'),()=>{hint(true);});tipTimer=setTimeout(hint,20000);}
   btn('✕ '+name('exit'),()=>act('exit')).className='no';
   if(local&&!mine&&!g.done){
    const current=solo;

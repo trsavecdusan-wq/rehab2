@@ -113,6 +113,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun openSolo(){
         val lang=L10n.ui(this)
         val opened=System.currentTimeMillis()
+        val actor=ChoiceOrigin.ticket(owner)
         val guide=PersonalGuide(repo.db,owner)
         val permission=usagePermission
         work({
@@ -122,8 +123,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             if(!foreground||CallNetwork.active!=null)return@work
             val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             layout.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{leaveSolo()}})
-            solo=SoloPlayView(this,saved,levels,{event->
-                if(current()&&permission.enabled)worker.execute{runCatching{if(current())guide.practice(event,lang,false,permission,opened)}}
+            val currentLevels=if(actor!=null && ChoiceOrigin.accepts(owner,actor))levels else JSONObject()
+            solo=SoloPlayView(this,saved,currentLevels,{event->
+                if(current()&&permission.enabled)worker.execute{runCatching{if(current())guide.practice(event,lang,false,permission,opened,actor)}}
             }){raw->
                 if(current()&&foreground&&CallNetwork.active==null)worker.execute{
                     runCatching{repo.write(owner,"state","solo_cards",JSONObject().put("position",raw))}.onFailure{

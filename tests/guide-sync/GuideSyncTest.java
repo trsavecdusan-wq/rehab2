@@ -77,7 +77,33 @@ public class GuideSyncTest {
             ok(policy.resolve(ref,owner,()->owner,key->file)==null);
         }finally{java.nio.file.Files.deleteIfExists(image);}
     }
+    static void jointPractice(){
+        var db=new RehabDatabase();
+        var owner=id();
+        db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var player=new PersonalGuide(db,owner);
+        var roles=ChoiceOrigin.INSTANCE;
+        var sample=new JSONObject().put("kind","memory").put("level",2).put("outcome","COMPLETED")
+            .put("attempts",3).put("correct",3).put("errors",0).put("help",0).put("ms",2000);
+        roles.begin(owner,"patient");
+        var token=roles.ticket(owner);
+        roles.begin(owner,"assistant");roles.begin(owner,"patient");
+        var allowed=player.permission();
+        for(int i=0;i<3;i++){
+            player.practice(sample.toString(),"uk",true,allowed,System.currentTimeMillis(),token);
+            player.practice(new JSONObject(sample.toString()).put("resumed",true).toString(),"uk",false,
+                allowed,System.currentTimeMillis(),roles.ticket(owner));
+        }
+        ok(player.levels("uk",true).length()==0 && player.levels("uk",false).length()==0);
+        for(int i=0;i<3;i++)player.practice(sample.toString(),"uk",true,allowed,System.currentTimeMillis(),roles.ticket(owner));
+        ok(player.levels("uk",true).getInt("memory")==3);
+        ok(!player.levels("uk",false).has("memory")&&!player.levels("sl",true).has("memory"));
+        ok(player.preferenceHistory().isEmpty() && player.events(false).size()==9);
+        roles.begin(owner,"demo");ok(player.levels("uk",true).length()==0);
+        roles.end();
+    }
     static void historyCache(){
+        jointPractice();
         var db=new RehabDatabase();
         String owner=id(),other=id(),hash="b".repeat(64),one="a".repeat(48),two="d".repeat(48);
         var cache=new com.rehab2.calls.CallHistoryCache(db,owner,hash,true);
@@ -532,6 +558,10 @@ public class GuideSyncTest {
             if(i<2)ok(picker.rankAnswers(drinks).equals(drinks));
         }
         ok(picker.events(false).size()==100);
+        var why=picker.explain("ambient").get("coffee");
+        ok(why.getFrequency()==24 && why.getRecent()==6 && why.getSequences()>=23 && why.getScore()==108+3*why.getSequences());
+        ok(picker.explain("call").get("coffee").getScore()==108);
+        ok(picker.explanation().get("coffee")==108);
         ok(picker.rankAnswers(drinks).get(0).equals("coffee"));
         // 96 distinct closed alternatives + 4 open questions per language.
         for(int language=0;language<2;language++){

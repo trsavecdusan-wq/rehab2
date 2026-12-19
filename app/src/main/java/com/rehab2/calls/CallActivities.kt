@@ -23,6 +23,7 @@ internal class CallActivities(
     private var expanded=false
     private var permission:com.rehab2.patient.UsageStore.Permission?=null
     private val opened=System.currentTimeMillis()
+    private val player=com.rehab2.rehabilitation.ChoiceOrigin.ticket(call.patient)
     private var instruction=""
     private fun photoAllowed()=runCatching{LearningRepository(a).use{repo->
         val s=SettingsStore(a,repo.db).read(call.patient).values
@@ -34,7 +35,7 @@ internal class CallActivities(
         val lang=instruction
         io.execute{runCatching{LearningRepository(a).use{
             if(CallContactStore.patient(a)==call.patient)
-                com.rehab2.rehabilitation.PersonalGuide(it.db,call.patient).practice(raw,lang,true,p,opened)
+                com.rehab2.rehabilitation.PersonalGuide(it.db,call.patient).practice(raw,lang,true,p,opened,player)
         }}}
     }
     private var tts:TextToSpeech?=null
@@ -64,7 +65,8 @@ internal class CallActivities(
                 val p=guide.permission()
                 val levels=if(s.optBoolean("manual")||s.optInt("maximum",2)<3)"{}" else guide.levels(lang,true).toString()
                 a.runOnUiThread { if(valid()&&(games||lesson)){
-                    permission=p;instruction=lang;enabled=true;js("RehabPlay.allow($games,$lesson,$photos,$levels)")
+                    val currentLevels=if(player!=null && com.rehab2.rehabilitation.ChoiceOrigin.accepts(call.patient,player))levels else "{}"
+                    permission=p;instruction=lang;enabled=true;js("RehabPlay.allow($games,$lesson,$photos,$currentLevels)")
                 }}
             }}
         }

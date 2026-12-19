@@ -6,7 +6,9 @@ import org.json.*;
 public class IndividualGuideTest {
     static JSONObject game(String k,String result){
         return new JSONObject().put("language","uk").put("module","practice")
-            .put("exercise",k).put("outcome",result).put("errors",0);
+            .put("exercise",k).put("outcome",result).put("errors",0)
+            .put("proof",2).put("actor","patient").put("context","individual")
+            .put("correct",6).put("attempts",6);
     }
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
@@ -17,11 +19,11 @@ public class IndividualGuideTest {
         check(!g.levels(log,"uk",true).has("durak"));
         log.add(game("durak","LOST"));log.add(game("durak","LOST"));
         check(!g.levels(log,"uk",false).has("durak"));
-        JSONObject lesson=game("lesson","COMPLETED").put("shared",true);
+        JSONObject lesson=game("lesson","COMPLETED").put("shared",true).put("context","joint");
         check(g.levels(Collections.nCopies(3,lesson),"uk",true).getInt("lesson")==3);
         lesson.put("help",1);
         check(!g.levels(Collections.nCopies(3,lesson),"uk",true).has("lesson"));
-        JSONObject memory=game("memory","COMPLETED").put("shared",true).put("correct",4).put("attempts",0);
+        JSONObject memory=game("memory","COMPLETED").put("shared",true).put("context","joint").put("correct",4).put("attempts",0);
         List<JSONObject> rounds=Collections.nCopies(3,memory);
         check(!g.levels(rounds,"uk",true).has("memory"));
         memory.put("attempts",1).put("correct",0).put("errors",1);
@@ -40,7 +42,9 @@ public class IndividualGuideTest {
         puzzle.put("attempts",2).put("errors",1);
         check(!g.levels(Collections.nCopies(3,puzzle),"uk",false).has("puzzle"));
         JSONObject music=new JSONObject().put("module","music").put("track","b").put("outcome","COMPLETED");
-        check(g.recommendations(Collections.nCopies(5,music),List.of("a","b"),Set.of("a")).get(0).equals("b"));
+        check(g.recommendations(Collections.nCopies(5,music),List.of("a","b"),Set.of("a")).equals(List.of("a")));
+        music.put("proof",2).put("actor","patient").put("context","media").put("outcome","CHOSEN");
+        check(g.recommendations(Collections.nCopies(5,music),List.of("a","b"),Set.of()).equals(List.of("b")));
         check(g.recommendations(List.of(music),List.of("a"),Set.of()).isEmpty());
         JSONObject row=game("objects","COMPLETED").put("module","learning").put("category","objects")
             .put("responses",new JSONArray().put(new JSONObject().put("item","b").put("help",true))
@@ -49,8 +53,12 @@ public class IndividualGuideTest {
         check(g.item(List.of("a","c","b"),List.of(row),"objects","uk")==2);
         check(g.item(List.of("a","c","b"),List.of(row),"objects","sl")==0);
         long now=1770000000000L;
+        var choice=new JSONObject().put("proof",2).put("actor","patient").put("context","menu").put("module","choice")
+            .put("language","uk").put("exercise","objects").put("outcome","CHOSEN").put("at",now-172800000L);
         row.put("at",now-172800000L);
-        check(g.daily(List.of("objects","music"),List.of(row),"uk",now).get(0).equals("objects"));
+        check(g.daily(List.of("objects","music"),List.of(row),"uk",now)
+                .equals(g.daily(List.of("objects","music"),List.of(),"uk",now)));
+        check(g.daily(List.of("objects","music"),List.of(row,choice),"uk",now).get(0).equals("objects"));
         row.put("outcome","DECLINED");
         check(g.daily(List.of("objects","music"),List.of(row),"uk",now).get(0).equals("music"));
         var responses=Collections.nCopies(3,new LearningPolicy.Sample("A","objects","uk",2,3,0,0,0,"COMPLETED"));
@@ -77,6 +85,10 @@ public class IndividualGuideTest {
         beta.clear();
         check(g.levels(alpha,"uk",false).getInt("durak")==3);
         check(!g.levels(beta,"uk",false).has("durak"));
-        System.out.println("PASS individual guide, separate histories and cost counters: 33 checks");
+        for(String actor:List.of("demo","joint","automatic","unknown","assistant")){
+            memory.put("actor",actor).put("attempts",4);
+            check(!g.levels(rounds,"uk",true).has("memory"));
+        }
+        System.out.println("PASS individual guide, separate histories, actor proof and cost counters");
     }
 }

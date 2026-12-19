@@ -225,7 +225,8 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val ordered=(list+event).sortedWith(compareBy<JSONObject>{it.getLong("at")}.thenBy{it.optString("eventId")})
         persist(value,old?.revision?:0,permission,ordered)
     }
-    fun practice(raw:String,lang:String,shared:Boolean,p:UsageStore.Permission,started:Long){
+    @JvmOverloads fun practice(raw:String,lang:String,shared:Boolean,p:UsageStore.Permission,started:Long,
+                               ticket:Long?=null){
         require(raw.length<=512)
         val v=JSONObject(raw)
         val kind=v.getString("kind")
@@ -236,7 +237,17 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             .put("shared",shared).put("outcome",outcome).put("durationMs",v.getLong("ms").coerceIn(0L,86400000L))
             .put("level",v.getInt("level").coerceIn(2,3))
         for(k in listOf("correct","help","errors","attempts"))event.put(k,v.optInt(k).coerceIn(0,1000))
-        append(ChoiceOrigin.annotate(event,owner,started,if(shared)"joint" else "individual"),p,started)
+        ChoiceOrigin.annotate(event,owner,started,if(shared)"joint" else "individual")
+        // A shared board is not personal evidence. Only a fresh session with
+        // counted patient-side moves can contribute to practice difficulty.
+        fun personal()=ticket!=null && ChoiceOrigin.accepts(owner,ticket) &&
+            !v.optBoolean("resumed") && event.getInt("attempts")>0
+        if(personal())event.put("actor","patient")
+        else if(event.optString("actor")=="patient")event.put("actor","unknown")
+        append(event,p,started){
+            if(event.optString("actor")=="patient" && !personal())event.put("actor",if(shared)"joint" else "unknown")
+            true
+        }
     }
     @JvmOverloads fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long,valid:()->Boolean={true}){
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
@@ -265,12 +276,18 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val scores=ChoiceOrigin.scores(rankingHistory(),ids,prev)
         return AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
     }
-    fun explanation():Map<String,Int> {
+    fun explanation()=explain("").mapValues{it.value.score}
+    fun explain(channel:String):Map<String,ChoiceOrigin.Reason> {
+        require(channel in listOf("","call","ambient"))
+        val consent=permission()
+        val cut=since()
+        if(!consent.enabled)return emptyMap()
+        val previous=if(channel.isEmpty())"" else ChoiceOrigin.previous(owner,channel,consent.revision,cut)
         val history=rankingHistory()
         return listOf(listOf("water","tea","coffee","juice"),listOf("soup","bread","food"),
             listOf("room","shop","home","outside")).flatMap{ids->
-                ChoiceOrigin.scores(history,ids,"").filterValues{it>0}.toList()
-            }.toMap()
+                ChoiceOrigin.reasons(history,ids,previous).filterValues{it.score>0}.toList()
+            }.toMap().takeIf{permission()==consent && since()==cut}.orEmpty()
     }
     fun video(id:String,lang:String,tap:ChoiceOrigin.MediaTap){
         require(id.matches(Regex("[0-9a-f]{64}")))
@@ -318,5 +335,11 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
     }
     fun recommendations(ids:List<String>,favorites:Set<String>)=ActivityGuide.recommendations(
         preferenceHistory(),ids,favorites)
-    fun levels(lang:String,shared:Boolean)=ActivityGuide.levels(events(),lang,shared)
+    fun levels(lang:String,shared:Boolean):JSONObject{
+        val ticket=ChoiceOrigin.ticket(owner)?:return JSONObject()
+        val p=permission()
+        if(!p.enabled)return JSONObject()
+        val result=ActivityGuide.levels(events(),lang,shared)
+        return if(permission()==p && ChoiceOrigin.accepts(owner,ticket))result else JSONObject()
+    }
 }

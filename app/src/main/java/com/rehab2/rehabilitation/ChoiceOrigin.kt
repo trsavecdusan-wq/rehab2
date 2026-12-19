@@ -113,21 +113,27 @@ object ChoiceOrigin {
         }
     }
 
-    /** Stable integer score, last 24 matching taps. A tie keeps catalogue order. */
-    fun scores(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Int>{
+    data class Reason(val frequency:Int,val recent:Int,val sequences:Int){
+        val score get()=frequency*4+recent*2+sequences*3
+    }
+    /** One calculation for ranking and explanation, without conversation text. */
+    fun reasons(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Reason>{
         if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()
         val rows=events.filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids &&
             it.optString("eventId").isNotEmpty()}.distinctBy{it.getString("eventId")}.takeLast(24)
         if(rows.size<3)return emptyMap()
         return ids.associateWith{id->
-            var score=0
+            var all=0;var recent=0;var transitions=0
             rows.forEachIndexed{i,r->
                 if(r.getString("exercise")==id){
-                    score+=4+(if(i>=rows.size-6)2 else 0)
-                    if(previous.isNotEmpty() && r.optString("previous")==previous)score+=3
+                    all++
+                    if(i>=rows.size-6)recent++
+                    if(previous in PersonalGuide.answerIds && r.optString("previous")==previous)transitions++
                 }
             }
-            score
+            Reason(all,recent,transitions)
         }
     }
+    fun scores(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Int> =
+        reasons(events,ids,previous).mapValues{it.value.score}
 }

@@ -105,11 +105,18 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }
         button(t("web.play.back")){menu()}
-        work({PersonalGuide(repo.db,owner).explanation()}){scores->
+        work({
+            val guide=PersonalGuide(repo.db,owner)
+            val call=guide.explain("call")
+            if(call.values.any{it.sequences>0})call else guide.explain("ambient")
+        }){scores->
             label(t("origin.weights"))
-            scores.forEach{(id,n)->
-                label(t(if(id=="food")"origin.food" else "content.answer.$id")+" · "+
-                    com.rehab2.settings.L10n.number(n,userLanguage()))
+            fun number(n:Int)=com.rehab2.settings.L10n.number(n,userLanguage())
+            scores.forEach{(id,why)->
+                label(t(if(id=="food")"origin.food" else "content.answer.$id")+" · "+ number(why.score)+
+                    "\n"+t("origin.frequency")+" "+number(why.frequency)+" × 4 · "+
+                    t("origin.recent")+" "+number(why.recent)+" × 2 · "+
+                    t("origin.sequence")+" "+number(why.sequences)+" × 3")
             }
         }
     }

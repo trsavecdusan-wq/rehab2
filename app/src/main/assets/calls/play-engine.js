@@ -76,7 +76,8 @@ const PlayEngine = (() => {
   g.done=g.hands.some(h=>!h.length);
  }
  function move(g,p,x){
-  if(p!==g.turn||!Number.isInteger(x)||!legal(g).includes(x))return false;
+  if(g.paused||p!==g.turn||!Number.isInteger(x)||!legal(g).includes(x))return false;
+  if(p===0&&g.kind!=='memory'&&g.kind!=='puzzle')g.attempts=(g.attempts||0)+1;
   if(cards(g)){
    if(x===-1)finishTrick(g);
    else if(x===-2){g.taking=true;g.turn=g.attack;}
@@ -157,6 +158,13 @@ const PlayEngine = (() => {
    }
   };
  }
- return {start,move,legal,view,bot,session,kinds,card,cards};
+ // Only patient-side activity can guide the next game. A partner's turns
+ // and the total round count are never a patient's correct answers.
+ function contribution(g,hints=0){
+  const attempts=g?.attempts||0,errors=g?.errors||0;
+  const correct=!g||cards(g)?0:g.kind==='memory'?(g.score?.[0]||0):Math.max(0,attempts-errors);
+  return {attempts,correct,errors,help:(g?.assisted||0)+(g?.tips||0)+hints};
+ }
+ return {start,move,legal,view,bot,session,kinds,card,cards,contribution};
 })();
 if(typeof module!=='undefined')module.exports=PlayEngine;

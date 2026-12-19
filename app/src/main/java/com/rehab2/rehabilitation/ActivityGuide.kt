@@ -83,13 +83,18 @@ object ActivityGuide {
         }.filter{it.second>0}.sortedByDescending{it.second}.take(3).map{it.first}
     }
     fun levels(events:List<JSONObject>,lang:String,shared:Boolean):JSONObject{
-        val log=events.filter{(ChoiceOrigin.personal(it) || (shared && it.optString("actor")=="joint" && it.optString("exercise")=="memory" && it.optInt("proof")==2 && it.optInt("attempts")>0)) && it.optString("language")==lang && it.optBoolean("shared")==shared}
+        val log=events.filter{
+            it.optString("module")=="practice" && it.optInt("proof")==2 && it.optString("actor")=="patient" &&
+                it.optString("context")== (if(shared)"joint" else "individual") &&
+                it.optString("language")==lang && it.optBoolean("shared")==shared && it.optInt("attempts")>0
+        }
         val result=JSONObject()
         for(kind in listOf("durak","easy","objects","shapes","sorting","routine","lesson","memory","puzzle")){
             val rows=log.filter{it.optString("exercise")==kind&&it.optString("outcome") in setOf("WON","LOST","DRAW","COMPLETED")}.takeLast(5)
             if(rows.size<3)continue
             val wins=rows.count{(it.optString("outcome")=="WON"&&it.optInt("help")==0)||
-                (it.optString("outcome")=="COMPLETED"&&it.optInt("errors")==0&&it.optInt("help")==0&&kind in setOf("objects","shapes","routine","sorting","lesson"))}
+                (it.optString("outcome")=="COMPLETED"&&it.optInt("errors")==0&&it.optInt("help")==0&&
+                    it.optInt("correct")>=2 && it.optInt("correct")==it.optInt("attempts") && kind in setOf("objects","shapes","routine","sorting","lesson"))}
             // A completed board can be entirely the partner's work. Legacy
             // rows only tracked joint rounds and have zero personal attempts.
             val memory=kind=="memory"&&rows.all{
