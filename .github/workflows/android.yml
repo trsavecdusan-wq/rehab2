@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-
-env:
-  NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
+  contents: read
 
 jobs:
   workstation-safety:
@@ -30,7 +27,7 @@ jobs:
     env:
       NOVAREHAB_FIREBASE_CONFIG_JSON: ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Check synthetic Windows resource limits and owner dialog
@@ -41,11 +38,34 @@ jobs:
           ./tools/Invoke-RehabLightCheck.ps1 -Task OwnerView
           exit 0
 
+  focused-synthetic:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Check synthetic access and profile exchange
+        run: |
+          set -euo pipefail
+          test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
+          python3 tools/check_feature_register.py
+          python3 tools/audit-settings-storage.py --check
+          bash tests/beta-s0/owner-and-catalog.sh
+          node --test backend/profile-sync.test.mjs
+
   observation-contract:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
@@ -124,21 +144,23 @@ jobs:
           java -cp build/package-e-policy LearningPolicyTest
 
   build-debug:
-    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')
+    if: ${{ (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/')) && (contains(github.event.head_commit.message, '[debug]') || !(github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]'))) }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4.7.1
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'platform-tools'
 
@@ -150,7 +172,7 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           gradle-version: 8.7
 
@@ -169,16 +191,17 @@ jobs:
         run: python3 tests/package-fg/radio_labels.py
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rehab2-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
   build-main-release-artifact:
     needs: [observation-contract, build-debug]
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[verify only]')
+    if: github.ref != 'refs/heads/codex/development-package-f-g' && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[verify only]')
     runs-on: ubuntu-latest
     env:
+      NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -258,10 +281,13 @@ jobs:
           retention-days: 7
 
   build-release:
+    permissions:
+      contents: write
     needs: observation-contract
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     env:
+      NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
