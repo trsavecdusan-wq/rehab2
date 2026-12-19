@@ -98,7 +98,12 @@ object SheetReview {
     }
     /** One geometry contract for the editor and synthetic perspective checks. */
     data class Crop(val source:FloatArray,val width:Int,val height:Int)
-    fun cropPlan(w:Int,h:Int,points:FloatArray,turns:Int):Crop {
+    fun cropPlan(w:Int,h:Int,points:FloatArray,turns:Int):Crop = plan(w,h,points,turns,224)
+    // A board needs a higher ceiling than a single symbol. Keep the same
+    // corner ordering, convexity and source limits as for manual symbol edits.
+    fun boardPlan(w:Int,h:Int,points:FloatArray):Crop =
+        plan(w,h,points,0,1536).also{require(minOf(it.width,it.height)>=32)}
+    private fun plan(w:Int,h:Int,points:FloatArray,turns:Int,limit:Int):Crop {
         require(w in 1..1536 && h in 1..1536 && points.size in 8..9 && turns in 0..3)
         val p=FloatArray(8){i->points[i].also{require(it.isFinite()&&it in 0f..1f)}*(if(i%2==0)w else h)}
         fun distance(i:Int,j:Int)=kotlin.math.hypot(p[i]-p[j],p[i+1]-p[j+1])
@@ -109,8 +114,8 @@ object SheetReview {
         }
         val width=maxOf(distance(0,2),distance(6,4))
         val height=maxOf(distance(0,6),distance(2,4))
-        val scale=minOf(1f,224f/maxOf(width,height))
-        return Crop(p,(width*scale).toInt().coerceIn(1,224),(height*scale).toInt().coerceIn(1,224))
+        val scale=minOf(1f,limit.toFloat()/maxOf(width,height))
+        return Crop(p,(width*scale).toInt().coerceIn(1,limit),(height*scale).toInt().coerceIn(1,limit))
     }
 
     /** Hints for a human reviewer. A border or dark scene can be intentional. */

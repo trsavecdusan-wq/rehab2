@@ -46,6 +46,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         checkNotNull(BitmapFactory.decodeByteArray(it,0,it.size,opt))
     }
     private var source:Bitmap?=null
+    private var originalBoard:Bitmap?=null
     private var regions=listOf<FloatArray>()
     private var detected=0
     private var choices=listOf<AacItem>()
@@ -124,7 +125,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         d.setOnCancelListener{if(dialog===d)close()}
         d.show()
     }
-    fun close(){generation++;stopCamera();approval=null;personal=false;dialog?.dismiss();dialog=null;clearBatch();source=null;choices=emptyList();committed=emptyList()}
+    fun close(){generation++;stopCamera();approval=null;personal=false;dialog?.dismiss();dialog=null;clearBatch();source=null;originalBoard=null;choices=emptyList();committed=emptyList()}
     private fun LinearLayout.note(s:String){addView(TextView(a).apply{text=s;textSize=17f})}
     private fun LinearLayout.action(s:String,run:()->Unit){
         val screen=generation
@@ -255,16 +256,19 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     }
     private fun analyze(image:Bitmap){
         task({SheetImage.proposals(image)}){list->
+            originalBoard=null
             source=image;regions=list;detected=list.size;clearBatch();edit(0)
         }
     }
-    private fun edit(i:Int,prior:FloatArray?=null){
+    private fun edit(i:Int,prior:FloatArray?=null,board:Boolean=false){
         if(i>=regions.size || batch.size>=24){approve(i);return}
         val original=source?:return
         val points=(prior?:regions[i]).clone()
         screen(t("title")+" "+(i+1)+"/"+regions.size){
             note(t(if(points[8]>0)"inspect" else "corners"))
+            if(board)note(t("boardHint"))
             var corner=0
+            var touches=0
             val view=object:ImageView(a){
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.MAGENTA;strokeWidth=4f}
                 override fun onDraw(canvas:Canvas){
@@ -286,13 +290,34 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                         val xy=floatArrayOf(e.x,e.y);inverse.mapPoints(xy)
                         points[corner]=(xy[0]/view.drawable.bounds.width()).coerceIn(0f,1f)
                         points[corner+1]=(xy[1]/view.drawable.bounds.height()).coerceIn(0f,1f)
-                        corner=(corner+2)%8;v.invalidate()
+                        corner=(corner+2)%8;touches++;v.invalidate()
                     }
                 }
                 true
             }
             addView(view,-1,(290*a.resources.displayMetrics.density).toInt())
             note(t("corners"))
+            if(board){
+                action(t("boardApply")){
+                    if(touches<4 || corner!=0){error();return@action}
+                    val corners=points.clone()
+                    task({
+                        val flat=SheetImage.board(original,corners)
+                        flat to SheetImage.proposals(flat)
+                    }){(flat,list)->
+                        originalBoard=original
+                        source=flat;regions=list;detected=list.size;edit(0)
+                    }
+                }
+                action(t("boardBack")){edit(0)}
+                return@screen
+            }
+            if(i==0 && batch.isEmpty()){
+                val raw=originalBoard
+                if(raw==null)action(t("board")){
+                    edit(0,floatArrayOf(0f,0f,1f,0f,1f,1f,0f,1f,0f),true)
+                } else action(t("boardBack")){analyze(raw)}
+            }
             action(t("use")){preview(i,points,0)}
             action(t("whole")){edit(i,floatArrayOf(0f,0f,1f,0f,1f,1f,0f,1f,1f))}
             action(t("skip")){edit(i+1)}
@@ -410,7 +435,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                             references[chosen.id]=seen
                             batch.add(SheetReview.Candidate(chosen.id,result.first,result.second,sl.text.toString(),
                                 uk.text.toString(),saySl.text.toString(),sayUk.text.toString(),personal,
-                                SheetReview.adjusted(regions[i],points,rotation,i>=detected),quality.pattern,
+                                SheetReview.adjusted(regions[i],points,rotation,originalBoard!=null || i>=detected),quality.pattern,
                                 SheetReview.baseline(seen,chosen.labelSl,chosen.labelUk.orEmpty(),
                                     chosen.speakTextSl.orEmpty(),chosen.speakTextUk.orEmpty())))
                             edit(i+1)

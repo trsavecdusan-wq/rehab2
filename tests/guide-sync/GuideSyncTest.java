@@ -1759,6 +1759,30 @@ public class GuideSyncTest {
             ok(ids.options(q,menu).equals(List.of("yes","no","tea")));
         ok(picker.events(false).size()==100);
         System.out.println("AI04/19: 24 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
+        int followChecks=checks;
+        for(var pair:Map.of("water","voda/води","tea","čaj/чаю","coffee","kava/кави",
+                "juice","sok/соку","soup","juha/супу","bread","kruh/хліба").entrySet()){
+            String[] words=pair.getValue().split("/");
+            var expect=List.of("yes","no",pair.getKey());
+            for(String q:List.of("Kaj pa "+words[0]+"?","Kaj pa  "+words[0]+" ?",
+                    "А як щодо "+words[1]+"?","Як щодо "+words[1]+"?","А що щодо "+words[1]+"?")){
+                ok(ids.options(q,menu).equals(expect));
+                var subset=new HashSet<>(menu);subset.remove(pair.getKey());
+                var blocked=ids.interpret(q,subset,Map.of());
+                ok(blocked.getMissing().equals(List.of(pair.getKey())) && blocked.getIds().equals(List.of("repeat","dont_understand")));
+                var collision=ids.interpret(q,menu,Map.of("person_example",List.of(words[0],words[1])));
+                ok(collision.getIds().equals(List.of("repeat","dont_understand")));
+            }
+        }
+        for(String q:List.of("Kaj pa čaj z limono?","А як щодо чаю з лимоном?",
+            "Želiš čaj z medom?","Хочеш чай із медом?","Ali želiš kavo z mlekom?",
+            "Чи хочеш каву з молоком?","Kaj pa prej?","Як щодо цього?",
+            "Kaj pa čaj? Kaj pa kava?","А як щодо чаю? Як щодо кави?",
+            "Kaj pa kruh namesto juhe?","А як щодо хліба замість супу?")){
+            ok(ids.options(q,menu).isEmpty());
+        }
+        ok(picker.events(false).size()==100);
+        System.out.println("Short SL/UK offers and qualifiers OK "+(checks-followChecks)+" checks");
         int siteChecks=checks;
         var body=new HashSet<>(menu);
         body.add("pain");

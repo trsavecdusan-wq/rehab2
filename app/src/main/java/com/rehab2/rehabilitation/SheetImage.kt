@@ -71,8 +71,14 @@ internal object SheetImage {
         }
     }
 
-    fun crop(source:Bitmap,points:FloatArray,rotation:Int):Bitmap{
-        val (p,width,height)=SheetReview.cropPlan(source.width,source.height,points,rotation)
+    fun crop(source:Bitmap,points:FloatArray,rotation:Int):Bitmap =
+        transform(source,SheetReview.cropPlan(source.width,source.height,points,rotation),rotation)
+
+    fun board(source:Bitmap,points:FloatArray):Bitmap =
+        transform(source,SheetReview.boardPlan(source.width,source.height,points),0)
+
+    private fun transform(source:Bitmap,plan:SheetReview.Crop,rotation:Int):Bitmap{
+        val (p,width,height)=plan
         val mat=Matrix()
         check(mat.setPolyToPoly(p,0,floatArrayOf(0f,0f,width.toFloat(),0f,width.toFloat(),height.toFloat(),0f,height.toFloat()),0,4))
         val output=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)

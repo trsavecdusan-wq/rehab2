@@ -178,8 +178,50 @@ public class SheetReviewTest {
         GuideSyncTest.ok(db.list(owner,"sync").isEmpty());
         System.out.println("Sheet review audit: 100 scripted crops 80 unchanged 20 adjusted, replacement 79/21, undo 80/20");
     }
+    static void boardRectification(){
+        int start=GuideSyncTest.checks;
+        var review=SheetReview.INSTANCE;
+        // Test actual corner sampling contracts. Synthetic planes below represent
+        // the expected rectified page, not an Android Canvas rendering.
+        for(int i=0;i<100;i++){
+            float dx=(i%10+1)/100f,dy=(i/10+1)/100f;
+            float[] corners={dx,dy,.94f,.03f,.99f-dx,.98f,.01f,.99f-dy};
+            float[] before=corners.clone();
+            var board=review.boardPlan(1280,960,corners);
+            var icon=review.cropPlan(1280,960,corners,0);
+            GuideSyncTest.ok(Arrays.equals(corners,before)&&Arrays.equals(board.getSource(),icon.getSource()));
+            GuideSyncTest.ok(board.getWidth()>950 && board.getWidth()<=1536 && board.getHeight()>700 && board.getHeight()<=1536);
+            GuideSyncTest.ok(icon.getWidth()<=224 && icon.getHeight()<=224);
+            int w=480,h=(int)(480.0*board.getHeight()/board.getWidth());
+            int[] pixels=new int[w*h];
+            var expected=new ArrayList<int[]>();
+            for(int y=0;y<2;y++)for(int x=0;x<3;x++){
+                int left=160*x+20+(i+3*x)%13,top=h/2*y+22+(i+7*y)%17;
+                int right=left+60+i%25,bottom=top+44+i%23;
+                expected.add(new int[]{left,top,right,bottom});
+                for(int r=top;r<bottom;r++)Arrays.fill(pixels,w*r+left,w*r+right,0xff264466);
+            }
+            var boxes=review.regions(w,h,pixels);
+            GuideSyncTest.ok(boxes.size()==6);
+            for(int j=0;j<6;j++){
+                var rectangle=expected.get(j);var box=boxes.get(j);
+                GuideSyncTest.ok(box.getX()<=rectangle[0] && box.getY()<=rectangle[1] &&
+                    box.getRight()>=rectangle[2] && box.getBottom()>=rectangle[3] &&
+                    box.getX()>=160*(j%3) && box.getRight()<=160*(j%3+1));
+            }
+        }
+        float[] full={0,0,1,0,1,1,0,1};
+        var page=review.boardPlan(1536,1536,full);
+        GuideSyncTest.ok(page.getWidth()==1536 && page.getHeight()==1536);
+        GuideSyncTest.rejects(()->review.boardPlan(1537,960,full));
+        GuideSyncTest.rejects(()->review.boardPlan(1000,31,full));
+        GuideSyncTest.rejects(()->review.boardPlan(500,500,new float[]{0,0,1,1,1,0,0,1}));
+        System.out.println("Board geometry and 600 synthetic cell bounds OK "+(GuideSyncTest.checks-start)+" checks");
+    }
+
     static void run(){
         reviewRates();
+        boardRectification();
         var decoder=SheetReview.INSTANCE;
         for(int[] size:List.of(new int[]{1536,1536},new int[]{2592,1944},new int[]{1944,2592},
                 new int[]{16000,1},new int[]{1,16000},new int[]{8000,6000},new int[]{1537,1})){

@@ -59,12 +59,25 @@ object QuestionAnswerEngine {
     private val travel = words("iti|gremo|greva|peljem|oditi|підемо|піти|поїхати|відвезти")
     private val negatedVerb = words("nočeš|ne želiš|ne želite|ne bi|ni|nisi|ne boli|ne zebe|не хочеш|не бажаєш|не болить|не холодно")
 
+    // Resolve only the noun actually repeated in a short offer. Do not fetch
+    // the previous transcript or assume that a previous preference still applies.
+    private val followSl=Regex("""^kaj pa (voda|vodo|čaj|kava|kavo|sok|juha|juho|kruh) *[?]$""")
+    private val followUk=Regex("""^(?:(?:а )?як щодо|а що щодо) (води|чаю|кави|соку|супу|хліба) *[?]$""")
+    private val forms=mapOf("voda" to "water","vodo" to "water","води" to "water",
+        "čaj" to "tea","чаю" to "tea","kava" to "coffee","kavo" to "coffee","кави" to "coffee",
+        "sok" to "juice","соку" to "juice","juha" to "soup","juho" to "soup","супу" to "soup",
+        "kruh" to "bread","хліба" to "bread")
+    private val followPrefix=Regex("""^(?:kaj pa|(?:а )?як щодо|а що щодо) """)
+    private val modified=words("z|s|brez|razen|namesto|з|зі|із|без|крім|замість")
+
     fun analyze(transcript: String, available: Set<String>, names: Map<String, List<String>> = emptyMap()): Result? {
         if (transcript.length>512)return null
         val text = java.text.Normalizer.normalize(transcript.trim(),java.text.Normalizer.Form.NFC)
             .lowercase(Locale.ROOT).replace(Regex("""\s+""")," ")
         val language = if (Regex("[а-яіїєґ]", RegexOption.IGNORE_CASE).containsMatchIn(text)) "uk" else "sl"
-        if (text.isEmpty() || !question.containsMatchIn(text) || (!text.contains('?') && !question.find(text).let { it?.range?.first == 0 })) return null
+        val follow=followPrefix.containsMatchIn(text)
+        if (text.isEmpty() || (!question.containsMatchIn(text) && !follow) ||
+            (!text.contains('?') && !question.find(text).let { it?.range?.first == 0 })) return null
         // Reported/quoted speech is not an invitation to select an answer.
         if (words("rekel|rekla|televiziji|oddaji|сказав|сказала|телевізор[а-яіїєґ]*").containsMatchIn(text) || text.any { it in "\"«»“”" }) return null
         fun resolved(ids: List<String>, reason: String): Result {
@@ -77,6 +90,18 @@ object QuestionAnswerEngine {
         // Yes/no to a negative proposition is linguistically ambiguous: ask to rephrase, never invert intent.
         if (negatedVerb.containsMatchIn(text)) return unclear("negative_proposition_rephrase")
         if (words("brez|razen|без|крім").containsMatchIn(text)) return unclear("unsupported_qualifier")
+        if(follow){
+            val match=(if(language=="uk")followUk else followSl).matchEntire(text)
+            val item=match?.let{forms[it.groupValues[1]]}
+            if(match!=null && item!=null){
+                if(names.values.any{labels->labels.any{it.trim().lowercase(Locale.ROOT)==match.groupValues[1]}})
+                    return unclear("ambiguous_label")
+                return resolved(listOf("yes","no",item),"specific_question")
+            }
+            // An unsupported modifier must not turn a specific recipe into
+            // an unqualified answer. Explicit pairs go through the ordinary rules.
+            if(alternatives.findAll(text).none{it.range.first>0})return unclear("open_question_needs_manual_choice")
+        }
         if(pain.containsMatchIn(text)){
             val ids=painChoices(text,language)?:return unclear("unclear_pain_question")
             return resolved(ids,if(ids.last()=="not_this")"explicit_two_options" else "specific_question")
@@ -95,6 +120,8 @@ object QuestionAnswerEngine {
         // alternative in "Želiš jesti juho ali kruh?".
         val concreteMeal=mentions.any{it.first=="soup"||it.first=="bread"}
         val concreteDrink=mentions.any{it.first in setOf("water","tea","coffee","juice")}
+        if((concreteMeal || concreteDrink) && modified.containsMatchIn(text))
+            return unclear("unsupported_qualifier")
         val offered=mentions.filterNot{(id,start,end)->
             (concreteMeal && id=="food" && text.substring(start,end+1) in setOf("jesti","їсти")) ||
                 (concreteDrink && id=="thirsty" && text.substring(start,end+1) in setOf("piti","пити"))
