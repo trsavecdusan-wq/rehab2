@@ -18,6 +18,10 @@ UPDATED_AT: 2026-12-19
 
 [GitHub Actions 50488678129](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50488678129) · Gradnja razredov Android brez pakiranja je uspela. GuideSyncTest je opravil 35 preverjanj s sintetično shrambo. Razvrstitev uporablja zadnjih 24 potrjenih izbir za ponujene pomene, ne določa odgovora in ne preureja DA ali NE. V skupnem povzetku se isti ID učne naloge upošteva enkrat. Preklic privolitve zadrži pozni zapis. Dostave v nabiralnik, delovanja Keystore na napravah in zvoka v klicu s tem nismo preverili.
 
+## Odobritev tablic in ločitev podpisovanja
+
+[2d593b3d · razvojna veja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50489385625) · 12 uspešnih strežniških testov, izdaja za dva izmišljena prejemnika v Javi ter kontrola 55 vrstic. Neodvisni zagon istega commita na drugi veji je pokazal preširok pogoj za dostop do podpisovanja. Na tej razvojni veji sme opravilo za podpis rednega APK odslej teči le na natančno določenem main. Pravila izdaj z oznako ostanejo enaka. Obstoječih drugih vej to ne spremeni.
+
 <a id="beta55"></a>
 
 ## BETA 1 · pregled vseh 55 zahtev po 298c2520

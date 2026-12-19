@@ -23,3 +23,14 @@ for key, status, sources, evidence, remaining, external in matrix:
 if not (root / "docs/BETA_1_PHYSICAL_CHECKLIST.md").is_file():
     raise SystemExit('Missing acceptance checklist')
 print('BETA 1 review matches all 55 IDs and source files')
+
+# A branch cloned at the exact same SHA must not inherit signing permissions.
+workflow = (root / '.github/workflows/android.yml').read_text(encoding='utf-8')
+for job in re.split(r'^  (?=[a-zA-Z0-9_-]+:\s*$)', workflow.split('\njobs:\n',1)[1], flags=re.M):
+    if 'secrets.' not in job:
+        continue
+    condition = re.search(r'^    if: (.+)$',job,re.M)
+    if not condition or not (condition[1].startswith("github.ref == 'refs/heads/main' && ") and '||' not in condition[1] or
+            condition[1]=="startsWith(github.ref, 'refs/tags/v')"):
+        raise SystemExit('Signing credential in untrusted job '+job.splitlines()[0])
+print('No signing job for development branches')

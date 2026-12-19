@@ -197,12 +197,12 @@ jobs:
           gradle-version: 8.7
 
       - name: Compile Android classes without packaging for remote regression
-        if: github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[classes only]')
+        if: contains(github.event.head_commit.message, '[classes only]')
         env:
           REHAB_VERIFY_MIRROR: '1'
         run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:compileDebugJavaWithJavac
       - name: Build debug APK
-        if: ${{ github.ref != 'refs/heads/codex/development-package-f-g' || !contains(github.event.head_commit.message, '[classes only]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
         env:
           REHAB_VERIFY_MIRROR: '1'
         run: gradle --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8" app:assembleDebug
@@ -217,7 +217,7 @@ jobs:
         run: python3 tests/package-fg/radio_labels.py
 
       - name: Upload debug APK
-        if: ${{ github.ref != 'refs/heads/codex/development-package-f-g' || !contains(github.event.head_commit.message, '[classes only]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rehab2-debug-apk
@@ -225,7 +225,7 @@ jobs:
 
   build-main-release-artifact:
     needs: [observation-contract, build-debug]
-    if: github.ref != 'refs/heads/codex/development-package-f-g' && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[verify only]')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[verify only]')
     runs-on: ubuntu-latest
     env:
       NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
