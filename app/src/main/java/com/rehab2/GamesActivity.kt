@@ -40,6 +40,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private var puzzle:PhotoPuzzle?=null
     private var puzzlePhoto:PuzzlePhoto.Source?=null
     private var history=emptyList<JSONObject>()
+    private var historyOrigin:ChoiceOrigin.Activity?=null
+    private fun canAdapt()=historyOrigin?.personalized(owner,usagePermission.enabled,settings.optBoolean("manual"))==true
     private var preferences=emptyMap<String,JSONObject>()
     private var settingsRevision=0L
     private var closed=false
@@ -138,19 +140,30 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun leaveSolo(){solo?.close();solo=null;loadHome()}
     private fun loadHome(){session=null;memory=null;blocks=null;target=null;sorting=null;garden=null;coffee=null;memories=null;puzzle=null;puzzlePhoto=null;page(t("title"));message.text=t("loading")
+        val origin=ChoiceOrigin.activity(owner)
         work({repo.db.atomic{
             val cut=PersonalGuide(repo.db,owner).since()
             HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),repo.evidence(owner).filter{it.optString("module")=="games"})}}){data->
             val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision
-            history=data.evidence;preferences=data.preferences;usagePermission=data.permission
+            historyOrigin=origin
+            usagePermission=data.permission
+            history=if(canAdapt())data.evidence else emptyList()
+            preferences=if(canAdapt())data.preferences else emptyMap()
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
             if(intent.getBooleanExtra("suggestPuzzle",false)&&values.optBoolean("puzzlePhotosEnabled")){
                 intent.removeExtra("suggestPuzzle")
                 choosePhotos("puzzle",0);return@work
             }
             message.text=t("homeHelp")+" · "+L10n.uiText(this,"origin."+ChoiceOrigin.current(owner))
-            if(usagePermission.enabled){
+            if(canAdapt() && history.isNotEmpty()){
+                val shown=screen
+                root.watchRecommendation({shown==screen && canAdapt()}){
+                    if(current() && shown==screen){
+                        message.text=t("homeHelp")+" · "+L10n.uiText(this,"origin."+ChoiceOrigin.current(owner))
+                        history=emptyList();preferences=emptyMap()
+                    }
+                }
                 val ideas=ActivityGuide.order(listOf("memory","sorting","garden","coffee","butterfly","bubbles","blocks"),"",history,L10n.ui(this))
                 message.text=listOf(message.text,L10n.uiText(this,"web.play.suggest"),ideas.take(2).joinToString(" · "){t(it+".title")}).joinToString("\n")
             }
@@ -196,7 +209,9 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
         val levels=when(kind){"memory"->(2..6).toList();"coffee","memories"->(1..3).toList();else->(1..6).toList()}
         val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
-        val default=preferences[kind]?.takeIf{usagePermission.enabled && ChoiceOrigin.current(owner)=="patient" &&
+        val origin=ChoiceOrigin.activity(owner)
+        val adaptive=canAdapt()
+        val default=preferences[kind]?.takeIf{adaptive && it.optString("selection") in setOf("patient","continuation") &&
             it.optLong("permission")==usagePermission.revision && it.optString("language")==L10n.ui(this) &&
             it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
         val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
@@ -206,7 +221,16 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         if(kind in listOf("puzzle","memories")&&photo!=null){
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.reference")},LinearLayout.LayoutParams(-1,dp(160)))
         }
-        if(usagePermission.enabled && ChoiceOrigin.current(owner)=="patient"){
+        var initial=default
+        var explicit=false
+        if(adaptive){
+            val shown=screen
+            root.watchRecommendation({shown==screen && canAdapt()}){
+                if(current() && screen==shown && session==null){
+                    select.setSelection(levels.indexOf(configured))
+                    if(!busy)loadHome()
+                }
+            }
             val remote=history.any{it.optString("exercise")==kind && it.optString("language")==lang && !it.has("game")}
             val next=if(remote && kind!="puzzle")GuideExchange.gameLevel(history,owner,kind,lang,default) else when(kind){
                 "memory"->GameRecord.memoryProposal(history,owner,lang,default)
@@ -222,23 +246,31 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val suggested=if(kind !in listOf("coffee","memories")&&recent.size==4&&recent.count{it.optInt("help")>0}>=3)
                 (default-1).coerceAtLeast(levels.first()) else next
             if(suggested!=default&&suggested in levels){
-                if(!settings.optBoolean("manual"))select.setSelection(levels.indexOf(suggested))
-                button(t("suggestion","count" to number(suggested))){select.setSelection(levels.indexOf(suggested))}
+                initial=suggested
+                select.setSelection(levels.indexOf(suggested))
+                button(t("suggestion","count" to number(suggested))){
+                    if(canAdapt()){explicit=true;select.setSelection(levels.indexOf(suggested))}else loadHome()
+                }
             }
         }
-        button(t("start")){start(kind,levels[select.selectedItemPosition])}
+        button(t("start")){
+            val level=levels[select.selectedItemPosition]
+            if(!origin.currentFor(owner) || (adaptive && !canAdapt()))loadHome()
+            else start(kind,level,origin,adaptive && (explicit || level!=initial))
+        }
         button(t("notNow")){loadHome()}
     }
-    private fun start(kind:String,level:Int){
+    private fun start(kind:String,level:Int,origin:ChoiceOrigin.Activity,explicit:Boolean){
         if(kind in listOf("puzzle","memories")){
             val photo=puzzlePhoto?:return
             work({runCatching{readPhoto(kind,photo.id,photo.fingerprint)}.getOrNull()}){fresh->
-                if(fresh==null)message.text=t("$kind.missing") else {puzzlePhoto=fresh;startReady(kind,level)}
+                if(fresh==null)message.text=t("$kind.missing") else {puzzlePhoto=fresh;startReady(kind,level,origin,explicit)}
             }
-        }else startReady(kind,level)
+        }else startReady(kind,level,origin,explicit)
     }
-    private fun startReady(kind:String,level:Int){
+    private fun startReady(kind:String,level:Int,origin:ChoiceOrigin.Activity,explicit:Boolean){
         if(!current()||!foreground||CallNetwork.active!=null)return
+        if(!origin.currentFor(owner)){loadHome();return}
         val id=UUID.randomUUID().toString();val language=L10n.ui(this)
         session=ActivitySession(owner,id,language).also{check(it.accept(owner,it.generation()));check(it.start(owner,it.generation()))}
         memory=if(kind=="memory")MemoryGame(level,java.security.SecureRandom().nextLong())else null
@@ -255,8 +287,10 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
         val captured=actorTicket
         val consent=usagePermission
-        if(captured!=null && consent.enabled){
+        if(captured!=null && origin.personalized(owner,consent.enabled,settings.optBoolean("manual"))){
+            // Remember the level for continuity. A preselected level is never a preference signal.
             val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision)
+                .put("selection",if(explicit)"patient" else "continuation")
                 .put("at",System.currentTimeMillis()).put("permission",consent.revision).put("language",language)
             worker.execute{runCatching{repo.db.atomic{
                 if(current() && ChoiceOrigin.accepts(owner,captured) && PersonalGuide(repo.db,owner).permission()==consent)

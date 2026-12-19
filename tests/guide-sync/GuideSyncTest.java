@@ -468,6 +468,22 @@ public class GuideSyncTest {
     }
     static void projectionAndRanking(){
         var roles=ChoiceOrigin.INSTANCE;
+        String subject=id();
+        roles.begin(subject,"assistant");
+        var helper=roles.activity(subject);
+        ok(helper.currentFor(subject)&&!helper.personalized(subject,true,false));
+        roles.begin(subject,"patient");
+        ok(!helper.currentFor(subject));
+        var selection=roles.activity(subject);
+        ok(selection.personalized(subject,true,false));
+        ok(!selection.personalized(subject,true,true)&&!selection.personalized(subject,false,false));
+        ok(!selection.currentFor(id()));
+        roles.begin(subject,"demo");roles.begin(subject,"patient");
+        ok(!selection.currentFor(subject));
+        var pendingBoard=roles.activity(subject);
+        roles.invalidate(subject);
+        ok(!pendingBoard.personalized(subject,true,false));
+        roles.end();
         var record=new JSONObject().put("module","practice").put("exercise","memory").put("shared",true)
             .put("attempts",2).put("proof",2).put("actor","patient").put("context","joint");
         roles.project(record,record);

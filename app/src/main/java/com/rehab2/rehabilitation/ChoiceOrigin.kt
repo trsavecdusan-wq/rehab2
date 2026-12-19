@@ -33,6 +33,17 @@ object ChoiceOrigin {
     private var lastAt=0L
     private var lastRevision=0L
 
+    /** Preserve even unknown/helper origin across asynchronous photo loads.
+     * Returning to the same role after a switch is still a different session. */
+    class Activity internal constructor(private val profile:String,private val role:String,private val epoch:Long){
+        fun currentFor(owner:String)=synchronized(ChoiceOrigin){
+            owner==profile && epoch==generation && current(owner)==role
+        }
+        fun personalized(owner:String,tracking:Boolean,manual:Boolean)=
+            tracking && !manual && role=="patient" && currentFor(owner)
+    }
+    @Synchronized fun activity(profile:String)=Activity(profile,current(profile),generation)
+
     @Synchronized fun begin(profile:String,role:String){
         require(profile.isNotBlank() && role in modes)
         generation++
