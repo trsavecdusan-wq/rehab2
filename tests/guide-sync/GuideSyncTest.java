@@ -353,7 +353,33 @@ public class GuideSyncTest {
         ok(a.read(true).size()==1 && b.read(false)==null);
         rejects(()->new com.rehab2.aac.DraftJournal(db,"other"));
     }
+    static void tileBindings(){
+        var press=new com.rehab2.aac.AacTilePress();
+        var ignore=com.rehab2.aac.AacTilePress.Action.IGNORE;
+        Object tile=new String("same"), fresh=new String("same");
+        for (int i=0;i<100;i++){
+            press.begin(tile,0,10,20);
+            ok(press.finish(fresh,0,10,20,true,1,80)==ignore);
+        }
+        press.begin(tile,1,10,20);
+        ok(press.finish(tile,0,10,20,true,1,80)==ignore);
+        press.begin(tile,0,10,20);
+        press.cancel();
+        ok(press.finish(tile,0,10,20,true,1,80)==ignore);
+        press.begin(tile,0,10,20);
+        ok(press.finish(tile,0,12,140,false,1,80)==ignore);
+        press.begin(tile,0,10,20);
+        ok(press.finish(tile,0,12,21,true,3,80)==com.rehab2.aac.AacTilePress.Action.SELECT);
+        ok(press.finish(tile,0,12,21,true,3,80)==ignore);
+        press.begin(tile,0,200,20);
+        ok(press.finish(tile,0,10,20,false,3,80)==com.rehab2.aac.AacTilePress.Action.NEXT);
+        press.begin(tile,0,10,20);
+        ok(press.finish(tile,0,200,20,false,3,80)==com.rehab2.aac.AacTilePress.Action.PREVIOUS);
+        press.begin(tile,0,10,20);
+        ok(press.finish(tile,0,Float.NaN,20,true,1,80)==ignore);
+    }
     public static void main(String[] args)throws Exception{
+        tileBindings();
         draftJournal();
         verifyUsageReplay();
         var visual=new com.rehab2.aac.CaptureEvidence("patient","session","camera");

@@ -770,8 +770,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private var currentMainAacOrderedItems: List<AacItem> = emptyList()
     private var currentMainAacGridPageIndex = 0
     private var lastMainAacGridPageCount = 1
-    private var mainAacTouchStartX = 0f
-    private var mainAacTouchStartY = 0f
+    private val tilePress = com.rehab2.aac.AacTilePress()
     private var configuredMainAacGridSize: Int = 0
     private var currentMainAacPageDebugId: String = "root"
     private var coreV2HomeLayoutCurrentlyActive = false
@@ -949,7 +948,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         seekVolume = findViewById(R.id.seekVolume)
         val urgentHost = findViewById<android.widget.LinearLayout>(R.id.urgentHelpHost)
         urgentHost.addView(com.rehab2.aac.PatientHelp.button(this),android.widget.LinearLayout.LayoutParams(-1,-1))
-        urgentHost.visibility=if(com.rehab2.aac.AacIconPresentation.urgentBar(this))View.VISIBLE else View.GONE
+        findViewById<View>(R.id.compactUrgentHelp).setOnClickListener {
+            tilePress.cancel()
+            com.rehab2.aac.PatientHelp.show(this)
+        }
+        refreshHelpEntry()
         txtStatusLanguageFlag = findViewById(R.id.txtStatusLanguageFlag)
         txtStatusBatteryNetwork = findViewById(R.id.txtStatusBatteryNetwork)
         txtStatusDay = findViewById(R.id.txtStatusDay)
@@ -1172,10 +1175,23 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
+    // The full red ribbon is optional. Its compact alternative shares the same
+    // local speech dialog and never takes a communicator slot or contacts a third party.
+    private fun refreshHelpEntry() {
+        val full = com.rehab2.aac.AacIconPresentation.urgentBar(this)
+        findViewById<View>(R.id.urgentHelpHost).visibility = if (full) View.VISIBLE else View.GONE
+        findViewById<android.widget.Button>(R.id.compactUrgentHelp).apply {
+            visibility = if (full) View.GONE else View.VISIBLE
+            text = patientText("content.aac.word.help.label", patientDisplayLanguage(), "SOS")
+            contentDescription = com.rehab2.aac.PatientHelp.title(this@MainActivity)
+            if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_SP)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if(recoveryRouted)return
-        findViewById<View>(R.id.urgentHelpHost).visibility=if(com.rehab2.aac.AacIconPresentation.urgentBar(this))View.VISIBLE else View.GONE
+        refreshHelpEntry()
         com.rehab2.recovery.StartupRecovery.begin("communicator")
         mirrorHostResumed=true
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
@@ -1240,6 +1256,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     override fun onPause() {
+        tilePress.cancel()
         com.rehab2.recovery.StartupRecovery.suspendWatch()
         if(recoveryRouted){super.onPause();return}
         mirrorHostResumed=false
@@ -1524,7 +1541,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         currentMainAacItems = visibleItems
         val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
-        val topSuggestionItemId = mainAacTopSuggestionItemId(visibleItems)
         val displaySlots = mainAacDisplaySlots(visibleItems)
         mainAacTileBindings.forEachIndexed { index, binding ->
             val item = displaySlots.getOrNull(index)
@@ -1533,11 +1549,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             item?.let {
                 binding.view.background = mainAacTileBackgroundFor(it)
                 binding.view.isEnabled = true
-                bindMainAacItemLabel(binding, it, languageCode, topSuggestionItemId)
+                bindMainAacItemLabel(binding, it, languageCode)
                 bindMainAacIcon(binding, it)
                 binding.view.setOnClickListener(null)
-                binding.view.setOnTouchListener { _, event ->
-                    handleMainAacTileTouch(event, item)
+                val token = Any()
+                binding.view.setOnTouchListener { tile, event ->
+                    handleMainAacTileTouch(tile, token, event, item)
                 }
             } ?: run {
                 binding.view.contentDescription = null
@@ -1630,10 +1647,9 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun bindMainAacItemLabel(
         binding: MainAacTileBinding,
         item: AacItem,
-        languageCode: String,
-        topSuggestionItemId: String?
+        languageCode: String
     ) {
-        binding.view.contentDescription = mainAacDisplayLabel(item, languageCode, topSuggestionItemId)
+        binding.view.contentDescription = mainAacDisplayLabel(item, languageCode)
         val mode = fixedMainAacAnswerDisplayMode(item)
         (binding.label.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
             val gravity = if (mode == "text") android.view.Gravity.CENTER else android.view.Gravity.BOTTOM
@@ -1642,7 +1658,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 binding.label.layoutParams = params
             }
         }
-        val label = if (mode == "symbol") "" else mainAacDisplayLabel(item, languageCode, topSuggestionItemId)
+        val label = if (mode == "symbol") "" else mainAacDisplayLabel(item, languageCode)
         bindMainAacOverlayLabel(binding.label, label)
     }
 
@@ -1686,7 +1702,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         lastMainAacFinalItemCountAfterCap = currentMainAacItems.size
         val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
-        val topSuggestionItemId = mainAacTopSuggestionItemId(currentMainAacItems)
         mainAacTileBindings.forEachIndexed { index, binding ->
             val item = page.displaySlots.getOrNull(index)
             binding.item = item
@@ -1694,11 +1709,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             item?.let {
                 binding.view.background = mainAacTileBackgroundFor(it)
                 binding.view.isEnabled = true
-                bindMainAacItemLabel(binding, it, languageCode, topSuggestionItemId)
+                bindMainAacItemLabel(binding, it, languageCode)
                 bindMainAacIcon(binding, it)
                 binding.view.setOnClickListener(null)
-                binding.view.setOnTouchListener { _, event ->
-                    handleMainAacTileTouch(event, item)
+                val token = Any()
+                binding.view.setOnTouchListener { tile, event ->
+                    handleMainAacTileTouch(tile, token, event, item)
                 }
             } ?: run {
                 binding.view.contentDescription = null
@@ -1825,29 +1841,27 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         showMainAacItems(currentMainAacOrderedItems, resetPaging = false)
     }
 
-    private fun handleMainAacTileTouch(event: MotionEvent, item: AacItem): Boolean {
+    private fun handleMainAacTileTouch(tile: View, token: Any, event: MotionEvent, item: AacItem): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL || event.pointerCount != 1 ||
+            event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+            tilePress.cancel()
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                mainAacTouchStartX = event.rawX
-                mainAacTouchStartY = event.rawY
+                tilePress.begin(token, event.getPointerId(0), event.rawX, event.rawY)
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val previousSelectedItemId = selectedMainAacItemId
-                val deltaX = event.rawX - mainAacTouchStartX
-                val deltaY = event.rawY - mainAacTouchStartY
-                val absDeltaX = if (deltaX < 0) -deltaX else deltaX
-                val absDeltaY = if (deltaY < 0) -deltaY else deltaY
-                mainAacTouchStartX = 0f
-                mainAacTouchStartY = 0f
-                if (lastMainAacGridPageCount > 1 && absDeltaX >= RADIO_SWIPE_THRESHOLD_PX && absDeltaX > absDeltaY) {
-                    if (deltaX < 0) {
-                        showNextMainAacGridPage()
-                    } else {
-                        showPreviousMainAacGridPage()
-                    }
-                    return true
+                val inside = event.x >= 0f && event.y >= 0f && event.x < tile.width && event.y < tile.height
+                when (tilePress.finish(token, event.getPointerId(0), event.rawX, event.rawY, inside,
+                    lastMainAacGridPageCount, RADIO_SWIPE_THRESHOLD_PX.toFloat())) {
+                    com.rehab2.aac.AacTilePress.Action.IGNORE -> return true
+                    com.rehab2.aac.AacTilePress.Action.NEXT -> { showNextMainAacGridPage(); return true }
+                    com.rehab2.aac.AacTilePress.Action.PREVIOUS -> { showPreviousMainAacGridPage(); return true }
+                    com.rehab2.aac.AacTilePress.Action.SELECT -> Unit
                 }
+                val previousSelectedItemId = selectedMainAacItemId
                 com.rehab2.aac.LiveTestSession.record("tap", item.id)
                 cancelMainAacVoiceAssistantQuestion()
                 cancelMainAacGuidedAutoComplete()
@@ -1873,7 +1887,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 val resolvedSpeech = AacLocalizedTextResolver.resolveSpeakTextResult(item, languageCode)
                 val speechText = resolvedSpeech.text
                 recordLastAudioEvent(
-                    "AAC click tapId=$mainAacTapId itemId=${item.id} label=${item.labelSl} speech='${speechText.take(60)}' language=$languageCode speaksImmediately=${item.speaksImmediately}"
+                    "AAC click tapId=$mainAacTapId language=$languageCode speaksImmediately=${item.speaksImmediately}"
                 )
                 recordMainAacSpeechDiagnostics(
                     item = item,
@@ -1888,11 +1902,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 val observedPage = currentMainAacPageDebugId
                 handleMainAacItemAction(item)
                 observeMainAac(AacEventType.ICON_ACTIVATED, item.id, observedPage)
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                mainAacTouchStartX = 0f
-                mainAacTouchStartY = 0f
                 return true
             }
         }
@@ -2170,6 +2179,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     fun speakUrgentHelp(text: String, language: String, item: AacItem?) {
+        tilePress.cancel()
         mainAacTapId++
         cancelPendingMainIconSpeech()
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
@@ -3918,20 +3928,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         return AacUsageStats.sortByUsage(this, items)
     }
 
-    private fun mainAacTopSuggestionItemId(items: List<AacItem>): String? {
-        if(com.rehab2.aac.LiveQuestionChoices.questionActive())return null
-        if (currentMainAacPageDebugId.startsWith("children:") ||
-            currentMainAacPageDebugId.startsWith("guided:")
-        ) {
-            return AacUsageStats.topSuggestion(this, items.map { item -> item.id })
-        }
-        return null
-    }
-
+    // Suggestions have their own surface. Unattributed usage totals must never decorate a fixed caption.
     private fun mainAacDisplayLabel(
         item: AacItem,
-        languageCode: String,
-        topSuggestionItemId: String?
+        languageCode: String
     ): String {
         if (currentMainAacPageDebugId == "help_shortcuts" && item.id == "please") {
             return patientText("content.aac.moreOptions", languageCode, AacLocalizedTextResolver.resolveLabel(item, languageCode))
@@ -3948,12 +3948,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 else -> ""
             }
         }
-        return if (item.id == topSuggestionItemId && safeLabel.isNotBlank()) {
-            val label = safeLabel
-            "\u2b50 $label"
-        } else {
-            safeLabel
-        }
+        return safeLabel
     }
 
     private fun fixedMainAacAnswerDisplayMode(item: AacItem): String? {
@@ -4430,6 +4425,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         findViewById<View>(android.R.id.content).findViewWithTag<TextView>("monitoring_state_848")?.text=uiText("screen.monitor.d1ad7a9f79e5")
         com.rehab2.camera.PatientModules.apply(this)
         com.rehab2.aac.PatientHelp.refresh(this)
+        refreshHelpEntry()
         refreshRadioLabels()
     }
 
