@@ -8,11 +8,20 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: Brez sprememb ikon do potrjenih pripomb uporabnika
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: SM-T575 potrebuje enkratno lokalno potrditev lastništva. Dovoljenje USB na SM-X306B je potrjeno. Osebnih kod ne pošiljaj.
-SAFE_WORK_WHILE_WAITING: Lokalni preizkusi z ločenimi podatki. Brez javnega OTA.
+USER_ACTION: Pred nadaljevanjem dela z osebnimi podatki preveriti varnost delovne postaje. Do takrat brez osebnih kod ali povezovanja naprav.
+SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez podpisovanja. Brez javnega OTA.
 TEST_RESULTS: VERIFIED 1092 / 11280 na treh napravah, vključno s kopijami in kontrolnimi vsotami. LAB dva celotna klica z igro in učenjem. FAILED_TEST odzivnost zagona LabActivity na SM-T575. Produkcijska skupina BLOCKED. S0 PARTIAL.
 UPDATED_AT: 2026-12-19
 ```
+
+## 19. 12. 2026 · S0.5 in SYNC03 po izpadu
+
+- VERIFIED · [GitHub Actions 50434476343](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50434476343) je zaključil vsa tri opravila preverjanja. Razvojna gradnja na gostovanem izvajalcu je trajala 2 min 51 s. Preverjanja prevedene aplikacije vključujejo 32 preverjanj izbiranja posodobitve, lokalizacije diagnostike in zasebnosti napak. Namerno izpuščena podpisana redna izdaja in objava. Artefakt debug ni nadgradnja za uporabnikove naprave.
+- Na razvojnem GitHubu sta shranjena prvotna zaščitena sprememba 0514d157 in omejitev lokalnega dela 98c17f45. Ločena kopija izvornih sprememb ostaja lokalna. Nobena naprava v tej etapi ni nadgrajena. Navedba 1092 je zadnja predhodna meritev.
+- [Prvi poskus](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50433942869) je odkril dve manjkajoči postavki v inventarju. Pregledani so štirje dostopi ProfileExchange do šifrirane baze za stanje in dogodke profila ter en zapis ReviewedCatalog v začasni predpomnilnik šifriranih delov. Cilj tega zapisa ni aktivni katalog. Nadzor sprememb inventarja ostaja obvezen. Popis sam ne dokazuje popolnosti varnostne kopije.
+- [Ponovitev b8e113c1](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50434476343) je potrdila register 55 odprtih zahtev, 216 strežniških testov brez napak, popis dostopov do shrambe ter sintetična preverjanja ključa, izgube dela predpomnilnika in ponovnega zagona. Po zamenjavi dovoljenja ali novem procesu se prejšnji čas preverjanja ne šteje za dokaz popolnosti kataloga. Preverjanje je potrebno tudi po 24 urah ali pri ročni zahtevi.
+- Prvi dostop zdaj sprejme tudi pravilno ločene skupine po osem znakov in razloči neustrezno dolžino, obliko, spremembo arhiva in zavrnitev. Veljavna overitev celotne obstoječe kopije ostaja obvezna. Skrbniški vnosi se ne shranjujejo v stanje pogledov. Vzrok uporabnikove zavrnitve na 1092 ni dokazan. Potrebna je fizična potrditev in brez nje ni sprememb povezav ali podatkov.
+- Pred nadaljevanjem preveri [varnost delovne postaje](docs/WORKSTATION_SAFETY.md). Nato ponovno preveri naprave, zaščitene seje, kopije in načrt povrnitve. Za prvi skupni prenos sta obvezna nova primerjava obeh popisov in uporabnikov končni katalog. Skupno zvonjenje v produkciji ostaja blokirano do potrditve registrirane identitete. Drugih funkcij nismo označili za sprejete.
 
 ## 19. 12. 2026 · zaustavitev lokalnih gradenj po prisilnem izklopu
 

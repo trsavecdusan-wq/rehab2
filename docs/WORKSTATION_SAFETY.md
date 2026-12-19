@@ -28,6 +28,16 @@ Začetni commit f879eba0. Poleg 15 spremenjenih datotek so bile 3 nove. Vseh 18 
 5. Uporabi GitHub Actions na razvojni veji. Delovni tok Android Build and Release naj se izvede ob naslednjem dogovorjenem razvojnem potisku brez oznake za javno izdajo. Na gostujočem izvajalcu uporabi največ dva delavca na ukaz Gradle in največ 4096 MiB kupa. Preveri izvorni commit, rezultate, podpis in zgoščeno vrednost artefakta. Za fizične preizkuse veljajo vsa varovala AGENTS.md. Ob nedosegljivem CI ne preklopi na lokalno gradnjo.
 6. V tej diagnostiki niso bile sprožene gradnje, emulatorji, objave ali namestitve. Prihodnja gradnja na GitHubu bo prvi izvedbeni preizkus spremenjenih nastavitev. Prejšnji poskus zagona sintetične aplikacije na emulatorju je bil neuspešen. Funkcije SYNC03 in prvega dostopa niso fizično potrjene.
 
+## Nadaljnje preverjanje po izpadu
+
+Po zagonu Windows ob 01.55 se je ob 02.10 pojavil proces ukazne lupine brez argumentov. Njegov nadrejeni proces se je že končal. Zapis o ustvaritvi procesa manjka. Ob 02.40 je imel 2381,8 MiB zasebnega dodeljenega pomnilnika, 1,7 MiB celotnega delovnega nabora in 1,1 MiB zasebnega delovnega nabora. V ločenem petsekundnem vzorcu je porabil 35,3 % celotnega procesorja. Ni potrjeno, da pripada razvoju. Njegov čas zagona izključuje ta primerek kot neposreden vzrok prejšnje zamrznitve. Pri naslednjem pregledu ni bilo preostalih procesov Gradle, Kotlin ali emulatorja.
+
+Ob 02.46 je lokalno varovalo pri 1476 MiB in 92 % CPE ustavilo opravilo pred izvajanjem. Ob 02.54 je bilo razpoložljivih 1415 MiB, CPE 92 %, dejavnost diska 0 % in prostega prostora 31,87 GiB. Lokalno testiranje in podpisovanje ostaneta zadržani do razjasnitve nenavadne dejavnosti in ustrezne meritve. Podrobnosti pregleda naprave ostanejo lokalne.
+
+Pregled `-Task Limits` preverja pragove, zavrnitev manjkajočih meritev, zasedeni zaklep ter zavrnitev zagona obeh vstopnih točk Windows. Konfiguracijo Gradla in skript za POSIX preveri statično. `-Task OwnerView` preverja prikaz izključno s sintetičnimi podatki. Zaklep velja za opravila tega orodja v isti seji Windows. Ne preprečuje zagona vse programske opreme zunaj projekta.
+
+[Oddaljeni preizkus na Windows](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50434476343/job/155615639080) je uspel. Oznaka `[verify only]` v sporočilu razvojnega commita izključi podpisovanje na veji. Preverjanje šifriranega kataloga in prvega dostopa poteka ločeno od pridobivanja Androidovih odvisnosti. Ob napaki oddaljenega izvajalca ostane lokalna gradnja prepovedana.
+
 ## Možno čiščenje po ločeni odobritvi
 
 Pred odstranitvijo preveri, da nobena gradnja, preizkus ali lokalno razvojno okolje ne uporablja datotek. Ponovno preveri dejanske poti. Mape so v tej delovni kopiji brez sledene vsebine in ob pregledu niso vsebovale zaznanih podpisnih datotek, paketov ali arhivov. Nekateri lokalni preizkusi uporabljajo vmesne datoteke, zato bi po čiščenju potrebovali ponovno pridobitev rezultatov iz CI.
