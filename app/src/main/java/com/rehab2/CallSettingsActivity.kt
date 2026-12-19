@@ -28,15 +28,18 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private lateinit var patient: String
     private lateinit var root: LinearLayout
     private var grantBusy=false
-    private var bookmarkRequest:Boolean?=null
+    private data class Requested(val owner:String,val tv:Boolean,val music:Boolean)
+    private var bookmarkRequest:Requested?=null
     private fun grantDialog(){
         if(grantBusy || patient!=CallContactStore.patient(this) || com.rehab2.calls.CallNetwork.peer(this))return
         fun label(key:String)=t("profile.sync.$key")
         val bookmarks=CheckBox(this).apply{text=label("tvApproval");isChecked=false;isSaveEnabled=false}
-        AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp")).setView(bookmarks)
+        val music=CheckBox(this).apply{text=label("musicApproval");isChecked=false;isSaveEnabled=false}
+        val options=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(bookmarks);addView(music)}
+        AlertDialog.Builder(this).setTitle(label("access")).setMessage(label("accessHelp")).setView(ScrollView(this).apply{addView(options)})
             .setNegativeButton(t("call.back"),null)
-            .setNeutralButton(label("export")){_,_->bookmarkRequest=bookmarks.isChecked;requestDocument.launch("REHAB-request.json")}
-            .setPositiveButton(label("import")){_,_->bookmarkRequest=bookmarks.isChecked;chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
+            .setNeutralButton(label("export")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked);requestDocument.launch("REHAB-request.json")}
+            .setPositiveButton(label("import")){_,_->bookmarkRequest=Requested(patient,bookmarks.isChecked,music.isChecked);chooseApproval.launch(arrayOf("application/json","application/octet-stream"))}
             .show()
     }
 
@@ -53,9 +56,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if(uri!=null && scope!=null)processGrant(uri,true,scope)
     }
 
-    private fun processGrant(uri:android.net.Uri,install:Boolean,bookmarks:Boolean){
+    private fun processGrant(uri:android.net.Uri,install:Boolean,scope:Requested){
         if(!::patient.isInitialized || grantBusy || isFinishing || isDestroyed ||
-            patient!=CallContactStore.patient(this) || uri.scheme!="content")return
+            patient!=scope.owner || patient!=CallContactStore.patient(this) || uri.scheme!="content")return
         val owner=patient
         val app=applicationContext
         grantBusy=true
@@ -75,9 +78,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         check(size in 1..8192)
                         buffer.copyOf(size)
                     }
-                    try{registration.install(app,owner,packet,bookmarks)}finally{packet.fill(0)}
+                    try{registration.install(app,owner,packet,scope.tv,scope.music)}finally{packet.fill(0)}
                 }else{
-                    val request=registration.request(app,owner,bookmarks)
+                    val request=registration.request(app,owner,scope.tv,scope.music)
                     checkNotNull(app.contentResolver.openOutputStream(uri,"wt")).use{it.write(request)}
                 }
             }.isSuccess

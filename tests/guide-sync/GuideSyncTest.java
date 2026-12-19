@@ -1147,6 +1147,87 @@ public class GuideSyncTest {
         roles.end();
         System.out.println("Answer pause OK "+(checks-before)+" checks");
     }
+    static void musicBookmarks()throws Exception{
+        int start=checks;
+        var prefs=com.rehab2.music.MusicPreferences.INSTANCE;
+        byte[] music=new byte[65539];new Random(321).nextBytes(music);
+        String source=prefs.fingerprint(new java.io.ByteArrayInputStream(music),music.length,()->true);
+        ok(source.matches("[0-9a-f]{64}"));
+        ok(source.equals(prefs.fingerprint(new java.io.ByteArrayInputStream(music.clone()),music.length,()->true)));
+        byte[] changed=music.clone();changed[changed.length-1]^=1;
+        ok(!source.equals(prefs.fingerprint(new java.io.ByteArrayInputStream(changed),changed.length,()->true)));
+        for(long n:new long[]{-1,0,music.length-1,music.length+1,128L*1024*1024+1})
+            rejects(()->prefs.fingerprint(new java.io.ByteArrayInputStream(music),n,()->true));
+        var blocks=new java.util.concurrent.atomic.AtomicInteger();
+        rejects(()->prefs.fingerprint(new java.io.ByteArrayInputStream(music),music.length,()->blocks.incrementAndGet()<2));
+        ok(blocks.get()==2);
+        for(boolean tv:List.of(true,false))for(boolean audio:List.of(true,false)){
+            int v=TvBookmarks.Companion.scope(tv,audio);
+            ok(v==(tv?(audio?6:4):(audio?5:3)));
+            ok(TvBookmarks.Companion.permitted(v,false)==tv && TvBookmarks.Companion.permitted(v,true)==audio);
+        }
+        String shared=id(),a=id(),b=id(),firstId=id(),secondId=id();
+        var left=new RehabDatabase();var right=new RehabDatabase();
+        for(String owner:List.of(a,b)){
+            (owner.equals(a)?left:right).put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        }
+        right.put(b,"state","music_preferences",0,prefs.snapshot(b,Set.of(secondId)));
+        var pa=new PersonalGuide(left,a).permission();var pb=new PersonalGuide(right,b).permission();
+        var key=KeyGenerator.getInstance("AES").generateKey();
+        var la=new OutboxScope("first",pa.getRevision(),"scope","left");
+        var lb=new OutboxScope("second",pb.getRevision(),"scope","right");
+        var out=new ProfileJournal(left,a,shared,7,la,()->key);
+        var in=new ProfileJournal(right,b,shared,7,lb,()->key);
+        var first=new TvBookmarks(left,a,shared,7,true);
+        var second=new TvBookmarks(right,b,shared,7,true);
+        var tv=new TvBookmarks(right,b,shared,7);
+        var initial=first.read(source);
+        var added=first.edit(source,initial,true,out,()->true);
+        var id=out.pending().get(0).getString("eventId");
+        var sent=out.forDispatch(id,pa,5);
+        ok(!sent.toString().contains(source) && !sent.has("media"));
+        var transfer=GuideExchange.INSTANCE;
+        for(int v:new int[]{1,2,3,4,7}){
+            rejects(()->in.receive(0,page(sent,1),true,(delta,bytes)->{
+                transfer.checkedActivity(delta.kind,delta.eventId,bytes,v,null);return Unit.INSTANCE;
+            }));
+            ok(in.cursor()==0 && second.read(source).equals(initial));
+        }
+        in.receive(0,page(sent,1),true,(delta,bytes)->{
+            var payload=transfer.checkedActivity(delta.kind,delta.id,bytes,5,null);
+            ok(payload.length()==5 && payload.get("media").equals("music") && !payload.toString().contains(firstId));
+            rejects(()->tv.apply(delta.id,payload));
+            rejects(()->transfer.checkedActivity(delta.kind,delta.id,encodeActivity(new JSONObject(payload.toString()).put("path","dummy")),6,null));
+            rejects(()->transfer.checkedActivity(delta.kind,delta.id,encodeActivity(new JSONObject(payload.toString()).put("media","TV")),6,null));
+            second.apply(delta.id,payload);
+            return Unit.INSTANCE;
+        });
+        var restarted=new TvBookmarks(right,b,shared,7,true);
+        ok(restarted.read(source).equals(added) && tv.read(source).equals(initial));
+        ok(new TvBookmarks(right,b,shared,8,true).read(source).equals(initial));
+        ok(new TvBookmarks(right,a,shared,7,true).read(source).equals(initial));
+        var removed=restarted.edit(source,added,false,in,()->true);
+        var undo=in.forDispatch(in.pending().get(0).getString("eventId"),pb,5);
+        out.receive(0,page(undo,1),true,(delta,bytes)->{
+            first.apply(delta.id,transfer.checkedActivity(delta.kind,delta.id,bytes,5,null));return Unit.INSTANCE;
+        });
+        ok(!removed.getStarred() && first.read(source).equals(removed));
+        in.receive(1,page(sent,2),true,(delta,bytes)->{
+            restarted.apply(delta.id,transfer.checkedActivity(delta.kind,delta.id,bytes,5,null));return Unit.INSTANCE;
+        });
+        ok(restarted.read(source).equals(removed));
+        ok(prefs.favorites(b,right.record(b,"state","music_preferences").getValue()).equals(Set.of(secondId)));
+        ok(new PersonalGuide(left,a).events(false).isEmpty() && new PersonalGuide(right,b).events(false).isEmpty());
+        String concurrent=id();
+        var vote=new JSONObject().put("eventId",concurrent).put("source",source).put("star",true).put("parents",new JSONArray());
+        rejects(()->transfer.checkedActivity("favorite",concurrent,encodeActivity(vote),5,null));
+        tv.apply(concurrent,transfer.checkedActivity("favorite",concurrent,encodeActivity(vote),6,null));
+        restarted.apply(concurrent,transfer.checkedActivity("favorite",concurrent,encodeActivity(vote.put("media","music")),6,null));
+        ok(restarted.conflicts()==1 && tv.conflicts()==0 && tv.read(source).getStarred());
+        ok(restarted.edit(source,restarted.read(source),false,in,()->true).equals(restarted.read(source)));
+        ok(restarted.conflicts()==0 && tv.read(source).getStarred());
+        System.out.println("Music bookmark transactions OK "+(checks-start)+" checks");
+    }
     static void tvBookmarks()throws Exception{
         int start=checks;
         String shared=id(),a=id(),b=id(),source="1".repeat(64),other="2".repeat(64);
@@ -1305,6 +1386,7 @@ public class GuideSyncTest {
     public static void main(String[] args)throws Exception{
         verifiedGameHelp();
         tvBookmarks();
+        musicBookmarks();
         answerPause();
         verifiedPhotoApproval();
         checkedProjection();

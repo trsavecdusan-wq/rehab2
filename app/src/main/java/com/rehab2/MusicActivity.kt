@@ -14,6 +14,7 @@ import com.rehab2.aac.AacPatientImages
 import com.rehab2.calls.CallLobby
 import com.rehab2.calls.CallNetwork
 import com.rehab2.data.RehabDatabase
+import com.rehab2.data.ProfileExchange
 import com.rehab2.music.*
 import com.rehab2.patient.PatientUsage
 import com.rehab2.patient.UsageStore
@@ -30,7 +31,9 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var lobby:CallLobby?=null
     private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
-    private var foreground=false
+    @Volatile private var foreground=false
+    @Volatile private var bookmarkView=0L
+    private val scans=java.util.concurrent.Executors.newSingleThreadExecutor()
     @Volatile private var closed=false
     private var revision=0L
     private var tracks=emptyList<LocalMusicTrack>()
@@ -104,7 +107,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             library()
         },{status.text=t("storageError")})}}
     }
-    private fun page(){playButton=null;rhythmButton=null;cover=null
+    private fun page(){bookmarkView++;playButton=null;rhythmButton=null;cover=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
         shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -133,6 +136,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }}
         button(t(if(favoritesOnly)"all" else "favorites")){favoritesOnly=!favoritesOnly;shown=20;library()}
+        sharedButton(null)
         val list=tracks.filter{!favoritesOnly||it.id in favorites}.sortedByDescending{it.id in favorites}
         if(list.isEmpty())status.text=t("noFavorites")
         list.take(shown).forEach{track->button((if(track.id in favorites)"★ " else "♫ ")+track.displayName){select(track)}}
@@ -198,6 +202,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             };updatePlayback()
         }.apply{isEnabled=player!=null&&!failed}
         button(t(if(track.id in favorites)"removeFavorite" else "addFavorite")){toggleFavorite(track)}
+        sharedButton(track)
         val toggle=CheckBox(this).apply{RehabDesign.text(this);text=t("rhythm");textSize=21f;minHeight=dp(60);isChecked=rhythmEnabled
             setOnCheckedChangeListener{_,value->rhythmEnabled=value;rhythmButton?.visibility=if(value)View.VISIBLE else View.GONE}}
         root.addView(toggle)
@@ -207,6 +212,102 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         root.addView(TextView(this).apply{RehabDesign.text(this);text=t("rhythmHelp");textSize=16f})
         button(t("chooseOther")){releasePlayer();selected=null;picture=null;library()}
         updatePlayback()
+    }
+    // Existing local stars are never sent or replaced. Resolve only files
+    // selected in this view. Do not block playback, calls or tracking writes.
+    private fun contentKey(track:LocalMusicTrack,valid:()->Boolean):String{
+        val file=store.resolveTrack(track)
+        val length=file.length()
+        val modified=file.lastModified()
+        check(length>0 && (track.sizeBytes<=0 || length==track.sizeBytes))
+        val digest=file.inputStream().use{MusicPreferences.fingerprint(it,length,valid)}
+        check(valid() && file.length()==length && file.lastModified()==modified && store.resolveTrack(track)==file)
+        return digest
+    }
+    private fun sharedButton(track:LocalMusicTrack?){
+        val view=bookmarkView
+        val app=applicationContext
+        val shared=button(""){}.apply{visibility=View.GONE}
+        fun valid()=view==bookmarkView && !closed
+        scans.execute{
+            if(!valid())return@execute
+            val access=runCatching{ProfileExchange.bookmarks(app,owner,emptyList(),true)}.getOrNull()?:return@execute
+            val key=if(track==null)null else runCatching{contentKey(track,::valid)}.getOrNull()
+            val marks=if(key==null)access else runCatching{
+                ProfileExchange.bookmarks(app,owner,listOf(key),true)
+            }.getOrNull()?:return@execute
+            runOnUiThread{
+                if(!valid() || !current() || !access.grant.active() || access.grant!=marks.grant)return@runOnUiThread
+                shared.visibility=View.VISIBLE
+                if(track==null){
+                    shared.text=t("sharedList")
+                    shared.setOnClickListener{if(valid() && actionable())sharedPage(marks,0)}
+                    return@runOnUiThread
+                }
+                if(key==null){shared.text=t("sharedUnavailable");shared.isEnabled=false;return@runOnUiThread}
+                val before=marks.rows.getValue(key)
+                shared.text=t(when{before.conflict->"reviewShared";before.starred->"dropShared";else->"addShared"})
+                fun edit(star:Boolean){
+                    if(!valid() || !actionable() || !shared.isEnabled)return
+                    shared.isEnabled=false
+                    scans.execute{
+                        val ok=runCatching{
+                            check(valid() && foreground && contentKey(track){valid() && foreground}==key)
+                            ProfileExchange.editBookmark(app,marks,key,star){valid() && foreground}
+                        }.isSuccess
+                        runOnUiThread done@{
+                            if(!valid() || !current())return@done
+                            if(!ok)Toast.makeText(this,t("sharedChanged"),Toast.LENGTH_LONG).show()
+                            detail()
+                        }
+                    }
+                }
+                shared.setOnClickListener{
+                    if(!valid() || !actionable())return@setOnClickListener
+                    if(!before.conflict)edit(!before.starred)
+                    else androidx.appcompat.app.AlertDialog.Builder(this).setTitle(track.displayName)
+                        .setMessage(t("reviewShared"))
+                        .setPositiveButton(t("addShared")){_,_->edit(true)}
+                        .setNegativeButton(t("dropShared")){_,_->edit(false)}
+                        .setNeutralButton(t("cancelShared"),null).show()
+                }
+            }
+        }
+    }
+
+    private fun sharedPage(viewState:ProfileExchange.Marks,offset:Int){
+        page()
+        val view=bookmarkView
+        fun valid()=bookmarkView==view && foreground && !closed && viewState.grant.active()
+        button(t("all")){favoritesOnly=false;library()}
+        status.text=t("loading")
+        val part=tracks.drop(offset).take(20)
+        val app=applicationContext
+        scans.execute{
+            val rows=runCatching{
+                val keys=part.map{track->
+                    check(valid())
+                    track to runCatching{contentKey(track,::valid)}.getOrNull()
+                }
+                val results=checkNotNull(ProfileExchange.bookmarks(app,owner,keys.mapNotNull{it.second}.distinct(),true))
+                check(viewState.grant==results.grant)
+                keys.map{(track,key)->track to key?.let{results.rows.getValue(it)}}
+            }.getOrNull()
+            runOnUiThread done@{
+                if(bookmarkView!=view || !current())return@done
+                if(!valid() || rows==null){status.text=t("sharedChanged");return@done}
+                val found=rows.filter{it.second?.starred==true || it.second?.conflict==true}
+                status.text=t(if(found.isEmpty())"sharedNone" else "sharedList")
+                if(rows.any{it.second==null})status.append("\n"+t("sharedUnavailable"))
+                for((track,mark) in found){
+                    button((if(mark?.conflict==true)"? " else "★ ")+track.displayName){
+                        if(valid())select(track) else library()
+                    }
+                }
+                if(offset>0)button(t("previousShared")){sharedPage(viewState,maxOf(0,offset-20))}
+                if(offset+part.size<tracks.size)button(t("more")){sharedPage(viewState,offset+part.size)}
+            }
+        }
     }
     private fun toggleFavorite(track:LocalMusicTrack){
         if(favoritePending)return
@@ -238,7 +339,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         if(::db.isInitialized&&CallNetwork.enabled(this))lobby=CallLobby(this){pause()}
     }
     override fun onPause(){foreground=false;pause();lobby?.close();lobby=null;super.onPause()}
-    override fun onDestroy(){releasePlayer();closed=true;handler.removeCallbacksAndMessages(null)
+    override fun onDestroy(){releasePlayer();closed=true;scans.shutdownNow();handler.removeCallbacksAndMessages(null)
         if(::db.isInitialized)worker.execute{db.close()};worker.shutdown();super.onDestroy()}
     private inner class Cover:View(this@MusicActivity){private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         init{contentDescription=t("cover")}

@@ -130,3 +130,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 
 - [ ] AI16 in AI18. Na ločenem testnem profilu uporabi umetno sliko v sestavljanki. Po štirih zaključenih vajah z večkratno pomočjo preveri ponujeno zahtevnost. Ponovi z drugo vsebino pod istim ID in z drugo fotografijo. Prejšnja pomoč ne sme več vplivati na ponudbo. Preveri še vlogo pomočnika, drugi jezik in prostovoljni dejavnosti kavarne ter spominov.
 - [ ] SYNC06. Po dveh nasprotujočih si izbirah TV-zvezdice preveri število odprtih odločitev v zaščitenem pregledu sinhronizacije. Po izrecni razrešitvi in uskladitvi mora na obeh napravah izginiti samo to neskladje.
+
+### SYNC02, SYNC06 · glasba in TV na ločenih sintetičnih profilih
+
+- [ ] Preizkusi ločena dovoljenja za dejavnosti (v3), TV (v4), glasbo (v5) ter obe vrsti (v6). Preveri skrbniški izvoz in uvoz na obeh napravah, zavrnitev napačnega profila, nepodpisane spremembe odobritve in zavrnitev telefona. Uporabi samo preizkusnega izdajatelja in strežnik.
+- [ ] Isti sintetični posnetek uvozi pod različnima imenoma. Drugemu posnetku enake dolžine daj enako ime. V podrobnostih prvega označi skupno priljubljeno skladbo. Na drugi tablici v pregledu skupnih priljubljenih preveri pravilno ujemanje in odstrani oznako. Stari lokalni oznaki, izvirniki in priporočila ostanejo nespremenjeni.
+- [ ] Ponovi v obeh smereh brez omrežja s ponovnim zagonom, pri sočasnem urejanju, preklicu dovoljenja in po menjavi profila. Potrdi ločen prikaz sporov, zavrnitev datoteke nad 128 MiB ter odzivnost med branjem in med klicem. Brez avtomatske selitve starih oznak v nov obseg pravic.

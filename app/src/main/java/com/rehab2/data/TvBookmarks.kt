@@ -11,9 +11,9 @@ import java.util.UUID
  * Bookmarks can decorate an existing approved source, never launch or add it.
  * A write replaces only the versions its author actually saw. Concurrent
  * decisions survive until the user resolves them. A replay is not a new edit. */
-internal class TvBookmarks(
+internal class TvBookmarks @JvmOverloads constructor(
     private val db:RehabDatabase, private val local:String,
-    private val shared:String,private val epoch:Long
+    private val shared:String,private val epoch:Long, private val music:Boolean=false
 ) {
     companion object {
         private val hex=Regex("[a-f0-9]{64}")
@@ -28,15 +28,21 @@ internal class TvBookmarks(
                 key
             }.also{require(it==it.distinct().sorted())}
         }
-        fun checkWire(id:String,value:JSONObject) {
+        fun permitted(version:Int,music:Boolean)=version==6 || version==if(music)5 else 4
+        fun scope(tv:Boolean,music:Boolean)=3+(if(tv)1 else 0)+(if(music)2 else 0)
+        // The encrypted payload distinguishes the two kinds. Keep the existing
+        // four-field TV format unchanged and never accept a guessed discriminator.
+        fun checkWire(id:String,value:JSONObject,version:Int) {
+            val music=value.has("media")
+            require(permitted(version,music) && (!music || value.get("media")=="music"))
             GuideExchange.validateId(id)
-            require(value.length()==4 && value.get("eventId")==id && value.opt("star") is Boolean)
+            require(value.length()==(if(music)5 else 4) && value.get("eventId")==id && value.opt("star") is Boolean)
             require(value.opt("source") is String && value.getString("source").matches(hex))
             require(id !in parents(value))
         }
     }
 
-    private val space=digest("tv-v1:$shared:$epoch")
+    private val space=digest((if(music)"music-v1:" else "tv-v1:")+"$shared:$epoch")
     private fun key(source:String):String{
         require(source.matches(hex))
         return "tv_"+digest("$space:$source")
@@ -64,7 +70,7 @@ internal class TvBookmarks(
 
     /** Caller holds the transaction that also commits the encrypted cursor or outbox. */
     fun apply(id:String,value:JSONObject){
-        checkWire(id,value)
+        checkWire(id,value,if(music)5 else 4)
         val source=value.getString("source")
         val key=key(source)
         val row=db.record(local,"state",key)
@@ -95,6 +101,7 @@ internal class TvBookmarks(
         val id=UUID.randomUUID().toString()
         val value=JSONObject().put("eventId",id).put("source",source).put("star",star)
             .put("parents",JSONArray(parents))
+        if(music)value.put("media","music")
         apply(id,value)
         val bytes=value.toString().toByteArray(Charsets.UTF_8)
         try{journal.enqueue(ProfileDelta(shared,"favorite",id,id,0,false),bytes)}

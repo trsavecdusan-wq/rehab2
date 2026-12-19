@@ -35,6 +35,8 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
         }
         appendLine()
         appendLine(label(if(s.tvConflicts==null)"scope" else "tvScope"))
+        if(s.musicConflicts!=null)appendLine(label("musicScope"))
+        if((s.musicConflicts?:0)>0)appendLine(label("musicConflict")+" "+s.musicConflicts)
         if((s.tvConflicts?:0)>0)appendLine(label("tvConflict")+" "+s.tvConflicts)
         append(label(s.catalogState))
         if(s.catalogState=="staged")append(" "+time(s.verified))

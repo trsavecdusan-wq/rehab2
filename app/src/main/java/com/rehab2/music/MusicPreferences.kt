@@ -6,6 +6,28 @@ import java.util.UUID
 
 /** Patient-owned favourites, independent of the existing device-local imported library. */
 object MusicPreferences {
+    // Only opened through LocalMusicStore.resolveTrack, on a worker. Hash the
+    // complete file or decline the match. Do not equate titles, paths or sizes.
+    const val maxBytes=128L*1024L*1024L
+    fun fingerprint(input:java.io.InputStream,expected:Long,active:()->Boolean):String{
+        require(expected in 1..maxBytes)
+        val digest=java.security.MessageDigest.getInstance("SHA-256")
+        digest.update("rehab:music:file:v1:".toByteArray(Charsets.UTF_8))
+        val buffer=ByteArray(32768)
+        var left=expected
+        try{
+            while(left>0){
+                check(active())
+                val count=input.read(buffer,0,minOf(left,buffer.size.toLong()).toInt())
+                check(count>0)
+                digest.update(buffer,0,count)
+                left-=count
+            }
+            check(active() && input.read()==-1)
+            return digest.digest().joinToString(""){"%02x".format(it)}
+        }finally{buffer.fill(0)}
+    }
+
     fun favorites(owner:String,value:JSONObject?):Set<String> {
         require(UUID.fromString(owner).toString()==owner)
         if(value==null)return emptySet()

@@ -41,7 +41,7 @@ internal object ProfileExchange {
         val grant=Grant(local,row.getString("shared"),row.getLong("epoch"),row.getString("device"),row.getLong("permission"),
             row.optString("catalog",""),row.optString("inventory",""),row.optString("enrollment",""),
             row.optLong("start",0),row.optLong("end",Long.MAX_VALUE),row.optInt("exchangeVersion",2))
-        check(grant.version==2 || (grant.version in 3..4 && row.has("enrollment")))
+        check(grant.version==2 || (grant.version in 3..6 && row.has("enrollment")))
         if(row.has("enrollment"))check(grant.pin.matches(Regex("[a-f0-9]{64}")) &&
             row.getLong("end")>row.getLong("start") && row.getString("profile")==local)
         check(grant.shared.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")) && grant.epoch>0 &&
@@ -51,22 +51,22 @@ internal object ProfileExchange {
 
     /** No new route from a remote bookmark. The UI supplies the IDs of
      * already approved sources. Nothing from v2/v3 enables this feature. */
-    data class Marks(val grant:Grant,val rows:Map<String,TvBookmarks.Mark>)
-    fun bookmarks(c:Context,local:String,ids:List<String>):Marks?{
-        val g=current(c,local)?.takeIf{it.version==4 && it.active()}?:return null
+    data class Marks(val grant:Grant,val rows:Map<String,TvBookmarks.Mark>,val music:Boolean)
+    fun bookmarks(c:Context,local:String,ids:List<String>,music:Boolean=false):Marks?{
+        val g=current(c,local)?.takeIf{TvBookmarks.permitted(it.version,music) && it.active()}?:return null
         require(ids.size<=48)
         return RehabDatabase(c).use{db->
             g.requireCurrent(c)
             if(!g.authorized(db))return@use null
-            val stars=TvBookmarks(db,local,g.shared,g.epoch)
+            val stars=TvBookmarks(db,local,g.shared,g.epoch,music)
             val snapshot=db.atomic{ids.associateWith{stars.read(it)}}
             g.requireCurrent(c)
-            if(g.authorized(db))Marks(g,snapshot) else null
+            if(g.authorized(db))Marks(g,snapshot,music) else null
         }
     }
     fun editBookmark(c:Context,marks:Marks,id:String,star:Boolean,active:()->Boolean){
         val g=marks.grant
-        require(g.version==4 && active())
+        require(TvBookmarks.permitted(g.version,marks.music) && active())
         g.requireCurrent(c)
         RehabDatabase(c).use{db->
             fun permitted():Boolean{
@@ -77,7 +77,7 @@ internal object ProfileExchange {
                 check(permitted())
                 g.key(c)
             }
-            TvBookmarks(db,g.local,g.shared,g.epoch).edit(id,marks.rows.getValue(id),star,journal,::permitted)
+            TvBookmarks(db,g.local,g.shared,g.epoch,marks.music).edit(id,marks.rows.getValue(id),star,journal,::permitted)
         }
     }
 
@@ -102,7 +102,7 @@ internal object ProfileExchange {
 
     data class Status(val result:String,val last:Long=0,val pending:Int=0,val conflicts:Int=0,
                       val devices:JSONArray=JSONArray(),val checked:Long=0,val catalogState:String="local",val verified:Long=0,
-                      val tvConflicts:Int?=null)
+                      val tvConflicts:Int?=null,val musicConflicts:Int?=null)
     fun status(c:Context,patient:String):Status {
         val g=current(c,patient)?:return Status("disabled")
         if(!g.active())return Status("denied")
@@ -118,7 +118,8 @@ internal object ProfileExchange {
             }
             Status(row.optString("result","none"),row.optLong("last"),states.count{it=="pending"},
                 states.count{it=="conflict"},row.optJSONArray("devices")?:JSONArray(),row.optLong("checked"),catalogState(row,g),row.optLong("verified"),
-                if(g.version==4 && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch).conflicts() else null)
+                if(TvBookmarks.permitted(g.version,false) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch).conflicts() else null,
+                if(TvBookmarks.permitted(g.version,true) && scope!=null)TvBookmarks(db,g.local,g.shared,g.epoch,true).conflicts() else null)
         }
     }
 
@@ -206,7 +207,7 @@ internal object ProfileExchange {
                 try{journal.enqueue(ProfileDelta(grant.shared,kind,id,id,0,false),bytes)}finally{bytes.fill(0)}
                 remaining--
             }
-            val reviewed=server.optInt("exchangeVersion",1) in 2..4
+            val reviewed=server.optInt("exchangeVersion",1) in 2..6
             val version=if(reviewed)grant.version else 1
             if(reviewed){
                 guide.resetEvent(permission)?.let{offer("progress",it.getString("eventId"),it)}
@@ -284,8 +285,9 @@ internal object ProfileExchange {
                             GuideExchange.receive(db,patient,delta.id,value,permission)
                         }
                         "favorite"->{
-                            check(reviewed && grant.version==4)
-                            TvBookmarks(db,patient,grant.shared,grant.epoch).apply(delta.id,value)
+                            val music=value.has("media")
+                            check(reviewed && TvBookmarks.permitted(grant.version,music))
+                            TvBookmarks(db,patient,grant.shared,grant.epoch,music).apply(delta.id,value)
                         }
                         "aiMemory"->{
                             require(value.getLong("at")<=System.currentTimeMillis()+300000)

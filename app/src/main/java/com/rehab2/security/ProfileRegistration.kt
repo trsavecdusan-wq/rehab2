@@ -33,7 +33,7 @@ internal object ProfileRegistration {
         return device to p.revision
     }
 
-    @Synchronized fun request(c:Context,local:String,bookmarks:Boolean=false):ByteArray {
+    @Synchronized fun request(c:Context,local:String,bookmarks:Boolean=false,music:Boolean=false):ByteArray {
         val (device,permission)=validate(c,local)
         val prior=LiveBackend.profileGrant(c,local)
         val alias=requestAlias(device,local)
@@ -46,13 +46,13 @@ internal object ProfileRegistration {
         }
         val pub=store().getCertificate(alias).publicKey.encoded
         check(validate(c,local)==(device to permission))
-        return JSONObject().put("version",1).put("maxExchange",if(bookmarks)4 else 3).put("device",device).put("profile",local)
+        return JSONObject().put("version",1).put("maxExchange",com.rehab2.data.TvBookmarks.scope(bookmarks,music)).put("device",device).put("profile",local)
             .put("permission",permission).put("shared",prior?.getString("shared")?:"")
             .put("previous",prior?.getLong("epoch")?:0L)
             .put("publicKey",Base64.encodeToString(pub,Base64.NO_WRAP)).toString().toByteArray()
     }
 
-    @Synchronized fun install(c:Context,local:String,bytes:ByteArray,bookmarks:Boolean=false){
+    @Synchronized fun install(c:Context,local:String,bytes:ByteArray,bookmarks:Boolean=false,music:Boolean=false){
         require(bytes.size in 1..8192)
         val (device,permission)=validate(c,local)
         val packet=JSONObject(String(bytes,Charsets.UTF_8))
@@ -66,9 +66,13 @@ internal object ProfileRegistration {
         val version=if(!packet.has("exchangeVersion"))2 else when(packet.get("exchangeVersion")){
             3->3
             4->4
+            5->5
+            6->6
             else->error("UNKNOWN_APPROVAL")
         }
-        check(bookmarks==(version==4))
+        check(bookmarks==com.rehab2.data.TvBookmarks.permitted(version,false))
+        check(music==com.rehab2.data.TvBookmarks.permitted(version,true))
+        if(music)check(packet.opt("musicBookmarks")==true) else check(!packet.has("musicBookmarks"))
         if(bookmarks)check(packet.opt("tvBookmarks")==true) else check(!packet.has("tvBookmarks"))
         val prior=LiveBackend.profileGrant(c,local)
         check(shared.matches(id) && epoch>0)
