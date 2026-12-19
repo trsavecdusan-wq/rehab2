@@ -16,7 +16,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private fun t(k:String)=L10n.text("sheet.$k",L10n.professional(a))
     private fun live()=!a.isFinishing&&!a.isDestroyed&&owner()==AacPatientImages.store(a).currentPatientId()
     private fun error(){if(live())Toast.makeText(a,t("error"),Toast.LENGTH_LONG).show()}
-    private var dialog:AlertDialog?=null
+    private var dialog:android.app.Dialog?=null
     @Volatile private var generation=0L
     private var approval:Pair<Long,Boolean>?=null
     private fun authorized(camera:Boolean):Boolean{
@@ -55,8 +55,42 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
     private val pick=a.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(authorized(false) && uri!=null)load(uri,0)
     }
-    private val camera=a.registerForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
-        if(authorized(true) && bitmap!=null && bitmap.width in 1..1536 && bitmap.height in 1..1536)analyze(bitmap)
+    private var capture:com.rehab2.camera.MirrorPanel?=null
+    private val cameraPermission=a.registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(authorized(true)){
+            if(granted)runCatching{showCamera()}.onFailure{close();error()} else error()
+        }
+    }
+    private fun stopCamera(){
+        val panel=capture?:return
+        capture=null
+        panel.destroy()
+    }
+    fun pause(){
+        if(capture!=null)close()
+    }
+    private fun showCamera(){
+        if(!live() || capture!=null)return
+        val step=++generation
+        dialog?.dismiss()
+        val panel=com.rehab2.camera.MirrorPanel(a,{bytes->
+            if(!live() || generation!=step || capture==null || dialog?.isShowing!=true || working){
+                bytes.fill(0)
+            }else{
+                stopCamera()
+                dialog?.dismiss()
+                dialog=null
+                task({try { SheetImage.decode(bytes) } finally { bytes.fill(0) }}){image->analyze(image)}
+            }
+        },{if(generation==step)close()})
+        capture=panel
+        val d=android.app.Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        d.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        d.setContentView(panel)
+        d.setOnCancelListener{if(dialog===d)close()}
+        dialog=d
+        d.show()
+        panel.resume()
     }
     private fun <T> task(block:()->T,done:(T)->Unit){
         if(!live()||working)return
@@ -81,7 +115,7 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
         d.setOnCancelListener{if(dialog===d)close()}
         d.show()
     }
-    fun close(){generation++;approval=null;personal=false;dialog?.dismiss();dialog=null;clearBatch();source=null;choices=emptyList();committed=emptyList()}
+    fun close(){generation++;stopCamera();approval=null;personal=false;dialog?.dismiss();dialog=null;clearBatch();source=null;choices=emptyList();committed=emptyList()}
     private fun LinearLayout.note(s:String){addView(TextView(a).apply{text=s;textSize=17f})}
     private fun LinearLayout.action(s:String,run:()->Unit){
         val screen=generation
@@ -144,8 +178,8 @@ internal class SheetEditor(private val a:LearningSettingsActivity,private val ex
                     approval=generation to isCamera
                     runCatching{block()}.onFailure{approval=null;error()}
                 }
-                if(android.os.Build.VERSION.SDK_INT>=28)action(t("file")){start(false){pick.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp"))}}
-                action(t("camera")){start(true){camera.launch(null)}}
+                action(t("file")){start(false){pick.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp"))}}
+                action(t("camera")){start(true){cameraPermission.launch(android.Manifest.permission.CAMERA)}}
                 if(prior.isNotEmpty())action(t("review")){saved(0)}
                 if(row?.value?.optBoolean("undo")==true)action(t("undo")){
                     val expected=generation

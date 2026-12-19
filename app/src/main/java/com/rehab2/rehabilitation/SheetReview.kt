@@ -7,6 +7,14 @@ import java.util.UUID
 
 /** Small sampled plane only. Coordinates are exclusive at the far edges. */
 object SheetReview {
+    /** Cap the decoded plane before allocating pixels. Legacy decoders use
+     * power-of-two subsampling. Arbitrary rotation remains available in the editor. */
+    fun decodeSample(bytes:Int,w:Int,h:Int):Int{
+        require(bytes in 1..16*1024*1024 && w in 1..16000 && h in 1..16000 && w.toLong()*h<=48000000L)
+        var sample=1
+        while(maxOf(w,h)>1536*sample)sample*=2
+        return sample
+    }
     data class Box(val x:Int,val y:Int,val right:Int,val bottom:Int,val inspect:Boolean)
     fun regions(w:Int,h:Int,pixels:IntArray):List<Box>{
         require(w in 1..768 && h in 1..768 && pixels.size==w*h)

@@ -14,7 +14,9 @@ import androidx.core.content.ContextCompat
 import com.rehab2.aac.AacPatientImages
 
 /** Replaces only the grid's visible area; the original views and their positions are retained. */
-class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout(a),TextureView.SurfaceTextureListener {
+class MirrorPanel internal constructor(private val a:Activity, private val review:((ByteArray)->Unit)?,
+                                       private val exit:()->Unit):LinearLayout(a),TextureView.SurfaceTextureListener {
+    constructor(a:Activity,exit:()->Unit):this(a,null,exit)
     private val owner=AacPatientImages.store(a).currentPatientId()
     private fun t(key:String)=com.rehab2.settings.L10n.uiText(a,key)
     private val policy=MirrorPolicy()
@@ -63,7 +65,7 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
         val buttons=if(right)listOf(switch to 1f,photo to 1f,back to 1f) else listOf(back to 1f,photo to 1f,switch to 1f)
         buttons.forEach{(b,w)->controls.addView(b,LayoutParams(0,-1,w))}
         addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
-        policy.open();photo.isEnabled=false;switch.isEnabled=false
+        policy.open();if(review!=null)policy.switchLens();photo.isEnabled=false;switch.isEnabled=false
         texture.setOnTouchListener {_,e->if(e.action==MotionEvent.ACTION_DOWN)touch();true}
     }
     fun resume() {if(destroyed)return;resumed=true;if(owner!=AacPatientImages.store(a).currentPatientId()){exit();return}
@@ -125,8 +127,18 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
             surface=Surface(texture.surfaceTexture)
             reader=ImageReader.newInstance(size.width,size.height,ImageFormat.JPEG,2).also {images->
                 images.setOnImageAvailableListener({source->
-                    val bytes=runCatching {source.acquireLatestImage()?.use {image-> ByteArray(image.planes[0].buffer.remaining()).also{image.planes[0].buffer.get(it)}}}.getOrNull()
+                    val bytes=runCatching {source.acquireLatestImage()?.use {image-> val buffer=image.planes[0].buffer
+                        require(buffer.remaining() in 1..16*1024*1024)
+                        ByteArray(buffer.remaining()).also{buffer.get(it)}}}.getOrNull()
                     if(bytes==null||!valid(token)||!capturePending)return@setOnImageAvailableListener
+                    // A worksheet capture is handed off exactly once in memory.
+                    // Even rejection or a late callback must never fall back to the gallery.
+                    if(review!=null){
+                        capturePending=false
+                        if(ticket?.active(leaseToken)==true && config?.photo==true)review.invoke(bytes)
+                        else bytes.fill(0)
+                        return@setOnImageAvailableListener
+                    }
                     val capture=captureSerial
                     io.execute {
                         val result=runCatching{check(valid(token)&&capture==captureSerial);PatientGallery.save(a,owner,bytes)}
@@ -148,7 +160,8 @@ class MirrorPanel(private val a:Activity,private val exit:()->Unit):LinearLayout
                             if(!valid(token)||ticket?.active(leaseToken)!=true){s.close();device.close();return}
                             session=s
                             try {s.setRepeatingRequest(device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(surface!!);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)}.build(),null,main)
-                                photo.isEnabled=(config?.photo==true);switch.isEnabled=true;message.text=""
+                                photo.isEnabled=(config?.photo==true);switch.isEnabled=true
+                                message.text=if(review!=null && config?.photo!=true)t("screen.camera.be2ccb19d300") else ""
                                 val seconds=config?.rearSeconds?:0
                                 if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({if(valid(token)&&policy.returnToFront(token))restart()},seconds*1000L)
                             }catch(_:Exception){fail()}

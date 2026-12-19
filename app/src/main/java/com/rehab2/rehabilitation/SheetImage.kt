@@ -10,7 +10,7 @@ import com.rehab2.security.ProfileKeyEnvelope
 
 internal object SheetImage {
     fun read(c:Context,uri:Uri,page:Int):Pair<Bitmap,Int>{
-        check(uri.scheme=="content" && Build.VERSION.SDK_INT>=28)
+        check(uri.scheme=="content")
         val r=c.contentResolver
         return checkNotNull(r.openFileDescriptor(uri,"r")).use{fd->
             require(fd.statSize in 1..16777216L)
@@ -31,16 +31,30 @@ internal object SheetImage {
                 val input=android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)
                 val bytes=ByteArray(fd.statSize.toInt())
                 java.io.DataInputStream(input).use{it.readFully(bytes)}
-                val source=ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
-                ImageDecoder.decodeBitmap(source){d,info,_->
-                    val w=info.size.width;val h=info.size.height
-                    require(w in 1..16000 && h in 1..16000 && w.toLong()*h<=48000000L)
-                    d.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
-                    val scale=minOf(1.0,1536.0/maxOf(w,h))
-                    d.setTargetSize(maxOf(1,(w*scale).toInt()),maxOf(1,(h*scale).toInt()))
-                } to 1
+                try { decode(bytes) to 1 } finally { bytes.fill(0) }
             }
         }
+    }
+
+    fun decode(bytes:ByteArray):Bitmap{
+        require(bytes.size in 1..16777216)
+        if(Build.VERSION.SDK_INT>=28){
+            val source=ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+            return ImageDecoder.decodeBitmap(source){d,info,_->
+                val w=info.size.width;val h=info.size.height
+                SheetReview.decodeSample(bytes.size,w,h)
+                d.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale=minOf(1.0,1536.0/maxOf(w,h))
+                d.setTargetSize(maxOf(1,(w*scale).toInt()),maxOf(1,(h*scale).toInt()))
+            }
+        }
+        val info=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+        BitmapFactory.decodeByteArray(bytes,0,bytes.size,info)
+        val sample=SheetReview.decodeSample(bytes.size,info.outWidth,info.outHeight)
+        val bitmap=checkNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size,
+            BitmapFactory.Options().apply{inSampleSize=sample}))
+        check(bitmap.width in 1..1536 && bitmap.height in 1..1536)
+        return bitmap
     }
 
     fun proposals(source:Bitmap):List<FloatArray>{

@@ -392,6 +392,6 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("screen.learningsettings.ba9a1a0892c4")){val field=EditText(this);AlertDialog.Builder(this).setTitle(t("screen.learningsettings.f607e64d4519")).setView(field).setPositiveButton(t("screen.learningsettings.a3d10ceb9091")){_,_->val text=field.text.toString().take(4000);work({repo.write(owner,"observation",UUID.randomUUID().toString(),JSONObject().put("module","learning").put("at",System.currentTimeMillis()).put("text",text))}){status.text=t("screen.learningsettings.0b1965e0befe")}}.setNegativeButton(t("screen.learningsettings.6da5f92abbec"),null).show()}
         }
     }
-    override fun onPause(){if(::speech.isInitialized)speech.stop();super.onPause()}
+    override fun onPause(){sheet.pause();if(::speech.isInitialized)speech.stop();super.onPause()}
     override fun onDestroy(){closed=true;sheet.close();if(::speech.isInitialized)speech.close();worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }

@@ -101,6 +101,17 @@ public class SheetReviewTest {
         GuideSyncTest.ok(fingerprints.size()==100 && enclosed==100 && unflagged+corrected==100);
     }
     static void run(){
+        var decoder=SheetReview.INSTANCE;
+        for(int[] size:List.of(new int[]{1536,1536},new int[]{2592,1944},new int[]{1944,2592},
+                new int[]{16000,1},new int[]{1,16000},new int[]{8000,6000},new int[]{1537,1})){
+            int sample=decoder.decodeSample(16777216,size[0],size[1]);
+            int edge=Math.max(size[0],size[1]);
+            GuideSyncTest.ok(Integer.bitCount(sample)==1 && edge<=1536*sample && (sample==1 || edge>768*sample));
+        }
+        for(int[] bad:List.of(new int[]{0,1,1},new int[]{16777217,1,1},new int[]{1,0,1},new int[]{1,1,-1},
+                new int[]{1,8001,6000},new int[]{1,16001,1},new int[]{1,Integer.MAX_VALUE,Integer.MAX_VALUE}))
+            GuideSyncTest.rejects(()->decoder.decodeSample(bad[0],bad[1],bad[2]));
+        System.out.println("Sheet decode budget: 14 checks");
         silhouetteCoverage();
         captions();
         var sheets=SheetReview.INSTANCE;
