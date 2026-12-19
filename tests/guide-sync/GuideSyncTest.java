@@ -1031,6 +1031,30 @@ public class GuideSyncTest {
         ok(picker.explain("call").get("coffee").getScore()==108);
         ok(picker.explanation().get("coffee")==108);
         ok(picker.rankAnswers(drinks).get(0).equals("coffee"));
+        // A leading question marker is not a request for two competing choices.
+        var menu=new HashSet<>(drinks);
+        menu.addAll(List.of("food","soup","bread","yes","no","not_this","repeat","dont_understand","thirsty"));
+        for(String q:List.of("Ali želiš čaj in kavo?","Чи хочеш чай і каву?",
+                "Želiš vodo in čaj ali mleko?","Хочеш воду і чай чи молоко?",
+                "Želiš vodo ali čaj ali kavo?","Хочеш воду або чай чи каву?",
+                "Želiš čaj ali ne kave?","Хочеш чай чи не каву?",
+                "Ali želiš čaj? Želiš kavo?","Чи хочеш чай? Хочеш каву?")){
+            ok(ids.options(q,menu).isEmpty());
+            var fallback=ids.interpret(q,menu,Map.of());
+            ok(fallback!=null && fallback.getIds().equals(List.of("repeat","dont_understand")));
+        }
+        for(String q:List.of("Ali želiš jesti juho ali kruh?","Чи хочеш їсти суп або хліб?",
+                "Želiš jesti   juho ali kruh?", "Хочеш їсти суп чи хліб?")){
+            ok(ids.options(q,menu).equals(List.of("soup","bread","not_this")));
+        }
+        for(String q:List.of("Ali želiš čaj ali kavo?","Чи хочеш чай чи каву?","Чай або каву?",
+                "Želiš c\u030caj ali kavo?")){
+            ok(ids.options(q,menu).equals(List.of("tea","coffee","not_this")));
+        }
+        for(String q:List.of("Ali želiš čaj?","Чи хочеш чай?"))
+            ok(ids.options(q,menu).equals(List.of("yes","no","tea")));
+        ok(picker.events(false).size()==100);
+        System.out.println("AI04/19: 20 SL/UK compound, alternative and ambiguous prompts, no implicit choice");
         // 96 distinct closed alternatives + 4 open questions per language.
         for(int language=0;language<2;language++){
             boolean uk=language==1;

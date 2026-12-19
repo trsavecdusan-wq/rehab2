@@ -21,7 +21,7 @@ object QuestionAnswerEngine {
         "home" to "domov|doma|додому", "room" to "sob[aeoiu]|кімнат[аоуиі]",
         "outside" to "ven|zunaj|надвір|вулиц[яюі]", "shop" to "trgovin[aeou]|магазин[аоуі]*"
     )
-    private val question = words("ali|bi|želiš|hočeš|želite|te|ti|vas|si|naj|gremo|greva|kaj|koga|kam|kje|чи|хочеш|хочете|тобі|вам|болить|підемо|кого|куди|що|де")
+    private val question = words("ali|bi|želiš|hočeš|želite|te|ti|vas|si|naj|gremo|greva|kaj|koga|kam|kje|чи|або|хочеш|хочете|тобі|вам|болить|підемо|кого|куди|що|де")
     private val alternatives = words("ali|або|чи")
     private val pain = words("boli|bolijo|bolečin[aeou]|болить|болять|біль")
     private val desire = words("bi|želiš|hočeš|želite|ponudim|prinesem|хочеш|хочете|бажаєш|принести|потрібн[аоеі]")
@@ -30,7 +30,9 @@ object QuestionAnswerEngine {
     private val negatedVerb = words("nočeš|ne želiš|ne želite|ne bi|ni|nisi|ne boli|ne zebe|не хочеш|не бажаєш|не болить|не холодно")
 
     fun analyze(transcript: String, available: Set<String>, names: Map<String, List<String>> = emptyMap()): Result? {
-        val text = transcript.trim().lowercase(Locale.ROOT)
+        if (transcript.length>512)return null
+        val text = java.text.Normalizer.normalize(transcript.trim(),java.text.Normalizer.Form.NFC)
+            .lowercase(Locale.ROOT).replace(Regex("""\s+""")," ")
         val language = if (Regex("[а-яіїєґ]", RegexOption.IGNORE_CASE).containsMatchIn(text)) "uk" else "sl"
         if (text.isEmpty() || !question.containsMatchIn(text) || (!text.contains('?') && !question.find(text).let { it?.range?.first == 0 })) return null
         // Reported/quoted speech is not an invitation to select an answer.
@@ -51,16 +53,29 @@ object QuestionAnswerEngine {
                 words(Regex.escape(name.lowercase(Locale.ROOT))).find(text)
             }?.let { matches.add(Triple(id, it.range.first, it.range.last)) }
         }
-        val ordered = matches.sortedBy { it.second }.filterNot { (_, start, _) ->
+        val mentions = matches.sortedBy { it.second }.filterNot { (_, start, _) ->
             // Explicit exclusion: “čaj, ne kave” / “чай, не каву”.
             Regex("(?:^|\\s)(?:ne|не)\\s+$").containsMatchIn(text.take(start))
-        }.map { it.first }.distinct()
+        }
+        // "Jesti" and "їсти" describe the action. They do not form an extra
+        // alternative in "Želiš jesti juho ali kruh?".
+        val concreteMeal=mentions.any{it.first=="soup"||it.first=="bread"}
+        val offered=mentions.filterNot{(id,start,end)->
+            concreteMeal && id=="food" && text.substring(start,end+1) in setOf("jesti","їсти")
+        }
+        val ordered=offered.map{it.first}.distinct()
         val choiceTopics = setOf("water", "tea", "coffee", "juice", "soup", "bread", "food", "head", "belly", "arm", "leg", "home", "room", "outside", "shop") + names.keys
         val selected = ordered.filter { it in choiceTopics }
         if (selected.size > 2) return unclear("too_many_options")
-        if (alternatives.findAll(text).any { it.range.first > 3 } && selected.size != 2)
-            return unclear("unresolved_alternative")
-        if (selected.size == 2 && alternatives.containsMatchIn(text)) {
+        // Initial "Ali …?" / "Чи …?" are question markers, not separators.
+        // Require two non-overlapping, uniquely identified mentions with one
+        // separator between them. Never invent alternatives for "A and B".
+        val joins=alternatives.findAll(text).filter{it.range.first>0}.toList()
+        if(joins.isNotEmpty()){
+            val join=joins.singleOrNull()?:return unclear("unresolved_alternative")
+            val candidates=offered.filter{it.first in choiceTopics}
+            if(selected.size!=2 || candidates.size!=2 || candidates[0].third>=join.range.first ||
+                candidates[1].second<=join.range.last)return unclear("unresolved_alternative")
             var remainder=text
             nouns.values.forEach { remainder=remainder.replace(words(it),"") }
             remainder=remainder.replace(alternatives,"").replace(Regex("[\\s?,.!]"),"")
@@ -68,6 +83,7 @@ object QuestionAnswerEngine {
             if (!bareChoice && !desire.containsMatchIn(text) && !pain.containsMatchIn(text) && !company.containsMatchIn(text) && !travel.containsMatchIn(text)) return unclear("unclear_choice_intent")
             return resolved(selected + "not_this", "explicit_two_options")
         }
+        if(selected.size>1)return unclear("unclear_choice_intent")
         if (words("kaj|kje|koga|kam|що|де|кого|куди").containsMatchIn(text)) return unclear("open_question_needs_manual_choice")
         val third = when {
             "thirsty" in ordered -> "thirsty"
