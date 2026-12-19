@@ -86,6 +86,25 @@ public class SheetReviewTest {
             var items=sets.window(all,page);GuideSyncTest.ok(items.size()<=3);shown.addAll(items);
         }
         GuideSyncTest.ok(shown.equals(all));
+        for(var category:all){
+            var options=sets.modes(category,2);
+            var visited=new ArrayList<String>();int start=0;
+            do{
+                visited.addAll(sets.window(options,start));
+                start=sets.nextPage(options.size(),start);
+            }while(start!=0 && visited.size()<=options.size());
+            GuideSyncTest.ok(visited.equals(options) && !options.isEmpty());
+            GuideSyncTest.ok(options.contains("object_photo")==category.equals("personal"));
+        }
+        GuideSyncTest.ok(!sets.modes("personal",1).contains("object_photo"));
+        GuideSyncTest.ok(sets.modes("sequence",0).equals(List.of("sequence_next")));
+        var valid=LearningCatalog.INSTANCE.getObjects().get(0);
+        var label=new org.json.JSONObject().put("reference",valid.getId()).put("sl","Vaja");
+        var a=LearningCatalog.INSTANCE.personal("a",label);
+        var duplicate=LearningCatalog.INSTANCE.personal("b",label);
+        var missing=LearningCatalog.INSTANCE.personal("c",label.put("reference","unknown"));
+        GuideSyncTest.ok(sets.matchingPhotos(List.of(a,duplicate,missing)).equals(List.of(a)));
+        GuideSyncTest.rejects(()->sets.nextPage(3,1));
         GuideSyncTest.rejects(()->sets.set(owner,List.of("unknown")));
         System.out.println("SheetReview 100 sampled motifs, bounded proposals="+exact+", needs review="+review+", clipped flagged="+clipped+"; collections="+shown.size());
     }

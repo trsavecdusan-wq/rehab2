@@ -33,6 +33,8 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var tracks=emptyList<LocalMusicTrack>()
     private var favorites=emptySet<String>()
     private var selected:LocalMusicTrack?=null
+    private var playTap:com.rehab2.rehabilitation.ChoiceOrigin.MediaTap?=null
+    private var choiceRecorded=false
     private var favoritePending=false
     private var playing=false
     private var ended=false
@@ -118,22 +120,24 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         list.take(shown).forEach{track->button((if(track.id in favorites)"★ " else "♫ ")+track.displayName){select(track)}}
         if(list.size>shown)button(t("more")){shown+=20;library()}
     }
-    private fun releasePlayer(){generation++;desiredPlay=false;playing=false;saveUsage(false);player?.release();player=null;ended=false}
+    private fun releasePlayer(){generation++;playTap=null;choiceRecorded=false;desiredPlay=false;playing=false;saveUsage(false);player?.release();player=null;ended=false}
     private fun select(track:LocalMusicTrack){
         releasePlayer();selected=track;failed=false;rhythm.reset();usage=null;picture=null;playable=null;prepared=false;detail()
         val token=generation
         var heard=false
         var completed=false
         val selectedAt=System.currentTimeMillis()
-        val consent=permission
-        if(consent.enabled)worker.execute{runCatching {
-            if(current() && token==generation)com.rehab2.rehabilitation.PersonalGuide(db,owner).selectedMusic(track.id,consent,selectedAt)
-        }}
         worker.execute{val result=runCatching{store.resolveTrack(track)}
             runOnUiThread{if(current()&&token==generation)result.fold({file->
                 val control=RadioPlayerController(this,{state->if(current()&&token==generation){
                     when(state){RadioPlayerController.Status.LOADING->status.text=t("loading");RadioPlayerController.Status.PLAYING->Unit;RadioPlayerController.Status.ERROR->{failed=true;pause();status.text=t("playError")}}
                 }},onPlaybackChanged={isPlaying,isEnded->if(current()&&token==generation){
+                    if(isPlaying && desiredPlay && !choiceRecorded)playTap?.let{tap->
+                        playTap=null;choiceRecorded=true
+                        worker.execute{runCatching{
+                            if(current())com.rehab2.rehabilitation.PersonalGuide(db,owner).selectedMusic(track.id,tap)
+                        }}
+                    }
                     if(permission.enabled&&((isPlaying&&!heard)||(heard&&isEnded&&!completed))){
                         heard=true;completed=isEnded
                         val p=permission
@@ -169,7 +173,9 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         cover=Cover();root.addView(cover,LinearLayout.LayoutParams(-1,dp(180)))
         playButton=button(t("play")){
             if(desiredPlay){pause()}else if(!failed){
-                val file=playable?:return@button;desiredPlay=true
+                val file=playable?:return@button
+                if(!choiceRecorded)playTap=com.rehab2.rehabilitation.ChoiceOrigin.mediaTap(owner,permission,track.id)
+                desiredPlay=true
                 runCatching{if(!prepared){prepared=true;player?.playLocal(file)}else player?.resume()}.onFailure{failed=true;pause();status.text=t("playError")}
             };updatePlayback()
         }.apply{isEnabled=player!=null&&!failed}
@@ -199,7 +205,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         if(!failed&&selected!=null)status.text=t(if(playing)"playing" else if(ended)"ended" else if(desiredPlay)"loading" else "paused")
         rhythmButton?.isEnabled=playing
     }
-    private fun pause(){desiredPlay=false;player?.pause();playing=false;saveUsage(false);updatePlayback()}
+    private fun pause(){playTap=null;desiredPlay=false;player?.pause();playing=false;saveUsage(false);updatePlayback()}
     private fun exit(){pause();finish()}
     override fun onBackPressed(){exit()}
     override fun onResume(){super.onResume();foreground=true

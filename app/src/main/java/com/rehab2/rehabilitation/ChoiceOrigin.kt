@@ -80,6 +80,19 @@ object ChoiceOrigin {
         else->false
     }
 
+    /** Capture authorization at the actual tap, never from a later player callback. */
+    class MediaTap internal constructor(private val profile:String,private val actor:Long,
+            private val revision:Long,private val target:String,val started:Long) {
+        private val consumed=java.util.concurrent.atomic.AtomicBoolean()
+        fun current(owner:String,p:com.rehab2.patient.UsageStore.Permission)=
+            profile==owner && p.enabled && p.revision==revision && accepts(owner,actor)
+        fun claim(owner:String,p:com.rehab2.patient.UsageStore.Permission,id:String)=
+            consumed.compareAndSet(false,true) && id==target && current(owner,p)
+    }
+    fun mediaTap(owner:String,p:com.rehab2.patient.UsageStore.Permission,id:String):MediaTap? {
+        if(id.isBlank() || !p.enabled)return null
+        return MediaTap(owner,ticket(owner)?:return null,p.revision,id,System.currentTimeMillis())
+    }
     /** Created only for a deliberate tap. Playback alone cannot create a preference. */
     class Reply(val owner:String,val ticket:Long,val id:String){
         private val consumed=java.util.concurrent.atomic.AtomicBoolean()

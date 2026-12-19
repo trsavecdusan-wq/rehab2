@@ -188,11 +188,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
                 ChoiceOrigin.scores(history,ids,"").filterValues{it>0}.toList()
             }.toMap()
     }
-    fun video(id:String,lang:String){
+    fun video(id:String,lang:String,tap:ChoiceOrigin.MediaTap){
         require(id.matches(Regex("[0-9a-f]{64}")))
-        val started=System.currentTimeMillis()
+        val p=permission()
+        if(!tap.claim(owner,p,id))return
+        val started=tap.started
         val v=JSONObject().put("module","video").put("source",id).put("language",lang.ifBlank{"und"}).put("outcome","CHOSEN")
-        append(ChoiceOrigin.annotate(v,owner,started,"media"),permission(),started)
+        append(ChoiceOrigin.annotate(v,owner,started,"media"),p,started){tap.current(owner,p)}
     }
     fun music(id:String,done:Boolean,p:UsageStore.Permission,started:Long){
         require(id.length in 1..96)
@@ -200,10 +202,13 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             .put("outcome",if(done)"COMPLETED" else "PLAYED")
         append(ChoiceOrigin.annotate(v,owner,started,"media",true),p,started)
     }
-    fun selectedMusic(id:String,p:UsageStore.Permission,started:Long){
+    fun selectedMusic(id:String,tap:ChoiceOrigin.MediaTap){
         require(id.length in 1..96)
+        val p=permission()
+        if(!tap.claim(owner,p,id))return
+        val started=tap.started
         val v=JSONObject().put("module","music").put("exercise","music").put("track",id).put("outcome","CHOSEN")
-        append(ChoiceOrigin.annotate(v,owner,started,"media"),p,started)
+        append(ChoiceOrigin.annotate(v,owner,started,"media"),p,started){tap.current(owner,p)}
     }
     /** Only measured foreground segments contribute. Ignore uncertainty rather than invent duration. */
     fun intervals(from:Long,to:Long):Map<String,List<com.rehab2.patient.PatientDates.Interval>>{

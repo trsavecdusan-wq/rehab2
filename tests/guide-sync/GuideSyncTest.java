@@ -325,6 +325,30 @@ public class GuideSyncTest {
         ok(guide.imported(db,b).isEmpty()&&two.resetEvent(two.permission())==null);
         ok(one.events(true).size()==1);
         verifyOfflineHistory();
+        var library=new RehabDatabase();
+        String listener=id(),track=id(),station="b".repeat(64);
+        library.put(listener,"state","usage_settings",0,new JSONObject().put("tracking",true));
+        var player=new PersonalGuide(library,listener);
+        var allowedMedia=player.permission();
+        roles.begin(listener,"assistant");
+        ok(roles.mediaTap(listener,allowedMedia,track)==null);
+        roles.begin(listener,"patient");
+        var oldTap=roles.mediaTap(listener,allowedMedia,track);
+        roles.begin(listener,"patient");
+        player.selectedMusic(track,oldTap);
+        player.selectedMusic(id(),roles.mediaTap(listener,allowedMedia,track));
+        ok(player.events(false).isEmpty());
+        var played=roles.mediaTap(listener,allowedMedia,track);
+        player.selectedMusic(track,played);player.selectedMusic(track,played);
+        var viewed=roles.mediaTap(listener,allowedMedia,station);
+        player.video(station,"uk",viewed);player.video(station,"uk",viewed);
+        ok(player.events(false).size()==2&&player.events(false).stream().allMatch(roles::confirmed));
+        var revoked=roles.mediaTap(listener,allowedMedia,station);
+        library.put(listener,"state","usage_settings",1,new JSONObject().put("tracking",false));
+        library.put(listener,"state","usage_settings",2,new JSONObject().put("tracking",true));
+        player.video(station,"uk",revoked);
+        ok(player.events(false).isEmpty());
+        roles.end();
         System.out.println("GuideSync OK "+checks+" checks with compiled Android logic and synthetic store");
     }
 }

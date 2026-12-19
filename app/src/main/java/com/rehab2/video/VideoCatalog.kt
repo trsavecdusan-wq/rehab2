@@ -80,7 +80,13 @@ internal class VideoCatalog(private val a:Activity,val owner:String) {
         val recent=PersonalGuide(it,owner).events().filter{e->e.optString("module")=="video" && com.rehab2.rehabilitation.ChoiceOrigin.confirmed(e)}.map{e->e.optString("source")}
         list.filter{v->v.id in recent}.maxByOrNull{v->VideoPolicy.score(v.id,v.lang,lang,recent)}
     }
-    fun record(v:Source)=RehabDatabase(a).use{db->
-        if(current())PersonalGuide(db,owner).video(v.id,v.lang)
+    fun tap(v:Source)=runCatching{
+        if(!current())return@runCatching null
+        RehabDatabase(a).use{db->
+            com.rehab2.rehabilitation.ChoiceOrigin.mediaTap(owner,PersonalGuide(db,owner).permission(),v.id)
+        }
+    }.getOrNull()
+    fun record(v:Source,tap:com.rehab2.rehabilitation.ChoiceOrigin.MediaTap?){
+        if(tap!=null && current())RehabDatabase(a).use{db->PersonalGuide(db,owner).video(v.id,v.lang,tap)}
     }
 }

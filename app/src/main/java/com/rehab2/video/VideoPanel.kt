@@ -107,10 +107,11 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         prompt(AlertDialog.Builder(a).setTitle(v.name).setMessage(t("ext")).setPositiveButton(t("go")){_,_->
             if(ready() && v in sources() && catalog.launch(v)?.component==launch.component){
                 runCatching{
+                    val tap=catalog.tap(v)
                     a.startActivity(launch)
                     previous=v;external=true
                     close()
-                    runCatching{catalog.record(v)}
+                    runCatching{catalog.record(v,tap)}
                     runCatching{returnNotice()}
                 }.onFailure{fail()}
             }
@@ -151,6 +152,7 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         root.tile(button(t("source")){show()})
         val info=title(t("wait"),16f);root.tile(info)
         val view=runCatching{WebView(a)}.getOrElse{fail();return}
+        val tap=catalog.tap(v)
         web=view;previous=v
         val pinned=Uri.parse(v.target)
         // No JS bridge, downloads, popups, file access, intents or cross-site top-level navigation.
@@ -173,9 +175,9 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
                 if(web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout")))info.visibility=View.GONE
             }
             override fun onPageFinished(w:WebView,url:String){
-                if(web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout"))){
+                if(ready()&&web===w&&permitted(Uri.parse(url))&&(info.text==t("wait")||info.text==t("timeout"))){
                     info.visibility=View.GONE
-                    runCatching{catalog.record(v)}
+                    runCatching{catalog.record(v,tap)}
                 }
             }
             override fun onReceivedError(w:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame){info.visibility=View.VISIBLE;info.text=t("unavailable")}}
