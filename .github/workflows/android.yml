@@ -81,7 +81,7 @@ jobs:
 
       - name: Verify the full synthetic server suite without Android packaging
         if: contains(github.event.head_commit.message, '[server suite]')
-        run: node --test backend/*.test.mjs
+        run: NOVAREHAB_DISCOVER_CALL_SUITES=1 node --test backend/*.test.mjs
 
   observation-contract:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[focused]')) }}
@@ -94,7 +94,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test observation backend contract (simulated provider)
-        run: node --test backend/*.test.mjs
+        run: NOVAREHAB_DISCOVER_CALL_SUITES=1 node --test backend/*.test.mjs
       - name: Test central SL and UK localization and safe CSV
         run: |
           python3 tools/check_feature_register.py

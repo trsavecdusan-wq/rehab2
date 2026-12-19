@@ -34,13 +34,14 @@ public final class ProfileGrantIssuer {
         // Only the transport contract may leave the offline review. Suppress
         // accidental annotations or unrelated configuration in operator input.
         fields(g,"id","epoch","retiredThrough","members","review");
-        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks");
+        fields(review,"catalog","confirmed","epoch","approvals","inventories","exchangeVersion","publisher","tvBookmarks","musicBookmarks");
         String shared=id(g.getString("id")),catalog=digest(review.getString("catalog"));
         long epoch=number(g,"epoch"), exchange=number(review,"exchangeVersion");
-        if(exchange==4 || review.has("tvBookmarks"))
-            check(exchange==4 && Boolean.TRUE.equals(review.get("tvBookmarks")));
+        boolean tv=exchange==4 || exchange==6, music=exchange==5 || exchange==6;
+        if(tv || review.has("tvBookmarks"))check(tv && Boolean.TRUE.equals(review.get("tvBookmarks")));
+        if(music || review.has("musicBookmarks"))check(music && Boolean.TRUE.equals(review.get("musicBookmarks")));
         check(epoch>=1 && epoch<=9007199254740991L && epoch==number(review,"epoch") &&
-            Boolean.TRUE.equals(review.get("confirmed")) && (exchange==2 || exchange==3 || exchange==4) &&
+            Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=6) &&
             (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
         check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
@@ -65,7 +66,7 @@ public final class ProfileGrantIssuer {
                 fields(r,"version","profile","device","permission","shared","previous","publicKey","maxExchange");
                 if(exchange>=3 || r.has("maxExchange")){
                     long supported=number(r,"maxExchange");
-                    check(exchange==4 ? supported==4 : supported==3);
+                    check(supported==Math.max(3,exchange));
                 }
                 check(!a.has("enrollment") && a.getString("profile").equals(local) && number(a,"epoch")==epoch &&
                     a.getString("catalog").equals(catalog) && a.getString("inventory").equals(inventory) &&
@@ -84,7 +85,8 @@ public final class ProfileGrantIssuer {
                     .put("start",number(a,"start")).put("end",number(a,"end"))
                     .put("sealed",Base64.getEncoder().encodeToString(sealed));
                 if(exchange>=3)file.put("exchangeVersion",exchange);
-                if(exchange==4)file.put("tvBookmarks",true);
+                if(tv)file.put("tvBookmarks",true);
+                if(music)file.put("musicBookmarks",true);
                 byte[] encoded=file.toString().getBytes(StandardCharsets.UTF_8);
                 a.put("enrollment",ProfileKeyEnvelope.digest(encoded));
                 a.remove("request");

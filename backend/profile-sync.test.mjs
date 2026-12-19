@@ -504,3 +504,28 @@ test('TV bookmarks require explicit v4 review, scoped enrollment and an independ
   assert.deepEqual(reads.map(([,strict])=>strict),[false,true,true]);
   assert.deepEqual(pushes,[reads[2][0]]);
 });
+
+test('music and television approvals cannot imply one another or reuse a previous encrypted stream',async()=>{
+  const areas=new Set();
+  for(const v of [3,4,5,6]){
+    const g=reviewedGroup(),owner=members[0].owner;
+    g.review.exchangeVersion=v;
+    if([4,6].includes(v))g.review.tvBookmarks=true;
+    if([5,6].includes(v))g.review.musicBookmarks=true;
+    for(const m of members)g.review.approvals[m.owner].enrollment=hash('package-'+v+m.owner);
+    const make=group=>createProfileSync({groups:[group],now:()=>200,store:{cutoff:fakeCutoff,
+      async changes(area,start,n,strict){assert.equal(strict,true);areas.add(area);return {records:[],next:0,more:false};}}});
+    for(const key of ['tvBookmarks','musicBookmarks']){
+      const bad=structuredClone(g);
+      if(g.review[key])delete bad.review[key];else bad.review[key]=true;
+      assert.throws(()=>make(bad));
+      bad.review[key]='true';assert.throws(()=>make(bad));
+    }
+    const api=make(g),approvalHash=hash('package-'+v+owner);
+    const pull=(version,proof)=>api.handle(owner,'changes',body(0,{exchangeVersion:version,approvalHash:proof,after:0,limit:10}));
+    await pull(v,approvalHash);
+    await assert.rejects(pull(v,hash('package-'+(v-1)+owner)),{status:403});
+    await assert.rejects(pull(v===6?5:6,approvalHash),{status:412});
+  }
+  assert.equal(areas.size,4);
+});

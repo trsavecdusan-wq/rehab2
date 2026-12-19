@@ -92,6 +92,31 @@ public class ProfileGrantIssuerTest {
             check(packet.getInt("exchangeVersion")==4 && Boolean.TRUE.equals(packet.get("tvBookmarks")));
             check(!ProfileGrantIssuer.parse(corrections.get(device)).has("tvBookmarks"));
         }
+        for(int v:new int[]{5,6}){
+            review.put("exchangeVersion",v);
+            if(v==5)review.remove("tvBookmarks");
+            else review.put("tvBookmarks",true);
+            denied(()->ProfileGrantIssuer.issue(g,requests,2));
+            review.put("musicBookmarks",true);
+            denied(()->ProfileGrantIssuer.issue(g,requests,2));
+            for(int i=0;i<2;i++){
+                String device=(""+i).repeat(64);
+                byte[] updated=ProfileGrantIssuer.parse(requests.get(device)).put("maxExchange",v)
+                    .toString().getBytes(StandardCharsets.UTF_8);
+                requests.put(device,updated);
+                approvals.getJSONObject(device).put("request",ProfileKeyEnvelope.digest(updated));
+                if(i==0)denied(()->ProfileGrantIssuer.issue(g,requests,2));
+            }
+            var music=ProfileGrantIssuer.issue(g,requests,2);
+            for(String device:requests.keySet()){
+                var packet=ProfileGrantIssuer.parse(music.get(device));
+                check(packet.getInt("exchangeVersion")==v && Boolean.TRUE.equals(packet.get("musicBookmarks")));
+                check(v==5?!packet.has("tvBookmarks"):Boolean.TRUE.equals(packet.get("tvBookmarks")));
+            }
+            review.put("musicBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
+            review.remove("musicBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));
+        }
+        review.put("exchangeVersion",4);
         review.put("tvBookmarks","true");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         review.remove("tvBookmarks");denied(()->ProfileGrantIssuer.issue(g,requests,2));
         review.put("exchangeVersion",3);denied(()->ProfileGrantIssuer.issue(g,requests,2));

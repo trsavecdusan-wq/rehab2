@@ -61,6 +61,9 @@ test('previously issued invitations keep explicit approval until reissued',async
   await assert.rejects(api('start',{},token,false),{status:403});
 });
 
-import './call-transcript.test.mjs';
-import './call-page.test.mjs';
-import './call-history.test.mjs';
+// Standalone calls checks include these. Full CI discovers each file separately.
+if(process.env.NOVAREHAB_DISCOVER_CALL_SUITES!=='1'){
+  await import('./call-transcript.test.mjs');
+  await import('./call-page.test.mjs');
+  await import('./call-history.test.mjs');
+}
