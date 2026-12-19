@@ -192,10 +192,17 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         val music=adaptation("music").enabled
         val video=adaptation("video").enabled
         val daily=adaptation("daily").enabled
+        val games=adaptation("games").enabled
+        val learning=adaptation("learning").enabled
         val filtered=picks.filter{when(it.optString("module")){
             "music"->music
             "video"->video
-            "choice"->daily && (it.optString("exercise")!="music" || music)
+            "choice"->daily && when(it.optString("exercise")){
+                "music"->music
+                "puzzle","games"->games
+                in LearningCatalog.categories->learning
+                else->true
+            }
             else->false
         }}
         return if(permission()==p && ChoiceOrigin.accepts(owner,ticket) && row()?.revision==head.revision)filtered else emptyList()

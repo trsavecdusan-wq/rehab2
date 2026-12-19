@@ -32,8 +32,8 @@ object CallUpdates {
                 if (release?.versionCode != null && release.versionCode > installed && !release.apkUrl.isNullOrBlank()) {
                     AlertDialog.Builder(a).setTitle(L10n.uiText(a,"screen.callUpdate.title"))
                         .setMessage(L10n.uiText(a,"screen.callUpdate.message","version" to release.tagName))
-                        .setPositiveButton(L10n.uiText(a,"screen.callUpdate.install")) { _, _ -> open(a) }
-                        .setNegativeButton(L10n.uiText(a,"screen.callUpdate.later"), null).show()
+                        .setPositiveButton(L10n.uiText(a,"screen.callUpdate.install")) { _, _ -> if(CallNetwork.active==null)open(a) }
+                        .setNegativeButton(L10n.uiText(a,"screen.callUpdate.later"), null).show().also { (a as? com.rehab2.CallPhoneActivity)?.rememberPrompt(it) }
                 } else if (manual) open(a)
             }
         }.start()

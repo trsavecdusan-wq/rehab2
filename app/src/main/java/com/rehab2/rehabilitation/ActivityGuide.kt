@@ -40,7 +40,8 @@ object ActivityGuide {
             "learning"->v.optString("category")
             "games","practice"->if(v.optString("exercise")=="puzzle")"puzzle" else "games"
             "drawing"->"drawing"
-            "choice","music"->v.optString("exercise")
+            "choice"->v.optString("exercise")
+            "music","video"->v.optString("module")
             else->""
         }
         val rotated=choices.distinct().sortedBy{Math.floorMod(choices.indexOf(it)+(today/86400000).toInt(),choices.size)}
@@ -125,4 +126,24 @@ object ActivityGuide {
         }
         return result
     }
+}
+
+/** A tap can return to the communicator's chooser, never a station, URL
+ * or phone number. Only the process which received the tap can request it. */
+object DailyMenu {
+    private var target:String?=null
+    private var profile=""
+    private var issued=0L
+    @Synchronized fun request(owner:String,menu:String,now:Long){
+        require(owner.isNotBlank() && menu in setOf("social","video"))
+        profile=owner;target=menu;issued=now
+    }
+    @Synchronized fun consume(owner:String,now:Long,busy:Boolean):String?{
+        val menu=target
+        target=null
+        val allowed=owner==profile && !busy && now>=issued && now-issued<=5000
+        profile=""
+        return if(allowed)menu else null
+    }
+    @Synchronized fun pending()=target!=null
 }

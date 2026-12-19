@@ -1099,9 +1099,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(callMedia==null){recreate();return}
         if(callMedia!=null){findViewById<View>(R.id.callPreviewHeader).layoutParams=findViewById<View>(R.id.callPreviewHeader).layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()};configureMainAacTiles()}
     }
+    private val callPrompts=com.rehab2.calls.CallPrompts<android.app.Dialog>()
     private fun attachVideoCall(){
         val active=com.rehab2.calls.CallNetwork.active?:return
         if(callMedia!=null)return
+        callPrompts.clear{if(it.isShowing)it.dismiss()}
         if(Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
         if(active.patient!=com.rehab2.calls.CallContactStore.patient(this)){com.rehab2.calls.CallNetwork.stop(this);return}
         videoPanel?.callStarted()
@@ -1240,11 +1242,19 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             updateCallPreviewLayout(true)
             resetMainAacRootOnResume()
         }
-        com.rehab2.patient.LanaIconOffer.showOnce(this)
+        com.rehab2.patient.LanaIconOffer.showOnce(this){callPrompts.remember(it)}
         if(resumeMirrorAfterCall && com.rehab2.calls.CallNetwork.active==null){resumeMirrorAfterCall=false;openMirror()}
         mirrorPanel?.resume()
         attachVideoCall()
         if(com.rehab2.calls.CallNetwork.active==null)videoPanel?.resume()
+        if(com.rehab2.rehabilitation.DailyMenu.pending()){
+            val menu=com.rehab2.rehabilitation.DailyMenu.consume(
+                com.rehab2.calls.CallContactStore.patient(this),android.os.SystemClock.elapsedRealtime(),
+                callMedia!=null || com.rehab2.calls.CallNetwork.active!=null || mirrorPanel!=null || isFinishing)
+            if(menu=="video")handleRadioTileClick(VIDEO_TILE_INDEX)
+            if(menu=="social" && com.rehab2.calls.CallNetwork.enabled(this))
+                startActivity(Intent(this,CallContactsActivity::class.java))
+        }
         if(com.rehab2.calls.CallNetwork.enabled(this))callLobby=com.rehab2.calls.CallLobby(this){attachVideoCall()}
         com.rehab2.recovery.StartupRecovery.healthy(this)
     }
@@ -4404,6 +4414,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             })
         }
 
+        if(callMedia==null)callPrompts.remember(dialog)
         dialog.setOnCancelListener { recordLastAudioEvent("NAV language_cancelled") }
         dialog.setOnDismissListener { recordLastAudioEvent("NAV language_dismissed") }
         dialog.show()

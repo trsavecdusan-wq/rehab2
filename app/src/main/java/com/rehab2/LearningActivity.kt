@@ -199,7 +199,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             "sequence","sequence_next"->"① ② ③";"letters"->com.rehab2.settings.L10n.text("content.learning.letters",wordLanguage()).split('|').take(3).joinToString(" ")
             "numbers"->"123";"spoken_image"->"🔊 → 🖼";"same_image"->"🖼 = 🖼";"object_photo"->"📷"
             "word_image"->"💬 → 🖼";"image_word"->"🖼 → 💬"
-            "music"->"♫";"games"->"🎲";"drawing"->"🖌";"social"->"📞";"communication"->"💬";"puzzle"->"🧩"
+            "video"->"📺";"music"->"♫";"games"->"🎲";"drawing"->"🖌";"social"->"📞";"communication"->"💬";"puzzle"->"🧩"
             else->""
         }
         val text=android.text.SpannableString(if(symbol.isBlank())title else "$symbol  $title")
@@ -255,6 +255,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             if(s.optBoolean("drawingEnabled"))options.add("drawing")
             options.add("communication")
             options.add("music")
+            options.add("video")
             if(CallNetwork.enabled(this))options.add("social")
             val log=if(s.optBoolean("manual")||!scope.permits(owner,guide)||!guide.adaptation("daily").enabled)emptyList() else guide.dailyHistory()+repo.evidence(owner)
             Triple(ActivityGuide.daily(options,log,lang,started),p,log.isNotEmpty())
@@ -271,12 +272,14 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 button(t("web.play.back")){home()}
                 LessonCollections.window(ordered,index).forEach{k->
                     val title=when(k){
+                        "video"->t("tv.title")
                         "music","drawing","games"->t(k+".title")
                         "social","communication"->t("web.play."+k)
                         "puzzle"->t("games.puzzle.title")
                         else->LearningCatalog.category(k,uiLanguage())
                     }
                     val spoken=when(k){
+                        "video"->com.rehab2.settings.L10n.text("tv.title",lang)
                         "music","drawing","games"->com.rehab2.settings.L10n.text(k+".title",lang)
                         "social","communication"->com.rehab2.settings.L10n.text("web.play."+k,lang)
                         "puzzle"->com.rehab2.settings.L10n.text("games.puzzle.title",lang)
@@ -284,7 +287,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                     }
                     illustrated(k,title,spoken,::valid){
                         if(adapted&&!scope.permits(owner,guide)){home();return@illustrated}
-                        if(scope.token!=null && p.enabled)worker.execute{runCatching{
+                        if(k!="video" && scope.token!=null && p.enabled)worker.execute{runCatching{
                             if(current() && scope.permits(owner,guide))
                                 guide.choice(k,lang,p,started){current() && scope.permits(owner,guide)}
                         }}
@@ -292,7 +295,14 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                             "music"->startActivity(Intent(this,MusicActivity::class.java))
                             "games","puzzle"->startActivity(Intent(this,GamesActivity::class.java).putExtra("suggestPuzzle",k=="puzzle"))
                             "drawing"->startActivity(Intent(this,DrawingActivity::class.java))
-                            "communication","social"->finishActivity()
+                            "communication"->finishActivity()
+                            "social","video"->{
+                                // Opening the menu alone does not count as a TV choice.
+                                DailyMenu.request(owner,k,SystemClock.elapsedRealtime())
+                                startActivity(Intent(this,MainActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                                finishActivity()
+                            }
                             else->{
                                 category=k;previousCategory=k;offset=0;pendingPlan=emptyList();programSpent=0
                                 mode=if(k=="sequence")"sequence_next" else "spoken_image"

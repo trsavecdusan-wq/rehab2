@@ -12,6 +12,15 @@ import org.json.JSONObject
 class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
     private fun t(k:String,vararg args:Pair<String,String>)=com.rehab2.settings.L10n.uiText(this,k,*args)
     private val handler=Handler(Looper.getMainLooper())
+    private var binding:String?=null
+    private fun current()=CallNetwork.active==null && binding!=null && binding==CallBackendAccess.binding(this)
+    private fun ringVerifiedOffer(){
+        if(ringtone!=null || !current())return
+        ringtone=runCatching{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)).also{
+            if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
+            it.play()
+        }}.getOrNull()
+    }
     private var done=false
     private var accepting=false
     private var ringtone:android.media.Ringtone?=null
@@ -27,6 +36,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
             runOnUiThread{
                 // A poll started before the tap may now report our own acceptance.
                 if(done||isFinishing||accepting)return@runOnUiThread
+                if(!current()){close();return@runOnUiThread}
                 val role=if(CallNetwork.peer(this@CallIncomingActivity))"peer" else "patient"
                 if(r==null){status.text=t("call.checkConnection");accept.isEnabled=false}
                 else if(r.optString("id")!=id||r.optString("state")!="ringing"||r.optString("caller")==role){close();return@runOnUiThread}
@@ -45,6 +55,7 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
                         }.start()
                     }
                     if(intent.getBooleanExtra("accept",false)){intent.removeExtra("accept");answer()}
+                    if(!accepting)ringVerifiedOffer()
                 }
                 handler.postDelayed(this,2000)
             }
@@ -53,11 +64,8 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state);id=intent.getStringExtra("callId").orEmpty()
         if(!id.matches(Regex("[a-f0-9]{48}"))||!CallNetwork.enabled(this)){finish();return}
-        if(!CallPush.watch(this,id)){finish();return}
-        ringtone=runCatching{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)).also{
-            if(android.os.Build.VERSION.SDK_INT>=28)it.isLooping=true
-            it.play()
-        }}.getOrNull()
+        binding=CallBackendAccess.binding(this)
+        if(!current() || !CallPush.watch(this,id)){finish();return}
         val panel=com.rehab2.ui.IncomingCallPanel.create(this,t("call.checkCall"),t("call.peer"),t("call.accept"),t("call.decline"))
         status=panel.status;portrait=panel.portrait;accept=panel.accept
         accept.setOnClickListener{answer()}
@@ -69,10 +77,13 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
     }
     private fun answer(){
         val r=offer?:return;if(done||accepting)return
+        if(!current()){close();return}
         if(!CallNetwork.mediaPermissions(this))return
+        ringtone?.stop();ringtone=null
         accepting=true;accept.isEnabled=false
         Thread{val result=runCatching{CallNetwork.request(this,"accept",JSONObject().put("id",id).put("contact",r.optString("contact")))}
             runOnUiThread{
+                if(!current()){close();return@runOnUiThread}
                 if(done||isFinishing){if(result.getOrNull()?.optBoolean("accepted")==true)Thread{runCatching{CallNetwork.request(this,"end",JSONObject().put("id",id).put("contact",r.optString("contact")))}}.start();return@runOnUiThread}
                 if((result.exceptionOrNull() as? com.rehab2.aac.LiveBackend.HttpFailure)?.code==409){close();return@runOnUiThread}
                 if(result.getOrNull()?.optBoolean("accepted")!=true){status.text=t("call.unavailable");accepting=false;handler.post(refresh);return@runOnUiThread}

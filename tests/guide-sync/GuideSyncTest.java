@@ -713,6 +713,20 @@ public class GuideSyncTest {
         }
     }
     static void incomingSurfaces() throws Exception {
+        var phone=new com.rehab2.calls.CallPrompts<Object>();
+        var tablet=new com.rehab2.calls.CallPrompts<Object>();
+        Object notice=new Object(), language=new Object(), next=new Object();
+        phone.remember(notice);phone.remember(notice);phone.remember(language);
+        tablet.remember(language);
+        List<Object> dismissed=new java.util.ArrayList<>();
+        phone.clear(win->{dismissed.add(win);phone.remember(next);return Unit.INSTANCE;});
+        ok(dismissed.equals(List.of(notice,language)));
+        dismissed.clear();
+        phone.clear(win->{dismissed.add(win);return Unit.INSTANCE;});
+        ok(dismissed.equals(List.of(next)));
+        phone.clear(win->{throw new AssertionError("prompt retained");});
+        tablet.clear(win->{dismissed.add(win);return Unit.INSTANCE;});
+        ok(dismissed.equals(List.of(next,language)));
         var clock=new java.util.concurrent.atomic.AtomicLong(1);
         var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
         try{
@@ -2160,6 +2174,17 @@ public class GuideSyncTest {
         picker.answer("tea","sl",picker.permission(),System.currentTimeMillis(),"ambient",()->late.incrementAndGet()<2);
         ok(late.get()>=2 && picker.events(false).size()==100);
         System.out.println("Offline alternative and open question coverage: SL=100 UK=100 unique per language, no implicit learning");
+        var menus=com.rehab2.rehabilitation.DailyMenu.INSTANCE;
+        menus.request(other,"video",5);
+        ok(menus.pending() && menus.consume(other,5005,false).equals("video") && !menus.pending());
+        ok(menus.consume(other,5005,false)==null);
+        menus.request(other,"social",50);
+        ok(menus.consume(other,50,true)==null && !menus.pending());
+        menus.request(other,"video",5);
+        ok(menus.consume(id(),6,false)==null && menus.consume(other,6,false)==null);
+        menus.request(other,"social",50);
+        ok(menus.consume(other,5051,false)==null);
+        rejects(()->menus.request(other,"https://example.invalid",0));
         var planner=ActivityGuide.INSTANCE;
         long day=planner.since("day",System.currentTimeMillis())+60000;
         var options=List.of("objects","days","colors","communication");
@@ -2170,6 +2195,12 @@ public class GuideSyncTest {
         ok(planner.daily(options,List.of(selected),"uk",day).get(0).equals("objects"));
         ok(planner.daily(options,List.of(selected,observed),"uk",day).get(3).equals("objects"));
         ok(planner.daily(options,List.of(selected,observed),"sl",day).equals(planner.daily(options,List.of(),"sl",day)));
+        var mediaList=List.of("objects","games","music","video");
+        var tvPick=roles.annotate(new JSONObject().put("module","video").put("language","uk")
+            .put("outcome","CHOSEN").put("at",day-86400000L),other,System.currentTimeMillis(),"media",false);
+        ok(planner.daily(mediaList,List.of(tvPick),"uk",day).get(0).equals("video"));
+        tvPick.put("actor","automatic");
+        ok(planner.daily(mediaList,List.of(tvPick),"uk",day).equals(planner.daily(mediaList,List.of(),"uk",day)));
         observed.put("actor","demo");
         ok(planner.daily(options,List.of(selected,observed),"uk",day).get(0).equals("objects"));
         var policy=AnswerPolicy.INSTANCE;

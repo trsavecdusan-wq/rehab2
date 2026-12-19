@@ -14,6 +14,10 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
     private fun t(k:String,vararg args:Pair<String,String>)=L10n.uiText(this,k,*args)
     private var media:CallMediaView?=null;private var lobby:CallLobby?=null
     private lateinit var root:LinearLayout;private lateinit var host:FrameLayout
+    private val optionalWindows=CallPrompts<android.app.Dialog>()
+    internal fun rememberPrompt(window:android.app.Dialog){
+        if(destroyed || CallNetwork.active!=null)window.dismiss() else optionalWindows.remember(window)
+    }
     private var noticeOpen=false;private var settingsOpen=false;private var pageGeneration=0L
     private var destroyed=false;private var starting=false;private var foreground=false
     private val ink=0xff183344.toInt();private val green=0xff176845.toInt();private val paper=0xfff0f5f8.toInt()
@@ -66,7 +70,7 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("ui.interfaceLanguage"))
             .setSingleChoiceItems(languages.map{L10n.text("ui.languageName",it)}.toTypedArray(),languages.indexOf(L10n.ui(this))){dialog,i->
                 L10n.setUi(this,languages[i]);dialog.dismiss();render()
-            }.setNegativeButton(t("call.cancel"),null).show()
+            }.setNegativeButton(t("call.cancel"),null).show().also(::rememberPrompt)
     }
     private fun render(){
         if(media!=null||destroyed)return
@@ -75,7 +79,12 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         host.removeAllViews();root.removeAllViews();host.setBackgroundColor(paper)
         val active=CallNetwork.active
         if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(active!=null)
-        if(active!=null){host.addView(root);media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
+        if(active!=null){
+            optionalWindows.clear{if(it.isShowing)it.dismiss()}
+            // Dismissing a notice is not acknowledgement. It will be shown
+            // again on return, and transcription remains off until confirmed.
+            noticeOpen=false
+            host.addView(root);media=CallMediaView(this,active){media?.close();media=null;CallNetwork.stop(this);render()};root.addView(media!!.view,LinearLayout.LayoutParams(-1,-1));return}
         val scroll=ScrollView(this).apply{isFillViewport=true;addView(root)}
         val actions=LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
@@ -91,9 +100,10 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
             androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.transcription"))
                 .setMessage(CallTranscription.notice(this)+"\n"+t("call.transcriptionDefault"))
                 .setPositiveButton(t("call.ok")){_,_->
+                    if(CallNetwork.active!=null || !foreground)return@setPositiveButton
                     if(!CallTranscription.markNoticeShown(this))Toast.makeText(this,t("call.noticeFailed"),Toast.LENGTH_LONG).show()
                     noticeOpen=false;render();initialPermissions()
-                }.setCancelable(false).show()
+                }.setCancelable(false).show().also(::rememberPrompt)
         }
         if(settingsOpen){settings();return}
         home(generation,actions)
@@ -123,7 +133,7 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
             val enabled=androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
             androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("phone.notifications"))
                 .setMessage(t(if(enabled)"phone.notificationsEnabled" else "phone.notificationsDisabled"))
-                .setPositiveButton(t("call.background")){_,_->CallPush.setup(this)}.setNegativeButton(t("call.close"),null).show()
+                .setPositiveButton(t("call.background")){_,_->CallPush.setup(this)}.setNegativeButton(t("call.close"),null).show().also(::rememberPrompt)
         }.apply{id=R.id.phoneNotifications}
         val bottom=LinearLayout(this).apply{root.addView(this)}
         button(bottom,"↻ "+t("call.refresh")){render()}.apply{layoutParams=LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(6);topMargin=dp(12)}}
@@ -169,7 +179,7 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         text(root,t("phone.settings"),26f)
         button(root,t("ui.interfaceLanguage")+": "+t("ui.languageName")){chooseLanguage()}
         button(root,t("diagnostics.title")){startActivity(Intent(this,CallDiagnosticsActivity::class.java))}
-        button(root,t("call.privacyAndTranscript")){androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.privacy")).setMessage(CallTranscription.notice(this)).setPositiveButton(t("call.close"),null).show()}
+        button(root,t("call.privacyAndTranscript")){androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.privacy")).setMessage(CallTranscription.notice(this)).setPositiveButton(t("call.close"),null).show().also(::rememberPrompt)}
         button(root,t("call.background")){CallPush.setup(this)}
         button(root,t("call.update")){CallUpdates.check(this,true)}
         root.addView(Switch(this).apply{

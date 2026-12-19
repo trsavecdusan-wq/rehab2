@@ -177,3 +177,11 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] Na simuliranem sprejemniku preveri, da brez dovoljenj za opazovanje, kamero, zunanjo storitev in posamezni vzorec ni prenosa. S sintetičnim motivom preveri tri lokalne sličice. Prekliči pred tretjo, nato ponovi s prehodom v ozadje in preklicem med odgovorom. Video in govor morata ostati neodvisna.
 - [ ] Po skupni igri in učni nalogi preveri oznaki v dnevniku ter enkratno štetje. Ob prekinitvi mora biti prikazana tehnična oznaka. Po izključitvi statistike se dejavnost ne izpiše.
 - [ ] Po izpadu ob več terminih preveri skupne podatke, lokalne prejemnike in po eno dostavo na termin ter prejemnika. Uporabi samo nadzorovan preskusni poštni predal.
+
+## Jeziki, prilagoditve in prihod klica
+
+- [ ] Dva testna profila imata istega prejemnika in različna jezika. Preveri ločeni sporočili. Prekliči prejem na eni napravi in spremeni jezik na drugi. Na prvi ne sme nastati novo dovoljenje ali dostava.
+- [ ] Na napravi s staro samo lokalno izbiro jezika brez potrditve ne sme priti do prepisa ali prenosa izbire. Po izrecni izbiri v profilu preveri spor in ponovni zagon.
+- [ ] V SL in UK ponudi dve pijači ter vprašaj za drugo možnost. Po 15 sekundah, zamenjavi jezika ali izklopu zajema se prejšnja ponudba ne uporablja.
+- [ ] Preveri prihod klica med izbiro jezika, obvestilom o prepisu, ponudbo osebnega paketa in med predvajanjem. Ne potrdi pripadajoče ponudbe z dvigom klica.
+- [ ] V dnevnem programu izbira TV odpre le meni, izbira pogovora le stike. Preveri, da ni samodejnega predvajanja ali klicanja in da se po menjavi profila nič ne odpre.

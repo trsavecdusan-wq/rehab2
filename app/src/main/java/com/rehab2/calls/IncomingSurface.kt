@@ -34,3 +34,18 @@ class IncomingSurface(private val elapsed:()->Long) {
         remove()
     }
 }
+
+/** Tracks optional windows of one activity. Detach first because dismiss
+ * callbacks can add a new window. Never invoke a window's positive action. */
+class CallPrompts<T:Any>{
+    private val pending=mutableListOf<java.lang.ref.WeakReference<T>>()
+    fun remember(window:T){
+        pending.removeAll{it.get()==null || it.get()===window}
+        pending.add(java.lang.ref.WeakReference(window))
+    }
+    fun clear(dismiss:(T)->Unit){
+        val old=pending.mapNotNull{it.get()}
+        pending.clear()
+        old.forEach(dismiss)
+    }
+}
