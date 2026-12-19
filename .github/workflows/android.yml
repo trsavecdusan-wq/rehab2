@@ -21,6 +21,26 @@ env:
   NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
 
 jobs:
+  workstation-safety:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, '[verify only]')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    env:
+      NOVAREHAB_FIREBASE_CONFIG_JSON: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check synthetic Windows resource limits and owner dialog
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Path .novarehab-remote-only
+          ./tools/Invoke-RehabLightCheck.ps1 -Task Limits
+          ./tools/Invoke-RehabLightCheck.ps1 -Task OwnerView
+          exit 0
+
   observation-contract:
     runs-on: ubuntu-latest
     steps:
@@ -152,7 +172,8 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
   build-main-release-artifact:
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/')
+    needs: [observation-contract, build-debug]
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[verify only]')
     runs-on: ubuntu-latest
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

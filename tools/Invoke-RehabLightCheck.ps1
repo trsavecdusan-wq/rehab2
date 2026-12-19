@@ -1,8 +1,9 @@
 # Serial, read-only workstation checks only. Android builds run on hosted runners.
 [CmdletBinding()]
-param([ValidateSet('Status','Git','Devices','Register')][string]$Task='Status')
+param([ValidateSet('Status','Git','Devices','Register','Limits','OwnerView')][string]$Task='Status')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'RehabWorkstationLimits.ps1')
 $gate=[Threading.Mutex]::new($false,'Local\NovaRehab-Workstation-LightCheck-v1')
 $owned=$false
 try {
@@ -12,15 +13,8 @@ try {
     $cpu=Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -Property PercentProcessorTime
     $disk=Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name='C:'" -Property PercentIdleTime
     $available=[IO.DriveInfo]::new('C').AvailableFreeSpace
-    if($null -eq $memory.AvailableMBytes -or $null -eq $disk.PercentIdleTime -or
-       $null -eq $cpu.PercentProcessorTime){throw 'Missing Windows performance counters. No work started.'}
     $heavy=@(Get-Process | Where-Object {$_.ProcessName -match '^(javaw?|qemu.*|emulator.*|gradle.*|kotlinc.*|aapt2)$'})
-    $reason=@()
-    if($memory.AvailableMBytes -lt 1536 -or $memory.PercentCommittedBytesInUse -ge 85){$reason+='memory'}
-    if($available -lt 15GB){$reason+='disk space'}
-    if($cpu.PercentProcessorTime -ge 80){$reason+='cpu'}
-    if($disk.PercentIdleTime -le 15){$reason+='disk activity'}
-    if($heavy.Count){$reason+='JVM or emulator'}
+    $reason=@(Get-RehabBlockReasons $memory.AvailableMBytes $memory.PercentCommittedBytesInUse $available $cpu.PercentProcessorTime $disk.PercentIdleTime $heavy.Count)
     [pscustomobject]@{
         Time=(Get-Date -Format s)
         AvailableMiB=$memory.AvailableMBytes
@@ -33,7 +27,10 @@ try {
     }
     if($Task -eq 'Status'){return}
     if($reason.Count){throw 'Resource limit reached. No additional task started.'}
+    if(!(Test-Path -LiteralPath (Join-Path $root '.novarehab-remote-only') -PathType Leaf)){throw 'Missing remote-only marker. No task started.'}
     switch($Task){
+        'Limits' { & (Join-Path $root 'tests/beta-s0/WorkstationLimitsTest.ps1');return }
+        'OwnerView' { & (Join-Path $root 'tests/beta-s0/OwnerViewerTest.ps1');return }
         'Git' { & git --no-optional-locks -C $root status --short --branch }
         'Devices' { & (Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe') devices -l }
         'Register' {

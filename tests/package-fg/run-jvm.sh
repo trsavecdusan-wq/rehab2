@@ -13,6 +13,9 @@ test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
 # Separate JVM classpath: do not substitute the Android Os stub for host atomic moves.
 mkdir -p build/s0-images-jvm
+javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/beta-s0/FirstOwnerArchiveTest.java tests/package-fg/ReviewedCatalogTest.java
+java -cp "build/s0-images-jvm:$cp" FirstOwnerArchiveTest
+java -cp "build/s0-images-jvm:$cp" ReviewedCatalogTest
 javac -encoding UTF-8 -cp "$cp" -d build/s0-images-jvm tests/patient-images/PatientImageStoreTest.java tests/patient-images/PatientProfileSwitcherTest.java tests/patient-images/SeedImportTest.java tests/patient-images/MigrationBackupTest.java tests/patient-images/PersonalIconZipTest.java tests/patient-images/ImageRestoreTest.java tests/patient-images/GridTransactionTest.java
 for test in PatientImageStoreTest PatientProfileSwitcherTest SeedImportTest MigrationBackupTest PersonalIconZipTest ImageRestoreTest GridTransactionTest; do
   java -cp "build/s0-images-jvm:$cp" "$test"
