@@ -17,3 +17,11 @@ Najprej trajno zadrži staro generacijo za vse člane. Preveri zavrnitev novih z
 ## Obseg dokazov
 
 Gostovani testi preverjajo popolnost odobritev, izolacijo prejemnikov, potek dovoljenja in zavrnitev po ponovnem zagonu s shranjenim pragom. Dokaz za obe fizični shrambi ključev, trajno posodobitev upravljavske konfiguracije, pregled dejanskega kataloga ter obnovitev v novi generaciji ostaja odprt. Noben korak tega dokumenta ni dovoljenje za poseg v produkcijo.
+
+## Izločitev napačno pripisane izbire
+
+V zaščitenih nastavitvah učenja izberi **Kdo izbira? → Preglej zadnjih 24 izbir**. Primerjaj čas in pomen. Pri glasbi in videu sta navedena vrsta in čas. Če dogodka ne prepoznaš zanesljivo, ga pusti. Z ukazom **Izloči iz učenja** ustaviš uporabo te izbire za predloge. Potrditev je za posamezen dogodek dokončna. Ne spremeni klinične zgodovine, ni pozitivni primer za drug profil in ne izbriše medijskih datotek.
+
+Za skupni prenos popravkov mora upravljavec po ponovnem pregledu in s svežimi zahtevami vseh tablic odobriti `review.exchangeVersion = 3`. Vsaka zahteva mora podpirati `maxExchange = 3`. Pri obstoječi skupini je obvezna naslednja generacija z novimi odobritvami in preklicem stare generacije. Ne popravljaj aktivnega manifesta na mestu. Odobritev za različico 2 ne dovoljuje skupnega prenosa izločitev. V starejši skupini popravek učinkuje samo lokalno. Nikoli ne domnevaj, da je bil že prejeti podatek izbrisan na drugi napravi.
+
+Različica 3 loči tok dogodkov od prejšnjega. V zaščitenem zapisu `progress` prenese le oznaki dogodka in cilja ter njuna časa. Dvojnik ne ustvari nove preference. Izločitev se upošteva tudi, kadar izbira prispe šele pozneje. Neznanih prehodov do trenutka popravka ne upoštevamo pri točkovanju. Po 1.024 aktivnih izločitvah iste privolitve se nadaljnji popravki ustavijo brez samodejnega brisanja. To mejo mora obravnavati skrbnik. Za novo generacijo je še vedno treba ločeno preveriti stare čakajoče spremembe na vsaki napravi, ključe in začetno stanje. Produkcijska odobritev ni bila izvedena.

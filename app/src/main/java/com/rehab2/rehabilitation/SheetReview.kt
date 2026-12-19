@@ -13,8 +13,21 @@ object SheetReview {
         fun ink(n:Int)=(n ushr 24)>48 && minOf(n ushr 16 and 255,n ushr 8 and 255,n and 255)<215
         val rows=IntArray(h);val cols=IntArray(w)
         pixels.forEachIndexed{i,p->if(ink(p)){rows[i/w]++;cols[i%w]++}}
-        val linesX=BooleanArray(w){cols[it]*10>=h*9}
-        val linesY=BooleanArray(h){rows[it]*10>=w*9}
+        // A broad object (e.g. a cup filling the photo) can cover 90% of a
+        // scanline. Only suppress a narrow rule, never the object's entire centre.
+        fun rules(counts:IntArray,span:Int):BooleanArray{
+            val mask=BooleanArray(counts.size){counts[it]*10>=span*9}
+            var i=0
+            while(i<mask.size){
+                if(!mask[i]){i++;continue}
+                val start=i
+                while(i<mask.size && mask[i])i++
+                if(i-start>maxOf(4,mask.size/40))mask.fill(false,start,i)
+            }
+            return mask
+        }
+        val linesX=rules(cols,h)
+        val linesY=rules(rows,w)
         fun runs(n:Int,filled:(Int)->Boolean):List<IntRange>{
             val spans=mutableListOf<IntRange>()
             var start=-1;var last=-1

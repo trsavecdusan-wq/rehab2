@@ -80,7 +80,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         parentMenu=action
         button(t("web.play.back")){speech.stop();action()}
     }
-    private fun page(title:String){parentMenu=null;screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(12));setBackgroundColor(RehabDesign.background)}
+    private fun page(title:String){speech.stop();parentMenu=null;screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(12));setBackgroundColor(RehabDesign.background)}
         setContentView(android.widget.LinearLayout(this).apply{
             orientation=android.widget.LinearLayout.VERTICAL
             addView(com.rehab2.aac.LiveTestSession.cameraStop(this@LearningActivity))
@@ -334,8 +334,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             transition();page(LearningCatalog.mode(mode,uiLanguage()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uiLanguage())
             record.put("automatic",automatic)
             val offered=session
+            val offeredPage=screen
+            if(adapt && !automatic)root.watchRecommendation({offeredPage==screen && scope.token?.let{ChoiceOrigin.accepts(owner,it)}==true}){
+                if(current() && screen==offeredPage && session===offered)home()
+            }
             fun begin(){val s=session?:return
-                if(s!==offered)return
+                if(s!==offered || !foreground || CallNetwork.active!=null)return
                 if(adapt&&!scope.permits(owner,guide)){home();return}
                 if(s.accept(owner,s.generation())){transition();s.start(owner,s.generation());transition();duration=0;activeAt=SystemClock.elapsedRealtime();round=0
                     if(adapt && proposal.level==level && ChoiceOrigin.personal(record)){
@@ -420,6 +424,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val pageId=screen
         message.text=instruction("content.learning.choose")
         val reference=mode in listOf("sequence_next","same_image","image_word","object_photo")
+        shown=0L
         val presentation=LessonCollections.Presentation(pageId,choices.size+if(reference)1 else 0)
         val tiles=mutableListOf<LinearLayout>()
         fun visible(slot:Int,ok:Boolean) {
@@ -468,7 +473,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                     visible(slot,option.word(wordLanguage()).isNotBlank())
                 } else image(option,card){visible(slot,it)}
                 card.contentDescription=option.word(wordLanguage())
-                card.setOnClickListener{if(!presentation.ready(screen)||!current()||!foreground||busy||screen!=pageId||session!==s||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
+                card.setOnClickListener{if(!presentation.ready(screen)||CallNetwork.active!=null||!current()||!foreground||busy||screen!=pageId||session!==s||answered||round!=index||!s.resultAllowed(owner,token)||SystemClock.elapsedRealtime()-shown<settings.getInt("responseDelayMs"))return@setOnClickListener
                     speech.stop();answered=true;val correct=option.id==item.id;val key=if(correct)"correct" else "incorrect";record.put(key,record.getInt(key)+1)
                     record.getJSONArray("responses").put(JSONObject().put("correct",correct).put("help",helped).put("ms",responseElapsed+SystemClock.elapsedRealtime()-shown).put("item",item.id))
                     message.text=if(correct)t("screen.learning.d9d26d5e4662")else t("screen.learning.eb1574bd99ed")
@@ -504,11 +509,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         beginUsage()
     }
     private fun speak(item:LearningCatalog.Item){val token=session?.generation();val s=session?:return;val lang=wordLanguage()
-        work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground&&s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth")}
+        work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground && CallNetwork.active==null && session===s && s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth")}
     }
     private fun accountTime(){saveUsage(false);if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
     private fun contentStamp()=java.security.MessageDigest.getInstance("SHA-256").digest(choices.joinToString("\u001f"){"${it.id}\u001e${it.sl}\u001e${it.uk}\u001e${it.file}"}.toByteArray()).joinToString(""){"%02x".format(it)}
-    private fun pauseSession(){val s=session?:return;if(s.state()==ActivitySession.State.ACTIVE){accountTime();if(!answered&&shown>0)responseElapsed+=SystemClock.elapsedRealtime()-shown;shown=0;s.incomingCall();transition();record.put("pauses",record.getInt("pauses")+1);speech.stop();persist("PAUSED")};if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()}
+    private fun pauseSession(){speech.stop();val s=session?:return;if(s.state()==ActivitySession.State.ACTIVE){accountTime();if(!answered&&shown>0)responseElapsed+=SystemClock.elapsedRealtime()-shown;shown=0;s.incomingCall();transition();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")};if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()}
     private fun pausedPage(){page(t("screen.learning.7d03e278e7bb"));message.text=t("screen.learning.64cf5733ffbd")
         button(t("screen.learning.a7753802b39b")){if(CallNetwork.active==null&&session?.resumeByPatient(owner)==true){transition();activeAt=SystemClock.elapsedRealtime();shown=activeAt;renderQuestion()}}
         button(t("screen.learning.9a8b424098c6")){stopSession();home()}}

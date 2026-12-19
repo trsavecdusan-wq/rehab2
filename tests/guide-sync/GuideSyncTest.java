@@ -525,7 +525,7 @@ public class GuideSyncTest {
         rejects(()->roles.project(disputed,disputed));
         roles.project(new JSONObject().put("module","music"),new JSONObject());
     }
-    static void correctedPreference(){
+    static void correctedPreference() throws Exception{
         var left=new RehabDatabase();var right=new RehabDatabase();
         String owner=id(),other=id();
         for(var db:List.of(left,right))for(String who:List.of(owner,other))
@@ -562,7 +562,25 @@ public class GuideSyncTest {
         rejects(()->b.mergeExclusion(eid,new JSONObject(e.toString()).put("targetAt",0),p,now));
         rejects(()->b.mergeExclusion(eid,new JSONObject(e.toString()).put("exclude",eid),p,now));
         rejects(()->b.mergeExclusion(id(),e,p,now));
-        b.mergeExclusion(eid,e,p,now);
+        var secret=KeyGenerator.getInstance("AES").generateKey();
+        var group=id();
+        var source=new ProfileJournal(left,owner,group,3,new OutboxScope("A",1,"catalog","A"),()->secret);
+        var dest=new ProfileJournal(right,owner,group,3,new OutboxScope("B",1,"catalog","B"),()->secret);
+        source.enqueue(new ProfileDelta(group,"progress",eid,eid,0,false),e.toString().getBytes(StandardCharsets.UTF_8));
+        var pending=source.pending().get(0);
+        ok(!pending.toString().contains(target) && !pending.toString().contains("exclude"));
+        rejects(()->dest.receive(0,page(pending,2),true,(d,raw)->Unit.INSTANCE));
+        rejects(()->dest.receive(0,page(pending,1),true,(d,raw)->{
+            b.mergeExclusion(d.eventId,new JSONObject(new String(raw,StandardCharsets.UTF_8)),p,now);
+            throw new IllegalStateException("interrupted");
+        }));
+        ok(b.exclusions(p).isEmpty() && dest.cursor()==0);
+        dest.receive(0,page(pending,1),true,(d,raw)->{
+            b.mergeExclusion(d.eventId,new JSONObject(new String(raw,StandardCharsets.UTF_8)),p,now);
+            dest.rememberRemote(d.eventId);
+            return Unit.INSTANCE;
+        });
+        ok(dest.cursor()==1 && dest.has(eid));
         var after=roles.ticket(owner);
         b.mergeExclusion(eid,e,p,now);
         ok(roles.accepts(owner,after));

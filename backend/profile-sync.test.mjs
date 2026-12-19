@@ -41,7 +41,8 @@ function fixture(){
   }
   const restart=(groups=[group])=>createProfileSync({groups,store:firestoreProfileStore({
     env:{FIRESTORE_MAIL_PROJECT:'synthetic'},fetcher,access:async()=>'test'})});
-  return {restart,lose:()=>{drop=true;},offline:v=>{offline=v;}};
+  return {restart,lose:()=>{drop=true;},offline:v=>{offline=v;},
+    omit:n=>{for(const [path,d] of docs)if(path.includes('/items/')&&Number(d.fields.sequence.integerValue)===n)docs.delete(path)}};
 }
 function channel(api,i){
   return {push:event=>api.handle(members[i].owner,'push',body(i,{event})),
@@ -376,4 +377,23 @@ test('Corrections require a new approved v3 group and cannot be pushed to or fet
   }
   assert.equal(areas.length,2);
   assert.notEqual(areas[0],areas[1]);
+});
+
+test('An unavailable first, middle or final correction never advances the v3 cursor over missing data',async()=>{
+  for(const gap of [1,2,3]){
+    const f=fixture(),g=reviewedGroup();
+    g.review.exchangeVersion=3;
+    members.forEach(m=>Object.assign(g.review.approvals[m.owner],{start:1,end:8e15,enrollment:hash('v3'+m.owner)}));
+    const api=f.restart([g]);
+    const call=(i,action,extra)=>api.handle(members[i].owner,action,body(i,{
+      exchangeVersion:3,approvalHash:hash('v3'+members[i].owner),...extra}));
+    for(let i=0;i<3;i++){
+      const event=row('selection',0,i===1?'progress':'aiMemory');event.id=event.eventId;
+      await call(i%2,'push',{event});
+    }
+    const read=()=>call(1,'changes',{after:0,limit:8});
+    assert.equal((await read()).next,3);
+    f.omit(gap);
+    await assert.rejects(read(),{status:503});
+  }
 });

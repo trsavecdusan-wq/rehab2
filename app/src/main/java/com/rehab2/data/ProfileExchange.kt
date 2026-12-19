@@ -261,7 +261,7 @@ internal object ProfileExchange {
                 allowed()
                 val after=journal.cursor()
                 val page=request("changes"){put("after",after).put("limit",16)}
-                journal.receive(after,page){delta,bytes->
+                journal.receive(after,page,grant.version==3){delta,bytes->
                     check(!delta.deleted&&delta.expected==0L&&delta.id==delta.eventId)
                     val value=JSONObject(String(bytes,Charsets.UTF_8))
                     when(delta.kind){

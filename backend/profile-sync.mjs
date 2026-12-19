@@ -175,7 +175,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       }
       if(action==='changes'){
         ensure(number(body.after)&&number(body.limit)&&body.limit>=1&&body.limit<=32);
-        return checked(store.changes(scope,body.after,body.limit));
+        return checked(store.changes(scope,body.after,body.limit,grant.version===3));
       }
       ensure(action==='push',404);
       let row;
@@ -260,9 +260,10 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
       }
       ensure(false,503);
     },
-    async changes(scope,after,limit){
+    async changes(scope,after,limit,contiguous=false){
       const path=root(scope);
-      ensure(after<=(await head(path)).sequence,409);
+      const before=(await head(path)).sequence;
+      ensure(after<=before,409);
       const rows=await request(path+':runQuery',{structuredQuery:{
         from:[{collectionId:'items'}],
         where:{fieldFilter:{field:{fieldPath:'sequence'},op:'GREATER_THAN',value:{integerValue:String(after)}}},
@@ -273,10 +274,13 @@ export function firestoreProfileStore({env=process.env,fetcher=fetch,now=Date.no
         if(!entry.document)continue;
         const row=unpack(entry.document);
         ensure(number(row.sequence)&&row.sequence>next&&row.revision===row.expected+1,503);
+        if(contiguous)ensure(row.sequence===next+1&&row.revision===1&&!row.deleted&&row.eventId===row.id,503);
         size+=Buffer.byteLength(JSON.stringify(row));
         if(records.length===limit||size>768*1024){more=true;break;}
         records.push(row);next=row.sequence;
       }
+      if(contiguous)ensure((next===after && !more && after===before) ||
+        (next>after && (next>=before || more || records.length===5)),503);
       return {records,next,more:more||records.length===5};
     }
   };

@@ -60,7 +60,48 @@ public class SheetReviewTest {
         GuideSyncTest.rejects(()->SheetCaption.INSTANCE.sample(769,1,new int[769]));
         GuideSyncTest.rejects(()->SheetCaption.INSTANCE.hints(sample,labels,k->{throw new IllegalStateException();}));
     }
+    static void silhouetteCoverage(){
+        int enclosed=0,unflagged=0,corrected=0;
+        var sheets=SheetReview.INSTANCE;
+        var fingerprints=new HashSet<String>();
+        for(int i=0;i<100;i++){
+            int w=200,h=152;
+            int[] pixels=new int[w*h];
+            if(i%2==0)Arrays.fill(pixels,0xffffffff);
+            int left=w,top=h,right=0,bottom=0;
+            // Each silhouette has distinct radial detail or an uneven, nearly
+            // page-wide solid centre with two narrower projections. Half have
+            // transparency. The oracle comes from the original foreground mask.
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int dx=x-100,dy=y-76;
+                double u=dx-dy*((i%11)-5)/32.0;
+                double theta=Math.atan2(dy,u);
+                double radius=39+(i%13)*.75 + 7*Math.cos(theta*(i%6+3)+i*.12);
+                boolean on=i<60?Math.hypot(u,dy)<radius:
+                    (Math.abs(dy)<19+i%7 && Math.abs(dx)<=91 ||
+                     Math.abs(dx)<9+i%9 && Math.abs(dy)<42+i%18);
+                if(!on)continue;
+                pixels[y*w+x]=0xff26486a;
+                left=Math.min(left,x);top=Math.min(top,y);
+                right=Math.max(right,x+1);bottom=Math.max(bottom,y+1);
+            }
+            var bytes=java.nio.ByteBuffer.allocate(w*h*4);
+            bytes.asIntBuffer().put(pixels);
+            fingerprints.add(hash(bytes.array()));
+            var proposed=sheets.regions(w,h,pixels);
+            var box=proposed.get(0);
+            boolean valid=proposed.size()==1 && box.getX()<=left && box.getY()<=top &&
+                box.getRight()>=right && box.getBottom()>=bottom && left-box.getX()<=10 &&
+                top-box.getY()<=10 && box.getRight()-right<=10 && box.getBottom()-bottom<=10;
+            if(valid)enclosed++;
+            if(valid&&!box.getInspect())unflagged++;else corrected++;
+        }
+        System.out.println("SheetReview silhouettes unique="+fingerprints.size()+" complete="+enclosed+
+            " within margin without warning="+unflagged+" requiring review="+corrected);
+        GuideSyncTest.ok(fingerprints.size()==100 && enclosed==100 && unflagged+corrected==100);
+    }
     static void run(){
+        silhouetteCoverage();
         captions();
         var sheets=SheetReview.INSTANCE;
         int exact=0,review=0,clipped=0;

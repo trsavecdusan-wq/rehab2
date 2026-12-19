@@ -77,3 +77,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] AAC09 na izmišljenem učnem listu poskusi predlog brez tipkanja v SL in UK, zavrni napačno ujemanje in preveri ročni vnos ob odsotnosti napisa. Izmerjeno uspešnost na fotografijah beleži ločeno od umetnih izrezov na JVM.
 - [ ] AAC10 in SYNC05 na dveh testnih profilih istega sintetičnega pacienta preveri iste naloge v istem jeziku, izpad in ponovitev dostave. Primerjaj predlog po treh rešenih vajah. Izključi samodejno prilagajanje, vrni predhodno stopnjo in preveri, da klinični rezultati ostanejo.
 - [ ] AI18–19 preklopi vlogo pri odprtem seznamu glasbe, televizije in dnevnih predlogov. Preveri umik osebnih priporočil, navadne možnosti in dolgi pritisk. Pri dveh zaporednih vprašanjih preveri VEČ, drugi prst, spremembo jezika in vrnitev na glavno mrežo brez samodejnega govora.
+
+## Dopolnitev za AI18, AI19, AI08 in SYNC06
+
+- [ ] V dveh ločenih sintetičnih profilih pripravi po tri potrjene izbire. Med čakanjem na fotografijo spremeni vlogo. Na zaslonu iger se mora prilagojena stopnja umakniti. Ročni način ohrani nastavljene vrednosti.
+- [ ] V zaščitenem pregledu zadnjih izbir prekliči dialog, ponovno odpri in izloči samo eno od treh izbir. Preveri običajni vrstni red predlogov, ohranitev poročila in nespremenjenost drugega profila. Ponovi z glasbo in videom. Vmes odpri klic med glasovnim predogledom učnega menija in preveri ustavitev zvoka.
+- [ ] Na izoliranem strežniku preveri, da pri povezavi v2 izločitev ostane lokalna. Za ločeno preizkusno skupino s potrjenim testnim katalogom pripravi v3 po [postopku odobritve](PROFILE_ENROLLMENT.md). Izključi omrežje, izloči dogodek, ponovno zaženi napravo, poveži in primerjaj obe strani. Preizkusi obratni vrstni red, sočasna popravka, ponovno dostavo, preklic in vrnitev na glavno mrežo. Službeni telefon brez pravic tablice ne sme prejeti zgodovine.

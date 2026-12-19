@@ -93,18 +93,21 @@ internal class ProfileJournal(
     fun cursor():Long { authorize();return marker()?.value?.getLong("after")?:0L }
     // apply must only write to this database, rejecting unapplied local conflicts.
     // Throwing rolls the whole page back, including the cursor.
-    fun receive(after:Long,page:JSONObject,apply:(ProfileDelta,ByteArray)->Unit)=db.atomic {
+    @JvmOverloads fun receive(after:Long,page:JSONObject,contiguous:Boolean=false,apply:(ProfileDelta,ByteArray)->Unit)=db.atomic {
         val key=authorize()
         val old=marker()
         check(after==(old?.value?.getLong("after")?:0L))
         val records=page.getJSONArray("records")
         require(records.length()<=64)
+        if(contiguous)check(records.length()>0 || page.get("more")==false)
         var last=after
         for(i in 0 until records.length()){
             val row=records.getJSONObject(i)
             val delta=ProfileDelta(shared,row.getString("kind"),row.getString("id"),row.getString("eventId"),
                 row.getLong("expected"),row.getBoolean("deleted"))
             check(row.getLong("revision")==delta.expected+1 && row.getLong("sequence")>last)
+            if(contiguous)check(row.getLong("sequence")==last+1 && row.getLong("revision")==1L &&
+                delta.expected==0L && !delta.deleted && delta.eventId==delta.id)
             val box=row.getJSONObject("value")
             check(box.getInt("v")==1)
             val nonce=decode(box.getString("nonce"))
