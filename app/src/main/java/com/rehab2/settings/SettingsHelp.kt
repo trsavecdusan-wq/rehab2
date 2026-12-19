@@ -12,6 +12,9 @@ object SettingsHelp {
     val topics=listOf(
         Topic("languages",Destination.CATALOG,"languages"),
         Topic("learning",Destination.CATALOG,"learning"),
+        Topic("speech",Destination.CATALOG,"speech"),
+        Topic("access",Destination.CATALOG,"access"),
+        Topic("usage",Destination.CATALOG,"usage"),
         Topic("games",Destination.CATALOG,"games"),
         Topic("drawing",Destination.CATALOG,"drawing"),
         Topic("mirror",Destination.CATALOG,"mirror"),

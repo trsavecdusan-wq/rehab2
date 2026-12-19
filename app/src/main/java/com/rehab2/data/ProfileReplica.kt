@@ -21,9 +21,14 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
     }
     private fun directory()=CallContactStore.read(c,g.local).also{check(!it.damaged)}.contacts
         .associateBy{CallContactStore.identity(it.iconId)}
+    private val settings by lazy { SettingsStore(c,db) }
     private val locales=ReportLocales(db,g.local)
     private fun approved()=ScheduledReports.approvedLanguages(c,g.local).associateBy{
         ProfileFields.localeRef(g.shared,it)
+    }
+    private fun planPart(id:String):String?{
+        val spec=SettingsCatalog.byId.getValue(id)
+        return db.record(g.local,"state",spec.storage)?.value?.opt(spec.key)?.toString()
     }
     private fun snapshot():Map<Ref,String>{
         allowed()
@@ -33,6 +38,12 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
                 val spec=SettingsCatalog.byId.getValue(id)
                 val value=db.record(g.local,"state",spec.storage)?.value?.opt(spec.key)?:continue
                 result[Ref("profile",id)]=value.toString()
+            }
+        }
+        if(ProfileFields.enabled(g.version,"plan"))db.atomic{
+            for(field in ProfileFields.planLimits.keys+ProfileFields.LEVELS){
+                val raw=ProfileFields.planValue(field,::planPart)
+                if(raw.isNotEmpty())result[Ref("plan",field)]=raw
             }
         }
         if(ProfileFields.enabled(g.version,"language")){
@@ -77,7 +88,11 @@ internal class ProfileReplica(private val c:Context,private val db:RehabDatabase
         val r=view.ref
         allowed()
         when(r.kind){
-            "profile"->SettingsStore(c,db).project(g,r.field,old,data)
+            "plan"->{
+                if(r.field==ProfileFields.LEVELS && ProfileFields.levelKeys.count{planPart(it)!=null}==1)return false
+                settings.projectPlan(g,r.field,old,data)
+            }
+            "profile"->settings.project(g,r.field,old,data)
             "language"->{
                 if(com.rehab2.calls.CallNetwork.active!=null)return false
                 val original=com.rehab2.patient.ProfileDocument.read(c,g.local)

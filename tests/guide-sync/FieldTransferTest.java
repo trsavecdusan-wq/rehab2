@@ -15,9 +15,12 @@ class FieldTransferTest extends GuideSyncTest {
         final Map<ProfileFields.Ref,String> values=new HashMap<>();
         boolean approved=true,allow=true,stuck=false,interrupt=false;
         int writes;
-        Tablet(String profile,SecretKey key){
+        final int version;
+        Tablet(String profile,SecretKey key){this(profile,key,258);}
+        Tablet(String profile,SecretKey key,int version){
+            this.version=version;
             db.put(owner,"state","usage_settings",0,new JSONObject().put("tracking",true));
-            fields=new ProfileFields(db,owner,profile,3,258);
+            fields=new ProfileFields(db,owner,profile,3,version);
             journal=new ProfileJournal(db,owner,profile,3,new OutboxScope(owner,permission(),"scope",owner),()->key);
         }
         long permission(){return new PersonalGuide(db,owner).permission().getRevision();}
@@ -35,11 +38,11 @@ class FieldTransferTest extends GuideSyncTest {
         void deliver(Tablet to){
             for(var record:journal.dispatchBatch()){
                 String id=record.getString("eventId");
-                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),258);
+                var packet=journal.forDispatch(id,new PersonalGuide(db,owner).permission(),version);
                 long n=to.journal.cursor();
                 to.journal.receive(n,page(packet,n+1),true,(delta,bytes)->{
-                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,258,null);
-                    to.journal.reconcile(delta,wire,258,to.permission());
+                    var wire=GuideExchange.INSTANCE.checkedActivity(delta.kind,delta.id,bytes,to.version,null);
+                    to.journal.reconcile(delta,wire,to.version,to.permission());
                     to.fields.receive(delta.kind,delta.id,wire);
                     to.journal.rememberRemote(delta.eventId);
                     return Unit.INSTANCE;
@@ -60,6 +63,35 @@ class FieldTransferTest extends GuideSyncTest {
         ok(!rules.enabled(66,"language") && rules.enabled(67,"language") && !rules.enabled(67,"contact"));
         rejects(()->rules.validate("language","controlsSide","sl"));
         rejects(()->rules.validate("language","speechLanguage",""));
+        ok(!rules.enabled(258,"plan") && rules.enabled(259,"plan") && !rules.enabled(259,"profile"));
+        String levels="learning.levels";
+        for(int start=2;start<=6;start++)for(int max=2;max<=6;max++){
+            String value=start+"/"+max;
+            var parsed=rules.planChanges(levels,value);
+            ok(parsed.size()==2 && rules.planValue(levels,parsed::get).equals(value));
+        }
+        ok(rules.planValue(levels,k->k.equals("learning.level")?"2":null).isEmpty());
+        for(String bad:List.of("","2","3/4/5","0/2","2/7","03/4","3/ 4","-1/4"))
+            rejects(()->rules.validate("plan",levels,bad));
+        for(String bad:List.of("learning.manual","learning.level","learning.voice","usage.tracking","games.automaticFall","modules.moduleOrder"))
+            rejects(()->rules.validate("plan",bad,"2"));
+        rejects(()->rules.validate("profile",levels,"2/4"));
+        rejects(()->rules.validate("plan","learning.responseDelayMs","3001"));
+        rejects(()->rules.checkWire("plan",a.owner,ProfileFieldsTest.change(levels,"2/4",a.owner),258));
+        rules.checkWire("plan",a.owner,ProfileFieldsTest.change(levels,"2/4",a.owner),259);
+        var one=new Tablet(patient,key,259);
+        var two=new Tablet(patient,key,259);
+        var limits=new ProfileFields.Ref("plan",levels);
+        one.values.put(limits,"2/4");one.open().capture();one.deliver(two);
+        ok(two.open().drain() && two.values.equals(one.values));
+        two.values.put(limits,"2/5");one.values.put(limits,"3/4");
+        one.open().capture();two.open().capture();one.deliver(two);two.deliver(one);
+        ok(!one.open().drain() && !two.open().drain());
+        var conflict=one.open().decisions().get(0);
+        ok(conflict.getView().getChoices().equals(List.of("2/5","3/4")));
+        rejects(()->one.open().choose(conflict,"3/5"));
+        one.open().choose(conflict,"2/5");one.deliver(two);
+        ok(two.open().drain() && one.values.equals(two.values) && two.values.get(limits).equals("2/5"));
         var doc=new JSONObject().put("displayLanguage","uk").put("other","keep");
         rules.applyLanguage(doc,"speechLanguage","","sl");
         rejects(()->rules.applyLanguage(doc,"speechLanguage","","uk"));

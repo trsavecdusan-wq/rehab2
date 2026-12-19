@@ -28,10 +28,10 @@ public final class MonitoringLanguageTest {
         }
         var reports=com.rehab2.settings.MailReports.INSTANCE;
         for(String tag:java.util.List.of("SL-si","uk-Cyrl-UA")){
-            boolean sl=tag.startsWith("SL");
-            String nativeText=sl?"Ne želim vode.":"Я не хочу води.";
-            String translated=sl?"Я не хочу води.":"Ne želim vode.";
-            String local=sl?"sl":"uk", other=sl?"uk":"sl";
+            boolean isSl=tag.startsWith("SL");
+            String nativeText=isSl?"Ne želim vode.":"Я не хочу води.";
+            String translated=isSl?"Я не хочу води.":"Ne želim vode.";
+            String local=isSl?"sl":"uk", other=isSl?"uk":"sl";
             var row=new JSONObject().put("language",tag).put("text",nativeText)
                 .put("translations",new JSONObject().put(local,"DO NOT DISPLAY").put(other,translated));
             var body=reports.callBody(local,java.util.List.of(row),new org.json.JSONArray(),false,true);

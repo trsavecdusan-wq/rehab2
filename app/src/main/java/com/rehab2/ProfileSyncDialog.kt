@@ -55,6 +55,8 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             "reportLocale"->label("reportField")+" · "+com.rehab2.aac.ScheduledReports.addresses(this)
                 .firstOrNull{L10n.recipientKey(it)==d.guard}.orEmpty()
             "language"->label(r.field)
+            "plan"->ProfileFields.planKeys(r.field).joinToString(" / "){key->
+                com.rehab2.settings.SettingsCatalog.byId.getValue(key).title.get(L10n.ui(this))}
             "profile"->com.rehab2.settings.SettingsCatalog.byId.getValue(r.field).title.get(L10n.ui(this))
             "proposal"->label("proposalField")
             "reporting"->L10n.uiText(this,"summary."+r.field)
@@ -67,6 +69,13 @@ internal fun CallSettingsActivity.showProfileSync(patient:String) {
             return label(if(a[0]=="rejected")"declined" else "draft")+" · "+a.drop(2).joinToString(" · ")
         }
         if(d.view.ref.kind in setOf("language","reportLocale"))return L10n.languageName(v,L10n.ui(this))
+        if(d.view.ref.kind=="plan"){
+            val lang=L10n.ui(this)
+            return ProfileFields.planChanges(d.view.ref.field,v).entries.joinToString(" / "){(key,raw)->
+                val spec=com.rehab2.settings.SettingsCatalog.byId.getValue(key)
+                com.rehab2.settings.SettingsReports.display(spec,spec.parse(raw),lang)
+            }
+        }
         if(d.view.ref.kind!="contact")return v
         val row=ProfileFields.decode(d.view.ref.field,v)
         return listOf(row.name,row.phone,row.email,row.language,L10n.uiText(this,"call."+row.group))

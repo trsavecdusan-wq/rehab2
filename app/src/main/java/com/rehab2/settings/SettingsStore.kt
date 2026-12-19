@@ -43,12 +43,41 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         g.requireCurrent(c)
         check(g.authorized(db))
     }
+    internal fun projectPlan(g:com.rehab2.data.ProfileExchange.Grant,field:String,prior:String,raw:String)=db.atomic{
+        val policy=com.rehab2.data.ProfileFields
+        g.requireCurrent(c)
+        require(g.authorized(db) && policy.enabled(g.version,"plan"))
+        val changes=policy.planChanges(field,raw)
+        val before=read(g.local)
+        val stored=changes.keys.associateWith{id->
+            val spec=SettingsCatalog.byId.getValue(id)
+            check(spec.scope=="patient" && spec.importable && !spec.sensitive)
+            db.record(g.local,"state",spec.storage)?.value?.opt(spec.key)?.toString()
+        }
+        check(stored.values.none{it==null} || stored.values.all{it==null})
+        check(policy.planValue(field){stored[it]}==prior)
+        commit(g.local,before.revision,changes,"profile_sync","profile_sync","",UUID.randomUUID().toString(),null,g)
+        g.requireCurrent(c)
+        check(g.authorized(db))
+    }
     private fun commit(owner:String,expected:Long,values:Map<String,String>,source:String,role:String,reason:String,transaction:String,extensions:JSONObject?,sync:com.rehab2.data.ProfileExchange.Grant?=null):String = db.atomic {
         if(sync==null){
             require(role=="local_pin"){"ACCESS_DENIED"}
             require(source in setOf("manual","csv","template","rollback","guide","legacy_editor"))
-        }else require(sync.local==owner && source=="profile_sync" && role==source && extensions==null &&
-            values.size==1 && values.keys.single() in com.rehab2.data.ProfileFields.preferences)
+        }else {
+            val policy=com.rehab2.data.ProfileFields
+            require(sync.local==owner && source=="profile_sync" && role==source && extensions==null)
+            val only=values.keys.singleOrNull()
+            if(only!=null && only in policy.preferences){
+                require(policy.enabled(sync.version,"profile"))
+                policy.validate("profile",only,values.getValue(only))
+            }else{
+                require(policy.enabled(sync.version,"plan"))
+                val field=only?:policy.LEVELS
+                val raw=policy.planValue(field){values[it]}
+                require(policy.planChanges(field,raw)==values)
+            }
+        }
         require(reason.length<=1000&&UUID.fromString(transaction).toString()==transaction)
         val prior=db.list(owner,"observation").firstOrNull{it.id=="settings_$transaction"}
         val request=JSONObject().apply{values.toSortedMap().forEach{(key,value)->put(key,value)}}.toString()
@@ -56,7 +85,7 @@ class SettingsStore(private val c:Context,val db:RehabDatabase):java.io.Closeabl
         val before=read(owner);check(before.revision==expected){"REVISION_CONFLICT"}
         val next=JSONObject(before.values.toString());val changes=JSONArray()
         values.forEach{(id,raw)->val spec=SettingsCatalog.byId[id]?:error("UNKNOWN_SETTING:$id")
-            check((if(sync==null)role in spec.roles else spec.scope=="patient" && spec.id in com.rehab2.data.ProfileFields.preferences)&&!spec.sensitive&&spec.importable){"ACCESS_DENIED"}
+            check((if(sync==null)role in spec.roles else spec.scope=="patient" && spec.id in values)&&!spec.sensitive&&spec.importable){"ACCESS_DENIED"}
             val parsed=spec.parse(raw);val stored=if(spec.key=="suggestionMinutes")parsed.toString().toInt() else parsed
             if(spec.kind==SettingsCatalog.Kind.DATE&&raw.isNotEmpty())require(raw<=com.rehab2.patient.PatientDates.today()){"FUTURE_SOURCE_DATE"}
             if(canonical(next.get(spec.key))!=canonical(stored) || (sync!=null && db.record(owner,"state",spec.storage)?.value?.has(spec.key)!=true)){

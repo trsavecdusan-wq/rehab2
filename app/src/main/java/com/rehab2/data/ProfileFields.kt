@@ -13,10 +13,10 @@ import java.util.UUID
 internal class ProfileFields(private val db:RehabDatabase,private val local:String,
     private val shared:String,private val epoch:Long,private val version:Int){
     companion object {
-        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64,"reportLanguages" to 128)
-        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64,"reportLocale" to 128)
+        val flags=mapOf("contactDirectory" to 4,"profilePreferences" to 8,"reportSchedule" to 16,"proposalText" to 32,"patientLanguages" to 64,"reportLanguages" to 128,"learningPlan" to 256)
+        private val bits=mapOf("contact" to 4,"profile" to 8,"reporting" to 16,"proposal" to 32,"language" to 64,"reportLocale" to 128,"plan" to 256)
         val causal=bits.keys+"favorite"
-        fun enabled(version:Int,kind:String)=version in 7..258 && ((version-3) and bits.getValue(kind))!=0
+        fun enabled(version:Int,kind:String)=version in 7..514 && ((version-3) and bits.getValue(kind))!=0
         private val bounds=mapOf("learning.rounds" to 1..10,"learning.minutes" to 1..60,
             "games.memoryPairs" to 2..6,"games.blocksLevel" to 1..6,"games.bubblesLevel" to 1..6,
             "games.butterflyLevel" to 1..6,"games.puzzleLevel" to 1..6,"games.sortingLevel" to 1..6,
@@ -33,6 +33,27 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
             doc.put(key,next)
         }
         val preferences=bounds.keys+setOf("learning.instructionLanguage","learning.wordLanguage")
+        // A separate grant. Never includes manual/automatic mode, consent,
+        // personal recordings, allowed categories, device controls or module switches.
+        val planLimits=mapOf("learning.responseDelayMs" to 0..3000,
+            "games.fallIntervalMs" to 800..10000,"drawing.drawingWidth" to 2..24)
+        const val LEVELS="learning.levels"
+        val levelKeys=listOf("learning.level","learning.maximum")
+        fun planKeys(field:String)=if(field==LEVELS)levelKeys else listOf(field.also{require(it in planLimits)})
+        fun planValue(field:String,get:(String)->String?):String{
+            val values=planKeys(field).map{get(it)}
+            if(values.all{it==null})return ""
+            if(values.any{it==null})return "" // incomplete local pairs require review before writing
+            return values.joinToString("/"){checkNotNull(it)}.also{planChanges(field,it)}
+        }
+        fun planChanges(field:String,value:String):Map<String,String>{
+            val keys=planKeys(field)
+            val parts=value.split("/")
+            require(parts.size==keys.size)
+            val range=if(field==LEVELS)2..6 else planLimits.getValue(field)
+            require(parts.all{it.toIntOrNull()?.let{n->n in range && n.toString()==it}==true})
+            return keys.zip(parts).toMap()
+        }
         fun schedule(field:String,raw:String):String{
             require(field in setOf("interim","evening","weekly") && raw.length in 1..80)
             return ReportClock.parse(raw,if(field=="interim")6 else 1).sorted()
@@ -71,6 +92,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
                     if(range==null)require(data in setOf("sl","uk"))
                     else require(data.toInt().toString()==data && data.toInt() in range)
                 }
+                "plan"->planChanges(field,data)
                 "reportLocale"->require(field.matches(Regex("[a-f0-9]{64}")) && data in setOf("sl","uk"))
                 "language"->require(field in languages && data in setOf("sl","uk"))
                 "contact"->decode(field,data)
@@ -114,7 +136,7 @@ internal class ProfileFields(private val db:RehabDatabase,private val local:Stri
      * previous epoch. Keep unresolved options for protected local review only.
      * Old IDs are never parents in a new stream. No outbox writes here. */
     fun retainForReview(previous:Int,allowed:()->Unit){
-        if(previous !in 7..258 || epoch<=1)return
+        if(previous !in 7..514 || epoch<=1)return
         val marker="review_"+prefix
         if(db.record(local,"sync",marker)!=null)return
         db.atomic{

@@ -83,7 +83,16 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun help(query:String=""){
         page("settingsHelp");text("REHAB "+BuildConfig.VERSION_NAME,21f);text(t("settingsHelpInfo"));button(t("menu")){home()}
+        if(draft.isNotEmpty() && diff(draft).isNotBlank()){
+            text(t("pendingChange"))
+            button(t("save"),primary=true){confirmSave(after={help(query)})}
+        }
         val question=EditText(this).apply{hint=t("settingsHelpQuestion");contentDescription=hint;minHeight=dp(64);maxLines=4
+            isSaveEnabled=false
+            if(android.os.Build.VERSION.SDK_INT>=26){
+                importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                imeOptions=imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            }
             filters=arrayOf(android.text.InputFilter.LengthFilter(500));setText(query);setTextColor(SettingsAppearance.ink);setHintTextColor(SettingsAppearance.muted)}
         root.addView(question)
         button(t("settingsHelpFind"),primary=true){
@@ -106,7 +115,12 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
         val matches=SettingsHelp.search(query,lang());val fields=if(query.isBlank())emptyList()else SettingsHelp.settings(query,lang())
         if(matches.isEmpty()&&fields.isEmpty())text(t("settingsHelpUnknown"))
         matches.forEach{topic->button(topic.text("title",lang()),topic.category){helpTopic(topic,query)}}
-        fields.forEach{spec->button(spec.title.get(lang()),spec.category){edit(spec){help(query)}}}
+        fields.forEach{spec->
+            val pending=draft[spec.id]?.let{it!=spec.text(snapshot.values.get(spec.key))}==true
+            button(spec.title.get(lang())+(if(pending)"\n"+t("pendingChange") else ""),spec.category,pending){
+                edit(spec){help(query)}
+            }
+        }
     }
     private fun helpTopic(topic:SettingsHelp.Topic,query:String){
         page("settingsHelp");text(topic.text("title",lang()),22f);text(topic.text("body",lang()))
@@ -134,7 +148,15 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{L10n.createProfessional(this,name.text.toString(),if(role.selectedItemPosition==0)"therapist" else "caregiver",L10n.professional(this))}.onSuccess{dialog.dismiss();home()}.onFailure{message(t("error"))}}};dialog.show()}
     }
     private fun catalog(category:String?=null,initialQuery:String=""){page("all");button(t("menu")){home()};button(t("save"),primary=true){confirmSave()}
-        category?.let{text(SettingsCatalog.category(it,lang()),22f)}
+        category?.let{group->
+            text(SettingsCatalog.category(group,lang()),22f)
+            SettingsHelp.topics.firstOrNull{it.category==group}?.let{topic->
+                button("? "+topic.text("title",lang()),group){
+                    AlertDialog.Builder(this).setTitle(topic.text("title",lang()))
+                        .setMessage(topic.text("body",lang())).setPositiveButton(t("settingsHelpReturn"),null).show()
+                }
+            }
+        }
         val search=EditText(this).apply{hint=t("search");contentDescription=t("search");isSingleLine=true;minHeight=dp(56);setTextColor(SettingsAppearance.ink);setHintTextColor(SettingsAppearance.muted)};root.addView(search)
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(list)
         fun render(query:String){list.removeAllViews();val matches=SettingsCatalog.search(query,lang(),category)

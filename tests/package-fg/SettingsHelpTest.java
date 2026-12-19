@@ -26,6 +26,16 @@ public final class SettingsHelpTest {
                     check(SettingsHelp.INSTANCE.search(t.text("title",language),language).contains(t),"Own title not found: "+language+"/"+t.getId());
                 }
             }
+            Set<String> routes=new HashSet<>();
+            for(var t:SettingsHelp.INSTANCE.getTopics())if(t.getCategory()!=null)
+                check(routes.add(t.getCategory()),"Duplicate category guidance");
+            check(routes.equals(categories),"Category without an offline help route");
+            topic("Čas uporabe","sl","usage");
+            topic("nenamerni dotik","sl","access");
+            topic("izbira glasu","sl","speech");
+            topic("Час використання","uk","usage");
+            topic("Випадковий дотик","uk","access");
+            topic("Голос","uk","speech");
             topic("Kako spremenim jezik učenja?","sl","languages");
             topic("Kako nastavim ucenje?","sl","learning");
             topic("Kako pošljem PDF terapevtu?","sl","reports");
