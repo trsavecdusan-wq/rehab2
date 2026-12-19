@@ -55,7 +55,7 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
             setOnClickListener { LiveQuestionChoices.clear("dismissed") }
         },LinearLayout.LayoutParams(dp(54),-1))
         panel.addView(commands,LinearLayout.LayoutParams(-1,dp(52)))
-        val choices=LinearLayout(activity).apply { orientation=if(wide)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
+        val choices=LinearLayout(activity).apply { isMotionEventSplittingEnabled=false;orientation=if(wide)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
         panel.addView(choices,LinearLayout.LayoutParams(-1,0,1f))
         repeat(3) {
             val card=LinearLayout(activity).apply {
@@ -127,15 +127,33 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
                         }
                     }
                 }
+                val press=AacTilePress()
                 cards[index].setOnTouchListener { view,event ->
+                    val inside=event.x>=0f && event.x<view.width && event.y>=0f && event.y<view.height
+                    val live=running && panel.isShown && rendered==batch.serial && LiveQuestionChoices.state.current?.serial==batch.serial
+                    fun cancel(){
+                        press.cancel()
+                        view.isPressed=false
+                        if(LiveQuestionChoices.state.current?.serial==batch.serial)LiveQuestionChoices.state.cancelTouch()
+                    }
                     when(event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> { view.parent.requestDisallowInterceptTouchEvent(true);LiveQuestionChoices.state.down(batch.serial,id);view.isPressed=true }
-                        MotionEvent.ACTION_CANCEL -> { LiveQuestionChoices.state.cancelTouch();view.isPressed=false }
+                        MotionEvent.ACTION_DOWN -> {
+                            if(live && inside && event.pointerCount==1 && LiveQuestionChoices.state.down(batch.serial,id)){
+                                view.parent.requestDisallowInterceptTouchEvent(true)
+                                press.begin(batch,event.getPointerId(0),event.rawX,event.rawY)
+                                view.isPressed=true
+                            }else cancel()
+                        }
+                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> cancel()
+                        MotionEvent.ACTION_MOVE -> if(!live || !inside || event.pointerCount!=1)cancel()
                         MotionEvent.ACTION_UP -> {
                             view.isPressed=false
                             val owner=AacPatientImages.store(activity).currentPatientId()
-                            if(event.x !in 0f..view.width.toFloat() || event.y !in 0f..view.height.toFloat() || owner!=batch.patient || !LiveQuestionChoices.validSource(batch) || !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
-                                LiveQuestionChoices.state.cancelTouch()
+                            val confirmed=press.finish(batch,event.getPointerId(0),event.rawX,event.rawY,inside,1,0f)
+                            if(!live || confirmed!=AacTilePress.Action.SELECT || event.pointerCount!=1 || owner!=batch.patient ||
+                                AacLanguageResolver.displayLanguage(activity)!=lang || !LiveQuestionChoices.validSource(batch) ||
+                                !LiveCaptureSettings.load(activity).showAnswers || !LiveCapture.questionSessionValid(LiveTestSession.sessionId,owner)) {
+                                cancel()
                             } else LiveQuestionChoices.state.choose(batch.serial,id)?.let {
                                 LiveQuestionChoices.selected(it,id)
                                 view.performClick()

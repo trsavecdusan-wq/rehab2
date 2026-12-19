@@ -71,3 +71,9 @@ Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno pre
 - [ ] CALL03 na vsaki napravi preveri en sam prikaz ob hkratnem odprtju aplikacije in dostavi obvestila, tudi po zavrnitvi ter ob takojšnjem novem klicu.
 - [ ] CALL08–09 s sintetičnim stikom preizkusi vse štiri jezikovne pare, zasebni posnetek in izklop dovoljenja med pripravo izmišljene slike. Zvok preveri v dveh prostorih.
 - [ ] AAC10 pri zaporedju preveri referenco in navodilo brez izgovorjave rešitve. Med nalaganjem in ob manjkajoči sliki morajo ostati na voljo preskok, premor in izhod.
+
+## Dopolnitev po 535d8d1c
+
+- [ ] AAC09 na izmišljenem učnem listu poskusi predlog brez tipkanja v SL in UK, zavrni napačno ujemanje in preveri ročni vnos ob odsotnosti napisa. Izmerjeno uspešnost na fotografijah beleži ločeno od umetnih izrezov na JVM.
+- [ ] AAC10 in SYNC05 na dveh testnih profilih istega sintetičnega pacienta preveri iste naloge v istem jeziku, izpad in ponovitev dostave. Primerjaj predlog po treh rešenih vajah. Izključi samodejno prilagajanje, vrni predhodno stopnjo in preveri, da klinični rezultati ostanejo.
+- [ ] AI18–19 preklopi vlogo pri odprtem seznamu glasbe, televizije in dnevnih predlogov. Preveri umik osebnih priporočil, navadne možnosti in dolgi pritisk. Pri dveh zaporednih vprašanjih preveri VEČ, drugi prst, spremembo jezika in vrnitev na glavno mrežo brez samodejnega govora.

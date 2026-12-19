@@ -20,7 +20,7 @@ object LiveQuestionChoices {
     private val io=Executors.newSingleThreadExecutor()
     private var revision=0L
     private var cutoff=0L
-    private var items=emptyMap<String,AacItem>()
+    private val items=QuestionChoiceState.Bindings<AacItem>(state)
     private var session=""
     // Keep distinct bindings for a visible batch and a pending one, including pagination.
     private val samples=mutableMapOf<Long,Long>()
@@ -32,7 +32,7 @@ object LiveQuestionChoices {
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
         completion=null;replyEpoch++
-        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
+        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items.clear();session=sessionId;state.reset(patient)
         com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
@@ -40,10 +40,10 @@ object LiveQuestionChoices {
         if(reason!="answer_completed")replyEpoch++
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
         completion=null
-        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items=emptyMap()
+        samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items.clear()
     }
     fun validSource(batch:QuestionChoiceState.Batch)=learning[batch.endedAt]?.active()!=false
-    fun item(id:String)=items[id]
+    fun item(id:String)=items.get(id)
     fun questionActive()=state.current!=null
     fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?=null) {
         // Called on main only after capture-generation, foreground and speech-overlap checks.
@@ -78,7 +78,7 @@ object LiveQuestionChoices {
                     LiveTestSession.record("question_review_needed","${decision.reason}; $text")
                 // Suggestions only. Speech requires a validated down/up on the same batch.
                 if(LiveCaptureSettings.load(c).showAnswers && ranked.isNotEmpty() && state.offer(owner,text,decision.language,ranked,endedAt,submittedAt)){
-                    items=catalog.associateBy { it.id }
+                    items.attach(endedAt,catalog.associateBy { it.id })
                     learning.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     samples.keys.retainAll(setOfNotNull(state.current?.endedAt))
                     if(stamp!=null)samples[endedAt]=stamp

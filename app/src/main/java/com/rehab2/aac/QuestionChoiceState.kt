@@ -12,6 +12,27 @@ class QuestionChoiceState(private val now: () -> Long) {
     var patient = ""; private set
     var current: Batch? = null; private set
     private var pending: Batch? = null
+    /** Data for a queued question must not replace the visible question's
+     * cards. Page changes keep the same end stamp but get a fresh serial. */
+    class Bindings<T:Any>(private val state:QuestionChoiceState){
+        private val entries=mutableMapOf<Long,Map<String,T>>()
+        fun clear()=entries.clear()
+        fun attach(end:Long,values:Map<String,T>){
+            val visible=state.current
+            val waiting=state.pending
+            entries.keys.retainAll(setOfNotNull(visible?.endedAt,waiting?.endedAt))
+            val batch=when(end){
+                visible?.endedAt->visible
+                waiting?.endedAt->waiting
+                else->null
+            }?:return
+            if(end !in entries)entries[end]=values.filterKeys{it in batch.options}
+        }
+        fun get(id:String):T?{
+            val batch=state.current?:return null
+            return entries[batch.endedAt]?.get(id)
+        }
+    }
     private var shownAt = 0L
     private var touched: Pair<Long, String>? = null
     private var answered = false

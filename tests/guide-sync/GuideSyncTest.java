@@ -589,6 +589,9 @@ public class GuideSyncTest {
         panel.reset("synthetic");
         var meanings=List.of("water","tea","juice","coffee");
         ok(panel.offer("synthetic","q1","sl",meanings,900,930));
+        var bindings=new com.rehab2.aac.QuestionChoiceState.Bindings<String>(panel);
+        bindings.attach(900,Map.of("coffee","first","water","original","outside","not offered"));
+        ok(bindings.get("water").equals("original") && bindings.get("outside")==null);
         var batch=panel.getCurrent();
         ok(batch.getIds().size()==3&&!panel.isAnswering()&&panel.choose(batch.getSerial(),"tea")==null);
         ok(panel.more(batch.getSerial())&&!panel.down(batch.getSerial(),"tea"));
@@ -596,13 +599,38 @@ public class GuideSyncTest {
         ok(batch.getIds().equals(List.of("coffee"))&&!panel.isAnswering());
         clock.addAndGet(1000);
         ok(panel.offer("synthetic","q2","uk",meanings,1800,1900));
+        bindings.attach(1800,Map.of("coffee","second","water","next"));
+        ok(bindings.get("coffee").equals("first"));
+        ok(panel.more(batch.getSerial()) && bindings.get("water").equals("original"));
         clock.addAndGet(19000);
         panel.tick();batch=panel.getCurrent();
+        ok(bindings.get("water").equals("next"));
+        bindings.attach(900,Map.of("water","stale"));
+        ok(bindings.get("water").equals("next"));
         ok(batch.getReadyAt()-batch.getReceivedAt()==19000&&batch.getReceivedAt()-batch.getSubmittedAt()==100);
         ok(panel.down(batch.getSerial(),"tea"));
         clock.addAndGet(90001);
         ok(panel.choose(batch.getSerial(),"tea")==null&&!panel.isAnswering());
         panel.reset("other");
+        bindings.clear();
+        ok(bindings.get("water")==null);
+        for(int i=0;i<100;i++){
+            panel.reset("other");
+            bindings.clear();
+            long time=clock.incrementAndGet();
+            ok(panel.offer("other","first","uk",meanings,time,time));
+            bindings.attach(time,Map.of("tea","first tea","coffee","first coffee"));
+            var old=panel.getCurrent();
+            ok(panel.down(old.getSerial(),"tea"));
+            time=clock.addAndGet(21000);
+            ok(panel.offer("other","waiting","sl",meanings,time,time));
+            bindings.attach(time,Map.of("tea","next tea"));
+            ok(bindings.get("tea").equals("first tea"));
+            panel.cancelTouch();
+            panel.tick();
+            ok(panel.choose(old.getSerial(),"tea")==null && !panel.isAnswering());
+            ok(bindings.get("tea").equals("next tea") && bindings.get("coffee")==null);
+        }
         ok(!panel.offer("synthetic","q3","sl",meanings,clock.get()));
         var db=new RehabDatabase();
         String a=id(),b=id(),other=id(),shared=id(),event=id();
