@@ -149,3 +149,38 @@ test('duplicate illustration is charged once inside a review, never shared acros
  }
  assert.equal(illustrations,2);
 });
+
+test('a consent cycle rejects queued material from the previous grant',async()=>{
+ let hits=0;
+ const f=await fixture({transcribe:async()=>{hits++;return 'synthetic';}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ const {captureEpoch}=await f.patient('poll');
+ assert.ok(Number.isInteger(captureEpoch));
+ await f.peer('consent',{enabled:false});await f.peer('consent',{enabled:true});
+ await assert.rejects(f.peer('transcribe',{audio:audio(),captureEpoch}),{status:409});
+ await assert.rejects(f.patient('selection',{text:'synthetic',captureEpoch}),{status:409});
+ assert.equal(hits,0);assert.deepEqual((await f.patient('poll')).transcripts,[]);
+ await f.peer('transcribe',{audio:audio(),captureEpoch:(await f.peer('poll')).captureEpoch});
+ assert.equal(hits,1);
+});
+test('revocation on another worker stops queued provider work and polls with unseen text',async()=>{
+ let row={contacts:{}},hits=0;
+ const store={get:async()=>structuredClone(row),put:async(k,v)=>{row=structuredClone(v)}};
+ const f=await fixture({store,review:async()=>{hits++;return []}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ await f.patient('selection',{text:'synthetic'});
+ const other=createCalls({store,now:()=>100000});
+ await other('revoke',{contact:'friend'},'synthetic-device',true);
+ assert.equal((await f.patient('poll')).state,'idle');
+ await assert.rejects(f.patient('review',{catalog:[]}),{status:403});
+ assert.equal(hits,0);
+});
+test('a new pairing cannot inherit a running call or dispatch AI for an old grant',async()=>{
+ let row={contacts:{}},hits=0;
+ const store={get:async()=>structuredClone(row),put:async(k,v)=>{row=structuredClone(v)}};
+ const f=await fixture({store,transcribe:async()=>{hits++;return 'synthetic';}});
+ await f.patient('consent',{enabled:true});await f.peer('consent',{enabled:true});
+ row.contacts.friend.peerHash='b'.repeat(64);
+ await assert.rejects(f.patient('transcribe',{audio:audio()}),{status:403});
+ assert.equal(hits,0);assert.equal((await f.patient('poll')).state,'idle');
+});

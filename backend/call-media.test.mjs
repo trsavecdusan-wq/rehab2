@@ -239,3 +239,36 @@ test('an SDP operation resolving after hangup cannot publish or restart the sess
   assert.equal(run('calls'),0);assert.equal(run("negotiating"),false);
  }
 });
+
+test('a later poll cancels pending capture startup before questions and review, without stopping video',async()=>{
+ const {run,events}=fixture();
+ run(`cfg.role='patient';preferenceSent=true;NativeCall.question=q=>events.push(q);
+ stream={getAudioTracks:()=>[{}],getTracks:()=>[{stop(){events.push('video stopped')}}]};
+ api=async action=>{events.push(action);return {}};
+ AudioContext=class{resume(){return new Promise(f=>{resumeAudio=f})}close(){return Promise.resolve()}
+ createMediaStreamSource(){events.push('old source')}};
+ old={captureEpoch:2,consent:{patient:true,peer:true},transcripts:[{seq:1,source:'peer_microphone',text:'stale'}]};
+ observeCaptureScope(old);launch=captureState(old);
+ observeCaptureScope({captureEpoch:3,consent:{patient:true,peer:false}});resumeAudio();void 0`);
+ await run('launch');
+ assert.equal(run('captureEnabled'),false);assert.equal(run('audioContext'),null);
+ assert.equal(run('transcriptAfter'),0);assert.deepEqual(events.filter(Boolean),[]);
+});
+test('grant response cannot authorize text delivered before the grant',async()=>{
+ const {run,events}=fixture();
+ await run(`cfg.role='patient';NativeCall.question=q=>events.push(q);
+ api=async()=>({consent:{patient:true,peer:true}});
+ captureState({consent:{},transcripts:[{seq:1,source:'peer_microphone',text:'old'}]})`);
+ assert.equal(run('preferenceSent'),true);assert.equal(run('captureEnabled'),false);
+ assert.equal(run('transcriptAfter'),0);assert.deepEqual(events,[]);
+});
+test('a finished review cannot alter a later consent session',async()=>{
+ const {run,nodes}=fixture();
+ await run(`cfg.role='patient';preferenceSent=true;captureEpoch=2;captureEnabled=true;transcriptAfter=2;
+ api=()=>new Promise(resolve=>{finish=resolve});
+ captureState({captureEpoch:2,consent:{patient:true,peer:true}})`);
+ run(`observeCaptureScope({captureEpoch:4,consent:{patient:true,peer:true}});captureEnabled=true;
+ finish({rows:[{seq:2}]})`);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(run('lastReviewed'),0);assert.equal(nodes.captureStatus.textContent,'');
+});

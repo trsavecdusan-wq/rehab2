@@ -293,6 +293,8 @@ async function mediaStats(){if(stopped||!pc||pc.connectionState!=='connected')re
  }catch(e){diag('STATS_ERROR',{error:errorCode(e)});}}
 async function poll(){if(stopped||busy)return;busy=true;let stage='poll';try{const r=await api('poll',{after,transcriptAfter});if(stopped)return;if(r.state==='idle'){shutdown();NativeCall.ended();return;}
  if(r.id!==cfg.id){fatal('SESSION_MISMATCH');return;}
+ // Revocations invalidate work even while media(), resume() or a prior review is pending.
+ if(r.state==='accepted')observeCaptureScope(r);
  if(r.state==='accepted'){if(!failedAt&&!started)failedAt=Date.now();stage='media';await media();if(stopped)return;
   for(const e of r.events||[]){if(e.seq<=after)continue;
    stage=e.kind;
@@ -331,7 +333,16 @@ function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLan
 // Tap the existing WebRTC microphone; never open a competing recorder.
 let audioContext,processor,audioSource,silentGain,samples=[],sampleCount=0,captureEnabled=false,myConsent=false,transcriptAfter=0,captureSending=false,lastReview=0,reviewSending=false,lastReviewed=0,queuedAudio=null,preferenceSent=false;
 function clearSamples(){samples=[];sampleCount=0;}
-function stopCapture(){captureEnabled=false;queuedAudio=null;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
+let captureGeneration=0,captureEpoch;
+function observeCaptureScope(r){
+ const active=r.consent?.patient===true&&r.consent?.peer===true;
+ if((captureEnabled&&!active)||captureEpoch!==r.captureEpoch){
+  stopCapture();
+  if(cfg.role==='patient')NativeCall.question?.('');
+ }
+ captureEpoch=r.captureEpoch;
+}
+function stopCapture(){captureGeneration++;captureEnabled=false;queuedAudio=null;clearSamples();processor?.disconnect();audioSource?.disconnect();silentGain?.disconnect();audioContext?.close().catch(()=>{});processor=null;audioSource=null;audioContext=null;silentGain=null;}
 function wav16(parts,length,rate){
  const input=new Float32Array(length);let off=0;for(const p of parts){input.set(p,off);off+=p.length;}
  const count=Math.floor(length*16000/rate),out=new ArrayBuffer(44+count*2),v=new DataView(out);
@@ -343,15 +354,20 @@ function wav16(parts,length,rate){
 }
 async function pumpAudio(){
  if(captureSending||!queuedAudio||!captureEnabled||stopped)return;
+ const token=captureGeneration;
  const audio=queuedAudio;queuedAudio=null;captureSending=true;
- try{await api('transcribe',{audio,language:cfg.recognitionLanguage});if(captureEnabled)$('captureStatus').textContent=t('web.transcriptionActive');}
- catch{if(captureEnabled)$('captureStatus').textContent=t('web.transcriptionPartFailed');}
+ try{await api('transcribe',{audio,language:cfg.recognitionLanguage,captureEpoch});if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.transcriptionActive');}
+ catch{if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.transcriptionPartFailed');}
  finally{captureSending=false;if(captureEnabled)pumpAudio();}
 }
 async function startCapture(){
  if(stopped||audioContext||!stream?.getAudioTracks().length)return;
- audioContext=new AudioContext();await audioContext.resume();audioSource=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);silentGain=audioContext.createGain();silentGain.gain.value=0;
+ const token=captureGeneration,context=audioContext=new AudioContext();
+ await context.resume();
+ if(stopped||!captureEnabled||token!==captureGeneration||audioContext!==context)return;
+ audioSource=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);silentGain=audioContext.createGain();silentGain.gain.value=0;
  processor.onaudioprocess=e=>{
+  if(token!==captureGeneration)return;
   if(!captureEnabled||stopped||microphoneGate.isHeld()||(remoteSound&&!remoteSound.paused)){clearSamples();return;}
   const data=new Float32Array(e.inputBuffer.getChannelData(0));samples.push(data);sampleCount+=data.length;
   if(sampleCount>=audioContext.sampleRate*7){const audio=wav16(samples,sampleCount,audioContext.sampleRate);clearSamples();if(audio){queuedAudio=audio;pumpAudio();}}
@@ -361,12 +377,21 @@ async function startCapture(){
 }
 async function captureState(r){
  if(stopped)return;
- if(!preferenceSent){const result=await api('consent',{enabled:cfg.transcription===true});r={...r,consent:result.consent};preferenceSent=true;}
- if(stopped)return;
+ if(!preferenceSent){
+  await api('consent',{enabled:cfg.transcription===true});
+  preferenceSent=true;
+  // Only a subsequent poll can bind consent to the rows it authorizes.
+  return;
+ }
+ const token=captureGeneration;
  myConsent=r.consent?.[cfg.role]===true;const enabled=r.consent?.patient===true&&r.consent?.peer===true;
  $('capture').textContent=t(myConsent?'web.transcriptionStop':'web.transcriptionStart');
- if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{stopCapture();$('captureStatus').textContent=t('web.transcriptionUnavailable');}}
+ if(enabled&&!captureEnabled){captureEnabled=true;try{await startCapture();}catch{
+  if(stopped||token!==captureGeneration)return;
+  stopCapture();$('captureStatus').textContent=t('web.transcriptionUnavailable');return;
+ }}
  else if(!enabled&&captureEnabled)stopCapture();
+ if(stopped||token!==captureGeneration)return;
  if(!enabled)$('captureStatus').textContent=t(myConsent?'web.transcriptionPeerOff':'web.transcriptionOff');
  if(cfg.role==='patient'&&!enabled)NativeCall.question?.('');
  for(const row of r.transcripts||[]){
@@ -374,7 +399,7 @@ async function captureState(r){
    NativeCall.question?.(row.text.length<=512?row.text:'');
   transcriptAfter=Math.max(transcriptAfter,row.seq);
  }
- if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed}).then(r=>{for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled)$('captureStatus').textContent=t('web.reviewReady');}).catch(()=>{if(captureEnabled)$('captureStatus').textContent=t('web.reviewRetry');}).finally(()=>{reviewSending=false;});}
+ if(enabled&&cfg.role==='patient'&&transcriptAfter>lastReviewed&&Date.now()-lastReview>=300000&&!reviewSending){lastReview=Date.now();reviewSending=true;api('review',{after:lastReviewed,captureEpoch}).then(r=>{if(stopped||token!==captureGeneration)return;for(const row of r.rows||[])lastReviewed=Math.max(lastReviewed,row.seq);if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.reviewReady');}).catch(()=>{if(captureEnabled&&token===captureGeneration)$('captureStatus').textContent=t('web.reviewRetry');}).finally(()=>{reviewSending=false;});}
 }
 
-function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text}).catch(()=>{});}
+function recordCommunicatorText(text){if(captureEnabled&&cfg.role==='patient')api('selection',{text,captureEpoch}).catch(()=>{});}

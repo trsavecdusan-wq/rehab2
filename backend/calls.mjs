@@ -73,7 +73,11 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
     if(++bucket.count>180)fail(429,'Slow down');
     limits.set(limitKey,bucket);
-    const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
+    // A worker can lose its authorization while another worker changes the contact.
+    // Avoid a database read for every idle/ICE poll, but never serve new text from cache.
+    const pendingText=action==='poll'&&device&&[...calls.values()].some(v=>v.owner===owner&&
+      (!b.id||calls.get(b.id)===v)&&v.capture?.rows.some(row=>row.seq>Number(b.transcriptAfter||0)));
+    const r=await record(owner, pendingText || ['start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
@@ -235,7 +239,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       const key=id(),expires=now()+45000;
       r.history=[...(r.history||[]).filter(h=>now()-h.startedAt<30*86400000),{id:key,contact,caller:role,...(device?{answeredBy:principal}:{}),startedAt:now(),ringUntil:expires,outcome:'ringing',peerHash:c.peerHash}].slice(-100);
       await save(owner,r);
-      const created={owner,contact,handler:device?principal:null,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0};
+      const created={owner,contact,peerHash:c.peerHash,handler:device?principal:null,caller:role,language:c.language||'sl',state:'ringing',expires,events:[],seq:0};
       await snapshot(key,created,c,r.history.at(-1));calls.set(key,created);
       const targets=device?[c.peerPush].filter(Boolean):profiles.targets(owner,contact,c);
       // Do not block signaling or other contacts on an external push provider.
@@ -247,11 +251,12 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
       const v=found?.[1];if(!v)return {state:'idle'};
       if(v.owner!==owner || (!device&&v.contact!==contact))fail(403,'Forbidden');
       if(device&&((route.visible&&!route.visible(v.contact))||(v.handler&&v.handler!==principal)))return {state:'idle'};
-      const policy=r.contacts[v.contact];if(!policy?.approved || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
-      return {id:found[0],contact:route.local(v.contact),state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
+      const policy=r.contacts[v.contact];if(!policy?.approved || policy.peerHash!==v.peerHash || !(v.caller==='patient'?policy.outgoing:policy.incoming)){drop(found[0]);return {state:'idle'};}
+      return {id:found[0],contact:route.local(v.contact),state:v.state,caller:v.caller,patientName:policy.patientName||'',language:v.language||'sl',languageRevision:v.languageRevision||0,pushDelivery:v.pushDelivery||'unregistered',captureEpoch:v.capture?.epoch||0,consent:{patient:v.capture?.patient===true,peer:v.capture?.peer===true},transcripts:device?(v.capture?.rows||[]).filter(x=>x.seq>Number(b.transcriptAfter||0)):[],events:v.events.filter(e=>e.from!==role&&e.seq>Number(b.after||0))};
     }
     const v=calls.get(b.id);if(!v)return {state:'idle'};
     if(v.owner!==owner || v.contact!==contact || !allowed(v))fail(403,'Forbidden');
+    if(v.peerHash!==c.peerHash){drop(b.id);fail(403,'Call membership changed');}
     if(device&&v.handler&&v.handler!==principal)fail(409,'Call handled on another device');
     if(action==='end'){
       const h=(r.history||[]).find(h=>h.id===b.id);
@@ -299,6 +304,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
         await snapshot(b.id,v,c,(r.history||[]).find(h=>h.id===b.id));
         return {consent:{patient:t.patient,peer:t.peer}};
       }
+      if(b.captureEpoch!==undefined&&b.captureEpoch!==t.epoch)fail(409,'Capture scope changed');
       if(!t.patient||!t.peer)fail(403,'Both participants must consent');
       if(action==='selection'){
         if(!device)fail(403,'Patient device required');
@@ -327,7 +333,7 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
           const value=wav?await transcribe({owner,wav,language:v.language,signal:controller.signal}):await review({owner,rows,catalog,signal:controller.signal}).catch(()=>{reviewUnavailable=true;return [];});
           return await enqueue(async()=>{
             const policy=(await record(owner,true)).contacts?.[contact];
-            if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');
+            if(calls.get(b.id)!==v||v.expires<=now()||t.epoch!==epoch||!t.patient||!t.peer||!policy?.approved||policy.peerHash!==v.peerHash||!(v.caller==='patient'?policy.outgoing:policy.incoming)||(!device&&policy.peerHash!==hash(token)))fail(409,'Call consent changed');
             if(wav){const text=String(value||'').trim().slice(0,2000);if(text){t.rows.push({seq:++t.seq,text,source:role+'_microphone'});if(t.rows.length>100)t.rows.shift();await snapshot(b.id,v,policy,(await record(owner)).history?.find(h=>h.id===b.id));}return {processed:true};}
             return {rows,proposals:value,reviewUnavailable};
           });
