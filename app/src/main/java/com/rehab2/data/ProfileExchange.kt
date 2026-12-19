@@ -78,11 +78,15 @@ internal object ProfileExchange {
                     require(it in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
                 })
             }
-            "video"->out.put("source",row.getString("source").also{require(it.matches(Regex("[0-9a-f]{64}")))})
+            "video"->{
+                out.put("source",row.getString("source").also{require(it.matches(Regex("[0-9a-f]{64}")))})
+                if(row.has("proof"))out.put("outcome",row.getString("outcome").also{require(it=="CHOSEN")})
+            }
             "music"->out.put("exercise","music").put("track",row.getString("track").also{require(it.length in 1..96)})
-                .put("outcome",row.getString("outcome").also{require(it=="PLAYED"||it=="COMPLETED")})
+                .put("outcome",row.getString("outcome").also{require(it=="PLAYED"||it=="COMPLETED"||(row.has("proof")&&it=="CHOSEN"))})
             else->error("UNSUPPORTED_ACTIVITY")
         }
+        com.rehab2.rehabilitation.ChoiceOrigin.project(row,out)
         return out
     }
 
@@ -217,7 +221,7 @@ internal object ProfileExchange {
                 }
             }
             // Pre-ID history remains local. Never assign a fresh event ID on every scan.
-            for(row in guide.events())if(row.has("eventId") && (reviewed || row.optString("module")!="answer"))
+            for(row in guide.events())if(row.has("eventId") && (reviewed || (row.optString("module")!="answer" && !row.has("proof"))))
                 offer("aiMemory",row.getString("eventId"),choice(row))
             for(record in db.list(patient,"observation")){
                 val row=record.value
@@ -268,7 +272,7 @@ internal object ProfileExchange {
                         }
                         "aiMemory"->{
                             require(value.getString("eventId")==delta.id)
-                            check(reviewed || value.optString("module")!="answer")
+                            check(reviewed || (value.optString("module")!="answer" && !value.has("proof")))
                             val normalized=choice(value)
                             require(GuideExchange.same(value,normalized))
                             require(normalized.getLong("at")<=System.currentTimeMillis()+300000)

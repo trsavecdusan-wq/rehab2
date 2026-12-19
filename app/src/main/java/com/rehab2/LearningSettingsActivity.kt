@@ -51,6 +51,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(busy||closed)return;busy=true;val token=screen;worker.execute{val r=runCatching(run);runOnUiThread{busy=false;if(!closed&&token==screen)r.fold(done){status.text=t("screen.learningsettings.26945c8afa1e")}}}}
     private fun menu(){page(t("screen.learningsettings.b611f532aa81"))
         button(t("web.play.overview")){overview("day")}
+        button(t("origin.title")+" · "+t("origin."+ChoiceOrigin.current(owner))){originSettings()}
         if(com.rehab2.aac.AacPatientImages.store(this).currentPatientId()==owner)button(t("web.play.budget")){budget()}
         button(t("web.play.reset")){
             AlertDialog.Builder(this).setMessage(t("web.play.confirmReset"))
@@ -66,6 +67,23 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learningsettings.2c93f8e17095")){results()}
         button(t("screen.learningsettings.f1293931a4bd")){work({repo.rollbackLevels(owner)}){status.text=t("screen.learningsettings.311a75e2205e")}}
         label(t("screen.learningsettings.66b0894228d0"))
+    }
+    private fun originSettings(){
+        page(t("origin.title"))
+        label(t("origin.info"))
+        for(role in ChoiceOrigin.modes)button(t("origin."+role)){
+            if(owner==com.rehab2.aac.AacPatientImages.store(this).currentPatientId()){
+                ChoiceOrigin.begin(owner,role);menu()
+            }
+        }
+        button(t("web.play.back")){menu()}
+        work({PersonalGuide(repo.db,owner).explanation()}){scores->
+            label(t("origin.weights"))
+            scores.forEach{(id,n)->
+                label(t(if(id=="food")"origin.food" else "content.answer.$id")+" · "+
+                    com.rehab2.settings.L10n.number(n,userLanguage()))
+            }
+        }
     }
     private fun choice(title:String,values:List<String>,selected:Int):Spinner {label(title);return Spinner(this).apply{adapter=ArrayAdapter(this@LearningSettingsActivity,android.R.layout.simple_spinner_dropdown_item,values);setSelection(selected.coerceIn(0,values.lastIndex));root.addView(this)}}
     private fun settings(){page(t("screen.learningsettings.0adaed1c603a"));button(t("screen.learningsettings.3801159ba416")){menu()}

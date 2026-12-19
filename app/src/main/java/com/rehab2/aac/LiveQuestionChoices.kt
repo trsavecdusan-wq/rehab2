@@ -22,6 +22,7 @@ object LiveQuestionChoices {
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
         learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items=emptyMap();session=sessionId;state.reset(patient)
+        com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
     fun stop() { if(Looper.myLooper()==Looper.getMainLooper()) reset() else main.post { reset() } }
     fun clear(reason:String) {

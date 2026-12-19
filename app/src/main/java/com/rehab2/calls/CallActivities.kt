@@ -170,7 +170,7 @@ internal class CallActivities(
                 val ids=CallQuestionIds.options(raw,catalog.keys)
                 if(CallQuestionIds.topic(raw).isNotEmpty()){
                     val lang=if(raw.any{it in 'А'..'я'||it in "ієґїІЄҐЇ"})"uk" else "sl"
-                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids)
+                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,"call")
                 }
                 (memory?.ids?:ids).mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())
@@ -219,5 +219,5 @@ internal class CallActivities(
         revision++
         answers?.let{header()?.removeView(it);answers=null;layout()}
     }
-    fun close(){closed=true;silence();dialog?.dismiss();clearAnswers();loader.close()}
+    fun close(){com.rehab2.rehabilitation.ChoiceOrigin.forget();closed=true;silence();dialog?.dismiss();clearAnswers();loader.close()}
 }

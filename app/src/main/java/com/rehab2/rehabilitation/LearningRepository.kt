@@ -69,7 +69,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
             .sortedWith(compareBy<JSONObject>{it.optLong("at")}.thenBy{it.optString("eventId",it.optString("session"))})
     }
     fun samples(owner:String):List<LearningPolicy.Sample>{
-        return evidence(owner).filter{it.optString("module")=="learning"}.map {v->
+        return evidence(owner).filter{ChoiceOrigin.personal(it) && it.optString("module")=="learning"}.map {v->
         LearningPolicy.Sample(owner,v.optString("exercise"),v.optString("language"),v.optInt("level"),v.optInt("correct"),v.optInt("incorrect"),v.optInt("help"),v.optInt("repeats"),v.optString("outcome"))}
     }
     fun proposal(owner:String,kind:String,lang:String,s:JSONObject):LearningPolicy.Proposal {

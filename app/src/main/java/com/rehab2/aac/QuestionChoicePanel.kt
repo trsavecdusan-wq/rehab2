@@ -75,7 +75,8 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         val active=LiveCapture.questionsEnabled() && grid.visibility==View.VISIBLE && LiveCaptureSettings.load(activity).showAnswers
         panel.visibility=if(active)View.VISIBLE else View.GONE
         if(!active){handler.postDelayed(this,450);return}
-        status.text=t(if(LiveCapture.status.failed)"content.answer.stopFailed" else "content.answer.stop")
+        status.text=t(if(LiveCapture.status.failed)"content.answer.stopFailed" else "content.answer.stop")+
+            " · "+t("origin."+com.rehab2.rehabilitation.ChoiceOrigin.current(LiveQuestionChoices.state.patient))
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
         val selectedLanguage=AacLanguageResolver.displayLanguage(activity)

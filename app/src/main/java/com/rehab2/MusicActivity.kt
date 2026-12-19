@@ -108,6 +108,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
         if(tracks.isEmpty())return
         if(!favoritesOnly&&recommended.isNotEmpty())status.text=L10n.uiText(this,"web.play.musicPicks")
+        status.append(" · "+L10n.uiText(this,"origin."+com.rehab2.rehabilitation.ChoiceOrigin.current(owner)))
         if(!favoritesOnly)recommended.forEach{id->tracks.firstOrNull{it.id==id}?.let{track->
             button("✦ "+track.displayName){select(track)}
         }}
@@ -124,6 +125,10 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         var heard=false
         var completed=false
         val selectedAt=System.currentTimeMillis()
+        val consent=permission
+        if(consent.enabled)worker.execute{runCatching {
+            if(current() && token==generation)com.rehab2.rehabilitation.PersonalGuide(db,owner).selectedMusic(track.id,consent,selectedAt)
+        }}
         worker.execute{val result=runCatching{store.resolveTrack(track)}
             runOnUiThread{if(current()&&token==generation)result.fold({file->
                 val control=RadioPlayerController(this,{state->if(current()&&token==generation){

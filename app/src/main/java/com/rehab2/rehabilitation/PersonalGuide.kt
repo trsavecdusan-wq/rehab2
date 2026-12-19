@@ -92,34 +92,58 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
             .put("shared",shared).put("outcome",outcome).put("durationMs",v.getLong("ms").coerceIn(0L,86400000L))
             .put("level",v.getInt("level").coerceIn(2,3))
         for(k in listOf("correct","help","errors","attempts"))event.put(k,v.optInt(k).coerceIn(0,1000))
-        append(event,p,started)
+        append(ChoiceOrigin.annotate(event,owner,started,if(shared)"joint" else "individual"),p,started)
     }
     fun choice(kind:String,lang:String,p:UsageStore.Permission,started:Long){
         require(kind in LearningCatalog.categories+listOf("games","social","communication","puzzle","drawing","music"))
-        append(JSONObject().put("module","choice").put("exercise",kind).put("language",lang).put("outcome","CHOSEN"),p,started)
+        val event=JSONObject().put("module","choice").put("exercise",kind).put("language",lang).put("outcome","CHOSEN")
+        append(ChoiceOrigin.annotate(event,owner,started,"menu"),p,started)
     }
     /** Only an intentional tap on a displayed open-question option is a learning signal. */
-    fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long){
-        require(id in answerIds && lang in setOf("sl","uk"))
-        append(JSONObject().put("module","answer").put("exercise",id).put("language",lang).put("outcome","CHOSEN"),p,started)
+    @JvmOverloads fun answer(id:String,lang:String,p:UsageStore.Permission,started:Long,context:String="ambient"){
+        require(id in answerIds && lang in setOf("sl","uk") && context in listOf("ambient","call"))
+        val row=ChoiceOrigin.annotate(JSONObject().put("module","answer").put("exercise",id)
+            .put("language",lang).put("outcome","CHOSEN"),owner,started,context)
+        if(!ChoiceOrigin.confirmed(row))return
+        val prev=ChoiceOrigin.previous(owner,context,p.revision,since())
+        if(prev.isNotEmpty())row.put("previous",prev)
+        append(row,p,started)
+        if(row.has("eventId") && permission()==p)ChoiceOrigin.remember(owner,context,p.revision,id,row.getLong("at"))
     }
-    fun rankAnswers(ids:List<String>):List<String>{
-        if(ids.isEmpty() || ids.any{it !in answerIds})return ids
-        // IDs are semantic across languages. Ties retain the original catalogue order.
-        val counts=events().asSequence().filter{it.optString("module")=="answer" &&
-            it.optString("outcome")=="CHOSEN" && it.optString("exercise") in ids}
-            .map{it.getString("exercise")}.toList().takeLast(24).groupingBy{it}.eachCount()
-        return ids.sortedByDescending{counts[it]?:0}
+    @JvmOverloads fun rankAnswers(ids:List<String>,channel:String="ambient"):List<String>{
+        if(ChoiceOrigin.current(owner)!="patient")return ids
+        fun context():AnswerPolicy.Session {
+            val p=permission()
+            return AnswerPolicy.Session(owner,p.revision,since(),p.enabled && ChoiceOrigin.current(owner)=="patient")
+        }
+        val session=context()
+        val prev=ChoiceOrigin.previous(owner,channel,session.revision,session.generation)
+        val scores=ChoiceOrigin.scores(events(),ids,prev)
+        return AnswerPolicy.rank(ids,ids.sortedByDescending{scores[it]?:0},scores.isNotEmpty(),session,::context)
+    }
+    fun explanation():Map<String,Int> {
+        val history=events()
+        return listOf(listOf("water","tea","coffee","juice"),listOf("soup","bread","food"),
+            listOf("room","shop","home","outside")).flatMap{ids->
+                ChoiceOrigin.scores(history,ids,"").filterValues{it>0}.toList()
+            }.toMap()
     }
     fun video(id:String,lang:String){
         require(id.matches(Regex("[0-9a-f]{64}")))
         val started=System.currentTimeMillis()
-        append(JSONObject().put("module","video").put("source",id).put("language",lang),permission(),started)
+        val v=JSONObject().put("module","video").put("source",id).put("language",lang.ifBlank{"und"}).put("outcome","CHOSEN")
+        append(ChoiceOrigin.annotate(v,owner,started,"media"),permission(),started)
     }
     fun music(id:String,done:Boolean,p:UsageStore.Permission,started:Long){
         require(id.length in 1..96)
-        append(JSONObject().put("module","music").put("exercise","music").put("track",id)
-            .put("outcome",if(done)"COMPLETED" else "PLAYED"),p,started)
+        val v=JSONObject().put("module","music").put("exercise","music").put("track",id)
+            .put("outcome",if(done)"COMPLETED" else "PLAYED")
+        append(ChoiceOrigin.annotate(v,owner,started,"media",true),p,started)
+    }
+    fun selectedMusic(id:String,p:UsageStore.Permission,started:Long){
+        require(id.length in 1..96)
+        val v=JSONObject().put("module","music").put("exercise","music").put("track",id).put("outcome","CHOSEN")
+        append(ChoiceOrigin.annotate(v,owner,started,"media"),p,started)
     }
     /** Only measured foreground segments contribute. Ignore uncertainty rather than invent duration. */
     fun intervals(from:Long,to:Long):Map<String,List<com.rehab2.patient.PatientDates.Interval>>{
@@ -143,6 +167,7 @@ class PersonalGuide(private val db:RehabDatabase,private val owner:String) {
         }
         return out
     }
-    fun recommendations(ids:List<String>,favorites:Set<String>)=ActivityGuide.recommendations(events(),ids,favorites)
+    fun recommendations(ids:List<String>,favorites:Set<String>)=ActivityGuide.recommendations(
+        if(ChoiceOrigin.current(owner)=="patient")events() else emptyList(),ids,favorites)
     fun levels(lang:String,shared:Boolean)=ActivityGuide.levels(events(),lang,shared)
 }

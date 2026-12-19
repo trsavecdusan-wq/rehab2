@@ -85,13 +85,53 @@ public class GuideSyncTest {
         ok(ids.topic("Čaj ali vodo?").isEmpty() && ids.topic("Kaj želiš piti??").isEmpty());
         var picker=new PersonalGuide(db,other);
         ok(picker.rankAnswers(drinks).equals(drinks));
-        picker.answer("coffee","sl",picker.permission(),System.currentTimeMillis());
+        var roles=ChoiceOrigin.INSTANCE;
+        for(int i=0;i<100;i++){
+            roles.begin(other,List.of("assistant","unknown","demo").get(i%3));
+            picker.answer("coffee","sl",picker.permission(),System.currentTimeMillis());
+            var playback=roles.annotate(new JSONObject().put("module","music").put("outcome","PLAYED"),
+                other,System.currentTimeMillis(),"media",true);
+            ok(!roles.confirmed(playback));
+        }
+        ok(picker.events(true).isEmpty());
+        roles.begin(other,"patient");
+        ok(!roles.confirmed(new JSONObject().put("module","answer").put("outcome","CHOSEN")));
+        for(int i=0;i<100;i++){
+            picker.answer("coffee",i%2==0?"sl":"uk",picker.permission(),System.currentTimeMillis());
+            if(i<2)ok(picker.rankAnswers(drinks).equals(drinks));
+        }
+        ok(picker.events(false).size()==100);
         ok(picker.rankAnswers(drinks).get(0).equals("coffee"));
+        for(int i=0;i<100;i++){
+            for(String sentence:List.of("Kaj želiš piti?","Що ти хочеш пити?")){
+                var offered=ids.options(sentence,new LinkedHashSet<>(drinks));
+                var ranked=picker.rankAnswers(offered);
+                ok(ranked.get(0).equals("coffee") && offered.equals(drinks) && ranked.size()==4);
+            }
+        }
+        var policy=AnswerPolicy.INSTANCE;
+        var scope=new AnswerPolicy.Session(other,1,1,true,true,true,true);
+        var stop=new AnswerPolicy.Session(other,2,1,false,false,false,false);
+        var active=new java.util.concurrent.atomic.AtomicReference<>(scope);
+        var spend=new java.util.concurrent.atomic.AtomicInteger();
+        AnswerPolicy.Tier valid=v->List.of("tea"), invalid=v->List.of("outside"), unavailable=v->{throw new IllegalStateException();};
+        ok(policy.rank(drinks,drinks,false,scope,active::get,invalid,unavailable,()->true).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,unavailable,valid,()->false).equals(drinks));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->spend.incrementAndGet()==1).get(0).equals("tea")&&spend.get()==0);
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,valid,()->spend.incrementAndGet()==1).get(0).equals("tea"));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,null,v->{active.set(stop);return List.of("coffee");},()->true).equals(drinks));
+        active.set(new AnswerPolicy.Session(b,1,1,true,true,true,true));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->true).equals(drinks));
+        active.set(new AnswerPolicy.Session(other,1,2,true,true,true,true));
+        ok(policy.rank(drinks,drinks,false,scope,active::get,valid,valid,()->true).equals(drinks));
+        roles.begin(other,"assistant");
+        ok(picker.rankAnswers(drinks).equals(drinks));
+        roles.begin(other,"patient");
         ok(picker.rankAnswers(List.of("yes","no","coffee")).get(0).equals("yes"));
         ok(one.rankAnswers(drinks).equals(drinks));
         rejects(()->picker.answer("person_private","sl",picker.permission(),now));
         var answer=picker.events(false).get(0);
-        ok(!answer.has("question")&&!answer.has("text")&&answer.length()==6);
+        ok(!answer.has("question")&&!answer.has("text")&&roles.confirmed(answer));
         picker.reset();
         ok(picker.rankAnswers(drinks).equals(drinks));
         picker.answer("tea","sl",picker.permission(),1);

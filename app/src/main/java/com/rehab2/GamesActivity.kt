@@ -139,7 +139,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val cut=PersonalGuide(repo.db,owner).since()
             HomeData(SettingsStore(this,repo.db).read(owner),repo.gameResults(owner).map{it.value},
             repo.db.list(owner,"state").filter{it.id.startsWith("games_preference_")&&it.value.optLong("at")>cut}.associate{it.id.removePrefix("games_preference_") to it.value},com.rehab2.patient.UsageStore(repo.db).permission(owner),cut)}}){data->
-            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=if(data.permission.enabled)records.filter{it.optLong("at")>data.cut&&(!it.has("guideRevision")||it.optLong("guideRevision")==data.permission.revision)} else emptyList();preferences=data.preferences;usagePermission=data.permission
+            val snapshot=data.snapshot;val records=data.records;val values=snapshot.values;settings=values;settingsRevision=snapshot.revision;history=if(data.permission.enabled)records.filter{com.rehab2.rehabilitation.ChoiceOrigin.personal(it)&&it.optLong("at")>data.cut&&(!it.has("guideRevision")||it.optLong("guideRevision")==data.permission.revision)} else emptyList();preferences=data.preferences;usagePermission=data.permission
             if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
             if(intent.getBooleanExtra("suggestPuzzle",false)&&values.optBoolean("puzzlePhotosEnabled")){
                 intent.removeExtra("suggestPuzzle")
@@ -243,7 +243,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memories=if(kind=="memories")puzzlePhoto!!.let{MemoriesGame(level,it.id,it.fingerprint)}else null
         puzzle=if(kind=="puzzle")puzzlePhoto!!.let{PhotoPuzzle(level,it.id,it.fingerprint,java.security.SecureRandom().nextLong())}else null
         duration=0;activeAt=SystemClock.elapsedRealtime();helpShowing=false;usage=null
-        record=JSONObject().put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
+        record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","games").put("patient",owner).put("session",id).put("exercise",kind).put("language",language)
             .put("level",level).put("at",System.currentTimeMillis()).put("help",0).put("pauses",0).put("sequence",0)
         val preference=JSONObject().put("level",level).put("settingsRevision",settingsRevision).put("at",System.currentTimeMillis())
         worker.execute{runCatching{repo.write(owner,"state","games_preference_$kind",preference)}}

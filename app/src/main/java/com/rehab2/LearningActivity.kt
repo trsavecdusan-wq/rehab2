@@ -138,7 +138,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private fun home(){automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")
+    private fun home(){automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")+" · "+t("origin."+ChoiceOrigin.current(owner))
         button(t("web.play.auto")){pendingPlan=emptyList();programSpent=0;automatic=true;nextBlock()}
         button(t("web.play.daily")){daily()}
         work({repo.results(owner).lastOrNull{it.value.optString("outcome")=="PAUSED"}}){saved->if(saved!=null)button(t("screen.learning.b6c6240f7924")){restorePaused(saved.id,saved.value)}}
@@ -180,17 +180,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             options.add("communication")
             options.add("music")
             if(CallNetwork.enabled(this))options.add("social")
-            val cut=guide.since()
-            val log=if(!p.enabled||s.optBoolean("manual"))emptyList() else
-                repo.evidence(owner)+guide.events()
-            val observed=if(!p.enabled||s.optBoolean("manual"))emptyList() else
-                guide.intervals(maxOf(cut,started-28L*86400000),started).flatMap{(key,spans)->
-                    spans.groupBy{ActivityGuide.since("day",it.start)}.map{(day,_)->
-                        JSONObject().put("module","observed").put("exercise",if(key=="game")"games" else key)
-                            .put("outcome","OBSERVED").put("at",day)
-                    }
-                }
-            ActivityGuide.daily(options,log+observed,lang,started) to p
+            val log=if(!p.enabled||s.optBoolean("manual")||ChoiceOrigin.current(owner)!="patient")emptyList() else guide.events()
+            ActivityGuide.daily(options,log,lang,started) to p
         }){(ordered,p)->
             message.text=t("web.play.optional")
             ordered.forEachIndexed{i,k->
@@ -234,7 +225,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             duration=0;activeAt=0;responseElapsed=0;round=0;target=null;choices=emptyList();items=emptyList();helped=false;answered=false;wordPlayed=false;usageCollector=null
             if(automatic&&(!foreground||CallNetwork.active!=null)){home();return@work}
             level=if(automatic&&!settings.optBoolean("manual"))proposal.level.coerceAtMost(3) else proposal.level;session=ActivitySession(owner,UUID.randomUUID().toString(),lang).also{it.waitForChoice(owner,it.generation())}
-            record=JSONObject().put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
+            record=com.rehab2.rehabilitation.ChoiceOrigin.annotate(JSONObject(),owner,System.currentTimeMillis(),"individual").put("guideRevision",if(usagePermission.enabled)usagePermission.revision else 0L).put("module","learning").put("exercise",kind).put("language",lang).put("instructionLanguage",settings.getString("instructionLanguage"))
                 .put("level",level).put("at",System.currentTimeMillis()).put("outcome","ACTIVE").put("correct",0).put("incorrect",0).put("help",0).put("repeats",0).put("pauses",0)
                 .put("responses",JSONArray()).put("transitions",JSONArray()).put("reason",proposal.reason).put("presentation",mode).put("recognition",true)
             transition();page(LearningCatalog.mode(mode,uiLanguage()));message.text="${t("screen.learning.f9c974511ec8")}: $level\n"+LearningSettingsActivity.reason(proposal.reason,uiLanguage())

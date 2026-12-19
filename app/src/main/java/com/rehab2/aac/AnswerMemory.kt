@@ -9,9 +9,9 @@ import com.rehab2.rehabilitation.PersonalGuide
 /** Background use only. Never retain question text, image paths or a UI context. */
 internal class AnswerMemory private constructor(private val context:Context,private val owner:String,
     private val lang:String,private val permission:UsageStore.Permission,private val started:Long,
-    val ids:List<String>) {
+    val ids:List<String>,private val channel:String) {
     companion object {
-        fun offer(c:Context,owner:String,lang:String,ids:List<String>):AnswerMemory?=runCatching {
+        fun offer(c:Context,owner:String,lang:String,ids:List<String>,channel:String="ambient"):AnswerMemory?=runCatching {
             if(owner.isBlank() || lang !in setOf("sl","uk") || ids.isEmpty() ||
                 ids.any{it !in PersonalGuide.answerIds} || AacObservation.enabledPatient(c)!=owner)return null
             val start=System.currentTimeMillis()
@@ -19,9 +19,9 @@ internal class AnswerMemory private constructor(private val context:Context,priv
                 val guide=PersonalGuide(it.db,owner)
                 val p=guide.permission()
                 if(!p.enabled)return null
-                val ranked=guide.rankAnswers(ids)
+                val ranked=guide.rankAnswers(ids,channel)
                 if(guide.permission()!=p || AacObservation.enabledPatient(c)!=owner)return null
-                AnswerMemory(c.applicationContext,owner,lang,p,start,ranked)
+                AnswerMemory(c.applicationContext,owner,lang,p,start,ranked,channel)
             }
         }.getOrNull()
     }
@@ -31,7 +31,7 @@ internal class AnswerMemory private constructor(private val context:Context,priv
         runCatching {
             if(AacObservation.enabledPatient(context)!=owner)return
             LearningRepository(context).use{
-                PersonalGuide(it.db,owner).answer(id,lang,permission,started)
+                PersonalGuide(it.db,owner).answer(id,lang,permission,started,channel)
             }
         }
     }

@@ -53,6 +53,7 @@ internal object GuideExchange {
         }
         for(k in listOf("correct","incorrect","help","pauses"))result.put(k,number(v,k,1000000))
         if(outcome=="DECLINED")require(result.getInt("correct")==0&&result.getInt("incorrect")==0)
+        ChoiceOrigin.project(v,result)
         return result
     }
 

@@ -1,0 +1,85 @@
+package com.rehab2.rehabilitation
+
+import org.json.JSONObject
+
+/** Device-local session attribution. No mode is inherited from another profile or process. */
+object ChoiceOrigin {
+    val modes=listOf("unknown","patient","assistant","demo")
+    private val sources=modes+listOf("automatic","joint")
+    private val contexts=listOf("ambient","call","menu","individual","joint","media")
+    private var owner=""
+    private var mode="unknown"
+    private var began=0L
+    private var expires=0L
+    private var previous=""
+    private var lastContext=""
+    private var lastAt=0L
+    private var lastRevision=0L
+
+    @Synchronized fun begin(profile:String,role:String){
+        require(profile.isNotBlank() && role in modes)
+        owner=profile;mode=role;began=System.currentTimeMillis()
+        expires=System.nanoTime()+30L*60*1000000000L
+        forget()
+    }
+    @Synchronized fun forget(){previous="";lastContext="";lastAt=0;lastRevision=0}
+    @Synchronized fun current(profile:String):String {
+        if(profile!=owner || System.nanoTime()-expires>=0)return "unknown"
+        return mode
+    }
+    @Synchronized fun previous(profile:String,channel:String,rev:Long,cut:Long):String {
+        if(current(profile)!="patient" || lastContext!=channel || lastRevision!=rev || lastAt<=cut ||
+            System.currentTimeMillis()-lastAt !in 0..120000)return ""
+        return previous
+    }
+    @Synchronized fun remember(profile:String,channel:String,rev:Long,id:String,at:Long){
+        if(current(profile)=="patient" && at>=began){
+            previous=id;lastContext=channel;lastRevision=rev;lastAt=at
+        }
+    }
+    @Synchronized fun annotate(v:JSONObject,profile:String,started:Long,context:String,automatic:Boolean=false):JSONObject{
+        require(context in contexts)
+        val actor=when{
+            automatic->"automatic"
+            context=="joint"->"joint"
+            started<began->"unknown"
+            else->current(profile)
+        }
+        return v.put("proof",2).put("actor",actor).put("context",context)
+    }
+    fun project(v:JSONObject,out:JSONObject){
+        if(!v.has("proof"))return
+        require(v.get("proof")==2 && v.getString("actor") in sources && v.getString("context") in contexts)
+        out.put("proof",2).put("actor",v.getString("actor")).put("context",v.getString("context"))
+        if(v.has("previous")){
+            require(v.optString("module")=="answer" && v.getString("previous") in PersonalGuide.answerIds)
+            out.put("previous",v.getString("previous"))
+        }
+    }
+    fun personal(v:JSONObject)=v.optInt("proof")==2 && v.optString("actor")=="patient" &&
+        v.optString("context") in contexts && v.optString("context")!="joint"
+    fun confirmed(v:JSONObject)=personal(v) && when(v.optString("module")){
+        "answer"->v.optString("context") in listOf("ambient","call") && v.optString("outcome")=="CHOSEN"
+        "choice"->v.optString("context")=="menu" && v.optString("outcome")=="CHOSEN"
+        "music","video"->v.optString("context")=="media" && v.optString("outcome")=="CHOSEN"
+        else->false
+    }
+
+    /** Stable integer score, last 24 matching taps. A tie keeps catalogue order. */
+    fun scores(events:List<JSONObject>,ids:List<String>,previous:String):Map<String,Int>{
+        if(ids.isEmpty() || ids.any{it !in PersonalGuide.answerIds})return emptyMap()
+        val rows=events.filter{confirmed(it) && it.optString("module")=="answer" && it.optString("exercise") in ids &&
+            it.optString("eventId").isNotEmpty()}.distinctBy{it.getString("eventId")}.takeLast(24)
+        if(rows.size<3)return emptyMap()
+        return ids.associateWith{id->
+            var score=0
+            rows.forEachIndexed{i,r->
+                if(r.getString("exercise")==id){
+                    score+=4+(if(i>=rows.size-6)2 else 0)
+                    if(previous.isNotEmpty() && r.optString("previous")==previous)score+=3
+                }
+            }
+            score
+        }
+    }
+}
