@@ -22,6 +22,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     private var pickerPatient: String? = null
     private var candidate: File? = null
     private var candidateItem: String? = null
+    private var systemSample:ByteArray?=null
     private var candidatePatient: String? = null
     private var queue = ArrayDeque<String>()
     private var batchPatient: String? = null
@@ -62,6 +63,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         AacPatientVoiceSettings.bind(this)
         pickerPatient = savedInstanceState?.getString("pickerPatient")
         service = PatientIconPersonalizer(this)
@@ -80,7 +82,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         text(t("screen.personal.5c378e8df175"))
         button(t("screen.personal.361f28840e99", "p0" to (if (AacPatientVoiceSettings.male(this)) t("screen.personal.83ed367eaf38") else t("screen.personal.0d312bf56b4e")).toString())) {
             if (busy) return@button
-            AlertDialog.Builder(this).setTitle(t("screen.personal.6363a36c9a83"))
+            secureDialog().setTitle(t("screen.personal.6363a36c9a83"))
                 .setItems(arrayOf(t("screen.personal.4aeadb75e400"), t("screen.personal.f2d0837678ca"))) { _, selected ->
                     val profile = PatientProfileSettings.load(this)
                     if (PatientProfileSettings.save(this, profile.copy(gender = if (selected == 0) "FEMALE" else "MALE"))) recreate()
@@ -117,16 +119,16 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                 val name = listOf(data.optString("firstName"), data.optString("lastName")).filter { it.isNotBlank() }.joinToString(" ")
                 "${name.ifBlank { t("screen.personal.1590a197a469") }} · ${id.take(8)}${if (id == current) t("screen.personal.48664627b3f8") else ""}"
             }
-            AlertDialog.Builder(this).setTitle(t("screen.personal.1590a197a469"))
+            secureDialog().setTitle(t("screen.personal.1590a197a469"))
                 .setItems(labels.toTypedArray()) { _, which ->
-                    if (ids[which] != current) AlertDialog.Builder(this).setTitle(t("screen.personal.4df77ebd7714"))
+                    if (ids[which] != current) secureDialog().setTitle(t("screen.personal.4df77ebd7714"))
                         .setMessage(t("screen.personal.d4c92a9263ca", "p0" to (labels[which]).toString()))
                         .setPositiveButton(t("screen.personal.3f5c80555983")) { _, _ -> switchPatient(ids[which], null) }
                         .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
                 }
                 .setNeutralButton(t("screen.personal.041bd09f6106")) { _, _ ->
                     val name = EditText(this).apply { hint = t("screen.personal.738c5dada633"); maxLines = 1; filters = arrayOf(android.text.InputFilter.LengthFilter(100)) }
-                    AlertDialog.Builder(this).setTitle(t("screen.personal.ee43f0d3c911")).setView(name)
+                    secureDialog().setTitle(t("screen.personal.ee43f0d3c911")).setView(name)
                         .setMessage(t("screen.personal.75ec00d92a76"))
                         .setPositiveButton(t("screen.personal.0d96b70d84d3")) { _, _ -> switchPatient(null, name.text.toString().trim()) }
                         .setNegativeButton(t("screen.personal.245fb6f29e34"), null).show()
@@ -179,7 +181,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
         val image = ImageView(this).apply { adjustViewBounds = true; setImageURI(android.net.Uri.fromFile(source)) }
-        AlertDialog.Builder(this).setTitle(t("screen.personal.51f28a051cf6")).setView(image)
+        secureDialog().setTitle(t("screen.personal.51f28a051cf6")).setView(image)
             .setMessage(t("screen.personal.f9d1a4a684a5"))
             .setPositiveButton(t("screen.personal.34f774089144")) { _, _ ->
                 if (patient != patientId()) { status.text = t("screen.personal.45d7f5cf5302"); return@setPositiveButton }
@@ -204,7 +206,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
             PatientIconPersonalizer.priorityIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index }
         }.thenBy { AacLocalizedTextResolver.resolveLabel(it, com.rehab2.settings.L10n.ui(this)) })
         val selected = BooleanArray(items.size)
-        AlertDialog.Builder(this).setTitle(t("screen.personal.cb2d70489a90"))
+        secureDialog().setTitle(t("screen.personal.cb2d70489a90"))
             .setMultiChoiceItems(items.map { AacLocalizedTextResolver.resolveLabel(it, com.rehab2.settings.L10n.ui(this)) }.toTypedArray(), selected) { _, which, checked -> selected[which] = checked }
             .setNeutralButton(t("screen.personal.3356eccbbc14")) { _, _ -> confirmGeneration(patient, items.map { it.id }) }
             .setPositiveButton(t("screen.personal.f96f3856be79")) { _, _ -> confirmGeneration(patient, items.filterIndexed { i, _ -> selected[i] }.map { it.id }) }
@@ -228,7 +230,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                         strip.addView(ImageView(this).apply { setImageBitmap(bitmap) },
                             LinearLayout.LayoutParams(0,(128*resources.displayMetrics.density).toInt(),1f))
                     }
-                    photoDialog=AlertDialog.Builder(this).setTitle(t("screen.personal.0425f6b4424b","p0" to ids.size.toString()))
+                    photoDialog=secureDialog().setTitle(t("screen.personal.0425f6b4424b","p0" to ids.size.toString()))
                         .setMessage(t("personal.photoConsent","count" to thumbnails.size.toString(),"host" to host))
                         .setView(strip)
                         .setPositiveButton(t("screen.personal.5b18a1a5284c")) { _, _ ->
@@ -259,13 +261,15 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         Thread {
             val result = runCatching { service.generate(patient, item,consent) { closed || serial != generationSerial } }
             runOnUiThread {
-                if (closed || serial != generationSerial) { result.getOrNull()?.delete(); return@runOnUiThread }
+                if (closed || serial != generationSerial) { result.getOrNull()?.file?.delete(); return@runOnUiThread }
                 if (patient != patientId()) {
-                    result.getOrNull()?.delete(); stopSending()
+                    result.getOrNull()?.file?.delete(); stopSending()
                     status.text = t("screen.personal.cb8c4b249e5d"); return@runOnUiThread
                 }
                 busy = false
-                result.fold({ file ->
+                result.fold({ generated ->
+                    val file=generated.file
+                    systemSample=generated.reference
                     candidate = file; candidateItem = item; candidatePatient = patient
                     preview.setImageURI(android.net.Uri.fromFile(file))
                     review()
@@ -279,34 +283,49 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         val bytes=runCatching { require(file.length() in 1L..8L*1024*1024);file.readBytes() }.getOrNull()
             ?: return stopSending()
         val expected=java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-        val shown=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: return stopSending()
+        val shown=try{android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)}
+            finally{bytes.fill(0)} ?: return stopSending()
+        val sample=systemSample ?: return stopSending()
+        val reference=android.graphics.BitmapFactory.decodeByteArray(sample,0,sample.size) ?: return stopSending()
+        val serial=generationSerial
+        val owner=candidatePatient ?: return stopSending()
+        val item=candidateItem ?: return stopSending()
+        fun current()=!closed && !isFinishing && !isDestroyed && serial==generationSerial &&
+            approval===consent && candidate===file && candidateItem==item && candidatePatient==owner && patientId()==owner
         val image = ImageView(this).apply { adjustViewBounds = true; setImageBitmap(shown) }
         val comparison = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val original = ImageView(this).apply {
             adjustViewBounds = true; contentDescription = t("screen.personal.79a1df0e01e7")
-            setImageURI(android.net.Uri.fromFile(service.systemPreview(requireNotNull(candidateItem))))
+            setImageBitmap(reference)
         }
         image.contentDescription = t("screen.personal.90fa34cae913")
         comparison.addView(original, LinearLayout.LayoutParams(0, 320, 1f))
         comparison.addView(image, LinearLayout.LayoutParams(0, 320, 1f))
-        photoDialog=AlertDialog.Builder(this).setTitle(t("screen.personal.0f957b7cb5af", "p0" to (candidateItem).toString())).setView(comparison)
+        photoDialog=secureDialog().setTitle(t("screen.personal.0f957b7cb5af", "p0" to (candidateItem).toString())).setView(comparison)
             .setMessage(t("screen.personal.df606ee9fbbd"))
             .setPositiveButton(t("screen.personal.e43d010065cb")) { _, _ ->
-                runCatching { service.approve(requireNotNull(candidatePatient), requireNotNull(candidateItem), file,consent,expected) }
+                if(!current())return@setPositiveButton
+                runCatching { service.approve(owner,item,file,consent,expected) }
                     .fold({ clearCandidate(); next() }, { stopSending(); status.text = t("screen.personal.2cd2bfdd01ec", "p0" to failure(it)) })
             }.setNeutralButton(t("screen.personal.d4358850b90a")) { _, _ ->
-                candidateItem?.let { queue.addFirst(it) }; clearCandidate(); next()
-            }.setNegativeButton(t("screen.personal.f743d006ca20")) { _, _ -> clearCandidate(); next() }
+                if(current()){queue.addFirst(item);clearCandidate();next()}
+            }.setNegativeButton(t("screen.personal.f743d006ca20")) { _, _ -> if(current()){clearCandidate();next()} }
             .setOnCancelListener { stopSending() }.show()
     }
-    private fun clearCandidate() { if (candidate != null) preview.setImageDrawable(null); candidate?.delete(); candidate = null; candidateItem = null; candidatePatient = null }
+    private fun clearCandidate() { if (candidate != null) preview.setImageDrawable(null); candidate?.delete(); candidate = null; systemSample=null; candidateItem = null; candidatePatient = null }
+    private fun secureDialog()=object: AlertDialog.Builder(this@PatientPersonalizationActivity){
+        override fun show():AlertDialog=create().apply{
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            show()
+        }
+    }
     private fun configureService() {
         val config = service.configuration()
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val endpoint = EditText(this).apply { hint = t("screen.personal.7f7232f72b3c"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(config.optString("endpoint")) }
-        val token = EditText(this).apply { hint = t("screen.personal.586284121695"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val token = EditText(this).apply { isSaveEnabled=false;hint = t("screen.personal.586284121695"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         layout.addView(endpoint); layout.addView(token)
-        AlertDialog.Builder(this).setTitle(t("screen.personal.160ab8803b31")).setView(layout)
+        secureDialog().setTitle(t("screen.personal.160ab8803b31")).setView(layout)
             .setMessage(t("screen.personal.57b8f46b4d2f"))
             .setPositiveButton(t("screen.personal.4c8cd7d9b5c7")) { _, _ ->
                 runCatching {
@@ -322,5 +341,5 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         if (preparing || approval != null) stopSending()
         super.onStop()
     }
-    override fun onDestroy() { closed = true; generationSerial++; service.cancel(); clearCandidate(); audio.release(); super.onDestroy() }
+    override fun onDestroy() { closed = true; approval?.revoke(); generationSerial++; service.cancel(); service.endSession(); clearCandidate(); audio.release(); super.onDestroy() }
 }

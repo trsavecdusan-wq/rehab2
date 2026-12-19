@@ -35,9 +35,14 @@ class PhotoConsent(
         requireActive(patient,item,address,token)
         require(photos.size == prints.size && photos.sumOf { it.size.toLong() } <= 8L * 1024 * 1024)
         val snapshot = photos.map { it.copyOf() }
-        val actual = fingerprints(snapshot)
-        check(actual.indices.all { MessageDigest.isEqual(actual[it], prints[it]) })
-        requireActive(patient,item,address,token)
-        return snapshot
+        try {
+            val actual = fingerprints(snapshot)
+            check(actual.indices.all { MessageDigest.isEqual(actual[it], prints[it]) })
+            requireActive(patient,item,address,token)
+            return snapshot
+        } catch(e:Throwable){
+            snapshot.forEach{it.fill(0)}
+            throw e
+        }
     }
 }
