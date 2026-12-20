@@ -57,7 +57,14 @@ def main():
         size=sh("wm","size")
         sizes=[tuple(map(int,t)) for t in re.findall(r"(\d+)x(\d+)",size)]
         require(sizes and sizes[-1]==(width,height),"wrong Android logical display")
-        for _ in range(7):
+        # Only the localized negative action of the known one-off import
+        # offer. Never open an import, accept permissions or log UI text.
+        offers=[]
+        for language in ("sl","uk"):
+            path=Path("candidate/app/src/main/assets/localization")/(language+".json")
+            catalog=json.loads(path.read_text(encoding="utf-8-sig"))
+            offers.append((catalog["screen.personalOffer.title"],catalog["screen.callUpdate.later"]))
+        for _ in range(8):
             time.sleep(2)
             sh("uiautomator","dump","/data/local/tmp/lab.xml")
             root = ET.fromstring(adb("exec-out","cat","/data/local/tmp/lab.xml"))
@@ -67,6 +74,16 @@ def main():
             if deny:
                 x,y,r,b = bounds(deny[0])
                 sh("input","tap",str((x+r)//2),str((y+b)//2))
+                continue
+            app_nodes=[n for n in nodes if n.get("package")==PKG]
+            later=[n for title,label in offers for n in app_nodes
+                   if n.get("resource-id")=="android:id/button2" and n.get("text")==label and
+                   n.get("enabled")=="true" and n.get("clickable")=="true" and
+                   any(m.get("text")==title for m in app_nodes)]
+            if len(later)==1:
+                x,y,r,b=bounds(later[0])
+                sh("input","tap",str((x+r)//2),str((y+b)//2))
+                print("Verified initial optional import prompt; selected later")
                 continue
             if any(n.get("resource-id")==PKG+":id/mainAacGridContainer" for n in nodes):
                 break
