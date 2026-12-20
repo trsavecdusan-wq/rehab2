@@ -66,7 +66,21 @@ def compile_set(work):
                        for f in (app/"src/main/assets").rglob("*") if f.is_file()}
             print("Assets matching pinned source",sum(sources.get(k)==v for k,v in assets.items()),
                   "of",len(assets),"source files",len(sources), "rights pending",rights_inventory(payload)["payloadCount"])
-            require(assets and all(sources.get(k)==v for k,v in assets.items()), "unidentified bundled assets")
+            require(sources and all(assets.get(k)==v for k,v in sources.items()),"changed source bytes")
+            generated=set(assets)-set(sources)
+            require(generated <= {"assets/dexopt/baseline.prof","assets/dexopt/baseline.profm"},
+                    "unidentified bundled assets")
+            for name in sorted(generated):
+                output = app/"build/intermediates"
+                matches = [f for f in output.rglob(Path(name).name)
+                           if "release" in f.parts and f.is_file() and not f.is_symlink()
+                           and bytes.fromhex(sha(f))==assets[name]]
+                require(matches, "unverified compiled ART profile")
+                print("Verified generated Android profile",Path(name).name)
+    original, restored = contents(out/"11056.apk"), contents(out/"11289.apk")
+    changes = {n for n in set(original)|set(restored) if original.get(n)!=restored.get(n)}
+    print("Recovery differences",len(changes),"manifest","AndroidManifest.xml" in changes,
+          "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
     pair = recovery_pair(out/"11056.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
     print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])
     (out/"pin").write_text(json.dumps({str(n):sha(out/f"{n}.apk") for n in [11056,11288,11289]}))

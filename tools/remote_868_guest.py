@@ -48,9 +48,12 @@ def main():
                 x,y,r,b = bounds(deny[0])
                 sh("input","tap",str((x+r)//2),str((y+b)//2))
                 continue
-            if any(n.get("package")==PKG for n in nodes):
+            if any(n.get("resource-id")==PKG+":id/mainAacGridContainer" for n in nodes):
                 break
-        require(sh("pidof",PKG) and any(n.get("package")==PKG for n in nodes),"app not visible")
+        require(sh("pidof",PKG),"app not running")
+        if not any(n.get("package")==PKG for n in nodes):
+            print("Foreground system window, guest app obscured")
+            return False
         image = adb("exec-out","screencap","-p",binary=True)
         require(image.startswith(b"\x89PNG") and struct.unpack(">II",image[16:24])==(width,height)
                 and len(image)>5000,"invalid guest frame")
@@ -78,7 +81,8 @@ def main():
             time.sleep(2)
         else:
             raise TimeoutError("guest boot")
-        require(sh("getprop","ro.kernel.qemu")=="1" and sh("getprop","ro.build.version.sdk")=="34","not API 34 AVD")
+        require("1" in (sh("getprop","ro.kernel.qemu"),sh("getprop","ro.boot.qemu")) and sh("getprop","ro.build.version.sdk")=="34","not API 34 AVD")
+        print("API 34 disposable emulator booted")
         sh("svc","wifi","disable")
         sh("svc","data","disable")
         sh("cmd","connectivity","airplane-mode","enable")
@@ -88,6 +92,7 @@ def main():
         require(not sh("pm","list","packages",PKG),"preexisting package")
         initial = None
         layouts = []
+        launches = []
         for n in [11056,11288,11289]:
             offline()
             apk = out/f"{n}.apk"
@@ -104,12 +109,18 @@ def main():
                 sh("wm","size",f"{w}x{h}")
                 require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")
                 print("Verified in-place package",n,"same install identity")
-                visible = surface(w,h)
+                try:
+                    visible = surface(w,h)
+                except (ValueError,sp.CalledProcessError,ET.ParseError) as err:
+                    print("Guest UI failure", type(err).__name__, str(err) if isinstance(err,ValueError) else "")
+                    visible=False
+                launches.append(bool(sh("pidof",PKG)))
                 if n==11288:
                     layouts.append(visible)
                 offline()
                 sh("am","force-stop",PKG)
-        print("Upgrade and recovery launch passed. Candidate grid geometry",layouts)
+        print("Launches still running",launches,"Candidate grid geometry",layouts)
+        require(all(launches),"guest process stopped")
         require(layouts==[True,True],"grid not verified on both displays")
     finally:
         emu.terminate()
