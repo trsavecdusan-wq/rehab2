@@ -28,11 +28,12 @@ public final class Check extends android.app.Instrumentation {
       Class<?> cl=c.getClassLoader().loadClass("com.rehab2.aac.LiveBackend");
       Object api=cl.getField("INSTANCE").get(null);
       String url="https://synthetic.invalid";
-      String value="synthetic-non-credential-fixture-858";
+      String value="synthetic-non-credential-fixture";
       File legacy=new File(c.getNoBackupFilesDir(),"live-backend.json");
       File encrypted=new File(c.getNoBackupFilesDir(),"security/live-backend-v1.bin");
       android.content.SharedPreferences prefs=c.getSharedPreferences("call_role",0);
-      if (code==11046 && !legacy.exists() && !encrypted.exists() && !prefs.contains("testMarker")) {
+      boolean old=code==11046 || code==11056;
+      if (old && !legacy.exists() && !encrypted.exists() && !prefs.contains("testMarker")) {
         cl.getMethod("save",Context.class,String.class,String.class).invoke(api,c,url,value);
         if (!prefs.edit().putString("testMarker","fixture").putString("language","uk").commit())
           throw new Exception();
@@ -41,7 +42,7 @@ public final class Check extends android.app.Instrumentation {
           !"uk".equals(prefs.getString("language","")) ||
           !url.equals(cl.getMethod("url",Context.class).invoke(api,c)) ||
           !value.equals(cl.getMethod("deviceToken",Context.class).invoke(api,c)) ||
-          legacy.exists()!=(code==11046) || encrypted.exists()!=(code!=11046))
+          legacy.exists()!=old || encrypted.exists()==old)
         throw new Exception();
       out.putString("result","verified"+code);
       finish(-1,out);

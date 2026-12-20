@@ -40,27 +40,32 @@ def compile_set(work):
     cert = hashlib.sha256(sp.check_output(["keytool","-exportcert","-keystore",ks,"-alias","fixture",
                             "-storepass:env","ANDROID_KEYSTORE_PASSWORD"],env=env)).hexdigest()
     require(cert != HISTORICAL, "unexpected certificate")
+    from restore_858 import origin_for, prepare
+    version = os.getenv("LAB_ORIGIN","858")
+    base, _, live, undo = origin_for(version)
+    code = live[2]
+    prior = out/f"{code}.apk"
     side = os.getenv("SIDE_LAB")=="1"
     if side:
+        require(version=="858","separate side fixture required")
         require(os.getenv("ONLY_LAYOUT")!="1" and os.getenv("PROFILE_DIAGNOSTIC")!="1", "mixed labs")
     if os.getenv("ONLY_LAYOUT")!="1" and not side:
         import remote_868_probe
         remote_868_probe.build(work,sdk,ks,env,out/"probe.apk")
-    for folder, source in [("previous","8c8e3fe055cda6800208c66dac8f6783771daa93"),
+    for folder, source in [("previous",base),
                            ("candidate","1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3")]:
         require(run("git","-C",folder,"rev-parse","HEAD").strip()==source, "unexpected source")
         require(not run("git","-C",folder,"status","--porcelain").strip(), "modified checkout")
-    for folder, label, number in [("previous","1.2.858",11046), ("candidate",RESERVED[1],11288),
-                                  ("previous","1.2.858",11289)]:
+    for folder, label, number in [("previous",live[1],code), ("candidate",RESERVED[1],11288),
+                                  ("previous",undo[1],undo[2])]:
         if os.getenv("ONLY_LAYOUT")=="1" and number!=11288:
             continue
         app = Path(folder)/"app"
         if number == 11289:
-            import restore_858
-            restore_858.prepare(Path("previous"),Path("candidate"))
+            prepare(Path("previous"),Path("candidate"),version=version)
         if side and os.getenv("INSPECT_FIXTURE")=="1":
             from remote_868_side import make_metadata_fixture
-            dst = out/"11046.apk"
+            dst = prior
             make_metadata_fixture(work, sdk, ks, env, dst)
         else:
             print("Isolated release fixture", label, number)
@@ -97,31 +102,30 @@ def compile_set(work):
     if os.getenv("ONLY_LAYOUT")=="1":
         (out/"pin").write_text(json.dumps({"11288":sha(out/"11288.apk")}))
         return
-    original, restored = contents(out/"11046.apk"), contents(out/"11289.apk")
+    original, restored = contents(prior), contents(out/"11289.apk")
     changes = {n for n in set(original)|set(restored) if original.get(n)!=restored.get(n)}
     print("Recovery differences",len(changes),"manifest","AndroidManifest.xml" in changes,
           "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
-    pins = {str(n):sha(out/f"{n}.apk") for n in [11046,11288]}
+    pins = {str(n):sha(out/f"{n}.apk") for n in [code,11288]}
     pins["probe"]=sha(out/"probe.apk")
     # A separate, non-distributable migration experiment. Keep the original
     # release guard unchanged. Only compare self-built disposable Android fixtures.
     if os.getenv("PROFILE_DIAGNOSTIC")=="1":
         from remote_868_art import compare
         from verify_private_candidate import rollback_check, profile_fingerprint
-        from restore_858 import LIVE, UNDO
-        start, end = out/"11046.apk",out/"11289.apk"
-        require(inspect(start,sdk,cert,pins["11046"])==LIVE and
-                inspect(end,sdk,cert,sha(end))==UNDO, "diagnostic pair")
-        rollback_check(LIVE,UNDO,RESERVED)
+        start, end = prior,out/"11289.apk"
+        require(inspect(start,sdk,cert,pins[str(code)])==live and
+                inspect(end,sdk,cert,sha(end))==undo, "diagnostic pair")
+        rollback_check(live,undo,RESERVED)
         require(profile_fingerprint(start)[2]!=profile_fingerprint(end)[2],"unchanged DEX checksums")
         require(cert != HISTORICAL and original.keys()==restored.keys() and
                 all(original[n][0]==restored[n][0] for n in original),"changed fixture inventory")
-        compare(out/"11046.apk",out/"11289.apk",changes)
+        compare(prior,out/"11289.apk",changes)
         pins["11289"]=sha(out/"11289.apk")
         (out/"pin").write_text(json.dumps(pins))
         return
     try:
-        pair = recovery_pair(out/"11046.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
+        pair = recovery_pair(prior, out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
         print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])
         pins["11289"]=sha(out/"11289.apk")
     finally:

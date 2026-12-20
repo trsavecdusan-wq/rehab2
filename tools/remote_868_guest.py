@@ -144,25 +144,29 @@ def main():
             return
         initial = None
         # A harmless canary in the app's external files, on the empty guest only.
-        marker="/sdcard/Android/data/com.rehab2/files/f1-858-test.txt"
+        from restore_858 import origin_for
+        _, _, live, _ = origin_for("868" if "11056" in pins else "858")
+        code = live[2]
+        require(not ("11056" in pins and "11046" in pins), "ambiguous starting APK")
+        marker="/sdcard/Android/data/com.rehab2/files/f1-recovery-test.txt"
         layouts = []
         launches = []
         layout_only = set(pins)=={"11288"}
         order=[]
-        for n in ([11288] if layout_only else [11046,11288,11289] if "11289" in pins else [11046,11288]):
+        for n in ([11288] if layout_only else [code,11288,11289] if "11289" in pins else [code,11288]):
             offline()
             apk = out/f"{n}.apk"
             require(pins[str(n)]==sha(apk),"fixture changed")
             require("Success" in adb("install",*(["-r"] if initial else []),str(apk)), "installation")
             state = sh("dumpsys","package",PKG)
-            require(f"versionCode={n} " in state and "versionName="+("1.2.1100" if n==11288 else "1.2.858") in state,
+            require(f"versionCode={n} " in state and "versionName="+("1.2.1100" if n==11288 else live[1]) in state,
                     "version")
             uid = sh("pm","list","packages","-U",PKG)
             identity = (uid, re.search(r"firstInstallTime=(.+)",state)[1])
             require(PKG in uid and (initial is None or identity==initial),"not in place")
             initial = identity
             if not layout_only:
-                if n==11046:
+                if n==code:
                     require(sha(out/"probe.apk")==pins["probe"],"probe changed")
                     require("Success" in adb("install","-t",str(out/"probe.apk")),"probe install")
                 result=sh("am","instrument","-w","org.example.rehearsal/.Check")
@@ -179,10 +183,10 @@ def main():
                     print("Guest UI failure", type(err).__name__, str(err) if isinstance(err,ValueError) else "")
                     visible=False
                 if not layout_only:
-                    if n==11046:
+                    if n==code:
                         sh("mkdir","-p",marker.rsplit("/",1)[0])
-                        sh("test ! -e "+marker+" && echo synthetic858 > "+marker)
-                    require(sh("cat",marker)=="synthetic858","external file not preserved")
+                        sh("test ! -e "+marker+" && echo syntheticFixture > "+marker)
+                    require(sh("cat",marker)=="syntheticFixture","external file not preserved")
                     print("Verified synthetic external marker",n)
                 launches.append(bool(sh("pidof",PKG)))
                 if n==11288:

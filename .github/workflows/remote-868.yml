@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      LAB_ORIGIN: ${{ contains(github.event.head_commit.message, '[from-868]') && '868' || '858' }}
       PROFILE_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[art-evidence]') && '1' || '0' }}
       INSPECT_FIXTURE: ${{ contains(github.event.head_commit.message, '[side-inspection]') && '1' || '0' }}
       SIDE_LAB: ${{ contains(github.event.head_commit.message, '[side-lab]') && '1' || '0' }}
@@ -35,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
           path: previous
-          ref: 8c8e3fe055cda6800208c66dac8f6783771daa93
+          ref: ${{ env.LAB_ORIGIN == '868' && 'af1d3e0ea2adb0bc47d74050d11b323f40121283' || '8c8e3fe055cda6800208c66dac8f6783771daa93' }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /app/src/main/
