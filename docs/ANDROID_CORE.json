@@ -17,7 +17,9 @@
       "api": "ProfileDelta",
       "test": "package-fg/ProfileDeltaInterop.java",
       "maxLines": 60,
-      "uses": []
+      "uses": [
+        "data/ProtectedEnvelope"
+      ]
     },
     "data/RecoverableFileStore": {
       "api": "Validator",
@@ -67,7 +69,9 @@
       "api": "privatePath",
       "test": "patient-images/ProfilePathsTest.java",
       "maxLines": 70,
-      "uses": []
+      "uses": [
+        "aac/IconPathBoundary"
+      ]
     },
     "workspace/InvitationFormat": {
       "api": "contact",
@@ -88,6 +92,20 @@
       "test": "video-calls/WorkspaceOriginTest.java",
       "maxLines": 40,
       "uses": []
+    },
+    "data/ProtectedEnvelope": {
+      "api": "exportStream",
+      "test": "beta-s0/FirstOwnerArchiveTest.java",
+      "maxLines": 150,
+      "uses": []
+    },
+    "content/SocaCollectionStore": {
+      "api": "reopen",
+      "test": "content/SocaCollectionTest.java",
+      "maxLines": 120,
+      "uses": [
+        "content/ContentPackageStage"
+      ]
     }
   }
 }

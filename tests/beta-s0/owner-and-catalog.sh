@@ -12,7 +12,7 @@ cp="$out:build/fg-test-libs/json.jar"
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/ProfileDelta.java" "$src/data/ReviewedCatalog.java" tests/package-fg/ReviewedCatalogTest.java
 java -cp "$cp" ReviewedCatalogTest
 
-javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/security/ProfileKeyEnvelope.java" tools/ProfileGrantIssuer.java tests/beta-s0/ProfileGrantIssuerTest.java
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/ReviewManifest.java" "$src/data/CatalogParcel.java" "$src/security/ProfileKeyEnvelope.java" tools/ProfileGrantIssuer.java tests/beta-s0/ProfileGrantIssuerTest.java
 java -cp "$cp" ProfileGrantIssuerTest
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" tools/CompareProfileArchives.java tests/beta-s0/CompareProfileArchivesTest.java

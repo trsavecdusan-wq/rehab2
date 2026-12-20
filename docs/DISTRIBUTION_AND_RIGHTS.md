@@ -4,7 +4,11 @@
 
 ## Zasebna ponudba za nadzorovan preizkus
 
-`tools/private-distribution.mjs` ima samo vmesnik `renderPrivateOffer`. Vrne statični predogled SL/UK in relativno pot do predhodno pregledanega APK. Ne ustvarja datotek, ne odpira strežnika, ne podpisuje, ne objavlja in ne dovoli namestitve. [Sintetični preizkus](../tests/beta-s0/private-distribution.test.mjs) prikazuje pogodbo vhodov. Zasebni odločitvi o pravicah in distribuciji imata ločena javna ključa Ed25519 iz zaupanja vredne konfiguracije. Nikoli ju ne prevzemi iz ponudbe.
+Preverjeni izpis orodja `verify_private_candidate.py` vsebuje število datotek brez podpisnega ovoja in skupni odtis. ID datoteke je SHA-256 zaporedja `NovaRehab/entry/v1`, enega ničelnega bajta in poti UTF-8. Za vsako datoteko poveži ID z odtisom nekomprimirane vsebine ter potrjenimi pravicami. Končni odtis pokriva po ID urejene vrstice `id:sha256` s končnim LF. Uporabi samo izpis, ki je preverjen proti neodvisno odobrenemu dokazilu konkretne naprave.
+
+`privateHandler` je vmesnik za zaprt gostitelj HTTPS. Gostitelj mora pri vsaki zahtevi preveriti identiteto, vezavo prejemnika na pregledani izvorni APK in določeno izdajo, preklic in rok. Brez tega dostave ni. `verifyInternalTransition` ločeno preveri podpisa pregleda in dovoljenja za preizkus prehoda v interno trgovino. Sam ne uporablja nobenega računa.
+
+`tools/private-distribution.mjs` ima vmesnik `renderPrivateOffer`. Vrne statični predogled SL/UK in relativno pot do predhodno pregledanega APK. Ne ustvarja datotek, ne odpira strežnika, ne podpisuje, ne objavlja in ne dovoli namestitve. [Sintetični preizkus](../tests/beta-s0/private-distribution.test.mjs) prikazuje pogodbo vhodov. Zasebni odločitvi o pravicah in distribuciji imata ločena javna ključa Ed25519 iz zaupanja vredne konfiguracije. Nikoli ju ne prevzemi iz ponudbe.
 
 Podpisan popis pravic mora pokriti vsak element neodvisnega inventarja APK skupaj s spremembami, pripisom, zasebno distribucijo, dokazilom in iztekom. Zahteva podatek o trženju, dovoljenja za trženje ne podeli. Ponudba zajema kanal, čas, odtis podpisnika, paket, ime in kodo, minimalni SDK, izvor, dolžino, odtis artefakta ter odtis popisa. Primerjaj jo z dejansko lokalno preverbo paketa, pregledano različico in najvišjo prejšnjo kodo. Vsebina podpisov je natančni UTF-8 zapis JSON brez odvečnih presledkov s predpono iz pogodbe. Izdateljev, dejanskih ključev, prenosa in podatkov v tej fazi ni.
 

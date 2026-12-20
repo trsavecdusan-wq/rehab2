@@ -1,4 +1,10 @@
 {
+  "workspace.parcel.open": "Pošlji pregledani katalog",
+  "workspace.parcel.review": "Pošlji samo potrjeni šifrirani paket catalog.nrc napravam tega profila za ločen pregled. Trenutna mreža in osebne slike se ne spremenijo.",
+  "workspace.parcel.send": "Pošlji za pregled",
+  "workspace.parcel.working": "Prenos poteka. Ostanite na tem zaslonu.",
+  "workspace.parcel.done": "Katalog je na voljo za pregled.",
+  "workspace.parcel.error": "Preverite dovoljenje za pošiljanje, povezavo in potrjeni paket. Prenos lahko ponovite.",
   "workspace.title": "Profili in oddelek",
   "workspace.patient": "Pacient",
   "workspace.contact": "Kontakt",

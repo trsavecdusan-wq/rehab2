@@ -36,6 +36,20 @@ public class SocaCollectionTest {
             Map<String,byte[]> reverse=new LinkedHashMap<>();List<String> names=new ArrayList<>(files.keySet());Collections.reverse(names);for(String n:names)reverse.put(n,files.get(n));
             check(result.equals(SocaCollectionStore.importCollection(input(reverse),root,manifest)));
             check(root.listFiles().length==1);
+            File independent=temp.resolve("content-updates").toFile();
+            var update=new LinkedHashMap<>(files);
+            update.put("catalog.json","{\"activation\":\"PREVIEW_ONLY\",\"revision\":2}".getBytes());
+            var upgraded=hashes(update);
+            var prior=SocaCollectionStore.importCollection(input(files),independent,manifest);
+            var next=SocaCollectionStore.importCollection(input(update),independent,upgraded);
+            check(!prior.equals(next));
+            check(SocaCollectionStore.reopen(independent,next.getName(),1,upgraded,d->{}).equals(next));
+            reject(()->SocaCollectionStore.reopen(independent,prior.getName(),1,upgraded,d->{}));
+            reject(()->SocaCollectionStore.reopen(independent,next.getName(),2,upgraded,d->{}));
+            Files.write(next.toPath().resolve("catalog.json"),new byte[]{9});
+            reject(()->SocaCollectionStore.reopen(independent,next.getName(),1,upgraded,d->{}));
+            check(SocaCollectionStore.reopen(independent,prior.getName(),1,manifest,d->{}).equals(prior));
+            check(Arrays.equals(Files.readAllBytes(patient),image));
             // A corrupted version is refused, never silently replaced from a new download.
             Path original=result.toPath().resolve("Original/soca_synthetic_0.png");Files.write(original,new byte[]{9});
             reject(()->SocaCollectionStore.importCollection(input(files),root,manifest));

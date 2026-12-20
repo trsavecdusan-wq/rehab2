@@ -63,10 +63,13 @@ public final class ReviewedCatalog {
         guard(cache.getCanonicalFile().equals(cache)&&(cache.isDirectory()||cache.mkdirs()));
     }
     private ProfileDelta part(String kind,String asset,int n)throws GeneralSecurityException {
+        return part(patient,epoch,catalog,kind,asset,n);
+    }
+    static ProfileDelta part(String patient,long epoch,String catalog,String kind,String asset,int n)throws GeneralSecurityException {
         String id=digest(("review-v1/"+patient+"/"+epoch+"/"+catalog+"/"+kind+"/"+asset+"/"+n).getBytes(StandardCharsets.US_ASCII));
         return new ProfileDelta(patient,kind,id,id,0,false);
     }
-    private static final class Entry {
+    static final class Entry {
         final String id,kind,sha;
         final int length;
         final List<byte[]> chunks=new ArrayList<>();
@@ -86,6 +89,9 @@ public final class ReviewedCatalog {
      * discovery, phone enrollment or network call. The exact output digest
      * must be separately reviewed and pinned before publishing. */
     public static byte[] prepare(Map<String,String> selected,Source source,LayoutCheck check)throws Exception {
+        return prepare(selected,source,check,null);
+    }
+    public static byte[] prepare(Map<String,String> selected,Source source,LayoutCheck check,PrefixCheck examine)throws Exception {
         guard(check!=null && selected!=null && selected.size()>0 && selected.size()<=1600);
         Map<String,String> items=new TreeMap<>(selected);
         Map<String,String> resources=new TreeMap<>();
@@ -104,14 +110,21 @@ public final class ReviewedCatalog {
                 MessageDigest hash=MessageDigest.getInstance("SHA-256");
                 int length=0;
                 boolean grid=e.getKey().equals(layout);
+                byte[] prefix=grid || examine==null ? null : new byte[CHUNK];
                 try(InputStream in=source.open(e.getKey())){
                     for(int n;(n=in.read(buffer))!=-1;){
                         guard(n>0);
+                        if(prefix!=null && length<CHUNK)System.arraycopy(buffer,0,prefix,length,Math.min(n,CHUNK-length));
                         total+=n;length+=n;
                         guard(length<=(grid?4:32)*1024*1024 && total<=512L*1024*1024);
                         hash.update(buffer,0,n);
                     }
-                }
+                    if(prefix!=null){
+                        byte[] header=length>=CHUNK?prefix:Arrays.copyOf(prefix,length);
+                        try{examine.examine(e.getValue(),header,length);}
+                        finally{Arrays.fill(header,(byte)0);}
+                    }
+                }finally{if(prefix!=null)Arrays.fill(prefix,(byte)0);}
                 guard(length>0);
                 byte[] digest=hash.digest();
                 if(grid){
@@ -130,6 +143,9 @@ public final class ReviewedCatalog {
         return manifest;
     }
     private List<Entry> parse(byte[] manifest)throws Exception {
+        return parse(manifest,catalog);
+    }
+    static List<Entry> parse(byte[] manifest,String catalog)throws Exception {
         guard(manifest.length<=MAX_INDEX&&digest(manifest).equals(catalog));
         org.json.JSONTokener input=new org.json.JSONTokener(StandardCharsets.UTF_8.newDecoder()
             .decode(java.nio.ByteBuffer.wrap(manifest)).toString());

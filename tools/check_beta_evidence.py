@@ -87,6 +87,10 @@ def model_matrix(policies, samples, now):
     scope={(m,l,c) for m in FLEET for l in ("sl","uk") for c in ("ambient","call")}
     require(set(policies)==scope and set(samples)<=scope and
             len({digest(row["artifact"]) for row in policies.values()})==1, "wrong measurement set")
+    for device in FLEET:
+        # A partial report must not mask a stale system image in an unmeasured scope.
+        require(len({digest(row["system"]) for key,row in policies.items() if key[0]==device})==1,
+                "different device systems")
     reports={}
     for key in sorted(scope):
         name="/".join(key)
@@ -153,12 +157,15 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
         try:
             fingerprint = handoff(root/model, approved[model], now, spec)
             if spec[1] == NEXT:
-                package = read(root/model/"package.json")
+                proof = read(root/model/"rehearsal.json",digest(approved[model]["review"]))
+                package = read(root/model/"package.json",digest(proof["packageReceipt"]))
                 for seen, key, value in ((origins,package["installedSha256"],package["installed"]),
                                          (undo,package["recoverySha256"],package["installedSha256"])):
-                    previous, previous_model = seen.setdefault(key,(value,model))
-                    if previous != value:
-                        states[model] = states[previous_model] = "AMBIGUOUS_PAIR"
+                    group = seen.setdefault(key,[])
+                    group.append((value,model))
+                    if any(previous != value for previous,_ in group):
+                        for _,affected in group:
+                            states[affected] = "AMBIGUOUS_PAIR"
             if fingerprint in used:
                 states[model] = states[used[fingerprint]] = "DUPLICATE_BACKUP"
             else:

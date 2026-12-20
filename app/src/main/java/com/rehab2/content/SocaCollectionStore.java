@@ -53,6 +53,22 @@ public final class SocaCollectionStore {
         }
     }
 
+    /** Reopen any approved version after restart or rollback without extracting
+     * it again. The caller supplies its independently pinned manifest and schema.
+     * This never selects a version for a different profile or writes a pointer. */
+    public static synchronized File reopen(File root,String approvedId,int schema,Map<String,String> expected,
+                                           Validator validator)throws Exception {
+        Map<String,String> manifest=new LinkedHashMap<>(expected);
+        String id=collectionId(manifest);
+        if(!id.equals(approvedId) || schema!=(ContentPackageStage.styled(manifest)?2:1))
+            throw new IOException("Unapproved collection or schema");
+        File collection=root.toPath().toAbsolutePath().normalize().resolve(id).toFile();
+        verifyStored(collection,manifest);
+        validator.validate(collection);
+        verifyStored(collection,manifest);
+        return collection;
+    }
+
     public static void verifyStored(File directory,Map<String,String> manifest) throws Exception {
         ContentPackageStage.validateManifest(manifest,true);
         Path base=directory.toPath().toAbsolutePath().normalize(); rejectLinks(base);

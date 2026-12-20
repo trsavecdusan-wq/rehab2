@@ -18,14 +18,20 @@ function signed(envelope,issuer,context){
   check(JSON.stringify(value)===payload);
   return value;
 }
-function review(inventory,packet,issuer,artifact,now,until){
+function review(inventory,packet,issuer,artifact,now,until,inspection){
+  check(Array.isArray(inventory) && inventory.length===inspection.payloadCount);
+  const rows=inventory.map(file=>{
+    check(digest(file.id) && digest(file.sha256));
+    return file.id+':'+file.sha256+'\n';
+  }).sort();
+  check(hash(rows.join(''))===inspection.payloadDigest);
   const rights=signed(packet,issuer,'rights');
   check(rights.artifact===artifact && Array.isArray(rights.rows) && inventory.length>0);
   const items=new Map(inventory.map(r=>[r.id,r]));
   check(items.size===inventory.length && inventory.length===rights.rows.length);
   for(const row of rights.rows){
     const file=items.get(row.id);
-    check(file && typeof row.id==='string' && row.id.trim() && digest(file.sha256) && row.sha256===file.sha256);
+    check(file && row.modified===file.modified && typeof row.id==='string' && row.id.trim() && digest(file.sha256) && row.sha256===file.sha256);
     check(['owner','source','version','territory','attribution'].every(k=>typeof row[k]==='string'&&row[k].trim()));
     check(digest(row.proof) && Number.isSafeInteger(row.checkedAt)&&row.checkedAt>0&&row.checkedAt<=now &&
       Number.isSafeInteger(row.until)&&row.until>=until);
@@ -54,7 +60,13 @@ export function renderPrivateOffer({approval,approver,rights,reviewer,inventory,
     JSON.stringify(inspection.target)===JSON.stringify([offer.package,version,code]));
   check(Buffer.isBuffer(bytes)&&bytes.length>0&&offer.size===bytes.length&&offer.sha256===hash(bytes)&&
     inspection.signedSha256===offer.sha256&&offer.rights===hash(rights.payload));
-  review(inventory,rights,reviewer,offer.sha256,now,offer.until);
+  check(inspection.minSdk===minSdk && inspection.installed?.[0]===offer.package &&
+    /^1\.2\.[0-9]+$/.test(inspection.installed[1]) &&
+    lastCode===10188+Number(inspection.installed[1].slice(4)) && inspection.installed[2]===lastCode && lastCode>0 && lastCode%2===0 &&
+    inspection.recovery?.[0]===offer.package && inspection.recovery[1]===inspection.installed[1] &&
+    inspection.recovery[2]===code+1 && digest(inspection.installedSha256) && digest(inspection.recoverySha256) &&
+    new Set([inspection.installedSha256,inspection.recoverySha256,offer.sha256]).size===3);
+  review(inventory,rights,reviewer,offer.sha256,now,offer.until,inspection);
   // Only digits and a verified hash enter this static template. Distribution
   // host must authenticate every request, expire access and prohibit redirects.
   const link='artifacts/'+offer.sha256+'/rehab.apk';
@@ -68,4 +80,54 @@ export function renderPrivateOffer({approval,approver,rights,reviewer,inventory,
   });
   check(i===2);
   return {html,link,expires:offer.until,published:false,approvedForInstall:false};
+}
+
+// A private HTTPS host supplies trusted receipts and its live authorization
+// check. No bearer URL, cookies, file names or query parameters are parsed here.
+// A page view never grants download access. No listener is created by this module.
+export function privateHandler(input,authorize,clock=Date.now){
+  const apk=Buffer.from(input.bytes);
+  const {html,link,expires}=renderPrivateOffer({...input,bytes:apk,now:clock()});
+  const artifact=hash(apk), prior=input.inspection.installedSha256;
+  const start=JSON.parse(input.approval.payload).from;
+  check(typeof authorize==='function');
+  return async (req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Frame-Options','DENY');
+    const deny=()=>{res.statusCode=404;res.end()};
+    const valid=()=>{const now=clock();return Number.isSafeInteger(now)&&now>=start&&now<expires};
+    const download=req.url==='/'+link;
+    try {
+      if(req.socket?.encrypted!==true || req.method!=='GET' || (!download && req.url!=='/') || !valid())return deny();
+      const allowed=await authorize(req,{artifact,prior,download});
+      if(allowed!==true || !valid() || req.destroyed)return deny();
+    } catch {return deny()}
+    res.setHeader('Content-Type',download?'application/vnd.android.package-archive':'text/html; charset=utf-8');
+    if(download)res.setHeader('Content-Disposition','attachment; filename="rehab.apk"');
+    res.end(download?apk:html);
+  };
+}
+
+// A separate internal store test has its own authorization. Never trust a
+// Play upload certificate as evidence of who signed a delivered installation.
+export function verifyInternalTransition({review,releaseKey,sourceKey,privateInstall,delivery,now}){
+  check(!releaseKey.equals(sourceKey));
+  const permit=signed(review,releaseKey,'internal-transition');
+  check(permit.channel==='internal' && permit.approved===true && permit.privateSource===true &&
+    Number.isSafeInteger(now) && Number.isSafeInteger(permit.from) && Number.isSafeInteger(permit.until) &&
+    permit.from>0 && permit.from<=now && now<permit.until);
+  const origin=signed(privateInstall,sourceKey,'installed-inspection');
+  const target=signed(delivery,sourceKey,'delivered-inspection');
+  check(permit.origin===hash(privateInstall.payload) && permit.target===hash(delivery.payload));
+  for(const record of [origin,target]){
+    check(record.package==='com.rehab2' && digest(record.certificate) && digest(record.artifact) &&
+      record.signed===true && record.debug===false && Number.isSafeInteger(record.code) &&
+      record.code%2===0 && record.code>0 && record.certificate===permit.certificate);
+  }
+  check(digest(permit.upload) && permit.upload!==permit.certificate && origin.code<target.code &&
+    origin.artifact!==target.artifact && origin.channel==='private' && target.channel==='internal' &&
+    target.upload===permit.upload && target.policyChecked===true && target.recoveryChecked===true);
+  return {compatible:true,published:false,approvedForInstall:false};
 }

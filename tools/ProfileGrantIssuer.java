@@ -1,5 +1,6 @@
 import com.rehab2.security.ProfileKeyEnvelope;
 import com.rehab2.data.ReviewedCatalog;
+import com.rehab2.data.ReviewManifest;
 import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -30,7 +31,11 @@ public final class ProfileGrantIssuer {
         return Files.readAllBytes(path);
     }
     static JSONObject parse(byte[] packet){return new JSONObject(new String(packet,StandardCharsets.UTF_8));}
+    private interface ParcelWriter{void prepare(byte[] secret)throws Exception;}
     static Map<String,byte[]> issue(JSONObject input,Map<String,byte[]> requests,long now)throws Exception{
+        return issue(input,requests,now,null);
+    }
+    private static Map<String,byte[]> issue(JSONObject input,Map<String,byte[]> requests,long now,ParcelWriter parcel)throws Exception{
         JSONObject g=new JSONObject(input.toString()),review=g.getJSONObject("review");
         // Only the transport contract may leave the offline review. Suppress
         // accidental annotations or unrelated configuration in operator input.
@@ -95,6 +100,7 @@ public final class ProfileGrantIssuer {
                 a.remove("request");
                 output.put(device,encoded);
             }
+            if(review.has("publisher") && parcel!=null)parcel.prepare(secret);
             output.put("group",g.toString().getBytes(StandardCharsets.UTF_8));
             return output;
         }finally{Arrays.fill(secret,(byte)0);}
@@ -130,42 +136,12 @@ public final class ProfileGrantIssuer {
             Path file=assets.resolve(key);
             check(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS));
             return Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS);
-        },ProfileGrantIssuer::checkReferences);
+        },ReviewManifest::verify,(kind,head,length)->check(ReviewManifest.matches(kind,head,length)));
         check(MessageDigest.isEqual(manifest,rebuilt));
         for(String owner:inventories.keySet()){
             verifyFile(directory.resolve(digest(owner)+".inventory"),
                 inventories.getString(owner),64*1024*1024,distinct);
         }
-    }
-    // Android additionally checks the full navigation graph and media headers.
-    private static void checkReferences(byte[] bytes,Map<String,String> resources){
-        JSONObject layout=parse(bytes);
-        JSONArray rows=layout.getJSONArray("items"),home=layout.getJSONArray("home");
-        check(number(layout,"reviewVersion")==1 && home.length()==25 && rows.length()>=25 && rows.length()<=10000);
-        Set<String> used=new HashSet<>(),ids=new HashSet<>(),slots=new HashSet<>();
-        for(int i=0;i<rows.length();i++){
-            JSONObject row=rows.getJSONObject(i),media=row.getJSONObject("media");
-            String id=row.getString("id");
-            check(!id.isBlank() && ids.add(id) && media.get("personal") instanceof Boolean);
-            boolean personal=media.getBoolean("personal");
-            if(Set.of("CUSTOM","CUSTOM_PHOTO","PATIENT","PATIENT_PHOTO","PLACE_PHOTO").contains(row.optString("iconSource")))
-                check(personal);
-            check(media.has("image")!=media.has("builtin"));
-            if(media.has("image"))reference(resources,used,media.getString("image"),"imageChunk");
-            else check(!personal && id.equals(media.getString("builtin")));
-            if(media.has("translation"))reference(resources,used,media.getString("translation"),"translation");
-            if(media.has("speech")){
-                JSONObject languages=media.getJSONObject("speech");
-                fields(languages,"sl","uk");
-                for(String language:languages.keySet())reference(resources,used,languages.getString(language),"speechChunk");
-            }
-        }
-        for(int i=0;i<25;i++)check(ids.contains(home.getString(i)) && slots.add(home.getString(i)));
-        check(used.equals(resources.keySet()));
-    }
-    private static void reference(Map<String,String> resources,Set<String> used,String key,String type){
-        check(type.equals(resources.get(key)));
-        used.add(key);
     }
     private static void verifyFile(Path p,String expected,int limit,List<Path> distinct)throws Exception{
         check(Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS));
@@ -193,14 +169,49 @@ public final class ProfileGrantIssuer {
         }
         Path evidence=directory.resolve("reviewed");
         reviewed(g,evidence);
-        var files=issue(g,requests,System.currentTimeMillis());
-        reviewed(g,evidence);
+        boolean parcel=g.getJSONObject("review").has("publisher");
+        Path pendingParcel=out.resolve(".catalog.pending");
+        var files=issue(g,requests,System.currentTimeMillis(),secret->{
+            Files.createDirectory(out);
+            String hash=g.getJSONObject("review").getString("catalog");
+            var bundle=new com.rehab2.data.CatalogParcel(g.getString("id"),number(g,"epoch"),hash);
+            try(var in=Files.newInputStream(evidence.resolve("catalog.json"),LinkOption.NOFOLLOW_LINKS);
+                var stream=Files.newOutputStream(pendingParcel,StandardOpenOption.CREATE_NEW,StandardOpenOption.SYNC)){
+                byte[] manifest=in.readNBytes(180*1024+1);
+                try{
+                    bundle.pack(manifest,key->Files.newInputStream(evidence.resolve("assets").resolve(key),
+                        LinkOption.NOFOLLOW_LINKS),new javax.crypto.spec.SecretKeySpec(secret,"AES"),stream);
+                }finally{Arrays.fill(manifest,(byte)0);}
+            }
+        });
         long now=System.currentTimeMillis();
         for(String device:requests.keySet()){
             JSONObject a=g.getJSONObject("review").getJSONObject("approvals").getJSONObject(device);
             check(number(a,"start")<=now && now<number(a,"end"));
         }
-        Files.createDirectory(out);
-        for(var e:files.entrySet()) Files.write(out.resolve(e.getKey()+".json"),e.getValue(),StandardOpenOption.CREATE_NEW);
+        if(!parcel)Files.createDirectory(out);
+        // Publish the server manifest only after every recipient file is durable.
+        for(var e:files.entrySet())if(!"group".equals(e.getKey()))
+            writeNew(out.resolve(e.getKey()+".json"),e.getValue());
+        reviewed(g,evidence);
+        if(parcel){
+            Files.createLink(out.resolve("catalog.nrc"),pendingParcel);
+            Files.delete(pendingParcel);
+        }
+        for(String device:requests.keySet()){
+            JSONObject a=g.getJSONObject("review").getJSONObject("approvals").getJSONObject(device);
+            check(System.currentTimeMillis()<number(a,"end"));
+        }
+        Path pending=out.resolve(".group.pending");
+        writeNew(pending,files.get("group"));
+        Files.createLink(out.resolve("group.json"),pending);
+        Files.delete(pending);
+    }
+    private static void writeNew(Path destination,byte[] data)throws Exception{
+        try(var channel=java.nio.channels.FileChannel.open(destination,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+            var bytes=java.nio.ByteBuffer.wrap(data);
+            while(bytes.hasRemaining())channel.write(bytes);
+            channel.force(true);
+        }
     }
 }

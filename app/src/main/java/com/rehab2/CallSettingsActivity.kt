@@ -63,6 +63,7 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if(uri!=null && scope!=null)processGrant(uri,true,scope)
     }
 
+    private val catalogUpload=CatalogUpload(this)
     private fun processGrant(uri:android.net.Uri,install:Boolean,scope:Requested){
         if(!::patient.isInitialized || grantBusy || isFinishing || isDestroyed ||
             patient!=scope.owner || patient!=CallContactStore.patient(this) || uri.scheme!="content")return
@@ -131,6 +132,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if(!com.rehab2.calls.CallNetwork.peer(this)){
             button(t("call.binding.title")) { tabletBinding() }
             button(t("profile.sync.title")) { showProfileSync(patient) }
+            if(android.os.Build.VERSION.SDK_INT>=23)button(t("workspace.parcel.open")){
+                if(!grantBusy)catalogUpload.pick(patient)
+            }
             if(android.os.Build.VERSION.SDK_INT>=23)button(t("profile.sync.access")){grantDialog()}
         }
         button(t("call.history")) { com.rehab2.calls.CallMissed.showHistory(this) }

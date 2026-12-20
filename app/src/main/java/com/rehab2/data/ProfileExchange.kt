@@ -1,7 +1,6 @@
 package com.rehab2.data
 
 import android.content.Context
-import android.util.Base64
 import com.rehab2.aac.LiveBackend
 import com.rehab2.aac.LiveReporting
 import com.rehab2.calls.CallNetwork
@@ -181,22 +180,26 @@ internal object ProfileExchange {
         return result=="success"
     }
 
+    internal fun boundRequest(c:Context,grant:Grant,action:String,allowed:()->Unit,
+                              extra:JSONObject.()->Unit={}):JSONObject {
+        val identity=JSONObject().put("exchangeVersion",grant.version).put("shared",grant.shared).put("profile",grant.local).put("epoch",grant.epoch)
+            .put("catalog",grant.catalog).put("inventory",grant.inventory)
+        if(grant.pin.isNotEmpty())identity.put("approvalHash",grant.pin)
+        allowed()
+        return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
+            track=false,onCall={call->
+                try { allowed() } catch (e:Exception) { call.cancel(); throw e }
+            },boundOrigin=ORIGIN).also{allowed()}
+    }
+    
     private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject,manual:Boolean,access:RehabDatabase):String {
         fun allowed(){
             grant.requireCurrent(c)
             if(!grant.authorized(access))throw PermissionChanged()
         }
         allowed()
-        val identity=JSONObject().put("exchangeVersion",grant.version).put("shared",grant.shared).put("profile",patient).put("epoch",grant.epoch)
-            .put("catalog",grant.catalog).put("inventory",grant.inventory)
-        if(grant.pin.isNotEmpty())identity.put("approvalHash",grant.pin)
-        fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject {
-            allowed()
-            return LiveBackend.request(c,"/v1/profile/$action",JSONObject(identity.toString()).apply(extra),
-                track=false,onCall={call->
-                    try { allowed() } catch (e:Exception) { call.cancel(); throw e }
-                },boundOrigin=ORIGIN).also{allowed()}
-        }
+        fun request(action:String,extra:JSONObject.()->Unit={}):JSONObject =
+            boundRequest(c,grant,action,::allowed,extra)
         val server=request("binding")
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
         if((grant.pin.isNotEmpty() || server.has("exchangeVersion")) && server.optInt("exchangeVersion")!=grant.version)return "review"
@@ -359,27 +362,7 @@ internal object ProfileExchange {
             catalogProof.clear()
             row.remove("verified")
             val state=try {
-                val reader=object:ReviewedCatalog.Transport {
-                    override fun fetch(part:ProfileDelta):ByteArray? {
-                        val response=request("catalog"){
-                            put("operation","read");put("kind",part.kind);put("id",part.id)
-                        }
-                        check(response.has("value"))
-                        if(response.isNull("value"))return null
-                        val value=response.getJSONObject("value")
-                        check(value.getInt("v")==1)
-                        fun bytes(field:String):ByteArray{
-                            val text=value.getString(field)
-                            val flags=Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE
-                            require(text.length<=262144)
-                            return Base64.decode(text,flags).also{require(Base64.encodeToString(it,flags)==text)}
-                        }
-                        return bytes("nonce").also{require(it.size==12)}+bytes("ciphertext")
-                    }
-                    override fun publish(part:ProfileDelta,encrypted:ByteArray){
-                        error("READ_ONLY")
-                    }
-                }
+                val reader=CatalogTransport(false){ extra->request("catalog",extra) }
                 val cache=ReviewedCatalog(c.cacheDir,grant.shared,grant.epoch,grant.catalog,{allowed();grant.key(c)},reader)
                 var graph=false
                 var typesMatch=true

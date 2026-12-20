@@ -2328,7 +2328,9 @@ public class GuideSyncTest {
             try{Thread.sleep(1500);}catch(InterruptedException stopped){Thread.currentThread().interrupt();}
             return List.of("coffee");
         };
-        ok(policy.rank(drinks,drinks,false,scope,active::get,delayed,null,null).equals(drinks));
+        var lateCharge=new java.util.concurrent.atomic.AtomicInteger();
+        ok(policy.rank(drinks,drinks,false,scope,active::get,delayed,valid,()->lateCharge.incrementAndGet()==1).equals(drinks));
+        ok(lateCharge.get()==0);
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,v->List.of("tea","tea"),()->true).equals(drinks));
         ok(policy.rank(drinks,drinks,false,scope,active::get,null,valid,()->{active.set(stop);return true;}).equals(drinks));
         active.set(scope);

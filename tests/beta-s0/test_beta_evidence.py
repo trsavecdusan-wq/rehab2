@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"tools"))
 import check_beta_evidence as gate
+import verify_private_candidate as apk
 
 
 def save(path, data):
@@ -15,6 +16,14 @@ def save(path, data):
 
 
 class ModelTests(unittest.TestCase):
+    def test_apk_rights_index(self):
+        payload={"classes.dex":(0,bytes(32)), "AndroidManifest.xml":(8,bytes([7])*32)}
+        result=apk.rights_inventory(payload)
+        self.assertEqual(result["payloadCount"],2)
+        self.assertEqual(result,apk.rights_inventory(dict(reversed(list(payload.items())))))
+        self.assertNotEqual(result,apk.rights_inventory({"classes.dex":payload["classes.dex"]}))
+        self.assertNotIn("classes.dex",str(result))
+
     def test_release_routes_are_distinct_and_not_authorizations(self):
         self.assertEqual(gate.release_spec("1094"),(gate.SOURCE,gate.TARGET))
         commit,target=gate.release_spec("1098")
@@ -72,6 +81,9 @@ class ModelTests(unittest.TestCase):
         self.assertFalse(gate.model_matrix(policies,samples,10)["measurementsWithinLimits"])
         with self.assertRaises(ValueError):
             gate.model_matrix(policies,samples+[samples[0]],10)
+        altered=policies[:-1]+[dict(policies[-1],system="e"*64)]
+        with self.assertRaises(ValueError):
+            gate.model_matrix(altered,samples[:-1],10)
         policies[-1]["artifact"]="e"*64
         with self.assertRaises(ValueError):
             gate.model_matrix(policies,samples,10)
@@ -140,6 +152,7 @@ class DeviceTests(unittest.TestCase):
             packageReceipt=save(p,dict(package,recoverySha256=other))))
         conflict=gate.check_set(self.root,self.approved,10,spec)
         self.assertEqual(conflict["devices"][device],"AMBIGUOUS_PAIR")
+        self.assertEqual(list(conflict["devices"].values()).count("AMBIGUOUS_PAIR"),3)
         self.assertFalse(conflict["consistent"])
         for bad in (11283,11285,11286,11289):
             with self.assertRaises(ValueError):

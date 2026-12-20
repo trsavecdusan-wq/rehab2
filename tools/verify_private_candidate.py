@@ -38,6 +38,16 @@ def contents(path):
     return inventory
 
 
+def rights_inventory(payload):
+    # No archive paths, labels or image contents leave the private reviewer.
+    rows = []
+    for name, (_, checksum) in payload.items():
+        key = hashlib.sha256(b"NovaRehab/entry/v1\0" + name.encode("utf-8")).hexdigest()
+        rows.append((key,checksum.hex()))
+    return dict(payloadCount=len(rows), payloadDigest=hashlib.sha256(
+        "".join(a+":"+b+"\n" for a,b in sorted(rows)).encode("ascii")).hexdigest())
+
+
 def run(*args):
     return subprocess.check_output(args, text=True, stderr=subprocess.PIPE)
 
@@ -145,7 +155,11 @@ def main():
     if args.signed:
         require(args.expected_cert == HISTORICAL, "independent certificate does not match history")
         result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools, spec[1])
-        result.update(signed=True, certificate=HISTORICAL, target=list(spec[1]))
+        payload = contents(args.signed)
+        sdk = re.findall(r"^sdkVersion:'([0-9]+)'$",run(args.tools / "aapt","dump","badging",args.signed),re.M)
+        require(len(sdk)==1 and sha(args.signed)==result["signedSha256"], "signed SDK or payload changed")
+        result.update(signed=True, certificate=HISTORICAL, target=list(spec[1]), minSdk=int(sdk[0]),
+                      **rights_inventory(payload))
     if all(pair):
         result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL, spec[1]))
         require(sha(args.signed) == result["signedSha256"], "signed candidate changed")

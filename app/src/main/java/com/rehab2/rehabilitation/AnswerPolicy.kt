@@ -68,27 +68,31 @@ object AnswerPolicy {
         }.getOrDefault(false)
         fun complete(ids:List<String>)=ids.size==base.size && ids.toSet()==base.toSet()
         if(!valid() || !complete(local))return base
+        // One budget for the entire optional lookup, including executor handoff.
+        // A timed-out model cannot trigger a second full wait or a paid fallback.
+        val started=System.nanoTime()
+        fun remaining()=80_000_000L-(System.nanoTime()-started)
         fun tryTier(t:Tier,paid:Boolean=false):List<String>?{
-            if(!valid())return null
+            if(!valid() || remaining()<=0L)return null
             val cancelled=java.util.concurrent.atomic.AtomicBoolean()
             val result=try {
                 lookups.submit(java.util.concurrent.Callable {
                     // An exhausted executor must never charge a rejected request.
                     if(!valid() || Thread.currentThread().isInterrupted)return@Callable null
-                    if(cancelled.get() || !valid())return@Callable null
+                    if(cancelled.get() || !valid() || remaining()<=0L)return@Callable null
                     if(paid && reserve?.invoke()!=true)return@Callable null
-                    if(!cancelled.get() && valid() && !cancelled.get() && !Thread.currentThread().isInterrupted)t.ready(base.toList())?.take(4) else null
+                    if(!cancelled.get() && valid() && remaining()>0L && !cancelled.get() && !Thread.currentThread().isInterrupted)t.ready(base.toList())?.take(4) else null
                 })
             }catch(_:java.util.concurrent.RejectedExecutionException){return null}
             val top=try {
-                result.get(80,java.util.concurrent.TimeUnit.MILLISECONDS)?:return null
+                result.get(remaining().coerceAtLeast(0L),java.util.concurrent.TimeUnit.NANOSECONDS)?:return null
             }catch(e:Exception){
                 cancelled.set(true)
                 result.cancel(true)
                 if(e is InterruptedException)Thread.currentThread().interrupt()
                 return null
             }
-            if(!valid() || top.size !in 1..3 || top!=top.distinct() || !base.containsAll(top))return null
+            if(remaining()<=0L || !valid() || top.size !in 1..3 || top!=top.distinct() || !base.containsAll(top))return null
             return top+local.filterNot{it in top}
         }
         // Never send a mixed topic, an unlabelled legacy request or a stale

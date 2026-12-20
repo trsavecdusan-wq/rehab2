@@ -8,14 +8,14 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | ROLE02 | Pacient na telefonu ali tablici | DELNO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
 | ROLE03 | Ločeni profili | DELNO | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
 | DEV01 | Več odobrenih naprav | PREVERJENO V CI | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
-| DEV02 | Življenjski cikel naprave | DELNO | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
+| DEV02 | Življenjski cikel naprave | PREVERJENO V CI | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
 | DEV03 | Več telefonov istega kontakta | PREVERJENO V CI | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
 | DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
 | DEV05 | Uskladitev odobrenih naprav | DELNO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
 | SET01 | Nov profil brez osebnih podatkov | DELNO | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
 | SET02 | Čarovnik za priključitev | DELNO | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
 | SET03 | Individualna nastavitev | DELNO | Potrjen ločen jezik prikaza in govora, mreža, slike, sposobnosti in veljaven skrbniški dostop. |
-| SET04 | Več profilov na napravi | DELNO | Uporabnik varno menja le svoje paciente. En kontakt lahko sodeluje z več pacienti. |
+| SET04 | Več profilov na napravi | PREVERJENO V CI | Uporabnik varno menja le svoje paciente. En kontakt lahko sodeluje z več pacienti. |
 | DIST01 | Stalna spletna stran | DELNO | Samo odobren podpisan redni APK, preverjen odtis in datoteka. Brez samodejne namestitve ali objave. |
 | DIST02 | Zasebna koda in Google Play | DELNO | Ločene pravice za kodo in izid, kontinuiteta podpisa in preizkus prehoda iz zasebne namestitve. |
 | LIC01 | Pravice na profil | PREVERJENO V CI | DEMO, BASIC, PRO in PROFESSIONAL. Ena pravica za odobrene naprave pacienta. Vloge so ločene od paketa. |
@@ -24,7 +24,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | LIC04 | Izvor in licenčni pregled | DELNO | Za vsak vir evidenca dovoljenj za delo, prilagajanje, redistribucijo, atribucijo in trženje. Nejasno ostane zadržano. |
 | ORG01 | Ustanove in oddelki | PREVERJENO V CI | Ločene ustanove, oddelki, sobe, naprave in pacienti. Dve pooblaščeni tablici vidita isti seznam brez vnaprejšnje omejitve števila pacientov. |
 | ORG02 | Osebje in dostop | PREVERJENO V CI | Identiteta zaposlenega je ločena od naprave. Izmena, omejeno nadomeščanje in takojšen preklic na vseh odjemalcih. |
-| ORG03 | Skupni kontakt osebja | DELNO | Pacient pošlje slikovno zahtevo ali kliče svoj oddelek. Prepoved medoddelčnega razkritja. |
+| ORG03 | Skupni kontakt osebja | PREVERJENO V CI | Pacient pošlje slikovno zahtevo ali kliče svoj oddelek. Prepoved medoddelčnega razkritja. |
 | DESK01 | Prevzem in vzporednost | PREVERJENO V CI | Vse proste dosegljive naprave zazvonijo. En prevzem, sočasni ločeni pogovori, brez prekinitve zasedenih. |
 | DESK02 | Čakanje in preusmerjanje | PREVERJENO V CI | Vrstni red, prednost, dovoljeni nadomestni prejemniki in enkratno opozorilo o odsotnem odzivu. |
 | DESK03 | Prejem in statistika | PREVERJENO V CI | Loči oddajo, potrditev prejema, osebni prevzem in konec. Statistika po dogodkih brez dvojnikov. |

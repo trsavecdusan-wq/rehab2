@@ -12,14 +12,14 @@ public class ProfileGrantIssuerTest {
         throw new AssertionError("Expected refusal");
     }
     static void check(boolean b){if(!b)throw new AssertionError();}
-    static void reviewFiles(JSONObject input,Map<String,byte[]> requests)throws Exception{
+    static void reviewFiles(JSONObject input,Map<String,byte[]> requests,List<KeyPair> keys)throws Exception{
         Path dir=Files.createTempDirectory("synthetic-profile-");
         Path evidence=Files.createDirectory(dir.resolve("reviewed"));
         JSONObject g=new JSONObject(input.toString()),r=g.getJSONObject("review");
         Path assets=Files.createDirectory(evidence.resolve("assets"));
         JSONArray home=new JSONArray(),rows=new JSONArray();
         for(int i=0;i<25;i++){
-            String id="s"+i;
+            String id=com.rehab2.data.ReviewManifest.HOME.get(i);
             home.put(id);
             JSONObject media=new JSONObject().put("personal",i==0);
             if(i==0)media.put("image","photo");else media.put("builtin",id);
@@ -27,7 +27,9 @@ public class ProfileGrantIssuerTest {
         }
         JSONObject layout=new JSONObject().put("reviewVersion",1).put("home",home).put("items",rows);
         Files.writeString(assets.resolve("grid"),layout.toString());
-        Path photo=Files.writeString(assets.resolve("photo"),"synthetic photo");
+        byte[] png=java.nio.ByteBuffer.allocate(24).putLong(0x89504E470D0A1A0AL)
+            .putInt(13).putInt(0x49484452).putInt(2).putInt(3).array();
+        Path photo=Files.write(assets.resolve("photo"),png);
         byte[] prepared=com.rehab2.data.ReviewedCatalog.prepare(Map.of("grid","layout","photo","imageChunk"),
             key->Files.newInputStream(assets.resolve(key)),(data,refs)->check(refs.size()==1));
         Path index=Files.write(evidence.resolve("catalog.json"),prepared);
@@ -42,6 +44,7 @@ public class ProfileGrantIssuerTest {
             r.getJSONObject("approvals").getJSONObject(e.getKey())
                 .put("catalog",hash).put("inventory",d).put("end",System.currentTimeMillis()+60000);
         }
+        r.put("publisher","0".repeat(64));
         Path manifest=Files.writeString(dir.resolve("manifest"),g.toString());
         Path out=dir.resolve("output");
         String[] args={manifest.toString(),dir.toString(),out.toString()};
@@ -59,9 +62,66 @@ public class ProfileGrantIssuerTest {
         Files.writeString(photo,"changed");
         denied(()->ProfileGrantIssuer.main(args));
         check(!Files.exists(out));
-        Files.writeString(photo,"synthetic photo");
+        Files.write(photo,png);
+        // Repin even the malformed input. Byte equality alone cannot approve it.
+        for(int variant=0;variant<5;variant++){
+            JSONObject broken=new JSONObject(layout.toString());
+            JSONObject first=broken.getJSONArray("items").getJSONObject(0);
+            switch(variant){
+                case 0 -> first.put("children",new JSONArray().put("absent"));
+                case 1 -> first.put("fixedTopRowPosition",2);
+                case 2 -> first.put("actionType","open_page").put("targetPageId","missing");
+                case 3 -> Files.write(photo,new byte[png.length]);
+                case 4 -> broken.getJSONArray("home").put(0,"no").put(1,"yes");
+            }
+            Files.writeString(assets.resolve("grid"),broken.toString());
+            byte[] bad=com.rehab2.data.ReviewedCatalog.prepare(Map.of("grid","layout","photo","imageChunk"),
+                key->Files.newInputStream(assets.resolve(key)),(data,refs)->{});
+            Files.write(index,bad);
+            r.put("catalog",ProfileKeyEnvelope.digest(bad));
+            denied(()->ProfileGrantIssuer.reviewed(g,evidence));
+            Files.write(photo,png);
+        }
+        Files.writeString(assets.resolve("grid"),layout.toString());
+        Files.write(index,prepared);
+        r.put("catalog",hash);
         ProfileGrantIssuer.main(args);
         check(Files.isRegularFile(out.resolve("group.json")));
+        check(Files.isRegularFile(out.resolve("catalog.nrc")));
+        var network=new LinkedHashMap<String,byte[]>();
+        var wire=new com.rehab2.data.ReviewedCatalog.Transport(){
+            public byte[] fetch(com.rehab2.data.ProfileDelta p){return network.get(p.id);}
+            public void publish(com.rehab2.data.ProfileDelta p,byte[] data)throws Exception{
+                if(fail && network.size()==1){fail=false;throw new java.io.IOException();}
+                check(network.putIfAbsent(p.id,data)==null);
+                check(p.kind.equals("contentManifest")== (network.size()==3));
+            }
+            boolean fail=true;
+        };
+        var bundle=new com.rehab2.data.CatalogParcel("demo",1,hash);
+        var recovered=new javax.crypto.SecretKey[2];
+        for(int i=0;i<2;i++){
+            var packet=ProfileGrantIssuer.parse(Files.readAllBytes(out.resolve((""+i).repeat(64)+".json")));
+            byte[] raw=ProfileKeyEnvelope.open(keys.get(i).getPrivate(),Base64.getDecoder().decode(packet.getString("sealed")));
+            recovered[i]=new javax.crypto.spec.SecretKeySpec(raw,"AES");
+            Arrays.fill(raw,(byte)0);
+        }
+        byte[] parcel=Files.readAllBytes(out.resolve("catalog.nrc"));
+        byte[] corrupt=parcel.clone();corrupt[corrupt.length-1]^=1;
+        denied(()->bundle.forward(()->new java.io.ByteArrayInputStream(corrupt),()->recovered[0],wire));
+        denied(()->new com.rehab2.data.CatalogParcel("demo",2,hash).forward(
+            ()->new java.io.ByteArrayInputStream(parcel),()->recovered[0],wire));
+        check(network.isEmpty());
+        com.rehab2.data.CatalogParcel.Document doc=()->new java.io.ByteArrayInputStream(parcel);
+        try{bundle.forward(doc,()->recovered[0],wire);throw new AssertionError();}
+        catch(java.io.IOException expected){check(network.size()==1);}
+        bundle.forward(doc,()->recovered[0],wire);
+        bundle.forward(doc,()->recovered[0],wire);
+        check(network.size()==3);
+        var receiver=new com.rehab2.data.ReviewedCatalog(dir.toFile(),"demo",1,hash,()->recovered[1],wire);
+        check(receiver.stage(4,com.rehab2.data.ReviewManifest::verify,
+            (kind,data,length)->check(com.rehab2.data.ReviewManifest.matches(kind,data,length))));
+        System.out.println("PASS approved parcel; independent recipient, tamper, epoch, resume, replay, staged graph");
         Path separate=Files.createDirectory(dir.resolve("aliased"));
         Files.createLink(separate.resolve("catalog.json"),index);
         Path extra=Files.createDirectory(separate.resolve("assets"));
@@ -98,7 +158,7 @@ public class ProfileGrantIssuerTest {
             approvals.put(device,new JSONObject().put("epoch",1).put("profile",profile).put("inventory",inv)
                 .put("catalog",catalog).put("request",ProfileKeyEnvelope.digest(data)).put("start",1).put("end",100));
         }
-        reviewFiles(g,requests);
+        reviewFiles(g,requests,keys);
         var files=ProfileGrantIssuer.issue(g,requests,50);
         var group=ProfileGrantIssuer.parse(files.get("group"));
         check(!group.toString().contains("sealed") && !group.toString().contains("publicKey"));
