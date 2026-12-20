@@ -157,6 +157,14 @@ def main():
             identity = (uid, re.search(r"firstInstallTime=(.+)",state)[1])
             require(PKG in uid and (initial is None or identity==initial),"not in place")
             initial = identity
+            if not layout_only:
+                if n==11046:
+                    require(sha(out/"probe.apk")==pins["probe"],"probe changed")
+                    require("Success" in adb("install","-t",str(out/"probe.apk")),"probe install")
+                result=sh("am","instrument","-w","org.example.rehearsal/.Check")
+                require(f"INSTRUMENTATION_RESULT: result=verified{n}" in result and
+                        "INSTRUMENTATION_CODE: -1" in result, "synthetic settings failed "+str(n))
+                print("Verified synthetic language and device-bound connection",n)
             for w,h in ([(720,1600),(1600,2400)] if layout_only else [(720,1600)]):
                 sh("wm","size",f"{w}x{h}")
                 require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")

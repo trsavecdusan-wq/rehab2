@@ -6,6 +6,7 @@ import math
 import re
 import statistics
 import time
+from restore_858 import ORIGIN as ARCHIVE_858
 from pathlib import Path
 from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT, RESERVED, SOURCE_1100
 
@@ -162,10 +163,9 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
 
 
 # Historical public release, not evidence of what is currently on any phone.
-ARCHIVE_868 = "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f"
 
 
-def remote_868(root, expected, now):
+def remote_858(root, expected, now):
     """Single-device intake. The trusted private reviewer supplies independent pins.
     No fleet clearance, network, signing or installation even on success.
     """
@@ -179,14 +179,14 @@ def remote_868(root, expected, now):
 
 
 def _remote_receipt(proof, package, expected):
-    require(package["installed"] == ["com.rehab2","1.2.868",11056] and
-            package["installedSha256"] == ARCHIVE_868 and
+    require(package["installed"] == ["com.rehab2","1.2.858",11046] and
+            package["installedSha256"] == ARCHIVE_858 and
             package["recoverySha256"] == digest(expected["recovery"]) and
-            package["recovery"] == ["com.rehab2","1.2.868",11289], "wrong 868 pair")
+            package["recovery"] == ["com.rehab2","1.2.858",11289], "wrong 858 pair")
     require(proof["installationBinding"] == digest(expected["installationBinding"]) and
-            proof["installationBinding"] not in (ARCHIVE_868, HISTORICAL, proof["candidate"]) and
-            proof["observedApk"] == ARCHIVE_868 and proof["observedSigner"] == HISTORICAL and
-            proof["observedCode"] == 11056 and type(proof["observedCode"]) is int,
+            proof["installationBinding"] not in (ARCHIVE_858, HISTORICAL, proof["candidate"]) and
+            proof["observedApk"] == ARCHIVE_858 and proof["observedSigner"] == HISTORICAL and
+            proof["observedCode"] == 11046 and type(proof["observedCode"]) is int,
             "missing independent installation evidence")
     # The recipient is an opaque, independently verified account binding. It must
     # not be inferred from the model name or from a browser session alone.
@@ -197,7 +197,8 @@ def _remote_receipt(proof, package, expected):
             type(package["payloadCount"]) is int and package["payloadCount"]>0 and
             digest(package["payloadDigest"]), "missing inspected payload metadata")
     for flag in ("protectedRemoteRunner", "codeReservationChecked", "privateSigningApproved",
-                 "contentRightsVerified", "noIdentityReplacement", "noUsb", "noLocalWorkstation"):
+                 "contentRightsVerified", "noIdentityReplacement", "noUsb", "noLocalWorkstation",
+                 "liveBindingAfterUpgrade", "liveBindingAfterRecovery", "legacyDataComparedAfterRecovery"):
         require(proof[flag] is True, "incomplete remote evidence")
     require(positive(proof["liveCheckedAt"]) <= proof["verifiedAt"] and
             proof["expiresAt"] - proof["liveCheckedAt"] <= 900, "refresh remote inspection")
@@ -259,7 +260,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=["1094","1098","1100"], default="1094")
     parser.add_argument("--reviewed-source")
-    parser.add_argument("mode", choices=["model", "matrix", "devices", "remote-868"])
+    parser.add_argument("mode", choices=["model", "matrix", "devices", "remote-858"])
     parser.add_argument("review", type=Path)
     parser.add_argument("input", type=Path)
     args = parser.parse_args()
@@ -269,9 +270,9 @@ def main():
             evaluate = model_report if args.mode=="model" else model_matrix
             result = evaluate(approved, read(args.input), int(time.time()))
             ok = result["measurementsWithinLimits"]
-        elif args.mode=="remote-868":
+        elif args.mode=="remote-858":
             require(args.candidate=="1100" and args.reviewed_source==SOURCE_1100, "source")
-            result = remote_868(args.input, approved, int(time.time()))
+            result = remote_858(args.input, approved, int(time.time()))
             ok = result["consistent"]
         else:
             result = check_set(args.input, approved, int(time.time()), release_spec(args.candidate, args.reviewed_source))

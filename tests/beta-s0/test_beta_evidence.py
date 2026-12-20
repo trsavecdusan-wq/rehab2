@@ -135,7 +135,7 @@ class DeviceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             apk.release_spec('1098','c'*40)
         _, target = apk.release_spec('1100',apk.SOURCE_1100)
-        for version in (868, 1092, 1094, 1096, 1098):
+        for version in (858, 868, 1092, 1094, 1096, 1098):
             origin = (target[0], '1.2.'+str(version), 10188+version)
             apk.rollback_check(origin, (*origin[:2], 11289), target)
             for stale in (11287,11288,11291):
@@ -174,29 +174,30 @@ class DeviceTests(unittest.TestCase):
     def test_four_distinct_recoveries_with_remote_device(self):
         self.verify_fleet(gate.NEXT)
 
-    def test_remote_868_only_does_not_authorize_fleet_or_installation(self):
+    def test_remote_858_only_does_not_authorize_fleet_or_installation(self):
         model=gate.FLEET[-1]
-        self.record(model,b"remote-868")
+        self.record(model,b"remote-858")
         folder=self.root/model
         r,p,b=(folder/(n+".json") for n in ("rehearsal","package","result"))
-        original,undo,delta,identity=gate.ARCHIVE_868,"c"*64,"6"*64,"7"*64
+        original,undo,delta,identity=gate.ARCHIVE_858,"c"*64,"6"*64,"7"*64
         package=dict(gate.read(p),source=gate.SOURCE_1100,target=list(gate.RESERVED),
-                     installed=["com.rehab2","1.2.868",11056], installedSha256=original,
+                     installed=["com.rehab2","1.2.858",11046], installedSha256=original,
                      minSdk=24,payloadCount=5,payloadDigest="2"*64,
-                     recovery=["com.rehab2","1.2.868",11289],recoveryDifference=delta)
+                     recovery=["com.rehab2","1.2.858",11289],recoveryDifference=delta)
         proof=dict(gate.read(r),original=original,packageReceipt=save(p,package),
-                   backupReceipt=save(b,dict(gate.read(b),sourceVersionCode="11056")),
+                   backupReceipt=save(b,dict(gate.read(b),sourceVersionCode="11046")),
                    recoveryDifference=delta,installationBinding=identity,subject="3"*64,liveCheckedAt=4,
-                   observedApk=original,observedCode=11056,observedSigner=gate.HISTORICAL)
+                   observedApk=original,observedCode=11046,observedSigner=gate.HISTORICAL)
         flags=("stationVerified","authorizedSession","recoveryPayloadVerified","settingsCompared",
                "offDeviceCopy","sourceRechecked","storageSufficient","privateChannel","noUsb",
                "remoteConfirmation","protectedRemoteRunner","codeReservationChecked","privateSigningApproved",
-               "contentRightsVerified","noIdentityReplacement","noLocalWorkstation")
+               "contentRightsVerified","noIdentityReplacement","noLocalWorkstation",
+               "liveBindingAfterUpgrade","liveBindingAfterRecovery","legacyDataComparedAfterRecovery")
         proof.update(dict.fromkeys(flags,True))
         def evaluate(**changes):
             expected=dict(self.approved[model],review=save(r,dict(proof,**changes)),recovery=undo,
                           recoveryDifference=delta,installationBinding=identity,subject="3"*64)
-            return gate.remote_868(self.root,expected,10)
+            return gate.remote_858(self.root,expected,10)
         state=evaluate()
         self.assertTrue(state["consistent"])
         self.assertEqual((state["subject"],state["payloadDigest"],state["payloadCount"],
@@ -207,7 +208,7 @@ class DeviceTests(unittest.TestCase):
         for flag in flags:
             with self.assertRaises(ValueError):
                 evaluate(**{flag:False})
-        for item in (dict(observedSigner="0"*64),dict(observedCode=11058),dict(observedApk="a"*64),
+        for item in (dict(observedSigner="0"*64),dict(observedCode=11056),dict(observedCode=11058),dict(observedApk="a"*64),
                      dict(installationBinding="8"*64),dict(expiresAt=905),dict(liveCheckedAt=6),
                      dict(restoredSeparately=False),dict(keyAvailable=False),dict(expiresAt=10)):
             with self.assertRaises(ValueError):
@@ -219,14 +220,14 @@ class DeviceTests(unittest.TestCase):
     def verify_fleet(self, target):
         self.record(gate.FLEET[-1],b"remote")
         spec=(gate.SOURCE_1100 if target==gate.RESERVED else "9"*40,target)
-        for device,version in zip(gate.FLEET,[1092,1092,1094,868]):
+        for device,version in zip(gate.FLEET,[1092,1092,1094,858]):
             folder=self.root/device
             p,b,r=(folder/name for name in ("package.json","result.json","rehearsal.json"))
             label="1.2."+str(version)
             old=["com.rehab2",label,10188+version]
             original=gate.hashlib.sha256(("source"+label).encode()).hexdigest()
-            if target == gate.RESERVED and version == 868:
-                original=gate.ARCHIVE_868
+            if target == gate.RESERVED and version == 858:
+                original=gate.ARCHIVE_858
             undo=gate.hashlib.sha256(("undo"+label).encode()).hexdigest()
             package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
                          installedSha256=original,recoverySha256=undo,
@@ -246,7 +247,8 @@ class DeviceTests(unittest.TestCase):
                              subject=subject,liveCheckedAt=4,observedApk=original,observedCode=old[-1],
                              observedSigner=gate.HISTORICAL,protectedRemoteRunner=True,codeReservationChecked=True,
                              privateSigningApproved=True,contentRightsVerified=True,noIdentityReplacement=True,
-                             noLocalWorkstation=True)
+                             noLocalWorkstation=True,liveBindingAfterUpgrade=True,liveBindingAfterRecovery=True,
+                             legacyDataComparedAfterRecovery=True)
             self.approved[device]["review"]=save(r,proof)
         result=gate.check_set(self.root,self.approved,10,spec)
         self.assertTrue(result["consistent"])

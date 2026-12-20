@@ -7,7 +7,7 @@ import {privateHandler} from './private-distribution.mjs';
 const fingerprint=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const source='1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3';
-const prior='095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f';
+const prior='4b3316f79443a435db291c885b3d46d2634faec44d29587869d8ff30bcb5f595';
 const signer='b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b';
 function check(ok){if(!ok)throw Error('Remote delivery on hold')}
 
@@ -15,7 +15,7 @@ export function xiaomiHandler(input,{origin,sessionLookup,review,clock=Date.now}
   const host=new URL(origin);
   check(host.protocol==='https:' && origin===host.origin && typeof sessionLookup==='function');
   check(input.source===source && input.version==='1.2.1100' && input.code===11288 &&
-    input.certificate===signer && input.lastCode===11056 && input.inspection.installedSha256===prior);
+    input.certificate===signer && input.lastCode===11046 && input.inspection.installedSha256===prior);
   // Pin the exact independent intake decision in the signed offer.
   const offer=JSON.parse(input.approval.payload);
   const {subject,installationBinding,deviceReview,from,until}=offer;

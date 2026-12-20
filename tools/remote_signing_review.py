@@ -12,11 +12,8 @@ import time
 import zipfile
 import verify_private_candidate as policy
 
+from restore_858 import BASE, ORIGIN, LIVE, UNDO
 SOURCE = policy.SOURCE_1100
-BASE = "af1d3e0ea2adb0bc47d74050d11b323f40121283"
-ORIGIN = "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f"
-LIVE = ("com.rehab2","1.2.868",11056)
-UNDO = (*LIVE[:2],11289)
 check = policy.require
 
 
@@ -35,7 +32,7 @@ def verify(inputs, approval_pin, tools, now, final=False):
     check(hashlib.sha256(raw).hexdigest()==approval_pin, "external pin")
     review = json.loads(raw, object_pairs_hook=unique)
     check(review["source"]==SOURCE and review["recoverySource"]==BASE and
-          review["scope"]=="private-868-1100" and review["signer"]==policy.HISTORICAL, "scope")
+          review["scope"]=="private-858-1100" and review["signer"]==policy.HISTORICAL, "scope")
     check(all(type(review[k]) is int for k in ("from","until")) and
           0<review["from"]<=now<review["until"]<=review["from"]+3600, "approval window")
     for flag in ("environmentProtected","reviewedWorkflow","noPublicUpload","codesChecked",

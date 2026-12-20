@@ -23,6 +23,7 @@ jobs:
           sparse-checkout: |
             /tools/verify_private_candidate.py
             /tools/remote_868_*.py
+            /tools/restore_858.py
             /tools/guest-isolated.sh
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

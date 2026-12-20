@@ -170,32 +170,33 @@ function inspectRemote(inspection,subject,installationBinding){
     const time=Math.floor(Date.now()/1000);
     const review=save('rehearsal',{device,subject,installationBinding,backup,candidate,original,recovery,recoveryDifference,
       packageReceipt:save('package',{...inspection,restored:false,approvedForInstall:false,staged:hash('stage')}),
-      backupReceipt:save('result',{file,status:'VERIFIED_ENCRYPTED_BACKUP',sourceVersionCode:'11056',
+      backupReceipt:save('result',{file,status:'VERIFIED_ENCRYPTED_BACKUP',sourceVersionCode:'11046',
         candidateHash:candidate,readerHash:reader,sha256:backup,bytes:'9',files:'1'}),
-      observedApk:original,observedCode:11056,observedSigner:inspection.certificate,
+      observedApk:original,observedCode:11046,observedSigner:inspection.certificate,
       liveCheckedAt:time-2,verifiedAt:time-1,expiresAt:time+60,
       stationVerified:true,authorizedSession:true,recoveryPayloadVerified:true,settingsCompared:true,
       offDeviceCopy:true,sourceRechecked:true,storageSufficient:true,privateChannel:true,noUsb:true,
       remoteConfirmation:true,protectedRemoteRunner:true,codeReservationChecked:true,privateSigningApproved:true,
       contentRightsVerified:true,noIdentityReplacement:true,noLocalWorkstation:true,keyAvailable:true,
+      liveBindingAfterUpgrade:true,liveBindingAfterRecovery:true,legacyDataComparedAfterRecovery:true,
       restoredSeparately:true,externalVerified:true,interruptionSafe:true,outOfSpaceSafe:true,
       contentCompared:true,identityChecked:true});
     save('expected',{subject,installationBinding,candidate,recovery,recoveryDifference,review,reader});
     return JSON.parse(execFileSync('python3',['tools/check_beta_evidence.py','--candidate','1100',
-      '--reviewed-source',inspection.source,'remote-868',join(dir,'expected.json'),root],{encoding:'utf8'}));
+      '--reviewed-source',inspection.source,'remote-858',join(dir,'expected.json'),root],{encoding:'utf8'}));
   }finally{rmSync(root,{recursive:true,force:true})}
 }
 
 test('Xiaomi first: one signed source, separate current user, device, page and download grants',async()=>{
-  const prior='095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f';
+  const prior='4b3316f79443a435db291c885b3d46d2634faec44d29587869d8ff30bcb5f595';
   const certificate='b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b';
   const source='1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3';
   const version='1.2.1100',code=11288;
   const installationBinding=hash('installation'),subject=hash('recipient');
   const recovery=hash('undo'),recoveryDifference=hash('reviewed-delta');
-  const input={...data(),certificate,source,version,code,lastCode:11056};
-  Object.assign(input.inspection,{source,certificate,installed:['com.rehab2','1.2.868',11056],
-    installedSha256:prior,target:['com.rehab2',version,code],recovery:['com.rehab2','1.2.868',11289],
+  const input={...data(),certificate,source,version,code,lastCode:11046};
+  Object.assign(input.inspection,{source,certificate,installed:['com.rehab2','1.2.858',11046],
+    installedSha256:prior,target:['com.rehab2',version,code],recovery:['com.rehab2','1.2.858',11289],
     recoveryDifference});
   const review=inspectRemote(input.inspection,subject,installationBinding);
   const {deviceReview,checkedAt:base}=review;
@@ -208,6 +209,7 @@ test('Xiaomi first: one signed source, separate current user, device, page and d
     audience:origin,validFrom:base+2,expiresAt:base+18,view:true,download:true};
   let current=grant, now=base+10;
   const config={origin,clock:()=>now,review,sessionLookup:async key=>key===hash(token)?current:null};
+  assert.throws(()=>xiaomiHandler({...input,lastCode:11056},config));
   const handler=xiaomiHandler(input,config);
   for(const delta of [{consistent:false},{installationBinding:hash('another phone')},{expiresAt:until-1},
       {candidate:hash('different')},{recovery:hash('other')},{fleetApproved:true},

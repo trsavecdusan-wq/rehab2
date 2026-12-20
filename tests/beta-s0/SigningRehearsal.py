@@ -104,13 +104,13 @@ def exercise(root):
     approved, _ = sign(temp, second, "isolated-copy")
     policy.source_check("e"*40, temp, cert, policy.sha(temp), tools, ("e"*40, policy.RESERVED))
     policy.signed_check(temp, approved, other, tools, policy.RESERVED)
-    for n in (868, 1092, 1096, 1098):
+    for n in (858, 1092, 1096, 1098):
         old = "1.2."+str(n)
         origin, _ = sign(fixture("source"+str(n), version=old, code=10188+n), second, "live"+str(n))
         recovery, _ = sign(fixture("restore"+str(n), version=old, code=regular+1), second, "undo"+str(n))
         metadata = policy.recovery_pair(origin, recovery, policy.sha(recovery), tools, other, policy.RESERVED)
         require(re.fullmatch("[a-f0-9]{64}",metadata["recoveryDifference"]), "missing difference")
-        if n==868:
+        if n==858:
             # Exercise the protected, read-only CLI with disposable certificates only.
             import json
             import shutil
@@ -124,7 +124,7 @@ def exercise(root):
                 shutil.copyfile(path,bundle/(name+".apk"))
             subprocess.run(["keytool","-exportcert","-keystore",second,"-alias","fixture",
                             "-storepass:env","SYNTHETIC_PASS","-file",bundle/"signer.der"],check=True)
-            record=dict(scope="private-868-1100",source=review.SOURCE,recoverySource=review.BASE,
+            record=dict(scope="private-858-1100",source=review.SOURCE,recoverySource=review.BASE,
                         signer=other,stageCertificate=cert,regular=policy.sha(temp),recovery=policy.sha(staged_undo),
                         recoveryDifference=metadata["recoveryDifference"],environmentProtected=True,
                         reviewedWorkflow=True,noPublicUpload=True,codesChecked=True,contentCleared=True,

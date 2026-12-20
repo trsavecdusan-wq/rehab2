@@ -16,7 +16,7 @@ Razvoj 1100 · [preverjanje na gostovanem JVM in Androidova gradnja](https://git
 | DEV01 | Več odobrenih naprav | PREVERJENO V CI | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
 | DEV02 | Življenjski cikel naprave | PREVERJENO V CI | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
 | DEV03 | Več telefonov istega kontakta | PREVERJENO V CI | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
-| DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
+| DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro od 858, preveri Android. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
 | DEV05 | Uskladitev odobrenih naprav | PREVERJENO V CI | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
 | SET01 | Nov profil brez osebnih podatkov | PREVERJENO V CI | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
 | SET02 | Čarovnik za priključitev | PREVERJENO V CI | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
@@ -62,7 +62,7 @@ Razvoj 1100 · [preverjanje na gostovanem JVM in Androidova gradnja](https://git
 - DEV04 in ROLE02 · [laboratorijski prehod 11056 → 11288 → 11289](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50620703466) z začasnim podpisom na Androidu 14 je ohranil UID in čas namestitve. Pri 720 × 1600 je bilo vidnih 25 mest. Celoten tek je padel pri velikem prikazu. [Ločeno preverjanje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50621895734) je pri 1600 × 2400 pokazalo 25 mest, ob prvem zagonu pa ni izmerilo mreže. Potrebna sta ponovni preizkus in fizični sprejem. Noben od teh dokazov ne potrjuje obnove uporabniških podatkov.
 - DIST01, DIST02 · [Zaščiteno podpisovanje 1100](PROTECTED_SIGNING_1100.md) in [preizkus ločene odobritve](../tests/beta-s0/ProtectedPairTest.py). Prava avtorizacija, podpisna storitev in prehod v trgovino niso vključeni. Arhivski dokaz ostaja ločen od trenutnega stanja.
 - DIST01, LIC04 · [zasebna dostava, preklic in dokazila](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50619000268) na sintetičnih podatkih. Gostitelj in avtorizacija v živo še nista potrjena. [Deklaracije knjižnic](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50617409170) ne potrjujejo pravic do ilustracij. V izolirani gradnji se 1.035 sredstev ujema z virom in dva profila z izhodom gradnje.
-- DEV04 · [zadržan preizkus 868](REMOTE_868.md). Za DEV05 sta poleg četrte naprave potrebna potrjena uskladitev kataloga ter primerjava zasebnih kopij.
+- DEV04 · [zadržan preizkus 858](REMOTE_858.md). Starejši dokaz 868 velja samo za prvotno laboratorijsko predpostavko. Za DEV05 sta poleg četrte naprave potrebna potrjena uskladitev kataloga ter primerjava zasebnih kopij.
 - MOD01 · [2075f3bd · devet jeder Androida](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50579694398). Uspelo preverjanje devetih pogodb iz izvorne kode in 24 testov sinhronizacije. Brez prevajanja APK in brez trditve o fizičnem delovanju.
 - DIST01/02 in LIC04 · [predloga in popis za presojo](DISTRIBUTION_AND_RIGHTS.md). Brez javnega naslova za prenos, objave, preverjanja pravic za posamezne datoteke ali prijave v trgovino.
 

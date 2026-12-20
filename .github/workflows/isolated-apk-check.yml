@@ -4,6 +4,7 @@ on:
     branches: [codex/development-package-f-g]
     paths:
       - 'tools/verify_private_candidate.py'
+      - 'tools/restore_858.py'
       - 'tools/remote_signing_review.py'
       - 'tools/protected_signing.py'
       - 'tools/owner_signing.py'
@@ -25,6 +26,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/verify_private_candidate.py
+            /tools/restore_858.py
             /tools/remote_signing_review.py
             /tools/protected_signing.py
             /tools/owner_signing.py

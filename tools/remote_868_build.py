@@ -40,6 +40,9 @@ def compile_set(work):
     cert = hashlib.sha256(sp.check_output(["keytool","-exportcert","-keystore",ks,"-alias","fixture",
                             "-storepass:env","ANDROID_KEYSTORE_PASSWORD"],env=env)).hexdigest()
     require(cert != HISTORICAL, "unexpected certificate")
+    if os.getenv("ONLY_LAYOUT")!="1":
+        import remote_868_probe
+        remote_868_probe.build(work,sdk,ks,env,out/"probe.apk")
     for folder, source in [("previous","8c8e3fe055cda6800208c66dac8f6783771daa93"),
                            ("candidate","1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3")]:
         require(run("git","-C",folder,"rev-parse","HEAD").strip()==source, "unexpected source")
@@ -50,10 +53,8 @@ def compile_set(work):
             continue
         app = Path(folder)/"app"
         if number == 11289:
-            config = app/"build.gradle"
-            old = config.read_text()
-            require(old.count("versionCode 11046")==1, "unexpected old build")
-            config.write_text(old.replace("versionCode 11046","versionCode 11289"))
+            import restore_858
+            restore_858.prepare(Path("previous"),Path("candidate"))
         print("Isolated release fixture", label, number)
         sp.run(["gradle","-q","--no-daemon","--max-workers=2",
                 "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
@@ -87,6 +88,7 @@ def compile_set(work):
     print("Recovery differences",len(changes),"manifest","AndroidManifest.xml" in changes,
           "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
     pins = {str(n):sha(out/f"{n}.apk") for n in [11046,11288]}
+    pins["probe"]=sha(out/"probe.apk")
     try:
         pair = recovery_pair(out/"11046.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
         print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])

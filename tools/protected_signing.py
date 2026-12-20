@@ -1,4 +1,4 @@
-"""Private 868 -> 1100 signing boundary. Never invoked by an active release workflow.
+"""Private 858 -> 1100 signing boundary. Never invoked by an active release workflow.
 
 The trusted host supplies live policy and one-use authorization, not the APK
 producer. It also owns signer access and the private, exclusive staging volume.
