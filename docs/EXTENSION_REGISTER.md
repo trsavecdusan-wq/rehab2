@@ -5,7 +5,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | ID | Zahteva | Stanje | Merilo sprejema |
 |---|---|---|---|
 | ROLE01 | Vloge v enem APK | DELNO | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
-| ROLE02 | Pacient na telefonu ali tablici | NAROČENO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
+| ROLE02 | Pacient na telefonu ali tablici | DELNO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
 | ROLE03 | Ločeni profili | DELNO | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
 | DEV01 | Več odobrenih naprav | DELNO | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
 | DEV02 | Življenjski cikel naprave | DELNO | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
@@ -35,6 +35,8 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 
 ### Dokazi
 
+[Trenutni dokazi in odprti pogoji za vseh 28 razširitev](WORKSPACE_EVIDENCE.md) dopolnjujejo starejše spodnje kontrolne točke. Vezava oddelčnih sej se preverja v izolaciji. Produkcijski vklop ostaja zadržan.
+
 [7566dc15 · klici](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50578313473) · 120 preverjanj s sintetičnimi podatki. Ločeno odobreno povabilo dodatne naprave obdrži povezavo. Preverjeni sta obe možnosti prvega sprejema, zavrnitev poznih dejanj in preklic ene naprave. Aktivnega skrbniškega vmesnika ni. Strežniška odobritev za dodatne naprave je privzeto zavrnjena. Brez spremembe produkcijske konfiguracije ali povezav.
 
 [8b6cb1ef · strežnik in meje modulov](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50579400287) · 233 uspešnih strežniških testov. Prvi preizkus licence je uporabil napačno ločilo v podpisanem testnem sporočilu. Popravljena je testna priprava, preverjanje podpisa ostaja strogo.
@@ -47,7 +49,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 - MOD01 · [2075f3bd · devet jeder Androida](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50579694398). Uspelo preverjanje devetih pogodb iz izvorne kode in 24 testov sinhronizacije. Brez prevajanja APK in brez trditve o fizičnem delovanju.
 - DIST01/02 in LIC04 · [predloga in popis za presojo](DISTRIBUTION_AND_RIGHTS.md). Brez javnega naslova za prenos, objave, preverjanja pravic za posamezne datoteke ali prijave v trgovino.
 
-### Razvojno stanje po 231b3e02
+### Zgodovinsko stanje pred povezovanjem Androida in strežnika
 
 **PARTIAL.** [Stalna pravila](../AGENTS.md) in [arhitektura](MODULAR_ARCHITECTURE.md) veljajo za vseh 60 osnovnih zahtev in 28 dodatkov. Preverjeni izvor kandidata 1094 ostaja nespremenjen. Razvojni HEAD ni njegova zamenjava. Brez novega APK, namestitve, spremembe produkcije ali OTA.
 

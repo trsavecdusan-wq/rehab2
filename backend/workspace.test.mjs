@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto';
 import {createBackend} from './server.mjs';
+import {wardNotifications} from './ward-notifications.mjs';
 import {sessionDirectory} from './workspace-identity.mjs';
 import {createWorkspace} from './workspace.mjs';
 import {ProfileAccess} from './profile-access.mjs';
@@ -175,4 +176,22 @@ test('Android client and workspace share operations, translations and compact ph
     assert.ok((width-2*compact.side-8)*0.425-8-compact.flag>64);
   }
   assert.equal(read('res/layout/activity_main.xml').match(/android:id="@\+id\/tileAac/g).length,16);
+});
+
+test('scheduled notifications retry missed sends and clears, no repeated alerts or patient data',async()=>{
+  let tick,stopped=false,pending=true,first=true;
+  const sent=[],errors=[];
+  const desk={run:async(o,w,fn)=>fn({jobs:pending?[{id:'sample',state:'waiting',generation:0,ringing:['device']}]:[]})};
+  const {watch}=wardNotifications(desk,async(...args)=>{
+    sent.push(args);
+    if(first){first=false;throw Error('offline')}
+  });
+  const stop=watch('unit','ward',code=>errors.push(code),{schedule:f=>{tick=f},cancel:()=>{stopped=true}});
+  await tick();await tick();await tick();
+  pending=false;first=true;
+  await tick();await tick();await tick();
+  stop();pending=true;await tick();
+  assert.equal(stopped,true);
+  assert.deepEqual(errors,['DELIVERY_RETRY','DELIVERY_RETRY']);
+  assert.deepEqual(sent,[['device','refresh'],['device','refresh'],['device','clear'],['device','clear']]);
 });

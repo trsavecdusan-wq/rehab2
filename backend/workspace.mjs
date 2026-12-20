@@ -5,33 +5,14 @@
 import {safeId} from './patient-devices.mjs';
 import {wardMedia} from './ward-media.mjs';
 import {sessionDirectory} from './workspace-identity.mjs';
+import {wardNotifications} from './ward-notifications.mjs';
 import {callIce} from './call-ice.mjs';
 
 function check(value,status=403){if(!value)throw Object.assign(new Error('Denied'),{status})}
 export function createWorkspace({access,desk,readApproved,authenticate,ice=callIce,now=Date.now,notify=async()=>{}}){
   const resolve=authenticate??sessionDirectory(readApproved,now);
   const media=wardMedia(desk,ice,now);
-  const notified=new Map();
-  async function pulse(org,ward){
-    const offers=await desk.run(org,ward,w=>{
-      const active={};
-      for(const c of Object.values(w.jobs))if(c.state==='waiting'){
-        for(const device of c.ringing)active[device]=[c.id,c.generation].join('/');
-      }
-      return active;
-    });
-    const prefix=org+'/'+ward+'/';
-    for(const key of notified.keys())if(key.startsWith(prefix)&&!offers[key.slice(prefix.length)]){
-      notified.delete(key);
-      try{await notify(key.slice(prefix.length),'clear')}catch{/* actual state is polled */}
-    }
-    for(const [device,id] of Object.entries(offers)){
-      const key=prefix+device;
-      if(notified.get(key)===id)continue;
-      notified.set(key,id);
-      try{await notify(device,'refresh')}catch{if(notified.get(key)===id)notified.delete(key)}
-    }
-  }
+  const {pulse,watch}=wardNotifications(desk,notify);
   async function handle(action,b,token){
     check(typeof token==='string' && token.length>=32,401);
     const scopes=await resolve(token);
@@ -103,7 +84,7 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
     if(action==='end')void pulse(...unit).catch(()=>{});
     return result;
   }
-  return {pulse,request:async(...args)=>{
+  return {pulse,watch,request:async(...args)=>{
     try{return await handle(...args)}
     catch(e){if(e.status)throw e;check(false)}
   }};

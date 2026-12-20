@@ -12,6 +12,7 @@ export async function verifyMedia(t,send){
     [name,readFileSync(new URL('../../app/src/main/assets/calls/'+name,import.meta.url))]));
   const prefix='/'+randomUUID()+'/';
   const results=new Map();
+  let breakOnce=false,interrupted=false,restored=false,restarted=false;
   const script=`(()=>{
     const index=Number(location.search.slice(1));
     const send=(op,body)=>fetch('wire/'+index+'/'+op,{method:'POST',body:JSON.stringify(body)});
@@ -31,7 +32,8 @@ export async function verifyMedia(t,send){
         if(item.kind==='audio')a+=item.packetsReceived||0;
         if(item.kind==='video')v+=item.framesDecoded||0;
       }
-      send('stats',{state:pc?.connectionState||'pending',a,v});
+      const r=await send('stats',{state:pc?.connectionState||'pending',stable:pc?.signalingState==='stable',generation,a,v});
+      if(r.status===202)await networkChanged();
     },700);
   })();`;
   let done,fail;
@@ -57,11 +59,27 @@ export async function verifyMedia(t,send){
       if(route[2]==='stats'){
         const {state,a,v}=body;
         const prior=results.get(route[1]);
-        results.set(route[1],{state,a,v,at:Date.now(),flowing:state==='connected'&&prior?.v>0&&prior?.a>0&&v>prior.v&&a>prior.a});
-        if(results.size===8&&[...results.values()].every(s=>s.flowing&&Date.now()-s.at<2500))done();
+        results.set(route[1],{state,a,v,at:Date.now(),flowing:body.stable && (restarted!=='answered' || +route[1]>=2 || body.generation>=2) && state==='connected'&&prior?.v>0&&prior?.a>0&&v>prior.v&&a>prior.a});
+        if(results.size===8&&[...results.values()].every(s=>s.flowing&&Date.now()-s.at<2500)){
+          if(!interrupted)breakOnce=true;
+          if(restored&&!restarted&&route[1]==='0'){
+            restarted=true;
+            res.writeHead(202);res.end('{}');return;
+          }
+        }
         res.end('{}');return;
       }
-      res.end(JSON.stringify(await send(+route[1],route[2],body)));
+      if(breakOnce && !interrupted && route[1]==='0' && route[2]==='poll'){
+        interrupted=true;res.destroy();return;
+      }
+      const reply=await send(+route[1],route[2],body);
+      if(interrupted && route[1]==='0' && route[2]==='poll')restored=true;
+      if(restarted && route[1]==='1' && route[2]==='signal' && body.kind==='answer' && body.payload.generation>=2){
+        results.clear();
+        restarted='answered';
+      }
+      if(restarted==='answered' && results.size===8 && [...results.values()].every(s=>s.flowing&&Date.now()-s.at<2500))done();
+      res.end(JSON.stringify(reply));
     }catch{res.writeHead(400);res.end()}
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -75,7 +93,7 @@ export async function verifyMedia(t,send){
   const timeout=setTimeout(()=>fail(Error('Missing media '+JSON.stringify([...results.values()]))),70000);
   try{
     await completed;
-    t.diagnostic('Eight simultaneous endpoints with increasing audio packets and decoded video frames');
+    t.diagnostic('Eight simultaneous endpoints with increasing audio packets and decoded video frames before and after a dropped poll and ICE restart');
   }finally{
     clearTimeout(timeout);server.close();server.closeAllConnections();
     if(child.exitCode===null&&child.pid)await new Promise(ok=>{child.once('exit',ok);child.kill()});

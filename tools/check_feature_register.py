@@ -78,6 +78,15 @@ def check_extensions():
             registered.add(key)
     if expected != registered:
         raise SystemExit("Missing or unexpected extension " + str(sorted(expected ^ registered)))
+    evidence = set()
+    for line in (root / "docs/WORKSPACE_EVIDENCE.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("| ") and not line.startswith("| ID "):
+            key, proof, scope, remaining = [s.strip() for s in line.strip("|").split("|")]
+            if key in evidence or not all((proof, scope, remaining)):
+                raise SystemExit("Missing or repeated evidence for " + key)
+            evidence.add(key)
+    if evidence != expected:
+        raise SystemExit("Extension evidence mismatch: " + str(sorted(expected ^ evidence)))
     print("Extension register:", len(expected))
 
 

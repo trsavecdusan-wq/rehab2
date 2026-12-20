@@ -1,0 +1,40 @@
+# Dokazi in pogoji za 28 dopolnitev
+
+[Merila sprejema](EXTENSION_REGISTER.md) · [osnovnih 60 zahtev](FEATURE_REGISTER.md) · [vmesniki in odvisnosti](MODULAR_ARCHITECTURE.md)
+
+Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi uporabljajo sintetične podatke. Dokaz kode ali gradnje ne pomeni, da deluje tudi na napravi. Pregled Androida v preglednici opisuje izvor in avtomatske preizkuse brez naprave.
+
+[Izoliran preizkus štirih klicev](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50580828466) je uporabljal osem sočasnih strani iz Androidovih sredstev v gostovanem Chromu. Na vseh osmih sprejemnikih so naraščali števci zvočnih paketov in dekodiranih sličic. Dodatni dve zahtevi sta čakali. Uporabljeni so bili umetni medijski viri in lokalna povezava med preizkusnimi procesi. S tem niso izmerjeni kakovost govora, odmev ali povezljivost po javnem internetu.
+
+[Pregled 2c58f32f](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50581661451) je razširil preverjanje preklica, izpada in odziva odjemalca. Strežniški sklop je opravil 239 testov. Predhodni poskus je zaznal spremembo dveh dostopov do shrambe. Popis je usklajen s pregledanim atomskim pisanjem in preverjanjem profila. Nadzor ostane vključen.
+
+| ID | Izvedba ali dokaz | Preverjeni obseg oziroma priprava | Še odprto |
+|---|---|---|---|
+| ROLE01 | workspace.test.mjs, profile-access.test.mjs, WorkspaceActivity | Seznam, ponudba funkcij in zavrnitev nedovoljene vloge. | Preveriti vse operacije končnega uporabnika za vsako vlogo, predvsem prehod kontakta in terapevta iz izbire v dejanje. |
+| ROLE02 | activity_main.xml, values/communicator.xml in values-w480dp/communicator.xml | Širine 320, 360 in 411 dp v izračunu ter nespremenjene vrednosti od 480 dp. | Preveriti pravi izris, dotik, različne velikosti pisave in samostojni zagon na ozkem telefonu. |
+| ROLE03 | workspace-identity.mjs, workspace.test.mjs | Imenik, zavrnjen tuj obseg, preklic in vezava lokalnega profila. | Primerjati zasebne vsebine ob prehodu v drugo lokalno sejo, tudi po smrti procesa. |
+| DEV01 | patient-devices.test.mjs, profile-sync.test.mjs | Ločene identitete in večje članstvo. | Povezati z odobrenimi identitetami in preveriti dejansko pridružitev naprav. |
+| DEV02 | workspace.test.mjs, WorkspaceActivity | Popis brez žetonov, preimenovanje, preklic in zavrnitev drugega profila. | Dokončati pot menjave naprave in obnovo povezave brez izgube pravic druge naprave. |
+| DEV03 | calls.test.mjs, call-profiles.test.mjs | Dodatna poverilnica, potrjeno razmerje in izključitev poznega sprejema. | Preizkusiti obe dejanski napravi istega sogovornika, pridružitev in dostavo v ozadju. |
+| DEV04 | [Preizkus iz 868](REMOTE_868.md) | Znan je zgodovinski izvor, ne dejanska namestitev. | Ostaja HOLD do dokazov za ločen podpis, kopijo in obnovo. Brez USB. |
+| DEV05 | SYNC01–06 v [izvirnem registru](FEATURE_REGISTER.md) | Sintetična preverjanja sinhronizacije ne pokrijejo vseh štirih fizičnih naprav. | Pred prenosom sta obvezna potrjen katalog in primerjava svežih šifriranih popisov. |
+| SET01 | setup-plan.test.mjs | 25 nevtralnih identifikatorjev in zavrnitev starega načrta ter podvojene potrditve. | Preveriti izdelavo novega profila z vsemi vsebinami v Androidu in prekinitev pred potrditvijo. |
+| SET02 | setup-plan.test.mjs, CallInvitationLink | Enoten razčlenjevalnik QR in povezave. | Preveriti skener, prevzem po namestitvi in neprizadetost že potrjenih povezav. |
+| SET03 | PatientSetupWizardActivity, PatientProfileSettings | Ločeni izbiri obeh jezikov, stran kontrol in odloženo pisanje fotografije. | Fizično preveriti zavrnitev, preklic in izpad med več zapisi. Pri zamenjavi slike je trenutno potreben isti format. |
+| SET04 | WorkspaceClient, WorkspaceActivity, workspace.test.mjs | Isti skrbnik ima ločene izbire več odobrenih profilov. | Drug lokalni profil zahteva svojo potrjeno vezavo. Ne preklapljaj lokalnih podatkov le po imenu. |
+| DIST01 | [Predloga](distribution/preview.html) | Onemogočen prenos v predlogi. | Javna objava ni odobrena. |
+| DIST02 | [Distribucija](DISTRIBUTION_AND_RIGHTS.md) | Načrt neodvisne dostave in podpisa. | Potrditi pot ključa, izdajo in preizkus prehoda na trgovino. |
+| LIC01 | feature-policy.mjs, profile-access.test.mjs | Štirje načrti in skupna podpisana pravica za več naprav. | Vključiti zasebnega izdajatelja in preveriti končne omejitve vseh funkcij. |
+| LIC02 | profile-access.test.mjs | Povabljeni kontakt in trajna izjema na izmišljenem profilu. | Za dejansko trajno pravico je potrebna potrjena identiteta. Brez imen v kodi. |
+| LIC03 | profile-access.test.mjs, WorkspaceClient | Iztek ohrani osnovne pravice. Oddelčni dodatek je ločen od osnovnega komunikatorja. | Izklop povezave in ponovni zagon preveriti na napravah. |
+| LIC04 | [Inventar pravic](DISTRIBUTION_AND_RIGHTS.md) | Pripravljen popis skupin, brez presoje posameznih datotek. | Za vsak distribuirani vir zbrati dovoljenja pred objavo. |
+| ORG01 | ward-desk.test.mjs, WorkspaceActivity | Izolacija oddelkov in istovetnost dveh seznamov. | Preveriti storitev z dejanskim imenikom in spremembo sobe. |
+| ORG02 | workspace-identity.mjs, ward-desk.test.mjs | Ločena identiteta in naprava, časovno omejena pravica, preklic in nadomeščanje. | Povezati z zasebnim virom identitet in izmen. |
+| ORG03 | ward-desk.test.mjs, WardVideo | Slikovna zahteva in obravnava klica na strežniku. | Povezati izbiro dovoljenega simbola v aplikaciji in njegov prikaz pri zaposlenem. |
+| DESK01 | workspace.test.mjs, tests/ward/rtc-probe.mjs | Štirje sočasni klici, osem sprejemnih strani, spor ob prevzemu. | Fizični zvok, kamera, mobilno omrežje in TURN niso preverjeni. |
+| DESK02 | ward-desk.test.mjs, workspace.test.mjs | Dva čakajoča, prednost, preusmerjanje in zasedenost. | Preveriti zanesljivo prebujanje zaprte aplikacije in trajni časovnik ob odsotnosti prometa. |
+| DESK03 | ward-desk.test.mjs, WardAlert | Ločena oddaja, prejem, prevzem in časi odzivanja. | S sintetičnimi podatki še preveriti obvestila Androida ob izgubi omrežja. |
+| DESK04 | workspace.test.mjs, ward-desk.test.mjs | Ponovni priklop, pretečena rezervacija, preklic, pozni zaključek in zapuščena seja. | Preizkusiti ponovno vzpostavitev medijskega toka po prehodu med internetnimi povezavami in zamenjavi strežniškega procesa. |
+| MOD01 | module-boundaries.test.mjs, [pogodbe](ANDROID_CORE.json) | Preverjen graf strežnika, uvozi in devet jeder Java. | Pokrivati dodatne dele ob naslednjih stvarnih spremembah, brez množičnega prepisa. |
+| MOD02 | profile-access.test.mjs, workspace.test.mjs | Vloge so ločene od pravic paketov. | Preveriti izklop v vseh odvisnih vmesnikih in delovanje osnovnih funkcij. |
+| MOD03 | [Arhitektura](MODULAR_ARCHITECTURE.md) | Razvojna storitev je privzeto odklopljena, pogodbe in izvor za obnovitev so ločeni. | Preveriti dejansko ločeno dostavo in povrnitev vseh vrst vsebin. |

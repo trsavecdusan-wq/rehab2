@@ -331,6 +331,7 @@
         "call-ice",
         "patient-devices",
         "ward-media",
+        "ward-notifications",
         "workspace-identity"
       ],
       "test": "workspace.test.mjs",
@@ -360,6 +361,17 @@
       "uses": [
         "patient-devices"
       ],
+      "test": "workspace.test.mjs",
+      "target": "isolated",
+      "maxLines": 100
+    },
+    "ward-notifications": {
+      "responsibility": "Per-ward notification ordering, retries and timer lifecycle",
+      "version": 1,
+      "api": [
+        "wardNotifications"
+      ],
+      "uses": [],
       "test": "workspace.test.mjs",
       "target": "isolated",
       "maxLines": 100
