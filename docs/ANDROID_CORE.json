@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "contracts": {
+    "content/ContentPackageStage": {
+      "api": "verify",
+      "test": "content/SocaCollectionTest.java",
+      "maxLines": 100,
+      "uses": []
+    },
+    "content/GraphicStylePolicy": {
+      "api": "Style",
+      "test": "content/GraphicStylePolicyTest.java",
+      "maxLines": 80,
+      "uses": []
+    },
+    "data/ProfileDelta": {
+      "api": "ProfileDelta",
+      "test": "package-fg/ProfileDeltaInterop.java",
+      "maxLines": 60,
+      "uses": []
+    },
+    "data/RecoverableFileStore": {
+      "api": "Validator",
+      "test": "beta-s0/RecoverableFileStoreTest.java",
+      "maxLines": 150,
+      "uses": []
+    },
+    "patient/PatientProfileSwitcher": {
+      "api": "AtomicReplace",
+      "test": "patient-images/PatientProfileSwitcherTest.java",
+      "maxLines": 110,
+      "uses": [
+        "data/RecoverableFileStore"
+      ]
+    },
+    "patient/PatientSpeechGrammar": {
+      "api": "resolve",
+      "test": "personalization/PatientSpeechGrammarTest.java",
+      "maxLines": 100,
+      "uses": []
+    },
+    "recovery/StartupFailurePolicy": {
+      "api": "recover",
+      "test": "incident-938/StartupFailureTest.java",
+      "maxLines": 40,
+      "uses": []
+    },
+    "security/PinVerifier": {
+      "api": "valid",
+      "test": "beta-s0/PinVerifierTest.java",
+      "maxLines": 60,
+      "uses": []
+    },
+    "video/VideoPolicy": {
+      "api": "allowed",
+      "test": "video-calls/VideoPolicyTest.java",
+      "maxLines": 50,
+      "uses": []
+    }
+  }
+}

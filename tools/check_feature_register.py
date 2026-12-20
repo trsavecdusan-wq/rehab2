@@ -83,6 +83,8 @@ def check_extensions():
 
 if __name__ == "__main__":
     check_extensions()
+    from check_android_contracts import verify as verify_android_contracts
+    verify_android_contracts()
     pending = review(text)
     check_acceptance_rules()
     print(version, "open:", ", ".join(pending))

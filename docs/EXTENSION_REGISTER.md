@@ -10,7 +10,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | DEV01 | Več odobrenih naprav | DELNO | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
 | DEV02 | Življenjski cikel naprave | DELNO | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
 | DEV03 | Več telefonov istega kontakta | DELNO | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
-| DEV04 | Četrta naprava in obnova | NAROČENO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
+| DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
 | DEV05 | Uskladitev odobrenih naprav | NAROČENO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
 | SET01 | Nov profil brez osebnih podatkov | DELNO | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
 | SET02 | Čarovnik za priključitev | DELNO | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
@@ -36,3 +36,11 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 ### Dokazi
 
 [7566dc15 · klici](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50578313473) · 120 preverjanj s sintetičnimi podatki. Ločeno odobreno povabilo dodatne naprave obdrži povezavo. Preverjeni sta obe možnosti prvega sprejema, zavrnitev poznih dejanj in preklic ene naprave. Aktivnega skrbniškega vmesnika ni. Strežniška odobritev za dodatne naprave je privzeto zavrnjena. Brez spremembe produkcijske konfiguracije ali povezav.
+
+[8b6cb1ef · strežnik in meje modulov](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50579400287) · 233 uspešnih strežniških testov. Prvi preizkus licence je uporabil napačno ločilo v podpisanem testnem sporočilu. Popravljena je testna priprava, preverjanje podpisa ostaja strogo.
+
+- MOD01–03 · [meje modulov in vpliv sprememb](MODULAR_ARCHITECTURE.md). V CI preverjeni graf 23 modulov, izvozi, izolacija od vsebnika in zavrnitev cikla. Ločena dobava vsake vrste vsebine in preskus prejšnjega odjemalca ob nadgradnji še nista potrjena.
+- ROLE01/03, DEV01/02, SET04, LIC01–03 · testi profile-access, patient-devices in profile-sync. Preverjeni različni vlogi, preklic, več profilov, 4 načrti, iztek in trajna pravica na sintetičnem profilu. Brez aktivnih licenc. Menjava vloge v Androidu, lokalni spomin AI in preverjanje brez omrežja so odprti.
+- SET01–03 · setup-plan.test preveri 25 izvornih ID, zavrnitev prepisovanja, različna jezika in isti vhod za QR in povezavo. Manjkajo dejanski zasloni, lokalna atomska potrditev v seji in povezava s skenerjem.
+- ORG01–03 in DESK01–04 · ward-desk.test preveri oddelke in izmene, ponovitev, rezervno osebje, dva odjemalca SQLite, prekinitev in dve aktivni zahtevi. Brez produkcijskega obveščanja, meritev obremenitve, dejanskih video tokov ali nujne uporabe.
+- DEV04 · [zadržan preizkus 868](REMOTE_868.md). Za DEV05 sta poleg četrte naprave potrebna potrjena uskladitev kataloga ter primerjava zasebnih kopij.
