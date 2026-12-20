@@ -16,6 +16,17 @@
 
 Med preizkušanjem ne prosi uporabnika za PIN ali za ponavljajoče potrditve PIN-a. Na fizični napravi uporabi le veljavno, že potrjeno sejo z ustreznimi pravicami. Če je ni, zaščiteni korak označi kot blokiran in preveri vedenje na ločenem sintetičnem profilu. Ne vpisuj, shranjuj, ugibaj ali izvažaj osebnih kod, ne spreminjaj zaklepa Androida in ne uvajaj trajnega obvoda. Ne nadomeščaj aktivne povezave telefona brez potrditve njegove identitete.
 
+## Prednostni vrstni red za vseh 88 zahtev
+
+1. F1 · Zasebna BETA 1 za obstoječi profil.
+2. F2 · NovaRehab za druge paciente.
+3. F3 · NovaRehab za ustanove in domove.
+4. F4 · Komercialna distribucija, licence in Google Play.
+
+F1 ima prednost. Poimenovanja pacientov, osebni popisi in dokazila z naprav ostanejo zasebni. Upoštevaj docs/BETA_PHASE_REGISTER.md za vseh 88 ID iz docs/FEATURE_REGISTER.md in docs/EXTENSION_REGISTER.md. Vzdržuj vse ID, dokaze in prvotna merila. Ne odstranjuj izvedenih delov poznejših faz. Ob spremembi zaženi tools/check_feature_register.py na oddaljenem izvajalniku. Pregled F1 ne zapre S0.8 za celoten sistem. Skrb za varnost, neprekinjeno osnovno komunikacijo in pravice vsebin velja tudi za zasebni preizkus.
+
+Po varnostni odobritvi najprej pripravi in preveri Xiaomi 11T Pro po docs/REMOTE_868.md brez USB in ADB. Drugi val je SM-X306B, VOG-L29, SM-T575, za vsako namestitev ločeno. Nikoli ne zamenjaj drugega telefona istega stika. Zgodovinski vrstni red v dokumentih ostane kot dokaz. Do odobritve veljajo strožje oddaljene omejitve. Priprava okolja ne potrjuje varnosti naprave ali podpisnika. Brez posegov v main, podpisa z rednimi ključi, javne distribucije ali produkcije.
+
 ## Trajni register zahtev
 
 Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, posodobi številko pregleda in zaženi python3 tools/check_feature_register.py. Ob novih zahtevah dodaj trajne ID tudi v preverjevalnik. Ohraniti je treba vse zahteve. Preizkus na emulatorju, fizični preizkus v laboratoriju, produkcijsko delovanje in potrditev uporabnika so ločeni dokazi.

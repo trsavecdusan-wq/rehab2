@@ -2,6 +2,8 @@
 
 Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in njihov sprejem ostaneta ločena od spodnjih nalog. Oznaka DELNO vključuje programski del v izolaciji. Dokaz storitve, fizično preverjanje in potrditev uporabnika se vodijo ločeno. Nobena razširitev še ni sprejeta za uporabo.
 
+[Štiri faze in vrstni red zasebnega sprejema](BETA_PHASE_REGISTER.md) veljajo za oba registra. Preverjanje vseh 88 ID in njihovih prvotnih meril ostane obvezno.
+
 Razvoj 1100 · [preverjanje na gostovanem JVM in Androidova gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50612806600/job/156172752894) in [popravljena kontrola obnovitve](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50613104076). Celotni prvi postopek je ustavila napaka v preverjalniku različice. PREVERJENO V CI pomeni preverjanje navedenega obsega s sintetičnimi podatki in ne zapira fizičnega sprejema. [Preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-1100). [Prvi preizkus povezav](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50611877422) je preveril prevajanje Androida, dejanja za posamezne vloge, prenos šifriranih delov kataloga in omejitev povabil. Nadaljnja dokazila so vezana na točni commit gradnje.
 
 [Izoliran preizkus več profilov, zamenjave naprave in oddelka](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50608437933) · DEV02, SET04 in ORG03 so prešli v preverjanje CI. Dokazi in fizične omejitve so v [pregledu](WORKSPACE_EVIDENCE.md). Starejši seštevki spodaj veljajo za navedene pretekle gradnje.

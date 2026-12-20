@@ -120,4 +120,6 @@ if __name__ == "__main__":
     verify_android_contracts()
     pending = combined_review(review(text), stages)
     check_acceptance_rules()
+    from private_phase import verify as verify_phases
+    verify_phases(required, stages)
     print(version, "open:", ", ".join(pending))
