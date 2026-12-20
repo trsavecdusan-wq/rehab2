@@ -1,26 +1,35 @@
 // The adapter delivers only an opaque device target + wake/clear, never a
 // patient identifier or content. Wake is a hint: the dashboard revalidates.
-export function wardNotifications(desk,notify){
+export function wardNotifications(desk,notify,durable=false){
   const lanes=new Map(),notified=new Map();
   async function refresh(org,ward){
-    const offers=await desk.run(org,ward,w=>{
+    const {offers,prior}=await desk.run(org,ward,w=>{
       const active={};
       for(const c of Object.values(w.jobs))if(c.state==='waiting'){
         for(const target of c.ringing)active[target]=c.id+'/'+c.generation;
       }
-      return active;
+      if(durable){
+        w.delivery??={};
+        for(const target of Object.keys(active))w.delivery[target]??=null;
+      }
+      return {offers:active,prior:durable?w.delivery:{}};
     });
     const prefix=org+'/'+ward+'/';
-    const targets=new Set(Object.keys(offers));
+    const targets=new Set([...Object.keys(offers),...Object.keys(prior)]);
     for(const key of notified.keys())if(key.startsWith(prefix))targets.add(key.slice(prefix.length));
     const failed=[];
     await Promise.all([...targets].map(async target=>{
       const key=prefix+target,next=offers[target];
-      if(notified.get(key)===next)return;
+      if((durable?prior[target]:notified.get(key))===next)return;
       // Remember unacknowledged sends so even a lost reply gets a clear.
       notified.set(key,null);
       try{
-        await notify(target,next?'refresh':'clear');
+        if(durable){
+          await notify(target,next?'refresh':'clear',org,ward);
+          await desk.run(org,ward,w=>{
+            if(next)w.delivery[target]=next;else delete w.delivery[target];
+          });
+        }else await notify(target,next?'refresh':'clear');
         if(next)notified.set(key,next);else notified.delete(key);
       }catch{failed.push(target)}
     }));

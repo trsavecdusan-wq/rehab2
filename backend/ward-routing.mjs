@@ -49,7 +49,9 @@ export function tick(s,now){
   for(const [w,c] of queue){
     if(occupied.has('#'+c.patient)||pending.has('#'+c.patient))continue;
     for(const [device,d] of Object.entries(w.devices)){
-      if(!member(w,d.employee,device,now)||occupied.has(device)||occupied.has('@'+d.employee)||
+      const reachable=member(w,d.employee,device,now)||
+        (d.wakeUntil>now&&authorized(w,d.employee,now));
+      if(!reachable||occupied.has(device)||occupied.has('@'+d.employee)||
         pending.has(device)||pending.has('@'+d.employee))continue;
       const shift=w.shifts[d.employee];
       if(shift.reserve&&c.escalatedAt==null)continue;

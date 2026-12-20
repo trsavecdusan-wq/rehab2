@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openWorkspaceHost} from './workspace-host.mjs';
+import {workspaceDb} from './workspace-db.mjs';
+import {fingerprint} from './workspace-link.mjs';
+
+async function fixture(t){
+  let time=1000;
+  const dir=mkdtempSync(join(tmpdir(),'rehab-test-')),path=join(dir,'unit.db');
+  const key=randomBytes(32),sent=[],owner=randomUUID(),staff=randomUUID(),patient=randomUUID();
+  const options={path,key,issuer:generateKeyPairSync('ed25519').publicKey,now:()=>time,
+    push:async(target,id,event)=>{sent.push(event);return {sent:true}},alarm:()=>{},ice:()=>({})};
+  let host=openWorkspaceHost(options);
+  t.after(()=>{host.close();rmSync(dir,{recursive:true,force:true})});
+  const args=['facility','room','admin'];
+  await host.access.provision('p','c',['caregiver']);
+  await host.desk.provision(...args);
+  await host.desk.authorizePlacement('facility','room','p','c',5000);
+  await host.desk.place(...args,'p','bed');
+  await host.desk.schedule(...args,'e',{from:0,until:500000});
+  await host.desk.assign(...args,'e','station');
+  const approve=(token,device,principal,role,extra={})=>host.approve(fingerprint(token),{
+    principal,device,revoked:false,expiresAt:200000000,adminUntil:100000000,
+    scopes:role?[{key:'one',role,profile:'p',approved:true,localProfile:'local',org:'facility',ward:'room'}]:[],...extra});
+  await approve(owner,'controller','c','caregiver');
+  await approve(staff,'station','e','employee');
+  await approve(patient,'tablet','u',null,{joinUntil:120000000,localProfile:'local',joinProfile:'p'});
+  const request=(token,action,b={})=>host.request(action,{scope:'one',localProfile:'local',...b},token);
+  const {code}=await request(owner,'issueLink',{name:'Synthetic tablet'});
+  const restart=async()=>{await host.pulse('facility','room');host.close();host=openWorkspaceHost(options);await host.start()};
+  return {request,approve,patient,staff,owner,code,restart,sent,path,key,host:()=>host,advance:ms=>time+=ms};
+}
+test('independent device authorization, QR replay after lost reply, wrong profile, expiry and admin scope',async t=>{
+  const {request,approve,owner,code,patient,staff,restart,advance}=await fixture(t);
+  const other=randomUUID();
+  await approve(other,'tablet2','u2',null,{joinUntil:120000000,localProfile:'local',joinProfile:'another'});
+  assert.equal((await request(patient,'profiles')).joinable,true);
+  await assert.rejects(request(other,'joinLink',{code}));
+  await assert.rejects(request(patient,'joinLink',{code,localProfile:'other'}));
+  await assert.rejects(request(staff,'issueLink',{name:'x'}));
+  assert.equal((await request(owner,'selectLocal')).target,'local');
+  assert.equal((await request(patient,'joinLink',{code})).joined,true);
+  await restart();
+  await request(patient,'joinLink',{code});
+  await assert.rejects(request(other,'joinLink',{code}));
+  assert.equal((await request(owner,'devices')).devices.length,1);
+  await request(owner,'revoke',{id:'tablet'});
+  await assert.rejects(request(patient,'joinLink',{code}));
+  assert.deepEqual((await request(patient,'profiles')).choices,[]);
+  advance(86400001);
+  await assert.rejects(request(patient,'joinLink',{code}));
+});
+test('cold ward, real host restart, prior cursor, queued work, offline push and no plain storage',async t=>{
+  const {request,code,patient,staff,restart,advance,host,sent,path}=await fixture(t);
+  await request(staff,'subscribe',{push:randomUUID()});
+  await request(patient,'joinLink',{code});
+  const {scope}= (await request(patient,'profiles')).choices[0];
+  const send=(op,b={})=>request(patient,op,{scope,id:'job',...b});
+  advance(35000);
+  await send('request');
+  await restart();
+  assert.deepEqual(sent,['ward_refresh']);
+  assert.equal((await request(staff,'dashboard')).requests[0].id,'job');
+  await request(staff,'respond',{id:'job',op:'accept',generation:0});
+  await send('signal',{generation:1,kind:'offer',payload:{sdp:'synthetic-marker'}});
+  const poll=after=>request(staff,'poll',{id:'job',generation:1,after});
+  const prior=(await poll(0)).events[0].seq;
+  await restart();
+  assert.deepEqual(sent,['ward_refresh','ward_clear']);
+  const resume=await send('poll',{generation:1,after:prior});
+  assert.equal(resume.events[0].kind,'restart');
+  assert.ok(resume.events[0].seq>prior);
+  await send('signal',{generation:1,kind:'offer',payload:{generation:2}});
+  assert.equal((await poll(prior)).events[0].payload.generation,2);
+  assert.throws(()=>workspaceDb(path,randomBytes(32)));
+  for(const marker of [staff,patient,code,'Synthetic tablet','synthetic-marker','facility'])
+    assert.equal(readFileSync(path).includes(marker),false);
+  await host().revoke(fingerprint(staff));
+  await assert.rejects(poll(0));
+});
+test('failed write rolls back and an old state without delivery or cursor fields reopens',async t=>{
+  const {path,key}=await fixture(t);
+  const db=workspaceDb(path,key);
+  try{
+    await assert.rejects(db.tx(s=>{delete s.wards;throw Error('interrupted')}));
+    assert.equal(await db.tx(s=>s.wards['facility/room'].admin),'admin');
+  }finally{db.close()}
+});

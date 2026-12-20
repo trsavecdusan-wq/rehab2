@@ -14,13 +14,17 @@ function sameLocal(a,b){
 }
 
 function check(value,status=403){if(!value)throw Object.assign(new Error('Denied'),{status})}
-export function createWorkspace({access,desk,readApproved,authenticate,ice=callIce,now=Date.now,notify=async()=>{}}){
+export function createWorkspace({access,desk,readApproved,authenticate,ice=callIce,now=Date.now,notify=async()=>{},operations=null}){
   const resolve=authenticate??sessionDirectory(readApproved,now);
   const media=wardMedia(desk,ice,now);
-  const {pulse,watch}=wardNotifications(desk,notify);
+  const {pulse,watch}=wardNotifications(desk,notify,!!operations);
   async function handle(action,b,token){
     check(typeof token==='string' && token.length>=32,401);
+    check(b&&typeof b==='object'&&!Array.isArray(b),400);
+    if(operations&&action==='joinLink')return operations.link(action,b,token);
     const scopes=await resolve(token);
+    if(operations&&action==='profiles'&&scopes.length===0&&await operations.joinable(token,b.localProfile))
+      return {choices:[],joinable:true};
     check(Array.isArray(scopes)&&scopes.length,401);
     if(action==='profiles'){
       const choices=[];
@@ -51,6 +55,10 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
       return desk.stats(...unit,principal);
     }
     if(role==='employee'){
+      if(action==='subscribe'&&operations){
+        await desk.checkAssignment(...staff);
+        return operations.subscribe(a,token,b);
+      }
       if(action==='dashboard'){
         await desk.heartbeat(...staff);
         const view=await desk.dashboard(...staff);
@@ -66,10 +74,15 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
     }else{
       if(role==='patient')check(session?.id===device);
       const view=await access.menu(profile,principal,role,session);
+      if(action==='selectLocal'&&role==='caregiver'&&view.capabilities.includes('manageProfile')){
+        check(safeId(a.localProfile));
+        return {target:a.localProfile};
+      }
       if(action==='menu')return {role,plan:view.plan,capabilities:view.capabilities,
         localMatch:sameLocal(a,b),
         ward:role==='patient'&&!!org&&!!ward};
       if(role==='caregiver'&&view.capabilities.includes('devices')){
+        if(action==='issueLink'&&operations)return operations.link(action,b,token);
         if(action==='devices')return {devices:await access.devices(profile,principal)};
         if(action==='invite'){
           check(typeof b.name==='string' && b.name.trim() && b.name.length<=80 && !/[\x00-\x1f\x7f]/.test(b.name),400);

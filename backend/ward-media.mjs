@@ -20,6 +20,7 @@ export function wardMedia(desk,ice,now=Date.now){
     const side=patient?'patient':'peer';
     const generation=b.generation;
     const key=[org,ward,b.id,generation].join('/');
+    prune();
     const snapshot=await desk.run(org,ward,(w,time,s)=>{
       const c=w.jobs[b.id];requireState(c);
       if(patient){
@@ -39,19 +40,27 @@ export function wardMedia(desk,ice,now=Date.now){
       // A staff acknowledgment is never consent to a video session.
       requireState(c.symbol==null,403);
       requireState(c.state==='active',409);
-      return {id:c.id,state:'accepted'};
+      // Commit only a high-water mark. After a host restart replay no stale
+      // descriptions. Even a v1 client with a nonzero cursor sees a restart.
+      const lost=!rooms.has(key) && c.cursorGeneration===generation && c.cursor>0;
+      if(c.cursorGeneration!==generation){c.cursorGeneration=generation;c.cursor=0}
+      if(lost)c.cursor++;
+      if(operation==='signal')c.cursor++;
+      return {id:c.id,state:'accepted',restart:lost?c.cursor-(operation==='signal'?1:0):0,seq:c.cursor};
     });
-    prune();
     if(operation==='status')return snapshot;
     if(operation==='end'){rooms.delete(key);return snapshot}
-    if(operation==='ice')return ice();
-    if(operation==='consent')return {enabled:false};
+
     const room=rooms.get(key)??{events:[],size:0};
     room.until=now()+120000;rooms.set(key,room);
+    const {restart,seq,...view}=snapshot;
+    if(restart)room.events.push({seq:restart,kind:'restart',from:'peer',payload:{}});
+    if(operation==='ice')return ice();
+    if(operation==='consent')return {enabled:false};
     if(operation==='poll'){
       const after=b.after??0;
       requireState(Number.isSafeInteger(after)&&after>=0,400);
-      return {...snapshot,events:room.events.filter(e=>e.from!==side && e.seq>after).slice(0,32),
+      return {...view,events:room.events.filter(e=>e.from!==side && e.seq>after).slice(0,32),
         consent:false,transcripts:[],transcription:false};
     }
     requireState(operation==='signal' && ['offer','answer','ice','restart'].includes(b.kind),400);
@@ -59,7 +68,7 @@ export function wardMedia(desk,ice,now=Date.now){
     requireState(b.payload && typeof b.payload==='object' && !Array.isArray(b.payload),400);
     const bytes=Buffer.byteLength(JSON.stringify(b.payload));
     requireState(bytes<=60000 && room.size+bytes<=2000000 && room.events.length<2000,413);
-    room.events.push({seq:room.events.length+1,from:side,kind:b.kind,payload:structuredClone(b.payload)});
+    room.events.push({seq,from:side,kind:b.kind,payload:structuredClone(b.payload)});
     room.size+=bytes;
     return {sent:true};
   };

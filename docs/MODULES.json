@@ -375,6 +375,50 @@
       "test": "workspace.test.mjs",
       "target": "isolated",
       "maxLines": 100
+    },
+    "workspace-host": {
+      "responsibility": "Private single-host composition and approved delivery targets",
+      "version": 1,
+      "api": [
+        "openWorkspaceHost"
+      ],
+      "uses": [
+        "workspace-db",
+        "profile-access",
+        "ward-desk",
+        "workspace",
+        "workspace-link",
+        "patient-devices",
+        "ward-routing"
+      ],
+      "test": "workspace-host.test.mjs",
+      "target": "isolated",
+      "maxLines": 160
+    },
+    "workspace-db": {
+      "responsibility": "Atomic encrypted SQLite state",
+      "version": 1,
+      "api": [
+        "workspaceDb"
+      ],
+      "uses": [],
+      "test": "workspace-host.test.mjs",
+      "target": "isolated",
+      "maxLines": 160
+    },
+    "workspace-link": {
+      "responsibility": "Approved device enrollment with expiring single-use invitation",
+      "version": 1,
+      "api": [
+        "fingerprint",
+        "linking"
+      ],
+      "uses": [
+        "patient-devices"
+      ],
+      "test": "workspace-host.test.mjs",
+      "target": "isolated",
+      "maxLines": 160
     }
   }
 }
