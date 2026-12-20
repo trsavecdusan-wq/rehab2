@@ -151,7 +151,7 @@ jobs:
             sudo apt-get -qq update
             sudo apt-get -y --no-install-recommends install libpulse0
           fi
-          if test "$ONLY_LAYOUT" = 1; then
+          if test "$ONLY_LAYOUT" = 1 || test "$CONTACT_FIXTURE" = 1; then
             config="$ANDROID_AVD_HOME/disposable868.avd/config.ini"
             sed -i -E '/^hw.lcd.(width|height|density)\s*=/d' "$config"
             printf '\nhw.lcd.width=1600\nhw.lcd.height=2400\nhw.lcd.density=320\n' >> "$config"

@@ -56,7 +56,7 @@ def main():
     def surface(width,height,contact_code=None):
         size=sh("wm","size")
         sizes=[tuple(map(int,t)) for t in re.findall(r"(\d+)x(\d+)",size)]
-        require(sizes and sizes[-1]==(width,height),"wrong Android logical display")
+        require(sizes and sizes[-1]==(width,height),f"wrong Android logical display: {sizes} requested {width}x{height}")
         # Only the localized negative action of the known one-off import
         # offer. Never open an import, accept permissions or log UI text.
         offers=[]
@@ -174,6 +174,7 @@ def main():
         marker="/sdcard/Android/data/com.rehab2/files/f1-recovery-test.txt"
         layouts = []
         launches = []
+        contact_results = []
         layout_only = set(pins)=={"11288"}
         order=[]
         for n in ([11288] if layout_only else [code,11288,11289] if "11289" in pins else [code,11288]):
@@ -213,7 +214,7 @@ def main():
                     print("Verified synthetic external marker",n)
                 launches.append(bool(sh("pidof",PKG)))
                 if contact:
-                    require(visible,"contact role not preserved")
+                    contact_results.append(bool(visible))
                 if n==11288:
                     layouts.append(bool(visible))
                     order.append(visible)
@@ -221,6 +222,8 @@ def main():
                 sh("am","force-stop",PKG)
         print("Launches still running",launches,"Contact surfaces" if contact else "Candidate grid geometry",layouts)
         require(all(launches),"guest process stopped")
+        if contact:
+            require(len(contact_results)==4 and all(contact_results),"contact surfaces not verified across all steps")
         require(layouts and all(layouts),"grid not verified")
         if not layout_only:
             require("11289" in pins,"rollback blocked")
