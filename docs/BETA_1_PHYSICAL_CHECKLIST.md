@@ -1,4 +1,8 @@
-# BETA 1 · sprejem na treh napravah
+# BETA 1 · fizični sprejem
+
+Za 1098 uporabi [postopek štirih naprav](BETA_1_HANDOFF_1098.md) in [88 zahtev](BETA_1_PHYSICAL_88.csv). Spodnji postopek je zgodovinska osnova za prve tri naprave. Xiaomi je ločen in vedno brez USB.
+
+## Prvotni sprejem na treh napravah
 
 Stanje je NEIZVEDENO. Ta seznam se uporabi v poznejši, ločeno odobreni fazi. Nobena točka ne dovoljuje namestitve, spremembe produkcije, javnega OTA, uporabe dejanskega profila ali klica tretji osebi. Dokaze o posamezni funkciji poveži z ID v registru in točnim commitom. Dokaz iz prejšnje različice ostane zgodovinski.
 

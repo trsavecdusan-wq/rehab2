@@ -15,6 +15,18 @@ def save(path, data):
 
 
 class ModelTests(unittest.TestCase):
+    def test_release_routes_are_distinct_and_not_authorizations(self):
+        self.assertEqual(gate.release_spec("1094"),(gate.SOURCE,gate.TARGET))
+        commit,target=gate.release_spec("1098")
+        self.assertEqual(commit,"30f3c2e1a6daa946cc9ea5be26b3eedecc39a845")
+        self.assertEqual(target,gate.NEXT)
+        info=gate.read(Path(__file__).resolve().parents[2]/"docs/BETA_1_PRIVATE_INPUTS_1098.json")
+        self.assertFalse(any(info[k] for k in ("approvedForSigning","approvedForInstall","approvedForPublication")))
+        self.assertFalse(info["reviewedDebugBuild"]["installableUpgrade"])
+        self.assertNotEqual(info["historicalCertificateSha256"],info["reviewedDebugBuild"]["certificateSha256"])
+        self.assertEqual({row["model"] for row in info["targets"] if row["installation"]=="HOLD"},set(gate.FLEET))
+        self.assertEqual([x["codes"] for x in info["preserve"]],[[11282,11283],[11284,11285]])
+
     def setUp(self):
         scope = dict(device=gate.MODELS[0], artifact="a"*64, model="b"*64, system="c"*64,
                      language="uk", channel="ambient")

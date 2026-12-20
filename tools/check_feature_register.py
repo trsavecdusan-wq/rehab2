@@ -66,9 +66,17 @@ def check_acceptance_rules():
     print("Synthetic register checks:", len(required) + 3)
 
 
+def combined_review(core_pending, extension_states):
+    outstanding = {key for key, state in extension_states.items() if state != "POTRJENO"}
+    if "S0.8" not in core_pending and outstanding:
+        raise SystemExit("BETA 1 requires individual acceptance of every extension")
+    return sorted(set(core_pending) | outstanding)
+
+
 def check_extensions():
     expected = set("ROLE01 ROLE02 ROLE03 DEV01 DEV02 DEV03 DEV04 DEV05 SET01 SET02 SET03 SET04 DIST01 DIST02 LIC01 LIC02 LIC03 LIC04 ORG01 ORG02 ORG03 DESK01 DESK02 DESK03 DESK04 MOD01 MOD02 MOD03".split())
     registered = set()
+    stages = {}
     for line in (root / "docs/EXTENSION_REGISTER.md").read_text(encoding="utf-8").splitlines():
         if line.startswith("| ") and not line.startswith("| ID "):
             key, name, status, criterion = [s.strip() for s in line.strip("|").split("|")]
@@ -76,6 +84,7 @@ def check_extensions():
                     status not in {"NAROČENO", "DELNO", "PREVERJENO V CI", "FIZIČNO PREVERJENO", "POTRJENO"}):
                 raise SystemExit("Invalid extension " + key)
             registered.add(key)
+            stages[key] = status
     if expected != registered:
         raise SystemExit("Missing or unexpected extension " + str(sorted(expected ^ registered)))
     evidence = set()
@@ -87,13 +96,28 @@ def check_extensions():
             evidence.add(key)
     if evidence != expected:
         raise SystemExit("Extension evidence mismatch: " + str(sorted(expected ^ evidence)))
-    print("Extension register:", len(expected))
+    # A previous 60-item review must never clear the 88-item decision.
+    all_done = dict.fromkeys(expected, "POTRJENO")
+    for item in expected:
+        for state in ("DELNO", "PREVERJENO V CI", "FIZIČNO PREVERJENO"):
+            fixture = {**all_done, item: state}
+            if combined_review(["S0.8"], fixture) != sorted(["S0.8", item]):
+                raise SystemExit("Missing extension in open report")
+            try:
+                combined_review([], fixture)
+            except SystemExit:
+                continue
+            raise SystemExit("Premature acceptance allowed with " + item)
+    if combined_review([], all_done):
+        raise SystemExit("Complete synthetic extension review failed")
+    print("Extension register:", len(expected), "early acceptance blocks:", 3*len(expected))
+    return stages
 
 
 if __name__ == "__main__":
-    check_extensions()
+    stages = check_extensions()
     from check_android_contracts import verify as verify_android_contracts
     verify_android_contracts()
-    pending = review(text)
+    pending = combined_review(review(text), stages)
     check_acceptance_rules()
     print(version, "open:", ", ".join(pending))

@@ -19,6 +19,7 @@ javac -encoding UTF-8 -cp "$cp" -d "$out" tools/CompareProfileArchives.java test
 java -Xmx192m -cp "$cp" com.rehab2.data.CompareProfileArchivesTest
 
 python3 tests/beta-s0/test_beta_evidence.py
+node --test tests/beta-s0/private-distribution.test.mjs
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/PlatformAtomicFiles.java" "$src/data/RecoverableFileStore.java" "$src/patient/PatientImageStore.java" "$src/patient/PatientProfileSwitcher.java" tests/patient-images/PatientProfileSwitcherTest.java
 java -cp "$cp" PatientProfileSwitcherTest

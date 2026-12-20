@@ -2,6 +2,14 @@
 
 [Neaktivna predloga SL/UK](distribution/preview.html) je ločena od strežnika, javnih strani in OTA. Nima odjemalske kode, povezave do APK-ja ali samodejnega odpiranja. Začetno stanje je zaprt prenos. Nobene izdaje, spremembe vidnosti ali pogodbe o plačevanju ni.
 
+## Zasebna ponudba za nadzorovan preizkus
+
+`tools/private-distribution.mjs` ima samo vmesnik `renderPrivateOffer`. Vrne statični predogled SL/UK in relativno pot do predhodno pregledanega APK. Ne ustvarja datotek, ne odpira strežnika, ne podpisuje, ne objavlja in ne dovoli namestitve. [Sintetični preizkus](../tests/beta-s0/private-distribution.test.mjs) prikazuje pogodbo vhodov. Zasebni odločitvi o pravicah in distribuciji imata ločena javna ključa Ed25519 iz zaupanja vredne konfiguracije. Nikoli ju ne prevzemi iz ponudbe.
+
+Podpisan popis pravic mora pokriti vsak element neodvisnega inventarja APK skupaj s spremembami, pripisom, zasebno distribucijo, dokazilom in iztekom. Zahteva podatek o trženju, dovoljenja za trženje ne podeli. Ponudba zajema kanal, čas, odtis podpisnika, paket, ime in kodo, minimalni SDK, izvor, dolžino, odtis artefakta ter odtis popisa. Primerjaj jo z dejansko lokalno preverbo paketa, pregledano različico in najvišjo prejšnjo kodo. Vsebina podpisov je natančni UTF-8 zapis JSON brez odvečnih presledkov s predpono iz pogodbe. Izdateljev, dejanskih ključev, prenosa in podatkov v tej fazi ni.
+
+Po odobritvi mora zasebni gostitelj sam preverjati prejemnika in dovoljenje ob vsakem zahtevku za stran in datoteko, ustaviti dostop po izteku ali preklicu in preprečiti javno predpomnjenje. Relativna pot ali poznavanje odtisa ni dovoljenje. Tudi po uspešni preverbi ponudbe veljajo vsi pogoji [obnovitve](BETA_1_HANDOFF_1098.md).
+
 ## Dostava
 
 - Loči pravice do zasebnega razvoja, odobritve in podpisa od pravice objave v ločenem skladišču artefaktov. Trenutna vidnost repozitorija ostane enaka. Spletna stran in aplikacija nikoli ne dobita dostopa do podpisnih ključev, kode, kopij, osebnih slik ali poverilnic.
