@@ -382,3 +382,56 @@ test('Membership over twelve uses per-device authorization, not a tablet count',
   assert.equal(routes.targets(devices[0].owner,'p0_friend',{patientDevices}).length,25);
   assert.throws(()=>callProfiles([[...devices,devices[0]]]));
 });
+
+test('1100 legacy admin invitation enrolls just one additional phone, survives restart and preserves both routes',async()=>{
+ const {store,first}=await setup();
+ const owner=hash(a),contact='first_friend',from=Date.now();
+ const grant={owner,contact,relationship:hash(phone),grant:hash('synthetic permit'),from,until:from+36*3600000};
+ let time=from;
+ const sent=[];
+ const boot=(row=grant)=>createCalls({groups:[group],store,enrollments:JSON.stringify(row?[row]:[]),
+   now:()=>time,push:async(token,id,event)=>{sent.push(token[0]+event);return {sent:true}}});
+ const admin=(api,op,t=a)=>api(op,t===a?{profile:'first',contact}:{profile:'second',contact:'second_friend'},t,true);
+ const next='e'.repeat(64),extra=owner+'.'+next;
+ await assert.rejects(first('invite'),{status:409});
+ await assert.rejects(admin(boot(),'invite',b),{status:403});
+ await assert.rejects(admin(boot({...grant,relationship:hash('different')}),'invite'),{status:409});
+ await assert.rejects(admin(boot({...grant,from:from+1}),'invite'),{status:409});
+ const {invite,expiresIn}=await admin(boot(),'invite');
+ assert.equal(expiresIn,86400);
+ const claim=api=>api('claim',{invite,secret:next},extra,false);
+ await assert.rejects(admin(boot(),'invite'),{status:409});
+ await assert.rejects(claim(boot(null)),{status:403});
+ await assert.rejects(claim(boot({...grant,grant:hash('different')})),{status:403});
+ assert.equal((await claim(boot())).approved,true);
+ await assert.rejects(claim(boot()),{status:410});
+ await assert.rejects(admin(boot(),'invite'),{status:409});
+ const api=boot(null);
+ const phones=[phone,extra].map(t=>(op,p={})=>api(op,p,t,false));
+ for(const client of phones)assert.equal((await client('status')).approved,true);
+ await phones[1]('registerPush',{token:'q'.repeat(32)});
+ const {id}=await admin(api,'start',b);
+ await tick();assert.deepEqual(sent,['pring','qring']);
+ const race=await Promise.allSettled(phones.map(f=>f('accept',{id})));
+ assert.deepEqual(race.map(r=>r.value?.accepted||r.reason.status),[true,409]);
+ await tick();assert.deepEqual(sent,['pring','qring','qend']);
+ await assert.rejects(phones[1]('end',{id}),{status:409});
+ await phones[0]('end',{id});await tick();sent.length=0;
+ const back=await phones[1]('start');await tick();
+ assert.deepEqual(sent,['aring','bring']);
+ await api('accept',{profile:'first',contact,id:back.id},a,true);
+ await tick();assert.deepEqual(sent,['aring','bring','bend']);
+ await phones[1]('end',{id:back.id});
+ for(const client of phones)assert.equal((await client('history')).history.length,2);
+});
+test('Legacy replacement issued before grouping cannot displace the confirmed phone',async()=>{
+ const {store}=await setup();
+ const data={profile:'first',contact:'first_friend'};
+ const old=createCalls({groups:[],store});
+ const {invite}=await old('invite',data,a,true);
+ const grouped=createCalls({groups:[group],store});
+ const secret='f'.repeat(64);
+ await assert.rejects(grouped('claim',{invite,secret},hash(a)+'.'+secret,false),{status:409});
+ assert.equal((await grouped('status',{},phone,false)).approved,true);
+ assert.throws(()=>createCalls({enrollments:'malformed',store}),/^Error: Invalid phone enrollment policy$/);
+});

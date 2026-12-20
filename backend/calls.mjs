@@ -1,5 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto';
-import {callProfiles} from './call-profiles.mjs';
+import {callProfiles,phoneEnrollments} from './call-profiles.mjs';
 import {callIce} from './call-ice.mjs';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
@@ -26,8 +26,21 @@ function deviceName(value){
   return value.trim();
 }
 // Management requires a trusted server-side grant, never a flag sent by the client.
-export function createCalls({managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
+export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]',managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
+  const enrollment=phoneEnrollments(enrollments);
+  async function addInvitation(owner,r,c,name,approval){
+    const at=now();
+    if(c.inviteHash && c.inviteExpires>at)fail(409,'Invitation already pending');
+    const code=owner+'.'+id();
+    const seconds=Math.min(INVITATION_TTL_SECONDS,approval?Math.floor((approval.until-at)/1000):Infinity);
+    if(seconds<1)fail(403,'Expired approval');
+    c.additionalInvite={relationship:c.peerHash,name,...(approval?{grant:approval.grant}:{})};
+    c.inviteHash=hash(code);c.inviteExpires=at+seconds*1000;
+    delete c.inviteApproved;
+    await save(owner,r);
+    return {invite:code,expiresIn:seconds,localizedPages:1};
+  }
   // Explicit, single-use photo rendezvous. No persistence, notification or queue
   // in the profile/call record. Only opaque ciphertext crosses this boundary.
   const deliveries=new Map();
@@ -183,16 +196,21 @@ export function createCalls({managePeerDevices=()=>false,groups=JSON.parse(proce
       if(Object.values(r.contacts).some(x=>x.peerHash===incoming || authorizedPeer(x,incoming)))fail(409,'Credential already paired');
       if(c.additionalInvite){
         const pending=c.additionalInvite;
-        if(!c.approved || pending.relationship!==c.peerHash ||
-           await managePeerDevices({owner,contact:key,action:'claim',principal:owner})!==true)
+        const authorized=pending.grant
+          ? profiles.grouped(owner)&&enrollment(owner,key,c,now())?.grant===pending.grant
+          : await managePeerDevices({owner,contact:key,action:'claim',principal:owner})===true;
+        if(!c.approved || pending.relationship!==c.peerHash || !authorized)
           fail(403,'Device invitation no longer authorized');
         if([...calls.values()].some(v=>v.owner===owner&&v.contact===key))fail(409,'Wait until call ends');
         const next={id:id(),name:pending.name,credential:incoming};
         (c.extraDevices??=[]).push(next);
+        if(pending.grant)(c.consumedGrants??=[]).push(pending.grant);
         delete c.inviteHash;delete c.inviteExpires;delete c.additionalInvite;
         await save(owner,r);
         return {contact:key,confirmation:c.confirmation,pending:false,approved:true,language:c.language||'sl',patientName:c.patientName||''};
       }
+      if(c.peerHash && (profiles.grouped(owner)||c.consumedGrants?.length||c.extraDevices?.length))
+        fail(409,'Stale replacement invitation');
       delete c.primaryDisabled;delete c.extraDevices;delete c.primaryName;
       discardPhoto(owner+':'+key);cancelReviews(owner,key);
       delete c.peerPush;c.peerHash=hash(credential);c.approved=c.inviteApproved===true;delete c.inviteApproved;c.confirmation=hash(credential).slice(0,8).toUpperCase();delete c.inviteHash;delete c.inviteExpires;
@@ -307,15 +325,7 @@ export function createCalls({managePeerDevices=()=>false,groups=JSON.parse(proce
       if(b.op==='list')return {devices:[
         ...(c.primaryDisabled?[]:[{id:'original',name:c.primaryName||''}]),
         ...(c.extraDevices||[]).map(({id,name})=>({id,name}))]};
-      if(b.op==='invite'){
-        if(c.inviteHash && c.inviteExpires>now())fail(409,'Invitation already pending');
-        const code=owner+'.'+id();
-        c.additionalInvite={relationship:c.peerHash,name:deviceName(b.name)};
-        c.inviteHash=hash(code);c.inviteExpires=now()+INVITATION_TTL_SECONDS*1000;
-        delete c.inviteApproved;
-        await save(owner,r);
-        return {invite:code,expiresIn:INVITATION_TTL_SECONDS,localizedPages:1};
-      }
+      if(b.op==='invite')return addInvitation(owner,r,c,deviceName(b.name));
       const original=b.deviceId==='original'&&!c.primaryDisabled;
       const extra=c.extraDevices?.find(d=>d.id===b.deviceId);
       if(!original&&!extra)fail(404,'Unknown device');
@@ -339,7 +349,13 @@ export function createCalls({managePeerDevices=()=>false,groups=JSON.parse(proce
     }
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
-      if(c.extraDevices?.length || c.primaryDisabled || c.additionalInvite&&c.inviteExpires>now())
+      if(c.peerHash && profiles.grouped(owner)){
+        const approval=enrollment(owner,contact,c,now());
+        if(!approval||!c.approved||route.secondary||principal!==owner||!route.visible?.(contact))
+          fail(409,'Additional device approval required');
+        return addInvitation(owner,r,c,'',approval);
+      }
+      if(c.consumedGrants?.length || c.extraDevices?.length || c.primaryDisabled || c.additionalInvite&&c.inviteExpires>now())
         fail(409,'Manage paired devices individually');
       delete c.additionalInvite;
       const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+INVITATION_TTL_SECONDS*1000;c.inviteApproved=true;
