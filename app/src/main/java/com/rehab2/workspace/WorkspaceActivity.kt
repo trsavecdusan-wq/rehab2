@@ -37,6 +37,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private fun track(d:android.app.Dialog){ dialogs?.dismiss();dialogs=d }
     private var scanned:String?=null
     private var reading=false
+    private var requestedRole=""
     private val reader=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){ result->
         if(reading && result.resultCode==RESULT_OK && ::client.isInitialized && client.current()){
             scanned=InvitationQr.deviceCode(result.data?.getStringExtra("value").orEmpty(),com.rehab2.aac.LiveBackend.url(this))
@@ -110,7 +111,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         io.execute {
             val result=runCatching { client.send(selected,op,body) }
             runOnUiThread {
-                if (!active || epoch!=token || isFinishing) return@runOnUiThread
+                if (!active || epoch!=token || selected!=scope || isFinishing) return@runOnUiThread
                 if(!client.current()){ finish();return@runOnUiThread }
                 result.mapCatching(done).onFailure {
                     alert.clear()
@@ -154,14 +155,18 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 val requested=data.optString("joinRole","patient")
                 check(requested in setOf("patient","contact","therapist","caregiver","employee"))
                 label(t(requested))
-                button("join"){reading=true;reader.launch(Intent(this,InvitationReader::class.java))}
+                button("join"){requestedRole=requested;reading=true;reader.launch(Intent(this,InvitationReader::class.java))}
+                button("enterLink"){
+                    panels().readLink{token->requestedRole=requested;scanned=token;choose()}
+                }
                 val guard=epoch
-                if(code!=null)track(android.app.AlertDialog.Builder(this).setMessage(t("join")+" · "+t(requested))
+                if(code!=null && requestedRole!=requested)label(t("invalid"))
+                if(code!=null && requestedRole==requested)track(android.app.AlertDialog.Builder(this).setMessage(t("join")+" · "+t(requested))
                     .setNegativeButton(t("cancel"),null)
                     .setPositiveButton(t("confirm")){_,_->
                         if(guard==epoch&&active&&client.current()){
                             page("working")
-                            send("joinLink",JSONObject().put("code",code)){choose()}
+                            send("joinLink",JSONObject().put("code",code).put("expectedRole",requested)){choose()}
                         }
                     }.show())
             }
@@ -187,16 +192,17 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 button("refresh"){ openRole() }
             }
             else->send("menu"){ view ->
+                val allowed=WorkspaceMenu.allowed(role,view,CallNetwork.peer(this))
                 if(wardOnly) {
-                    if (role=="patient" && view.optBoolean("ward") && view.optBoolean("localMatch")) wardMenu(view)
+                    if ("department" in allowed) wardMenu(view)
                     else page("unavailable")
                     return@send
                 }
                 page(role)
                 label(t("plan")+" · "+view.getString("plan"))
                 if(role=="caregiver") {
-                    button("devices"){ panels().devices() }
-                    if(!view.optBoolean("localMatch") && !CallNetwork.peer(this))button("switch"){
+                    if("devices" in allowed)button("devices"){ panels().devices("invite" in allowed) }
+                    if("switch" in allowed)button("switch"){
                         val selected=scope
                         val guard=epoch
                         com.rehab2.security.AdminAccess.require(this){
@@ -209,10 +215,12 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                             }
                         }
                     }
-                    if(view.optBoolean("localMatch") && !CallNetwork.peer(this))button("setup"){
+                    if("setup" in allowed)button("setup"){
+                        val guard=epoch
+                        val selected=scope
                         com.rehab2.security.AdminAccess.require(this) {
-                            if(active && role=="caregiver")send("menu"){ fresh ->
-                                if (fresh.optBoolean("localMatch") && fresh.optString("role")=="caregiver")
+                            if(active && guard==epoch && selected==scope && role=="caregiver" && client.current())send("menu"){ fresh ->
+                                if ("setup" in WorkspaceMenu.allowed(role,fresh,CallNetwork.peer(this)))
                                     startActivity(Intent(this,com.rehab2.PatientSetupWizardActivity::class.java))
                                 else leaveAndReturn()
                             }
@@ -220,28 +228,25 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                     }
                 }
                 if(role=="patient"){
-                    if(view.optBoolean("localMatch") && !CallNetwork.peer(this))button("communicate"){
+                    if("communicate" in allowed)button("communicate"){
                         startActivity(Intent(this,com.rehab2.MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                     } else label(t("unavailable"))
-                    if(view.optBoolean("ward") && view.optBoolean("localMatch"))button("department"){
+                    if("department" in allowed)button("department"){
                         page("working")
                         send("menu"){ fresh ->
-                            if(fresh.optBoolean("ward") && fresh.optBoolean("localMatch") &&
-                                fresh.optString("role")=="patient")wardMenu(fresh)
+                            if("department" in WorkspaceMenu.allowed(role,fresh,CallNetwork.peer(this)))wardMenu(fresh)
                             else page("unavailable")
                         }
                     }
                 }
-                val rights=view.getJSONArray("capabilities")
-                val allowed=(0 until rights.length()).map { rights.getString(it) }
-                if(role=="contact" && "call" in allowed || role=="therapist" && "lesson" in allowed){
+                if("callback" in allowed || "lesson" in allowed){
                     button(if(role=="contact")"callback" else "lesson"){
                         page("working")
                         send("propose",JSONObject().put("id",UUID.randomUUID().toString())){panels().offers()}
                     }
                     button("inbox"){panels().offers()}
-                } else if(role=="patient" && view.optBoolean("localMatch") && !CallNetwork.peer(this)){
+                } else if("inbox" in allowed){
                     button("inbox"){panels().offers()}
                 } else if(role=="therapist" || role=="contact")label(t("unavailable"))
             }

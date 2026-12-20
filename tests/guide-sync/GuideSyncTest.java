@@ -1219,6 +1219,39 @@ public class GuideSyncTest {
             guide.answer(id,"uk",p,System.currentTimeMillis(),"ambient",()->true);
         ok(guide.rankAnswers(ids,"call","uk").equals(ids));
         ok(guide.rankAnswers(ids,"call","uk",cold).equals(ids) && calls.get()==0);
+        // Exercise the same optional attachment used by ambient and call offers.
+        var tiers=AnswerTierSession.INSTANCE;
+        var build=new AnswerTierSession.Build("fixture","a".repeat(64),"b".repeat(64),"c".repeat(64));
+        var system=new java.util.concurrent.atomic.AtomicReference<>(build);
+        long now=android.os.SystemClock.elapsedRealtime();
+        var report=new AnswerTierSession.Measurement(build,"uk","call",20,64,true,true,now+5000);
+        var permit=new java.util.concurrent.atomic.AtomicBoolean(true);
+        var localScope=new AnswerPolicy.Session(owner,p.getRevision(),guide.since(),true,false,false,false,"uk","call",actor);
+        var paid=new java.util.concurrent.atomic.AtomicInteger();
+        AnswerPolicy.Tier ready=v->List.of("tea");
+        var attachment=new AnswerTierSession.Attachment(request,report,system::get,permit::get,ready,ready,()->paid.incrementAndGet()==1,now+5000);
+        ok(!tiers.attach(new AnswerTierSession.Attachment(request,null,system::get,permit::get,ready,null,null,now+5000)));
+        ok(!tiers.attach(new AnswerTierSession.Attachment(request,report,system::get,permit::get,null,ready,null,now+5000)));
+        ok(tiers.attach(attachment));
+        ok(tiers.forQuestion(localScope,ids,()->false)==null);
+        ok(guide.rankAnswers(ids,"call","uk",tiers.forQuestion(localScope,ids,()->true)).equals(preferred));
+        var stale=tiers.forQuestion(localScope,ids,()->true);
+        system.set(new AnswerTierSession.Build("fixture","d".repeat(64),"b".repeat(64),"c".repeat(64)));
+        ok(guide.rankAnswers(ids,"call","uk",stale).equals(ids) && !tiers.attached());
+        system.set(build);
+        ok(tiers.attach(new AnswerTierSession.Attachment(request,report,system::get,permit::get,v->null,ready,
+            ()->paid.incrementAndGet()==1,now+5000)));
+        ok(guide.rankAnswers(ids,"call","uk",tiers.forQuestion(localScope,ids,()->true)).equals(preferred));
+        permit.set(false);
+        ok(tiers.forQuestion(localScope,ids,()->true)==null && !tiers.attached() && paid.get()==1);
+        permit.set(true);
+        var ambient=new AnswerPolicy.Session(owner,p.getRevision(),guide.since(),true,true,true,false,"uk","ambient",actor);
+        ok(!tiers.attach(new AnswerTierSession.Attachment(ambient,report,system::get,permit::get,ready,null,null,now+5000)));
+        var ambientReport=new AnswerTierSession.Measurement(build,"uk","ambient",20,70,true,true,now+5000);
+        ok(tiers.attach(new AnswerTierSession.Attachment(ambient,ambientReport,system::get,permit::get,ready,null,null,now+5000)));
+        ok(tiers.forQuestion(localScope,ids,()->true)==null);
+        tiers.clear();
+        ok(!tiers.attached());
         var measured=one.get();
         ok(guide.rankAnswers(ids,"call","uk",measured).equals(preferred) && calls.get()==1 && reservations.get()==0);
         ok(guide.rankAnswers(ids,"call","uk",measured).equals(ids) && calls.get()==1);
@@ -1695,6 +1728,7 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         LoadLanguagePacks.initialize(java.nio.file.Path.of("app/src/main/assets/localization"));
+        WorkspaceContractTest.run();
         AacCatalogueTest.run();
         AacTransferReviewTest.run();
         IconReferenceTest.run();

@@ -29,6 +29,15 @@ object AacObservation {
         owner = id; enabled = value
         return value
     }
+    @Synchronized fun detach(){
+        enabled=false
+        owner=""
+        revision++
+        sessionId=UUID.randomUUID().toString()
+        com.rehab2.rehabilitation.AnswerTierSession.clear()
+        com.rehab2.aac.SuggestionTiming.clear()
+        worker.queue.clear()
+    }
     /** Capture the profile with its observation choice before taking the identity lock.
      * Writers must recheck this identity under PatientImageStore.forCurrentPatient. */
     @Synchronized fun enabledPatient(context: Context): String? =
@@ -48,7 +57,7 @@ object AacObservation {
             if (isEnabled(app) && owner == expectedOwner && revision == expectedRevision) action(app)
         } } } }
     }
-    private val sessionId = UUID.randomUUID().toString()
+    @Volatile private var sessionId = UUID.randomUUID().toString()
     fun directory(context: Context) = File(File(context.noBackupFilesDir, "aac_ai_v1"),
         com.rehab2.aac.AacPatientImages.store(context).currentPatientId())
     fun initialize(context: Context) {
@@ -62,10 +71,11 @@ object AacObservation {
     @Synchronized fun setEnabled(context: Context, value: Boolean) {
         context.getSharedPreferences("aac_ai_v1", Context.MODE_PRIVATE).edit().putBoolean(key(context), value).commit()
         revision++
+        com.rehab2.rehabilitation.AnswerTierSession.clear()
         com.rehab2.aac.SuggestionTiming.clear()
         isEnabled(context)
     }
-    fun record(context: Context, screen: String, type: AacEventType, itemId: String? = null,
+    @Synchronized fun record(context: Context, screen: String, type: AacEventType, itemId: String? = null,
                pageId: String, gridSize: Int, languageCode: String, sentenceIds: List<String> = emptyList()) {
         if (!isEnabled(context)) return
         com.rehab2.aac.LiveTestSession.record("communicator_event", "$screen $type item=$itemId page=$pageId language=$languageCode")

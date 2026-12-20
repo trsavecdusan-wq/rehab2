@@ -1,4 +1,5 @@
 {
+  "workspace.enterLink": "Vnesi povezavo povabila",
   "workspace.parcel.open": "Pošlji pregledani katalog",
   "workspace.parcel.review": "Pošlji samo potrjeni šifrirani paket catalog.nrc napravam tega profila za ločen pregled. Trenutna mreža in osebne slike se ne spremenijo.",
   "workspace.parcel.send": "Pošlji za pregled",

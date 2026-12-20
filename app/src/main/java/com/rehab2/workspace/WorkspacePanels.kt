@@ -71,10 +71,32 @@ internal class WorkspacePanels(private val host:Activity,private val ui:Port,pri
                 }.show())
         }
     }
-    fun devices(){
+    fun readLink(submit:(String)->Unit){
+        val guard=ui.revision()
+        val field=EditText(host).apply{
+            isSingleLine=true
+            isSaveEnabled=false
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            if(android.os.Build.VERSION.SDK_INT>=26)importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
+        val dialog=android.app.AlertDialog.Builder(host).setTitle(t("enterLink")).setView(field)
+            .setNegativeButton(t("cancel"),null).setPositiveButton(t("confirm"),null).create()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.setOnDismissListener{field.text.clear()}
+        dialog.show()
+        ui.track(dialog)
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+            if(!ui.valid(guard)){dialog.dismiss();return@setOnClickListener}
+            val token=InvitationQr.deviceCode(field.text.toString(),com.rehab2.aac.LiveBackend.url(host))
+            if(token==null){field.error=t("invalid");return@setOnClickListener}
+            dialog.dismiss()
+            submit(token)
+        }
+    }
+    fun devices(inviteAllowed:Boolean){
         ui.send("devices"){ data ->
             ui.page("devices")
-            listOf("patient","contact","caregiver","therapist").forEach { invite(it) }
+            if(inviteAllowed)listOf("patient","contact","caregiver","therapist").forEach { invite(it) }
             val entries=data.getJSONArray("devices")
             for(i in 0 until entries.length()){
                 val d=entries.getJSONObject(i)
@@ -84,14 +106,14 @@ internal class WorkspacePanels(private val host:Activity,private val ui:Port,pri
                 val field=EditText(host).apply{setText(d.getString("name"));isSingleLine=true;isSaveEnabled=false}
                 ui.field(field)
                 ui.button("rename"){
-                    ui.send("rename",JSONObject().put("id",d.getString("id")).put("name",field.text.toString())){devices()}
+                    ui.send("rename",JSONObject().put("id",d.getString("id")).put("name",field.text.toString())){devices(inviteAllowed)}
                 }
                 ui.button("revoke"){
                     val guard=ui.revision()
                     ui.track(android.app.AlertDialog.Builder(host).setTitle(t("revoke"))
                         .setMessage(d.getString("name")).setNegativeButton(t("cancel"),null)
                         .setPositiveButton(t("confirm")){_,_->
-                            if(ui.valid(guard))ui.send("revoke",JSONObject().put("id",d.getString("id"))){devices()}
+                            if(ui.valid(guard))ui.send("revoke",JSONObject().put("id",d.getString("id"))){devices(inviteAllowed)}
                         }.show())
                 }
             }

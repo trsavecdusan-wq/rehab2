@@ -76,7 +76,7 @@ object LiveQuestionChoices {
             val available=catalog.keys
             val decision=com.rehab2.calls.CallQuestionIds.contextual(text,available,names,prior,endedAt)
             val memory=if(decision?.reason=="open_choices")
-                AnswerMemory.offer(c,owner,decision.language,decision.ids,actor) else null
+                AnswerMemory.offer(c,owner,decision.language,decision.ids,actor,capture=::authorized) else null
             val ranked=memory?.ids ?: decision?.ids.orEmpty()
             main.post {
                 if(epoch!=revision || !authorized() ||

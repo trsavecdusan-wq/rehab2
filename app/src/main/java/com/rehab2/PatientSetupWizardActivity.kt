@@ -62,6 +62,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
         owner = com.rehab2.calls.CallContactStore.patient(this)
         setup=runCatching { com.rehab2.aac.SetupSession.open(this,owner) }.getOrElse {
@@ -375,6 +376,9 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun saveSelectedPatientPhoto(uri: Uri): Boolean {
+        draftPhoto?.fill(0)
+        draftPhoto=null
+        draftExtension=""
         if (owner != com.rehab2.calls.CallContactStore.patient(this)) return false
         return runCatching {
             val bytes = contentResolver.openInputStream(uri)?.use { input ->
@@ -398,7 +402,6 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
                 else->return false
             }
             if (selectedPhotoFile?.let { it.extension!=ext }==true) return false
-            draftPhoto?.fill(0)
             draftPhoto = bytes
             draftExtension = ext
             true
@@ -422,6 +425,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun editText(hintText: String, value: String, onChange: (String) -> Unit): EditText {
         return EditText(this).apply {
+            isSaveEnabled=false
             hint = hintText
             setText(value)
             setTextColor(0xFFF4F7FA.toInt())

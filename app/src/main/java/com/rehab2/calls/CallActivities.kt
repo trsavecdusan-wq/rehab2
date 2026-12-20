@@ -202,7 +202,7 @@ internal class CallActivities(
                 offer=CallQuestionIds.offer(ids,lang,submitted)
                 if(decision.reason=="open_choices"){
                     if(!allowed())return@execute
-                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call")
+                    memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call"){allowed()}
                 }
                 (memory?.ids?:ids).mapNotNull{catalog[it]}.filter{item->AacPatientImages.resolve(a,item)?.isFile==true}
             }.getOrDefault(emptyList())

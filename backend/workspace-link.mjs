@@ -57,6 +57,7 @@ export function linking(tx,now){
     const link=s.links?.[fingerprint(b.code)];
     check(link&&time<link.expires&&safeId(b.localProfile)&&r.localProfile===b.localProfile);
     const role=link.role??'patient',owner=s.directory[link.by],p=s.patients?.[link.profile];
+    if(Object.hasOwn(b,'expectedRole'))check(b.expectedRole===role);
     const same=x=>x.approved===true&&x.role===role&&
       (role==='employee'?x.org===link.org&&x.ward===link.ward:x.profile===link.profile);
     if(role!=='employee')check(p&&p.number===link.version);

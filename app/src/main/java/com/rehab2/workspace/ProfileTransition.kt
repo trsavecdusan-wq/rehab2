@@ -12,6 +12,8 @@ internal object ProfileTransition {
         if(host.isFinishing || host.isDestroyed || CallNetwork.active!=null ||
            CallNetwork.peer(host) || CallContactStore.patient(host)!=previous) return false
         com.rehab2.rehabilitation.ChoiceOrigin.end()
+        com.rehab2.aac.ai.AacObservation.detach()
+        com.rehab2.aac.LiveQuestionChoices.stop()
         com.rehab2.rehabilitation.LessonCollections.clear()
         LiveTestSession.stop()
         com.rehab2.aac.LiveBackend.cancel()

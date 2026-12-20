@@ -25,6 +25,7 @@ internal class SetupSession(private val app:Context):SetupCommit.Host {
             val session=SetupSession(c.applicationContext)
             AacPatientImages.profiles(c).exclusive(owner){
                 session.expected=SetupCommit.stamp(session.document.readWithLegacyBackup())
+                session.initialGrid=session.gridState()
                 session.initialPhoto=session.existing()
                 session.previous=SetupCommit.stamp(session.initialPhoto?.let{session.photo(it.extension).readWithLegacyBackup()})
             }
@@ -51,17 +52,28 @@ internal class SetupSession(private val app:Context):SetupCommit.Host {
         check(target.canonicalFile==File(dir().canonicalFile,target.name))
         return RecoverableFileStore(target,16*1024*1024,{ check(it.isNotEmpty()) },replace)
     }
+    private lateinit var initialGrid:List<Int?>
+    private fun prefs()=app.getSharedPreferences("rehab2_prefs",0)
+    private fun gridState():List<Int?> {
+        val id=owner()
+        val key=if(images.ownsLegacyImages(id))"" else "$id."
+        val values=prefs().all
+        return listOf("aac_grid_size","aac_persistent_top_row_count").map {
+            if(values.containsKey(key+it))values[key+it] as Int else null
+        }
+    }
     override fun preferences(grid:Int,document:ByteArray) {
         val id=owner()
         val key=if(images.ownsLegacyImages(id))"" else "$id."
         val gender=PatientProfileSettings.normalizeGender(JSONObject(String(document,Charsets.UTF_8)).getString("gender"))
         check(app.getSharedPreferences("patient_voice_roles",0).edit().putString("$id.gender",gender).commit())
-        check(app.getSharedPreferences("rehab2_prefs",0).edit()
+        check(prefs().edit()
             .putInt(key+"aac_grid_size",grid).putInt(key+"aac_persistent_top_row_count",grid).commit())
         if(key.isEmpty())check(app.getSharedPreferences("aac_grid_settings",0).edit().putInt("aac_grid_size",grid).commit())
     }
     fun save(id:String,grid:Int,ext:String,bytes:ByteArray?,apply:(JSONObject)->Unit){
         AacPatientImages.profiles(app).exclusive(id){
+            check(initialGrid==gridState())
             val current=document.readWithLegacyBackup()
             val json=if(current==null)JSONObject() else JSONObject(String(current,Charsets.UTF_8))
             apply(json)

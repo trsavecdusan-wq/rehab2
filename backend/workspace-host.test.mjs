@@ -42,6 +42,7 @@ test('independent device authorization, QR replay after lost reply, wrong profil
   assert.equal((await request(patient,'profiles')).joinable,true);
   await assert.rejects(request(other,'joinLink',{code}));
   await assert.rejects(request(patient,'joinLink',{code,localProfile:'other'}));
+  await assert.rejects(request(patient,'joinLink',{code,expectedRole:'therapist'}));
   await assert.rejects(request(staff,'issueLink',{name:'x'}));
   assert.equal((await request(owner,'selectLocal')).target,'local');
   assert.equal((await request(patient,'joinLink',{code})).joined,true);
