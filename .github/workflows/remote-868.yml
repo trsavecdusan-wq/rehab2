@@ -138,7 +138,7 @@ jobs:
             raise unless spec["permissions"] == {"contents"=>"read"}
             raise unless job["if"].include?("github.event.repository.private == true") && job["if"].include?("github.actor == github.repository_owner")
             steps=job.fetch("steps")
-            raise unless steps.last.dig("with","retention-days")==1 && steps.last.dig("with","path").end_with?("/deliver/REHAB-TEST-1100.apk")
+            raise unless steps.last.dig("with","retention-days")==1 && steps.last.dig("with","path").end_with?("/deliver/REHAB-TEST-1100-B.apk")
             raise unless steps.select{|s| s["uses"]}.all?{|s| s["uses"].match?(/@[0-9a-f]{40}$/)}
             dry=YAML.safe_load_file("policy/.github/workflows/remote-868.yml").fetch("jobs").fetch("trial-content").fetch("steps")
             raise unless steps[1...-2] == dry.drop(2) && dry.none?{|s| s["uses"].to_s.include?("upload")}
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: trsavecdusan-wq/rehab2
-          ref: c5fd9cfaaf3ebaf95880d3419da2c7feeae2b360
+          ref: 4f92268558abafc77a253243964c498a7cd3d612
           path: lab
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -181,7 +181,7 @@ jobs:
           LAB_HOST: ${{ runner.environment }}
         run: |
           set -euo pipefail
-          test "$(git -C lab rev-parse HEAD)" = c5fd9cfaaf3ebaf95880d3419da2c7feeae2b360
+          test "$(git -C lab rev-parse HEAD)" = 4f92268558abafc77a253243964c498a7cd3d612
           test -z "$(git -C lab status --porcelain)"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" </dev/null >/dev/null
           python3 -I - <<'PY'
@@ -193,10 +193,10 @@ jobs:
           out.mkdir(mode=0o700)
           with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
               cert,payload=compile_trial(out,Path(os.environ["ANDROID_HOME"])/"build-tools/34.0.0",None,Path(folder))
-          if payload!="1a7833404b39f3f004992f3bdd8343350d87d194380f6824f0dfd097f94d2114":
+          if payload!="d8c806166dc7fdad22bb2128c9dedf7181e13afe5b1e0b0ec910fa921d0162c5":
               raise SystemExit("Synthetic APK differs from the tested payload")
-          apk=out/"REHAB-TEST-1100.apk"
+          apk=out/"REHAB-TEST-1100-B.apk"
           (out/"trial.apk").rename(apk)
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as summary:
-              print("### Synthetic only · org.novarehab.trial1100\n\nAPK SHA256 `"+sha(apk)+"`\n\nCertificate SHA256 `"+cert+"`",file=summary)
+              print("### Synthetic only · org.novarehab.trial1100.inspect\n\nAPK SHA256 `"+sha(apk)+"`\n\nCertificate SHA256 `"+cert+"`",file=summary)
           PY
