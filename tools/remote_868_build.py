@@ -46,6 +46,8 @@ def compile_set(work):
         require(not run("git","-C",folder,"status","--porcelain").strip(), "modified checkout")
     for folder, label, number in [("previous","1.2.868",11056), ("candidate",RESERVED[1],11288),
                                   ("previous","1.2.868",11289)]:
+        if os.getenv("ONLY_LAYOUT")=="1" and number!=11288:
+            continue
         app = Path(folder)/"app"
         if number == 11289:
             config = app/"build.gradle"
@@ -77,6 +79,9 @@ def compile_set(work):
                            and bytes.fromhex(sha(f))==assets[name]]
                 require(matches, "unverified compiled ART profile")
                 print("Verified generated Android profile",Path(name).name)
+    if os.getenv("ONLY_LAYOUT")=="1":
+        (out/"pin").write_text(json.dumps({"11288":sha(out/"11288.apk")}))
+        return
     original, restored = contents(out/"11056.apk"), contents(out/"11289.apk")
     changes = {n for n in set(original)|set(restored) if original.get(n)!=restored.get(n)}
     print("Recovery differences",len(changes),"manifest","AndroidManifest.xml" in changes,

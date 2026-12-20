@@ -54,6 +54,9 @@ def main():
         isolated()
         require(sh("settings","get","global","wifi_on") in ("0","3"),"guest wifi active")
     def surface(width,height):
+        size=sh("wm","size")
+        sizes=[tuple(map(int,t)) for t in re.findall(r"(\d+)x(\d+)",size)]
+        require(sizes and sizes[-1]==(width,height),"wrong Android logical display")
         for _ in range(7):
             time.sleep(2)
             sh("uiautomator","dump","/data/local/tmp/lab.xml")
@@ -72,20 +75,26 @@ def main():
             print("Foreground system window, guest app obscured")
             return False
         image = adb("exec-out","screencap","-p",binary=True)
-        require(image.startswith(b"\x89PNG") and struct.unpack(">II",image[16:24])==(width,height)
-                and len(image)>5000,"invalid guest frame")
+        require(image.startswith(b"\x89PNG") and len(image)>5000,"empty guest frame")
+        raster=struct.unpack(">II",image[16:24])
+        print("Physical and logical sizes",sizes,"PNG raster",raster)
+        require(raster in sizes, "frame unrelated to display")
         grid = next((n for n in nodes if n.get("resource-id")==PKG+":id/mainAacGridContainer"),None)
         area = grid if grid is not None else root
         buttons = [bounds(n) for n in area.iter("node") if n.get("package")==PKG and
                    n.get("clickable")=="true" and n.get("content-desc")]
         print("Guest frame",width,height,"grid",grid is not None,"labelled actions",len(buttons))
-        if grid is None or len(buttons)<9:
+        if grid is None or len(buttons)!=25:
             return False
+        left,top,right,bottom = bounds(grid)
+        require(right-left>=width*0.75 and bottom>top and bottom<=height, "incorrect grid viewport")
         for x,y,r,b in buttons:
             require(0<=x<r<=width and 0<=y<b<=height,"tile clipped")
         for (x,y,r,b),(u,v,w,h) in itertools.combinations(buttons,2):
             require(max(x,u)>=min(r,w) or max(y,v)>=min(b,h),"tiles overlap")
-        return True
+        labels = [(bounds(n),n.get("content-desc")) for n in area.iter("node") if n.get("package")==PKG
+                  and n.get("clickable")=="true" and n.get("content-desc")]
+        return [v for box,v in sorted(labels,key=lambda entry:(entry[0][1],entry[0][0]))]
     def bounds(node):
         return tuple(map(int,re.findall(r"-?\d+",node.get("bounds"))))
     try:
@@ -115,7 +124,9 @@ def main():
         initial = None
         layouts = []
         launches = []
-        for n in ([11056,11288,11289] if "11289" in pins else [11056,11288]):
+        layout_only = set(pins)=={"11288"}
+        order=[]
+        for n in ([11288] if layout_only else [11056,11288,11289] if "11289" in pins else [11056,11288]):
             offline()
             apk = out/f"{n}.apk"
             require(pins[str(n)]==sha(apk),"fixture changed")
@@ -130,7 +141,7 @@ def main():
             for w,h in ([(720,1600),(1600,2400)] if n==11288 else [(720,1600)]):
                 sh("wm","size",f"{w}x{h}")
                 require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")
-                print("Verified in-place package",n,"same install identity")
+                print("Verified package",n,"single installation")
                 try:
                     visible = surface(w,h)
                 except (ValueError,sp.CalledProcessError,ET.ParseError) as err:
@@ -138,13 +149,16 @@ def main():
                     visible=False
                 launches.append(bool(sh("pidof",PKG)))
                 if n==11288:
-                    layouts.append(visible)
+                    layouts.append(bool(visible))
+                    order.append(visible)
                 offline()
                 sh("am","force-stop",PKG)
         print("Launches still running",launches,"Candidate grid geometry",layouts)
         require(all(launches),"guest process stopped")
         require(layouts==[True,True],"grid not verified on both displays")
-        require("11289" in pins, "rollback blocked")
+        require(order[0]==order[1],"different grid order")
+        print("Same 25 labelled positions across phone and tablet, no geometry overlap")
+        require(layout_only or "11289" in pins, "rollback blocked")
     finally:
         emu.terminate()
         try:

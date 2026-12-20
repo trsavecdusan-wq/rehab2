@@ -12,6 +12,8 @@ jobs:
     if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[remote-lab]')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      ONLY_LAYOUT: ${{ contains(github.event.head_commit.message, '[layout-only]') && '1' || '0' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -77,6 +79,11 @@ jobs:
           if ! ldconfig -p | grep -q 'libpulse.so.0'; then
             sudo apt-get -qq update
             sudo apt-get -y --no-install-recommends install libpulse0
+          fi
+          if test "$ONLY_LAYOUT" = 1; then
+            config="$ANDROID_AVD_HOME/disposable868.avd/config.ini"
+            sed -i -E '/^hw.lcd.(width|height|density)\s*=/d' "$config"
+            printf '\nhw.lcd.width=1600\nhw.lcd.height=2400\nhw.lcd.density=320\n' >> "$config"
           fi
           "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx disposable868
