@@ -1,11 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,sign} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {ProfileAccess} from './profile-access.mjs';
+import {PatientDevices} from './patient-devices.mjs';
 import {WardDesk} from './ward-desk.mjs';
 
 // Real isolated SQLite transactions, two connections and rollback. This fixture
@@ -27,8 +26,7 @@ async function fixture(t){
   };
   let clock=1000;
   const now=()=>clock;
-  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
-  const api=new ProfileAccess(tx(db),{issuer:publicKey,now});
+  const api=new PatientDevices(tx(db),{now});
   const desk=new WardDesk(tx(db),{now}),second=new WardDesk(tx(other),{now});
   const ward=['org','ward'],admin='admin';
   await desk.provision(...ward,admin,{escalate:5000,grace:5000});
@@ -50,11 +48,7 @@ async function fixture(t){
   const act=(u,d,k,op,gen=0)=>desk.respond(...ward,u,d,k,op,gen);
   const dashboard=(u,d)=>desk.dashboard(...ward,u,d);
   const stats=()=>desk.stats(...ward,admin);
-  const signed=data=>{
-    const packet=JSON.stringify(data);
-    return [packet,sign(null,Buffer.from('NovaRehab/entitlement/v1\\n'+packet),privateKey).toString('base64url')];
-  };
-  return {api,desk,second,ward,admin,request,act,add,dashboard,stats,signed,advance:n=>clock+=n};
+  return {api,desk,second,ward,admin,request,act,add,dashboard,stats,advance:n=>clock+=n};
 }
 
 test('one claim, receipt is not acceptance, two concurrent calls and no interruption',async t=>{
@@ -127,29 +121,4 @@ test('tenant, employee and patient isolation, time-limited cover, revoked assign
   await desk.schedule(...ward,admin,'s2',null);
   await assert.rejects(dashboard('s2','b'));
   assert.equal((await dashboard('s1','a')).requests[0].generation,2);
-});
-
-test('verification per profile, free invited roles, original access after expiry and no grant replay',async t=>{
-  const {api,signed,advance}=await fixture(t);
-  const invite=await api.invitation('p1','guardian','Tablet');
-  const d=await api.enroll('p1',invite.code);
-  await api.rename('p1','guardian',d.id,'Screen');
-  const alt=await api.enroll('p1',(await api.invitation('p1','guardian','Phone')).code);
-  const grant={patient:'p1',generation:1,plan:'PRO',kind:'term',start:500,end:1500,revision:1,features:['learn','review']};
-  const packet=signed(grant);
-  await assert.rejects(api.applyGrant('p2',...packet));
-  await assert.rejects(api.applyGrant('p1',packet[0].replace('PRO','PROFESSIONAL'),packet[1]));
-  await api.applyGrant('p1',...packet);
-  await assert.rejects(api.applyGrant('p1',...packet));
-  for(const device of [d,alt])await api.authorize('p1','p1','patient',device,'learn');
-  await assert.rejects(api.menu('p2','p2','patient',d));
-  await assert.rejects(api.menu('p1','visitor','caregiver'));
-  assert.equal((await api.profiles('visitor')).length,3);
-  assert.deepEqual((await api.menu('p1','visitor','contact')).capabilities,['call','sharedActivity']);
-  advance(600);
-  assert.deepEqual((await api.menu('p1','p1','patient',d)).capabilities,['communicate','emergency','ownData','call']);
-  await api.applyGrant('p1',...signed({...grant,kind:'lifetime',revision:2,end:null}));
-  await api.revoke('p1','guardian',d.id);
-  await assert.rejects(api.menu('p1','p1','patient',d));
-  await api.authorize('p1','p1','patient',alt,'learn');
 });

@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "modules": {
+    "ai-usage": {
+      "responsibility": "AI metering",
+      "version": 1,
+      "api": [
+        "createUsage"
+      ],
+      "uses": [
+        "call-store"
+      ],
+      "test": "ai-usage.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-ice": {
+      "responsibility": "TURN configuration",
+      "version": 1,
+      "api": [
+        "callIce"
+      ],
+      "uses": [],
+      "test": "call-ice.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-page": {
+      "responsibility": "Join page",
+      "version": 1,
+      "api": [
+        "callPage",
+        "callPageFor"
+      ],
+      "uses": [
+        "localization",
+        "public-pages"
+      ],
+      "test": "call-page.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-profiles": {
+      "responsibility": "Routing and group membership",
+      "version": 1,
+      "api": [
+        "callProfiles"
+      ],
+      "uses": [],
+      "test": "call-profiles.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-push": {
+      "responsibility": "Incoming notifications",
+      "version": 1,
+      "api": [
+        "createCallPush"
+      ],
+      "uses": [],
+      "test": "call-push.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-store": {
+      "responsibility": "Call storage",
+      "version": 1,
+      "api": [
+        "createCallStore",
+        "firestoreAccess"
+      ],
+      "uses": [],
+      "test": "calls.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "call-transcript": {
+      "responsibility": "Transcription and review",
+      "version": 1,
+      "api": [
+        "createCallReviewer",
+        "createCallTranscriber",
+        "createDraftIllustrator",
+        "pcmWav"
+      ],
+      "uses": [
+        "localization"
+      ],
+      "test": "call-transcript.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "calls": {
+      "responsibility": "Call lifecycle",
+      "version": 1,
+      "api": [
+        "createCalls"
+      ],
+      "uses": [
+        "call-ice",
+        "call-profiles",
+        "call-push",
+        "call-store",
+        "call-transcript",
+        "localization"
+      ],
+      "test": "calls.test.mjs",
+      "target": "runtime",
+      "maxLines": 500
+    },
+    "cleanup": {
+      "responsibility": "Attachment retention",
+      "version": 1,
+      "api": [
+        "cleanupExpired",
+        "s3CleanupStorage"
+      ],
+      "uses": [],
+      "test": "cleanup.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "delivery": {
+      "responsibility": "Report delivery",
+      "version": 1,
+      "api": [
+        "createDelivery"
+      ],
+      "uses": [
+        "gmail",
+        "localization",
+        "mail-attachments",
+        "mail-ledger"
+      ],
+      "test": "delivery.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "gmail": {
+      "responsibility": "Gmail transport",
+      "version": 1,
+      "api": [
+        "createGmail",
+        "gmailConfigured",
+        "gmailRaw"
+      ],
+      "uses": [
+        "localization",
+        "mail-attachments"
+      ],
+      "test": "gmail.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "localization": {
+      "responsibility": "Language resolution",
+      "version": 1,
+      "api": [
+        "mailSubject",
+        "pageLanguage",
+        "supportedLanguages",
+        "text"
+      ],
+      "uses": [],
+      "test": "localization.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "mail-attachments": {
+      "responsibility": "Attachment formatting",
+      "version": 1,
+      "api": [
+        "draftAttachments"
+      ],
+      "uses": [],
+      "test": "gmail.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "mail-ledger": {
+      "responsibility": "Delivery idempotency",
+      "version": 1,
+      "api": [
+        "createMailLedger"
+      ],
+      "uses": [],
+      "test": "mail-ledger.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "patient-devices": {
+      "responsibility": "Profile, grants and device records",
+      "version": 1,
+      "api": [
+        "PatientDevices",
+        "immutable",
+        "normalize",
+        "safeId"
+      ],
+      "uses": [],
+      "test": "patient-devices.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "profile-sync": {
+      "responsibility": "Replica exchange",
+      "version": 1,
+      "api": [
+        "confirmRetirements",
+        "createProfileSync",
+        "firestoreProfileStore"
+      ],
+      "uses": [
+        "call-store",
+        "patient-devices"
+      ],
+      "test": "profile-sync.test.mjs",
+      "target": "runtime",
+      "maxLines": 380
+    },
+    "public-pages": {
+      "responsibility": "Public HTML and language navigation",
+      "version": 1,
+      "api": [
+        "escapeHtml",
+        "languageLinks",
+        "publicPage",
+        "publicPaths"
+      ],
+      "uses": [
+        "localization"
+      ],
+      "test": "http-contract.test.mjs",
+      "target": "runtime",
+      "maxLines": 180
+    },
+    "server": {
+      "responsibility": "HTTP composition",
+      "version": 1,
+      "api": [
+        "createBackend"
+      ],
+      "uses": [
+        "ai-usage",
+        "call-page",
+        "calls",
+        "delivery",
+        "localization",
+        "profile-sync",
+        "public-pages"
+      ],
+      "test": "http-contract.test.mjs",
+      "target": "runtime",
+      "maxLines": 190
+    },
+    "ward-routing": {
+      "responsibility": "Queue order, leases and occupancy",
+      "version": 1,
+      "api": [
+        "authorized",
+        "member",
+        "tick"
+      ],
+      "uses": [],
+      "test": "ward-desk.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    },
+    "ward-desk": {
+      "responsibility": "Department requests and response auditing",
+      "version": 1,
+      "api": [
+        "WardDesk"
+      ],
+      "uses": [
+        "patient-devices",
+        "ward-routing"
+      ],
+      "test": "ward-desk.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    },
+    "feature-policy": {
+      "responsibility": "Capability policy",
+      "version": 1,
+      "api": [
+        "capabilitiesFor",
+        "recognized"
+      ],
+      "uses": [],
+      "test": "profile-access.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    },
+    "profile-access": {
+      "responsibility": "Entitlements, profiles and role authorization",
+      "version": 1,
+      "api": [
+        "ProfileAccess"
+      ],
+      "uses": [
+        "feature-policy",
+        "patient-devices"
+      ],
+      "test": "profile-access.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    },
+    "setup-plan": {
+      "responsibility": "Onboarding contract",
+      "version": 1,
+      "api": [
+        "acceptContactLink",
+        "confirmNewProfile",
+        "planNewProfile"
+      ],
+      "uses": [
+        "localization"
+      ],
+      "test": "setup-plan.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    }
+  }
+}

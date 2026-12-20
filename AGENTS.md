@@ -47,3 +47,15 @@ Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, p
 - Dokler varnost računalnika ni potrjena in fizična faza dovoljena, delaj samo oddaljeno s sintetičnimi podatki. Brez lokalnih ukazov, ADB, naprav, produkcijskih ključev in namestitev. To ima prednost pred postopkom na delovni postaji in splošnim navodilom za namestitev.
 - Izvedi ciljne funkcionalne in varnostne preizkuse na gostovanih izvajalnikih GitHub Actions. Združi povezane spremembe. APK pripravi šele ob preverjeni celoti po regresiji, brez vmesnih APK za posamične popravke. Brez združitve v main ali javnega OTA brez odobritve.
 - Po potrditvi varnosti in začetku fizične faze za vsako ustrezno podpisano redno testno različico uporabi zgornje pogoje za SM-X306B, VOG-L29 in SM-T575. Za vsako napravo posebej preveri podpis, različico, kopijo in povrnitev. Ohranitev vseh pacientovih podatkov ima prednost.
+
+## Trajno pravilo · modularna arhitektura
+
+- Pred posegom preberi docs/MODULAR_ARCHITECTURE.md, preveri dejanske klicatelje, lastnika podatkov in obstoječe teste. Najprej razširi obstoječi vmesnik. Ne ustvarjaj vzporedne izvedbe iste funkcije in ne prepisuj cele aplikacije zaradi lokalnega popravka.
+- Vsak modul ima eno jasno odgovornost, verzioniran javni vmesnik, opis podatkov in napak ter lastne ciljne teste. Zapiši neposredne odvisnosti in vpliv na odjemalce. Nova povratna ali krožna odvisnost ni dovoljena. Vmesnike za zunanje storitve vbrizgaj na robu. Velikih razredov ne širi z drugo odgovornostjo. Razdeli jih ob konkretni spremembi, brez spremembe vedenja.
+- Pri spremembi strežnika vzdržuj docs/MODULES.json. Na gostovanem izvajalniku preveri backend/module-boundaries.test.mjs in ciljne teste vseh prizadetih modulov. Ob spremembi pogodbe preizkusi še prejšnjega odjemalca in povrnitev. Ne zvišuj omejitve velikosti brez obrazloženega pregleda.
+- Pravice sestavi iz preverjene identitete, vloge, obsega profila in upravičenja modula. Skrit gumb ni zaščita. Izpad licence ne sme odvzeti osnovne komunikacije, nujnih funkcij ali lastnih podatkov. Vsebinske pakete slik, govora, prevodov in učnih zbirk verzioniraj ločeno od kode. Ne nalagaj izvedljive kode kot vsebine.
+- Ohrani enoten podpisani APK, format podatkov in obnovljivost. Spremembe programske kode Android zahtevajo novo preverjeno podpisano različico. Samostojna posodobitev strežnika ali vsebine zahteva združljivo pogodbo, preverljivo celovitost in pot povrnitve. Kandidat 1094 ostane pripet na preverjeni izvor. Dodatke vodi v docs/EXTENSION_REGISTER.md ločeno od sprejema osnovnih 60 zahtev.
+
+## Četrti testni cilj
+
+- Xiaomi 11T Pro je ločena oddaljena naprava istega kontakta kot Huawei. Brez USB, ADB in samodejne nadgradnje. Po potrditvi varnosti in dovoljenju velja postopek v docs/REMOTE_868.md. Preveri lastno kopijo in pot povrnitve z dejanske izvorne različice. Nikoli ne zamenjaj obstoječe povezave za dodajanje telefona.

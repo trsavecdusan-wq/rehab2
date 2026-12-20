@@ -3,14 +3,8 @@
 import {verify} from 'node:crypto';
 import {PatientDevices,safeId} from './patient-devices.mjs';
 
-const plans=new Set(['DEMO','BASIC','PRO','PROFESSIONAL']);
-const permitted={
-  patient:['communicate','emergency','ownData','call','learn','recommend'],
-  contact:['call','sharedActivity'],
-  caregiver:['manageProfile','devices','invite','review'],
-  therapist:['lesson','progress']
-};
-const basic=new Set(['communicate','emergency','ownData','call','sharedActivity','devices','manageProfile','invite']);
+import {recognized,capabilitiesFor} from './feature-policy.mjs';
+
 function check(ok){if(!ok)throw new Error('NOT_AUTHORIZED')}
 
 export class ProfileAccess extends PatientDevices {
@@ -28,12 +22,11 @@ export class ProfileAccess extends PatientDevices {
     check(sig.toString('base64url')===signature &&
       verify(null,Buffer.from('NovaRehab/entitlement/v1\n'+packet),this.issuer,sig));
     const g=JSON.parse(packet);
-    check(g.patient===patient && plans.has(g.plan) &&
+    check(g.patient===patient && recognized(g.plan,g.features) &&
       Number.isSafeInteger(g.revision) && g.revision>0 &&
       Number.isSafeInteger(g.start) && g.start>=0 && g.start<=this.now() &&
       ((g.kind==='lifetime' && g.end===null) ||
-       (g.kind==='term' && Number.isSafeInteger(g.end) && g.end>g.start)) &&
-      Array.isArray(g.features) && g.features.every(f=>Object.values(permitted).flat().includes(f)));
+       (g.kind==='term' && Number.isSafeInteger(g.end) && g.end>g.start)));
     return this.tx(s=>{
       const p=this.patient(s,patient);
       check(g.generation===p.number && g.revision>(p.grant?.revision||0));
@@ -45,12 +38,8 @@ export class ProfileAccess extends PatientDevices {
     return this.tx(s=>{
       const p=this.patient(s,patient);
       this.role(p,principal,[role]);
-      check(Object.hasOwn(permitted,role));
       if(role==='patient')this.device(p,session);
-      const now=this.now(),g=p.grant;
-      const active=g && g.start<=now && (g.end===null || now<g.end);
-      const capabilities=permitted[role].filter(f=>basic.has(f) || (active && g.features.includes(f)));
-      return {role,profile:patient,capabilities,plan:role==='contact'?'INVITED':active?g.plan:'CORE'};
+      return {role,profile:patient,...capabilitiesFor(role,p.grant,this.now())};
     });
   }
   async authorize(patient,principal,role,session,capability){

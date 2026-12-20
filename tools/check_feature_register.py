@@ -67,7 +67,7 @@ def check_acceptance_rules():
 
 
 def check_extensions():
-    expected = set("ROLE01 ROLE02 ROLE03 DEV01 DEV02 DEV03 DEV04 DEV05 SET01 SET02 SET03 SET04 DIST01 DIST02 LIC01 LIC02 LIC03 LIC04 ORG01 ORG02 ORG03 DESK01 DESK02 DESK03 DESK04".split())
+    expected = set("ROLE01 ROLE02 ROLE03 DEV01 DEV02 DEV03 DEV04 DEV05 SET01 SET02 SET03 SET04 DIST01 DIST02 LIC01 LIC02 LIC03 LIC04 ORG01 ORG02 ORG03 DESK01 DESK02 DESK03 DESK04 MOD01 MOD02 MOD03".split())
     registered = set()
     for line in (root / "docs/EXTENSION_REGISTER.md").read_text(encoding="utf-8").splitlines():
         if line.startswith("| ") and not line.startswith("| ID "):

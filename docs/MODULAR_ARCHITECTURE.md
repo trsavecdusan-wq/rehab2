@@ -1,0 +1,37 @@
+# NovaRehab · meje modulov
+
+Za obstoječi enotni Android modul in strežnik Node. [Register pogodb](MODULES.json) je strojno berljiv zemljevid strežnika. [Dodatki](EXTENSION_REGISTER.md) se presojajo ločeno od [osnovnih 60 zahtev](FEATURE_REGISTER.md). Spremembe na razvojni veji ne spreminjajo pripetega vira kandidata [1094](BETA_1_PRIVATE_INPUTS_1094.json).
+
+## Branje zemljevida
+
+Odvisnost teče od uporabnika do ponudnika. `uses` našteje neposredne statične uvoze ESM. `api` našteje izvožena imena. `version` je generacija notranje pogodbe, ne številka APK ali novega javnega protokola. `target=isolated` izključuje modul iz produkcijskega vsebnika. `test` je najmanjša odgovorna zbirka testov. Preizkusi na meji dveh modulov so lahko skupni. `maxLines` je prag za pregled rasti, ne merilo kakovosti.
+
+| Področje | Lastnik in vhod | Izhod, napaka in vpliv |
+|---|---|---|
+| HTTP in javne strani | server sestavi odvisnosti, public-pages in call-page sprejmeta pot in jezik | HTTP odgovori. Ohraniti obstoječe statuse, oblike napak in stare povezave. Preveri http-contract in container. |
+| Klici | calls uporablja call-profiles, call-store, call-ice, call-push, call-transcript in localization | Za isti odnos je dovoljen en sprejem. Napaka prenosa ne podeli pravic. Razširitev peerDevices zahteva izrecno politiko na strežniku. Stari claim in izvorni kontakt ostaneta združljiva. |
+| Profil in sinhronizacija | patient-devices preverja identiteto, vloge in obliko dogodka. profile-sync prejme šifrirane zapise in pričakovano revizijo. | Potrdilo revizije, ponovitev ali konflikt. Ne logiraj vsebine. Vpliva na shrambo, poročila in Android ProfileExchange. |
+| Pravice v izolaciji | ProfileAccess prejme preverjenega akterja, profil in podpisano upravičenje. feature-policy izračuna zmožnosti iz vloge, časa in funkcij. | menu je napotek prikazu. authorize je preverjanje posamezne zmožnosti. Nepotrjen podpis, napačna generacija ali ponovitev so zavrnjeni. Vmesnik za dejanje mora avtorizacijo še vezati v svojo transakcijo. |
+| Namestitev v izolaciji | setup-plan sprejme jezikovni par, mrežo, slog in pomoč ter nevtralne ID iz AacHomeLayout | Osnutek brez zasebnih datotek. Ob potrditvi preveri aktualni katalog. Zaupanja vreden lokalni adapter commitNew mora ob vpisu potrditi skrbniško sejo in zavrniti obstoječi profil. QR in povezava predajata isto povabilo obstoječemu claim. |
+| Ustanove v izolaciji | WardDesk uporablja preverjene identitete in serializirano transakcijo za ustanovo in oddelek. ward-routing računa članstvo, vrstni red in zasedenost na delovni kopiji. | dashboard, respond, session in stats ločijo prejem od prevzema. Zastarela generacija se zavrne. Osvetlitev čakalne vrste se izvede ob dogodku. Pred vklopom sta potrebna periodični pogon in vezava na obvestila ter medije. Ne služi kot varnostni sestrski klic. |
+| AI in pošta | ai-usage šteje porabo. delivery uskladi mail-ledger, gmail, mail-attachments in localization. cleanup obravnava hrambo. | Enkratna dostava s sledljivim stanjem. Izpad storitve ne sme blokirati komunikatorja. Za CI uporabi izmišljene podatke in nadomestne transporte. |
+
+Na gostovanem Node 24 preveri `node --test backend/module-boundaries.test.mjs`. Za vpliv npr. `node --experimental-vm-modules tools/module-graph.mjs feature-policy` vrne spremenjeni modul, neposredne in posredne uporabnike ter teste. Dodaj teste pogodb za posredne povezave prek podatkov in dogodkov, saj statični graf teh povezav ne vidi. CI strežniški sklop izvaja tudi preizkus negativnih primerov. Preverjanje imen ni dokaz združljivosti vsebine sporočil.
+
+## Android in podatki
+
+| Modul | Vmesnik in meja | Pri spremembi preveri |
+|---|---|---|
+| patient, security | PatientProfileStore in PatientProfileSwitcher, skrbniška seja in lokalna pooblastila | Prehod med profiloma, preklic in ostanke v predpomnilnikih. |
+| aac, content | AacHomeLayout, AacCatalogGraph, ContentPackageStage, GraphicStylePolicy in SocaCollectionStore | Stalni ID in položaji, osebna slika, odpoved pred aktivacijo, prejšnja različica. |
+| settings, rehabilitation | L10n, LearningCatalog in oznake pomenov | Jezik prikaza in govora, manjkajoč prevod, nespremenjeni ID učnih rezultatov. |
+| calls, camera, radio, music, video | CallInvitationLink in obstoječi vmesniki dejavnosti | Dovoljenja, vračanje, sprostitev medijev in en sprejem. |
+| data, recovery, update | ReviewedCatalog, ProfileExchange, verzioniran posnetek in preverjen izvor APK | Izpad, obnovitev, stari odjemalec, podpis in ločena pot povrnitve. |
+
+To so odgovornosti paketov v obstoječem APK. Meje Androida še niso prisilno ločene z Gradle. Ob posegu v veliko dejavnost izloči odločitev v majhen preizkusljiv modul. Uporabniški vmesnik kliče pogodbo. Dostop do datotek, ure, omrežja in strežnika se posreduje prek adapterjev. Nobena vrsta naprave ne določa vloge. Vloga zaposlenega je vezana na dejansko dodelitev oddelku in izmeno. Licenca sama ne daje dostopa do pacientov.
+
+## Združljive spremembe in povrnitev
+
+1. Vsebina naj bo samo podatkovna. Uporabi obstoječe pakete, centralne jezikovne ključe in trajne pomenske ID. Manifest mora navajati vrsto, različico vsebine, shemo, združljive bralnike, velikosti, kontrolne vsote in izvor pravic. Pred aktivacijo preveri pristnost iz zaupanja vrednega vira, meje velikosti, poti in povezave. Zavrni izvedljivo kodo. Preverjena začasna različica se preklopi atomsko, zadnja ustrezna ostane za vrnitev. Ta cilj še ni potrjen za vse vrste vsebin.
+2. Strežnik najprej razširi z združljivim bralnikom. Ne spremeni pomena starega polja. Dodaj neobvezna polja, pri prelomni spremembi obdrži stari adapter do preizkusa obeh smeri. Preveri prejšnji odjemalec, nov odjemalec, izpad in vrnitev starega strežnika. Preklop naj bo privzeto izključen. Sedanja produkcijska enota je en vsebnik. Ločeni servisi niso nameščeni.
+3. Koda Android zahteva nov podpisani APK s preverjeno potjo obnove. Vsebinska posodobitev samo za podprt bralnik ne zahteva novega APK. Nobena sprememba ne sme zahtevati prepisa slik, izbrisa profila, premika položajev ali predhodnega plačila za uporabo osnovne komunikacije.
