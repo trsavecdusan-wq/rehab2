@@ -100,8 +100,15 @@ object CallPush {
     }
 }
 class CallMessagingService:com.google.firebase.messaging.FirebaseMessagingService(){
-    override fun onNewToken(token:String){CallPush.register(this)}
-    override fun onMessageReceived(message:com.google.firebase.messaging.RemoteMessage){CallPush.receive(this,message.data)}
+    override fun onNewToken(token:String){CallPush.register(this);com.rehab2.workspace.WardWake.schedule(this,true)}
+    override fun onMessageReceived(message:com.google.firebase.messaging.RemoteMessage){
+        if(message.data["type"]=="novarehab_ward"){
+            if(message.data["event"] in setOf("ward_refresh","ward_clear"))
+                com.rehab2.workspace.WardWake.schedule(this,false)
+            return
+        }
+        CallPush.receive(this,message.data)
+    }
 }
 class CallDeclineReceiver:BroadcastReceiver(){
     override fun onReceive(c:Context,i:Intent){

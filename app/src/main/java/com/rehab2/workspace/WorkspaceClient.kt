@@ -11,7 +11,7 @@ internal class WorkspaceClient(context: Context) {
     private val app = context.applicationContext
     private val revision = LiveBackend.bindingRevision()
     private val origin = LiveBackend.url(app)
-    private val local = CallContactStore.patient(app)
+    val local = CallContactStore.patient(app)
 
     fun current() = WorkspaceActivity.available(app) &&
         revision == LiveBackend.bindingRevision() && local == CallContactStore.patient(app)
@@ -19,7 +19,7 @@ internal class WorkspaceClient(context: Context) {
     fun send(scope: String, action: String, body: JSONObject = JSONObject()): JSONObject {
         check(current() && action in actions)
         val data = JSONObject(body.toString()).put("scope", scope)
-        if (action == "menu" || action == "profiles" || action == "request") data.put("localProfile", local)
+        if (action in setOf("menu","profiles","request","joinLink","inbox","reply")) data.put("localProfile", local)
         val result = LiveBackend.request(app, "/v1/workspace/$action", data,
             track = false, boundOrigin = origin)
         check(current())
@@ -28,7 +28,8 @@ internal class WorkspaceClient(context: Context) {
 
     companion object {
         private val actions = setOf("profiles","dashboard","respond","stats","menu","request",
-            "status","ice","signal","poll","end","consent","devices","rename","revoke")
+            "status","ice","signal","poll","end","consent","devices","rename","revoke",
+            "subscribe","notice","selectLocal","issueLink","joinLink","propose","reply","inbox")
         fun available(context: Context): Boolean {
             if (!com.rehab2.BuildConfig.DEBUG || StartupRecovery.needed(context) ||
                 StartupRecovery.isolated(context)) return false

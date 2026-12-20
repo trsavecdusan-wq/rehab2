@@ -229,20 +229,25 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     // the server creating this invitation advertises localized pages.
                     val url=runCatching{com.rehab2.calls.CallInvitationLink.create(response,invitationLanguage(contact))}.getOrNull()
                     if(url==null){Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show();return@runOnUiThread}
-                    shareInvitation(contact,com.rehab2.settings.L10n.text("call.inviteBody",invitationLanguage(contact),"name" to contact.name,"url" to url))
+                    shareInvitation(contact,url,com.rehab2.settings.L10n.text("call.inviteBody",invitationLanguage(contact),"name" to contact.name,"url" to url))
                 }else Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show()
             }
         }.start()
     }
     private fun invitationLanguage(contact:CallContactStore.Contact)=com.rehab2.settings.L10n.recipient(this,contact.email)?:contact.language.takeIf{it in com.rehab2.settings.L10n.supported()}?:com.rehab2.settings.L10n.professional(this)
-    private fun shareInvitation(contact:CallContactStore.Contact,message:String){
+    private fun shareInvitation(contact:CallContactStore.Contact,url:String,message:String){
         val choices=mutableListOf<Pair<String,String>>()
         if(contact.phone.isNotBlank())choices.add("sms" to ("SMS: "+contact.phone))
         if(contact.email.isNotBlank())choices.add("email" to (t("call.emailOption")+": "+contact.email))
+        choices.add("qr" to t("workspace.qr"))
         choices.add("other" to t("call.otherShare"))
         AlertDialog.Builder(this).setTitle(t("call.sendInvitation")).setItems(choices.map{it.second}.toTypedArray()){_,index->
             if(isFinishing || isDestroyed || !CallContactStore.still(this,patient,contact)){
                 Toast.makeText(this,t("call.inviteFailed"),Toast.LENGTH_LONG).show()
+                return@setItems
+            }
+            if(choices[index].first=="qr"){
+                com.rehab2.workspace.InvitationQr.show(this,url)
                 return@setItems
             }
             val target=when {

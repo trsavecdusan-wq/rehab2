@@ -6,6 +6,7 @@ import {safeId} from './patient-devices.mjs';
 import {wardMedia} from './ward-media.mjs';
 import {sessionDirectory} from './workspace-identity.mjs';
 import {wardNotifications} from './ward-notifications.mjs';
+import {inbox} from './workspace-inbox.mjs';
 import {callIce} from './call-ice.mjs';
 
 const pictures=new Set(['water','food','toilet','bed']);
@@ -59,6 +60,10 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
         await desk.checkAssignment(...staff);
         return operations.subscribe(a,token,b);
       }
+      if(action==='notice'){
+        await desk.checkAssignment(...staff);
+        return desk.run(...unit,w=>({waiting:Object.values(w.jobs).some(j=>j.state==='waiting'&&j.ringing.includes(device))}));
+      }
       if(action==='dashboard'){
         await desk.heartbeat(...staff);
         const view=await desk.dashboard(...staff);
@@ -74,6 +79,7 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
     }else{
       if(role==='patient')check(session?.id===device);
       const view=await access.menu(profile,principal,role,session);
+      if(['inbox','propose','reply'].includes(action))return inbox(access,a,action,b,view.capabilities,now());
       if(action==='selectLocal'&&role==='caregiver'&&view.capabilities.includes('manageProfile')){
         check(safeId(a.localProfile));
         return {target:a.localProfile};

@@ -79,6 +79,15 @@ public final class PatientProfileSwitcher {
             String id=images.createPatient(); write(snapshot(id),initialProfile); return id;
         }
     }
+    /** Compare and switch under the same lock as profile reads and writes. */
+    public void selectIfCurrent(String expected, String id) throws Exception {
+        synchronized (LOCK) {
+            recover();
+            if (!images.currentPatientId().equals(expected)) throw new IOException("Stale selection");
+            snapshot(id);
+            selectPatient(id);
+        }
+    }
     public void selectPatient(String id) throws Exception {
         synchronized (LOCK) {
             recover(); String old=images.currentPatientId(); if (old.equals(id)) return;

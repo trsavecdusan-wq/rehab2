@@ -33,7 +33,18 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private var snapshot = ""
     private var active = false
     private lateinit var alert: WardAlert
-
+    private var dialogs:android.app.Dialog?=null
+    private fun track(d:android.app.Dialog){ dialogs?.dismiss();dialogs=d }
+    private var scanned:String?=null
+    private var reading=false
+    private val reader=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){ result->
+        if(reading && result.resultCode==RESULT_OK && ::client.isInitialized && client.current()){
+            scanned=InvitationQr.deviceCode(result.data?.getStringExtra("value").orEmpty(),com.rehab2.aac.LiveBackend.url(this))
+            if(scanned==null)Toast.makeText(this,t("invalid"),Toast.LENGTH_LONG).show()
+        }
+        reading=false
+        if(active)choose()
+    }
     private fun t(key: String) = L10n.uiText(this,"workspace.$key")
     private fun label(value: String) { list.addView(TextView(this).apply { text=value; textSize=21f }) }
     private fun button(key: String, suffix: String = "", action: () -> Unit) {
@@ -75,6 +86,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         if (scope.isEmpty() || wardOnly) finish() else { leave();choose() }
     }
     private fun leave() {
+        dialogs?.dismiss();dialogs=null
         epoch++
         ui.removeCallbacksAndMessages(null)
         video?.close();video=null
@@ -124,7 +136,21 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         send("profiles"){ data ->
             page("title")
             val choices=data.getJSONArray("choices")
-            if(choices.length()==0)label(t("empty"))
+            val code=scanned
+            scanned=null
+            if(data.optBoolean("joinable")){
+                button("join"){reading=true;reader.launch(Intent(this,InvitationReader::class.java))}
+                val guard=epoch
+                if(code!=null)track(android.app.AlertDialog.Builder(this).setMessage(t("join"))
+                    .setNegativeButton(t("cancel"),null)
+                    .setPositiveButton(t("confirm")){_,_->
+                        if(guard==epoch&&active&&client.current()){
+                            page("working")
+                            send("joinLink",JSONObject().put("code",code)){choose()}
+                        }
+                    }.show())
+            }
+            else if(choices.length()==0)label(t("empty"))
             for(i in 0 until choices.length()) {
                 val row=choices.getJSONObject(i)
                 val selected=row.getString("role")
@@ -138,7 +164,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private fun openRole() {
         when(role){
             ""->choose()
-            "employee"->dashboard()
+            "employee"->{WardWake.schedule(this,true);dashboard()}
             "administrator"->send("stats"){ data ->
                 page(role)
                 for(key in listOf("active","waiting"))label(t(key)+" · "+data.getInt(key))
@@ -154,6 +180,19 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 label(t("plan")+" · "+view.getString("plan"))
                 if(role=="caregiver") {
                     button("devices"){ devices() }
+                    if(!view.optBoolean("localMatch") && !CallNetwork.peer(this))button("switch"){
+                        val selected=scope
+                        val guard=epoch
+                        com.rehab2.security.AdminAccess.require(this){
+                            if(active && guard==epoch && selected==scope && role=="caregiver" && client.current()){
+                                page("working")
+                                send("selectLocal"){ fresh ->
+                                    check(active && selected==scope && client.current())
+                                    ProfileTransition.select(this,client.local,fresh.getString("target"))
+                                }
+                            }
+                        }
+                    }
                     if(view.optBoolean("localMatch") && !CallNetwork.peer(this))button("setup"){
                         com.rehab2.security.AdminAccess.require(this) {
                             if(active && role=="caregiver")send("menu"){ fresh ->
@@ -171,7 +210,17 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                     } else label(t("unavailable"))
                     if(view.optBoolean("ward") && view.optBoolean("localMatch"))button("department"){ wardMenu() }
                 }
-                if(role=="contact" || role=="therapist")label(t("connected"))
+                val rights=view.getJSONArray("capabilities")
+                val allowed=(0 until rights.length()).map { rights.getString(it) }
+                if(role=="contact" && "call" in allowed || role=="therapist" && "lesson" in allowed){
+                    button(if(role=="contact")"callback" else "lesson"){
+                        page("working")
+                        send("propose",JSONObject().put("id",UUID.randomUUID().toString())){offers()}
+                    }
+                    button("inbox"){offers()}
+                } else if(role=="patient" && view.optBoolean("localMatch") && !CallNetwork.peer(this)){
+                    button("inbox"){offers()}
+                } else if(role=="therapist" || role=="contact")label(t("unavailable"))
             }
         }
     }
@@ -276,9 +325,54 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         video=WardVideo(this,client,scope,pending,generation,role=="patient"){leave();choose()}
         runCatching { video?.open() }.onFailure { leave();page("failed") }
     }
+    private fun offers(){
+        send("inbox"){ data ->
+            page("inbox")
+            button("refresh"){offers()}
+            val rows=data.getJSONArray("offers")
+            if(rows.length()==0)label(t("empty"))
+            for(i in 0 until rows.length()){
+                val row=rows.getJSONObject(i)
+                val kind=row.getString("kind")
+                check(kind=="lesson" || kind=="callback")
+                label(t(kind))
+                if(role!="patient"){
+                    val status=row.getString("answer")
+                    if(status in listOf("accepted","declined","pending"))label(t(status))
+                    continue
+                }
+                for(choice in listOf("accepted","declined"))button(if(choice=="accepted")"yes" else "no"){
+                    val body=JSONObject().put("id",row.getString("id")).put("answer",choice)
+                    page("working")
+                    send("reply",body){ acknowledged ->
+                        if(choice=="accepted" && acknowledged.getString("kind")==kind &&
+                            client.current() && CallNetwork.active==null && !CallNetwork.peer(this)){
+                            val screen=if(kind=="lesson")com.rehab2.LearningActivity::class.java
+                                else com.rehab2.CallContactsActivity::class.java
+                            startActivity(Intent(this,screen))
+                        }else offers()
+                    }
+                }
+            }
+        }
+    }
     private fun devices(){
         send("devices"){ data ->
             page("devices")
+            button("issue"){
+                val guard=epoch
+                val name=EditText(this).apply{isSingleLine=true;hint=t("name");isSaveEnabled=false}
+                track(android.app.AlertDialog.Builder(this).setTitle(t("issue")).setView(name)
+                    .setNegativeButton(t("cancel"),null)
+                    .setPositiveButton(t("confirm")){_,_->
+                        if(guard==epoch&&active&&role=="caregiver"&&name.text.isNotBlank()){
+                            send("issueLink",JSONObject().put("name",name.text.toString())){ r->
+                                val link=InvitationQr.link(com.rehab2.aac.LiveBackend.url(this),r.getString("code"))
+                                track(InvitationQr.show(this,link))
+                            }
+                        }
+                    }.show())
+            }
             val entries=data.getJSONArray("devices")
             for(i in 0 until entries.length()){
                 val d=entries.getJSONObject(i)

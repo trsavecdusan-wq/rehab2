@@ -38,9 +38,10 @@ object CallInstallHandoff {
     fun code(raw:String):String? {
         if(raw.length>300)return null
         val uri=runCatching { Uri.parse(raw) }.getOrNull()?:return null
+        if(uri.userInfo!=null || uri.port != -1 || uri.isOpaque)return null
         val value=when {
-            uri.scheme=="novarehab" && uri.host=="pair" -> uri.getQueryParameter("invite")
-            uri.scheme=="https" && uri.host=="novarehab-backend.onrender.com" && uri.path=="/call" -> uri.fragment
+            uri.scheme=="novarehab" && uri.host=="pair" && uri.path.isNullOrEmpty() && uri.fragment==null && uri.queryParameterNames==setOf("invite") && uri.getQueryParameters("invite").size==1 -> uri.getQueryParameter("invite")
+            uri.scheme=="https" && uri.host=="novarehab-backend.onrender.com" && uri.path=="/call" && (uri.encodedQuery==null || uri.encodedQuery?.matches(Regex("lang=[a-zA-Z0-9-]{2,20}"))==true) -> uri.fragment
             else -> null
         }
         return value?.takeIf { it.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}")) }

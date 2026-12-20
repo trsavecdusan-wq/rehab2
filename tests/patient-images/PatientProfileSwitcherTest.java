@@ -26,7 +26,11 @@ public class PatientProfileSwitcherTest {
         });
         String b=manager.createPatient(second);
         check(!a.equals(b));check(images.currentPatientId().equals(a));
-        manager.selectPatient(b);
+        manager.selectIfCurrent(a,b);
+        try { manager.selectIfCurrent(a,a); throw new AssertionError(); }
+        catch (IOException stale) { check(images.currentPatientId().equals(b)); }
+        try { manager.selectIfCurrent(b,"../unknown"); throw new AssertionError(); }
+        catch (IOException invalid) { check(images.currentPatientId().equals(b)); }
         check(images.currentPatientId().equals(b));check(Arrays.equals(Files.readAllBytes(profile.toPath()),second));
         check(!images.hasBinding(b,"thank_you"));check(images.hasBinding(a,"thank_you"));
         check(!images.ownsLegacyImages(b));check(images.ownsLegacyImages(a));

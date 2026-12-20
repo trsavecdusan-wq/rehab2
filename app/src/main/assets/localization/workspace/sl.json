@@ -43,5 +43,21 @@
   "workspace.noted": "Osebje je prejelo prošnjo",
   "workspace.taken": "Osebje je prevzelo prošnjo",
   "workspace.take": "Prevzemi prošnjo",
-  "workspace.done": "Zaključi prošnjo"
+  "workspace.done": "Zaključi prošnjo",
+  "workspace.qr": "Pokaži kodo QR",
+  "workspace.scan": "Usmeri kamero v kodo QR povabila",
+  "workspace.camera": "Kamera ni na voljo",
+  "workspace.join": "Poveži to napravo s potrjenim profilom",
+  "workspace.invalid": "To povabilo ni veljavno za to napravo.",
+  "workspace.switch": "Preklopi na ta lokalni profil",
+  "workspace.callback": "Prošnja za povratni klic",
+  "workspace.lesson": "Povabilo k učenju",
+  "workspace.inbox": "Povabila in odgovori",
+  "workspace.accepted": "Sprejeto",
+  "workspace.declined": "Zavrnjeno",
+  "workspace.pending": "Čaka na odgovor",
+  "workspace.issue": "Povabi dodatno napravo",
+  "workspace.name": "Ime naprave",
+  "workspace.yes": "Sprejmi",
+  "workspace.no": "Zavrni"
 }

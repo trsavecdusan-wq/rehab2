@@ -43,5 +43,21 @@
   "workspace.noted": "Персонал отримав прохання",
   "workspace.taken": "Персонал прийняв прохання",
   "workspace.take": "Прийняти прохання",
-  "workspace.done": "Завершити обробку прохання"
+  "workspace.done": "Завершити обробку прохання",
+  "workspace.qr": "Показати QR-код",
+  "workspace.scan": "Наведіть камеру на QR-код запрошення",
+  "workspace.camera": "Камера недоступна",
+  "workspace.join": "Приєднати цей пристрій до підтвердженого профілю",
+  "workspace.invalid": "Це запрошення недійсне для цього пристрою.",
+  "workspace.switch": "Перейти до цього локального профілю",
+  "workspace.callback": "Запит на зворотний дзвінок",
+  "workspace.lesson": "Запрошення до навчання",
+  "workspace.inbox": "Запрошення й відповіді",
+  "workspace.accepted": "Прийнято",
+  "workspace.declined": "Відхилено",
+  "workspace.pending": "Очікує на відповідь",
+  "workspace.issue": "Запросити додатковий пристрій",
+  "workspace.name": "Назва пристрою",
+  "workspace.yes": "Прийняти",
+  "workspace.no": "Відхилити"
 }

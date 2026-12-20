@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
+import {sign,generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -12,7 +12,8 @@ async function fixture(t){
   let time=1000;
   const dir=mkdtempSync(join(tmpdir(),'rehab-test-')),path=join(dir,'unit.db');
   const key=randomBytes(32),sent=[],owner=randomUUID(),staff=randomUUID(),patient=randomUUID();
-  const options={path,key,issuer:generateKeyPairSync('ed25519').publicKey,now:()=>time,
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+  const options={path,key,issuer:publicKey,now:()=>time,
     push:async(target,id,event)=>{sent.push(event);return {sent:true}},alarm:()=>{},ice:()=>({})};
   let host=openWorkspaceHost(options);
   t.after(()=>{host.close();rmSync(dir,{recursive:true,force:true})});
@@ -32,7 +33,7 @@ async function fixture(t){
   const request=(token,action,b={})=>host.request(action,{scope:'one',localProfile:'local',...b},token);
   const {code}=await request(owner,'issueLink',{name:'Synthetic tablet'});
   const restart=async()=>{await host.pulse('facility','room');host.close();host=openWorkspaceHost(options);await host.start()};
-  return {request,approve,patient,staff,owner,code,restart,sent,path,key,host:()=>host,advance:ms=>time+=ms};
+  return {request,approve,privateKey,patient,staff,owner,code,restart,sent,path,key,host:()=>host,advance:ms=>time+=ms};
 }
 test('independent device authorization, QR replay after lost reply, wrong profile, expiry and admin scope',async t=>{
   const {request,approve,owner,code,patient,staff,restart,advance}=await fixture(t);
@@ -89,4 +90,34 @@ test('failed write rolls back and an old state without delivery or cursor fields
     await assert.rejects(db.tx(s=>{delete s.wards;throw Error('interrupted')}));
     assert.equal(await db.tx(s=>s.wards['facility/room'].admin),'admin');
   }finally{db.close()}
+});
+
+test('role-limited proposals survive restart, are voluntary and disclose no other patients',async t=>{
+  const {request,approve,host,patient,privateKey,restart,code,advance}=await fixture(t);
+  const c=randomUUID(),therapist=randomUUID();
+  await host().access.grantRoles('p','c','teacher',['therapist']);
+  await host().access.grantRoles('p','c','visitor',['contact']);
+  await approve(c,'mobile','visitor','contact');
+  await approve(therapist,'office','teacher','therapist');
+  await request(patient,'joinLink',{code});
+  const {scope}=(await request(patient,'profiles')).choices[0];
+  await assert.rejects(request(therapist,'propose',{id:'offer'}));
+  const packet=JSON.stringify({patient:'p',generation:1,plan:'PRO',start:500,end:1500,revision:1,kind:'term',features:['lesson']});
+  await host().access.applyGrant('p',packet,sign(null,Buffer.from('NovaRehab/entitlement/v1\n'+packet),privateKey).toString('base64url'));
+  await request(therapist,'propose',{id:'offer'});
+  await request(c,'propose',{id:'other',kind:'lesson'});
+  assert.equal((await request(c,'propose',{id:'duplicate'})).duplicate,true);
+  await restart();
+  assert.equal((await request(patient,'inbox',{scope})).offers.length,2);
+  await assert.rejects(request(patient,'inbox',{scope,localProfile:'different'}));
+  const reply={scope,id:'offer',answer:'declined'};
+  await request(patient,'reply',reply);
+  await request(patient,'reply',reply);
+  await assert.rejects(request(patient,'reply',{...reply,answer:'accepted'}));
+  assert.deepEqual((await request(c,'inbox')).offers,[{id:'other',kind:'callback',answer:'pending'}]);
+  assert.equal((await request(therapist,'inbox')).offers[0].answer,'declined');
+  advance(501);
+  await assert.rejects(request(therapist,'inbox'));
+  await host().access.grantRoles('p','c','visitor',[]);
+  assert.equal((await request(patient,'inbox',{scope})).offers.length,0);
 });

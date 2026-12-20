@@ -136,9 +136,8 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
         }.onFailure { status.text = t("screen.personal.c763b8f576e5", "p0" to failure(it)) }
     }
     private fun switchPatient(id: String?, name: String?) {
-        com.rehab2.rehabilitation.ChoiceOrigin.end()
-        com.rehab2.rehabilitation.LessonCollections.clear()
-        LiveTestSession.stop()
+        val previous=patientId()
+        if (!com.rehab2.workspace.ProfileTransition.prepare(this,previous)) return
         generationSerial++; service.cancel(); queue.clear(); clearCandidate(); audio.release()
         busy = true; status.text = t("screen.personal.e6d92aadd3a8")
         Thread {
@@ -146,7 +145,7 @@ class PatientPersonalizationActivity : com.rehab2.settings.LocalizedActivity() {
                 val profiles = AacPatientImages.profiles(this)
                 val selected = id ?: profiles.createPatient(org.json.JSONObject().put("firstName", name.orEmpty())
                     .put("gender", "FEMALE").toString().toByteArray(Charsets.UTF_8))
-                profiles.selectPatient(selected)
+                profiles.selectIfCurrent(previous,selected)
             }
             runOnUiThread {
                 if (!closed) {

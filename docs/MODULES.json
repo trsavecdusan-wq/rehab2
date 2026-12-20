@@ -332,7 +332,8 @@
         "patient-devices",
         "ward-media",
         "ward-notifications",
-        "workspace-identity"
+        "workspace-identity",
+        "workspace-inbox"
       ],
       "test": "workspace.test.mjs",
       "target": "isolated",
@@ -419,6 +420,19 @@
       "test": "workspace-host.test.mjs",
       "target": "isolated",
       "maxLines": 160
+    },
+    "workspace-inbox": {
+      "responsibility": "Scoped callback and lesson invitations, voluntary responses",
+      "version": 1,
+      "api": [
+        "inbox"
+      ],
+      "uses": [
+        "patient-devices"
+      ],
+      "test": "workspace-host.test.mjs",
+      "target": "isolated",
+      "maxLines": 100
     }
   }
 }

@@ -37,8 +37,8 @@ android {
         // Normal releases use even versionCode values only, for example 170, 172, 174.
         // Rollback releases use odd versionCode values only, for example 171, 173, 175.
         // A rollback APK may contain older stable code, but it must use a higher odd versionCode so Android allows install.
-        versionCode 11282
-        versionName "1.2.1094"
+        versionCode 11284
+        versionName "1.2.1096"
     }
 
     // Explicitly consented public test package for this release only.
@@ -84,6 +84,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.zxing:core:3.5.3") { transitive = false }
     implementation "androidx.work:work-runtime-ktx:2.9.1"
     implementation "com.google.firebase:firebase-messaging:24.1.2"
     implementation "androidx.core:core-ktx:1.13.1"
