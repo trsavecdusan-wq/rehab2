@@ -53,13 +53,14 @@ def main():
         # A virtual next hop can survive airplane mode. Enforce isolation outside QEMU.
         isolated()
         require(sh("settings","get","global","wifi_on") in ("0","3"),"guest wifi active")
-    def surface(width,height):
+    def surface(width,height,contact_code=None):
         size=sh("wm","size")
         sizes=[tuple(map(int,t)) for t in re.findall(r"(\d+)x(\d+)",size)]
         require(sizes and sizes[-1]==(width,height),"wrong Android logical display")
         # Only the localized negative action of the known one-off import
         # offer. Never open an import, accept permissions or log UI text.
         offers=[]
+        focused,ids=False,{}
         for language in ("sl","uk"):
             path=Path("candidate/app/src/main/assets/localization")/(language+".json")
             catalog=json.loads(path.read_text(encoding="utf-8-sig"))
@@ -85,8 +86,29 @@ def main():
                 sh("input","tap",str((x+r)//2),str((y+b)//2))
                 print("Verified initial optional import prompt; selected later")
                 continue
+            if contact_code:
+                focused=any("CallPhoneActivity" in line and PKG in line and "ResumedActivity" in line
+                            for line in sh("dumpsys","activity","activities").splitlines())
+                ids={n.get("resource-id","").split("/")[-1]:n for n in app_nodes}
+                if not focused or not app_nodes:
+                    continue
+                require("mainAacGridContainer" not in ids,"unexpected patient grid")
+                if contact_code==11288:
+                    if not {"phonePatientName","phoneStartCall","phoneSettings"}<=ids.keys():
+                        continue
+                    require(ids["phonePatientName"].get("text")=="Fixture A","wrong synthetic identity")
+                    call=ids["phoneStartCall"]
+                    x,y,r,b=bounds(call)
+                    require(0<=x<r<=width and 0<=y<b<=height and call.get("enabled")=="false",
+                            "offline action must be visible and disabled")
+                print("Verified contact activity",contact_code,width,height)
+                return True
             if any(n.get("resource-id")==PKG+":id/mainAacGridContainer" for n in nodes):
                 break
+        if contact_code:
+            print("No matching contact surface",contact_code,focused,
+                  [k for k in ("phonePatientName","phoneStartCall","phoneSettings","mainAacGridContainer") if k in ids])
+            return False
         require(sh("pidof",PKG),"app not running")
         if not any(n.get("package")==PKG for n in nodes):
             print("Foreground system window, guest app obscured")
@@ -142,6 +164,7 @@ def main():
             from remote_868_side import exercise
             exercise(out, pins, adb, sh, offline)
             return
+        contact=pins.get("role")=="contact"
         initial = None
         # A harmless canary in the app's external files, on the empty guest only.
         from restore_858 import origin_for
@@ -169,16 +192,16 @@ def main():
                 if n==code:
                     require(sha(out/"probe.apk")==pins["probe"],"probe changed")
                     require("Success" in adb("install","-t",str(out/"probe.apk")),"probe install")
-                result=sh("am","instrument","-w","org.example.rehearsal/.Check")
+                result=sh("am","instrument","-w","-e","role","contact" if contact else "patient","org.example.rehearsal/.Check")
                 require(f"INSTRUMENTATION_RESULT: result=verified{n}" in result and
                         "INSTRUMENTATION_CODE: -1" in result, "synthetic settings failed "+str(n))
                 print("Verified synthetic language and device-bound connection",n)
-            for w,h in ([(720,1600),(1600,2400)] if layout_only else [(720,1600)]):
+            for w,h in ([(720,1600),(1600,2400)] if layout_only or (contact and n==11288) else [(720,1600)]):
                 sh("wm","size",f"{w}x{h}")
                 require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")
                 print("Verified package",n,"single installation")
                 try:
-                    visible = surface(w,h)
+                    visible = surface(w,h,n if contact else None)
                 except (ValueError,sp.CalledProcessError,ET.ParseError) as err:
                     print("Guest UI failure", type(err).__name__, str(err) if isinstance(err,ValueError) else "")
                     visible=False
@@ -189,17 +212,19 @@ def main():
                     require(sh("cat",marker)=="syntheticFixture","external file not preserved")
                     print("Verified synthetic external marker",n)
                 launches.append(bool(sh("pidof",PKG)))
+                if contact:
+                    require(visible,"contact role not preserved")
                 if n==11288:
                     layouts.append(bool(visible))
                     order.append(visible)
                 offline()
                 sh("am","force-stop",PKG)
-        print("Launches still running",launches,"Candidate grid geometry",layouts)
+        print("Launches still running",launches,"Contact surfaces" if contact else "Candidate grid geometry",layouts)
         require(all(launches),"guest process stopped")
         require(layouts and all(layouts),"grid not verified")
         if not layout_only:
             require("11289" in pins,"rollback blocked")
-            print("Upgrade and recovery in place, candidate phone grid verified")
+            print("Contact upgrade and recovery in place, role and opt-out preserved" if contact else "Upgrade and recovery in place, candidate phone grid verified")
             return
         require(order[0]==order[1],"different grid order")
         print("Same 25 labelled positions across phone and tablet, no geometry overlap")

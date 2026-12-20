@@ -118,6 +118,9 @@ def compile_set(work):
           "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
     pins = {str(n):sha(out/f"{n}.apk") for n in [code,11288]}
     pins["probe"]=sha(out/"probe.apk")
+    if os.getenv("CONTACT_FIXTURE")=="1":
+        require(code==11056 and os.getenv("PROFILE_DIAGNOSTIC")=="1","contact origin")
+        pins["role"]="contact"
     # A separate, non-distributable migration experiment. Keep the original
     # release guard unchanged. Only compare self-built disposable Android fixtures.
     if os.getenv("PROFILE_DIAGNOSTIC")=="1":

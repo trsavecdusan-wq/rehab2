@@ -16,7 +16,12 @@ import android.content.Context;
 import android.os.Bundle;
 import java.io.File;
 public final class Check extends android.app.Instrumentation {
-  public void onCreate(Bundle args) { super.onCreate(args); start(); }
+  private boolean contact;
+  public void onCreate(Bundle args) {
+    super.onCreate(args);
+    contact=args!=null && "contact".equals(args.getString("role"));
+    start();
+  }
   public void onStart() {
     Bundle out = new Bundle();
     try {
@@ -35,9 +40,15 @@ public final class Check extends android.app.Instrumentation {
       boolean old=code==11046 || code==11056;
       if (old && !legacy.exists() && !encrypted.exists() && !prefs.contains("testMarker")) {
         cl.getMethod("save",Context.class,String.class,String.class).invoke(api,c,url,value);
+        if (contact && (code!=11056 ||
+            !prefs.edit().putBoolean("peer",true).putString("patient_name","Fixture A").commit() ||
+            !c.getSharedPreferences("call_transcription",0).edit().putBoolean("peer",false)
+                .putBoolean("peer_notice_v1",true).commit())) throw new Exception();
         if (!prefs.edit().putString("testMarker","fixture").putString("language","uk").commit())
           throw new Exception();
       }
+      if (contact && (!prefs.getBoolean("peer",false) || !"Fixture A".equals(prefs.getString("patient_name","")) ||
+          c.getSharedPreferences("call_transcription",0).getBoolean("peer",true))) throw new Exception();
       if (!"fixture".equals(prefs.getString("testMarker","")) ||
           !"uk".equals(prefs.getString("language","")) ||
           !url.equals(cl.getMethod("url",Context.class).invoke(api,c)) ||
