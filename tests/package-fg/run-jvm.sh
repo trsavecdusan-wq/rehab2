@@ -35,7 +35,8 @@ java -cp "build/package-fg-jvm:$cp" AiJsonStoreTest
 javac -encoding UTF-8 -cp "$json" -d build/package-fg-jvm app/src/main/java/com/rehab2/aac/LegacyRoutePlan.java app/src/main/java/com/rehab2/aac/LegacyRoutePatch.java tests/aac-recovery/LegacyRoutePlanTest.java tests/aac-recovery/LegacyRoutePatchTest.java
 java -cp "build/package-fg-jvm:$json" LegacyRoutePlanTest
 java -cp "build/package-fg-jvm:$json" LegacyRoutePatchTest
-javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/AacCatalogMergeTest.java
+javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/package-fg/LoadLanguagePacks.java tests/package-fg/AacCatalogMergeTest.java tests/package-fg/ReviewTransferTest.java
+java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" ReviewTransferTest
 java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" AacCatalogMergeTest app/src/main/assets/localization
 javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/incident-938/ContactsTest.java
 java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" ContactsTest

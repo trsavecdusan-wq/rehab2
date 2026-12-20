@@ -2,11 +2,11 @@
 
 [Trajne razširitve po 1094](EXTENSION_REGISTER.md) imajo ločene ID in sprejemna merila. Osnovnih 60 vrstic ostane obveznih.
 
-Pregled različice 1.2.1096 · razvojna veja 11284 · 20. 12. 2026
+Pregled različice 1.2.1098 · razvojna veja 11286 · pred fizičnim sprejemom
 
 Pregled vseh 60 vrstic ohranja fizične pogoje. AAC02 in SYNC03 čakata na potrjen skupni katalog in podatke z naprav, AI20 na meritve ter dovoljenja za neobvezne ponudnike, S0.8 na dejanski sprejem. Stare meritve ne veljajo kot nov sprejem. [Razširitve](WORKSPACE_EVIDENCE.md) sledijo v ločenih 28 vrsticah.
 
-Prvotni zasebni kandidat je izključno 1.2.1094 / 11282 iz `ffa7a76f`. Poznejši artefakti DEBUG z istima številkama niso ta kandidat. [Prvotni postopek in obnova](BETA_1_PRIVATE_INPUTS_1094.json) ostajata pripeta. 11284 je naslednja redna številka, 11285 je rezervirana za morebitno posebej preverjeno povrnitev po 11284. Ni še podpisane izdaje ali dovoljenja za namestitev.
+Prvotni zasebni kandidat je izključno 1.2.1094 / 11282 iz `ffa7a76f`. Poznejši artefakti DEBUG z istima številkama niso ta kandidat. [Prvotni postopek in obnova](BETA_1_PRIVATE_INPUTS_1094.json) ostajata pripeta. 1096 ostaja na 11284 s pridržano 11285. Predlog 1098 uporablja 11286 in rezervira 11287 za obnovitev. [Pregled 88 meril in štirih naprav](BETA_1_PHYSICAL_88.csv). Ni še podpisane izdaje ali dovoljenja za namestitev.
 
 ### Zasebna priprava 1094 · 56 programskih izvedb DA, štiri DELNO
 

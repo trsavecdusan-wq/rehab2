@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 import re
 from collections import Counter
 
@@ -23,6 +24,18 @@ for key, status, sources, evidence, remaining, external in matrix:
 if not (root / "docs/BETA_1_PHYSICAL_CHECKLIST.md").is_file():
     raise SystemExit('Missing acceptance checklist')
 print('BETA 1 review matches all 60 IDs and source files')
+
+extensions = list(rows((root / 'docs/EXTENSION_REGISTER.md').read_text(encoding="utf-8")))
+expected = set(states) | {r[0] for r in extensions}
+with (root / "docs/BETA_1_PHYSICAL_88.csv").open(encoding="utf-8", newline="") as stream:
+    header, *checks = csv.reader(stream, strict=True)
+if (len(expected)!=88 or len(checks)!=88 or len(header)!=12
+    or header[4:8]!=["SM-X306B","VOG-L29","SM-T575","Xiaomi 11T Pro"]
+    or any(len(row)!=12 or row[0]!=str(i) or not all(row[1:4]) or
+           row[4:]!=["NEPREVERJENO"]*5+["","","ČAKA"] for i,row in enumerate(checks,1))
+    or {row[1] for row in checks}!=expected or checks[-1][1]!="S0.8"):
+    raise SystemExit("Incorrect or preapproved four-device acceptance template")
+print("88 distinct acceptance checks, four devices, no preapproved results")
 
 # A branch cloned at the exact same SHA must not inherit signing permissions.
 workflow = (root / '.github/workflows/android.yml').read_text(encoding='utf-8')

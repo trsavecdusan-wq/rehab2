@@ -389,7 +389,7 @@ internal object ProfileExchange {
                     if(!com.rehab2.aac.AacTransferReview.matches(kind,head,length))typesMatch=false
                 })){
                     allowed()
-                    if(graph && !typesMatch)"typeMismatch" else {
+                    if(!typesMatch)"typeMismatch" else {
                         catalogProof.record(grant,android.os.SystemClock.elapsedRealtime())
                         row.put("verified",System.currentTimeMillis())
                         if(graph)"graphChecked" else "staged"

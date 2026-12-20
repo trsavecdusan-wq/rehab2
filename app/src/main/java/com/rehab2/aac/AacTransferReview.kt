@@ -49,7 +49,12 @@ internal object AacTransferReview {
     }
     /** Existing envelopes without a version are still byte-verifiable only. */
     fun verifiedGraph(bytes:ByteArray,resources:Map<String,String>):Boolean{
-        val candidate=org.json.JSONTokener(String(bytes,Charsets.UTF_8)).nextValue()
+        require(bytes.size in 1..4194304)
+        val text=String(bytes,Charsets.UTF_8)
+        require(text.toByteArray(Charsets.UTF_8).contentEquals(bytes) && '\u0000' !in text)
+        val parser=org.json.JSONTokener(text)
+        val candidate=parser.nextValue()
+        require(parser.nextClean()=='\u0000')
         if(candidate !is JSONObject || !candidate.has("reviewVersion"))return false
         verify(bytes,resources)
         return true

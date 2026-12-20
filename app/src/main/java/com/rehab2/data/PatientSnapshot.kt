@@ -159,6 +159,7 @@ object PatientSnapshot {
     }
     /** explicit preference names support an isolated test Context; production uses names(c). */
     fun prepare(c:Context,newStage:File,preferenceNames:List<String>):Prepared {
+        check(!com.rehab2.aac.SetupSession.pending(c)){"SNAPSHOT_SETUP_PENDING"}
         val roots=sources(c)
         // Preparation must be private and excluded from its own source scan.
         val allowed=File(c.noBackupFilesDir,"backup-v1").canonicalFile
@@ -185,6 +186,7 @@ object PatientSnapshot {
                     "startup-ledger","apk-installers","derived-export-copies","rebuildable-cache")))
             write(File(newStage,"snapshot.json"),manifest.toString().toByteArray(Charsets.UTF_8))
             PlatformAtomicFiles.syncDirectory(newStage)
+            check(!com.rehab2.aac.SetupSession.pending(c)){"SNAPSHOT_SETUP_PENDING"}
             return Prepared(newStage,before.values.count{!it.directory},before.values.sumOf{it.size})
         } catch(e:Exception) {discard(newStage,allowed);throw e}
     }
