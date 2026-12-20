@@ -89,6 +89,23 @@ def compile_set(work):
           "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
     pins = {str(n):sha(out/f"{n}.apk") for n in [11046,11288]}
     pins["probe"]=sha(out/"probe.apk")
+    # A separate, non-distributable migration experiment. Keep the original
+    # release guard unchanged. Only compare self-built disposable Android fixtures.
+    if os.getenv("PROFILE_DIAGNOSTIC")=="1":
+        from remote_868_art import compare
+        from verify_private_candidate import rollback_check, profile_fingerprint
+        from restore_858 import LIVE, UNDO
+        start, end = out/"11046.apk",out/"11289.apk"
+        require(inspect(start,sdk,cert,pins["11046"])==LIVE and
+                inspect(end,sdk,cert,sha(end))==UNDO, "diagnostic pair")
+        rollback_check(LIVE,UNDO,RESERVED)
+        require(profile_fingerprint(start)[2]!=profile_fingerprint(end)[2],"unchanged DEX checksums")
+        require(cert != HISTORICAL and original.keys()==restored.keys() and
+                all(original[n][0]==restored[n][0] for n in original),"changed fixture inventory")
+        compare(out/"11046.apk",out/"11289.apk",changes)
+        pins["11289"]=sha(out/"11289.apk")
+        (out/"pin").write_text(json.dumps(pins))
+        return
     try:
         pair = recovery_pair(out/"11046.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
         print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])

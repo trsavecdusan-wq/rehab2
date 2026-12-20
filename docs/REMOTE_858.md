@@ -8,6 +8,13 @@
 | Cilj | 1.2.1100 / 11288 | 1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3 |
 | Samo povrnitev | 1.2.858 / 11289 | [Namenski postopek](../tools/restore_858.py) v ločeni delovni kopiji obeh virov. Potrebna sta ločena presoja sprememb in dovoljenje za povrnitev. |
 
+## Dokazi in omejitve
+
+- [Čista različica 858 z višjo kodo](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670234492) je v izoliranem emulatorju z začasnim podpisom ohranila testno zunanjo datoteko, UID in čas namestitve. To ne dokazuje ohranjene povezave.
+- [Preizkus prenosa povezave](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670848113) je ohranil ukrajinščino in povezavo ob nadgradnji. Strogi pregled je ustavil namensko povrnitev zaradi spremenjenega profila ART. Zasebna izdaja ostaja blokirana. Ločena analiza v izoliranem emulatorju primerja dejansko izbrane razrede, metode in zastavice po indeksih vsakega DEX. Ne spreminja pravil zasebnega podpisovanja in ne izvaža APK.
+- [Preverjanje predaje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670848120) in [preverjanje podpisnega para](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670848089) sta uspela na sintetičnih primerih. Zavrnjeno je tudi izhodišče 11056.
+- [Xiaomi](https://www.mi.com/global/support/article/KA-11583/) dopušča podatke aplikacij pri lokalni kopiji. Samo stikalo na seznamu še ne dokazuje vsebine ali šifriranja. Xiaomi Cloud ne zajame podatkov aplikacij. [Projektni bralnik](../tests/beta-s0/backup-reader/README.md) potrebuje odobreno razvojno povezavo. V trenutnem postopku ta ni dovoljena. Vmesne namestitve in nepreverjene izmenjave datotek niso dovoljene.
+
 ## Pred podpisovanjem
 
 1. Na zaupanja vrednem telefonu lokalno primerjajte paket, kodo, podpis in SHA-256 edinega nameščenega APK. Odtis arhivskega APK je `4b3316f79443a435db291c885b3d46d2634faec44d29587869d8ff30bcb5f595`. Javni certifikat SHA-256 je `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Za primerjavo ne uporabljajte odtisa ZIP. Nobenega pošiljanja datotek. Ob razliki, razdeljenem paketu ali nedostopnem dokazilu ustavite predajo.

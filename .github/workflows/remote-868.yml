@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      PROFILE_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[art-evidence]') && '1' || '0' }}
       ONLY_LAYOUT: ${{ contains(github.event.head_commit.message, '[layout-only]') && '1' || '0' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
