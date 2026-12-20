@@ -7,9 +7,9 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | ROLE01 | Vloge v enem APK | NAROČENO | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
 | ROLE02 | Pacient na telefonu ali tablici | NAROČENO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
 | ROLE03 | Ločeni profili | NAROČENO | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
-| DEV01 | Več odobrenih naprav | NAROČENO | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
+| DEV01 | Več odobrenih naprav | DELNO | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
 | DEV02 | Življenjski cikel naprave | NAROČENO | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
-| DEV03 | Več telefonov istega kontakta | NAROČENO | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
+| DEV03 | Več telefonov istega kontakta | DELNO | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
 | DEV04 | Četrta naprava in obnova | NAROČENO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
 | DEV05 | Uskladitev odobrenih naprav | NAROČENO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
 | SET01 | Nov profil brez osebnih podatkov | NAROČENO | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
@@ -29,3 +29,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | DESK02 | Čakanje in preusmerjanje | NAROČENO | Vrstni red, prednost, dovoljeni nadomestni prejemniki in enkratno opozorilo o odsotnem odzivu. |
 | DESK03 | Prejem in statistika | NAROČENO | Loči oddajo, potrditev prejema, osebni prevzem in konec. Statistika po dogodkih brez dvojnikov. |
 | DESK04 | Obnova povezave | NAROČENO | Izpad, ponovna prijava, sočasni prevzem, ponovljen dogodek in ponovni zagon brez dodatnega prevzema. Ni nadomestilo za sestrski klic. |
+
+### Dokazi
+
+[7566dc15 · klici](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50578313473) · 120 preverjanj s sintetičnimi podatki. Ločeno odobreno povabilo dodatne naprave obdrži povezavo. Preverjeni sta obe možnosti prvega sprejema, zavrnitev poznih dejanj in preklic ene naprave. Aktivnega skrbniškega vmesnika ni. Strežniška odobritev za dodatne naprave je privzeto zavrnjena. Brez spremembe produkcijske konfiguracije ali povezav.

@@ -5,7 +5,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 const digest = value => createHash('sha256').update(value).digest('hex');
 const equal = (a,b) => typeof a==='string' && typeof b==='string' && a.length===b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const requireValue = (ok, code) => {if(!ok) throw new Error(code);};
-const safeId = v => typeof v==='string' && !Object.hasOwn(Object.prototype,v) && /^(?!__|constructor$|prototype$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v);
+export const safeId = v => typeof v==='string' && !Object.hasOwn(Object.prototype,v) && /^(?!__|constructor$|prototype$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v);
 const allowedRoles = new Set(['patient','contact','caregiver','therapist']);
 // Opaque record IDs. Files are immutable encrypted chunks referenced by a versioned manifest.
 // No invitation, PIN, access key, local OS preference or hardware settings namespace.
@@ -52,6 +52,15 @@ export class PatientDevices {
     p.invites[digest(secret)]={expires:this.now()+24*60*60*1000,name:String(name).slice(0,100),used:false};return {code:secret,expires:p.invites[digest(secret)].expires};});}
   async enroll(patient,code){return this.tx(s=>{const p=this.patient(s,patient),i=p.invites[digest(code??'')];requireValue(i&&!i.used&&i.expires>this.now(),'EXPIRED_OR_USED');
     i.used=true;const id=randomUUID(),token=randomBytes(32).toString('base64url');p.devices[id]={hash:digest(token),name:i.name,incoming:true,revoked:false};return {id,token};});}
+  async rename(patient,principal,id,name){
+    return this.tx(s=>{
+      const p=this.patient(s,patient);this.role(p,principal,['caregiver']);
+      requireValue(safeId(id)&&p.devices[id]&&!p.devices[id].revoked,'UNKNOWN_DEVICE');
+      requireValue(typeof name==='string' && name.trim() && name.length<=80 && !/[\x00-\x1f\x7f]/.test(name),'INVALID_NAME');
+      p.devices[id].name=name.trim();
+      return {id,name:p.devices[id].name};
+    });
+  }
   async revoke(patient,principal,id){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['caregiver']);requireValue(safeId(id)&&Object.hasOwn(p.devices,id),'UNKNOWN_DEVICE');p.devices[id].revoked=true;
     for(const c of Object.values(p.calls)) {c.ringing=c.ringing.filter(v=>v!==id);if(c.accepted===id)c.state='ended';}});}
   async incoming(patient,callId,principal){return this.tx(s=>{const p=this.patient(s,patient);this.role(p,principal,['contact','caregiver','therapist']);
