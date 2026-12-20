@@ -12,6 +12,32 @@ export function linking(tx,now){
     const time=now(),hash=fingerprint(token),r=s.directory?.[hash];
     check(r&&r.revoked===false&&r.expiresAt>time&&safeId(r.device)&&safeId(r.principal));
     const admin=r.scopes.find(g=>g.approved===true&&g.key===b.scope);
+    // Delegation is local to this issuer and patient, not ownership of a contact's phone.
+    // A reference cannot collide with historical patient device IDs (safeId excludes ':').
+    if(['devices','rename','revoke'].includes(op)){
+      const p=s.patients?.[admin?.profile];
+      check(admin?.role==='caregiver'&&Number.isSafeInteger(r.adminUntil)&&r.adminUntil>time&&
+        p?.roles[r.principal]?.includes('caregiver'));
+      const matches=[];
+      for(const row of Object.values(s.directory)){
+        if(row.revoked!==false||row.expiresAt<=time)continue;
+        for(const grant of row.scopes){
+          if(grant.approved===true&&grant.profile===admin.profile&&['contact','therapist'].includes(grant.role)&&
+             grant.issuedBy===hash&&grant.issuedScope===admin.key&&grant.issuedVersion===p.number&&
+             p.roles[row.principal]?.includes(grant.role)&&safeId(grant.managementId))matches.push(grant);
+        }
+      }
+      if(op==='devices')return matches.map(g=>({id:'linked:'+g.managementId,name:g.deviceLabel,role:g.role}));
+      const selected=matches.filter(g=>'linked:'+g.managementId===b.id);
+      check(selected.length===1);
+      const grant=selected[0];
+      if(op==='rename'){
+        check(validName(b.name));grant.deviceLabel=b.name.trim();
+        return {renamed:true};
+      }
+      grant.approved=false;
+      return {revoked:true};
+    }
     if(op==='issueLink'){
       check(admin&&r.adminUntil>time&&validName(b.name));
       const role=b.role??'patient';
@@ -60,6 +86,9 @@ export function linking(tx,now){
       binding.profile=link.profile;
       if(role!=='patient')check(p.roles[r.principal]?.includes(role));
     }
+    if(role==='contact'||role==='therapist')Object.assign(binding,{
+      managementId:randomUUID(),issuedBy:link.by,issuedScope:link.scope,issuedVersion:p.number,deviceLabel:link.name
+    });
     if(role!=='patient'){
       r.scopes.push(binding);link.claim=hash;
       delete r.joinUntil;delete r.joinRole;delete r.joinProfile;delete r.joinOrg;delete r.joinWard;

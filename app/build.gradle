@@ -19,6 +19,13 @@ def firebaseConfig = firebaseJson ? new groovy.json.JsonSlurper().parseText(fire
 def firebaseClient = firebaseConfig?.client?.find { it.client_info?.android_client_info?.package_name == "com.rehab2" }
 if (firebaseConfig && !firebaseClient) throw new GradleException("Firebase client package does not match com.rehab2")
 
+// Empty in ordinary builds. An authorized private acceptance build can bind
+// the workspace to one reviewed non-production host without changing live URLs.
+def workspaceOrigin = providers.gradleProperty("rehabPrivateWorkspaceOrigin").orElse("").get()
+if (workspaceOrigin && !(workspaceOrigin ==~ /https:\/\/[a-z0-9][a-z0-9.-]*[a-z]/)) {
+    throw new GradleException("Expected private HTTPS origin")
+}
+
 android {
     namespace "com.rehab2"
     buildFeatures { buildConfig true }
@@ -26,6 +33,7 @@ android {
 
     defaultConfig {
         applicationId "com.rehab2"
+        buildConfigField "String", "PRIVATE_WORKSPACE_ORIGIN", '"'+workspaceOrigin+'"'
         if (firebaseClient) {
             resValue "string", "google_app_id", firebaseClient.client_info.mobilesdk_app_id
             resValue "string", "gcm_defaultSenderId", firebaseConfig.project_info.project_number

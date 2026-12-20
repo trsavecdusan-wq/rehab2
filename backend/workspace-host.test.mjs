@@ -283,6 +283,38 @@ test('role QR requires independent authorization, does not create tablet rights 
   await assert.rejects(request(owner,'issueLink',{name:'Escalation',role:'administrator'}));
 });
 
+test('one issuer can retire only its own QR grant without losing the second phone or the person',async t=>{
+  const {request,approve,owner,host,restart}=await fixture(t);
+  await host().access.grantRoles('p','c','guest',['contact']);
+  const phones=[];
+  for(const name of ['phoneA','phoneB']){
+    const token=randomUUID();
+    await approve(token,name,'guest',null,{localProfile:'local',joinProfile:'p',joinRole:'contact',joinUntil:60000});
+    const link=await request(owner,'issueLink',{name,role:'contact'});
+    await request(token,'joinLink',link);
+    phones.push({token,link,scope:(await request(token,'profiles')).choices[0].scope});
+  }
+  const [a,b]=phones;
+  const {devices}=await request(owner,'devices');
+  assert.equal(devices.length,2);
+  const {id}=devices.find(d=>d.name==='phoneA');
+  assert.match(id,/^linked:/);
+  const other=randomUUID();
+  await host().access.grantRoles('p','c','other',['caregiver']);
+  await approve(other,'another','other','caregiver');
+  await assert.rejects(request(other,'revoke',{id}));
+  await assert.rejects(request(a.token,'rename',{scope:a.scope,id,name:'invalid'}));
+  await request(owner,'rename',{id,name:'First'});
+  await restart();
+  assert.equal((await request(owner,'devices')).devices.find(d=>d.id===id).name,'First');
+  await request(owner,'revoke',{id});
+  await restart();
+  await assert.rejects(request(a.token,'joinLink',a.link));
+  await assert.rejects(request(a.token,'menu',{scope:a.scope}));
+  assert.equal((await request(b.token,'menu',{scope:b.scope})).role,'contact');
+  assert.deepEqual((await request(owner,'devices')).devices.map(d=>d.name),['phoneB']);
+});
+
 test('same employee in two wards, two staff stations, independent wake and one atomic claim',async t=>{
   const {host,approve,request,patient,owner,staff,code,restart}=await fixture(t);
   const admin=randomUUID(),station=randomUUID(),a=['facility','room','admin'],b=['facility','other','admin'];

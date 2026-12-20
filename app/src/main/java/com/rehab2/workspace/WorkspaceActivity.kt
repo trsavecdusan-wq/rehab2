@@ -77,7 +77,11 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     }
     override fun onStop() {
         active=false
-        if (::client.isInitialized) leave()
+        if (::client.isInitialized) {
+            // Release media immediately. Backgrounding alone is not consent to
+            // cancel a request. The server lease bounds voluntary reconnection.
+            leave(explicit=isFinishing)
+        }
         super.onStop()
     }
     override fun onDestroy() { io.shutdown(); super.onDestroy() }
@@ -85,13 +89,14 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     override fun onBackPressed() {
         if (scope.isEmpty() || wardOnly) finish() else { leave();choose() }
     }
-    private fun leave() {
+    private fun leave(explicit:Boolean=true) {
         dialogs?.dismiss();dialogs=null
         epoch++
         ui.removeCallbacksAndMessages(null)
         video?.close();video=null
-        alert.clear()
-        if (pending.isNotEmpty()) {
+        if(explicit)alert.clear()
+        if(role=="employee" && client.current()) WardWake.schedule(this,false)
+        if (explicit && pending.isNotEmpty()) {
             val selected=scope
             val data=message()
             io.execute { runCatching { client.send(selected,"end",data) } }
@@ -106,6 +111,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             val result=runCatching { client.send(selected,op,body) }
             runOnUiThread {
                 if (!active || epoch!=token || isFinishing) return@runOnUiThread
+                if(!client.current()){ finish();return@runOnUiThread }
                 result.mapCatching(done).onFailure {
                     alert.clear()
                     page("failed")

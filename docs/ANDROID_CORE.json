@@ -82,6 +82,12 @@
       "uses": [
         "data/RecoverableFileStore"
       ]
+    },
+    "workspace/WorkspaceOrigin": {
+      "api": "allowed",
+      "test": "video-calls/WorkspaceOriginTest.java",
+      "maxLines": 40,
+      "uses": []
     }
   }
 }

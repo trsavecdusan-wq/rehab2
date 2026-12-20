@@ -78,7 +78,10 @@ internal class WorkspacePanels(private val host:Activity,private val ui:Port,pri
             val entries=data.getJSONArray("devices")
             for(i in 0 until entries.length()){
                 val d=entries.getJSONObject(i)
-                val field=EditText(host).apply{setText(d.getString("name"));isSingleLine=true}
+                val target=d.optString("role","patient")
+                check(target in setOf("patient","contact","therapist"))
+                ui.label(t(target))
+                val field=EditText(host).apply{setText(d.getString("name"));isSingleLine=true;isSaveEnabled=false}
                 ui.field(field)
                 ui.button("rename"){
                     ui.send("rename",JSONObject().put("id",d.getString("id")).put("name",field.text.toString())){devices()}

@@ -121,6 +121,14 @@ class DeviceTests(unittest.TestCase):
             result=gate.check_set(self.root,self.approved,10,spec)
             self.assertEqual(list(result["devices"].values()).count("CONSISTENT"),3)
             self.assertFalse(result["consistent"])
+        # A receipt signed off for a different source must not silently reuse
+        # its rollback binary under the common odd version code.
+        other=gate.read(self.root/gate.FLEET[0]/"package.json")["recoverySha256"]
+        self.approved[device]["review"]=save(r,dict(proof,recovery=other,
+            packageReceipt=save(p,dict(package,recoverySha256=other))))
+        conflict=gate.check_set(self.root,self.approved,10,spec)
+        self.assertEqual(conflict["devices"][device],"AMBIGUOUS_PAIR")
+        self.assertFalse(conflict["consistent"])
         for bad in (11283,11285,11286,11289):
             with self.assertRaises(ValueError):
                 gate.rollback_check(tuple(old),("com.rehab2",label,bad),gate.NEXT)

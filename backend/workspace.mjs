@@ -108,7 +108,13 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
       }
       if(role==='caregiver'&&view.capabilities.includes('devices')){
         if(action==='issueLink'&&operations)return operations.link(action,b,token);
-        if(action==='devices')return {devices:await access.devices(profile,principal)};
+        if(action==='devices'){
+          const devices=await access.devices(profile,principal);
+          if(operations?.link)devices.push(...await operations.link(action,b,token));
+          return {devices};
+        }
+        if(operations?.link && ['rename','revoke'].includes(action) &&
+          typeof b.id==='string' && b.id.startsWith('linked:'))return operations.link(action,b,token);
         if(action==='invite'){
           check(typeof b.name==='string' && b.name.trim() && b.name.length<=80 && !/[\x00-\x1f\x7f]/.test(b.name),400);
           return access.invitation(profile,principal,b.name.trim());

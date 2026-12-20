@@ -31,12 +31,9 @@ internal class WorkspaceClient(context: Context) {
             "status","ice","signal","poll","end","consent","devices","rename","revoke",
             "subscribe","notice","selectLocal","issueLink","joinLink","propose","reply","inbox")
         fun available(context: Context): Boolean {
-            if (!com.rehab2.BuildConfig.DEBUG || StartupRecovery.needed(context) ||
-                StartupRecovery.isolated(context)) return false
-            val url = LiveBackend.url(context)
-            val host = android.net.Uri.parse(url).host ?: return false
-            return url.startsWith("https://") &&
-                !host.trimEnd('.').equals(android.net.Uri.parse(LiveBackend.CALL_SERVER).host, true)
+            if (StartupRecovery.needed(context) || StartupRecovery.isolated(context)) return false
+            return WorkspaceOrigin.allowed(LiveBackend.url(context), LiveBackend.CALL_SERVER,
+                com.rehab2.BuildConfig.DEBUG, com.rehab2.BuildConfig.PRIVATE_WORKSPACE_ORIGIN)
         }
     }
 }
