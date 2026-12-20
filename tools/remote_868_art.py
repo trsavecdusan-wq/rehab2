@@ -1,4 +1,4 @@
-"""Diagnostic comparison for the offline 858 laboratory ONLY.
+"""Read-only analysis of 858 and 868 ART profile compatibility.
 
 010 P profile and 002 metadata. Resolve indexes against each build's own DEX.
 Fail on unknown encodings or any change to the selected methods, classes or
@@ -147,3 +147,23 @@ def compare(first, second, changes):
           [sum(len(row[i]) for row in before) for i in (1,2,3)])
     require(before==after,"different profiled symbols or flags")
     print("Identical ART selections in both DEX mappings. Diagnostic only; signing remains on hold.")
+
+def compare_archive(reference, disposable):
+    """Compare code and profiles of the recovery build to the actual archived
+    origin. Never transfer resources or approve an APK for signing."""
+    import hashlib
+    import json
+    from verify_private_candidate import contents
+    a,b=contents(reference),contents(disposable)
+    require(a.keys()==b.keys(), "different APK inventories")
+    changes={k for k in a if a[k]!=b[k]}
+    print("Changed entries",len(changes),"changed resources table","resources.arsc" in changes)
+    require(all(a[k][0]==b[k][0] for k in a), "changed compression")
+    # Only for diagnostics: production resources cannot match synthetic config.
+    # Signing still requires ALL resources to match, including resources.arsc.
+    changes.discard("resources.arsc")
+    compare(reference,disposable,changes)
+    rows=[[k,a[k][1].hex(),b[k][1].hex()] for k in sorted(changes)]
+    print("Archive / synthetic recovery code comparison digest",
+          hashlib.sha256(json.dumps(rows,separators=(",",":")).encode("ascii")).hexdigest())
+    print("Differences limited to manifest, DEX, ART and optional resource table. No release authorization.")

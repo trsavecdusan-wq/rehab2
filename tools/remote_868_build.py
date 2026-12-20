@@ -48,7 +48,12 @@ def compile_set(work):
     side = os.getenv("SIDE_LAB")=="1"
     if side:
         require(os.getenv("ONLY_LAYOUT")!="1" and os.getenv("PROFILE_DIAGNOSTIC")!="1", "mixed labs")
-    if os.getenv("ONLY_LAYOUT")!="1" and not side:
+    inventory = os.getenv("RECOVERY_INVENTORY")=="1"
+    if inventory:
+        require(version=="868" and not side, "wrong origin")
+        reference=Path(os.environ["RUNNER_TEMP"])/"reference.apk"
+        require(inspect(reference,sdk,HISTORICAL,origin_for(version)[1])==live, "invalid reference")
+    if os.getenv("ONLY_LAYOUT")!="1" and not side and not inventory:
         import remote_868_probe
         remote_868_probe.build(work,sdk,ks,env,out/"probe.apk")
     for folder, source in [("previous",base),
@@ -57,6 +62,8 @@ def compile_set(work):
         require(not run("git","-C",folder,"status","--porcelain").strip(), "modified checkout")
     for folder, label, number in [("previous",live[1],code), ("candidate",RESERVED[1],11288),
                                   ("previous",undo[1],undo[2])]:
+        if inventory and number!=11289:
+            continue
         if os.getenv("ONLY_LAYOUT")=="1" and number!=11288:
             continue
         app = Path(folder)/"app"
@@ -100,6 +107,10 @@ def compile_set(work):
                 print("Verified generated Android profile",Path(name).name)
     if os.getenv("ONLY_LAYOUT")=="1":
         (out/"pin").write_text(json.dumps({"11288":sha(out/"11288.apk")}))
+        return
+    if inventory:
+        from remote_868_art import compare_archive
+        compare_archive(reference,out/"11289.apk")
         return
     original, restored = contents(prior), contents(out/"11289.apk")
     changes = {n for n in set(original)|set(restored) if original.get(n)!=restored.get(n)}

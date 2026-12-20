@@ -10,6 +10,68 @@ on:
 permissions:
   contents: read
 jobs:
+  recovery-inventory:
+    if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[origin-inventory]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      LAB_ORIGIN: '868'
+      RECOVERY_INVENTORY: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: lab
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/verify_private_candidate.py
+            /tools/remote_868_*.py
+            /tools/restore_858.py
+            /tools/guest-isolated.sh
+            /tests/beta-s0/side1100/
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: previous
+          ref: af1d3e0ea2adb0bc47d74050d11b323f40121283
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/src/main/
+            /app/build.gradle
+            /build.gradle
+            /settings.gradle
+            /gradle.properties
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: candidate
+          ref: 1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/src/main/
+            /app/build.gradle
+            /build.gradle
+            /settings.gradle
+            /gradle.properties
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: 8.7
+          cache-disabled: true
+          build-scan-publish: false
+      - name: Read pinned public reference, never install it
+        run: |
+          set -eu
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-filesize 350000000 \
+            https://github.com/trsavecdusan-wq/rehab2/releases/download/test-video-1.2.868/rehab-release.apk -o "$RUNNER_TEMP/reference.apk"
+          echo "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f  $RUNNER_TEMP/reference.apk" | sha256sum --check
+      - name: Compare one disposable recovery build without publishing or installation
+        env:
+          LAB_HOST: ${{ runner.environment }}
+        run: python3 lab/tools/remote_868_build.py
   rehearsal:
     if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[remote-lab]')
     runs-on: ubuntu-24.04
