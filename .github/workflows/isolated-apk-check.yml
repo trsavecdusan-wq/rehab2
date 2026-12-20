@@ -5,6 +5,8 @@ on:
     paths:
       - 'tools/verify_private_candidate.py'
       - 'tools/restore_858.py'
+      - 'tools/recovery_858_review.py'
+      - 'tools/remote_868_art.py'
       - 'tools/remote_signing_review.py'
       - 'tools/protected_signing.py'
       - 'tools/owner_signing.py'
@@ -27,6 +29,8 @@ jobs:
           sparse-checkout: |
             /tools/verify_private_candidate.py
             /tools/restore_858.py
+            /tools/recovery_858_review.py
+            /tools/remote_868_art.py
             /tools/remote_signing_review.py
             /tools/protected_signing.py
             /tools/owner_signing.py

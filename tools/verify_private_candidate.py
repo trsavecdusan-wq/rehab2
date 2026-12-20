@@ -209,14 +209,19 @@ def recovery_difference(source, restore, *, pair=None):
     return hashlib.sha256(json.dumps(changes,separators=(",",":")).encode("ascii")).hexdigest()
 
 
-def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=TARGET):
+def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=TARGET, *, mapping_868=None):
     require(not installed.samefile(recovery), "duplicate APK")
     original_sha = sha(installed)
     live = inspect(installed, tools, certificate, original_sha)
     undo = inspect(recovery, tools, certificate, recovery_sha)
     rollback_check(live, undo, target)
     extra = {}
-    if target == RESERVED:
+    if mapping_868 is not None:
+        from recovery_858_review import pinned_mapping
+        require(target==RESERVED and certificate==HISTORICAL and live==("com.rehab2","1.2.868",11056)
+                and undo==("com.rehab2","1.2.868",11289), "mapping is exclusive to 868 recovery")
+        extra["recoveryDifference"]=pinned_mapping((installed,recovery),mapping_868)
+    elif target == RESERVED:
         extra["recoveryDifference"] = recovery_difference(contents(installed), contents(recovery), pair=(installed,recovery))
     require(sha(installed) == original_sha and sha(recovery) == recovery_sha, "pair changed")
     return dict(installed=list(live), installedSha256=original_sha,

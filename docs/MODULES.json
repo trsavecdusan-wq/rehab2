@@ -40,6 +40,17 @@
       "target": "runtime",
       "maxLines": 180
     },
+    "call-devices": {
+      "responsibility": "Scoped contact device enrollment and notification targets",
+      "version": 1,
+      "api": [
+        "contactPhones"
+      ],
+      "uses": [],
+      "test": "call-profiles.test.mjs",
+      "target": "runtime",
+      "maxLines": 100
+    },
     "call-profiles": {
       "responsibility": "Routing and group membership",
       "version": 1,
@@ -97,6 +108,7 @@
         "createCalls"
       ],
       "uses": [
+        "call-devices",
         "call-ice",
         "call-profiles",
         "call-push",

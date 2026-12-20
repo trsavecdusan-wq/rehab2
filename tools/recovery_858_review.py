@@ -20,6 +20,27 @@ def delta(original, rescue, analyze):
     return [[k,original[k][1].hex(),rescue[k][1].hex()] for k in sorted(changes)]
 
 
+# Pinned observed code inventory from the read-only archive comparison.
+# This does not pin or authorize the disposable package (its resources differ).
+MAPPED_868 = "adb97f19b8ccaa7418588ee648d181b67c6628bced800e85f40865f03f9a0d37"
+
+
+def exact_mapping(original, rescue, analyze, approval):
+    require(approval==MAPPED_868, "missing explicit 868 code inventory review")
+    # Unlike the diagnostic report, no assets or resource exceptions are possible.
+    changes=delta(original,rescue,analyze)
+    fingerprint=hashlib.sha256(json.dumps(changes,separators=(",",":")).encode("ascii")).hexdigest()
+    require(fingerprint==MAPPED_868, "unexpected manifest, DEX or profile bytes")
+    return fingerprint
+
+
+def pinned_mapping(paths, approval):
+    origin, rescue=paths
+    require(sha(origin)==origin_for("868")[1],"not archived 868")
+    return exact_mapping(contents(origin),contents(rescue),
+                         lambda entries: compare(origin,rescue,entries),approval)
+
+
 def review(original, rescue, sdk, staging_cert, expected_digest, *, version="858"):
     base, archive, installed, recovery = origin_for(version)
     require(not original.samefile(rescue) and staging_cert!=HISTORICAL, "separate staged recovery")

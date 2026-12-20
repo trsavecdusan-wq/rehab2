@@ -32,6 +32,30 @@ class RecoveryChangeReview(unittest.TestCase):
         with self.assertRaises(ValueError):
             origin_for("unknown")
 
+    def test_exact_868_inventory_binds_resources_dex_and_profiles(self):
+        import hashlib
+        from unittest.mock import patch
+        import recovery_858_review as mapping
+        old=(8,b"a"*32)
+        new=(8,b"b"*32)
+        original=dict.fromkeys(["AndroidManifest.xml","classes.dex",apk.PROFILE,apk.PROFILE+"m"],old)
+        rescue=dict.fromkeys(original,new)
+        original["resources.arsc"]=rescue["resources.arsc"]=old
+        seen=[]
+        rows=mapping.delta(original,rescue,seen.append)
+        pin=hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest()
+        with self.assertRaises(ValueError):
+            mapping.exact_mapping(original,rescue,seen.append,pin)
+        with patch.object(mapping,"MAPPED_868",pin):
+            self.assertEqual(mapping.exact_mapping(original,rescue,seen.append,pin),pin)
+            def reject(_):
+                raise ValueError("different methods")
+            for override,checker,approval in [({},reject,pin),({},seen.append,None),
+                ({"resources.arsc":new},seen.append,pin),({"classes.dex":(8,b"c"*32)},seen.append,pin),
+                ({apk.PROFILE+"m":(8,b"d"*32)},seen.append,pin),({"classes2.dex":new},seen.append,pin)]:
+                with self.assertRaises(ValueError):
+                    mapping.exact_mapping(original,{**rescue,**override},checker,approval)
+
     def test_art_report_does_not_authorize_an_exception(self):
         from recovery_858_review import delta
         a, b = (8,b"a"*32), (8,b"b"*32)

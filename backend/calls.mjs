@@ -1,5 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto';
-import {callProfiles,phoneEnrollments} from './call-profiles.mjs';
+import {contactPhones} from './call-devices.mjs';
+import {callProfiles} from './call-profiles.mjs';
 import {callIce} from './call-ice.mjs';
 import {createCallPush} from './call-push.mjs';
 import {createCallStore} from './call-store.mjs';
@@ -10,37 +11,11 @@ const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-// The original pairing hash remains the relationship identity for history and reports.
-// Separate login credentials do not select a tablet or create another relationship.
-function authorizedPeer(c,credential){
-  return (c.peerHash===credential && !c.primaryDisabled) ||
-    !!c.extraDevices?.some(d=>d.credential===credential);
-}
-function peerTargets(c,exclude){
-  const all=[...(c.primaryDisabled?[]:[{credential:c.peerHash,push:c.peerPush}]),...(c.extraDevices||[])];
-  const skip=exclude && all.find(d=>d.credential===exclude)?.push;
-  return [...new Set(all.filter(d=>d.credential!==exclude&&d.push&&d.push!==skip).map(d=>d.push))];
-}
-function deviceName(value){
-  if(typeof value!=='string'||!value.trim()||value.length>80||/[\x00-\x1f\x7f]/.test(value))fail(400,'Invalid device label');
-  return value.trim();
-}
 // Management requires a trusted server-side grant, never a flag sent by the client.
 export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]',managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
-  const enrollment=phoneEnrollments(enrollments,owner=>profiles.grouped(owner));
-  async function addInvitation(owner,r,c,name,approval){
-    const at=now();
-    if(c.inviteHash && c.inviteExpires>at)fail(409,'Invitation already pending');
-    const code=owner+'.'+id();
-    const seconds=Math.min(INVITATION_TTL_SECONDS,approval?Math.floor((approval.until-at)/1000):Infinity);
-    if(seconds<1)fail(403,'Expired approval');
-    c.additionalInvite={relationship:c.peerHash,name,...(approval?{grant:approval.grant}:{})};
-    c.inviteHash=hash(code);c.inviteExpires=at+seconds*1000;
-    delete c.inviteApproved;
-    await save(owner,r);
-    return {invite:code,expiresIn:seconds,localizedPages:1};
-  }
+  const {authorizedPeer,peerTargets,deviceName,enrollment,addInvitation}=
+    contactPhones({enrollments,profiles,fail,now,id,hash,save,ttl:INVITATION_TTL_SECONDS});
   // Explicit, single-use photo rendezvous. No persistence, notification or queue
   // in the profile/call record. Only opaque ciphertext crosses this boundary.
   const deliveries=new Map();

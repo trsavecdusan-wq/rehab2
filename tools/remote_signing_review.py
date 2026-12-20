@@ -60,7 +60,14 @@ def verify(inputs, approval_pin, tools, now, final=False):
     check(policy.inspect(prior,tools,policy.HISTORICAL,original)==live, "historical package")
     policy.source_check(SOURCE,regular,staging,review["regular"],tools,(SOURCE,policy.RESERVED))
     check(policy.inspect(rollback,tools,staging,review["recovery"])==restore, "recovery staging")
-    difference = policy.recovery_difference(policy.contents(prior),policy.contents(rollback),pair=(prior,rollback))
+    mapping=review.get("reviewed868CodeInventory")
+    if mapping is None:
+        difference = policy.recovery_difference(policy.contents(prior),policy.contents(rollback),pair=(prior,rollback))
+    else:
+        from recovery_858_review import pinned_mapping
+        check(review["scope"]=="private-868-1100" and review["recoveryDifference"]==mapping,
+              "unbound 868 code inventory")
+        difference = pinned_mapping((prior,rollback),mapping)
     check(difference==review["recoveryDifference"],"unreviewed recovery change")
     result = dict(pairChecked=True,source=SOURCE,approvedForInstall=False,publicUpload=False,
                   signedPairChecked=False)
@@ -68,7 +75,7 @@ def verify(inputs, approval_pin, tools, now, final=False):
         signed, undo = inputs/"signed.apk",inputs/"signed-recovery.apk"
         result["regular"] = policy.signed_check(regular,signed,policy.HISTORICAL,tools,policy.RESERVED)
         result["recovery"] = policy.signed_check(rollback,undo,policy.HISTORICAL,tools,restore)
-        pair = policy.recovery_pair(prior,undo,result["recovery"],tools,policy.HISTORICAL,policy.RESERVED)
+        pair = policy.recovery_pair(prior,undo,result["recovery"],tools,policy.HISTORICAL,policy.RESERVED,mapping_868=mapping)
         check(pair["recoveryDifference"]==difference,"different recovery")
         result["signedPairChecked"]=True
     check([policy.sha(p) for p in (prior,regular,rollback)]==[original,review["regular"],review["recovery"]],
