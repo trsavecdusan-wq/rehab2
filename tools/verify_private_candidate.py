@@ -228,6 +228,15 @@ def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=
                 recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True, **extra)
 
 
+def signed_metadata(signed, checked_hash, tools, target):
+    """Call only after signed_check. Bind the SDK and content receipt to the checked file."""
+    payload = contents(signed)
+    sdk = re.findall(r"^sdkVersion:'([0-9]+)'$",run(tools / "aapt","dump","badging",signed),re.M)
+    require(len(sdk)==1 and sha(signed)==checked_hash, "signed SDK or payload changed")
+    return dict(signed=True, certificate=HISTORICAL, target=list(target), minSdk=int(sdk[0]),
+                **rights_inventory(payload))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=["1094", "1098", "1100"], default="1094")
@@ -253,11 +262,7 @@ def main():
     if args.signed:
         require(args.expected_cert == HISTORICAL, "independent certificate does not match history")
         result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools, spec[1])
-        payload = contents(args.signed)
-        sdk = re.findall(r"^sdkVersion:'([0-9]+)'$",run(args.tools / "aapt","dump","badging",args.signed),re.M)
-        require(len(sdk)==1 and sha(args.signed)==result["signedSha256"], "signed SDK or payload changed")
-        result.update(signed=True, certificate=HISTORICAL, target=list(spec[1]), minSdk=int(sdk[0]),
-                      **rights_inventory(payload))
+        result.update(signed_metadata(args.signed,result["signedSha256"],args.tools,spec[1]))
     if all(pair):
         result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL, spec[1]))
         require(sha(args.signed) == result["signedSha256"], "signed candidate changed")

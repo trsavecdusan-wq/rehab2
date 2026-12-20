@@ -77,6 +77,12 @@ def verify(inputs, approval_pin, tools, now, final=False):
         result["recovery"] = policy.signed_check(rollback,undo,policy.HISTORICAL,tools,restore)
         pair = policy.recovery_pair(prior,undo,result["recovery"],tools,policy.HISTORICAL,policy.RESERVED,mapping_868=mapping)
         check(pair["recoveryDifference"]==difference,"different recovery")
+        # The private host can pass this exact package.json to the backup and
+        # handoff verifier. The review does not grant restoration or install.
+        result["packageReceipt"]=dict(source=SOURCE,staged=review["regular"],signedSha256=result["regular"],
+            approvedForInstall=False,restored=False,**pair,
+            **policy.signed_metadata(signed,result["regular"],tools,policy.RESERVED))
+        check(policy.sha(undo)==result["recovery"],"recovery changed before receipt")
         result["signedPairChecked"]=True
     check([policy.sha(p) for p in (prior,regular,rollback)]==[original,review["regular"],review["recovery"]],
           "staging changed")

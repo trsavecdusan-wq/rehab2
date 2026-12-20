@@ -141,11 +141,21 @@ def exercise(root):
                 require(not review.verify(bundle,pin,tools,11)["signedPairChecked"],"stage only")
                 import OwnerReviewTest
                 OwnerReviewTest.exercise_pair(bundle,pin,tools)
-                if n==858:
-                    import ProtectedPairTest
-                    ProtectedPairTest.exercise(bundle,pin,tools,second)
+                import ProtectedPairTest
+                ProtectedPairTest.exercise(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)
                 require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
+                receipt=pair["packageReceipt"]
+                require(receipt["recoveryDifference"]==metadata["recoveryDifference"] and
+                        receipt["certificate"]==other and receipt["minSdk"]==21 and receipt["payloadCount"]>0 and
+                        receipt["installedSha256"]==policy.sha(origin) and receipt["signedSha256"]==policy.sha(approved) and
+                        receipt["recoverySha256"]==policy.sha(recovery) and not receipt["restored"] and
+                        not receipt["approvedForInstall"],"invalid backup handoff")
+                record["reviewed868CodeInventory"]=metadata["recoveryDifference"]
+                (bundle/"review.json").write_text(json.dumps(record))
+                rejected(review.verify,bundle,policy.sha(bundle/"review.json"),tools,11,True)
+                del record["reviewed868CodeInventory"]
+                (bundle/"review.json").write_text(json.dumps(record))
                 shutil.copyfile(approved,bundle/"signed-recovery.apk")
                 rejected(review.verify,bundle,pin,tools,11,True)
             print(n,"PASS remote staging, paired signing, expiry, substituted recovery and untrusted signer")
