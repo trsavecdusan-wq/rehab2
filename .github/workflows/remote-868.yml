@@ -63,11 +63,13 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" </dev/null >/dev/null
           python3 -u lab/tools/remote_868_build.py
       - name: Android 14 offline phone and tablet
+        if: ${{ !cancelled() }}
         env:
           LAB_HOST: ${{ runner.environment }}
         run: |
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          test -s "$RUNNER_TEMP/lab868/pin" || exit 1
           test -c /dev/kvm || { echo "KVM unavailable"; exit 1; }
           if ! test -w /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
           image="system-images;android-34;default;x86_64"

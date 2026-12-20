@@ -93,7 +93,7 @@ def main():
         initial = None
         layouts = []
         launches = []
-        for n in [11056,11288,11289]:
+        for n in ([11056,11288,11289] if "11289" in pins else [11056,11288]):
             offline()
             apk = out/f"{n}.apk"
             require(pins[str(n)]==sha(apk),"fixture changed")
@@ -122,6 +122,7 @@ def main():
         print("Launches still running",launches,"Candidate grid geometry",layouts)
         require(all(launches),"guest process stopped")
         require(layouts==[True,True],"grid not verified on both displays")
+        require("11289" in pins, "rollback blocked")
     finally:
         emu.terminate()
         try:

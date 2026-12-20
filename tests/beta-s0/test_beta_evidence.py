@@ -101,6 +101,29 @@ class DeviceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 apk.recovery_difference(old,change)
 
+    def test_art_profile_only_verified_dex_checksums_may_differ(self):
+        import struct, zlib, zipfile
+        with tempfile.TemporaryDirectory() as work:
+            def fixture(name, dex, tail=b"\x00", wrong=False, extra=b"", key=b"base.apk"):
+                path=Path(work)/name
+                crc=zlib.crc32(dex)^int(wrong)
+                body=struct.pack("<HHIII",len(key),0,0,crc,1)+key+tail
+                data=zlib.compress(body)+extra
+                profile=b"pro\x00010\x00"+struct.pack("<BII",1,len(body),len(data))+data
+                with zipfile.ZipFile(path,"w") as archive:
+                    archive.writestr("AndroidManifest.xml",name)
+                    archive.writestr("classes.dex",dex)
+                    archive.writestr(apk.PROFILE,profile)
+                return path
+            first=fixture("first",b"A")
+            def check(other):
+                return apk.recovery_difference(apk.contents(first),apk.contents(other),pair=(first,other))
+            self.assertEqual(len(check(fixture("next",b"B"))),64)
+            for args in [dict(tail=b"\x01"),dict(wrong=True),dict(extra=b"junk"),
+                         dict(key=b"base.apk!classes2.dex"),dict(key=b"changed.apk")]:
+                with self.assertRaises(ValueError):
+                    check(fixture("reject",b"C",**args))
+
     def test_reserved_source_and_recovery(self):
         for bad in (None, 'main', '0'*40, apk.SOURCE, apk.release_spec('1098')[0]):
             with self.assertRaises(ValueError):

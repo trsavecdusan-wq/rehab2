@@ -51,7 +51,7 @@ def verify(inputs, approval_pin, tools, now, final=False):
     check(policy.inspect(prior,tools,policy.HISTORICAL,ORIGIN)==LIVE, "historical package")
     policy.source_check(SOURCE,regular,staging,review["regular"],tools,(SOURCE,policy.RESERVED))
     check(policy.inspect(rollback,tools,staging,review["recovery"])==UNDO, "recovery staging")
-    difference = policy.recovery_difference(policy.contents(prior),policy.contents(rollback))
+    difference = policy.recovery_difference(policy.contents(prior),policy.contents(rollback),pair=(prior,rollback))
     check(difference==review["recoveryDifference"],"unreviewed recovery change")
     result = dict(pairChecked=True,source=SOURCE,approvedForInstall=False,publicUpload=False,
                   signedPairChecked=False)

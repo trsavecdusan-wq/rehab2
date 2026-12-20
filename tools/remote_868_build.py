@@ -81,9 +81,14 @@ def compile_set(work):
     changes = {n for n in set(original)|set(restored) if original.get(n)!=restored.get(n)}
     print("Recovery differences",len(changes),"manifest","AndroidManifest.xml" in changes,
           "dex",sum(n.endswith(".dex") for n in changes),"profiles",sum(n.startswith("assets/dexopt/") for n in changes))
-    pair = recovery_pair(out/"11056.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
-    print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])
-    (out/"pin").write_text(json.dumps({str(n):sha(out/f"{n}.apk") for n in [11056,11288,11289]}))
+    pins = {str(n):sha(out/f"{n}.apk") for n in [11056,11288]}
+    try:
+        pair = recovery_pair(out/"11056.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
+        print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])
+        pins["11289"]=sha(out/"11289.apk")
+    finally:
+        # Never pass a rejected rollback fixture to the Android guest.
+        (out/"pin").write_text(json.dumps(pins))
 
 
 if __name__ == "__main__":

@@ -140,9 +140,51 @@ def rollback_check(installed, restore, target=TARGET):
                 and number == 10188 + int(version.split(".")[-1]), "unreviewed origin or recovery")
 
 
-def recovery_difference(source, restore):
+PROFILE = "assets/dexopt/baseline.prof"
+
+
+def profile_fingerprint(apk_path):
+    """AndroidX ProfileTranscoder 010 (P). Keep every byte except verified DEX CRC fields."""
+    import struct
+    import zlib
+    limit = 8*1024*1024
+    with zipfile.ZipFile(apk_path) as apk:
+        require(apk.getinfo(PROFILE).file_size <= limit, "profile size")
+        raw = apk.read(PROFILE)
+        require(len(raw)>17 and raw[:8]==b"pro\x00010\x00", "unsupported ART format")
+        count, expected, packed = struct.unpack_from("<BII",raw,8)
+        require(count>0 and 0<expected<=limit and len(raw)==17+packed, "profile envelope")
+        inflater=zlib.decompressobj()
+        try:
+            body=bytearray(inflater.decompress(raw[17:],expected+1))
+        except zlib.error as exc:
+            raise ValueError("profile compression") from exc
+        require(inflater.eof and len(body)==expected and not inflater.unused_data and not inflater.unconsumed_tail,
+                "profile trailing data")
+        seen=set()
+        checksums=[]
+        pos=0
+        for _ in range(count):
+            require(pos+16<=expected,"profile header")
+            length,_,_,crc,_=struct.unpack_from("<HHIII",body,pos)
+            end=pos+16+length
+            require(0<length<=512 and end<=expected,"profile key size")
+            key=bytes(body[pos+16:end]).decode("ascii")
+            dex=key.split("!")[-1] if "!" in key else "classes.dex" if key.endswith(".apk") else key
+            require(re.fullmatch(r"(?:[a-zA-Z0-9._-]+\.apk!)?classes(?:[2-9]|[1-9][0-9]+)?\.dex|[a-zA-Z0-9._-]+\.apk",key)
+                    and dex not in seen and dex in apk.namelist(), "profile dex key")
+            require(crc==apk.getinfo(dex).CRC, "profile dex mismatch")
+            checksums.append(crc)
+            seen.add(dex)
+            body[pos+8:pos+12]=bytes(4)
+            pos=end
+        require(pos<expected,"empty profile")
+        return (hashlib.sha256(raw).digest(),hashlib.sha256(raw[:13]+body).digest(),checksums)
+
+
+def recovery_difference(source, restore, *, pair=None):
     """No new executable, removals, changed media, native libraries or resources.
-    Only manifest and the already present dex files can reflect a code bump.
+    Only the manifest, existing DEX and their proven ART checksum fields may change.
     A reviewer must independently confirm every changed digest and its cause.
     """
     require(source.keys() == restore.keys(), "unexpected recovery inventory")
@@ -152,7 +194,13 @@ def recovery_difference(source, restore):
         other_method, second = restore[name]
         require(method == other_method, "compression change")
         if first != second:
-            require(name == "AndroidManifest.xml" or
+            if name == PROFILE and pair is not None:
+                before, after = map(profile_fingerprint,pair)
+                require(before[0]==first and after[0]==second and before[1]==after[1] and before[2]!=after[2] and
+                        any(k.endswith(".dex") and source[k]!=restore[k] for k in source),
+                        "changed ART profile content")
+            else:
+                require(name == "AndroidManifest.xml" or
                     re.fullmatch(r"classes(?:[2-9]|[1-9][0-9]+)?\.dex", name),
                     "unreviewed resource change")
             changes.append([name, first.hex(), second.hex()])
@@ -168,7 +216,7 @@ def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=
     rollback_check(live, undo, target)
     extra = {}
     if target == RESERVED:
-        extra["recoveryDifference"] = recovery_difference(contents(installed), contents(recovery))
+        extra["recoveryDifference"] = recovery_difference(contents(installed), contents(recovery), pair=(installed,recovery))
     require(sha(installed) == original_sha and sha(recovery) == recovery_sha, "pair changed")
     return dict(installed=list(live), installedSha256=original_sha,
                 recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True, **extra)
