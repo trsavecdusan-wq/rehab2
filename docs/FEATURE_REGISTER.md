@@ -1,5 +1,7 @@
 # Register zahtev BETA 1
 
+[Trajne razširitve po 1094](EXTENSION_REGISTER.md) imajo ločene ID in sprejemna merila. Osnovnih 60 vrstic ostane obveznih.
+
 Pregled različice 1.2.1094 · kandidat v oddaljenem okolju, prejšnje meritve so zgodovinske · 19. 12. 2026
 
 ### Zasebna priprava 1094 · 56 programskih izvedb DA, štiri DELNO

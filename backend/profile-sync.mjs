@@ -38,7 +38,7 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
     requireActive(grant);
   }
   for(const g of groups){
-    ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=12);
+    ensure(id(g?.id)&&!seen.has(g.id)&&number(g.epoch)&&g.epoch>0&&Array.isArray(g.members)&&g.members.length>0);
     seen.add(g.id);
     // The operator pins the user's final manifest and both reviewed inventories.
     // A call group or a successful upload cannot elect a source tablet.

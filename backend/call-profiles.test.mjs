@@ -8,11 +8,11 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const a='A'.repeat(48),b='B'.repeat(48),peerKey='c'.repeat(64),phone=hash(a)+'.'+peerKey;
 const group=[{owner:hash(a),profile:'first'},{owner:hash(b),profile:'second'}];
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup(offline=false,configured=group,secondaryId='friend',now=Date.now){
+async function setup(offline=false,configured=group,secondaryId='friend',now=Date.now,managePeerDevices){
  const records=new Map(),reports=new Map(),sent=[];
  const store={get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v)),
  reports:{get:async(k,id)=>reports.get(k+id),put:async(k,id,v)=>reports.set(k+id,v)}};
- const api=createCalls({groups:[configured],store,now,push:async(token,id,event,expires,contact)=>{
+ const api=createCalls({groups:[configured],store,now,managePeerDevices,push:async(token,id,event,expires,contact)=>{
     sent.push([token,id,event,contact]);if(offline&&token==='a'.repeat(32))return new Promise(()=>{});return {sent:true}
  }});
  const tablet=(i)=>(action,params={})=>api(action,{profile:group[i].profile,contact:group[i].profile+'_'+(i?secondaryId:'friend'),...params},i?b:a,true);
@@ -300,4 +300,85 @@ test('Photo wire limit is confined to the exchange and ciphertext is private to 
  assert.equal((await request(b,{...recipient,...read})).data.payload,payload);
  assert.equal((await request(b,{...recipient,op:'close',session})).status,200);
  assert.equal((await request(b,{...recipient,...read})).status,404);
+});
+
+async function secondPhone(){
+  let approved=true;
+  const f=await setup(false,group,'friend',Date.now,()=>approved);
+  const confirmation=(await f.peer('status')).confirmation;
+  const manage=(op,fields={})=>f.first('peerDevices',{op,confirmation,...fields});
+  const secret='d'.repeat(64),extra=(action,body={})=>f.api(action,body,hash(a)+'.'+secret,false);
+  const {invite}=await manage('invite',{name:'Second'});
+  await extra('claim',{invite,secret});
+  await assert.rejects(extra('claim',{invite,secret}),{status:410});
+  await extra('registerPush',{token:'q'.repeat(32)});
+  const devices=(await manage('list')).devices;
+  assert.equal(devices.length,2);
+  assert.deepEqual(Object.keys(devices[1]).sort(),['id','name']);
+  return {...f,extra,manage,deviceId:devices[1].id,withdraw:()=>{approved=false}};
+}
+
+for(const index of [0,1])test('Two independent phones on one contact, first answer wins '+index,async()=>{
+  const {first,peer,extra,sent,second}=await secondPhone();
+  const winner=index?extra:peer,other=index?peer:extra;
+  const {id}=await first('start');
+  await tick();
+  assert.deepEqual(sent.map(([t,,event])=>t[0]+event),['pring','qring']);
+  const pair=await Promise.allSettled([winner('accept',{id}),other('accept',{id})]);
+  assert.equal(pair[0].value.accepted,true);
+  assert.equal(pair[1].reason.status,409);
+  await tick();
+  assert.deepEqual(sent.map(([t,,event])=>t[0]+event),['pring','qring',index?'pend':'qend']);
+  assert.equal((await winner('accept',{id})).accepted,true);
+  await first('signal',{id,kind:'offer',payload:{sdp:'synthetic'}});
+  assert.equal((await winner('poll',{id})).events.length,1);
+  assert.deepEqual(await other('poll',{id}),{state:'idle'});
+  for(const action of ['end','signal','language','consent','selection'])await assert.rejects(other(action,{id}),{status:409});
+  await winner('end',{id});
+  const next=await extra('start');
+  await tick();
+  assert.deepEqual(sent.filter(row=>row[1]===next.id&&row[2]==='ring').map(row=>row[0][0]),['a','b']);
+  assert.deepEqual(await peer('poll',{id:next.id}),{state:'idle'});
+  await second('accept',{id:next.id});
+  await assert.rejects(peer('end',{id:next.id}),{status:409});
+  await extra('end',{id:next.id});
+  assert.equal((await peer('history')).history.length,2);
+  assert.equal((await extra('history')).history.length,2);
+});
+
+test('Device operations cannot silently replace a relationship or grant themselves access',async()=>{
+  const old=await setup();
+  const request={op:'invite',name:'Additional',confirmation:(await old.peer('status')).confirmation};
+  await assert.rejects(old.first('peerDevices',request),{status:403});
+  const {peer,first,second,extra,manage,deviceId,withdraw}=await secondPhone();
+  await assert.rejects(second('peerDevices',request),{status:403});
+  await assert.rejects(peer('peerDevices',request),{status:403});
+  await assert.rejects(first('invite'),{status:409});
+  await manage('rename',{name:'Renamed',deviceId});
+  assert.equal((await manage('list')).devices[1].name,'Renamed');
+  await manage('revoke',{deviceId});
+  await assert.rejects(extra('status'),{status:401});
+  assert.equal((await peer('status')).approved,true);
+  await assert.rejects(manage('revoke',{deviceId:'original'}),{status:409});
+  withdraw();
+  await assert.rejects(manage('list'),{status:403});
+});
+
+test('Retiring the original phone keeps the other device and relationship',async()=>{
+  const {first,extra,peer,sent,manage}=await secondPhone();
+  await manage('revoke',{deviceId:'original'});
+  await assert.rejects(peer('poll'),{status:401});
+  const {id}=await first('start');await tick();
+  assert.deepEqual(sent.map(row=>row[0][0]),['q']);
+  await extra('accept',{id});
+  await first('end',{id});
+  assert.equal((await extra('history')).history.length,1);
+});
+
+test('Membership over twelve uses per-device authorization, not a tablet count',()=>{
+  const devices=Array.from({length:25},(_,i)=>({owner:hash('fixture'+i),profile:'p'+i}));
+  const routes=callProfiles([devices]);
+  const patientDevices=Object.fromEntries(devices.map(({owner},i)=>[owner,'address'+i]));
+  assert.equal(routes.targets(devices[0].owner,'p0_friend',{patientDevices}).length,25);
+  assert.throws(()=>callProfiles([[...devices,devices[0]]]));
 });

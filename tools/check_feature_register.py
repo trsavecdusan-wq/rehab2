@@ -66,7 +66,23 @@ def check_acceptance_rules():
     print("Synthetic register checks:", len(required) + 3)
 
 
+def check_extensions():
+    expected = set("ROLE01 ROLE02 ROLE03 DEV01 DEV02 DEV03 DEV04 DEV05 SET01 SET02 SET03 SET04 DIST01 DIST02 LIC01 LIC02 LIC03 LIC04 ORG01 ORG02 ORG03 DESK01 DESK02 DESK03 DESK04".split())
+    registered = set()
+    for line in (root / "docs/EXTENSION_REGISTER.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("| ") and not line.startswith("| ID "):
+            key, name, status, criterion = [s.strip() for s in line.strip("|").split("|")]
+            if (not name or not criterion or key in registered or key in required or
+                    status not in {"NAROČENO", "DELNO", "PREVERJENO V CI", "FIZIČNO PREVERJENO", "POTRJENO"}):
+                raise SystemExit("Invalid extension " + key)
+            registered.add(key)
+    if expected != registered:
+        raise SystemExit("Missing or unexpected extension " + str(sorted(expected ^ registered)))
+    print("Extension register:", len(expected))
+
+
 if __name__ == "__main__":
+    check_extensions()
     pending = review(text)
     check_acceptance_rules()
     print(version, "open:", ", ".join(pending))

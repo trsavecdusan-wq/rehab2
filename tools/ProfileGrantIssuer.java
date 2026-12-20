@@ -48,7 +48,7 @@ public final class ProfileGrantIssuer {
             Boolean.TRUE.equals(review.get("confirmed")) && (exchange>=2 && exchange<=1026) &&
             (epoch==1 ? (!g.has("retiredThrough") || number(g,"retiredThrough")==0) : number(g,"retiredThrough")==epoch-1));
         JSONArray members=g.getJSONArray("members");
-        check(members.length()>=2 && members.length()<=12 && requests.size()==members.length());
+        check(members.length()>=2 && requests.size()==members.length());
         check(requests.keySet().equals(review.getJSONObject("approvals").keySet()) &&
               requests.keySet().equals(review.getJSONObject("inventories").keySet()));
         if(review.has("publisher"))check(requests.containsKey(digest(review.getString("publisher"))));
@@ -105,7 +105,7 @@ public final class ProfileGrantIssuer {
         check(Files.isDirectory(directory,LinkOption.NOFOLLOW_LINKS));
         JSONObject review=group.getJSONObject("review");
         JSONObject inventories=review.getJSONObject("inventories");
-        check(inventories.length()>=2 && inventories.length()<=12);
+        check(inventories.length()>=2);
         List<Path> distinct=new ArrayList<>();
         Path catalog=directory.resolve("catalog.json");
         verifyFile(catalog,review.getString("catalog"),180*1024,distinct);

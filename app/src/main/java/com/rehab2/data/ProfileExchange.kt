@@ -201,7 +201,7 @@ internal object ProfileExchange {
         if(server.getString("shared")!=grant.shared||server.getLong("epoch")!=grant.epoch)return "mismatch"
         if((grant.pin.isNotEmpty() || server.has("exchangeVersion")) && server.optInt("exchangeVersion")!=grant.version)return "review"
         val devices=server.optJSONArray("devices")?:return "review"
-        require(devices.length() in 1..12)
+        require(devices.length()>0)
         val safe=JSONArray()
         var self=0
         for(i in 0 until devices.length()){

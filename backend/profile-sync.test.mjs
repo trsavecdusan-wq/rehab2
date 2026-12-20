@@ -603,3 +603,14 @@ test('retry a configured cutoff without a device request, including lost ack and
   assert.equal(pending.size,1);
   close();assert.equal(pending.size,0);
 });
+
+test('Larger approved rosters retain one self and deny unlisted devices',async()=>{
+  const all=Array.from({length:20},(_,i)=>({owner:hash('synthetic-'+i),role:'tablet',profile:'local'+i}));
+  const api=createProfileSync({groups:[{id:'room',epoch:1,members:all}],store:{cutoff:async()=>0}});
+  const req={profile:'local19',shared:'room',epoch:1};
+  const r=await api.handle(all[19].owner,'binding',req);
+  assert.equal(r.devices.length,20);
+  assert.equal(r.devices.filter(d=>d.self).length,1);
+  assert.equal(r.ready,false);
+  await assert.rejects(api.handle(hash('not-enrolled'),'binding',req),{status:403});
+});
