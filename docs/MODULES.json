@@ -429,7 +429,8 @@
         "inbox"
       ],
       "uses": [
-        "patient-devices"
+        "patient-devices",
+        "feature-policy"
       ],
       "test": "workspace-host.test.mjs",
       "target": "isolated",

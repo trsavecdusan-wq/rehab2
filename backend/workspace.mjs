@@ -46,7 +46,9 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
           choices.push(choice);
         }catch{/* stale enrollment or revoked scope */}
       }
-      return {choices};
+      // Existing contacts can join an additional pre-authorized patient.
+      const joinRole=operations?.joinable?await operations.joinable(token,b.localProfile):null;
+      return joinRole?{choices,joinable:true,joinRole}:{choices};
     }
     check(safeId(b.scope));
     const matches=scopes.filter(x=>x.key===b.scope);

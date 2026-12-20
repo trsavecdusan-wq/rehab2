@@ -70,10 +70,13 @@ export function linking(tx,now){
       }else check(p.roles[r.principal]?.includes(role));
       return {joined:true};
     }
-    check(owner?.revoked===false&&owner.expiresAt>time&&r.joinUntil>time&&r.scopes.length===0);
+    check(owner?.revoked===false&&owner.expiresAt>time&&r.joinUntil>time);
+    if(r.scopes.length)check(r.additional===true&&['contact','caregiver','therapist'].includes(role)&&
+      safeId(r.joinTarget)&&!r.scopes.some(same)&&
+      r.scopes.some(g=>g.approved&&g.role===role&&g.localProfile===r.localProfile));
     const issuer=owner.scopes.find(x=>x.key===link.scope&&x.approved===true);
     check((r.joinRole??'patient')===role);
-    const binding={key:randomUUID(),approved:true,role,localProfile:r.localProfile,label:r.joinLabel??role};
+    const binding={key:randomUUID(),approved:true,role,localProfile:r.additional?r.joinTarget:r.localProfile,label:r.joinLabel??role};
     if(role==='employee'){
       const w=s.wards?.[link.org+'/'+link.ward];
       check(issuer?.role==='administrator'&&issuer.org===link.org&&issuer.ward===link.ward&&
@@ -86,11 +89,36 @@ export function linking(tx,now){
       binding.profile=link.profile;
       if(role!=='patient')check(p.roles[r.principal]?.includes(role));
     }
+    // Optional, explicit replacement authorized by the private directory,
+    // never from the Android request. The transaction must either grant the
+    // new device AND retire this exact scope or leave both states untouched.
+    if(r.replaceGrant!==undefined){
+      const ref=r.replaceGrant;
+      check(['patient','contact','therapist'].includes(role)&&ref&&
+        /^[a-f0-9]{64}$/.test(ref.hash)&&safeId(ref.key)&&ref.hash!==hash&&
+        ref.issuer===link.by&&ref.version===p.number&&ref.invite===fingerprint(b.code));
+      const prev=s.directory[ref.hash];
+      check(prev&&prev.revoked===false&&prev.principal===r.principal&&prev.device!==r.device);
+      const old=prev.scopes.find(g=>g.key===ref.key&&same(g));
+      check(old);
+      if(role==='patient'){
+        const d=p.devices[prev.device];
+        check(d&&!d.revoked&&d.hash===ref.hash);
+        check(!Object.values(p.calls).some(c=>c.state!=='ended'&&
+          (c.accepted===prev.device||c.ringing.includes(prev.device))));
+        check(!Object.values(s.wards??{}).some(w=>Object.values(w.jobs)
+          .some(c=>c.origin===prev.device&&c.state!=='closed')));
+        d.revoked=true;
+      }else check(old.issuedBy===link.by&&old.issuedScope===link.scope&&old.issuedVersion===p.number);
+      old.approved=false;
+      delete r.replaceGrant;
+    }
     if(role==='contact'||role==='therapist')Object.assign(binding,{
       managementId:randomUUID(),issuedBy:link.by,issuedScope:link.scope,issuedVersion:p.number,deviceLabel:link.name
     });
     if(role!=='patient'){
       r.scopes.push(binding);link.claim=hash;
+      delete r.additional;delete r.joinTarget;delete r.joinLabel;
       delete r.joinUntil;delete r.joinRole;delete r.joinProfile;delete r.joinOrg;delete r.joinWard;
       return {joined:true};
     }

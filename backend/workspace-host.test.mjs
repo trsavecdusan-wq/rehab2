@@ -355,3 +355,83 @@ test('same employee in two wards, two staff stations, independent wake and one a
   await host().desk.schedule(...a,'nurse',null);
   await assert.rejects(request(station,'dashboard',{scope}));
 });
+test('module revocation withdraws queued lessons even after restart but never a callback',async t=>{
+  const {request,approve,patient,code,privateKey,host,restart}=await fixture(t);
+  const a=randomUUID(),b=randomUUID();
+  await request(patient,'joinLink',{code});
+  const {scope}=(await request(patient,'profiles')).choices[0];
+  for(const [role,id,token] of [['therapist','coach',a],['contact','friend',b]]){
+    await host().access.grantRoles('p','c',id,[role]);
+    await approve(token,id,id,role);
+  }
+  async function grant(revision,features){
+    const packet=JSON.stringify({patient:'p',generation:1,plan:'PRO',kind:'term',start:500,end:19000,revision,features});
+    await host().access.applyGrant('p',packet,sign(null,Buffer.from('NovaRehab/entitlement/v1\n'+packet),privateKey).toString('base64url'));
+  }
+  await grant(1,['lesson']);
+  await request(a,'propose',{id:'learn'});
+  await request(b,'propose',{id:'ring'});
+  await grant(2,[]);
+  await restart();
+  const view=await request(patient,'menu',{scope});
+  for(const f of ['communicate','emergency','ownData'])assert.ok(view.capabilities.includes(f));
+  assert.deepEqual((await request(patient,'inbox',{scope})).offers.map(x=>x.id),['ring']);
+  await assert.rejects(request(patient,'reply',{scope,id:'learn',answer:'accepted'}));
+  await grant(3,['lesson']);
+  await assert.rejects(request(patient,'reply',{scope,id:'learn',answer:'accepted'}));
+  await request(a,'propose',{id:'new'});
+  await request(patient,'reply',{scope,id:'new',answer:'accepted'});
+});
+
+test('one contact joins a second authorized person via QR without replacing the first scope',async t=>{
+  const {request,approve,owner,host,restart}=await fixture(t);
+  const other=randomUUID(),phone=randomUUID();
+  await host().access.provision('q','other',['caregiver']);
+  await approve(other,'another','other','caregiver',{scopes:[{key:'one',role:'caregiver',profile:'q',approved:true,localProfile:'different'}]});
+  await host().access.grantRoles('p','c','guest',['contact']);
+  await approve(phone,'mobile','guest','contact');
+  await request(phone,'propose',{id:'first'});
+  const args={role:'contact',profile:'q',local:'local',target:'local',label:'Second',until:9999};
+  const link=await request(other,'issueLink',{name:'Second phone',role:'contact'});
+  await assert.rejects(host().prepareAdditional(fingerprint(phone),args));
+  await host().access.grantRoles('q','other','guest',['contact']);
+  await assert.rejects(request(phone,'joinLink',link));
+  await host().prepareAdditional(fingerprint(phone),args);
+  assert.equal((await request(phone,'profiles')).choices.length,1);
+  assert.equal((await request(phone,'profiles')).joinable,true);
+  await assert.rejects(request(phone,'joinLink',{...link,localProfile:'wrong'}));
+  await request(phone,'joinLink',link);
+  await restart();
+  await request(phone,'joinLink',link);
+  const {choices}=await request(phone,'profiles');
+  assert.equal(choices.length,2);
+  const scope=choices.find(g=>g.scope!=='one').scope;
+  assert.equal((await request(phone,'inbox',{scope})).offers.length,0);
+  await request(phone,'propose',{scope,id:'second'});
+  assert.equal((await request(phone,'inbox')).offers[0].id,'first');
+  assert.equal((await request(phone,'inbox',{scope})).offers[0].id,'second');
+  await request(other,'revoke',{id:(await request(other,'devices')).devices[0].id});
+  await assert.rejects(request(phone,'inbox',{scope}));
+  assert.equal((await request(phone,'profiles')).choices.length,1);
+  assert.equal((await request(owner,'devices')).devices.length,0);
+});
+
+test('preapproved replacement is atomic and cannot retire a device during a call',async t=>{
+  const {host,request,approve,patient,owner,code,restart}=await fixture(t);
+  await request(patient,'joinLink',{code});
+  const {scope}=(await request(patient,'profiles')).choices[0];
+  const next=randomUUID(),invite=await request(owner,'issueLink',{name:'New'});
+  const replaceGrant={hash:fingerprint(patient),key:scope,issuer:fingerprint(owner),version:1,invite:fingerprint(invite.code)};
+  await approve(next,'tabletNext','u',null,{localProfile:'local',joinProfile:'p',joinUntil:60000,replaceGrant});
+  await host().access.incoming('p','busy','c');
+  await assert.rejects(request(next,'joinLink',invite));
+  assert.equal((await request(patient,'menu',{scope})).role,'patient');
+  await host().access.accept('p','busy',{id:'tablet',token:patient});
+  await assert.rejects(request(next,'joinLink',invite));
+  await host().access.end('p','busy',{id:'tablet',token:patient});
+  await request(next,'joinLink',invite);
+  await restart();
+  await request(next,'joinLink',invite);
+  await assert.rejects(request(patient,'menu',{scope}));
+  assert.deepEqual((await request(owner,'devices')).devices.map(d=>d.id),['tabletNext']);
+});

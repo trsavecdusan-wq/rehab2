@@ -9,7 +9,7 @@ const {modules}=JSON.parse(readFileSync(new URL('../docs/MODULES.json',import.me
 test('real ESM graph, tests, size, Docker boundary, transitive impact and negative cases',()=>{
   const script=fileURLToPath(new URL('../tools/module-graph.mjs',import.meta.url));
   const result=JSON.parse(execFileSync(process.execPath,['--experimental-vm-modules',script,'feature-policy'],{encoding:'utf8'}));
-  assert.deepEqual(result,{affected:['feature-policy','profile-access','workspace-host'],tests:['profile-access.test.mjs','workspace-host.test.mjs']});
+  assert.deepEqual(result,{affected:['feature-policy','profile-access','workspace','workspace-host','workspace-inbox'],tests:['profile-access.test.mjs','workspace-host.test.mjs','workspace.test.mjs']});
   assert.throws(()=>verifyGraph({a:{uses:['b']},b:{uses:['a']}}),/Cycle/);
   assert.throws(()=>verifyGraph({a:{uses:['b'],target:'runtime'},b:{uses:[],target:'isolated'}}),/Isolated/);
   assert.throws(()=>verifyGraph({a:{uses:['b']}}),/Unregistered/);
