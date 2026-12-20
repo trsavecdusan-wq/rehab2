@@ -74,6 +74,14 @@
       "test": "video-calls/InvitationFormatTest.java",
       "maxLines": 60,
       "uses": []
+    },
+    "patient/SetupCommit": {
+      "api": "publish",
+      "test": "patient-images/SetupCommitTest.java",
+      "maxLines": 110,
+      "uses": [
+        "data/RecoverableFileStore"
+      ]
     }
   }
 }

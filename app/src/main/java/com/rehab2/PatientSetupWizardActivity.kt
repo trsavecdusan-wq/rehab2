@@ -57,12 +57,18 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private var draftPhoto: ByteArray? = null
     private var draftExtension = ""
     private var gridSize = DEFAULT_AAC_GRID_SIZE
+    private lateinit var setup: com.rehab2.aac.SetupSession
     private var selectedPhotoFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
         owner = com.rehab2.calls.CallContactStore.patient(this)
+        setup=runCatching { com.rehab2.aac.SetupSession.open(this,owner) }.getOrElse {
+            Toast.makeText(this,t("screen.patient.ddb14a6ead02"),Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         loadExistingValues()
         buildLayout()
         renderStep()
@@ -74,7 +80,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         patientGender = PatientProfileSettings.normalizeGender(profile.gender)
         mainLanguage = profile.mainLanguage
         gridSize = prefs.getInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_GRID_SIZE), DEFAULT_AAC_GRID_SIZE).coerceIn(3, 6)
-        selectedPhotoFile = existingPatientPhotoFile()
+        selectedPhotoFile = setup.initialPhoto
     }
 
     private fun buildLayout() {
@@ -321,21 +327,14 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
             gender = patientGender,
             mainLanguage = mainLanguage.ifBlank { "sl" }
         )
-        val profileSaved = PatientProfileSettings.saveWithChoices(this, updatedProfile, owner, displayChoice, speechChoice, controlsChoice)
+        val profileSaved = PatientProfileSettings.saveWithChoices(this, updatedProfile, owner, displayChoice, speechChoice, controlsChoice) { change ->
+            setup.save(owner,gridSize,draftExtension,draftPhoto,change)
+        }
         if (!profileSaved || owner != com.rehab2.calls.CallContactStore.patient(this)) {
             Toast.makeText(this,t("screen.patient.ddb14a6ead02"),Toast.LENGTH_LONG).show()
             return
         }
-        if (!commitPhoto()) {
-            Toast.makeText(this,t("screen.patient.1ed242dbfe6a"),Toast.LENGTH_LONG).show()
-            return
-        }
-        val speechSynced = profileSaved && syncPatientProfileAacSpeech(currentProfile, updatedProfile)
-        val normalizedTopRowCount = gridSize
-        prefs.edit()
-            .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_GRID_SIZE), gridSize)
-            .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_PERSISTENT_TOP_ROW_COUNT), normalizedTopRowCount)
-            .apply()
+        val speechSynced = syncPatientProfileAacSpeech(currentProfile, updatedProfile)
 
         Toast.makeText(
             this,
@@ -406,33 +405,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         }.getOrDefault(false)
     }
 
-    private fun commitPhoto(): Boolean {
-        val draft = draftPhoto ?: return true
-        if(owner != com.rehab2.calls.CallContactStore.patient(this)) return false
-        val dir = AacStoragePaths.getIconsPatientDir(this) ?: return false
-        val target = File(dir,"patient_profile_photo."+draftExtension)
-        return runCatching {
-            check(dir.isDirectory || dir.mkdirs())
-            check(existingPatientPhotoFile() == selectedPhotoFile)
-            val atomic = android.util.AtomicFile(target)
-            val out = atomic.startWrite()
-            try { out.write(draft);atomic.finishWrite(out) }
-            catch(e: Exception){ atomic.failWrite(out);throw e }
-            true
-        }.getOrDefault(false)
-    }
-
     override fun onDestroy() {
         draftPhoto?.fill(0)
         draftPhoto = null
         super.onDestroy()
-    }
-
-    private fun existingPatientPhotoFile(): File? {
-        val patientDir = AacStoragePaths.getIconsPatientDir(this) ?: return null
-        return listOf("patient_profile_photo.jpg", "patient_profile_photo.png", "patient_profile_photo.webp")
-            .map { File(patientDir, it) }
-            .firstOrNull { it.exists() && it.isFile && it.length() > 0L }
     }
 
     private fun syncPatientProfileAacSpeech(previous: PatientProfileSettings, profile: PatientProfileSettings): Boolean {

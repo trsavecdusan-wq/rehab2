@@ -58,7 +58,8 @@ data class PatientProfileSettings(
             saveWithChoices(context, settings, null, null, null, null)
 
         internal fun saveWithChoices(context: Context, settings: PatientProfileSettings,
-            owner: String?, display: String?, speech: String?, controls: String?): Boolean {
+            owner: String?, display: String?, speech: String?, controls: String?,
+            publish: (((JSONObject)->Unit)->Unit)? = null): Boolean {
             return try {
                 val normalized = settings.normalized()
                 val applyChanges: (org.json.JSONObject) -> Unit = { json ->
@@ -78,6 +79,11 @@ data class PatientProfileSettings(
                     .put("caregiverContact", normalized.caregiverContact)
                     .put("therapistContact", normalized.therapistContact)
                     .put("shortDescription", normalized.shortDescription)
+                }
+                if(publish!=null){
+                    check(owner!=null)
+                    publish(applyChanges)
+                    return true
                 }
                 if(owner==null) com.rehab2.patient.ProfileDocument.update(context) { applyChanges(it) }
                 else com.rehab2.patient.ProfileDocument.update(context,owner) { applyChanges(it) }

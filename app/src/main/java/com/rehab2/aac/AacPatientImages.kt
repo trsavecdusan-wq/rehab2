@@ -12,7 +12,7 @@ import java.io.File
 /** Separate from AacProfile (DOM/TRGOVINA). No global AAC item or patient JSON is rewritten. */
 object AacPatientImages {
     fun store(context: Context): PatientImageStore {
-        if (File(context.noBackupFilesDir, "aac-patients/profile-switch.pending").exists()) profiles(context).recover()
+        if (File(context.noBackupFilesDir, "aac-patients/profile-switch.pending").exists() || SetupSession.pending(context)) profiles(context).recover()
         return PatientImageStore(File(context.noBackupFilesDir, "aac-patients"))
     }
 
@@ -21,7 +21,7 @@ object AacPatientImages {
         AacStoragePaths.getPatientProfileFile(context) ?: error("Shramba pacienta ni dosegljiva."),
         { source, target -> com.rehab2.data.PlatformAtomicFiles.replace(source,target) },
         { bytes -> AacDocumentStore.validate(bytes,false) }
-    )
+    ).withSetup { SetupSession.recover(context) }
 
     fun personalFile(context: Context, itemId: String, includeAliases: Boolean = true): File? = try {
         val store = store(context)

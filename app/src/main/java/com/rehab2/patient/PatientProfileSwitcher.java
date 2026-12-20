@@ -8,14 +8,16 @@ import com.rehab2.data.RecoverableFileStore;
 public final class PatientProfileSwitcher {
     private static final Object LOCK = new Object();
     public interface AtomicReplace { void replace(File source, File target) throws Exception; }
-    private final File root, profile;
-    private final PatientImageStore images;
+    private final File root, profile; private final PatientImageStore images;
     private final AtomicReplace replace;
     private final RecoverableFileStore.Validator validator;
     public PatientProfileSwitcher(File root, File profile, AtomicReplace replace, RecoverableFileStore.Validator validator) {
-        this.root=root; this.profile=profile; this.replace=replace;
-        this.validator=validator;
-        this.images=new PatientImageStore(root);
+        this.root=root; this.profile=profile; this.replace=replace; this.validator=validator; this.images=new PatientImageStore(root);
+    }
+    private RecoverableFileStore.Recovery setup=()->{};
+    public PatientProfileSwitcher withSetup(RecoverableFileStore.Recovery hook){setup=hook;return this;}
+    public void exclusive(String id, RecoverableFileStore.Recovery task) throws Exception {
+        synchronized(LOCK){ recover(); images.forCurrentPatient(id,()->{task.run();return null;}); }
     }
     private File snapshot(String id) throws IOException {
         try { if (!UUID.fromString(id).toString().equals(id)) throw new IllegalArgumentException(); }
@@ -40,6 +42,7 @@ public final class PatientProfileSwitcher {
     /** A crash before the identity commit restores old data; after it restores new data. */
     public void recover() throws Exception {
         synchronized (LOCK) {
+            setup.run();
             byte[] pending=store(journal()).readWithLegacyBackup();
             if(pending==null||pending[0]==0)return;
             File saved=snapshot(images.currentPatientId());
@@ -75,8 +78,8 @@ public final class PatientProfileSwitcher {
     }
     public String createPatient(byte[] initialProfile) throws Exception {
         synchronized (LOCK) {
-            recover(); images.currentPatientId(); // The original patient keeps legacy ownership.
-            String id=images.createPatient(); write(snapshot(id),initialProfile); return id;
+            recover(); images.currentPatientId(); String id=images.createPatient();
+            write(snapshot(id),initialProfile); return id;
         }
     }
     /** Compare and switch under the same lock as profile reads and writes. */
@@ -94,8 +97,7 @@ public final class PatientProfileSwitcher {
             File next=snapshot(id);
             if(!next.isFile()&&!new File(next.getPath()+".bak").isFile())throw new IOException("Missing selected patient profile");
             byte[] current=read(profile), target=read(next);
-            write(snapshot(old),current); write(next,target);
-            write(journal(),new byte[]{1});
+            write(snapshot(old),current); write(next,target); write(journal(),new byte[]{1});
             try {
                 write(profile,target); images.selectPatient(id);
                 write(journal(),new byte[]{0});

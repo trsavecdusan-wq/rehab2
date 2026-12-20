@@ -28,3 +28,6 @@ java -cp "$cp" ProfilePathsTest
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/workspace/InvitationFormat.java" tests/video-calls/InvitationFormatTest.java
 java -cp "$cp" InvitationFormatTest
+
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/patient/SetupCommit.java" tests/patient-images/SetupCommitTest.java
+java -cp "$cp" SetupCommitTest
