@@ -4,6 +4,19 @@
 
 Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi uporabljajo sintetične podatke. Dokaz kode ali gradnje ne pomeni, da deluje tudi na napravi. Pregled Androida v preglednici opisuje izvor in avtomatske preizkuse brez naprave.
 
+## Zadnji skupni preizkus
+
+[GitHub Actions za 9ae7c0c9](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582803672) · Oba postopka sta uspela. Strežnik je opravil 241 testov brez napak ali preskočenih primerov. Znova so uspeli štirje sočasni klici z obnovo ICE, dve čakajoči zahtevi, tekmovanje za prevzem, ločitev slikovnih prošenj od medijev in ponavljanje obvestil. Uspeli so tudi pregled 60 osnovnih in 28 dodatnih zahtev, 53 testov lokalizacije, preverjanja shrambe, obnovitve, govora in pravil OTA. Število strežniških testov že vsebuje predhodno preizkušene primere.
+
+[Razvojni artefakt](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582803672/artifacts/17348667694) ima oznako 1.2.1094 / 11282 in izključno podpis DEBUG. Ni namenjen nadgradnji naprav ali obnovi. Izvor zasebnega kandidata ostane `ffa7a76f`. Ločena navodila za zasebno gradnjo in obnovo v [popisu 1094](BETA_1_PRIVATE_INPUTS_1094.json) ostajajo nespremenjena.
+
+- SHA-256 datoteke APK v artefaktu je `268425de9cf2ab7c410b796106a1225531adff262a594df64e3672fbe0e3f07f`.
+- SHA-256 razvojnega certifikata je `4b8f2b38bf4bfbe13b3e84e828f0b6ee1e72a796af114ee76b079c090122c190`.
+
+Oddelčni vmesnik je namenjen ločenemu razvojnemu strežniku HTTPS. Za dejansko povezavo so potrebni odobren imenik, skupna trajna shramba, dostava obvestil s časovnikom in preverjena pot za medije. Izklopljena je uporaba produkcijskega okolja za ta preizkus. Fizični sprejem ostaja odprt.
+
+## Predhodne meritve in odpravljene napake
+
 [Izoliran preizkus štirih klicev](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50580828466) je uporabljal osem sočasnih strani iz Androidovih sredstev v gostovanem Chromu. Na vseh osmih sprejemnikih so naraščali števci zvočnih paketov in dekodiranih sličic. Dodatni dve zahtevi sta čakali. Uporabljeni so bili umetni medijski viri in lokalna povezava med preizkusnimi procesi. S tem niso izmerjeni kakovost govora, odmev ali povezljivost po javnem internetu.
 
 [Pregled 2c58f32f](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50581661451) je razširil preverjanje preklica, izpada in odziva odjemalca. Strežniški sklop je opravil 239 testov. Predhodni poskus je zaznal spremembo dveh dostopov do shrambe. Popis je usklajen s pregledanim atomskim pisanjem in preverjanjem profila. Nadzor ostane vključen.
@@ -11,6 +24,8 @@ Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi 
 [Obnova povezave d4a2c091](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582037913) · 240 uspešnih strežniških testov. Na eni strani smo prekinili poizvedbo za signalizacijo in sprožili novo pogajanje ICE. Po obnovi smo ponovno preverili rast števcev zvoka in slike na vseh osmih koncih. To ne simulira popolnega izpada interneta.
 
 [Preizkus oddelčnih prošenj 9def20ff](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582562348) · 241 uspešnih strežniških testov. Nadaljnji pregled prevodov je imeni datotek klica obravnaval kot ključa za prevod. Popravek uporablja polne poti v paketu in preveri obstoj vseh šestih virov. Pravila preverjanja prevodov ostanejo enaka.
+
+## Dokazi po zahtevah
 
 | ID | Izvedba ali dokaz | Preverjeni obseg oziroma priprava | Še odprto |
 |---|---|---|---|

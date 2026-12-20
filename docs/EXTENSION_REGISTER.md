@@ -35,6 +35,8 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 
 ### Dokazi
 
+[9ae7c0c9 · skupno preverjanje Androida in strežnika](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582803672) je uspelo. Za 28 razširitev so zabeleženi izvedba, obseg preizkusa in odprta merila. Nobena razširitev še nima potrditve za uporabo na fizični napravi.
+
 [Trenutni dokazi in odprti pogoji za vseh 28 razširitev](WORKSPACE_EVIDENCE.md) dopolnjujejo starejše spodnje kontrolne točke. Vezava oddelčnih sej se preverja v izolaciji. Produkcijski vklop ostaja zadržan.
 
 [7566dc15 · klici](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50578313473) · 120 preverjanj s sintetičnimi podatki. Ločeno odobreno povabilo dodatne naprave obdrži povezavo. Preverjeni sta obe možnosti prvega sprejema, zavrnitev poznih dejanj in preklic ene naprave. Aktivnega skrbniškega vmesnika ni. Strežniška odobritev za dodatne naprave je privzeto zavrnjena. Brez spremembe produkcijske konfiguracije ali povezav.
