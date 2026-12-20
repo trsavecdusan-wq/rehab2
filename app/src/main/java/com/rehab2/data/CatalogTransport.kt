@@ -40,6 +40,8 @@ internal class CatalogTransport(private val writable:Boolean,
     companion object {
         fun forward(c:Context,grant:ProfileExchange.Grant,source:CatalogParcel.Document,active:()->Boolean){
             check(grant.pin.isNotBlank())
+            // Read only the live consent revision before each part. Do not retain
+            // this permission, the selected URI or any decrypted catalogue data.
             RehabDatabase(c).use{ db->
                 fun allowed(){
                     check(active())

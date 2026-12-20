@@ -231,6 +231,9 @@
     "app/src/main/java/com/rehab2/content/ContentPackageStage.java": {
       "file_write": 1
     },
+    "app/src/main/java/com/rehab2/data/CatalogTransport.kt": {
+      "encrypted_database": 1
+    },
     "app/src/main/java/com/rehab2/data/PatientArchive.java": {
       "file_write": 2
     },

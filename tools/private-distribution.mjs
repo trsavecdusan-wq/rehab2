@@ -90,6 +90,8 @@ export function privateHandler(input,authorize,clock=Date.now){
   const {html,link,expires}=renderPrivateOffer({...input,bytes:apk,now:clock()});
   const artifact=hash(apk), prior=input.inspection.installedSha256;
   const start=JSON.parse(input.approval.payload).from;
+  const recovery=input.inspection.recoverySha256, deviceReview=input.deviceReview;
+  check(digest(deviceReview) && JSON.parse(input.approval.payload).deviceReview===deviceReview);
   check(typeof authorize==='function');
   return async (req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
@@ -101,7 +103,7 @@ export function privateHandler(input,authorize,clock=Date.now){
     const download=req.url==='/'+link;
     try {
       if(req.socket?.encrypted!==true || req.method!=='GET' || (!download && req.url!=='/') || !valid())return deny();
-      const allowed=await authorize(req,{artifact,prior,download});
+      const allowed=await authorize(req,{artifact,prior,recovery,deviceReview,download});
       if(allowed!==true || !valid() || req.destroyed)return deny();
     } catch {return deny()}
     res.setHeader('Content-Type',download?'application/vnd.android.package-archive':'text/html; charset=utf-8');

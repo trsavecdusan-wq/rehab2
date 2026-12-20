@@ -8,6 +8,12 @@ Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi 
 
 [Oddaljeni preizkus cdd1a4c1](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50608437933) pokriva dodatno članstvo iste naprave pri drugem pacientu, zamenjavo izbrane povezave po enkratnem povabilu, zavrnitev med klicem in preklic ene vloge. Preizkus oddelka uporablja kratkotrajni TLS na povratnem naslovu in ločeno šifrirano zbirko. Preveri ponovni zagon, nezdružljiv zapis ter obnovitev v drugo mapo. DEV02, SET04 in ORG03 imajo dokaz za strežniško pogodbo v CI. Android, dostava v ozadju in skrbniška uporaba na napravah še čakajo.
 
+### SYNC03 in AAC02 v razvojnem izvoru po 1098
+
+`ProfileGrantIssuer` in Android uporabljata ista merila `ReviewManifest` za 25 mest, povezave, dosegljivost, osebne fotografije, govor in glave datotek. Zasebni izdajatelj samo ob izrecnem `review.publisher` pripravi `catalog.nrc`. Potrebna sta ponoven pregled svežih popisov in uporabnikova odobritev. Brez njiju ne izdaj dovoljenj. Izdajatelj zahteva zasebno mapo na datotečnem sistemu s podporo trdim povezavam. Nedokončane mape brez končnega group.json ne uporabljaj.
+
+Samo odobrena tablica v zaščitenih nastavitvah izbere **Pošlji pregledani katalog**. Uporabi potrjeni paket. Prenos ponovno preverja dovoljenja in po prekinitvi prepozna že prejete dele. Indeks odda zadnji. Prejemnik preveri ločeno kopijo. Samodejnega uveljavljanja v pacientovo mrežo ni. Za potrditev v resničnem okolju so potrebni preverjeni varnostni kopiji, neodvisna primerjava, preverba prikaza in preskus obeh smeri z odobrenimi vlogami.
+
 ## Zadnji skupni preizkus
 
 [30f3c2e1 · GitHub Actions](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50606764000) · 1.2.1098 / 11286 · [izvor in kontrolne vsote](BETA_1_PRIVATE_INPUTS_1098.json) · [predaja za štiri naprave](BETA_1_HANDOFF_1098.md). Uspešna razvojna gradnja DEBUG, 251 strežniških testov brez napak ali preskokov, 151 preverjanj potrditve profila, 14 pogodb Java, test sestavljenih razredov AAC02/SYNC03. Serije iz predhodnih zagonov niso prištete. Brez produkcijskih prijav, uporabe dejanskih podatkov ali fizičnega preizkusa.

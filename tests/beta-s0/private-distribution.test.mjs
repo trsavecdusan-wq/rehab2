@@ -53,8 +53,11 @@ test('rights cover every verified entry including modification state and SDK',()
 });
 test('private route checks authorization separately on HTTPS page and file and after expiry',async()=>{
   let authorized=true,now=10;
-  const input=data();
+  const deviceReview=hash('individual-rehearsal');
+  const input={...data({deviceReview}),deviceReview};
+  assert.throws(()=>privateHandler({...input,deviceReview:hash("different")},()=>true,()=>10));
   const handler=privateHandler(input,(req,scope)=>{
+    assert.equal(scope.deviceReview,deviceReview);
     assert.equal(scope.artifact,artifact);assert.equal(scope.prior,hash('prior'));
     if(req.expire)now=20;
     return authorized;

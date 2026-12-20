@@ -191,7 +191,7 @@ internal object ProfileExchange {
                 try { allowed() } catch (e:Exception) { call.cancel(); throw e }
             },boundOrigin=ORIGIN).also{allowed()}
     }
-    
+
     private fun exchange(c:Context,patient:String,grant:Grant,row:JSONObject,manual:Boolean,access:RehabDatabase):String {
         fun allowed(){
             grant.requireCurrent(c)

@@ -2,6 +2,8 @@
 
 Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in njihov sprejem ostaneta ločena od spodnjih nalog. Oznaka DELNO vključuje programski del v izolaciji. Dokaz storitve, fizično preverjanje in potrditev uporabnika se vodijo ločeno. Nobena razširitev še ni sprejeta za uporabo.
 
+[Izoliran preizkus več profilov, zamenjave naprave in oddelka](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50608437933) · DEV02, SET04 in ORG03 so prešli v preverjanje CI. Dokazi in fizične omejitve so v [pregledu](WORKSPACE_EVIDENCE.md). Starejši seštevki spodaj veljajo za navedene pretekle gradnje.
+
 | ID | Zahteva | Stanje | Merilo sprejema |
 |---|---|---|---|
 | ROLE01 | Vloge v enem APK | DELNO | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
