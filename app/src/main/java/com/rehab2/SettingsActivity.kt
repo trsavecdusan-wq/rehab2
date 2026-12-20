@@ -2647,8 +2647,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 val gridSize = AAC_GRID_SIZE_OPTIONS[which]
                 val normalizedTopRowCount = normalizePersistentTopRowCount(getPersistentTopRowCount(), gridSize)
                 prefs.edit()
-                    .putInt(PREF_AAC_GRID_SIZE, gridSize)
-                    .putInt(PREF_AAC_PERSISTENT_TOP_ROW_COUNT, normalizedTopRowCount)
+                    .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@SettingsActivity,PREF_AAC_GRID_SIZE), gridSize)
+                    .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@SettingsActivity,PREF_AAC_PERSISTENT_TOP_ROW_COUNT), normalizedTopRowCount)
                     .apply()
                 refreshAacGridSizeSection()
                 refreshPersistentTopRowSection()
@@ -3063,7 +3063,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun getPersistentTopRowCount(): Int {
         val gridSize = getAacGridSize()
         return prefs.getInt(
-            PREF_AAC_PERSISTENT_TOP_ROW_COUNT,
+            com.rehab2.aac.AacStoragePaths.profileKey(this@SettingsActivity,PREF_AAC_PERSISTENT_TOP_ROW_COUNT),
             DEFAULT_AAC_PERSISTENT_TOP_ROW_COUNT
         ).let { normalizePersistentTopRowCount(it, gridSize) }
     }
@@ -3092,7 +3092,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun getAacGridSize(): Int {
-        return normalizeAacGridSize(prefs.getInt(PREF_AAC_GRID_SIZE, DEFAULT_AAC_GRID_SIZE))
+        return normalizeAacGridSize(prefs.getInt(com.rehab2.aac.AacStoragePaths.profileKey(this@SettingsActivity,PREF_AAC_GRID_SIZE), DEFAULT_AAC_GRID_SIZE))
     }
 
     private fun normalizeAacGridSize(value: Int): Int {

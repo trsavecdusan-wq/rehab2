@@ -24,9 +24,20 @@ object AacStoragePaths {
     const val SOCA_STARTER_HELP_ICON = "pomoc.png"
     const val SOCA_STARTER_PAIN_ICON = "boli.png"
 
+    private fun paths(context:Context,root:File):ProfilePaths {
+        val store=AacPatientImages.store(context)
+        val owner=store.currentPatientId()
+        return ProfilePaths(root,owner,store.ownsLegacyImages(owner))
+    }
+    fun profileKey(context:Context,key:String):String {
+        val store=AacPatientImages.store(context)
+        val owner=store.currentPatientId()
+        return if(store.ownsLegacyImages(owner))key else "$owner.$key"
+    }
+
     fun getAacItemsFile(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, AAC_ITEMS_FILE).also { AacHomeTransaction.recover(it) }
+        return paths(context,externalFilesDir).privatePath(AAC_ITEMS_FILE).also { AacHomeTransaction.recover(it) }
     }
 
     fun getPatientProfileFile(context: Context): File? {
@@ -36,7 +47,7 @@ object AacStoragePaths {
 
     fun getProfilesDataDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, PROFILES_DATA_DIR).also { AacHomeTransaction.recover(File(it,"dom.json")) }
+        return paths(context,externalFilesDir).privatePath(PROFILES_DATA_DIR).also { AacHomeTransaction.recover(File(it,"dom.json")) }
     }
 
     fun getIconsSocaDir(context: Context): File? {
@@ -56,37 +67,37 @@ object AacStoragePaths {
 
     fun getIconsCustomDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, CUSTOM_ICONS_DIR)
+        return paths(context,externalFilesDir).privatePath(CUSTOM_ICONS_DIR)
     }
 
     fun getIconsPatientDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, PATIENT_ICONS_DIR)
+        return paths(context,externalFilesDir).privatePath(PATIENT_ICONS_DIR)
     }
 
     fun getIconsPlacesDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, PLACES_ICONS_DIR)
+        return paths(context,externalFilesDir).privatePath(PLACES_ICONS_DIR)
     }
 
     fun getImportDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, IMPORT_DIR)
+        return paths(context,externalFilesDir).privatePath(IMPORT_DIR)
     }
 
     fun getTranslationsDataDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, TRANSLATIONS_DATA_DIR)
+        return paths(context,externalFilesDir).privatePath(TRANSLATIONS_DATA_DIR)
     }
 
     fun getAudioDataDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, AUDIO_DATA_DIR)
+        return paths(context,externalFilesDir).privatePath(AUDIO_DATA_DIR)
     }
 
     fun getTtsCacheDir(context: Context): File? {
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        return File(externalFilesDir, TTS_CACHE_DIR)
+        return paths(context,externalFilesDir).privatePath(TTS_CACHE_DIR)
     }
 
     fun ensureAacContentDirs(context: Context): Boolean {
@@ -114,20 +125,20 @@ object AacStoragePaths {
         }
 
         val externalFilesDir = context.getExternalFilesDir(null) ?: return null
-        val iconRoot = File(externalFilesDir,"NovaRehab/icons")
+        val sources=paths(context,externalFilesDir)
         val directFile = File(rawPath)
         if (directFile.isAbsolute) {
-            return IconPathBoundary.resolve(iconRoot,directFile)
+            return sources.image(rawPath)
         }
 
         val normalizedPath = rawPath.replace('\\', '/').removePrefix("/")
 
         if (normalizedPath.startsWith("NovaRehab/icons/", ignoreCase = true)) {
-            return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, normalizedPath))
+            return sources.image(normalizedPath)
         }
 
         if (normalizedPath.startsWith("icons/", ignoreCase = true)) {
-            return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, "NovaRehab/$normalizedPath"))
+            return sources.image("NovaRehab/$normalizedPath")
         }
 
         val baseRelativeDir = when (iconSource) {
@@ -152,6 +163,6 @@ object AacStoragePaths {
             baseRelativeDir + normalizedPath
         }
 
-        return IconPathBoundary.resolve(iconRoot,File(externalFilesDir, fullRelativePath))
+        return sources.image(fullRelativePath)
     }
 }

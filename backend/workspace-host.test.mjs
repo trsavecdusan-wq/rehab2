@@ -121,3 +121,62 @@ test('role-limited proposals survive restart, are voluntary and disclose no othe
   await host().access.grantRoles('p','c','visitor',[]);
   assert.equal((await request(patient,'inbox',{scope})).offers.length,0);
 });
+
+test('DEV05 two independently enrolled tablets and two phones converge on one voluntary decision',async t=>{
+  const {request,approve,patient,code,restart,owner,host}=await fixture(t);
+  const two=randomUUID(),mobile=randomUUID(),remote=randomUUID();
+  await request(patient,'joinLink',{code});
+  const extra=await request(owner,'issueLink',{name:'Tablet 2'});
+  await approve(two,'tablet2','u2',null,{joinUntil:120000000,localProfile:'different',joinProfile:'p'});
+  await request(two,'joinLink',{localProfile:'different',code:extra.code});
+  await host().access.grantRoles('p','c','visitor',['contact']);
+  await approve(mobile,'mobile','visitor','contact');
+  await approve(remote,'remote','visitor','contact');
+  const bound=async(token,localProfile)=>({localProfile,scope:(await request(token,'profiles',{localProfile})).choices[0].scope});
+  const x=await bound(patient,'local'),y=await bound(two,'different');
+  assert.notEqual(x.scope,y.scope);
+  for(const phone of [mobile,remote]){
+    await assert.rejects(request(phone,'devices'));
+    await assert.rejects(request(phone,'selectLocal'));
+    await assert.rejects(request(phone,'request',{id:'notAllowed'}));
+    await assert.rejects(host().access.changes('p',{id:'tablet',token:phone}));
+  }
+  await request(mobile,'propose',{id:'call1'});
+  assert.equal((await request(remote,'inbox')).offers[0].id,'call1');
+  await restart();
+  for(const [token,b] of [[patient,x],[two,y]])assert.equal((await request(token,'inbox',b)).offers.length,1);
+  const replies=await Promise.allSettled([request(patient,'reply',{...x,id:'call1',answer:'accepted'}),
+    request(two,'reply',{...y,id:'call1',answer:'declined'})]);
+  assert.equal(replies.filter(x=>x.status==='fulfilled').length,1);
+  const final=replies.find(x=>x.status==='fulfilled').value.answer;
+  for(const phone of [mobile,remote])assert.equal((await request(phone,'inbox')).offers[0].answer,final);
+  await host().revoke(fingerprint(mobile));
+  await assert.rejects(request(mobile,'inbox'));
+  await request(remote,'propose',{id:'call2'});
+  await request(owner,'revoke',{id:'tablet'});
+  await assert.rejects(request(patient,'inbox',x));
+  assert.equal((await request(two,'inbox',y)).offers[0].id,'call2');
+});
+test('legacy enrollment and call contract survive an upgrade and failed changes',async t=>{
+  const {owner,host,request,restart,approve,staff}=await fixture(t);
+  const invitation=await request(owner,'invite',{name:'Existing device'});
+  const old=await host().access.enroll('p',invitation.code);
+  await host().access.grantRoles('p','c','legacy',['patient']);
+  await approve(old.token,old.id,'legacy','patient');
+  await restart();
+  await request(staff,'dashboard');
+  const legacy=(op,b)=>host().request(op,{scope:'one',...b},old.token);
+  // Old requests already supplied localProfile on menu only.
+  assert.equal((await legacy('menu',{localProfile:'local'})).localMatch,true);
+  await assert.rejects(legacy('request',{id:'blocked'}));
+  await approve(old.token,old.id,'legacy','patient',{legacySingle:true});
+  await assert.rejects(legacy('request',{id:'different',localProfile:'different'}));
+  await legacy('request',{id:'prior'});
+  await request(staff,'respond',{id:'prior',op:'accept',generation:0});
+  await restart();
+  assert.equal((await legacy('status',{id:'prior'})).state,'active');
+  await legacy('end',{id:'prior',generation:1});
+  await assert.rejects(legacy('rename',{id:old.id,name:'replacement'}));
+  await assert.rejects(host().access.enroll('p',invitation.code));
+  assert.deepEqual((await request(owner,'devices')).devices,[{id:old.id,name:'Existing device'}]);
+});

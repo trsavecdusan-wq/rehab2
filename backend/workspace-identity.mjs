@@ -29,6 +29,7 @@ export function sessionDirectory(readApproved,now=Date.now){
       const label=typeof grant.label==='string'?grant.label.slice(0,80):key;
       const actor={principal:record.principal,device:record.device,key,label,role,profile,org,ward};
       if(safeId(localProfile))actor.localProfile=localProfile;
+      if(role==='patient' && record.scopes.length===1 && record.legacySingle===true)actor.legacySingle=true;
       // PatientDevices hashes the opaque token again inside the scoped store.
       // Other roles receive no patient device credential.
       if(role==='patient')actor.session={id:record.device,token};

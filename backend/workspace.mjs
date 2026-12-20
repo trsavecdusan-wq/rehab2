@@ -99,7 +99,8 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
       }
       check(role==='patient' && view.capabilities.includes('call'));
       if(action==='request'){
-        if(a.localProfile!=null)check(sameLocal(a,b));
+        if(a.localProfile!=null)check(sameLocal(a,b)||
+          (a.legacySingle===true&&b.localProfile===undefined&&scopes.length===1));
         if(b.symbol!=null)check(pictures.has(b.symbol),400);
         const result=await desk.request(...unit,profile,principal,b.id,{origin:device,symbol:b.symbol});
         void pulse(...unit).catch(()=>{});

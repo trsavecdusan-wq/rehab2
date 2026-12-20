@@ -3366,8 +3366,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (AacHomeLayout.enabled(this)) return
         getSharedPreferences(PREFS_AAC_PATIENT_PAGES, MODE_PRIVATE)
             .edit()
-            .putString(KEY_PATIENT_PAGES, CORE_V2_HOME_PAGE_ID + PATIENT_PAGE_FIELD_SEPARATOR + "DOM")
-            .putString(KEY_DEFAULT_PATIENT_PAGE_ID, CORE_V2_HOME_PAGE_ID)
+            .putString(com.rehab2.aac.AacStoragePaths.profileKey(this@MainActivity,KEY_PATIENT_PAGES), CORE_V2_HOME_PAGE_ID + PATIENT_PAGE_FIELD_SEPARATOR + "DOM")
+            .putString(com.rehab2.aac.AacStoragePaths.profileKey(this@MainActivity,KEY_DEFAULT_PATIENT_PAGE_ID), CORE_V2_HOME_PAGE_ID)
             .apply()
     }
 
@@ -3383,7 +3383,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             CORE_V2_HOME_PAGE_ID
         } else {
             getSharedPreferences(PREFS_AAC_PATIENT_PAGES, MODE_PRIVATE)
-                .getString(KEY_DEFAULT_PATIENT_PAGE_ID, "")
+                .getString(com.rehab2.aac.AacStoragePaths.profileKey(this@MainActivity,KEY_DEFAULT_PATIENT_PAGE_ID), "")
                 .orEmpty()
                 .trim()
                 .takeIf { isSafeMainAacPageId(it) }
@@ -3403,7 +3403,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             return emptyList()
         }
         val configuredHome = getSharedPreferences(PREFS_AAC_PATIENT_PAGES, MODE_PRIVATE)
-            .getString(KEY_DEFAULT_PATIENT_PAGE_ID, "").orEmpty().trim()
+            .getString(com.rehab2.aac.AacStoragePaths.profileKey(this@MainActivity,KEY_DEFAULT_PATIENT_PAGE_ID), "").orEmpty().trim()
         val isHome = normalizedPageId == CORE_V2_HOME_PAGE_ID ||
             normalizedPageId == MAIN_AAC_HOME_PAGE_ID || normalizedPageId == configuredHome
         if (isHome && AacHomeLayout.enabled(this)) return if (com.rehab2.aac.AacGridV4.enabled(this)) com.rehab2.aac.AacGridV4.ordered(this,items) else AacHomeLayout.homeItems(items)
@@ -3491,16 +3491,13 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun mainAacSelectedGridSize(): Int {
-        if (callLayoutPreview) return getSharedPreferences(PREFS_AAC_GRID_SETTINGS, MODE_PRIVATE)
-            .getInt(KEY_AAC_GRID_SIZE, DEFAULT_AAC_GRID_SIZE).takeIf { it in 3..6 } ?: DEFAULT_AAC_GRID_SIZE
-        if (AacHomeLayout.enabled(this)) return 5
-        if (coreV2HomeLayoutCurrentlyActive || com.rehab2.aac.AacRuntimeCatalog.isCoreV2HomeRepairMarked(this)) {
-            return 5
-        }
-        return getSharedPreferences(PREFS_AAC_GRID_SETTINGS, MODE_PRIVATE)
-            .getInt(KEY_AAC_GRID_SIZE, DEFAULT_AAC_GRID_SIZE)
-            .takeIf { it in 3..6 }
-            ?: DEFAULT_AAC_GRID_SIZE
+        if (!callLayoutPreview && (AacHomeLayout.enabled(this) || coreV2HomeLayoutCurrentlyActive ||
+                com.rehab2.aac.AacRuntimeCatalog.isCoreV2HomeRepairMarked(this))) return 5
+        val key=com.rehab2.aac.AacStoragePaths.profileKey(this,KEY_AAC_GRID_SIZE)
+        val grid=getSharedPreferences(PREFS_AAC_GRID_SETTINGS, MODE_PRIVATE)
+        val value=if(key==KEY_AAC_GRID_SIZE)grid.getInt(key,DEFAULT_AAC_GRID_SIZE)
+            else prefs.getInt(key,DEFAULT_AAC_GRID_SIZE)
+        return value.takeIf { it in 3..6 } ?: DEFAULT_AAC_GRID_SIZE
     }
 
     private fun showSubiconsOnMainPages(): Boolean {

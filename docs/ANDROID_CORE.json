@@ -56,6 +56,24 @@
       "test": "video-calls/VideoPolicyTest.java",
       "maxLines": 50,
       "uses": []
+    },
+    "aac/IconPathBoundary": {
+      "api": "resolve",
+      "test": "beta-s0/IconPathBoundaryTest.java",
+      "maxLines": 40,
+      "uses": []
+    },
+    "aac/ProfilePaths": {
+      "api": "privatePath",
+      "test": "patient-images/ProfilePathsTest.java",
+      "maxLines": 70,
+      "uses": []
+    },
+    "workspace/InvitationFormat": {
+      "api": "contact",
+      "test": "video-calls/InvitationFormatTest.java",
+      "maxLines": 60,
+      "uses": []
     }
   }
 }

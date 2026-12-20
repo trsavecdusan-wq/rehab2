@@ -179,7 +179,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 page(role)
                 label(t("plan")+" · "+view.getString("plan"))
                 if(role=="caregiver") {
-                    button("devices"){ devices() }
+                    button("devices"){ panels().devices() }
                     if(!view.optBoolean("localMatch") && !CallNetwork.peer(this))button("switch"){
                         val selected=scope
                         val guard=epoch
@@ -215,11 +215,11 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 if(role=="contact" && "call" in allowed || role=="therapist" && "lesson" in allowed){
                     button(if(role=="contact")"callback" else "lesson"){
                         page("working")
-                        send("propose",JSONObject().put("id",UUID.randomUUID().toString())){offers()}
+                        send("propose",JSONObject().put("id",UUID.randomUUID().toString())){panels().offers()}
                     }
-                    button("inbox"){offers()}
+                    button("inbox"){panels().offers()}
                 } else if(role=="patient" && view.optBoolean("localMatch") && !CallNetwork.peer(this)){
-                    button("inbox"){offers()}
+                    button("inbox"){panels().offers()}
                 } else if(role=="therapist" || role=="contact")label(t("unavailable"))
             }
         }
@@ -325,70 +325,14 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         video=WardVideo(this,client,scope,pending,generation,role=="patient"){leave();choose()}
         runCatching { video?.open() }.onFailure { leave();page("failed") }
     }
-    private fun offers(){
-        send("inbox"){ data ->
-            page("inbox")
-            button("refresh"){offers()}
-            val rows=data.getJSONArray("offers")
-            if(rows.length()==0)label(t("empty"))
-            for(i in 0 until rows.length()){
-                val row=rows.getJSONObject(i)
-                val kind=row.getString("kind")
-                check(kind=="lesson" || kind=="callback")
-                label(t(kind))
-                if(role!="patient"){
-                    val status=row.getString("answer")
-                    if(status in listOf("accepted","declined","pending"))label(t(status))
-                    continue
-                }
-                for(choice in listOf("accepted","declined"))button(if(choice=="accepted")"yes" else "no"){
-                    val body=JSONObject().put("id",row.getString("id")).put("answer",choice)
-                    page("working")
-                    send("reply",body){ acknowledged ->
-                        if(choice=="accepted" && acknowledged.getString("kind")==kind &&
-                            client.current() && CallNetwork.active==null && !CallNetwork.peer(this)){
-                            val screen=if(kind=="lesson")com.rehab2.LearningActivity::class.java
-                                else com.rehab2.CallContactsActivity::class.java
-                            startActivity(Intent(this,screen))
-                        }else offers()
-                    }
-                }
-            }
-        }
-    }
-    private fun devices(){
-        send("devices"){ data ->
-            page("devices")
-            button("issue"){
-                val guard=epoch
-                val name=EditText(this).apply{isSingleLine=true;hint=t("name");isSaveEnabled=false}
-                track(android.app.AlertDialog.Builder(this).setTitle(t("issue")).setView(name)
-                    .setNegativeButton(t("cancel"),null)
-                    .setPositiveButton(t("confirm")){_,_->
-                        if(guard==epoch&&active&&role=="caregiver"&&name.text.isNotBlank()){
-                            send("issueLink",JSONObject().put("name",name.text.toString())){ r->
-                                val link=InvitationQr.link(com.rehab2.aac.LiveBackend.url(this),r.getString("code"))
-                                track(InvitationQr.show(this,link))
-                            }
-                        }
-                    }.show())
-            }
-            val entries=data.getJSONArray("devices")
-            for(i in 0 until entries.length()){
-                val d=entries.getJSONObject(i)
-                val field=EditText(this).apply{setText(d.getString("name"));isSingleLine=true}
-                list.addView(field)
-                button("rename"){
-                    send("rename",JSONObject().put("id",d.getString("id")).put("name",field.text.toString())){devices()}
-                }
-                button("revoke"){
-                    android.app.AlertDialog.Builder(this).setTitle(t("revoke"))
-                        .setMessage(d.getString("name")).setNegativeButton(t("cancel"),null)
-                        .setPositiveButton(t("confirm")){_,_->
-                            send("revoke",JSONObject().put("id",d.getString("id"))){devices()}
-                        }.show()
-                }
-            }
-        }
-    }
+    private fun panels()=WorkspacePanels(this,object:WorkspacePanels.Port{
+        override fun revision()=epoch
+        override fun valid(value:Int)=active && value==epoch && client.current() && !isFinishing
+        override fun track(dialog:android.app.Dialog)=this@WorkspaceActivity.track(dialog)
+        override fun field(input:EditText){list.addView(input)}
+        override fun page(key:String)=this@WorkspaceActivity.page(key)
+        override fun label(value:String)=this@WorkspaceActivity.label(value)
+        override fun button(key:String,action:()->Unit)=this@WorkspaceActivity.button(key,"",action)
+        override fun send(op:String,body:JSONObject,done:(JSONObject)->Unit)=this@WorkspaceActivity.send(op,body,done)
+    },role)
 }

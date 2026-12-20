@@ -10,15 +10,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.rehab2.settings.L10n
 
 internal object InvitationQr {
-    private val format=Regex("[a-zA-Z0-9_-]{43}")
-    fun link(origin:String,code:String):String {
-        require(format.matches(code))
-        return origin+"/workspace#"+code
-    }
-    fun deviceCode(raw:String,origin:String):String? {
-        val token=raw.substringAfter('#',"")
-        return token.takeIf{format.matches(it)&&raw==link(origin,it)}
-    }
+    fun link(origin:String,code:String):String=InvitationFormat.link(origin,code)
+    fun deviceCode(raw:String,origin:String):String?=InvitationFormat.device(raw,origin)
     fun show(host:Activity,value:String):AlertDialog {
         val grid=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,640,640)
         val pixels=IntArray(640*640){if(grid[it%640,it/640])android.graphics.Color.BLACK else android.graphics.Color.WHITE}

@@ -35,17 +35,7 @@ object CallInstallHandoff {
         p.edit().putBoolean("offered",true).apply()
         a.startActivity(Intent(a,com.rehab2.CallPairActivity::class.java).setData(Uri.parse("novarehab://pair?invite=$code")))
     }
-    fun code(raw:String):String? {
-        if(raw.length>300)return null
-        val uri=runCatching { Uri.parse(raw) }.getOrNull()?:return null
-        if(uri.userInfo!=null || uri.port != -1 || uri.isOpaque)return null
-        val value=when {
-            uri.scheme=="novarehab" && uri.host=="pair" && uri.path.isNullOrEmpty() && uri.fragment==null && uri.queryParameterNames==setOf("invite") && uri.getQueryParameters("invite").size==1 -> uri.getQueryParameter("invite")
-            uri.scheme=="https" && uri.host=="novarehab-backend.onrender.com" && uri.path=="/call" && (uri.encodedQuery==null || uri.encodedQuery?.matches(Regex("lang=[a-zA-Z0-9-]{2,20}"))==true) -> uri.fragment
-            else -> null
-        }
-        return value?.takeIf { it.matches(Regex("[a-f0-9]{64}\\.[a-f0-9]{48}")) }
-    }
+    fun code(raw:String):String? = com.rehab2.workspace.InvitationFormat.contact(raw)
     fun completed(c:Context,inviteCode:String) {
         prefs(c).edit().putBoolean("eligible",false).putBoolean("offered",true).apply()
         val cm=c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

@@ -181,7 +181,7 @@ test('directory resolves authenticated roles only, expiring admin sessions and r
 test('Android client and workspace share operations, translations and compact phone dimensions',()=>{
   const read=p=>readFileSync(new URL('../app/src/main/'+p,import.meta.url),'utf8');
   const src=name=>read('java/com/rehab2/workspace/'+name+'.kt');
-  const ui=src('WorkspaceActivity'),client=src('WorkspaceClient'),video=src('WardVideo');
+  const ui=['WorkspaceActivity','WorkspacePanels','WardWake','InvitationReader'].map(src).join('\n'),client=src('WorkspaceClient'),video=src('WardVideo');
   const choices=lang=>JSON.parse(read('assets/localization/workspace/'+lang+'.json'));
   const sl=choices('sl'),uk=choices('uk');
   assert.deepEqual(Object.keys(sl).sort(),Object.keys(uk).sort());

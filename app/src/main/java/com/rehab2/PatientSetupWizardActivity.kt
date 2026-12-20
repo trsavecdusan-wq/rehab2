@@ -73,7 +73,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         patientName = profile.firstName
         patientGender = PatientProfileSettings.normalizeGender(profile.gender)
         mainLanguage = profile.mainLanguage
-        gridSize = prefs.getInt(PREF_AAC_GRID_SIZE, DEFAULT_AAC_GRID_SIZE).coerceIn(3, 6)
+        gridSize = prefs.getInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_GRID_SIZE), DEFAULT_AAC_GRID_SIZE).coerceIn(3, 6)
         selectedPhotoFile = existingPatientPhotoFile()
     }
 
@@ -333,8 +333,8 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         val speechSynced = profileSaved && syncPatientProfileAacSpeech(currentProfile, updatedProfile)
         val normalizedTopRowCount = gridSize
         prefs.edit()
-            .putInt(PREF_AAC_GRID_SIZE, gridSize)
-            .putInt(PREF_AAC_PERSISTENT_TOP_ROW_COUNT, normalizedTopRowCount)
+            .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_GRID_SIZE), gridSize)
+            .putInt(com.rehab2.aac.AacStoragePaths.profileKey(this@PatientSetupWizardActivity,PREF_AAC_PERSISTENT_TOP_ROW_COUNT), normalizedTopRowCount)
             .apply()
 
         Toast.makeText(

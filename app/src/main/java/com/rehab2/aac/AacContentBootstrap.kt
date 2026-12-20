@@ -2127,7 +2127,7 @@ object AacContentBootstrap {
 
     private fun currentPatientPages(context: Context): List<Pair<String, String>> {
         val encoded = context.getSharedPreferences(PATIENT_PAGE_PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_PATIENT_PAGES, "")
+            .getString(com.rehab2.aac.AacStoragePaths.profileKey(context,KEY_PATIENT_PAGES), "")
             .orEmpty()
         return encoded.split(PATIENT_PAGE_SEPARATOR)
             .mapNotNull { encodedPage ->
@@ -2147,20 +2147,20 @@ object AacContentBootstrap {
             }
         context.getSharedPreferences(PATIENT_PAGE_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_PATIENT_PAGES, encoded)
+            .putString(com.rehab2.aac.AacStoragePaths.profileKey(context,KEY_PATIENT_PAGES), encoded)
             .apply()
     }
 
     private fun setDefaultPatientPage(context: Context, pageId: String) {
         context.getSharedPreferences(PATIENT_PAGE_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_DEFAULT_PATIENT_PAGE_ID, pageId)
+            .putString(com.rehab2.aac.AacStoragePaths.profileKey(context,KEY_DEFAULT_PATIENT_PAGE_ID), pageId)
             .apply()
     }
 
     private fun currentDefaultPatientPage(context: Context): String {
         return context.getSharedPreferences(PATIENT_PAGE_PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_DEFAULT_PATIENT_PAGE_ID, "")
+            .getString(com.rehab2.aac.AacStoragePaths.profileKey(context,KEY_DEFAULT_PATIENT_PAGE_ID), "")
             .orEmpty()
             .trim()
             .takeIf(::isSafePageId)

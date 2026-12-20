@@ -22,3 +22,9 @@ python3 tests/beta-s0/test_beta_evidence.py
 
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/PlatformAtomicFiles.java" "$src/data/RecoverableFileStore.java" "$src/patient/PatientImageStore.java" "$src/patient/PatientProfileSwitcher.java" tests/patient-images/PatientProfileSwitcherTest.java
 java -cp "$cp" PatientProfileSwitcherTest
+
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/aac/IconPathBoundary.java" "$src/aac/ProfilePaths.java" tests/patient-images/ProfilePathsTest.java
+java -cp "$cp" ProfilePathsTest
+
+javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/workspace/InvitationFormat.java" tests/video-calls/InvitationFormatTest.java
+java -cp "$cp" InvitationFormatTest
