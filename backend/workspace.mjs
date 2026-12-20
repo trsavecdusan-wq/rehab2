@@ -109,6 +109,7 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
         return menu;
       }
       if(role==='caregiver'&&view.capabilities.includes('devices')){
+        if(action==='issueLink'||action==='invite')check(view.capabilities.includes('invite'));
         if(action==='issueLink'&&operations)return operations.link(action,b,token);
         if(action==='devices'){
           const devices=await access.devices(profile,principal);

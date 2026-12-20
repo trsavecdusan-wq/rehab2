@@ -221,7 +221,8 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                         com.rehab2.security.AdminAccess.require(this) {
                             if(active && guard==epoch && selected==scope && role=="caregiver" && client.current())send("menu"){ fresh ->
                                 if ("setup" in WorkspaceMenu.allowed(role,fresh,CallNetwork.peer(this)))
-                                    startActivity(Intent(this,com.rehab2.PatientSetupWizardActivity::class.java))
+                                    startActivity(Intent(this,com.rehab2.PatientSetupWizardActivity::class.java)
+                                        .putExtra(WorkspaceSetup.EXTRA,WorkspaceSetup.prepare(client,selected)))
                                 else leaveAndReturn()
                             }
                         }

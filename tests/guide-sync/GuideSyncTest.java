@@ -1728,6 +1728,7 @@ public class GuideSyncTest {
     }
     public static void main(String[] args)throws Exception{
         LoadLanguagePacks.initialize(java.nio.file.Path.of("app/src/main/assets/localization"));
+        InvitationRoundTrip.run();
         WorkspaceContractTest.run();
         AacCatalogueTest.run();
         AacTransferReviewTest.run();

@@ -2,11 +2,13 @@
 
 Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in njihov sprejem ostaneta ločena od spodnjih nalog. Oznaka DELNO vključuje programski del v izolaciji. Dokaz storitve, fizično preverjanje in potrditev uporabnika se vodijo ločeno. Nobena razširitev še ni sprejeta za uporabo.
 
+Razvoj 1100 · [preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-1100). [Prvi preizkus povezav](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50611877422) je preveril prevajanje Androida, dejanja za posamezne vloge, prenos šifriranih delov kataloga in omejitev povabil. Nadaljnja dokazila so vezana na točni commit gradnje. 
+
 [Izoliran preizkus več profilov, zamenjave naprave in oddelka](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50608437933) · DEV02, SET04 in ORG03 so prešli v preverjanje CI. Dokazi in fizične omejitve so v [pregledu](WORKSPACE_EVIDENCE.md). Starejši seštevki spodaj veljajo za navedene pretekle gradnje.
 
 | ID | Zahteva | Stanje | Merilo sprejema |
 |---|---|---|---|
-| ROLE01 | Vloge v enem APK | DELNO | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
+| ROLE01 | Vloge v enem APK | PREVERJENO V CI | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
 | ROLE02 | Pacient na telefonu ali tablici | DELNO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
 | ROLE03 | Ločeni profili | DELNO | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
 | DEV01 | Več odobrenih naprav | PREVERJENO V CI | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |

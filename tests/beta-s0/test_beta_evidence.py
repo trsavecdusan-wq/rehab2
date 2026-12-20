@@ -90,6 +90,20 @@ class ModelTests(unittest.TestCase):
 
 
 class DeviceTests(unittest.TestCase):
+    def test_reserved_source_and_recovery(self):
+        for bad in (None, 'main', '0'*40, apk.SOURCE, apk.release_spec('1098')[0]):
+            with self.assertRaises(ValueError):
+                apk.release_spec('1100',bad)
+        with self.assertRaises(ValueError):
+            apk.release_spec('1098','c'*40)
+        _, target = apk.release_spec('1100','a'*40)
+        for version in (868, 1092, 1094, 1096, 1098):
+            origin = (target[0], '1.2.'+str(version), 10188+version)
+            apk.rollback_check(origin, (*origin[:2], 11289), target)
+            for stale in (11287,11288,11291):
+                with self.assertRaises(ValueError):
+                    apk.rollback_check(origin, (*origin[:2],stale),target)
+
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -120,8 +134,14 @@ class DeviceTests(unittest.TestCase):
         self.approved[model] = dict(candidate="a"*64, reader="e"*64, review=save(folder/"rehearsal.json", proof))
 
     def test_four_distinct_recoveries_with_remote_device(self):
+        self.verify_fleet(gate.NEXT)
+
+    def test_reserved_four_device_path(self):
+        self.verify_fleet(gate.RESERVED)
+
+    def verify_fleet(self, target):
         self.record(gate.FLEET[-1],b"remote")
-        spec=("9"*40,gate.NEXT)
+        spec=("9"*40,target)
         for device,version in zip(gate.FLEET,[1092,1092,1094,868]):
             folder=self.root/device
             p,b,r=(folder/name for name in ("package.json","result.json","rehearsal.json"))
@@ -131,7 +151,7 @@ class DeviceTests(unittest.TestCase):
             undo=gate.hashlib.sha256(("undo"+label).encode()).hexdigest()
             package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
                          installedSha256=original,recoverySha256=undo,
-                         recovery=["com.rehab2",label,11287])
+                         recovery=["com.rehab2",label,target[2]+1])
             proof=dict(gate.read(r),original=original,recovery=undo,packageReceipt=save(p,package),backupReceipt=save(b,
                 dict(gate.read(b),sourceVersionCode=str(old[-1]))),stationVerified=True,authorizedSession=True,
                 recoveryPayloadVerified=True,settingsCompared=True,offDeviceCopy=True,sourceRechecked=True,

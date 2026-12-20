@@ -18,7 +18,7 @@ function signed(envelope,issuer,context){
   check(JSON.stringify(value)===payload);
   return value;
 }
-function review(inventory,packet,issuer,artifact,now,until,inspection){
+function review(inventory,packet,issuer,artifact,now,until,inspection,proofs){
   check(Array.isArray(inventory) && inventory.length===inspection.payloadCount);
   const rows=inventory.map(file=>{
     check(digest(file.id) && digest(file.sha256));
@@ -29,6 +29,8 @@ function review(inventory,packet,issuer,artifact,now,until,inspection){
   check(rights.artifact===artifact && Array.isArray(rights.rows) && inventory.length>0);
   const items=new Map(inventory.map(r=>[r.id,r]));
   check(items.size===inventory.length && inventory.length===rights.rows.length);
+  check(proofs instanceof Map);
+  const seen=new Set();
   for(const row of rights.rows){
     const file=items.get(row.id);
     check(file && row.modified===file.modified && typeof row.id==='string' && row.id.trim() && digest(file.sha256) && row.sha256===file.sha256);
@@ -39,12 +41,17 @@ function review(inventory,packet,issuer,artifact,now,until,inspection){
       typeof row.commercial==='boolean' && typeof row.adapt==='boolean' &&
       typeof file.modified==='boolean' && (!file.modified||row.adapt) && file.personal===false &&
       row.attributionComplete===true);
+    if(!seen.has(row.proof)){
+      const receipt=proofs.get(row.proof);
+      check(Buffer.isBuffer(receipt) && receipt.length>0 && hash(receipt)===row.proof);
+      seen.add(row.proof);
+    }
     items.delete(row.id);
   }
   check(!items.size);
 }
 export function renderPrivateOffer({approval,approver,rights,reviewer,inventory,inspection,
-    bytes,source,certificate,version,code,minSdk,lastCode,now}){
+    bytes,source,certificate,version,code,minSdk,lastCode,now,proofs}){
   check(!approver.equals(reviewer));
   check(typeof source==='string' && typeof version==='string');
   const offer=signed(approval,approver,'private-offer');
@@ -66,7 +73,7 @@ export function renderPrivateOffer({approval,approver,rights,reviewer,inventory,
     inspection.recovery?.[0]===offer.package && inspection.recovery[1]===inspection.installed[1] &&
     inspection.recovery[2]===code+1 && digest(inspection.installedSha256) && digest(inspection.recoverySha256) &&
     new Set([inspection.installedSha256,inspection.recoverySha256,offer.sha256]).size===3);
-  review(inventory,rights,reviewer,offer.sha256,now,offer.until,inspection);
+  review(inventory,rights,reviewer,offer.sha256,now,offer.until,inspection,proofs);
   // Only digits and a verified hash enter this static template. Distribution
   // host must authenticate every request, expire access and prohibit redirects.
   const link='artifacts/'+offer.sha256+'/rehab.apk';
@@ -89,15 +96,18 @@ export function privateHandler(input,authorize,clock=Date.now){
   const apk=Buffer.from(input.bytes);
   const {html,link,expires}=renderPrivateOffer({...input,bytes:apk,now:clock()});
   const artifact=hash(apk), prior=input.inspection.installedSha256;
-  const start=JSON.parse(input.approval.payload).from;
+  const approved=JSON.parse(input.approval.payload);
+  const start=approved.from;
   const recovery=input.inspection.recoverySha256, deviceReview=input.deviceReview;
-  check(digest(deviceReview) && JSON.parse(input.approval.payload).deviceReview===deviceReview);
+  check(digest(deviceReview) && approved.deviceReview===deviceReview);
+  check(approved.prior===prior && approved.recovery===recovery);
   check(typeof authorize==='function');
   return async (req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     const deny=()=>{res.statusCode=404;res.end()};
     const valid=()=>{const now=clock();return Number.isSafeInteger(now)&&now>=start&&now<expires};
     const download=req.url==='/'+link;

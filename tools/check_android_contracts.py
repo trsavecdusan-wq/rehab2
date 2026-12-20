@@ -63,6 +63,27 @@ def verify():
         if actual != set(entry["uses"]) or not actual.issubset(contracts):
             raise SystemExit("Review Android imports for " + key + ": " + str(sorted(actual)))
         graph[key] = actual
+    # Platform-facing ports are allowed to use the SDK. Keep them out of
+    # the pure closure, but track their edges to other registered boundaries.
+    adapters = spec["adapters"]
+    entries = {**contracts, **adapters}
+    if set(contracts).intersection(adapters) or not adapters:
+        raise SystemExit("Duplicated or missing Android ports")
+    for key, entry in entries.items():
+        if entry.get("version") != 1 or not entry.get("responsibility","").strip():
+            raise SystemExit("Unreviewed module contract: "+key)
+    for key, entry in adapters.items():
+        src = (BASE / (key+".kt")).read_text(encoding="utf-8")
+        code = re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"', ' ', src, flags=re.S)
+        actual = {k for k in entries if k!=key and
+                  re.search(r"\b"+re.escape(k.split("/")[-1])+r"\b",code)}
+        test = (ROOT / "tests" / entry["test"]).read_text(encoding="utf-8")
+        tested = "SetupCommit" if key=="aac/SetupSession" else key.split("/")[-1]
+        if (len(src.splitlines())>entry["maxLines"] or tested not in test or
+                not re.search(r"\bfun\s+"+re.escape(entry["api"])+r"\(",code) or
+                actual!=set(entry["uses"])):
+            raise SystemExit("Review port or dependencies for "+key+" "+str(sorted(actual)))
+        graph[key] = actual
     try:
         tuple(TopologicalSorter(graph).static_order())
     except CycleError as exc:
@@ -82,8 +103,8 @@ def verify():
     if affected({"a":set(),"b":{"a"},"c":{"b"},"d":set()},{"a"}) != {"a","b","c"}:
         raise SystemExit("Incomplete impact traversal")
     for root in ("content/ContentPackageStage","aac/IconPathBoundary","data/ProtectedEnvelope","data/RecoverableFileStore"):
-        print("Test impact",root,sorted({contracts[x]["test"] for x in affected(graph,{root})}))
-    print("Android core source contracts:", len(graph))
+        print("Test impact",root,sorted({entries[x]["test"] for x in affected(graph,{root})}))
+    print("Android core source contracts:",len(contracts),"adapters:",len(adapters))
 
 
 if __name__ == "__main__":

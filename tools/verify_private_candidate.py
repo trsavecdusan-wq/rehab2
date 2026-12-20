@@ -38,12 +38,17 @@ def contents(path):
     return inventory
 
 
-def rights_inventory(payload):
+def review_rows(payload):
     # No archive paths, labels or image contents leave the private reviewer.
     rows = []
     for name, (_, checksum) in payload.items():
         key = hashlib.sha256(b"NovaRehab/entry/v1\0" + name.encode("utf-8")).hexdigest()
-        rows.append((key,checksum.hex()))
+        rows.append(dict(id=key, sha256=checksum.hex(), modified=None, personal=None))
+    return sorted(rows, key=lambda row: row["id"])
+
+
+def rights_inventory(payload):
+    rows = [(r["id"], r["sha256"]) for r in review_rows(payload)]
     return dict(payloadCount=len(rows), payloadDigest=hashlib.sha256(
         "".join(a+":"+b+"\n" for a,b in sorted(rows)).encode("ascii")).hexdigest())
 
@@ -76,7 +81,22 @@ def inspect(path, tools, expected, digest):
 NEXT = ("com.rehab2", "1.2.1098", 11286)
 
 
-def release_spec(version):
+RESERVED = ("com.rehab2", "1.2.1100", 11288)
+
+
+def release_spec(version, reviewed_source=None):
+    if version == "1100":
+        # A development reservation cannot authorize a build. On a protected
+        # station pass the independently reviewed full commit, never a branch.
+        path = Path(__file__).resolve().parents[1] / "docs/BETA_1_RESERVATION_1100.json"
+        reservation = json.loads(path.read_text(encoding="utf-8"))
+        require(reservation["target"] == list(RESERVED) and
+                reservation["recoveryCode"] == RESERVED[2]+1 and
+                isinstance(reviewed_source, str) and re.fullmatch("[0-9a-f]{40}", reviewed_source) and
+                reviewed_source not in (reservation["sourceBase"], SOURCE, release_spec("1098")[0], "0"*40),
+                "independent reviewed source required")
+        return reviewed_source, RESERVED
+    require(reviewed_source is None, "cannot override pinned candidate")
     if version == "1094":
         return SOURCE, TARGET
     require(version == "1098", "unknown candidate")
@@ -115,7 +135,7 @@ def rollback_check(installed, restore, target=TARGET):
             "wrong recovery target")
 
 
-    if target == NEXT:
+    if target in (NEXT, RESERVED):
         require(restore[2] == target[2]+1 and re.fullmatch(r"1\.2\.[0-9]+",version)
                 and number == 10188 + int(version.split(".")[-1]), "unreviewed origin or recovery")
 
@@ -133,7 +153,8 @@ def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=["1094", "1098"], default="1094")
+    parser.add_argument("--candidate", choices=["1094", "1098", "1100"], default="1094")
+    parser.add_argument("--reviewed-source")
     parser.add_argument("--tools", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--staged", type=Path, required=True)
@@ -145,7 +166,7 @@ def main():
     parser.add_argument("--recovery", type=Path)
     parser.add_argument("--recovery-sha256")
     args = parser.parse_args()
-    spec = release_spec(args.candidate)
+    spec = release_spec(args.candidate, args.reviewed_source)
     require(bool(args.signed) == bool(args.expected_cert), "supply independent certificate for signed package")
     pair = [args.installed, args.recovery, args.recovery_sha256]
     require(not any(pair) or (all(pair) and args.signed), "incomplete recovery pair")

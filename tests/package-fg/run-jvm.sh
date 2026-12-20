@@ -15,8 +15,13 @@ javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/OutboxS
 java -cp "build/package-fg-jvm:$cp" OutboxScopeTest
 # Isolate the synthetic store and Android Base64 stand-in from all other tests.
 mkdir -p build/guide-jvm
-javac -encoding UTF-8 -cp "$cp" -d build/guide-jvm tests/guide-sync/*.java tests/package-fg/LoadLanguagePacks.java
-java -cp "build/guide-jvm:$cp" GuideSyncTest
+zxing=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.zxing/core/3.5.3" -name 'core-3.5.3.jar' -print -quit)
+test -s "$zxing"
+if [[ -f app/build/outputs/apk/debug/app-debug.apk ]]; then
+  python3 tools/review_apk_payload.py app/build/outputs/apk/debug/app-debug.apk
+fi
+javac -encoding UTF-8 -cp "$cp:$zxing" -d build/guide-jvm tests/guide-sync/*.java tests/package-fg/LoadLanguagePacks.java
+java -cp "build/guide-jvm:$cp:$zxing" GuideSyncTest
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-e/IndividualGuideTest.java
 java -cp "build/package-fg-jvm:$cp" IndividualGuideTest
 # Separate JVM classpath: do not substitute the Android Os stub for host atomic moves.

@@ -62,6 +62,13 @@ def verify(sdk, sha):
     before = digest()
     signature = subprocess.check_output([base / "apksigner", "verify", "--print-certs", apk], text=True)
     badging = subprocess.check_output([base / "aapt", "dump", "badging", apk], text=True)
+    # Check the final merged manifest too, not only the source declaration.
+    tree = subprocess.check_output([base/"aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True)
+    activities = re.split(r"(?m)^\s*E: activity\s+\(",tree)[1:]
+    for name in ("PatientSetupWizardActivity","workspace.WorkspaceActivity","workspace.InvitationReader"):
+        matches = [a.split("E: ",1)[0] for a in activities
+                   if re.search(r'android:name[^=\n]*="(?:com\.rehab2)?\.'+re.escape(name)+r'"',a.split("E: ",1)[0])]
+        expect(len(matches)==1 and re.search(r"android:exported[^=\n]*=\(type 0x12\)0x0+\b", matches[0]))
     info = metadata(Path("app/build.gradle").read_text(encoding="utf-8"), badging, signature, sha)
     expect(digest() == before)
     info["apkSha256"] = before

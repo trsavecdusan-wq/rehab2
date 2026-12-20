@@ -14,6 +14,17 @@ public final class ReviewTransferTest {
         throw new AssertionError("Invalid graph accepted");
     }
     public static void main(String[] args){
+        var photo=com.rehab2.patient.PhotoDraft.Companion;
+        check(photo.outputSlot("image/png","jpg",28,240,480).equals("jpg"));
+        check(photo.outputSlot("image/webp",null,21,80,40).equals("webp"));
+        check(photo.outputSlot("image/jpeg","jpg",21,80,40).equals("jpg"));
+        for(Runnable invalid:List.<Runnable>of(
+            ()->photo.outputSlot("image/png","jpg",27,64,64),
+            ()->photo.outputSlot("image/png","../jpeg",30,64,64),
+            ()->photo.outputSlot("image/svg+xml",null,34,32,32),
+            ()->photo.outputSlot("image/png",null,34,32768,32768))){
+            try{invalid.run();throw new AssertionError();}catch(IllegalArgumentException expected){}
+        }
         List<String> home=AacHomeLayout.INSTANCE.getIds();
         JSONArray items=new JSONArray();
         for(String id:home) items.put(new JSONObject().put("id",id)

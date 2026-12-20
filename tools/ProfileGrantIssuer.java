@@ -139,9 +139,46 @@ public final class ProfileGrantIssuer {
         },ReviewManifest::verify,(kind,head,length)->check(ReviewManifest.matches(kind,head,length)));
         check(MessageDigest.isEqual(manifest,rebuilt));
         for(String owner:inventories.keySet()){
-            verifyFile(directory.resolve(digest(owner)+".inventory"),
-                inventories.getString(owner),64*1024*1024,distinct);
+            Path inventory=directory.resolve(digest(owner)+".inventory");
+            String expected=digest(inventories.getString(owner));
+            verifyFile(inventory,expected,64*1024*1024,distinct);
+            verifyInventory(inventory,expected);
         }
+    }
+    // Same sha256sum format as compare_profile_inventory.py. The hash and
+    // parsed rows come from the same stream. Never resolve, log or return a path.
+    static void verifyInventory(Path inventory,String expected)throws Exception{
+        var hasher=MessageDigest.getInstance("SHA-256");
+        Set<String> names=new HashSet<>();
+        boolean tree=false;
+        try(var raw=Files.newInputStream(inventory,LinkOption.NOFOLLOW_LINKS);
+            var input=new java.io.BufferedReader(new java.io.InputStreamReader(
+                 new DigestInputStream(raw,hasher),StandardCharsets.UTF_8.newDecoder()))){
+            var row=new StringBuilder();
+            long total=0;
+            while(true){
+                int c=input.read();
+                if(c!='\n' && c!=-1){
+                    check(++total<=64L*1024*1024 && row.length()<8192);
+                    row.append((char)c);continue;
+                }
+                if(c==-1 && row.length()==0)break;
+                if(row.length()>0 && row.charAt(row.length()-1)=='\r')row.setLength(row.length()-1);
+                if(names.isEmpty() && row.length()>0 && row.charAt(0)=='\ufeff')row.deleteCharAt(0);
+                check(row.length()>66 && row.substring(0,64).matches("[a-fA-F0-9]{64}") &&
+                    row.charAt(64)==' ' && " *".indexOf(row.charAt(65))>=0);
+                String name=row.substring(66);
+                if(name.startsWith("./"))name=name.substring(2);
+                check(!name.contains("\\") && !name.contains(":") && name.chars().noneMatch(Character::isISOControl));
+                for(String part:name.split("/",-1))check(!part.isEmpty()&&!part.equals(".")&&!part.equals(".."));
+                String key=java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+                check(names.add(key) && names.size()<=250000);
+                if(key.equals("novarehab/data/aac_items.json"))tree=true;
+                row.setLength(0);
+                if(c==-1)break;
+            }
+        }catch(java.nio.charset.CharacterCodingException bad){throw new IllegalArgumentException("Invalid inventory encoding");}
+        check(tree && HexFormat.of().formatHex(hasher.digest()).equals(expected));
     }
     private static void verifyFile(Path p,String expected,int limit,List<Path> distinct)throws Exception{
         check(Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS));

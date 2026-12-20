@@ -37,7 +37,7 @@ public class ProfileGrantIssuerTest {
         r.put("catalog",hash);
         for(var e:requests.entrySet()){
             Files.write(dir.resolve(e.getKey()+".json"),e.getValue());
-            byte[] data=("synthetic inventory "+e.getKey()).getBytes(StandardCharsets.UTF_8);
+            byte[] data=(e.getKey()+"  ./NovaRehab/data/aac_items.json\n").getBytes(StandardCharsets.UTF_8);
             Files.write(evidence.resolve(e.getKey()+".inventory"),data);
             String d=ProfileKeyEnvelope.digest(data);
             r.getJSONObject("inventories").put(e.getKey(),d);
@@ -51,6 +51,14 @@ public class ProfileGrantIssuerTest {
         ProfileGrantIssuer.reviewed(g,evidence);
         Path a=evidence.resolve("0".repeat(64)+".inventory"),b=evidence.resolve("1".repeat(64)+".inventory");
         byte[] before=Files.readAllBytes(b);
+        String entry="b".repeat(64)+"  NovaRehab/data/aac_items.json\n";
+        for(String invalid:List.of("not a row", "b".repeat(64)+"  other",
+                entry+entry,entry+"c".repeat(64)+"  ./novarehab/data/aac_items.json",
+                entry+"a".repeat(64)+"  ../../file")){
+            Files.writeString(b,invalid);
+            String pin=ProfileKeyEnvelope.digest(Files.readAllBytes(b));
+            denied(()->ProfileGrantIssuer.verifyInventory(b,pin));
+        }
         Files.writeString(b,"new inventory");
         denied(()->ProfileGrantIssuer.main(args));
         check(!Files.exists(out));

@@ -1,4 +1,10 @@
 import {test} from 'node:test';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createServer,request} from 'node:https';
+import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {renderPrivateOffer as render,privateHandler,verifyInternalTransition} from '../../tools/private-distribution.mjs';
@@ -18,9 +24,9 @@ const row={...file,owner:'example',source:'fixture',version:'1',territory:'examp
   adapt:true,checkedAt:1,until:20};
 function data(change={},rows=[row]){
   const rights=packet({artifact,rows},'rights',rightsKey);
-  const offer={from:1,until:20,channel:'private',approved:true,package:'com.rehab2',version,code,
+  const offer={prior:hash('prior'),recovery:hash('undo'),from:1,until:20,channel:'private',approved:true,package:'com.rehab2',version,code,
     source,certificate,size:bytes.length,minSdk:21,sha256:artifact,rights:hash(rights.payload),...change};
-  return {rights,approval:packet(offer,'private-offer',approvalKey),approver:approvalKey.publicKey,
+  return {proofs:new Map([[hash('receipt'),Buffer.from('receipt')]]),rights,approval:packet(offer,'private-offer',approvalKey),approver:approvalKey.publicKey,
     reviewer:rightsKey.publicKey,inventory:[file],inspection:{certificate,signed:true,source,
       recoveryMetadata:true,minSdk:21,payloadCount:1,payloadDigest:hash(file.id+':'+file.sha256+'\n'),
       installed:['com.rehab2','1.2.1096',11284],installedSha256:hash('prior'),
@@ -93,4 +99,47 @@ test('internal migration separates upload, delivered signer, code and authorizat
   assert.equal(verify().compatible,true);
   for(const change of [{certificate:upload},{code},{code:code+1},{artifact},{signed:false},{debug:true},
       {policyChecked:false},{channel:'public'},{recoveryChecked:false}])assert.throws(()=>verify(change));
+});
+
+test('proof bytes and both ends of a recovery path must match independent approvals',()=>{
+  for(const proofs of [undefined,new Map(),new Map([[hash('receipt'),Buffer.from('other')]])]){
+    assert.throws(()=>render({...data(),proofs}));
+  }
+  const deviceReview=hash('rehearsal');
+  for(const change of [{prior:hash('other')},{recovery:hash('another')}]){
+    const input={...data({deviceReview,...change}),deviceReview};
+    assert.throws(()=>privateHandler(input,()=>true,()=>10));
+  }
+});
+
+test('loopback TLS: a page is not a grant to fetch the package after revocation',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'rehab-dist-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const key=join(dir,'tls.key'), cert=join(dir,'tls.pem');
+  execFileSync('openssl',['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
+    '-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1',
+    '-keyout',key,'-out',cert],{stdio:'ignore'});
+  const deviceReview=hash('rehearsal'),input={...data({deviceReview}),deviceReview};
+  let active=true;
+  const handler=privateHandler(input,(req,scope)=>active&&req.headers.authorization==='Bearer fixture' &&
+    scope.deviceReview===deviceReview,()=>10);
+  const server=createServer({key:readFileSync(key),cert:readFileSync(cert)},handler);
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(async()=>{const end=once(server,'close');server.close();await end});
+  const get=(path,auth=true)=>new Promise((resolve,reject)=>{
+    const req=request({hostname:'127.0.0.1',port:server.address().port,path,ca:readFileSync(cert),
+        agent:false,headers:auth?{authorization:'Bearer fixture'}:{}},res=>{
+      const parts=[];res.on('data',v=>parts.push(v));res.on('error',reject);
+      res.on('end',()=>resolve([res.statusCode,Buffer.concat(parts),res.headers]));
+    });
+    req.on('error',reject);req.end();
+  });
+  assert.equal((await get('/',false))[0],404);
+  const [status,page]=await get('/');
+  assert.equal(status,200);
+  const path='/'+page.toString().match(/href="(artifacts\/[^"]+)"/)[1];
+  const [code,apk,headers]=await get(path);
+  assert.equal(code,200);assert.equal(hash(apk),artifact);assert.match(headers['cache-control'],/no-store/);
+  active=false;
+  assert.equal((await get(path))[0],404);
 });

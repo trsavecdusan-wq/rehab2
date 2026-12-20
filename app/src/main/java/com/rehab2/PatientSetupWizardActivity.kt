@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -54,6 +53,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private var displayChoice: String? = null
     private var speechChoice: String? = null
     private var controlsChoice: String? = null
+    private var workspace:com.rehab2.workspace.WorkspaceSetup?=null
+    private var generation=0L
+    private var pendingCheck=false
+    private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var draftPhoto: ByteArray? = null
     private var draftExtension = ""
     private var gridSize = DEFAULT_AAC_GRID_SIZE
@@ -65,6 +68,10 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
         owner = com.rehab2.calls.CallContactStore.patient(this)
+        if(intent.hasExtra(com.rehab2.workspace.WorkspaceSetup.EXTRA)){
+            workspace=com.rehab2.workspace.WorkspaceSetup.take(intent,owner)
+            if(workspace==null){ finish();return }
+        }
         setup=runCatching { com.rehab2.aac.SetupSession.open(this,owner) }.getOrElse {
             Toast.makeText(this,t("screen.patient.ddb14a6ead02"),Toast.LENGTH_LONG).show()
             finish()
@@ -321,6 +328,49 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun saveWizardValues() {
+        val grant=workspace
+        if(grant==null){commitDraft();return}
+        if(pendingCheck || step!=4)return
+        val companion=com.rehab2.calls.CallNetwork.peer(this)
+        val current=++generation
+        pendingCheck=true
+        nextButton.isEnabled=false
+        backButton.isEnabled=false
+        worker.execute {
+            val allowed=runCatching{grant.allowed(owner,companion)}.getOrDefault(false)
+            runOnUiThread {
+                if(current!=generation||isFinishing||isDestroyed)return@runOnUiThread
+                if(!allowed || !grant.active(owner) || step!=4 || com.rehab2.calls.CallNetwork.peer(this)){
+                    Toast.makeText(this,t("screen.patient.ddb14a6ead02"),Toast.LENGTH_LONG).show()
+                    finish()
+                    return@runOnUiThread
+                }
+                finishCheck()
+                commitDraft()
+            }
+        }
+    }
+
+    private fun finishCheck(){
+        pendingCheck=false
+        skipButton.isEnabled=true
+        nextButton.isEnabled=true
+        backButton.isEnabled=true
+    }
+
+    override fun onPause(){
+        generation++
+        if(pendingCheck){finishCheck();if(step==3 && !isFinishing)renderStep()}
+        super.onPause()
+    }
+
+    override fun onResume(){
+        super.onResume()
+        if(::owner.isInitialized && (workspace?.active(owner)==false ||
+            owner!=com.rehab2.calls.CallContactStore.patient(this)))finish()
+    }
+
+    private fun commitDraft() {
         if (owner != com.rehab2.calls.CallContactStore.patient(this)) { finish();return }
         val currentProfile = PatientProfileSettings.load(this)
         val updatedProfile = currentProfile.copy(
@@ -329,6 +379,7 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
             mainLanguage = mainLanguage.ifBlank { "sl" }
         )
         val profileSaved = PatientProfileSettings.saveWithChoices(this, updatedProfile, owner, displayChoice, speechChoice, controlsChoice) { change ->
+            check(workspace?.active(owner)!=false)
             setup.save(owner,gridSize,draftExtension,draftPhoto,change)
         }
         if (!profileSaved || owner != com.rehab2.calls.CallContactStore.patient(this)) {
@@ -355,15 +406,42 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         if (requestCode != REQUEST_PICK_PATIENT_PHOTO) return
 
         val selectedUri = data?.data
-        if (resultCode == Activity.RESULT_OK && selectedUri != null && saveSelectedPatientPhoto(selectedUri)) {
-            Toast.makeText(this, t("screen.patient.98c379b053e0"), Toast.LENGTH_SHORT).show()
-            renderStep()
-        } else {
-            Toast.makeText(this, t("screen.patient.1ed242dbfe6a"), Toast.LENGTH_SHORT).show()
+        if (resultCode != Activity.RESULT_OK || selectedUri==null)return
+        if(owner!=com.rehab2.calls.CallContactStore.patient(this)){finish();return}
+        draftPhoto?.fill(0)
+        draftPhoto=null
+        draftExtension=""
+        val slot=selectedPhotoFile?.extension
+        val current=++generation
+        pendingCheck=true
+        backButton.isEnabled=false
+        nextButton.isEnabled=false
+        skipButton.isEnabled=false
+        worker.execute {
+            val draft=runCatching {
+                contentResolver.openInputStream(selectedUri)?.use { com.rehab2.patient.PhotoDraft.load(it,slot) }
+            }.getOrNull()
+            runOnUiThread {
+                if(current!=generation || isFinishing || isDestroyed || step!=3){
+                    draft?.bytes?.fill(0)
+                    return@runOnUiThread
+                }
+                finishCheck()
+                if(owner!=com.rehab2.calls.CallContactStore.patient(this)||workspace?.active(owner)==false){
+                    draft?.bytes?.fill(0)
+                    finish()
+                    return@runOnUiThread
+                }
+                draftPhoto=draft?.bytes
+                draftExtension=draft?.ext.orEmpty()
+                renderStep()
+                Toast.makeText(this,t(if(draft==null)"screen.patient.1ed242dbfe6a" else "screen.patient.98c379b053e0"),Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private fun openPatientPhotoPicker() {
+        if(pendingCheck)return
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
@@ -375,40 +453,9 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private fun saveSelectedPatientPhoto(uri: Uri): Boolean {
-        draftPhoto?.fill(0)
-        draftPhoto=null
-        draftExtension=""
-        if (owner != com.rehab2.calls.CallContactStore.patient(this)) return false
-        return runCatching {
-            val bytes = contentResolver.openInputStream(uri)?.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val block = ByteArray(16384)
-                while(true) {
-                    val n = input.read(block)
-                    if(n < 0) break
-                    if(out.size()+n > 8*1024*1024) return false
-                    out.write(block,0,n)
-                }
-                out.toByteArray()
-            } ?: return false
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-            if(bounds.outWidth<=0 || bounds.outHeight<=0 || bounds.outWidth.toLong()*bounds.outHeight>64000000L) return false
-            val ext=when(bounds.outMimeType){
-                "image/jpeg"->"jpg"
-                "image/webp"->"webp"
-                "image/png"->"png"
-                else->return false
-            }
-            if (selectedPhotoFile?.let { it.extension!=ext }==true) return false
-            draftPhoto = bytes
-            draftExtension = ext
-            true
-        }.getOrDefault(false)
-    }
-
     override fun onDestroy() {
+        generation++
+        worker.shutdownNow()
         draftPhoto?.fill(0)
         draftPhoto = null
         super.onDestroy()

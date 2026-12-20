@@ -7,18 +7,23 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 
 def inventory(lines):
     found = {}
+    names = set()
     for number, line in enumerate(lines, 1):
         m = re.fullmatch(r'([a-fA-F0-9]{64}) [ *](?:\./)?(.+)', line)
         if not m:
             raise ValueError(f'Invalid checksum row {number}')
         name = m[2]
-        if (any(s in ('', '.', '..') for s in name.split('/')) or '\\' in name
-                or name in found or any(ord(s) < 32 for s in name)):
+        key = unicodedata.normalize("NFC", name).lower()
+        if (key in names or ':' in name or len(line.encode("utf-16-le")) > 16384 or number > 250000
+                or any(s in ('', '.', '..') for s in name.split('/')) or '\\' in name
+                or any(unicodedata.category(s) == 'Cc' for s in name)):
             raise ValueError(f'Ambiguous path at row {number}')
+        names.add(key)
         found[name] = m[1].lower()
     if not found:
         raise ValueError('Empty inventory')

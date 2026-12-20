@@ -7,7 +7,7 @@ import re
 import statistics
 import time
 from pathlib import Path
-from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT
+from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT, RESERVED
 
 MODELS = ("SM-X306B", "VOG-L29", "SM-T575")
 FLEET = MODELS + ("Xiaomi 11T Pro",)
@@ -115,7 +115,7 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
         require(isinstance(row, list) and len(row) == 3 and type(row[2]) is int
                 and re.fullmatch(r"1\.2\.[0-9]+", row[1]), "package version")
     rollback_check(tuple(live), tuple(recovery), spec[1])
-    if spec[1] == NEXT:
+    if spec[1] in (NEXT, RESERVED):
         require(proof["stationVerified"] is True and proof["authorizedSession"] is True and
                 proof["recoveryPayloadVerified"] is True and proof["settingsCompared"] is True and
                 proof["offDeviceCopy"] is True and proof["sourceRechecked"] is True and
@@ -148,7 +148,7 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
 
 
 def check_set(root, approved, now, spec=(SOURCE, TARGET)):
-    models = FLEET if spec[1] == NEXT else MODELS
+    models = FLEET if spec[1] in (NEXT, RESERVED) else MODELS
     require(set(approved) == set(models), "target set")
     states, used, origins, undo = {}, {}, {}, {}
     candidate = {digest(item["candidate"]) for item in approved.values()}
@@ -156,7 +156,7 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
     for model in models:
         try:
             fingerprint = handoff(root/model, approved[model], now, spec)
-            if spec[1] == NEXT:
+            if spec[1] in (NEXT, RESERVED):
                 proof = read(root/model/"rehearsal.json",digest(approved[model]["review"]))
                 package = read(root/model/"package.json",digest(proof["packageReceipt"]))
                 for seen, key, value in ((origins,package["installedSha256"],package["installed"]),
@@ -179,7 +179,8 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=["1094","1098"], default="1094")
+    parser.add_argument("--candidate", choices=["1094","1098","1100"], default="1094")
+    parser.add_argument("--reviewed-source")
     parser.add_argument("mode", choices=["model", "matrix", "devices"])
     parser.add_argument("review", type=Path)
     parser.add_argument("input", type=Path)
@@ -191,7 +192,7 @@ def main():
             result = evaluate(approved, read(args.input), int(time.time()))
             ok = result["measurementsWithinLimits"]
         else:
-            result = check_set(args.input, approved, int(time.time()), release_spec(args.candidate))
+            result = check_set(args.input, approved, int(time.time()), release_spec(args.candidate, args.reviewed_source))
             ok = result["consistent"]
         print(json.dumps(result, allow_nan=False))
         return 0 if ok else 1

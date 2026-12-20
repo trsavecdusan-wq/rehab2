@@ -85,7 +85,7 @@
         <activity android:name=".BackupSettingsActivity" />
         <activity android:name=".AacEditorActivity" />
         <activity android:name=".AacPackSettingsActivity" />
-        <activity android:name=".PatientSetupWizardActivity" />
+        <activity android:name=".PatientSetupWizardActivity" android:exported="false" />
         <activity android:name=".LanaGridImportActivity" android:exported="false" />
         <activity android:name=".PersonalIconDisplayActivity" android:exported="false" />
         <activity android:name=".GraphicStyleSettingsActivity" android:screenOrientation="portrait" android:exported="false" />
