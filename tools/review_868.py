@@ -11,13 +11,21 @@ import tempfile
 from urllib.request import build_opener, HTTPRedirectHandler
 from xml.etree import ElementTree as ET
 import zipfile
-from verify_private_candidate import HISTORICAL, inspect, require, sha
+from verify_private_candidate import HISTORICAL, contents, inspect, require, sha
 
 
-def archive():
+# Public Actions artifacts only. Never authorize a different installed APK.
+ARCHIVES = {
+    "858": "59d9454e12b9f075820def5008e403d3489085bed671fe4e2a7c0057c8440308",
+    "16061916085": "0ff322668b8cf67bdf044e6b9046309381abd88aea0315f7d3cf32cb8fae0a3e",
+    "16075829200": "31fd273b3a46229dc247ed52464f4bd29fce7ac1b6b812ac555888268ce0ddd4",
+}
+
+
+def archive(which="858", inventory=False):
     base = Path(os.environ["RUNNER_TEMP"])
-    path = base/"fixture-858.zip"
-    require(sha(path)=="59d9454e12b9f075820def5008e403d3489085bed671fe4e2a7c0057c8440308", "different archive")
+    path = base/f"fixture-{which}.zip"
+    require(sha(path)==ARCHIVES[which], "different archive")
     with tempfile.TemporaryDirectory(dir=base) as folder, zipfile.ZipFile(path) as src:
         require(src.namelist()==["rehab-release.apk"],"unexpected archive")
         dst = Path(folder)/"archive.apk"
@@ -27,7 +35,24 @@ def archive():
         pin = sha(dst)
         info = inspect(dst, Path(os.environ["ANDROID_HOME"])/"build-tools/34.0.0", HISTORICAL, pin)
         require(info==("com.rehab2","1.2.858",11046),"version")
-        print("Historical certificate confirmed on archived release only", *info, "APK SHA256", pin)
+        print("Historical certificate confirmed on archived release only", which, *info, "APK SHA256", pin)
+        if inventory:
+            return pin, contents(dst)
+
+
+def compare():
+    original, first = archive(inventory=True)
+    require(original=="4b3316f79443a435db291c885b3d46d2634faec44d29587869d8ff30bcb5f595",
+            "different reference")
+    for which in list(ARCHIVES)[1:]:
+        pin, other = archive(which, inventory=True)
+        changed = {k for k in first.keys() | other.keys() if first.get(k)!=other.get(k)}
+        print("Reference comparison", which, "byte identical", pin==original,
+              "changed entries", len(changed), "manifest", "AndroidManifest.xml" in changed,
+              "dex", sum(k.endswith(".dex") for k in changed),
+              "resources", sum(k.startswith(("res/","assets/")) or k=="resources.arsc" for k in changed),
+              "native", sum(k.startswith("lib/") for k in changed))
+    print("Archive evidence only. No installed APK identified or authorized.")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -85,4 +110,4 @@ def notices():
 if __name__=="__main__":
     require(os.getenv("GITHUB_ACTIONS")=="true" and os.getenv("GITHUB_REPOSITORY")=="trsavecdusan-wq/rehab2",
             "hosted only")
-    {"archive":archive, "notices":notices}[sys.argv[1]]()
+    {"archive":archive, "notices":notices, "compare":compare}[sys.argv[1]]()

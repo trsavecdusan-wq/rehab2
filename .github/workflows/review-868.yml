@@ -31,6 +31,18 @@ jobs:
       - name: Compare signer without installing or running archived code
         if: contains(github.event.head_commit.message, '[check-archive]')
         run: python3 tools/review_868.py archive
+      - name: Fetch two additional 858 archives for read-only comparison
+        if: contains(github.event.head_commit.message, '[compare-858]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for id in 16061916085 16075829200; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/fixture-$id.zip"
+          done
+      - name: Distinguish archive signatures, version codes and per-entry differences
+        if: contains(github.event.head_commit.message, '[compare-858]')
+        run: python3 tools/review_868.py compare
       - name: Inspect direct Maven and locked npm declarations without executing dependencies
         if: always() && !cancelled() && !contains(github.event.head_commit.message, '[archive-only]')
         run: python3 tools/review_868.py notices
