@@ -1,0 +1,34 @@
+name: Archived signer and dependency review
+on:
+  push:
+    branches: [codex/development-package-f-g]
+    paths: ['tools/review_868.py','.github/workflows/review-868.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[review-origin]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/verify_private_candidate.py
+            /tools/review_868.py
+            /app/build.gradle
+            /backend/package-lock.json
+      - name: Fetch pinned public 868 release artifact without extracting paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16102207547/zip" > "$RUNNER_TEMP/fixture-868.zip"
+      - name: Compare signer without installing or running archived code
+        run: python3 tools/review_868.py archive
+      - name: Inspect direct Maven and locked npm declarations without executing dependencies
+        if: always() && !cancelled()
+        run: python3 tools/review_868.py notices
