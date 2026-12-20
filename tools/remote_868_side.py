@@ -10,7 +10,7 @@ import time
 from xml.etree import ElementTree as ET
 from verify_private_candidate import HISTORICAL, SOURCE_1100, inspect, require, run, sha
 
-TRIAL = "org.novarehab.trial1100"
+TRIAL = "org.novarehab.trial1100.inspect"
 BASE = "com.rehab2"
 CONTROLLERS = ("AacFixedTopRow.kt", "AacTilePress.kt")
 
@@ -74,11 +74,11 @@ def compile_trial(out, sdk, other_cert, work):
     return cert,pin
 
 
-def make_metadata_fixture(work, sdk, ks, env, dst):
+def make_metadata_fixture(work, sdk, ks, env, dst, live):
     # No app code, data or services. For fast *negative* signer checks only.
     manifest = work/"AndroidManifest.xml"
-    manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        package="com.rehab2" android:versionCode="11046" android:versionName="1.2.858">
+    manifest.write_text(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        package="com.rehab2" android:versionCode="{live[2]}" android:versionName="{live[1]}">
         <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
         <application android:hasCode="false" android:allowBackup="false"/>
     </manifest>""")
@@ -88,11 +88,14 @@ def make_metadata_fixture(work, sdk, ks, env, dst):
     sp.run([sdk/"zipalign","4",raw,aligned],check=True)
     sp.run([sdk/"apksigner","sign","--ks",ks,"--ks-pass","env:ANDROID_KEYSTORE_PASSWORD",
             "--out",dst,aligned],env=env,check=True)
-    print("Negative control only: synthetic 858 metadata with no application code")
+    print("Negative control only: synthetic REHAB metadata with no application code")
 
 
 def exercise(out, pins, adb, sh, offline):
-    require(set(pins)=={"11046","trial"} and not sh("pm","list","packages",TRIAL),"dirty lab")
+    from restore_858 import origin_for
+    _, _, live, _ = origin_for("868" if "11056" in pins else "858")
+    code = str(live[2])
+    require(set(pins)=={code,"trial"} and not sh("pm","list","packages",TRIAL),"dirty lab")
     marker = "/sdcard/Android/data/com.rehab2/files/side-lab.txt"
 
     def install(name):
@@ -108,16 +111,16 @@ def exercise(out, pins, adb, sh, offline):
 
     def original():
         state = sh("dumpsys","package",BASE)
-        require("versionCode=11046 " in state and "versionName=1.2.858" in state,"base version")
+        require(f"versionCode={code} " in state and "versionName="+live[1] in state,"base version")
         path = sh("pm","path",BASE).removeprefix("package:")
         require(path.startswith("/data/app/") and path.endswith("/base.apk"),"base path")
         digest = sh("sha256sum",path).split()[0]
-        require(digest==pins["11046"] and sh("cat",marker)=="fixture858","base modified")
+        require(digest==pins[code] and sh("cat",marker)=="fixtureRehab","base modified")
         return uid(BASE),path,digest
 
-    install("11046")
+    install(code)
     sh("mkdir","-p",marker.rsplit("/",1)[0])
-    sh("test ! -e "+marker+" && echo fixture858 > "+marker)
+    sh("test ! -e "+marker+" && echo fixtureRehab > "+marker)
     before = original()
     install("trial")
     require(uid(TRIAL)!=before[0] and original()==before,"not isolated")
@@ -141,13 +144,15 @@ def exercise(out, pins, adb, sh, offline):
 
     sl = ["DA","NE","HVALA","RAZUMEM","NE RAZUMEM"]
     uk = ["ТАК","НІ","ДЯКУЮ","РОЗУМІЮ","НЕ РОЗУМІЮ"]
-    tap(screen(sl,25),"PREVERI 858")
+    tap(screen(sl,25),"PREVERI")
     for _ in range(5):
         time.sleep(1)
         sh("uiautomator","dump","/data/local/tmp/lab.xml")
         dialog = ET.fromstring(adb("exec-out","cat","/data/local/tmp/lab.xml"))
         labels = [n.get("text") for n in dialog.iter("node") if n.get("package")==TRIAL]
-        if "858/11046 ✓   Podpis ×   APK ×" in labels:
+        expected = [f"Različica {live[1]} / {code}", "Enotni paket  ✓ Ujema se",
+                    "Podpis  × Se razlikuje", "APK  × Se razlikuje", "SHA-256", pins[code]]
+        if any((v or "").splitlines()==expected for v in labels):
             break
     else:
         raise ValueError("must recognize test version but reject both laboratory signer and bytes")
@@ -164,4 +169,4 @@ def exercise(out, pins, adb, sh, offline):
     tap(screen(uk,25),"ВИХІД")
     offline()
     require(original()==before,"reference changed")
-    print("PASS 858 unchanged APK digest, path, UID and marker. Separate trial UID, 25 tiles, SL/UK, two levels, NE")
+    print("PASS",code,"unchanged APK digest, path, UID and marker. Separate trial UID, 25 tiles, SL/UK, two levels, NE")

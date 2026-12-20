@@ -1,4 +1,4 @@
-package org.novarehab.trial1100
+package org.novarehab.trial1100.inspect
 
 import android.app.Activity
 import android.os.Bundle
@@ -56,7 +56,7 @@ class DemoActivity : Activity() {
         }
         control("SL / UK") { uk = !uk; draw() }
         control(if (uk) "ВИХІД" else "IZHOD") { finish() }
-        control(if (uk) "ЗВІРИТИ 858" else "PREVERI 858") {
+        control(if (uk) "ЗВІРИТИ" else "PREVERI") {
             if (!checking) {
                 checking = true
                 val language = uk
@@ -67,7 +67,7 @@ class DemoActivity : Activity() {
                     .setPositiveButton(if (uk) "ЗАКРИТИ" else "ZAPRI", null)
                     .show()
                 Thread {
-                    val result = Installed858.read(pm, language)
+                    val result = InstalledRehab.read(pm, language)
                     runOnUiThread {
                         checking = false
                         if (!isFinishing && !isDestroyed && display.isShowing) display.setMessage(result)

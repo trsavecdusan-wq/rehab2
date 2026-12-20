@@ -47,7 +47,6 @@ def compile_set(work):
     prior = out/f"{code}.apk"
     side = os.getenv("SIDE_LAB")=="1"
     if side:
-        require(version=="858","separate side fixture required")
         require(os.getenv("ONLY_LAYOUT")!="1" and os.getenv("PROFILE_DIAGNOSTIC")!="1", "mixed labs")
     if os.getenv("ONLY_LAYOUT")!="1" and not side:
         import remote_868_probe
@@ -66,7 +65,7 @@ def compile_set(work):
         if side and os.getenv("INSPECT_FIXTURE")=="1":
             from remote_868_side import make_metadata_fixture
             dst = prior
-            make_metadata_fixture(work, sdk, ks, env, dst)
+            make_metadata_fixture(work, sdk, ks, env, dst, live)
         else:
             print("Isolated release fixture", label, number)
             sp.run(["gradle","-q","--no-daemon","--max-workers=2",
@@ -77,9 +76,9 @@ def compile_set(work):
         require(inspect(dst, sdk, cert, sha(dst))==("com.rehab2",label,number), "manifest mismatch")
         if side:
             from remote_868_side import compile_trial
-            require(number==11046, "expected reference fixture")
+            require(number==code, "expected reference fixture")
             compile_trial(out, sdk, cert, work)
-            (out/"pin").write_text(json.dumps({"11046":sha(dst),"trial":sha(out/"trial.apk")}))
+            (out/"pin").write_text(json.dumps({str(code):sha(dst),"trial":sha(out/"trial.apk")}))
             return
         if number==11288:
             payload = contents(dst)
