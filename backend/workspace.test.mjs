@@ -195,7 +195,7 @@ test('Android client and workspace share operations, translations and compact ph
   }
   assert.ok(ui.includes('if(picture)') && ui.includes('if(!data.isNull("symbol")'));
   assert.ok(read('java/com/rehab2/CallContactsActivity.kt').includes('putExtra("patientWard",true)'));
-  const assets=[...video.matchAll(/"(calls\/[a-z.-]+)"/g)].map(m=>m[1]).sort();
+  const assets=[...video.matchAll(/"(calls\/[^"\n]+)"/g)].map(m=>m[1]).sort();
   assert.deepEqual(assets,['calls/call-l10n.js','calls/call.html','calls/call.js','calls/play-engine.js','calls/play-ui.js','calls/play.css'].sort());
   for(const file of assets)assert.ok(read('assets/'+file).length>0,file);
   assert.match(video,/transcription",false/);
