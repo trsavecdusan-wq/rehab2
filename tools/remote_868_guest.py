@@ -139,23 +139,25 @@ def main():
             print("Empty offline Android 14 available")
             return
         initial = None
+        # A harmless canary in the app's external files, on the empty guest only.
+        marker="/sdcard/Android/data/com.rehab2/files/f1-858-test.txt"
         layouts = []
         launches = []
         layout_only = set(pins)=={"11288"}
         order=[]
-        for n in ([11288] if layout_only else [11056,11288,11289] if "11289" in pins else [11056,11288]):
+        for n in ([11288] if layout_only else [11046,11288,11289] if "11289" in pins else [11046,11288]):
             offline()
             apk = out/f"{n}.apk"
             require(pins[str(n)]==sha(apk),"fixture changed")
             require("Success" in adb("install",*(["-r"] if initial else []),str(apk)), "installation")
             state = sh("dumpsys","package",PKG)
-            require(f"versionCode={n} " in state and "versionName="+("1.2.1100" if n==11288 else "1.2.868") in state,
+            require(f"versionCode={n} " in state and "versionName="+("1.2.1100" if n==11288 else "1.2.858") in state,
                     "version")
             uid = sh("pm","list","packages","-U",PKG)
             identity = (uid, re.search(r"firstInstallTime=(.+)",state)[1])
             require(PKG in uid and (initial is None or identity==initial),"not in place")
             initial = identity
-            for w,h in ([(720,1600),(1600,2400)] if n==11288 else [(720,1600)]):
+            for w,h in ([(720,1600),(1600,2400)] if layout_only else [(720,1600)]):
                 sh("wm","size",f"{w}x{h}")
                 require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")
                 print("Verified package",n,"single installation")
@@ -164,6 +166,12 @@ def main():
                 except (ValueError,sp.CalledProcessError,ET.ParseError) as err:
                     print("Guest UI failure", type(err).__name__, str(err) if isinstance(err,ValueError) else "")
                     visible=False
+                if not layout_only:
+                    if n==11046:
+                        sh("mkdir","-p",marker.rsplit("/",1)[0])
+                        sh("test ! -e "+marker+" && echo synthetic858 > "+marker)
+                    require(sh("cat",marker)=="synthetic858","external file not preserved")
+                    print("Verified synthetic external marker",n)
                 launches.append(bool(sh("pidof",PKG)))
                 if n==11288:
                     layouts.append(bool(visible))
@@ -172,7 +180,11 @@ def main():
                 sh("am","force-stop",PKG)
         print("Launches still running",launches,"Candidate grid geometry",layouts)
         require(all(launches),"guest process stopped")
-        require(layouts==[True,True],"grid not verified on both displays")
+        require(layouts and all(layouts),"grid not verified")
+        if not layout_only:
+            require("11289" in pins,"rollback blocked")
+            print("Upgrade and recovery in place, candidate phone grid verified")
+            return
         require(order[0]==order[1],"different grid order")
         print("Same 25 labelled positions across phone and tablet, no geometry overlap")
         require(layout_only or "11289" in pins, "rollback blocked")

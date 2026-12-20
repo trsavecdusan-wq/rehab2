@@ -16,8 +16,8 @@ from verify_private_candidate import HISTORICAL, inspect, require, sha
 
 def archive():
     base = Path(os.environ["RUNNER_TEMP"])
-    path = base/"fixture-868.zip"
-    require(sha(path)=="ffc051550b57e77344c85d68e2757517c19d8c63d1e9d86815c9ae2491e6a8cf", "different archive")
+    path = base/"fixture-858.zip"
+    require(sha(path)=="59d9454e12b9f075820def5008e403d3489085bed671fe4e2a7c0057c8440308", "different archive")
     with tempfile.TemporaryDirectory(dir=base) as folder, zipfile.ZipFile(path) as src:
         require(src.namelist()==["rehab-release.apk"],"unexpected archive")
         dst = Path(folder)/"archive.apk"
@@ -26,7 +26,7 @@ def archive():
             shutil.copyfileobj(apk, target)
         pin = sha(dst)
         info = inspect(dst, Path(os.environ["ANDROID_HOME"])/"build-tools/34.0.0", HISTORICAL, pin)
-        require(info==("com.rehab2","1.2.868",11056),"version")
+        require(info==("com.rehab2","1.2.858",11046),"version")
         print("Historical certificate confirmed on archived release only", *info, "APK SHA256", pin)
 
 

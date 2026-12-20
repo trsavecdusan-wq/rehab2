@@ -19,6 +19,7 @@ javac -encoding UTF-8 -cp "$cp" -d "$out" tools/CompareProfileArchives.java test
 java -Xmx192m -cp "$cp" com.rehab2.data.CompareProfileArchivesTest
 
 python3 tests/beta-s0/test_beta_evidence.py
+python3 tests/beta-s0/SigningRestorationTest.py
 node --test tests/beta-s0/private-distribution.test.mjs tests/beta-s0/isolated-workspace.test.mjs
 # The normal server suite already includes these. Exercise the isolated host
 # and every affected workspace contract on the smaller, no-APK path as well.

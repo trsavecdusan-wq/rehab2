@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
           path: previous
-          ref: af1d3e0ea2adb0bc47d74050d11b323f40121283
+          ref: 8c8e3fe055cda6800208c66dac8f6783771daa93
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /app/src/main/
@@ -97,7 +97,7 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" </dev/null >/dev/null
           python3 -u lab/tools/remote_868_build.py
-      - name: Android 14 offline phone and tablet
+      - name: Android 14 offline Xiaomi upgrade rehearsal or layout-only comparison
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         env:
           LAB_HOST: ${{ runner.environment }}

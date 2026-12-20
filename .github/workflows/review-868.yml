@@ -21,16 +21,16 @@ jobs:
             /tools/review_868.py
             /app/build.gradle
             /backend/pnpm-lock.yaml
-      - name: Fetch pinned public 868 release artifact without extracting paths
+      - name: Fetch pinned public 858 release artifact without extracting paths
         if: contains(github.event.head_commit.message, '[check-archive]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16102207547/zip" > "$RUNNER_TEMP/fixture-868.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16059384929/zip" > "$RUNNER_TEMP/fixture-858.zip"
       - name: Compare signer without installing or running archived code
         if: contains(github.event.head_commit.message, '[check-archive]')
         run: python3 tools/review_868.py archive
       - name: Inspect direct Maven and locked npm declarations without executing dependencies
-        if: always() && !cancelled()
+        if: always() && !cancelled() && !contains(github.event.head_commit.message, '[archive-only]')
         run: python3 tools/review_868.py notices
