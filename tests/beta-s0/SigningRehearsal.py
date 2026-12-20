@@ -104,27 +104,28 @@ def exercise(root):
     approved, _ = sign(temp, second, "isolated-copy")
     policy.source_check("e"*40, temp, cert, policy.sha(temp), tools, ("e"*40, policy.RESERVED))
     policy.signed_check(temp, approved, other, tools, policy.RESERVED)
-    for n in (858, 1092, 1096, 1098):
+    for n in (858, 868, 1092, 1096, 1098):
         old = "1.2."+str(n)
         origin, _ = sign(fixture("source"+str(n), version=old, code=10188+n), second, "live"+str(n))
         recovery, _ = sign(fixture("restore"+str(n), version=old, code=regular+1), second, "undo"+str(n))
         metadata = policy.recovery_pair(origin, recovery, policy.sha(recovery), tools, other, policy.RESERVED)
         require(re.fullmatch("[a-f0-9]{64}",metadata["recoveryDifference"]), "missing difference")
-        if n==858:
+        if n in (858,868):
             # Exercise the protected, read-only CLI with disposable certificates only.
             import json
             import shutil
             import remote_signing_review as review
+            import restore_858 as origins
             import unittest.mock as mock
-            bundle=root/"temporary-review"
+            bundle=root/f"temporary-review-{n}"
             bundle.mkdir()
-            staged_undo,_=sign(recovery,first,"staged-rollback")
+            staged_undo,_=sign(recovery,first,f"staged-rollback-{n}")
             for path,name in [(origin,"original"),(temp,"reviewed"),(staged_undo,"reviewed-recovery"),
                               (approved,"signed"),(recovery,"signed-recovery")]:
                 shutil.copyfile(path,bundle/(name+".apk"))
             subprocess.run(["keytool","-exportcert","-keystore",second,"-alias","fixture",
                             "-storepass:env","SYNTHETIC_PASS","-file",bundle/"signer.der"],check=True)
-            record=dict(scope="private-858-1100",source=review.SOURCE,recoverySource=review.BASE,
+            record=dict(scope=f"private-{n}-1100",source=review.SOURCE,recoverySource=origins.origin_for(str(n))[0],
                         signer=other,stageCertificate=cert,regular=policy.sha(temp),recovery=policy.sha(staged_undo),
                         recoveryDifference=metadata["recoveryDifference"],environmentProtected=True,
                         reviewedWorkflow=True,noPublicUpload=True,codesChecked=True,contentCleared=True,
@@ -134,23 +135,24 @@ def exercise(root):
             receipt.write_text(json.dumps(record))
             pin=policy.sha(receipt)
             rejected(review.verify,bundle,pin,tools,11)
-            with mock.patch.object(policy,"HISTORICAL",other), mock.patch.object(review,"ORIGIN",policy.sha(origin)):
+            with mock.patch.object(policy,"HISTORICAL",other), mock.patch.object(origins,"ORIGIN" if n==858 else "ORIGIN_868",policy.sha(origin)):
                 rejected(review.verify,bundle,"0"*64,tools,11)
                 rejected(review.verify,bundle,pin,tools,30)
                 require(not review.verify(bundle,pin,tools,11)["signedPairChecked"],"stage only")
                 import OwnerReviewTest
                 OwnerReviewTest.exercise_pair(bundle,pin,tools)
-                import ProtectedPairTest
-                ProtectedPairTest.exercise(bundle,pin,tools,second)
+                if n==858:
+                    import ProtectedPairTest
+                    ProtectedPairTest.exercise(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)
                 require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
                 shutil.copyfile(approved,bundle/"signed-recovery.apk")
                 rejected(review.verify,bundle,pin,tools,11,True)
-            print("PASS remote staging, paired signing, expiry, substituted recovery and untrusted signer")
+            print(n,"PASS remote staging, paired signing, expiry, substituted recovery and untrusted signer")
     changed, _ = sign(fixture("altered", version=old, code=regular+1, payload=b"altered"), second, "modified")
     rejected(policy.recovery_pair,origin,changed,policy.sha(changed),tools,other,policy.RESERVED)
-    print("PASS 1100 synthetic staging, four recovery origins and changed-asset refusal")
-    print("Signing rehearsal passed: disposable signers, matched payload and recovery pair, 17 negative cases")
+    print("PASS 1100 synthetic staging, five recovery origins and changed-asset refusal")
+    print("Signing rehearsal passed: disposable signers, matched payload and recovery pair, negative cases")
 
 
 if __name__ == "__main__":

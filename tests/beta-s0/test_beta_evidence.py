@@ -16,6 +16,22 @@ def save(path, data):
 
 
 class RecoveryChangeReview(unittest.TestCase):
+    def test_pinned_origin_cannot_cross_versions(self):
+        import remote_signing_review as review
+        from restore_858 import origin_for
+        for version,other,code in (("858","868",11046),("868","858",11056)):
+            source,digest,current,undo=origin_for(version)
+            record=dict(scope="private-"+version+"-1100",recoverySource=source)
+            self.assertEqual(review.reviewed_origin(record),(source,digest,current,undo))
+            self.assertEqual(current,("com.rehab2","1.2."+version,code))
+            self.assertEqual(undo,("com.rehab2","1.2."+version,11289))
+            with self.assertRaises(ValueError):
+                review.reviewed_origin(dict(record,recoverySource=origin_for(other)[0]))
+            with self.assertRaises(ValueError):
+                review.reviewed_origin(dict(record,scope="other"))
+        with self.assertRaises(ValueError):
+            origin_for("unknown")
+
     def test_art_report_does_not_authorize_an_exception(self):
         from recovery_858_review import delta
         a, b = (8,b"a"*32), (8,b"b"*32)
