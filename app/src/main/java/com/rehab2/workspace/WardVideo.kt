@@ -16,7 +16,10 @@ internal class WardVideo(private val host: Activity, private val client: Workspa
     private val patient: Boolean, private val end: () -> Unit) {
     private val origin = "https://ward.invalid"
     private val executor = Executors.newSingleThreadExecutor()
-    private val files = setOf("call.html","call.js","call-l10n.js","play-engine.js","play-ui.js","play.css")
+    private val assetsByUrl = setOf(
+        "calls/call.html", "calls/call.js", "calls/call-l10n.js",
+        "calls/play-engine.js", "calls/play-ui.js", "calls/play.css"
+    ).associateBy { "$origin/${it.substringAfterLast('/')}" }
     private val settings = CallContactStore.settings(host)
     @Volatile private var closed = false
     private val web = WebView(host)
@@ -44,15 +47,15 @@ internal class WardVideo(private val host: Activity, private val client: Workspa
             @Deprecated("Old WebView")
             override fun shouldOverrideUrlLoading(v: WebView, url: String) = true
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse {
-                val file = r.url.lastPathSegment.orEmpty()
-                if (closed || file !in files || r.url.toString() != "$origin/$file")
+                val file = assetsByUrl[r.url.toString()]
+                if (closed || file == null || r.method != "GET")
                     return WebResourceResponse("text/plain","UTF-8",byteArrayOf().inputStream())
                 val mime = when (file.substringAfterLast('.')) {
                     "js" -> "application/javascript"
                     "css" -> "text/css"
                     else -> "text/html"
                 }
-                return WebResourceResponse(mime,"UTF-8",host.assets.open("calls/$file"))
+                return WebResourceResponse(mime,"UTF-8",host.assets.open(file))
             }
             override fun onPageFinished(v: WebView, url: String) {
                 if (closed || url != "$origin/call.html") return
