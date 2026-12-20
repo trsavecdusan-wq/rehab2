@@ -59,5 +59,7 @@
   "workspace.issue": "Запросити додатковий пристрій",
   "workspace.name": "Назва пристрою",
   "workspace.yes": "Прийняти",
-  "workspace.no": "Відхилити"
+  "workspace.no": "Відхилити",
+  "workspace.resumeVideo": "Продовжити відеодзвінок",
+  "workspace.resumePicture": "Перевірити надіслане прохання"
 }

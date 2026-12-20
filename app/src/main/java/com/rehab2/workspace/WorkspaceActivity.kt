@@ -109,7 +109,13 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 result.mapCatching(done).onFailure {
                     alert.clear()
                     page("failed")
-                    button("refresh"){ if (pending.isNotEmpty() && role=="patient") status() else openRole() }
+                    button("refresh"){
+                        when {
+                            pending.isEmpty() || role!="patient" -> openRole()
+                            op=="request" -> submitPending()
+                            else -> status()
+                        }
+                    }
                 }
             }
         }
@@ -172,7 +178,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             }
             else->send("menu"){ view ->
                 if(wardOnly) {
-                    if (role=="patient" && view.optBoolean("ward") && view.optBoolean("localMatch")) wardMenu()
+                    if (role=="patient" && view.optBoolean("ward") && view.optBoolean("localMatch")) wardMenu(view)
                     else page("unavailable")
                     return@send
                 }
@@ -208,7 +214,14 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                         startActivity(Intent(this,com.rehab2.MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                     } else label(t("unavailable"))
-                    if(view.optBoolean("ward") && view.optBoolean("localMatch"))button("department"){ wardMenu() }
+                    if(view.optBoolean("ward") && view.optBoolean("localMatch"))button("department"){
+                        page("working")
+                        send("menu"){ fresh ->
+                            if(fresh.optBoolean("ward") && fresh.optBoolean("localMatch") &&
+                                fresh.optString("role")=="patient")wardMenu(fresh)
+                            else page("unavailable")
+                        }
+                    }
                 }
                 val rights=view.getJSONArray("capabilities")
                 val allowed=(0 until rights.length()).map { rights.getString(it) }
@@ -224,8 +237,31 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
     }
-    private fun wardMenu(){
+    private fun wardMenu(view:JSONObject){
         page("department")
+        val prior=view.optJSONObject("pending")
+        if(prior!=null){
+            val id=prior.getString("id")
+            val gen=prior.getInt("generation")
+            val symbol=if(prior.isNull("symbol"))null else prior.getString("symbol")
+            check(id.isNotBlank() && gen>=0)
+            if(symbol!=null) {
+                check(WardPictures.options.containsKey(symbol))
+                label(WardPictures.description(symbol,::t))
+            }
+            button(if(symbol==null)"resumeVideo" else "resumePicture"){
+                if(pending.isEmpty() && client.current() && (symbol!=null || ready())){
+                    pending=id;generation=gen;expectedPicture=symbol
+                    page("working")
+                    status()
+                }
+            }
+            button("end"){
+                page("working")
+                send("end",JSONObject().put("id",id).put("generation",gen)){openRole()}
+            }
+            return
+        }
         button("call"){ if(ready())request(null) }
         WardPictures.options.forEach { (key,image) ->
             button(key,"   "+image){ request(key) }
@@ -235,8 +271,13 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         if(pending.isNotEmpty())return
         expectedPicture=symbol
         pending=UUID.randomUUID().toString()
+        submitPending()
+    }
+    private fun submitPending(){
+        if(pending.isEmpty() || !client.current() || role!="patient")return
+        if(expectedPicture==null && !ready())return
         page("wait")
-        send("request",message().put("symbol",symbol)){status()}
+        send("request",message().put("symbol",expectedPicture)){status()}
     }
     private fun ready(): Boolean {
         if (CallNetwork.active==null && CallNetwork.mediaPermissions(this)) return true

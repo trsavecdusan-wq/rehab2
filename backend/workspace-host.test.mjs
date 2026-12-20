@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sign,generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
+import {createCipheriv,createDecipheriv,sign,generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -141,6 +141,44 @@ test('DEV05 two independently enrolled tablets and two phones converge on one vo
     await assert.rejects(request(phone,'request',{id:'notAllowed'}));
     await assert.rejects(host().access.changes('p',{id:'tablet',token:phone}));
   }
+  // Exercise the data service separately from workspace invitations. No HTTP
+  // grant is implied by ringing membership. Test-only reviewed synthetic data.
+  const key=randomBytes(32),a={id:'tablet',token:patient},b={id:'tablet2',token:two};
+  const seal=(kind,expected=0)=>{
+    const eventId=randomUUID(),id='demo',iv=randomBytes(12);
+    const cipher=createCipheriv('aes-256-gcm',key,iv);
+    cipher.setAAD(Buffer.from(JSON.stringify(['p',kind,id,eventId,expected,false])));
+    const bytes=Buffer.concat([cipher.update('synthetic-'+kind),cipher.final(),cipher.getAuthTag()]);
+    return {kind,id,eventId,expected,value:{v:1,nonce:iv.toString('base64url'),ciphertext:bytes.toString('base64url')}};
+  };
+  const decode=r=>{
+    const packet=Buffer.from(r.value.ciphertext,'base64url');
+    const d=createDecipheriv('aes-256-gcm',key,Buffer.from(r.value.nonce,'base64url'));
+    d.setAAD(Buffer.from(JSON.stringify(['p',r.kind,r.id,r.eventId,r.expected,r.deleted])));
+    d.setAuthTag(packet.subarray(-16));
+    return Buffer.concat([d.update(packet.subarray(0,-16)),d.final()]).toString();
+  };
+  const kinds=['layout','contentManifest','imageChunk','speechChunk','translation','contact',
+    'callHistory','profile','learning','statistics','progress','aiMemory','proposal','favorite',
+    'reporting','language','reportLocale','plan','lessonReset'];
+  const events=kinds.map(k=>seal(k));
+  for(const [i,event] of events.entries())await host().access.sync('p',i%2?a:b,event);
+  await restart();
+  assert.equal((await host().access.sync('p',a,events[9])).repeated,true);
+  for(const device of [a,b]){
+    let cursor=0,received=[];
+    while(true){
+      const page=await host().access.changes('p',device,cursor,5);
+      received.push(...page.records.map(decode));
+      assert.ok(page.next>cursor);cursor=page.next;
+      if(!page.more)break;
+    }
+    assert.deepEqual(received,kinds.map(k=>'synthetic-'+k));
+  }
+  const writes=await Promise.allSettled([a,b].map(device=>host().access.sync('p',device,seal('language',1))));
+  assert.equal(writes.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal((await host().access.changes('p',b,19)).records.length,1);
+  for(const phone of [mobile,remote])await assert.rejects(host().access.sync('p',{id:'tablet',token:phone},seal('profile',1)));
   await request(mobile,'propose',{id:'call1'});
   assert.equal((await request(remote,'inbox')).offers[0].id,'call1');
   await restart();
@@ -155,6 +193,8 @@ test('DEV05 two independently enrolled tablets and two phones converge on one vo
   await request(remote,'propose',{id:'call2'});
   await request(owner,'revoke',{id:'tablet'});
   await assert.rejects(request(patient,'inbox',x));
+  await assert.rejects(host().access.changes('p',a));
+  assert.equal((await host().access.changes('p',b)).records.length,kinds.length);
   assert.equal((await request(two,'inbox',y)).offers[0].id,'call2');
 });
 test('legacy enrollment and call contract survive an upgrade and failed changes',async t=>{
@@ -179,4 +219,33 @@ test('legacy enrollment and call contract survive an upgrade and failed changes'
   await assert.rejects(legacy('rename',{id:old.id,name:'replacement'}));
   await assert.rejects(host().access.enroll('p',invitation.code));
   assert.deepEqual((await request(owner,'devices')).devices,[{id:old.id,name:'Existing device'}]);
+});
+
+test('resume an unacknowledged ward request only on its origin and never prolong it by browsing',async t=>{
+  const {request,code,patient,staff,restart,advance,approve,owner}=await fixture(t);
+  await request(patient,'joinLink',{code});
+  const scope=(await request(patient,'profiles')).choices[0].scope;
+  const second=randomUUID(),another=await request(owner,'issueLink',{name:'Second'});
+  await approve(second,'second','other',null,{joinUntil:120000000,localProfile:'different',joinProfile:'p'});
+  await request(second,'joinLink',{localProfile:'different',code:another.code});
+  const other=(await request(second,'profiles',{localProfile:'different'})).choices[0].scope;
+  const first=(op,b={})=>request(patient,op,{scope,...b});
+  const job={id:'lostReply',symbol:'food'};
+  await first('request',job);
+  await restart();
+  assert.equal((await first('request',job)).duplicate,true);
+  assert.deepEqual((await first('menu')).pending,{...job,generation:0});
+  assert.equal((await first('menu',{localProfile:'different'})).pending,undefined);
+  assert.equal((await request(second,'menu',{scope:other,localProfile:'different'})).pending,undefined);
+  assert.equal((await request(staff,'dashboard')).requests.length,1);
+  await request(staff,'respond',{id:job.id,op:'accept',generation:0});
+  await restart();
+  assert.deepEqual((await first('menu')).pending,{...job,generation:1});
+  await first('end',{id:job.id,generation:1});
+  assert.equal((await first('menu')).pending,undefined);
+  await first('request',{id:'video'});
+  advance(59000);
+  assert.deepEqual((await first('menu')).pending,{id:'video',symbol:null,generation:0});
+  advance(1001);
+  assert.equal((await first('menu')).pending,undefined);
 });

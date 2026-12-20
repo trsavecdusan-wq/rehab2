@@ -59,5 +59,7 @@
   "workspace.issue": "Povabi dodatno napravo",
   "workspace.name": "Ime naprave",
   "workspace.yes": "Sprejmi",
-  "workspace.no": "Zavrni"
+  "workspace.no": "Zavrni",
+  "workspace.resumeVideo": "Nadaljuj videoklic",
+  "workspace.resumePicture": "Preveri poslano prošnjo"
 }

@@ -84,9 +84,25 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
         check(safeId(a.localProfile));
         return {target:a.localProfile};
       }
-      if(action==='menu')return {role,plan:view.plan,capabilities:view.capabilities,
-        localMatch:sameLocal(a,b),
-        ward:role==='patient'&&!!org&&!!ward};
+      if(action==='menu'){
+        const localMatch=sameLocal(a,b),assigned=role==='patient'&&!!org&&!!ward;
+        const menu={role,plan:view.plan,capabilities:view.capabilities,localMatch,ward:assigned};
+        if(assigned&&localMatch&&view.capabilities.includes('call')){
+          // No heartbeat or media grant from viewing a menu. Recovery is voluntary
+          // and belongs only to the same approved device, user and current profile.
+          const open=await desk.run(...unit,(w,time,s)=>{
+            const p=access.patient(s,profile);
+            access.device(p,session);
+            access.role(p,principal,['patient']);
+            if(!w.patients[profile])return null;
+            const job=Object.values(w.jobs).find(c=>c.patient===profile&&c.subject===principal&&
+              c.origin===device&&c.state!=='closed');
+            return job?{id:job.id,symbol:job.symbol??null,generation:job.generation}:null;
+          });
+          if(open)menu.pending=open;
+        }
+        return menu;
+      }
       if(role==='caregiver'&&view.capabilities.includes('devices')){
         if(action==='issueLink'&&operations)return operations.link(action,b,token);
         if(action==='devices')return {devices:await access.devices(profile,principal)};
