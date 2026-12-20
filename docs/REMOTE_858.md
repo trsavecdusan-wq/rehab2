@@ -15,6 +15,17 @@
 - [Preverjanje predaje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670848120) in [preverjanje podpisnega para](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50670848089) sta uspela na sintetičnih primerih. Zavrnjeno je tudi izhodišče 11056.
 - [Xiaomi](https://www.mi.com/global/support/article/KA-11583/) dopušča podatke aplikacij pri lokalni kopiji. Samo stikalo na seznamu še ne dokazuje vsebine ali šifriranja. Xiaomi Cloud ne zajame podatkov aplikacij. [Projektni bralnik](../tests/beta-s0/backup-reader/README.md) potrebuje odobreno razvojno povezavo. V trenutnem postopku ta ni dovoljena. Vmesne namestitve in nepreverjene izmenjave datotek niso dovoljene.
 
+## Dodatna priprava prek USB za eno napravo
+
+Lastnik je naknadno dovolil pripravo diagnostike in kopije na Xiaomi prek USB. Do neodvisne varnostne potrditve računalnika ostane dostop ADB zadržan. Odobritev za nadgradnjo je ločena. Za USB ne uporabite dokazila `noUsb` ali `noLocalWorkstation`. Brezkabelska preverba ostaja ločena. Živi podatki ostanejo zasebni.
+
+1. Po varnostni potrditvi preverite obremenitev, podpis ADB, identiteto postaje, fizični kabel in napravo. Uporabite `Invoke-RehabLightCheck.ps1 -Task Devices`. Brez splošnega soglasja za druge naprave. Ujemanje serijske številke preverite na mestu. Brez omrežnega razhroščevanja, sprememb zaščit ali zamenjave aplikacije.
+2. [Bralni pregled](../tools/usb_858.py) sprejme izpis seznama naprav in preverjen prenos samo za izbrano serijsko številko. Vse ukaze omeji z `-s`. Ne zapisujte surovih izpisov ali serijske številke. Podpis primerjajte prek popolnega ujemanja bajtov s preverjenim arhivom. Drugačen odtis zahteva ločeno preverjanje. Preverite tudi podatkovni popis, dovoljenja in prostor.
+3. [Bralnik kopije](../tests/beta-s0/backup-reader/README.md) zahteva odobren podpis, neodvisna odtisa bralnika in kandidata ter predhodne sprejemne preizkuse. Standardni skript po uspešni namestitvi odstrani začasni bralnik. Brez posebnega dovoljenja za namestitev in odstranitev pomočnika ga ne izvajajte. REHAB ostane nameščen. Brez lokalnega prevajanja preverjevalnikov.
+4. Ponovite bralni pregled po prenosu. `inspect_copy` primerja izvor pred in po, pot, bralnik, kandidata in SHA-256 arhiva. Dokazuje le skladnost prenosa. Ključ DPAPI je vezan na uporabnika Windows. Pred nadgradnjo je treba posebej dokazati neodvisno razpoložljivost obnovitvenega ključa, pristnost celotnega arhiva ter uspešno ločeno obnovo in primerjavo. Pregled USB ne odpira zasebne distribucije.
+
+[Preizkus združljivosti](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50672378075) je na sintetičnem Androidu 14 potrdil prenos nastavitve jezika, povezave in datoteke tudi po namenski povrnitvi. Ujemanje pomena profilov ART ne zadošča za redno podpisovanje. Stroga kontrola še vedno ustavi spremenjena profila.
+
 ## Pred podpisovanjem
 
 1. Na zaupanja vrednem telefonu lokalno primerjajte paket, kodo, podpis in SHA-256 edinega nameščenega APK. Odtis arhivskega APK je `4b3316f79443a435db291c885b3d46d2634faec44d29587869d8ff30bcb5f595`. Javni certifikat SHA-256 je `b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b`. Za primerjavo ne uporabljajte odtisa ZIP. Nobenega pošiljanja datotek. Ob razliki, razdeljenem paketu ali nedostopnem dokazilu ustavite predajo.

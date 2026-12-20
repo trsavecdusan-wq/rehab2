@@ -15,6 +15,69 @@ def save(path, data):
     return gate.sha(path)
 
 
+class Usb858Test(unittest.TestCase):
+    def setUp(self):
+        import usb_858
+        self.m=usb_858
+        self.path="/data/app/~~Abc-01==/com.rehab2-synthetic_1==/base.apk"
+        self.commands=[]
+        self.data={"getprop ro.product.manufacturer":"Xiaomi","getprop ro.product.model":"2107113SG",
+                   "getprop ro.product.device":"vili","am get-current-user":"0",
+                   "getprop ro.build.version.sdk":"34","getprop ro.build.version.release":"14",
+                   "pm path --user 0 com.rehab2":"package:"+self.path,
+                   "dumpsys package com.rehab2":"  versionCode=11046 minSdk=21\n versionName=1.2.858",
+                   "sha256sum "+self.path:self.m.ORIGIN+"  "+self.path}
+        self.args=dict(serial="phone01",model="2107113SG",inventory="other device\nphone01 device usb:1\n",
+                       station_verified=True,physical_usb_confirmed=True)
+
+    def test_hold_and_scope(self):
+        def blocked(*args):
+            self.fail("unexpected transport")
+        for change in (dict(station_verified=False),dict(physical_usb_confirmed=False),
+                       dict(inventory="phone01 unauthorized"),dict(inventory="phone01 offline"),
+                       dict(inventory="phone01 device\nphone01 device"),dict(serial="host:5555"),
+                       dict(model="SM-X306B")):
+            with self.assertRaises(ValueError):
+                self.m.probe(**dict(self.args,**change),transport=blocked)
+        for key,bad in (("getprop ro.product.device","other"),("am get-current-user","10"),
+                        ("pm path --user 0 com.rehab2","package:"+self.path+"\npackage:split"),
+                        ("dumpsys package com.rehab2","versionCode=11056\nversionName=1.2.868"),
+                        ("sha256sum "+self.path,"0"*64+"  "+self.path)):
+            with self.assertRaises(ValueError):
+                self.probe({key:bad})
+
+    def probe(self,change=None):
+        data={**self.data,**(change or {})}
+        def query(*args):
+            self.assertEqual(args[:3],("-s","phone01","shell"))
+            return data[" ".join(args[3:])]
+        return self.m.probe(**self.args,transport=query)
+
+    def test_receipt_not_restore(self):
+        import dataclasses
+        before=self.probe()
+        self.assertNotIn("phone01",repr(before))
+        self.assertFalse(before.details["approvedForBackup"] or before.details["approvedForInstall"])
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            file=folder/"00000000-0000-4000-8000-000000000001.rhb"
+            file.write_bytes(b"synthetic opaque transport fixture")
+            info=dict(status="VERIFIED_ENCRYPTED_BACKUP",sourceVersionCode="11046",
+                      readerHash="1"*64,candidateHash="2"*64,file=file.name,sha256=gate.sha(file))
+            def check(after,**updates):
+                save(folder/"result.json",dict(info,**updates))
+                return self.m.inspect_copy(folder,before,after,reader_sha="1"*64,candidate_sha="2"*64)
+            self.assertEqual(check(self.probe()),dict(transferConsistent=True,restored=False,approvedForInstall=False))
+            with self.assertRaises(ValueError):
+                check(dataclasses.replace(before,serial="other"))
+            for changes in (dict(file="../archive"),dict(readerHash="3"*64),dict(sourceVersionCode="11056")):
+                with self.assertRaises(ValueError):
+                    check(self.probe(),**changes)
+            file.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                check(self.probe())
+
+
 class ModelTests(unittest.TestCase):
     def test_apk_rights_index(self):
         payload={"classes.dex":(0,bytes(32)), "AndroidManifest.xml":(8,bytes([7])*32)}
