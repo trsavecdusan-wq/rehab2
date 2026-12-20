@@ -1,0 +1,78 @@
+"""Hosted rehearsal only. No signing material, APK or user data leaves this runner."""
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess as sp
+import tempfile
+from verify_private_candidate import (inspect, sha, run, require, RESERVED, HISTORICAL,
+                                      recovery_pair, contents, rights_inventory)
+
+
+def guard():
+    for k, v in dict(GITHUB_ACTIONS="true", LAB_HOST="github-hosted",
+                     GITHUB_REPOSITORY="trsavecdusan-wq/rehab2",
+                     GITHUB_REF="refs/heads/codex/development-package-f-g").items():
+        require(os.getenv(k) == v, "hosted development branch only")
+    require(not any(k.startswith(("ANDROID_KEY", "NOVAREHAB_FIREBASE")) for k in os.environ),
+            "unexpected signing or messaging environment")
+
+
+def compile_set(work):
+    out = Path(os.environ["RUNNER_TEMP"]) / "lab868"
+    out.mkdir(mode=0o700)
+    sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools/34.0.0"
+    env = os.environ.copy()
+    password = secrets.token_hex(24)
+    ks = work / "fixture.p12"
+    env.update(ANDROID_KEYSTORE_PATH=str(ks), ANDROID_KEY_ALIAS="fixture",
+               ANDROID_KEYSTORE_PASSWORD=password, ANDROID_KEY_PASSWORD=password,
+               REHAB_VERIFY_MIRROR="1", NOVAREHAB_FIREBASE_CONFIG_JSON=json.dumps({
+                   "project_info": {"project_number":"000000000000","project_id":"demo-rehab-fixture"},
+                   "client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000",
+                               "android_client_info":{"package_name":"com.rehab2"}},
+                              "api_key":[{"current_key":"invalid-offline-fixture"}]}]}))
+    sp.run(["keytool","-genkeypair","-noprompt","-alias","fixture","-storetype","PKCS12",
+            "-keystore",ks,"-storepass:env","ANDROID_KEYSTORE_PASSWORD","-keyalg","RSA",
+            "-keysize","2048","-validity","2","-dname","CN=Disposable"], env=env, check=True)
+    import hashlib
+    cert = hashlib.sha256(sp.check_output(["keytool","-exportcert","-keystore",ks,"-alias","fixture",
+                            "-storepass:env","ANDROID_KEYSTORE_PASSWORD"],env=env)).hexdigest()
+    require(cert != HISTORICAL, "unexpected certificate")
+    for folder, source in [("previous","af1d3e0ea2adb0bc47d74050d11b323f40121283"),
+                           ("candidate","1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3")]:
+        require(run("git","-C",folder,"rev-parse","HEAD").strip()==source, "unexpected source")
+        require(not run("git","-C",folder,"status","--porcelain").strip(), "modified checkout")
+    for folder, label, number in [("previous","1.2.868",11056), ("candidate",RESERVED[1],11288),
+                                  ("previous","1.2.868",11289)]:
+        app = Path(folder)/"app"
+        if number == 11289:
+            config = app/"build.gradle"
+            old = config.read_text()
+            require(old.count("versionCode 11056")==1, "unexpected old build")
+            config.write_text(old.replace("versionCode 11056","versionCode 11289"))
+        print("Isolated release fixture", label, number)
+        sp.run(["gradle","-q","--no-daemon","--max-workers=2",
+                "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
+               cwd=folder, env=env, check=True)
+        dst = out/f"{number}.apk"
+        shutil.copyfile(app/"build/outputs/apk/release/app-release.apk", dst)
+        require(inspect(dst, sdk, cert, sha(dst))==("com.rehab2",label,number), "manifest mismatch")
+        if number==11288:
+            payload = contents(dst)
+            assets = {k:v for k,(_,v) in payload.items() if k.startswith("assets/")}
+            sources = {f.relative_to(app/"src/main").as_posix():bytes.fromhex(sha(f))
+                       for f in (app/"src/main/assets").rglob("*") if f.is_file()}
+            print("Assets matching pinned source",sum(sources.get(k)==v for k,v in assets.items()),
+                  "of",len(assets),"source files",len(sources), "rights pending",rights_inventory(payload)["payloadCount"])
+            require(assets and all(sources.get(k)==v for k,v in assets.items()), "unidentified bundled assets")
+    pair = recovery_pair(out/"11056.apk", out/"11289.apk", sha(out/"11289.apk"), sdk, cert, RESERVED)
+    print("Non-debug fixture signatures and constrained recovery delta verified", pair["recoveryMetadata"])
+    (out/"pin").write_text(json.dumps({str(n):sha(out/f"{n}.apk") for n in [11056,11288,11289]}))
+
+
+if __name__ == "__main__":
+    guard()
+    with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
+        compile_set(Path(folder))

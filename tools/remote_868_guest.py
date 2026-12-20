@@ -1,0 +1,124 @@
+"""Only the newly spawned, empty hosted AVD. Never exports UI dumps or screenshots."""
+import itertools
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess as sp
+import time
+from xml.etree import ElementTree as ET
+from remote_868_build import guard, require, sha
+
+PKG = "com.rehab2"
+SERIAL = "emulator-5554"
+
+
+def main():
+    guard()
+    home = Path(os.environ["ANDROID_HOME"])
+    out = Path(os.environ["RUNNER_TEMP"])/"lab868"
+    pins = json.loads((out/"pin").read_text())
+    tool = home/"platform-tools/adb"
+    require(not any(k in os.environ for k in ("ADB_SERVER_SOCKET","ANDROID_SERIAL","ANDROID_ADB_SERVER_ADDRESS")),
+            "unexpected bridge")
+    require(len(sp.check_output([tool,"devices"],text=True).strip().splitlines())==1,"runner is not empty")
+    emu = sp.Popen([home/"emulator/emulator","-avd","disposable868","-port","5554","-no-window",
+                    "-no-snapshot","-no-boot-anim","-noaudio","-gpu","swiftshader_indirect","-no-metrics",
+                    "-camera-back","none","-camera-front","none"],
+                   stdout=sp.DEVNULL)
+    def adb(*args, binary=False):
+        require(emu.poll() is None,"AVD exited")
+        return sp.check_output([tool,"-s",SERIAL,*args],text=not binary,timeout=100)
+    def sh(*args):
+        return adb("shell",*args).strip()
+    def offline():
+        require(sh("settings","get","global","airplane_mode_on")=="1","guest not isolated")
+        for family in ["-4","-6"]:
+            require(not re.search(r"(?m)^default ",sh("ip",family,"route","show","table","all")),"network route")
+    def surface(width,height):
+        for _ in range(7):
+            time.sleep(2)
+            sh("uiautomator","dump","/data/local/tmp/lab.xml")
+            root = ET.fromstring(adb("exec-out","cat","/data/local/tmp/lab.xml"))
+            nodes = list(root.iter("node"))
+            deny = [n for n in nodes if n.get("resource-id")==
+                    "com.android.permissioncontroller:id/permission_deny_button"]
+            if deny:
+                x,y,r,b = bounds(deny[0])
+                sh("input","tap",str((x+r)//2),str((y+b)//2))
+                continue
+            if any(n.get("package")==PKG for n in nodes):
+                break
+        require(sh("pidof",PKG) and any(n.get("package")==PKG for n in nodes),"app not visible")
+        image = adb("exec-out","screencap","-p",binary=True)
+        require(image.startswith(b"\x89PNG") and struct.unpack(">II",image[16:24])==(width,height)
+                and len(image)>5000,"invalid guest frame")
+        grid = next((n for n in nodes if n.get("resource-id")==PKG+":id/mainAacGridContainer"),None)
+        area = grid if grid is not None else root
+        buttons = [bounds(n) for n in area.iter("node") if n.get("package")==PKG and
+                   n.get("clickable")=="true" and n.get("content-desc")]
+        print("Guest frame",width,height,"grid",grid is not None,"labelled actions",len(buttons))
+        if grid is None or len(buttons)<9:
+            return False
+        for x,y,r,b in buttons:
+            require(0<=x<r<=width and 0<=y<b<=height,"tile clipped")
+        for (x,y,r,b),(u,v,w,h) in itertools.combinations(buttons,2):
+            require(max(x,u)>=min(r,w) or max(y,v)>=min(b,h),"tiles overlap")
+        return True
+    def bounds(node):
+        return tuple(map(int,re.findall(r"-?\d+",node.get("bounds"))))
+    try:
+        for tick in range(120):
+            try:
+                if sh("getprop","sys.boot_completed")=="1":
+                    break
+            except sp.CalledProcessError:
+                pass
+            time.sleep(2)
+        else:
+            raise TimeoutError("guest boot")
+        require(sh("getprop","ro.kernel.qemu")=="1" and sh("getprop","ro.build.version.sdk")=="34","not API 34 AVD")
+        sh("svc","wifi","disable")
+        sh("svc","data","disable")
+        sh("cmd","connectivity","airplane-mode","enable")
+        sh("wm","density","320")
+        sh("wm","size","720x1600")
+        time.sleep(3)
+        require(not sh("pm","list","packages",PKG),"preexisting package")
+        initial = None
+        layouts = []
+        for n in [11056,11288,11289]:
+            offline()
+            apk = out/f"{n}.apk"
+            require(pins[str(n)]==sha(apk),"fixture changed")
+            require("Success" in adb("install",*(["-r"] if initial else []),str(apk)), "installation")
+            state = sh("dumpsys","package",PKG)
+            require(f"versionCode={n} " in state and "versionName="+("1.2.1100" if n==11288 else "1.2.868") in state,
+                    "version")
+            uid = sh("pm","list","packages","-U",PKG)
+            identity = (uid, re.search(r"firstInstallTime=(.+)",state)[1])
+            require(PKG in uid and (initial is None or identity==initial),"not in place")
+            initial = identity
+            for w,h in ([(720,1600),(1600,2400)] if n==11288 else [(720,1600)]):
+                sh("wm","size",f"{w}x{h}")
+                require("Status: ok" in sh("am","start","-W","-n",PKG+"/.MainActivity"),"startup")
+                print("Verified in-place package",n,"same install identity")
+                visible = surface(w,h)
+                if n==11288:
+                    layouts.append(visible)
+                offline()
+                sh("am","force-stop",PKG)
+        print("Upgrade and recovery launch passed. Candidate grid geometry",layouts)
+        require(layouts==[True,True],"grid not verified on both displays")
+    finally:
+        emu.terminate()
+        try:
+            emu.wait(timeout=15)
+        except sp.TimeoutExpired:
+            emu.kill()
+            emu.wait()
+
+
+if __name__=="__main__":
+    main()
