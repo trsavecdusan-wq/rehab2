@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import quote
 
-from protected_signing import REPO, ENVIRONMENT, BRANCH, environment_check
+from protected_signing import REPO, ENVIRONMENT, BRANCH, environment_check, _reviewers
 
 ENV = "environments/" + ENVIRONMENT
 POLICIES = ENV + "/deployment-branch-policies?per_page=100"
@@ -63,7 +63,14 @@ def report(fetch, actor_id=None, owner_id=None):
     rows=rules.get("branch_policies") or []
     result["one_exact_pattern"]=rules.get("total_count")==1 and len(rows)==1 and rows[0].get("name")==BRANCH
     result["branch_type"]=len(rows)==1 and rows[0].get("type")=="branch"
+    result["owner_only_configuration"]=False
     if status==code==200:
+        try:
+            if type(owner_id) is int and owner_id>0 and result["self_review_blocked"] is False:
+                users=_reviewers(env,rules,prevent_self_review=False)
+                result["owner_only_configuration"]=users=={owner_id}
+        except (ValueError,TypeError,KeyError):
+            pass
         try:
             users=environment_check(env,rules)
             result["policy_confirmed"]=True
@@ -78,11 +85,19 @@ def report(fetch, actor_id=None, owner_id=None):
         status,active=fetch(RULES[name])
         needed={"deletion","non_fast_forward"}
         if name=="reserved":
-            needed.update({"creation","update"})
+            needed.add("update")
+            result["reserved_creation_blocked"]=(any(r.get("type")=="creation" for r in active
+                                                   if isinstance(r,dict))
+                                                   if status==200 and isinstance(active,list) else None)
         result[name+"_rules_status"]=status
         result[name+"_rules_present"]=(needed<={r.get("type") for r in active if isinstance(r,dict)}
                                         if status==200 and isinstance(active,list) else None)
     result.update(identity_summary(users,actor_id,owner_id))
+    # A read-only view of the effective rules does not prove that the bypass list
+    # is empty. Do not equate this structure with permission to handle any key.
+    result["owner_branch_shape"]=(result["reserved_status"]==200 and
+                                  result["reserved_protected"] is True and
+                                  result["reserved_rules_present"] is True)
     return result
 
 

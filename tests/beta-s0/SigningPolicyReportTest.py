@@ -39,6 +39,25 @@ class PolicyTest(unittest.TestCase):
         self.rule["prevent_self_review"]=False
         self.assertFalse(self.inspect()["policy_confirmed"])
 
+    def test_owner_shape_does_not_grant_authority(self):
+        def read(path):
+            if path==check.ENV:
+                return 200,self.env
+            if path==check.POLICIES:
+                return 200,self.policy
+            if path in check.RULES.values():
+                return 200,[{"type":t} for t in ("update","deletion","non_fast_forward")]
+            return 200,{"protected":True}
+        self.assertFalse(check.report(read,7,7)["owner_only_configuration"])
+        self.rule["prevent_self_review"]=False
+        result=check.report(read,7,7)
+        self.assertTrue(result["owner_only_configuration"] and result["owner_branch_shape"])
+        self.assertFalse(result["reserved_creation_blocked"])
+        self.assertFalse(result["policy_confirmed"] or result["signing_allowed"])
+        self.assertFalse(check.report(read,7,9)["owner_only_configuration"])
+        self.rule["reviewers"].append(dict(type="User",reviewer=dict(id=9)))
+        self.assertFalse(check.report(read,7,7)["owner_only_configuration"])
+
     def test_unknown_does_not_pass(self):
         self.env.pop("can_admins_bypass")
         result=self.inspect()

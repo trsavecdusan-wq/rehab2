@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/signing-policy-readonly.yml'
       - 'tools/signing_policy_report.py'
+      - 'tools/signing_origin.py'
       - 'tests/beta-s0/SigningPolicyReportTest.py'
       - 'docs/distribution/branch-history.json'
       - 'docs/distribution/reserve-signing.json'
@@ -12,6 +13,27 @@ permissions:
   contents: read
   actions: read
 jobs:
+  public-history:
+    if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[origin-review]')
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/signing_origin.py
+            /tools/verify_private_candidate.py
+      - name: Compare reachable path metadata and the first public release certificate
+        run: |
+          set -euo pipefail
+          if ! test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"; then
+            sdkmanager "build-tools;34.0.0"
+          fi
+          python3 tools/signing_origin.py
   checks:
     if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[verify-environment]')
     runs-on: ubuntu-24.04
