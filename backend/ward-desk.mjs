@@ -101,18 +101,19 @@ export class WardDesk{
       return {patients,requests};
     });
   }
-  request(org,ward,patient,principal,id,{symbol=null}={}){
+  request(org,ward,patient,principal,id,{symbol=null,origin=null}={}){
+    if(origin!==null)ids(origin);
     ids(patient,principal,id);
     if(symbol!==null)ids(symbol);
     return this.run(org,ward,(w,now,s)=>{
       check(w.patients[patient] && s.patients[patient].roles[principal]?.includes('patient'));
       const prior=w.jobs[id];
       if(prior){
-        check(prior.patient===patient && prior.symbol===symbol,'REQUEST_CONFLICT');
+        check(prior.patient===patient && prior.origin===origin && prior.symbol===symbol,'REQUEST_CONFLICT');
         return {id,state:prior.state,duplicate:true};
       }
       s.queueOrder=(s.queueOrder??0)+1;
-      w.jobs[id]={id,patient,symbol,order:s.queueOrder,at:now,receivedAt:null,
+      w.jobs[id]={id,patient,symbol,origin,order:s.queueOrder,at:now,receivedAt:null,
         state:'waiting',ringing:[],generation:0,urgent:false,history:[]};
       return {id,state:'waiting',duplicate:false};
     });

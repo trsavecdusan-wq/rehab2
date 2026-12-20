@@ -8,11 +8,10 @@ import {pageLanguage,supportedLanguages} from './localization.mjs';
 import {createUsage} from './ai-usage.mjs';
 import {createCalls} from './calls.mjs';
 import {callPageFor} from './call-page.mjs';
-
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
-  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), profiles=createProfileSync(), usage=createUsage({now}), calls=createCalls({usage})}={}) {
+  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), profiles=createProfileSync(), usage=createUsage({now}), workspace=null, calls=createCalls({usage})}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
@@ -40,7 +39,8 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       reap();
       const token=(req.headers.authorization||'').replace(/^Bearer /,'');
       const owner=hash(token), device=token.length>=32 && deviceHashes.some(h=>equal(h,owner));
-      if(req.method==='POST' && /^\/v1\/calls\/[A-Za-z]+$/.test(req.url||'')) {
+      const extension=workspace && /^\/v1\/workspace\/[a-zA-Z]+$/.test(req.url||'');
+      if(req.method==='POST' && (extension || /^\/v1\/calls\/[A-Za-z]+$/.test(req.url||''))) {
         const chunks=[];let size=0;
         // Android org.json escapes '/' in base64 as '\/'. Quiet signed PCM can
         // contain many slashes, so the wire body can approach twice its decoded
@@ -63,6 +63,7 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         }
         if(size>maxBody)return send(413,{error:'Request too large'});
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
+        if(extension)return send(200,await workspace(req.url.split('/').pop(),body,token));
         return send(200,await calls(req.url.split('/').pop(),body,token,device));
       }
       const sessionEntry=[...sessions].find(([,s])=>equal(s.token,token));

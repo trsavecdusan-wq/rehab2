@@ -320,6 +320,35 @@
       "test": "setup-plan.test.mjs",
       "target": "isolated",
       "maxLines": 180
+    },
+    "workspace": {
+      "responsibility": "Approved role session and ward HTTP adapter",
+      "version": 1,
+      "api": [
+        "createWorkspace"
+      ],
+      "uses": [
+        "call-ice",
+        "patient-devices",
+        "ward-media"
+      ],
+      "test": "workspace.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
+    },
+    "ward-media": {
+      "responsibility": "Transient session-bound WebRTC signaling",
+      "version": 1,
+      "api": [
+        "wardMedia"
+      ],
+      "uses": [
+        "patient-devices",
+        "ward-routing"
+      ],
+      "test": "workspace.test.mjs",
+      "target": "isolated",
+      "maxLines": 180
     }
   }
 }
