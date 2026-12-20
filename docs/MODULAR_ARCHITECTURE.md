@@ -56,3 +56,25 @@ To so odgovornosti paketov v obstoječem APK. Meje Androida še niso prisilno lo
 ### Slikovna prošnja oddelku
 
 V razvojnem okolju VIDEO → Osebje oddelka zahteva eno potrjeno pacientovo vlogo z ujemajočim se lokalnim profilom. WardPictures ponuja štiri lokalizirane simbole. Po omrežju gre oznaka water, food, toilet ali bed. Poljubno besedilo in fotografije niso dovoljena vsebina tega polja. Na oddelku se prošnja prikaže v odobrenem seznamu. Osebje lahko potrdi prejem, prevzame in zaključi prošnjo. Pacient lahko prekliče čakanje. Za slikovno prošnjo strežnik zavrne dostop do medijske seje tudi po prevzemu. Za video je potrebna ločena izbira. Pri manjkajoči potrditvi vrste prošnje odjemalec ne odpre kamere. Preverjanje fizičnega prikaza simbolov in dovoljenj ostaja odprto.
+
+## Pogodbe po 1094 · razvojna 1.2.1096
+
+### Osebna shramba in preklop
+
+`ProfileTransition` preveri prejšnjo identiteto, ustavi spremljanje in zavrne menjavo med klicem. `WorkspaceActivity` zahteva lokalni skrbniški dostop in svežo strežniško odobritev za izbrani profil. `PatientProfileSwitcher.selectIfCurrent` prevzame samo obstoječi profil in vodi dnevnik preklopa. `ProfilePaths` ohrani stare poti prvotnemu lastniku. Drugi lastniki dobijo ločene poti po UUID za lastne podatke, govor in slike. Sistemska sredstva si delijo. Aktivni dokument ostane pod nadzorom dnevnika. Tudi vmesnik za osebno prilagoditev mora upoštevati meje preklopa.
+
+`PatientProfileSwitcherTest` in `ProfilePathsTest` preverjata prekinitev, staro izbiro, isto ime datoteke in ločitev poti. `PatientSnapshot.included` zajema koren `NovaRehab` in `PatientRestoreStage` uporablja isti prenos domen. To je bralni pregled izvorne kode. Pred nadgradnjo preveri tudi vključitev vseh osebnih map v šifrirani popis, obnovitev na ločenem profilu in primerjavo po povrnitvi. Ob manjkajočih mapah poseg zadrži. Čarovnik za podatke, sliko in mrežo še nima skupne atomske potrditve. Dnevnik preklopa ne zajema tega večdelnega shranjevanja.
+
+### Vloge in povezovanje
+
+`WorkspaceClient` veže poziv na izvor, revizijo in trenutni lokalni profil. `WorkspacePanels` uporablja vrata `Port` za prikaz in dejanja, medtem ko `WorkspaceActivity` upravlja veljavnost zaslona in zahtev. `workspace-identity` znova preverja obseg in vlogo. `workspace-inbox` sprejme kratkotrajno povabilo k učenju ali prošnjo za povratni klic in eno pacientovo odločitev. Zavrnitev ne spremeni učne ocene. Sprejem ne kliče brez izbire.
+
+`InvitationReader` ob dovoljenju prebere QR v ospredju. `InvitationFormat` loči povabilo kontakta od povezave dodatne naprave na točno določenem gostitelju. `workspace-link` omeji enkratno kodo na 24 ur in neodvisno odobreno namestitev s ciljnim profilom. Po izgubi potrditve je ponovitev dovoljena le istemu prevzemniku. Povezovanje ne razširi dostopa do vsebine SYNC. `legacySingle` je izključno strežniška izjema za prej odobrenega odjemalca z enim obsegom, ki pri zahtevi ne pošlje lokalnega ID. Napačen poslan ID je vedno zavrnjen.
+
+### Oddelek in ponovni zagon
+
+`openWorkspaceHost` je zasebna sestava za eno gostiteljsko instanco. Zahteva ločen naključni 32-bajtni ključ zunaj baze in kopije, javni ključ izdajatelja, zasebno pot SQLite, uro ter prilagodilnike za ICE, potisna obvestila in opozorila. Samo zaupanja vreden gostitelj lahko uporabi `approve` in `revoke`. Ni javnega vmesnika za dodeljevanje identitete. Poveži `request` samo z ločeno overjeno razvojno storitvijo HTTPS. Po pripravi oddelkov pokliči `start()` in ga ponovi ob dodajanju oddelka. Ob ustavitvi prekini nove zahteve, počakaj na tekoče operacije in pokliči `close()`.
+
+`workspace-db` v eni transakciji zapiše šifrirano stanje AES-GCM v1 do 32 MiB. Ne podpira gruče in ni datotečna shramba za celotne kataloge. `ward-media` ohrani zaporedno številko, brez trajnih opisov sej ali posnetkov. `ward-notifications` ponavlja neuspele dostave. `WardWake` po generičnem namigu preveri trenutni obseg in vrsto. Že odprto prošnjo lahko vidi samo izvorna pacientova naprava. Vpogled ne podaljša njene veljavnosti. Pacient se odloči za nadaljevanje videoklica ali konec. Po izgubljeni potrditvi se uporabi isti ID.
+
+Merila za spremembe so v `workspace-host.test.mjs`, `workspace.test.mjs` in pogodbah v [MODULES.json](MODULES.json). Vklop v produkciji, izdaja ključev, podpis, dejanska obvestila in preizkus na napravah so ločeni koraki.

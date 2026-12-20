@@ -11,7 +11,7 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | DEV02 | Življenjski cikel naprave | DELNO | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
 | DEV03 | Več telefonov istega kontakta | DELNO | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
 | DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
-| DEV05 | Uskladitev odobrenih naprav | NAROČENO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
+| DEV05 | Uskladitev odobrenih naprav | DELNO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
 | SET01 | Nov profil brez osebnih podatkov | DELNO | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
 | SET02 | Čarovnik za priključitev | DELNO | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
 | SET03 | Individualna nastavitev | DELNO | Potrjen ločen jezik prikaza in govora, mreža, slike, sposobnosti in veljaven skrbniški dostop. |
@@ -34,6 +34,10 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | MOD03 | Neodvisne nadgradnje | DELNO | Prejšnji odjemalec ostane združljiv. Paket vsebine je ločen od kode. Preizkušeni so zavrnitev nezdružljive različice, zamenjava in povrnitev. Enoten APK za spremembo Android kode. |
 
 ### Dokazi
+
+[Preverjanje 3ece97b9](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50586574464) · razvojna 1.2.1096 / 11284. Za DEV05 je prvič povezan sintetični preizkus dveh tablic, dveh telefonov, enotne odločitve in ločenega šifriranega prenosa. Odprtih ostaja vseh 28 razširitev do izpolnitve posameznih meril. [Trenutni dokazi](WORKSPACE_EVIDENCE.md) imajo prednost pred zgodovinskimi navedbami spodaj.
+
+### Prejšnji preseki
 
 [9ae7c0c9 · skupno preverjanje Androida in strežnika](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582803672) je uspelo. Za 28 razširitev so zabeleženi izvedba, obseg preizkusa in odprta merila. Nobena razširitev še nima potrditve za uporabo na fizični napravi.
 
