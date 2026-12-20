@@ -28,6 +28,12 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun showContacts() {
         screen(); text(t("call.contactsTitle")); button(t("call.back")) { finish() }
         val group=intent.getStringExtra("group")
+        if(group==null && com.rehab2.workspace.WorkspaceActivity.available(this)) {
+            button(t("workspace.department")) {
+                startActivity(android.content.Intent(this,com.rehab2.workspace.WorkspaceActivity::class.java)
+                    .putExtra("patientWard",true))
+            }
+        }
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
         if(contacts.isEmpty())text(t("call.noContacts"))
         contacts.sortedBy { it.name.lowercase() }.forEach { contact -> button(contact.name) { choose(contact) } }

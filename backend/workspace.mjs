@@ -8,6 +8,11 @@ import {sessionDirectory} from './workspace-identity.mjs';
 import {wardNotifications} from './ward-notifications.mjs';
 import {callIce} from './call-ice.mjs';
 
+const pictures=new Set(['water','food','toilet','bed']);
+function sameLocal(a,b){
+  return typeof a.localProfile==='string' && a.localProfile.length>0 && a.localProfile===b.localProfile;
+}
+
 function check(value,status=403){if(!value)throw Object.assign(new Error('Denied'),{status})}
 export function createWorkspace({access,desk,readApproved,authenticate,ice=callIce,now=Date.now,notify=async()=>{}}){
   const resolve=authenticate??sessionDirectory(readApproved,now);
@@ -29,7 +34,9 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
             if(s.role==='patient')check(s.session?.id===s.device);
             await access.menu(s.profile,s.principal,s.role,s.session);
           }
-          choices.push({scope:s.key,role:s.role,label:s.label??s.key});
+          const choice={scope:s.key,role:s.role,label:s.label??s.key};
+          if(s.role==='patient' && s.org && s.ward && sameLocal(s,b))choice.localWard=true;
+          choices.push(choice);
         }catch{/* stale enrollment or revoked scope */}
       }
       return {choices};
@@ -60,7 +67,7 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
       if(role==='patient')check(session?.id===device);
       const view=await access.menu(profile,principal,role,session);
       if(action==='menu')return {role,plan:view.plan,capabilities:view.capabilities,
-        localMatch:typeof a.localProfile==='string' && a.localProfile.length>0 && a.localProfile===b.localProfile,
+        localMatch:sameLocal(a,b),
         ward:role==='patient'&&!!org&&!!ward};
       if(role==='caregiver'&&view.capabilities.includes('devices')){
         if(action==='devices')return {devices:await access.devices(profile,principal)};
@@ -73,6 +80,8 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
       }
       check(role==='patient' && view.capabilities.includes('call'));
       if(action==='request'){
+        if(a.localProfile!=null)check(sameLocal(a,b));
+        if(b.symbol!=null)check(pictures.has(b.symbol),400);
         const result=await desk.request(...unit,profile,principal,b.id,{origin:device,symbol:b.symbol});
         void pulse(...unit).catch(()=>{});
         return result;

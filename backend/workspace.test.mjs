@@ -79,6 +79,31 @@ test('authorized scopes, wrong role, separate profiles, no device impersonation 
   assert.equal((await post('p1','menu')).ward,true);
 });
 
+test('a picture request is local-profile bound, visible only in its ward and never opens media',async t=>{
+  const {post,users,tokens,accept}=await fixture(t);
+  users[tokens.p0][0].localProfile='local0';
+  const base={localProfile:'local0',id:'job0',symbol:'water'};
+  assert.equal((await post('p0','profiles',base)).choices[0].localWard,true);
+  assert.equal((await post('p0','profiles',{localProfile:'other'})).choices[0].localWard,undefined);
+  await assert.rejects(post('p0','request',{...base,localProfile:'other'}),/403/);
+  await assert.rejects(post('p0','request',{...base,symbol:'private'}),/400/);
+  await post('p0','request',base);
+  assert.ok((await post('p0','request',base)).duplicate);
+  assert.equal((await post('s0','dashboard')).requests[0].symbol,'water');
+  users[tokens.s3][0].ward='other';
+  await assert.rejects(post('s3','dashboard'),/403/);
+  await post('s0','respond',{op:'received',id:'job0',generation:0});
+  assert.equal((await post('p0','status',base)).received,true);
+  await accept(0);
+  assert.equal((await post('p0','status',base)).symbol,'water');
+  for(const user of ['s0','p0'])for(const action of ['ice','signal','poll']){
+    await assert.rejects(post(user,action,{id:'job0',generation:1}),/403/);
+  }
+  await post('s0','respond',{op:'end',id:'job0',generation:1});
+  assert.equal((await post('p0','status',base)).state,'closed');
+  assert.equal((await post('admin','stats')).requests,1);
+});
+
 test('same request races, queued patient, notification clearance, disconnect and next handler',async t=>{
   const {post,ask,accept,alerts,advance}=await fixture(t);
   await ask(0);
@@ -163,6 +188,13 @@ test('Android client and workspace share operations, translations and compact ph
   assert.ok(Object.values(uk).every(s=>s.trim())&&Object.values(sl).every(s=>s.trim()));
   for(const [,key] of ui.matchAll(/\b(?:t|button|page)\("([A-Za-z]+)"/g))assert.ok(sl['workspace.'+key],key);
   for(const [,op] of ui.matchAll(/\bsend\("([A-Za-z]+)"/g))assert.ok(client.includes('"'+op+'"'),op);
+  const pictures=src('WardPictures');
+  const service=readFileSync(new URL('./workspace.mjs',import.meta.url),'utf8');
+  for(const key of ['water','food','toilet','bed']){
+    assert.ok(sl['workspace.'+key] && uk['workspace.'+key] && pictures.includes('"'+key+'" to') && service.includes("'"+key+"'"));
+  }
+  assert.ok(ui.includes('if(picture)') && ui.includes('if(!data.isNull("symbol")'));
+  assert.ok(read('java/com/rehab2/CallContactsActivity.kt').includes('putExtra("patientWard",true)'));
   assert.match(video,/transcription",false/);
   assert.ok(!video.includes('deviceToken(')&&!video.includes('LiveBackend.save'));
   assert.ok(client.includes('boundOrigin = origin') && client.includes('BuildConfig.DEBUG'));

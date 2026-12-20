@@ -52,3 +52,7 @@ To so odgovornosti paketov v obstoječem APK. Meje Androida še niso prisilno lo
 ### Dostava oddelčnih obvestil
 
 `ward-notifications.mjs` ureja pošiljanje po oddelku, tudi ob sočasnih dogodkih. Odjemalec ponovno preveri pravice na dashboard. `watch(org, ward, alarm)` vrne funkcijo za izklop in zažene periodični pregled samo ob izrecnem klicu gostitelja. En nadzorni proces na oddelek. Transport notify omeji s časovno omejitvijo in uporabi preverjene cilje. Ne pošiljaj imen, zasebnih identifikatorjev pacientov ali podob. Neuspešen poziv ali preklic se ponovi ob naslednjem pregledu. Po ponovnem zagonu je možno novo obvestilo za odprto zahtevo, ki jo mora odjemalec ponovno preveriti. To ni zagotovilo dostave ob zaprti aplikaciji.
+
+### Slikovna prošnja oddelku
+
+V razvojnem okolju VIDEO → Osebje oddelka zahteva eno potrjeno pacientovo vlogo z ujemajočim se lokalnim profilom. WardPictures ponuja štiri lokalizirane simbole. Po omrežju gre oznaka water, food, toilet ali bed. Poljubno besedilo in fotografije niso dovoljena vsebina tega polja. Na oddelku se prošnja prikaže v odobrenem seznamu. Osebje lahko potrdi prejem, prevzame in zaključi prošnjo. Pacient lahko prekliče čakanje. Za slikovno prošnjo strežnik zavrne dostop do medijske seje tudi po prevzemu. Za video je potrebna ločena izbira. Pri manjkajoči potrditvi vrste prošnje odjemalec ne odpre kamere. Preverjanje fizičnega prikaza simbolov in dovoljenj ostaja odprto.

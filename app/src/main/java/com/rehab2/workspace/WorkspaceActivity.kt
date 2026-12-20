@@ -25,7 +25,9 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private var epoch = 0
     private var scope = ""
     private var role = ""
+    private val wardOnly by lazy { intent.getBooleanExtra("patientWard",false) }
     private var pending = ""
+    private var expectedPicture:String?=null
     private var generation = 0
     private var video: WardVideo? = null
     private var snapshot = ""
@@ -70,7 +72,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     override fun onDestroy() { io.shutdown(); super.onDestroy() }
     @Deprecated("Compatibility with existing activities")
     override fun onBackPressed() {
-        if (scope.isEmpty()) finish() else { leave();choose() }
+        if (scope.isEmpty() || wardOnly) finish() else { leave();choose() }
     }
     private fun leave() {
         epoch++
@@ -82,7 +84,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             val data=message()
             io.execute { runCatching { client.send(selected,"end",data) } }
         }
-        pending="";generation=0;scope="";role=""
+        pending="";expectedPicture=null;generation=0;scope="";role=""
     }
     private fun message() = JSONObject().put("id",pending).put("generation",generation)
     private fun send(op: String, body: JSONObject = JSONObject(), done: (JSONObject)->Unit) {
@@ -105,6 +107,19 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         ui.postDelayed({if(active && token==epoch)action()},2000)
     }
     private fun choose() {
+        if (wardOnly) {
+            page("working")
+            send("profiles"){ data ->
+                val rows=data.getJSONArray("choices")
+                val patients=(0 until rows.length()).map { rows.getJSONObject(it) }
+                    .filter { it.optString("role")=="patient" && it.optBoolean("localWard") }
+                if (patients.size!=1) { page("unavailable");return@send }
+                scope=patients.single().getString("scope")
+                role="patient"
+                openRole()
+            }
+            return
+        }
         page("working")
         send("profiles"){ data ->
             page("title")
@@ -130,6 +145,11 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 button("refresh"){ openRole() }
             }
             else->send("menu"){ view ->
+                if(wardOnly) {
+                    if (role=="patient" && view.optBoolean("ward") && view.optBoolean("localMatch")) wardMenu()
+                    else page("unavailable")
+                    return@send
+                }
                 page(role)
                 label(t("plan")+" · "+view.getString("plan"))
                 if(role=="caregiver") {
@@ -149,17 +169,25 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                         startActivity(Intent(this,com.rehab2.MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                     } else label(t("unavailable"))
-                    if(view.optBoolean("ward"))button("call"){
-                        if(ready()){
-                            pending=UUID.randomUUID().toString()
-                            page("wait")
-                            send("request",message()){ status() }
-                        }
-                    }
+                    if(view.optBoolean("ward") && view.optBoolean("localMatch"))button("department"){ wardMenu() }
                 }
                 if(role=="contact" || role=="therapist")label(t("connected"))
             }
         }
+    }
+    private fun wardMenu(){
+        page("department")
+        button("call"){ if(ready())request(null) }
+        WardPictures.options.forEach { (key,image) ->
+            button(key,"   "+image){ request(key) }
+        }
+    }
+    private fun request(symbol:String?){
+        if(pending.isNotEmpty())return
+        expectedPicture=symbol
+        pending=UUID.randomUUID().toString()
+        page("wait")
+        send("request",message().put("symbol",symbol)){status()}
     }
     private fun ready(): Boolean {
         if (CallNetwork.active==null && CallNetwork.mediaPermissions(this)) return true
@@ -169,6 +197,22 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private fun status() {
         send("status",message()){ data ->
             generation=data.getInt("generation")
+            check(expectedPicture==null || expectedPicture==data.optString("symbol"))
+            if(!data.isNull("symbol") && data.getString("state")!="closed"){
+                val title=when {
+                    data.getString("state")=="active"->"taken"
+                    data.optBoolean("received")->"noted"
+                    else->"wait"
+                }
+                val key=data.getString("symbol")
+                if(snapshot!=title){
+                    page(title)
+                    label(WardPictures.description(key,::t))
+                    snapshot=title
+                }
+                later { status() }
+                return@send
+            }
             when(data.getString("state")){
                 "waiting"->{page("wait");later { status() }}
                 "active"->connect()
@@ -189,13 +233,25 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 val row=rows.getJSONObject(i)
                 val id=row.getString("id")
                 val gen=row.getInt("generation")
+                val picture=!row.isNull("symbol")
                 val name=" · "+row.getString("patient")
+                if(picture)label(WardPictures.description(row.getString("symbol"),::t))
                 if(row.getString("state")=="waiting"){
                     alert.offer(id,t("incoming"))
                     if(!row.optBoolean("received"))button("received",name){
                         send("respond",JSONObject().put("op","received").put("id",id).put("generation",gen)){dashboard()}
                     }
                 } else alert.clear()
+                if(picture){
+                    val claim=row.getString("state")=="waiting"
+                    button(if(claim)"take" else "done",name){
+                        page("working")
+                        val response=JSONObject().put("op",if(claim)"accept" else "end")
+                            .put("id",id).put("generation",gen)
+                        send("respond",response){dashboard()}
+                    }
+                    continue
+                }
                 button("accept",name){
                     if(ready()){
                         page("working")

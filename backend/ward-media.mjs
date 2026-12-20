@@ -29,13 +29,15 @@ export function wardMedia(desk,ice,now=Date.now){
         c.device===device&&c.employee===principal);
       if(patient && c.state!=='closed' && (operation==='status' ||
           (operation==='poll'&&generation===c.generation)))c.originUntil=time+60000;
-      if(operation==='status'&&patient)return {state:c.state,generation:c.generation};
+      if(operation==='status'&&patient)return {state:c.state,generation:c.generation,symbol:c.symbol,received:c.receivedAt!==null};
       requireState(Number.isSafeInteger(generation)&&generation===c.generation,409);
       if(operation==='end'){
         if(!patient)requireState(c.state==='active');
         c.state='closed';c.ringing=[];c.closedAt??=time;
         return {closed:true};
       }
+      // A staff acknowledgment is never consent to a video session.
+      requireState(c.symbol==null,403);
       requireState(c.state==='active',409);
       return {id:c.id,state:'accepted'};
     });

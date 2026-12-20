@@ -19,7 +19,7 @@ internal class WorkspaceClient(context: Context) {
     fun send(scope: String, action: String, body: JSONObject = JSONObject()): JSONObject {
         check(current() && action in actions)
         val data = JSONObject(body.toString()).put("scope", scope)
-        if (action == "menu") data.put("localProfile", local)
+        if (action == "menu" || action == "profiles" || action == "request") data.put("localProfile", local)
         val result = LiveBackend.request(app, "/v1/workspace/$action", data,
             track = false, boundOrigin = origin)
         check(current())

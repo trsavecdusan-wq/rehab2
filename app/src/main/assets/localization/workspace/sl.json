@@ -34,5 +34,14 @@
   "workspace.unavailable": "Za ta profil ni varno povezane lokalne kopije.",
   "workspace.preview": "Predogled pred shranjevanjem",
   "workspace.left": "Upravljanje na levi",
-  "workspace.right": "Upravljanje na desni"
+  "workspace.right": "Upravljanje na desni",
+  "workspace.department": "Osebje oddelka",
+  "workspace.water": "Prosim za vodo",
+  "workspace.food": "Prosim za hrano",
+  "workspace.toilet": "Na stranišče moram",
+  "workspace.bed": "Pomoč pri ležanju",
+  "workspace.noted": "Osebje je prejelo prošnjo",
+  "workspace.taken": "Osebje je prevzelo prošnjo",
+  "workspace.take": "Prevzemi prošnjo",
+  "workspace.done": "Zaključi prošnjo"
 }

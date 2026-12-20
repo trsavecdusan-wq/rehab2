@@ -34,5 +34,14 @@
   "workspace.unavailable": "Для цього профілю немає безпечно прив’язаної локальної копії.",
   "workspace.preview": "Перегляд перед збереженням",
   "workspace.left": "Керування ліворуч",
-  "workspace.right": "Керування праворуч"
+  "workspace.right": "Керування праворуч",
+  "workspace.department": "Персонал відділення",
+  "workspace.water": "Будь ласка, води",
+  "workspace.food": "Будь ласка, їжі",
+  "workspace.toilet": "Мені потрібно в туалет",
+  "workspace.bed": "Допоможіть зручно лягти",
+  "workspace.noted": "Персонал отримав прохання",
+  "workspace.taken": "Персонал прийняв прохання",
+  "workspace.take": "Прийняти прохання",
+  "workspace.done": "Завершити обробку прохання"
 }
