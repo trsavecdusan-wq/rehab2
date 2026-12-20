@@ -66,9 +66,14 @@ jobs:
           image="system-images;android-34;default;x86_64"
           sdkmanager emulator "$image" </dev/null >/dev/null
           echo no | avdmanager create avd -n disposable868 -k "$image" >/dev/null
+          if ! ldconfig -p | grep -q 'libpulse.so.0'; then
+            sudo apt-get -qq update
+            sudo apt-get -y --no-install-recommends install libpulse0
+          fi
           "$ANDROID_HOME/emulator/emulator" -version
           python3 -u lab/tools/remote_868_guest.py --preflight
       - name: Temporary laboratory signatures and rollback payload check
+        id: build
         env:
           LAB_HOST: ${{ runner.environment }}
         run: |
@@ -77,7 +82,7 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" </dev/null >/dev/null
           python3 -u lab/tools/remote_868_build.py
       - name: Android 14 offline phone and tablet
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         env:
           LAB_HOST: ${{ runner.environment }}
         run: |
