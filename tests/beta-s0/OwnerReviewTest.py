@@ -97,5 +97,84 @@ def exercise_pair(bundle, pin, tools):
     print("Owner review: exact staged pair, revocation and withdrawn approval checked without key access")
 
 
+def exercise_owner_signing(bundle,pin,tools,key):
+    """Reuse the throwaway PKCS12 and APK pair from the isolated CI rehearsal."""
+    import os
+    import secrets
+    import subprocess
+    import tempfile
+    from unittest.mock import Mock
+    import signing_restoration as gate
+    from verify_private_candidate import require, sha
+
+    fixture = OwnerReviewTest()
+    fixture.setUp()
+    owner = fixture.live
+    owner.update(approvedReview=pin, signingAuthorized=True, separateEncryptedCopy=True,
+                 recoveryAccessVerified=True, originalSourceDisconnected=True,
+                 restoredInIsolation=True, challengeCurrent=True)
+    owner["approvals"][0]["comment"] = solo.confirmation(owner["run"],pin)
+    drill=gate.Drill(secrets.token_bytes(32),pin,123,10,29)
+    cert=(bundle/"signer.der").read_bytes()
+    require(key.name=="reviewed.p12" and key.parent==bundle.parent and
+            not any(k.startswith(("ANDROID_KEY","NOVAREHAB_FIREBASE")) for k in os.environ),
+            "synthetic signing only")
+    java=bundle.parent/"FixtureProof.java"
+    java.write_text("""
+import java.security.*;
+import java.io.*;
+class FixtureProof {
+    public static void main(String[] args) throws Exception {
+        char[] password = System.getenv("SYNTHETIC_PASS").toCharArray();
+        KeyStore store = KeyStore.getInstance(new File("reviewed.p12"), password);
+        Signature s = Signature.getInstance("SHA256withRSA");
+        s.initSign((PrivateKey)store.getKey("fixture",password));
+        s.update(System.in.readAllBytes());
+        System.out.write(s.sign());
+        System.out.flush();
+    }
+}
+""")
+    signature=subprocess.check_output(["java",java],input=drill.message(),cwd=bundle.parent,timeout=25)
+    for mode in ("no-permission","wrong-proof","replay","revoked","complete"):
+        authority=Mock()
+        authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
+        authority.consume.return_value=mode!="replay"
+        signer=Mock()
+        signer.public_certificate_der.return_value=cert
+        def sign(src,dst,digest,fingerprint):
+            require(sha(src)==digest and fingerprint==gate.policy.HISTORICAL,"unauthorized bytes")
+            subprocess.run([tools/"apksigner","sign","--ks",key,"--ks-pass","env:SYNTHETIC_PASS",
+                "--v4-signing-enabled","false","--out",dst,src],check=True,
+                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            if mode=="revoked":
+                authority.current.return_value["signingAuthorized"]=False
+        signer.sign.side_effect=sign
+        with tempfile.TemporaryDirectory() as output:
+            root=Path(output)
+            def attempt():
+                return gate.sign_owner_868(fixture.trust,authority,bundle,root,tools,drill,
+                    cert,b"invalid" if mode=="wrong-proof" else signature,signer,lambda:11)
+            if mode=="complete":
+                result=attempt()
+                receipt=result["packageReceipt"]
+                fixture.assertTrue(result["signedPairChecked"])
+                fixture.assertFalse(result["approvedForInstall"] or result["publicUpload"])
+                fixture.assertEqual([receipt[k][2] for k in ("installed","target","recovery")],
+                                    [11056,11288,11289])
+                fixture.assertEqual({p.name for p in (root/"pair").iterdir()},set(dual.OUTPUTS))
+                fixture.assertEqual(signer.sign.call_count,2)
+            else:
+                with fixture.assertRaises(ValueError):
+                    attempt()
+                fixture.assertEqual(signer.sign.call_count,int(mode=="revoked"))
+                fixture.assertFalse(any(root.iterdir()))
+            if mode in ("no-permission","wrong-proof"):
+                authority.consume.assert_not_called()
+            else:
+                authority.consume.assert_called_once_with(123,pin)
+    print("PASS 868 owner pair: proof, separate permission, one consumption, revocation after first, complete receipt")
+
+
 if __name__=="__main__":
     unittest.main()

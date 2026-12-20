@@ -143,6 +143,8 @@ def exercise(root):
                 OwnerReviewTest.exercise_pair(bundle,pin,tools)
                 import ProtectedPairTest
                 ProtectedPairTest.exercise(bundle,pin,tools,second)
+                if n == 868:
+                    OwnerReviewTest.exercise_owner_signing(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)
                 require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
                 receipt=pair["packageReceipt"]

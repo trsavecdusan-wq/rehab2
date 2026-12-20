@@ -1,4 +1,4 @@
-"""F1 1100: offline verification of a restored signer's public proof only.
+"""F1 1100: verify a restored signer's public proof and bind it to a private pair.
 
 An independently trusted host supplies the fresh challenge, custody facts and
 current enrollment. Never accept those from the package or from the prover.
@@ -85,3 +85,26 @@ def verify_owner_handoff(trust, authority, folder, tools, drill, certificate_der
     require(result["approvedForSigning"] is False and result["approvedForInstall"] is False,
             "no authorization in restoration check")
     return dict(result,restorationProofMatched=True)
+
+
+def sign_owner_868(trust, authority, folder, private_root, tools, drill,
+                   certificate_der, signature, signer, clock):
+    """Private host only. No dispatch switch, raw key, upload or install path.
+    The host supplies the enrolled workflow, live owner authorization and
+    durable atomic consume(run, review). Preflight or a drill alone cannot sign.
+    """
+    from protected_signing import _publish_pair
+    require(type(drill) is Drill, "trusted challenge required")
+
+    def current():
+        state = authority.current()
+        now = int(clock())
+        owner_signing.preflight(trust, state, drill.review_sha, now)
+        require(state.get("signingAuthorized") is True, "explicit owner signing permission required")
+        check_proof(drill, state, certificate_der, signature, now)
+        require(drill.issued >= state["approvedAt"] and int(clock()) < drill.until,
+                "fresh post-approval proof required")
+        return owner_signing._execution(state, drill.review_sha, int(clock()))
+
+    return _publish_pair(folder, private_root, tools, drill.review_sha, authority, signer,
+                         clock, current, scope="private-868-1100")

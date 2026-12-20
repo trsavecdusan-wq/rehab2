@@ -10,6 +10,7 @@ on:
       - 'tools/remote_signing_review.py'
       - 'tools/protected_signing.py'
       - 'tools/owner_signing.py'
+      - 'tools/signing_restoration.py'
       - 'tests/beta-s0/OwnerReviewTest.py'
       - 'docs/distribution/frozen-signing.json'
       - 'tests/beta-s0/ProtectedPairTest.py'
@@ -34,6 +35,7 @@ jobs:
             /tools/remote_signing_review.py
             /tools/protected_signing.py
             /tools/owner_signing.py
+            /tools/signing_restoration.py
             /tests/beta-s0/OwnerReviewTest.py
             /docs/distribution/frozen-signing.json
             /tests/beta-s0/ProtectedPairTest.py

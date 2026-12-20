@@ -1,4 +1,4 @@
-"""Private 858 -> 1100 signing boundary. Never invoked by an active release workflow.
+"""Private 858/868 -> 1100 signing boundary. Never invoked by an active release workflow.
 
 The trusted host supplies live policy and one-use authorization, not the APK
 producer. It also owns signer access and the private, exclusive staging volume.
@@ -81,6 +81,11 @@ def sign_pair(inputs: Path, private_root: Path, tools: Path, pin, authority, sig
     def current():
         return check_permit(authority.current(), pin, int(clock()))
 
+    return _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, current)
+
+
+def _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, current, *, scope=None):
+    """Common transaction. Only the two host entry points supply the live permit check."""
     identity = current()
     require(not inputs.is_symlink() and inputs.is_dir() and not private_root.is_symlink()
             and private_root.is_dir() and (private_root.stat().st_mode & 0o077)==0,
@@ -96,6 +101,7 @@ def sign_pair(inputs: Path, private_root: Path, tools: Path, pin, authority, sig
         review.verify(work,pin,tools,int(clock()))
         # Pin the exact bytes that passed review; the host signer checks the digest again.
         reviewed = json.loads((work/"review.json").read_bytes(), object_pairs_hook=review.unique)
+        require(scope is None or reviewed["scope"] == scope, "wrong origin for permit")
         require(current()==identity and authority.consume(identity[0], pin) is True,"review already used")
         for name, output, field in zip(INPUTS[1:3], OUTPUTS, ("regular","recovery")):
             require(current()==identity and reviewed["from"]<=int(clock())<reviewed["until"],
@@ -104,6 +110,7 @@ def sign_pair(inputs: Path, private_root: Path, tools: Path, pin, authority, sig
                     "signer is not the historical signing identity")
             require(sha(work/name)==reviewed[field] and current()==identity,"changed payload or permit")
             signer.sign(work/name,work/output,reviewed[field],review.policy.HISTORICAL)
+        require(current()==identity, "permit withdrawn during signing")
         result = review.verify(work,pin,tools,int(clock()),final=True)
         pair = work/"verified"
         pair.mkdir(mode=0o700)
