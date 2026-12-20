@@ -17,6 +17,14 @@ SERIAL = "emulator-5554"
 
 def main():
     guard()
+    def isolated():
+        links=sp.check_output(["/usr/sbin/ip","-j","link","show"],text=True)
+        require(os.getuid()!=0 and [x["ifname"] for x in json.loads(links)]==["lo"],
+                "requires isolated unprivileged loopback runner")
+        for family in ["-4","-6"]:
+            require(not sp.check_output(["/usr/sbin/ip",family,"route","show","default"]),
+                    "external network route")
+    isolated()
     home = Path(os.environ["ANDROID_HOME"])
     out = Path(os.environ["RUNNER_TEMP"])/"lab868"
     preflight = sys.argv[1:]==["--preflight"]
@@ -42,8 +50,9 @@ def main():
         return adb("shell",*args).strip()
     def offline():
         require(sh("settings","get","global","airplane_mode_on")=="1","guest not isolated")
-        for family in ["-4","-6"]:
-            require(not re.search(r"(?m)^default ",sh("ip",family,"route","show","table","all")),"network route")
+        # A virtual next hop can survive airplane mode. Enforce isolation outside QEMU.
+        isolated()
+        require(sh("settings","get","global","wifi_on") in ("0","3"),"guest wifi active")
     def surface(width,height):
         for _ in range(7):
             time.sleep(2)

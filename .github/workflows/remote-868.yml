@@ -21,6 +21,7 @@ jobs:
           sparse-checkout: |
             /tools/verify_private_candidate.py
             /tools/remote_868_*.py
+            /tools/guest-isolated.sh
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -79,7 +80,7 @@ jobs:
           fi
           "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx disposable868
-          python3 -u lab/tools/remote_868_guest.py --preflight
+          bash lab/tools/guest-isolated.sh --preflight
       - name: Temporary laboratory signatures and rollback payload check
         id: build
         env:
@@ -98,4 +99,4 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           test -s "$RUNNER_TEMP/lab868/pin" || exit 1
           df -h "$RUNNER_TEMP"
-          python3 -u lab/tools/remote_868_guest.py
+          bash lab/tools/guest-isolated.sh
