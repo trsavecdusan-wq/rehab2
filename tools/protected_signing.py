@@ -1,0 +1,109 @@
+"""Private 868 -> 1100 signing boundary. Never invoked by an active release workflow.
+
+The trusted host supplies live policy and one-use authorization, not the APK
+producer. It also owns signer access and the private, exclusive staging volume.
+Neither the keystore nor credentials belong in the input directory.
+"""
+from pathlib import Path
+import hashlib
+import json
+import re
+import shutil
+import tempfile
+import time
+
+import remote_signing_review as review
+from verify_private_candidate import require, sha
+
+REPO = "trsavecdusan-wq/rehab2"
+ENVIRONMENT = "novarehab-private-signing"
+BRANCH = "codex/private-signing"
+INPUTS = ("original.apk", "reviewed.apk", "reviewed-recovery.apk", "review.json", "signer.der")
+OUTPUTS = ("signed.apk", "signed-recovery.apk")
+
+
+def environment_check(environment, policies):
+    """Only non-sensitive metadata. Missing administrative control is not proof."""
+    require(environment["name"] == ENVIRONMENT and
+            environment["can_admins_bypass"] is False, "environment protection")
+    branch = environment["deployment_branch_policy"]
+    require(branch["custom_branch_policies"] is True and branch["protected_branches"] is False,
+            "custom branch policy required")
+    rules = policies["branch_policies"]
+    require(type(policies["total_count"]) is int and policies["total_count"] == 1 and len(rules) == 1 and rules[0]["name"] == BRANCH
+            and rules[0]["type"] == "branch", "one exact branch only")
+    controls = [r for r in environment["protection_rules"] if r["type"]=="required_reviewers"]
+    require(len(controls)==1 and controls[0]["prevent_self_review"] is True, "review protection")
+    users = controls[0]["reviewers"]
+    require(1<=len(users)<=6 and all(item["type"]=="User" and
+            type(item["reviewer"]["id"]) is int and item["reviewer"]["id"]>0 for item in users),
+            "explicit reviewers required")
+    return {item["reviewer"]["id"] for item in users}
+
+
+def check_permit(state, pin, now):
+    """Trusted host must attest these fields from policy, run, review and protected pins.
+    No untrusted JSON, dispatch inputs, branch contents or workflow variables.
+    """
+    reviewers = environment_check(state["environment"], state["policies"])
+    require(state["repo"]==REPO and state["ref"]=="refs/heads/"+BRANCH and
+            state["trigger"]=="workflow_dispatch" and type(state["attempt"]) is int and state["attempt"]==1 and
+            state["hosted"] is True and state["refProtected"] is True, "wrong execution scope")
+    require(re.fullmatch("[a-f0-9]{64}",pin) and state["approvedReview"]==pin and
+            re.fullmatch("[a-f0-9]{40}",state["reviewedCommit"]) and
+            state["reviewedCommit"]==state["executionCommit"] and
+            state["reviewedCommit"]!="0"*40, "approval does not bind this workflow")
+    require(all(type(state[k]) is int and state[k]>0 for k in ("actor","reviewer","run","approvedRun"))
+            and state["reviewer"] in reviewers and state["reviewer"]!=state["actor"]
+            and state["approvedRun"]==state["run"], "independent run review required")
+    require(all(type(state[k]) is int for k in ("approvedAt","expiresAt")) and
+            0<state["approvedAt"]<=now<state["expiresAt"]<=state["approvedAt"]+3600, "expired")
+    for flag in ("live","legacyAccessReviewed","secureRunner","permissionsReadOnly",
+                 "privateDestination","noProductionConfig","exclusiveKeyAccess"):
+        require(state[flag] is True, "protected host required")
+    return state["run"],state["executionCommit"],state["reviewer"],state["actor"],state["approvedAt"],state["expiresAt"]
+
+
+def sign_pair(inputs: Path, private_root: Path, tools: Path, pin, authority, signer, clock=time.time):
+    """Fail closed. No upload or deployment. The host must attest current state,
+    atomically consume (run, pin) once, and provide a non-exporting signer.
+    The privileged operation receives only reviewed APKs and their bound hashes.
+    """
+    def current():
+        return check_permit(authority.current(), pin, int(clock()))
+
+    identity = current()
+    require(not inputs.is_symlink() and inputs.is_dir() and not private_root.is_symlink()
+            and private_root.is_dir() and (private_root.stat().st_mode & 0o077)==0,
+            "private empty destination required")
+    require(not any(private_root.iterdir()), "destination occupied")
+    destination = private_root/"pair"
+    with tempfile.TemporaryDirectory(dir=private_root) as tmp:
+        work = Path(tmp)
+        for name in INPUTS:
+            item = inputs/name
+            require(not item.is_symlink() and item.is_file(), "unexpected input")
+            shutil.copyfile(item, work/name)
+        review.verify(work,pin,tools,int(clock()))
+        # Pin the exact bytes that passed review; the host signer checks the digest again.
+        reviewed = json.loads((work/"review.json").read_bytes(), object_pairs_hook=review.unique)
+        require(current()==identity and authority.consume(identity[0], pin) is True,"review already used")
+        for name, output, field in zip(INPUTS[1:3], OUTPUTS, ("regular","recovery")):
+            require(current()==identity and reviewed["from"]<=int(clock())<reviewed["until"],
+                    "review no longer valid")
+            require(hashlib.sha256(signer.public_certificate_der()).hexdigest()==review.policy.HISTORICAL,
+                    "signer is not the historical signing identity")
+            require(sha(work/name)==reviewed[field] and current()==identity,"changed payload or permit")
+            signer.sign(work/name,work/output,reviewed[field],review.policy.HISTORICAL)
+        result = review.verify(work,pin,tools,int(clock()),final=True)
+        pair = work/"verified"
+        pair.mkdir(mode=0o700)
+        for name, key in zip(OUTPUTS,("regular","recovery")):
+            item=work/name
+            require(item.is_file() and not item.is_symlink() and item.stat().st_nlink==1 and
+                    sha(item)==result[key],"output changed")
+            item.rename(pair/name)
+        require(current()==identity and int(clock())<reviewed["until"] and not destination.exists(),
+                "handoff blocked")
+        pair.rename(destination)
+        return result

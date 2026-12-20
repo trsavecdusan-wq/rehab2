@@ -1,5 +1,7 @@
 # Release Signing
 
+[Zasebni podpis 1100 · zaščiteno okolje in pogoji za Xiaomi](PROTECTED_SIGNING_1100.md) · HOLD. The public release procedure below is not the private signing path.
+
 This project uses a signed release APK pipeline for GitHub Releases.
 
 ## Required GitHub Secrets
