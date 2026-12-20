@@ -138,6 +138,8 @@ def exercise(root):
                 rejected(review.verify,bundle,"0"*64,tools,11)
                 rejected(review.verify,bundle,pin,tools,30)
                 require(not review.verify(bundle,pin,tools,11)["signedPairChecked"],"stage only")
+                import OwnerReviewTest
+                OwnerReviewTest.exercise_pair(bundle,pin,tools)
                 import ProtectedPairTest
                 ProtectedPairTest.exercise(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)

@@ -7,7 +7,7 @@ import re
 import statistics
 import time
 from pathlib import Path
-from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT, RESERVED
+from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT, RESERVED, SOURCE_1100
 
 MODELS = ("SM-X306B", "VOG-L29", "SM-T575")
 FLEET = MODELS + ("Xiaomi 11T Pro",)
@@ -163,7 +163,6 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
 
 # Historical public release, not evidence of what is currently on any phone.
 ARCHIVE_868 = "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f"
-SOURCE_1100 = "1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3"
 
 
 def remote_868(root, expected, now):
@@ -176,6 +175,10 @@ def remote_868(root, expected, now):
     handoff(folder, expected, now, spec)
     proof = read(folder/"rehearsal.json", digest(expected["review"]))
     package = read(folder/"package.json", digest(proof["packageReceipt"]))
+    return _remote_receipt(proof, package, expected)
+
+
+def _remote_receipt(proof, package, expected):
     require(package["installed"] == ["com.rehab2","1.2.868",11056] and
             package["installedSha256"] == ARCHIVE_868 and
             package["recoverySha256"] == digest(expected["recovery"]) and
@@ -212,6 +215,14 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
     models = FLEET if spec[1] in (NEXT, RESERVED) else MODELS
     require(set(approved) == set(models), "target set")
     states, used, origins, undo = {}, {}, {}, {}
+    if spec[1] == RESERVED:
+        require(spec[0] == SOURCE_1100 and not root.is_symlink(), "wrong private source")
+        # Only approved opaque identities. Never infer profile membership from the model.
+        installs = [digest(approved[m]["installationBinding"]) for m in models]
+        people = [digest(approved[m]["subject"]) for m in models]
+        require(len(set(installs)) == 4 and set(installs).isdisjoint(people)
+                and people[0] == people[2] and people[1] == people[3] and people[0] != people[1],
+                "expected two distinct approved roles and four unique installations")
     candidate = {digest(item["candidate"]) for item in approved.values()}
     require(len(candidate) == 1, "different beta candidates")
     for model in models:
@@ -220,6 +231,12 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
             if spec[1] in (NEXT, RESERVED):
                 proof = read(root/model/"rehearsal.json",digest(approved[model]["review"]))
                 package = read(root/model/"package.json",digest(proof["packageReceipt"]))
+                if spec[1] == RESERVED:
+                    expected = approved[model]
+                    require(all(proof[k] == expected[k] for k in ("subject","installationBinding")),
+                            "incorrect device or profile")
+                    if model == FLEET[-1]:
+                        _remote_receipt(proof, package, expected)
                 for seen, key, value in ((origins,package["installedSha256"],package["installed"]),
                                          (undo,package["recoverySha256"],package["installedSha256"])):
                     group = seen.setdefault(key,[])

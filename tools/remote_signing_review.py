@@ -12,7 +12,7 @@ import time
 import zipfile
 import verify_private_candidate as policy
 
-SOURCE = "1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3"
+SOURCE = policy.SOURCE_1100
 BASE = "af1d3e0ea2adb0bc47d74050d11b323f40121283"
 ORIGIN = "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f"
 LIVE = ("com.rehab2","1.2.868",11056)

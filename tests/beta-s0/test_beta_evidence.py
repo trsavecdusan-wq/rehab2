@@ -129,12 +129,12 @@ class DeviceTests(unittest.TestCase):
                     check(fixture("reject",b"C",**args))
 
     def test_reserved_source_and_recovery(self):
-        for bad in (None, 'main', '0'*40, apk.SOURCE, apk.release_spec('1098')[0]):
+        for bad in (None, 'main', '0'*40, 'a'*40, apk.SOURCE, apk.release_spec('1098')[0]):
             with self.assertRaises(ValueError):
                 apk.release_spec('1100',bad)
         with self.assertRaises(ValueError):
             apk.release_spec('1098','c'*40)
-        _, target = apk.release_spec('1100','a'*40)
+        _, target = apk.release_spec('1100',apk.SOURCE_1100)
         for version in (868, 1092, 1094, 1096, 1098):
             origin = (target[0], '1.2.'+str(version), 10188+version)
             apk.rollback_check(origin, (*origin[:2], 11289), target)
@@ -218,30 +218,50 @@ class DeviceTests(unittest.TestCase):
 
     def verify_fleet(self, target):
         self.record(gate.FLEET[-1],b"remote")
-        spec=("9"*40,target)
+        spec=(gate.SOURCE_1100 if target==gate.RESERVED else "9"*40,target)
         for device,version in zip(gate.FLEET,[1092,1092,1094,868]):
             folder=self.root/device
             p,b,r=(folder/name for name in ("package.json","result.json","rehearsal.json"))
             label="1.2."+str(version)
             old=["com.rehab2",label,10188+version]
             original=gate.hashlib.sha256(("source"+label).encode()).hexdigest()
+            if target == gate.RESERVED and version == 868:
+                original=gate.ARCHIVE_868
             undo=gate.hashlib.sha256(("undo"+label).encode()).hexdigest()
             package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
                          installedSha256=original,recoverySha256=undo,
                          recovery=["com.rehab2",label,target[2]+1])
             if target == gate.RESERVED:
+                package.update(minSdk=24,payloadCount=5,payloadDigest="2"*64)
                 package["recoveryDifference"]=self.approved[device]["recoveryDifference"]=gate.hashlib.sha256(label.encode()).hexdigest()
             proof=dict(gate.read(r),original=original,recovery=undo,packageReceipt=save(p,package),backupReceipt=save(b,
                 dict(gate.read(b),sourceVersionCode=str(old[-1]))),stationVerified=True,authorizedSession=True,
                 recoveryPayloadVerified=True,settingsCompared=True,offDeviceCopy=True,sourceRechecked=True,
                 storageSufficient=True,privateChannel=True,noUsb=True,remoteConfirmation=True)
             if target == gate.RESERVED:
-                proof["recoveryDifference"]=package["recoveryDifference"]
+                binding=gate.hashlib.sha256(("install"+device).encode()).hexdigest()
+                subject=("5" if device in (gate.FLEET[0],gate.FLEET[2]) else "6")*64
+                self.approved[device].update(installationBinding=binding,subject=subject,recovery=undo)
+                proof.update(recoveryDifference=package["recoveryDifference"],installationBinding=binding,
+                             subject=subject,liveCheckedAt=4,observedApk=original,observedCode=old[-1],
+                             observedSigner=gate.HISTORICAL,protectedRemoteRunner=True,codeReservationChecked=True,
+                             privateSigningApproved=True,contentRightsVerified=True,noIdentityReplacement=True,
+                             noLocalWorkstation=True)
             self.approved[device]["review"]=save(r,proof)
         result=gate.check_set(self.root,self.approved,10,spec)
         self.assertTrue(result["consistent"])
         self.assertFalse(result["approvedForInstall"] or result["physicallyVerified"])
         if target == gate.RESERVED:
+            for field,value in (("subject","5"*64),
+                                ("installationBinding",self.approved[gate.FLEET[1]]["installationBinding"])):
+                swapped={**self.approved,device:{**self.approved[device],field:value}}
+                with self.assertRaises(ValueError):
+                    gate.check_set(self.root,swapped,10,spec)
+            for changes in (dict(subject="7"*64),dict(noIdentityReplacement=False),dict(observedCode=11054)):
+                self.approved[device]["review"]=save(r,dict(proof,**changes))
+                self.assertEqual(gate.check_set(self.root,self.approved,10,spec)["devices"][device],
+                                 "MISSING_OR_INCONSISTENT")
+            self.approved[device]["review"]=save(r,proof)
             self.approved[device]["recoveryDifference"]="0"*64
             self.assertFalse(gate.check_set(self.root,self.approved,10,spec)["consistent"])
             self.approved[device]["recoveryDifference"]=package["recoveryDifference"]
@@ -255,6 +275,8 @@ class DeviceTests(unittest.TestCase):
         other=gate.read(self.root/gate.FLEET[0]/"package.json")["recoverySha256"]
         self.approved[device]["review"]=save(r,dict(proof,recovery=other,
             packageReceipt=save(p,dict(package,recoverySha256=other))))
+        if target == gate.RESERVED:
+            self.approved[device]["recovery"]=other
         conflict=gate.check_set(self.root,self.approved,10,spec)
         self.assertEqual(conflict["devices"][device],"AMBIGUOUS_PAIR")
         self.assertEqual(list(conflict["devices"].values()).count("AMBIGUOUS_PAIR"),3)

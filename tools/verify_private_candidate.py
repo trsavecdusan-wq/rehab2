@@ -81,6 +81,7 @@ def inspect(path, tools, expected, digest):
 NEXT = ("com.rehab2", "1.2.1098", 11286)
 
 
+SOURCE_1100 = "1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3"
 RESERVED = ("com.rehab2", "1.2.1100", 11288)
 
 
@@ -92,7 +93,7 @@ def release_spec(version, reviewed_source=None):
         reservation = json.loads(path.read_text(encoding="utf-8"))
         require(reservation["target"] == list(RESERVED) and
                 reservation["recoveryCode"] == RESERVED[2]+1 and
-                isinstance(reviewed_source, str) and re.fullmatch("[0-9a-f]{40}", reviewed_source) and
+                reviewed_source == SOURCE_1100 and
                 reviewed_source not in (reservation["sourceBase"], SOURCE, release_spec("1098")[0], "0"*40),
                 "independent reviewed source required")
         return reviewed_source, RESERVED

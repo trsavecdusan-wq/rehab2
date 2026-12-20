@@ -24,6 +24,10 @@ OUTPUTS = ("signed.apk", "signed-recovery.apk")
 
 def environment_check(environment, policies):
     """Only non-sensitive metadata. Missing administrative control is not proof."""
+    return _reviewers(environment, policies, prevent_self_review=True)
+
+
+def _reviewers(environment, policies, *, prevent_self_review):
     require(environment["name"] == ENVIRONMENT and
             environment["can_admins_bypass"] is False, "environment protection")
     branch = environment["deployment_branch_policy"]
@@ -33,9 +37,9 @@ def environment_check(environment, policies):
     require(type(policies["total_count"]) is int and policies["total_count"] == 1 and len(rules) == 1 and rules[0]["name"] == BRANCH
             and rules[0]["type"] == "branch", "one exact branch only")
     controls = [r for r in environment["protection_rules"] if r["type"]=="required_reviewers"]
-    require(len(controls)==1 and controls[0]["prevent_self_review"] is True, "review protection")
+    require(len(controls)==1 and controls[0]["prevent_self_review"] is prevent_self_review, "review protection")
     users = controls[0]["reviewers"]
-    require(1<=len(users)<=6 and all(item["type"]=="User" and
+    require(1<=len(users)<=6 and (prevent_self_review or len(users)==1) and all(item["type"]=="User" and
             type(item["reviewer"]["id"]) is int and item["reviewer"]["id"]>0 for item in users),
             "explicit reviewers required")
     return {item["reviewer"]["id"] for item in users}
@@ -46,6 +50,12 @@ def check_permit(state, pin, now):
     No untrusted JSON, dispatch inputs, branch contents or workflow variables.
     """
     reviewers = environment_check(state["environment"], state["policies"])
+    require(state["reviewer"] in reviewers and state["reviewer"]!=state["actor"],
+            "independent run review required")
+    return _execution(state, pin, now)
+
+
+def _execution(state, pin, now):
     require(state["repo"]==REPO and state["ref"]=="refs/heads/"+BRANCH and
             state["trigger"]=="workflow_dispatch" and type(state["attempt"]) is int and state["attempt"]==1 and
             state["hosted"] is True and state["refProtected"] is True, "wrong execution scope")
@@ -54,8 +64,7 @@ def check_permit(state, pin, now):
             state["reviewedCommit"]==state["executionCommit"] and
             state["reviewedCommit"]!="0"*40, "approval does not bind this workflow")
     require(all(type(state[k]) is int and state[k]>0 for k in ("actor","reviewer","run","approvedRun"))
-            and state["reviewer"] in reviewers and state["reviewer"]!=state["actor"]
-            and state["approvedRun"]==state["run"], "independent run review required")
+            and state["approvedRun"]==state["run"], "run review required")
     require(all(type(state[k]) is int for k in ("approvedAt","expiresAt")) and
             0<state["approvedAt"]<=now<state["expiresAt"]<=state["approvedAt"]+3600, "expired")
     for flag in ("live","legacyAccessReviewed","secureRunner","permissionsReadOnly",

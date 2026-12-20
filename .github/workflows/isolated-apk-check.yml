@@ -6,6 +6,9 @@ on:
       - 'tools/verify_private_candidate.py'
       - 'tools/remote_signing_review.py'
       - 'tools/protected_signing.py'
+      - 'tools/owner_signing.py'
+      - 'tests/beta-s0/OwnerReviewTest.py'
+      - 'docs/distribution/frozen-signing.json'
       - 'tests/beta-s0/ProtectedPairTest.py'
       - 'tests/beta-s0/SigningRehearsal.py'
       - '.github/workflows/isolated-apk-check.yml'
@@ -24,8 +27,13 @@ jobs:
             /tools/verify_private_candidate.py
             /tools/remote_signing_review.py
             /tools/protected_signing.py
+            /tools/owner_signing.py
+            /tests/beta-s0/OwnerReviewTest.py
+            /docs/distribution/frozen-signing.json
             /tests/beta-s0/ProtectedPairTest.py
             /tests/beta-s0/SigningRehearsal.py
+      - name: Check single-owner manual approvals without any signing access
+        run: python3 tests/beta-s0/OwnerReviewTest.py
       - name: Validate only disposable fixtures in runner temporary storage
         run: |
           set -euo pipefail

@@ -2,7 +2,11 @@
 
 **ZADRŽANO.** Redni podpis, izdaja in namestitev so ločene odločitve. Ta veja ne odpira dostopa do rednega ključa. Obstoječi [OTA](RELEASE_SIGNING.md) ostaja nedotaknjen.
 
-## Osebna nastavitev na zaupanja vredni napravi
+## F1 · predlog za edinega lastnika
+
+Za zasebni F1 ima prednost [enotni postopek za en račun](F1_OWNER_RELEASE.md). Zaenkrat je pripravljen le preizkus odobritve, brez sprememb veljavnih nastavitev. Spodnji postopek za dve osebi ostaja dokumentiran kot prvotna zaščita in velja do odobrene uvedbe spremembe. Obstoječega okolja ne ustvarjajte znova.
+
+## Prvotna nastavitev za dve osebi
 
 1. V [Settings → Environments](https://github.com/trsavecdusan-wq/rehab2/settings/environments) izberite **New environment**. Ime je `novarehab-private-signing`. Kliknite **Configure environment**.
 2. V **Deployment branches and tags** izberite **Selected branches and tags** in **Add deployment branch or tag rule**. Izberite **Branch**. Dovolite samo `codex/private-signing`, brez zvezdic in oznak. S tem dodate pravilo. Veje ne ustvarjajte.
