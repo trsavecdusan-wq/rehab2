@@ -147,6 +147,40 @@ class DeviceTests(unittest.TestCase):
     def test_four_distinct_recoveries_with_remote_device(self):
         self.verify_fleet(gate.NEXT)
 
+    def test_remote_868_only_does_not_authorize_fleet_or_installation(self):
+        model=gate.FLEET[-1]
+        self.record(model,b"remote-868")
+        folder=self.root/model
+        r,p,b=(folder/(n+".json") for n in ("rehearsal","package","result"))
+        original,undo,delta,identity=gate.ARCHIVE_868,"c"*64,"6"*64,"7"*64
+        package=dict(gate.read(p),source=gate.SOURCE_1100,target=list(gate.RESERVED),
+                     installed=["com.rehab2","1.2.868",11056], installedSha256=original,
+                     recovery=["com.rehab2","1.2.868",11289],recoveryDifference=delta)
+        proof=dict(gate.read(r),original=original,packageReceipt=save(p,package),
+                   backupReceipt=save(b,dict(gate.read(b),sourceVersionCode="11056")),
+                   recoveryDifference=delta,installationBinding=identity,liveCheckedAt=4,
+                   observedApk=original,observedCode=11056,observedSigner=gate.HISTORICAL)
+        flags=("stationVerified","authorizedSession","recoveryPayloadVerified","settingsCompared",
+               "offDeviceCopy","sourceRechecked","storageSufficient","privateChannel","noUsb",
+               "remoteConfirmation","protectedRemoteRunner","codeReservationChecked","privateSigningApproved",
+               "contentRightsVerified","noIdentityReplacement","noLocalWorkstation")
+        proof.update(dict.fromkeys(flags,True))
+        def evaluate(**changes):
+            expected=dict(self.approved[model],review=save(r,dict(proof,**changes)),recovery=undo,
+                          recoveryDifference=delta,installationBinding=identity)
+            return gate.remote_868(self.root,expected,10)
+        state=evaluate()
+        self.assertTrue(state["consistent"])
+        self.assertFalse(state["approvedForInstall"] or state["physicallyVerified"] or state["fleetApproved"])
+        for flag in flags:
+            with self.assertRaises(ValueError):
+                evaluate(**{flag:False})
+        for item in (dict(observedSigner="0"*64),dict(observedCode=11058),dict(observedApk="a"*64),
+                     dict(installationBinding="8"*64),dict(expiresAt=905),dict(liveCheckedAt=6),
+                     dict(restoredSeparately=False),dict(keyAvailable=False),dict(expiresAt=10)):
+            with self.assertRaises(ValueError):
+                evaluate(**item)
+
     def test_reserved_four_device_path(self):
         self.verify_fleet(gate.RESERVED)
 

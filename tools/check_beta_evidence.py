@@ -150,6 +150,39 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
     return backup["sha256"]
 
 
+# Historical public release, not evidence of what is currently on any phone.
+ARCHIVE_868 = "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f"
+SOURCE_1100 = "1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3"
+
+
+def remote_868(root, expected, now):
+    """Single-device intake. The trusted private reviewer supplies independent pins.
+    No fleet clearance, network, signing or installation even on success.
+    """
+    folder = root/FLEET[-1]
+    require(not root.is_symlink() and folder.is_dir() and not folder.is_symlink(), "private directory")
+    spec = release_spec("1100", SOURCE_1100)
+    handoff(folder, expected, now, spec)
+    proof = read(folder/"rehearsal.json", digest(expected["review"]))
+    package = read(folder/"package.json", digest(proof["packageReceipt"]))
+    require(package["installed"] == ["com.rehab2","1.2.868",11056] and
+            package["installedSha256"] == ARCHIVE_868 and
+            package["recoverySha256"] == digest(expected["recovery"]) and
+            package["recovery"] == ["com.rehab2","1.2.868",11289], "wrong 868 pair")
+    require(proof["installationBinding"] == digest(expected["installationBinding"]) and
+            proof["installationBinding"] not in (ARCHIVE_868, HISTORICAL, proof["candidate"]) and
+            proof["observedApk"] == ARCHIVE_868 and proof["observedSigner"] == HISTORICAL and
+            proof["observedCode"] == 11056 and type(proof["observedCode"]) is int,
+            "missing independent installation evidence")
+    for flag in ("protectedRemoteRunner", "codeReservationChecked", "privateSigningApproved",
+                 "contentRightsVerified", "noIdentityReplacement", "noUsb", "noLocalWorkstation"):
+        require(proof[flag] is True, "incomplete remote evidence")
+    require(positive(proof["liveCheckedAt"]) <= proof["verifiedAt"] and
+            proof["expiresAt"] - proof["liveCheckedAt"] <= 900, "refresh remote inspection")
+    return dict(consistent=True, approvedForInstall=False, physicallyVerified=False,
+                deviceReview=expected["review"], fleetApproved=False)
+
+
 def check_set(root, approved, now, spec=(SOURCE, TARGET)):
     models = FLEET if spec[1] in (NEXT, RESERVED) else MODELS
     require(set(approved) == set(models), "target set")
@@ -184,7 +217,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=["1094","1098","1100"], default="1094")
     parser.add_argument("--reviewed-source")
-    parser.add_argument("mode", choices=["model", "matrix", "devices"])
+    parser.add_argument("mode", choices=["model", "matrix", "devices", "remote-868"])
     parser.add_argument("review", type=Path)
     parser.add_argument("input", type=Path)
     args = parser.parse_args()
@@ -194,6 +227,10 @@ def main():
             evaluate = model_report if args.mode=="model" else model_matrix
             result = evaluate(approved, read(args.input), int(time.time()))
             ok = result["measurementsWithinLimits"]
+        elif args.mode=="remote-868":
+            require(args.candidate=="1100" and args.reviewed_source==SOURCE_1100, "source")
+            result = remote_868(args.input, approved, int(time.time()))
+            ok = result["consistent"]
         else:
             result = check_set(args.input, approved, int(time.time()), release_spec(args.candidate, args.reviewed_source))
             ok = result["consistent"]

@@ -51,14 +51,34 @@ def notices():
             pom = ET.fromstring(doc)
             require(pom.findtext("{*}artifactId")==artifact,"identity")
             names = [e.text or "" for e in pom.findall("./{*}licenses/{*}license/{*}name")]
+            if not names and group=="com.google.zxing":
+                url = f"{root}/com/google/zxing/zxing-parent/{version}/zxing-parent-{version}.pom"
+                require(pom.findtext("./{*}parent/{*}artifactId")=="zxing-parent" and
+                        pom.findtext("./{*}parent/{*}version")==version, "different parent")
+                with build_opener(NoRedirect()).open(url, timeout=10) as stream:
+                    parent = ET.fromstring(stream.read(1024*1024))
+                names = [e.text or "" for e in parent.findall("./{*}licenses/{*}license/{*}name")]
             label = "declares Apache 2" if any("apache" in n.lower() and "2" in n for n in names) else "review parent or terms"
             print(group, artifact, version, label, hashlib.sha256(doc).hexdigest())
         except Exception as reason:
             print(group, artifact, version, "unverified", type(reason).__name__)
-    lock = json.loads(Path("backend/package-lock.json").read_text())
-    deps = [r for p,r in lock["packages"].items() if p]
-    require(deps and all(x.get("integrity","").startswith("sha512-") for x in deps),"dependency pin")
-    print("Locked backend declarations",Counter(r.get("license","unknown") for r in deps))
+    lock = Path("backend/pnpm-lock.yaml").read_text().split("\npackages:\n")[1].split("\nsnapshots:")[0]
+    deps = re.findall(r"^  '?((?:@(?:aws|aws-sdk|smithy)/)?[\w-]+)@([0-9.]+)'?:\n    resolution: \{integrity: (sha512-[\w+/=]+)\}",lock,re.M)
+    require(deps and len(deps)==len(re.findall(r"^  \S",lock,re.M)), "unrecognized dependency pin")
+    licenses = Counter()
+    for name,version,pin in deps:
+        url = "https://registry.npmjs.org/"+name.replace("/","%2f")+"/"+version
+        try:
+            with build_opener(NoRedirect()).open(url, timeout=6) as stream:
+                record = json.loads(stream.read(1024*1024))
+        except (OSError,ValueError):
+            licenses["unknown"] += 1
+            continue
+        require(record["name"]==name and record["version"]==version and
+                record["dist"]["integrity"]==pin, "registry metadata mismatch")
+        label = record.get("license")
+        licenses[label if label in ("Apache-2.0","MIT","0BSD","BSD-3-Clause") else "review"] += 1
+    print("Locked backend declarations",licenses)
     print("No attribution, reproduction or redistribution decision")
 
 
