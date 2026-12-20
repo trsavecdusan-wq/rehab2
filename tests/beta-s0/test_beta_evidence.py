@@ -90,6 +90,17 @@ class ModelTests(unittest.TestCase):
 
 
 class DeviceTests(unittest.TestCase):
+    def test_recovery_payload_boundary(self):
+        a,b = (0,b"a"*32),(0,b"b"*32)
+        old = {"AndroidManifest.xml":a,"classes.dex":a,"assets/icon.png":a}
+        restore = dict(old, **{"AndroidManifest.xml":b})
+        self.assertNotEqual(apk.recovery_difference(old,restore),
+                apk.recovery_difference(old,dict(restore,**{"classes.dex":b})))
+        for change in (old,dict(restore,**{"assets/icon.png":b}),dict(restore,**{"classes2.dex":b}),
+                       dict(restore,**{"classes.dex":(8,b"b"*32)})):
+            with self.assertRaises(ValueError):
+                apk.recovery_difference(old,change)
+
     def test_reserved_source_and_recovery(self):
         for bad in (None, 'main', '0'*40, apk.SOURCE, apk.release_spec('1098')[0]):
             with self.assertRaises(ValueError):
@@ -152,14 +163,22 @@ class DeviceTests(unittest.TestCase):
             package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
                          installedSha256=original,recoverySha256=undo,
                          recovery=["com.rehab2",label,target[2]+1])
+            if target == gate.RESERVED:
+                package["recoveryDifference"]=self.approved[device]["recoveryDifference"]=gate.hashlib.sha256(label.encode()).hexdigest()
             proof=dict(gate.read(r),original=original,recovery=undo,packageReceipt=save(p,package),backupReceipt=save(b,
                 dict(gate.read(b),sourceVersionCode=str(old[-1]))),stationVerified=True,authorizedSession=True,
                 recoveryPayloadVerified=True,settingsCompared=True,offDeviceCopy=True,sourceRechecked=True,
                 storageSufficient=True,privateChannel=True,noUsb=True,remoteConfirmation=True)
+            if target == gate.RESERVED:
+                proof["recoveryDifference"]=package["recoveryDifference"]
             self.approved[device]["review"]=save(r,proof)
         result=gate.check_set(self.root,self.approved,10,spec)
         self.assertTrue(result["consistent"])
         self.assertFalse(result["approvedForInstall"] or result["physicallyVerified"])
+        if target == gate.RESERVED:
+            self.approved[device]["recoveryDifference"]="0"*64
+            self.assertFalse(gate.check_set(self.root,self.approved,10,spec)["consistent"])
+            self.approved[device]["recoveryDifference"]=package["recoveryDifference"]
         for field in ("remoteConfirmation","noUsb","sourceRechecked","stationVerified","recoveryPayloadVerified"):
             self.approved[device]["review"]=save(r,dict(proof,**{field:False}))
             result=gate.check_set(self.root,self.approved,10,spec)

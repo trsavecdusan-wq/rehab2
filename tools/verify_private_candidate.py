@@ -140,15 +140,38 @@ def rollback_check(installed, restore, target=TARGET):
                 and number == 10188 + int(version.split(".")[-1]), "unreviewed origin or recovery")
 
 
+def recovery_difference(source, restore):
+    """No new executable, removals, changed media, native libraries or resources.
+    Only manifest and the already present dex files can reflect a code bump.
+    A reviewer must independently confirm every changed digest and its cause.
+    """
+    require(source.keys() == restore.keys(), "unexpected recovery inventory")
+    changes = []
+    for name in sorted(source):
+        method, first = source[name]
+        other_method, second = restore[name]
+        require(method == other_method, "compression change")
+        if first != second:
+            require(name == "AndroidManifest.xml" or
+                    re.fullmatch(r"classes(?:[2-9]|[1-9][0-9]+)?\.dex", name),
+                    "unreviewed resource change")
+            changes.append([name, first.hex(), second.hex()])
+    require(changes and changes[0][0] == "AndroidManifest.xml", "missing recovery version change")
+    return hashlib.sha256(json.dumps(changes,separators=(",",":")).encode("ascii")).hexdigest()
+
+
 def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=TARGET):
     require(not installed.samefile(recovery), "duplicate APK")
     original_sha = sha(installed)
     live = inspect(installed, tools, certificate, original_sha)
     undo = inspect(recovery, tools, certificate, recovery_sha)
     rollback_check(live, undo, target)
+    extra = {}
+    if target == RESERVED:
+        extra["recoveryDifference"] = recovery_difference(contents(installed), contents(recovery))
     require(sha(installed) == original_sha and sha(recovery) == recovery_sha, "pair changed")
     return dict(installed=list(live), installedSha256=original_sha,
-                recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True)
+                recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True, **extra)
 
 
 def main():

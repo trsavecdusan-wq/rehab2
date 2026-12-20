@@ -45,28 +45,8 @@ if (pkg != "com.rehab2" or code != 11288 or slot["recoveryCode"] != code+1 or
     slot["protectedPairs"] != [[11282,11283],[11284,11285],[11286,11287]] or
     label != "1.2.1100" or not all(slot[k] is False for k in (
         "externalReservationVerified","approvedForSigning","approvedForInstall","approvedForPublication")) or
-    not re.search(r'^\s*versionCode\s+'+str(code)+r'\s* at the exact same SHA must not inherit signing permissions.
-workflow = (root / '.github/workflows/android.yml').read_text(encoding='utf-8')
-for job in re.split(r'^  (?=[a-zA-Z0-9_-]+:\s*$)', workflow.split('\njobs:\n',1)[1], flags=re.M):
-    if 'secrets.' not in job:
-        continue
-    condition = re.search(r'^    if: (.+)$',job,re.M)
-    if not condition or not (condition[1].startswith("github.ref == 'refs/heads/main' && ") and '||' not in condition[1] or
-            condition[1]=="startsWith(github.ref, 'refs/tags/v')"):
-        raise SystemExit('Signing credential in untrusted job '+job.splitlines()[0])
-print('No signing job for development branches')
-,gradle,re.M) or
-    not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s* at the exact same SHA must not inherit signing permissions.
-workflow = (root / '.github/workflows/android.yml').read_text(encoding='utf-8')
-for job in re.split(r'^  (?=[a-zA-Z0-9_-]+:\s*$)', workflow.split('\njobs:\n',1)[1], flags=re.M):
-    if 'secrets.' not in job:
-        continue
-    condition = re.search(r'^    if: (.+)$',job,re.M)
-    if not condition or not (condition[1].startswith("github.ref == 'refs/heads/main' && ") and '||' not in condition[1] or
-            condition[1]=="startsWith(github.ref, 'refs/tags/v')"):
-        raise SystemExit('Signing credential in untrusted job '+job.splitlines()[0])
-print('No signing job for development branches')
-,gradle,re.M)):
+    not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
+    not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):
     raise SystemExit("Check regular and recovery reservations before next candidate")
 
 # A branch cloned at the exact same SHA must not inherit signing permissions.

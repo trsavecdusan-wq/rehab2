@@ -119,7 +119,13 @@ test('loopback TLS: a page is not a grant to fetch the package after revocation'
   execFileSync('openssl',['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
     '-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1',
     '-keyout',key,'-out',cert],{stdio:'ignore'});
-  const deviceReview=hash('rehearsal'),input={...data({deviceReview}),deviceReview};
+  const deviceReview=hash('rehearsal'),recoveryDifference=hash('reviewed diff');
+  const version='1.2.1100',code=11288;
+  const input={...data({deviceReview,recoveryDifference,version,code}),deviceReview,version,code};
+  input.inspection.target=['com.rehab2',version,code];
+  input.inspection.recovery[2]=code+1;
+  assert.throws(()=>privateHandler(input,()=>true,()=>10));
+  input.inspection.recoveryDifference=recoveryDifference;
   let active=true;
   const handler=privateHandler(input,(req,scope)=>active&&req.headers.authorization==='Bearer fixture' &&
     scope.deviceReview===deviceReview,()=>10);
@@ -138,8 +144,8 @@ test('loopback TLS: a page is not a grant to fetch the package after revocation'
   const [status,page]=await get('/');
   assert.equal(status,200);
   const path='/'+page.toString().match(/href="(artifacts\/[^"]+)"/)[1];
-  const [code,apk,headers]=await get(path);
-  assert.equal(code,200);assert.equal(hash(apk),artifact);assert.match(headers['cache-control'],/no-store/);
+  const [downloadStatus,apk,headers]=await get(path);
+  assert.equal(downloadStatus,200);assert.equal(hash(apk),artifact);assert.match(headers['cache-control'],/no-store/);
   active=false;
   assert.equal((await get(path))[0],404);
 });

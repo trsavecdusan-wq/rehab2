@@ -101,6 +101,8 @@ export function privateHandler(input,authorize,clock=Date.now){
   const recovery=input.inspection.recoverySha256, deviceReview=input.deviceReview;
   check(digest(deviceReview) && approved.deviceReview===deviceReview);
   check(approved.prior===prior && approved.recovery===recovery);
+  if(input.code>=11288)check(digest(approved.recoveryDifference) &&
+    approved.recoveryDifference===input.inspection.recoveryDifference);
   check(typeof authorize==='function');
   return async (req,res)=>{
     res.setHeader('Cache-Control','private, no-store');

@@ -115,6 +115,9 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
         require(isinstance(row, list) and len(row) == 3 and type(row[2]) is int
                 and re.fullmatch(r"1\.2\.[0-9]+", row[1]), "package version")
     rollback_check(tuple(live), tuple(recovery), spec[1])
+    if spec[1] == RESERVED:
+        require(digest(expected["recoveryDifference"]) == result["recoveryDifference"] and
+                proof["recoveryDifference"] == result["recoveryDifference"], "unreviewed recovery code")
     if spec[1] in (NEXT, RESERVED):
         require(proof["stationVerified"] is True and proof["authorizedSession"] is True and
                 proof["recoveryPayloadVerified"] is True and proof["settingsCompared"] is True and
