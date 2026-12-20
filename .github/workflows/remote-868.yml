@@ -28,7 +28,6 @@ jobs:
             /tools/remote_868_*.py
             /tools/restore_858.py
             /tools/guest-isolated.sh
-            /tests/beta-s0/backup-reader/
             /tests/beta-s0/side1100/
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -96,6 +95,7 @@ jobs:
             /tools/remote_868_*.py
             /tools/restore_858.py
             /tools/guest-isolated.sh
+            /tests/beta-s0/backup-reader/
             /tests/beta-s0/side1100/
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -137,6 +137,11 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           df -h "$RUNNER_TEMP"
+          if test "$COLD_868" = 1; then
+            for src in build.sh AndroidManifest.xml BackupReader.java RecoveryHandoff.java; do
+              test -s "lab/tests/beta-s0/backup-reader/$src"
+            done
+          fi
           test -c /dev/kvm || { echo "KVM unavailable"; exit 1; }
           if ! test -w /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
           image="system-images;android-34;default;x86_64"
