@@ -12,6 +12,18 @@ Stanje je NEIZVEDENO. Ta seznam se uporabi v poznejši, ločeno odobreni fazi. N
 
 ## Vrstni red in dokaz
 
+### Obvezno zaporedje za tri naprave
+
+Uporabi [predlogo vhodov](BETA_1_PRIVATE_INPUTS_1094.json) in [prazni seznam 60 zahtev](BETA_1_PHYSICAL_60.csv). Delaj samo v zasebni kopiji. Obstoječi dokazi veljajo le za isto različico, enak obseg in enake pogoje. Za isti dokaz v več vrsticah uporabi sklic. Ne ponavljaj postopka samo zaradi nove vrstice.
+
+1. **Popis vseh treh pred posegom.** Po varnostni odobritvi najprej celoten seznam ADB, nato posamezno SM-X306B, VOG-L29, SM-T575 z izrecnim naslovom naprave. Identiteta in aktivni profil, vloga, Android, namestitveni paketi, podpis, SHA-256, različici, RAM in prostor, zaščitena seja ter ločena povezava USB. Nobenega PIN-a v dokazila. Na SM-T575 je bil zadnjič dokumentiran začetni lastniški korak. Ujemanje stare kopije tega koraka ne nadomesti.
+2. **Ločene kopije pred nadgradnjo.** V istem vrstnem redu za vsako upravičeno napravo pripravi svojo kopijo, ključ, dokaz branja in varno ločeno obnovo. Izvedi primerjavo pred in po obnovi. Prepovedani so poskusi odpovedi na izvirnikih. Ovirano napravo označi z razlogom. Pred katerokoli redno namestitvijo končaj pregled kopij vseh dostopnih naprav. Če se podatki vmes spremenijo, za prizadeto napravo obnovi dokaz.
+3. **Namestitev po eni napravi.** Najprej SM-X306B. Po preverjenem zagonu, mreži, NE, govoru, zaščiti in primerjavi podatkov sledi VOG-L29, kjer posebej ohrani vlogo, stike in obstoječo povezavo. SM-T575 zadnja. Po vsaki preveri identiteto paketa, 11282, certifikat, primerjavo kopije ter stanje po ponovnem zagonu. Ob lokalni oviri nadaljuj le z neodvisno varno napravo. Ob skupni napaki podpisa, migracije ali izgube podatkov zadrži vse prizadete namestitve. Nikoli ne odstrani obstoječe aplikacije.
+4. **Primerjava in uskladitev.** Pred prvim prenosom zajemi nova popisa obeh tablic. Primerjaj tudi s predhodnim stanjem vsake. Počakaj na uporabnikovo potrditev konkretnega skupnega kataloga. Če potrditve ali varnega vpisa ni, prenos ostane zadržan. Nadaljuj neodvisne preizkuse na ločenih sintetičnih profilih. Telefon dobi samo podatke svoje vloge.
+5. **Meritve.** Ločeno za oba jezika in ustrezne naprave zabeleži ponovitve, mediano, P95, vršni pomnilnik in energijo glede na enako dolgo osnovno meritev. Za zvok meri slišni začetek. Za AI20 uporabi [merila modela](BETA_1_PREPARATION_1094.md). Brez meritev ni samodejnega vklopa višjih ravni.
+6. **Pregled vseh 60 vrstic.** Po vrstnem redu CSV vpiši fizično preverjeno, neuspešno, blokirano ali nepreverjeno. Pri neuporabljivi vlogi zapiši razlog. Vključi dokaze korakov 1–5, skupne preizkuse obeh smeri in izpada ene naprave. Telefon kliče osebo. Uporabi le odobreni Wi-Fi in sintetične identitete. Mobilno omrežje brez nove odobritve ostane nepreverjeno. Simuliran ponor ne dokazuje dejanske dostave pošte. Ustavi testno zajemanje in vrni obe tablici na glavno mrežo.
+7. **Končna odločitev.** Zadnja vrstica S0.8 preverja vseh 59 preostalih. Odprta merila, manjkajoč fizični dokaz ali manjkajoča potrditev uporabnika zadržijo sprejem. Zapis odločitve ne pomeni dovoljenja za produkcijo ali OTA.
+
 Nadgradi na mestu brez odstranitve ali brisanja. Po vsaki namestitvi ponovno preberi paket, podpis in različico, preveri hladen zagon, skrbniški dostop ter celoten prej zabeležen popis. Dokaz naj bo zasebni posnetek sintetične mreže in rezultat meritev brez osebnih podatkov. Ob napaki zavaruj obstoječe stanje in zabeleži ponovitev po popravku.
 
 | Vrstni red in naprava | Prej in potem | Kopija in povrnitev | Namestitev | Funkcije in odprte napake |

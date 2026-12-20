@@ -14,6 +14,12 @@ TEST_RESULTS: 50554808720, 50554808738, 50554508197 · oddaljeni sintetični pre
 UPDATED_AT: 2026-12-19
 ```
 
+### Predaja po b1f6d24c · čakanje na varno postajo
+
+[Pripeti izvori in kandidati](docs/BETA_1_PRIVATE_INPUTS_1094.json) · [zasebni podpis in obnovitveni par](docs/BETA_1_PREPARATION_1094.md) · [zaporedje fizičnega preizkusa](docs/BETA_1_PHYSICAL_CHECKLIST.md#vrstni-red-in-dokaz) · [60 meril za zasebno evidenco](docs/BETA_1_PHYSICAL_60.csv).
+
+Za zgodovinsko 1092 je potrjen izvor 8c5cf879 iz [gradnje 50401793222](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50401793222). Za morebitno vrnitev po 11282 je 11281 prenizka. 11283 je neodobren predlog, brez potrditve rezervacije, podpisanega izhoda ali dokaza obnove. Dostop do zaščitenega podpisnega okolja ni izkazan. Popisi dejanskih naprav niso bili odčitani. Dokumentacijska sprememba ne posega v aplikacijo, ne spreminja ocen registra in ne ponavlja že uspešnih preizkusov.
+
 ### Zasebna priprava 1094 · 56 programskih izvedb DA, štiri DELNO
 
 [Postopek za preverjeno postajo](docs/BETA_1_PREPARATION_1094.md#kontrolni-postopek-za-obe-tablici-in-telefon) · [podpis in povrnitev](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50554508197) · [Soča](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50554808738) · [profil in register](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50554808720).
