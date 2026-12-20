@@ -81,7 +81,7 @@ export function callProfiles(groups){
 // A legacy admin client only has "invite". A group must never turn it into
 // replacement of a live relationship. One server grant authorizes one new
 // device, even after restart. Never accept scope or grant IDs from the client.
-export function phoneEnrollments(configuration){
+export function phoneEnrollments(configuration,grouped){
   const scopes=new Map();
   const invalid=()=>{throw new Error('Invalid phone enrollment policy')};
   try{
@@ -92,7 +92,7 @@ export function phoneEnrollments(configuration){
       if(![owner,relationship,grant].every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v))||
         typeof contact!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(contact)||
         !Number.isSafeInteger(from)||!Number.isSafeInteger(until)||from<=0||until<=from||
-        until-from>48*3600000||scopes.has(owner+':'+contact))invalid();
+        until-from>48*3600000||scopes.has(owner+':'+contact)||!grouped(owner))invalid();
       scopes.set(owner+':'+contact,{relationship,grant,from,until});
     }
   }catch{invalid()}

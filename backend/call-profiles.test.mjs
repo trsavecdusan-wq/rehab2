@@ -389,6 +389,7 @@ test('1100 legacy admin invitation enrolls just one additional phone, survives r
  const grant={owner,contact,relationship:hash(phone),grant:hash('synthetic permit'),from,until:from+36*3600000};
  let time=from;
  const sent=[];
+ assert.throws(()=>createCalls({groups:[],store,enrollments:[grant]}),/Invalid phone enrollment policy/);
  const boot=(row=grant)=>createCalls({groups:[group],store,enrollments:JSON.stringify(row?[row]:[]),
    now:()=>time,push:async(token,id,event)=>{sent.push(token[0]+event);return {sent:true}}});
  const admin=(api,op,t=a)=>api(op,t===a?{profile:'first',contact}:{profile:'second',contact:'second_friend'},t,true);
@@ -423,6 +424,11 @@ test('1100 legacy admin invitation enrolls just one additional phone, survives r
  await tick();assert.deepEqual(sent,['aring','bring','bend']);
  await phones[1]('end',{id:back.id});
  for(const client of phones)assert.equal((await client('history')).history.length,2);
+ // A full explicit revoke must still allow later enrollment as a new relationship.
+ const confirmation=(await phones[0]('status')).confirmation;
+ await api('revoke',{profile:'first',contact,confirmation},a,true);
+ for(const client of phones)await assert.rejects(client('status'),{status:401});
+ assert.ok((await admin(createCalls({groups:[],store}),'invite')).invite);
 });
 test('Legacy replacement issued before grouping cannot displace the confirmed phone',async()=>{
  const {store}=await setup();

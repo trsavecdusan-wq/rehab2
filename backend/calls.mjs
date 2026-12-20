@@ -28,7 +28,7 @@ function deviceName(value){
 // Management requires a trusted server-side grant, never a flag sent by the client.
 export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]',managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
-  const enrollment=phoneEnrollments(enrollments);
+  const enrollment=phoneEnrollments(enrollments,owner=>profiles.grouped(owner));
   async function addInvitation(owner,r,c,name,approval){
     const at=now();
     if(c.inviteHash && c.inviteExpires>at)fail(409,'Invitation already pending');
@@ -355,7 +355,7 @@ export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]
           fail(409,'Additional device approval required');
         return addInvitation(owner,r,c,'',approval);
       }
-      if(c.consumedGrants?.length || c.extraDevices?.length || c.primaryDisabled || c.additionalInvite&&c.inviteExpires>now())
+      if((c.peerHash && c.consumedGrants?.length) || c.extraDevices?.length || c.primaryDisabled || c.additionalInvite&&c.inviteExpires>now())
         fail(409,'Manage paired devices individually');
       delete c.additionalInvite;
       const code=owner+'.'+id();c.inviteHash=hash(code);c.inviteExpires=now()+INVITATION_TTL_SECONDS*1000;c.inviteApproved=true;

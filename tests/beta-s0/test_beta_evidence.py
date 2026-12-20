@@ -86,12 +86,36 @@ class Usb858Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.probe({key:bad})
 
-    def probe(self,change=None):
+    def probe(self,change=None,version="858"):
         data={**self.data,**(change or {})}
         def query(*args):
             self.assertEqual(args[:3],("-s","phone01","shell"))
             return data[" ".join(args[3:])]
-        return self.m.probe(**self.args,transport=query)
+        return self.m.probe(**self.args,transport=query,version=version)
+
+    def test_868_separate_pinned_receipt(self):
+        from restore_858 import ORIGIN_868
+        change={"dumpsys package com.rehab2":"versionCode=11056 minSdk=21\nversionName=1.2.868",
+                "sha256sum "+self.path:ORIGIN_868+"  "+self.path}
+        for data,version in [(change,"858"),({},"868"),(change,"other")]+[({k:v},"868") for k,v in change.items()]:
+            with self.assertRaises(ValueError):
+                self.probe(data,version)
+        before=self.probe(change,"868")
+        self.assertEqual(before.details["code"],11056)
+        self.assertFalse(before.details["approvedForBackup"] or before.details["approvedForInstall"])
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            file=folder/"00000000-0000-4000-8000-000000000001.rhb"
+            file.write_bytes(b"opaque synthetic fixture")
+            def check(version,code,after):
+                save(folder/"result.json",dict(status="VERIFIED_ENCRYPTED_BACKUP",sourceVersionCode=code,
+                     readerHash="1"*64,candidateHash="2"*64,file=file.name,sha256=gate.sha(file)))
+                return self.m.inspect_copy(folder,before,after,reader_sha="1"*64,candidate_sha="2"*64,version=version)
+            for args in [("858","11056",before),("868","11046",before),("868","11056",self.probe())]:
+                with self.assertRaises(ValueError):
+                    check(*args)
+            self.assertEqual(check("868","11056",self.probe(change,"868")),
+                             dict(transferConsistent=True,restored=False,approvedForInstall=False))
 
     def test_receipt_not_restore(self):
         import dataclasses
