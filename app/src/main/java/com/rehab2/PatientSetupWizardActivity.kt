@@ -50,12 +50,17 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     private var patientName = ""
     private var patientGender = PatientProfileSettings.GENDER_FEMALE
     private var mainLanguage = ""
+    private lateinit var owner: String
+    private var displayChoice: String? = null
+    private var speechChoice: String? = null
+    private var draftPhoto: File? = null
     private var gridSize = DEFAULT_AAC_GRID_SIZE
     private var selectedPhotoFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE)
+        owner = com.rehab2.calls.CallContactStore.patient(this)
         loadExistingValues()
         buildLayout()
         renderStep()
@@ -191,6 +196,18 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun renderLanguageStep() {
+        val display = displayChoice ?: com.rehab2.aac.AacLanguageResolver.displayLanguage(this)
+        val speech = speechChoice ?: com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this)
+        for (isDisplay in listOf(true,false)) {
+            content.addView(sectionText(t(if(isDisplay) "workspace.display" else "workspace.speech")))
+            com.rehab2.settings.L10n.supported().forEach { code ->
+                content.addView(choiceButton(com.rehab2.settings.L10n.languageName(code, code),
+                    selected = code == (if(isDisplay) display else speech)) {
+                    if(isDisplay) displayChoice = code else speechChoice = code
+                    renderStep()
+                })
+            }
+        }
         helperView.text = t("screen.patient.85a94999724b")
         content.addView(sectionText(t("screen.patient.a3f66754c7e7")))
         content.addView(editText(t("screen.patient.85a94999724b"), PatientProfileSettings.languageDisplay(mainLanguage.ifBlank { "sl" }, com.rehab2.settings.L10n.ui(this))) { mainLanguage = it })
@@ -218,7 +235,12 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
         content.addView(sectionText(t("screen.patient.2760c27855c2")))
         val currentPhoto = selectedPhotoFile?.takeIf { it.exists() && it.isFile && it.length() > 0L }
         if (currentPhoto != null) {
-            BitmapFactory.decodeFile(currentPhoto.absolutePath)?.let { bitmap ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(currentPhoto.path,bounds)
+            bounds.inJustDecodeBounds = false
+            while(maxOf(bounds.outHeight,bounds.outWidth) / bounds.inSampleSize.coerceAtLeast(1)>1024)
+                bounds.inSampleSize = bounds.inSampleSize.coerceAtLeast(1)*2
+            BitmapFactory.decodeFile(currentPhoto.absolutePath,bounds)?.let { bitmap ->
                 val previewView = ImageView(this).apply {
                     setImageBitmap(bitmap)
                     adjustViewBounds = true
@@ -276,13 +298,22 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun saveWizardValues() {
+        if (owner != com.rehab2.calls.CallContactStore.patient(this)) { finish();return }
         val currentProfile = PatientProfileSettings.load(this)
         val updatedProfile = currentProfile.copy(
             firstName = patientName,
             gender = patientGender,
             mainLanguage = mainLanguage.ifBlank { "sl" }
         )
-        val profileSaved = PatientProfileSettings.save(this, updatedProfile)
+        val profileSaved = PatientProfileSettings.saveWithChoices(this, updatedProfile, owner, displayChoice, speechChoice)
+        if (!profileSaved || owner != com.rehab2.calls.CallContactStore.patient(this)) {
+            Toast.makeText(this,t("screen.patient.ddb14a6ead02"),Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!commitPhoto()) {
+            Toast.makeText(this,t("screen.patient.1ed242dbfe6a"),Toast.LENGTH_LONG).show()
+            return
+        }
         val speechSynced = profileSaved && syncPatientProfileAacSpeech(currentProfile, updatedProfile)
         val normalizedTopRowCount = gridSize
         prefs.edit()
@@ -329,22 +360,53 @@ class PatientSetupWizardActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun saveSelectedPatientPhoto(uri: Uri): Boolean {
-        val patientDir = AacStoragePaths.getIconsPatientDir(this) ?: return false
-        return try {
-            if (!patientDir.exists() && !patientDir.mkdirs()) return false
-            val targetFile = File(patientDir, "patient_profile_photo.${photoExtension(uri)}")
+        if (owner != com.rehab2.calls.CallContactStore.patient(this)) return false
+        val file = runCatching { File.createTempFile("wizard-", "."+photoExtension(uri), cacheDir) }.getOrNull() ?: return false
+        try {
             contentResolver.openInputStream(uri)?.use { input ->
-                targetFile.outputStream().use { output -> input.copyTo(output) }
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(16384)
+                    var size = 0
+                    while(true) {
+                        val count = input.read(buffer)
+                        if(count < 0) break
+                        size += count
+                        if(size > 16*1024*1024) return false
+                        output.write(buffer,0,count)
+                    }
+                }
             } ?: return false
-            if (!targetFile.exists() || targetFile.length() <= 0L) {
-                targetFile.delete()
-                return false
-            }
-            selectedPhotoFile = targetFile
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path,bounds)
+            if(bounds.outWidth<=0 || bounds.outHeight<=0 || bounds.outWidth.toLong()*bounds.outHeight>64000000L) return false
+            draftPhoto?.delete()
+            draftPhoto = file
+            selectedPhotoFile = file
+            return true
+        } catch (_: Exception) { return false }
+        finally { if(draftPhoto != file) file.delete() }
+    }
+
+    private fun commitPhoto(): Boolean {
+        val draft = draftPhoto ?: return true
+        if(owner != com.rehab2.calls.CallContactStore.patient(this)) return false
+        val dir = AacStoragePaths.getIconsPatientDir(this) ?: return false
+        val target = File(dir,"patient_profile_photo."+draft.extension)
+        return runCatching {
+            check(dir.isDirectory || dir.mkdirs())
+            val archive = existingPatientPhotoFile()
+            if(archive != null && archive != target) return false
+            val atomic = android.util.AtomicFile(target)
+            val out = atomic.startWrite()
+            try { draft.inputStream().use { it.copyTo(out) };atomic.finishWrite(out) }
+            catch(e: Exception){ atomic.failWrite(out);throw e }
             true
-        } catch (_: Exception) {
-            false
-        }
+        }.getOrDefault(false)
+    }
+
+    override fun onDestroy() {
+        draftPhoto?.delete()
+        super.onDestroy()
     }
 
     private fun photoExtension(uri: Uri): String {

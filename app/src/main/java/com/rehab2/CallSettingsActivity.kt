@@ -117,6 +117,9 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         text(t("call.videoTitle"))
         button(t("call.back")) { finish() }
         button(t("diagnostics.title")) { startActivity(Intent(this,CallDiagnosticsActivity::class.java)) }
+        if (com.rehab2.workspace.WorkspaceActivity.available(this)) {
+            button(t("workspace.title")) { startActivity(Intent(this, com.rehab2.workspace.WorkspaceActivity::class.java)) }
+        }
         text(t("call.testHelp"))
         if(!com.rehab2.calls.CallBackendAccess.ready(this))text(t("call.backendUnavailable"))
         button(if(com.rehab2.calls.CallNetwork.enabled(this)) t("call.disableTest") else t("call.enableTest")) {

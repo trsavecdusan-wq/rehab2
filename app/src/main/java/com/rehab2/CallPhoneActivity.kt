@@ -203,6 +203,9 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         text(root,t("phone.settings"),26f)
         button(root,t("ui.interfaceLanguage")+": "+t("ui.languageName")){chooseLanguage()}
         button(root,t("diagnostics.title")){startActivity(Intent(this,CallDiagnosticsActivity::class.java))}
+        if (com.rehab2.workspace.WorkspaceActivity.available(this)) {
+            button(root,t("workspace.title")) { startActivity(Intent(this, com.rehab2.workspace.WorkspaceActivity::class.java)) }
+        }
         button(root,t("call.privacyAndTranscript")){androidx.appcompat.app.AlertDialog.Builder(this).setTitle(t("call.privacy")).setMessage(CallTranscription.notice(this)).setPositiveButton(t("call.close"),null).show().also(::rememberPrompt)}
         button(root,t("call.background")){CallPush.setup(this)}
         button(root,t("call.update")){CallUpdates.check(this,true)}

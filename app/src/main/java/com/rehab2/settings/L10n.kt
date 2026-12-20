@@ -76,6 +76,11 @@ object L10n {
         val loaded=linkedMapOf<String,Map<String,String>>()
         for(i in 0 until languages.length()) {val code=languages.getString(i);require(code.matches(Regex("[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*")));require(Locale.forLanguageTag(code).language.isNotBlank())
             val json=JSONObject(c.assets.open("localization/$code.json").bufferedReader().use{it.readText()})
+            val extension=JSONObject(c.assets.open("localization/workspace/$code.json").bufferedReader().use{it.readText()})
+            extension.keys().asSequence().forEach { key ->
+                require(key.startsWith("workspace.") && !json.has(key))
+                json.put(key,extension.getString(key))
+            }
             loaded[code]=json.keys().asSequence().associateWith{json.getString(it)}
         }
         val keys=loaded.getValue("sl").keys;check(loaded.values.all{it.keys==keys&&it.values.all(String::isNotBlank)}){"INCOMPLETE_LANGUAGE_PACK"};packs=loaded

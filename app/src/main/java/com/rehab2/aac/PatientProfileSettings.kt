@@ -54,10 +54,16 @@ data class PatientProfileSettings(
             }
         }
 
-        fun save(context: Context, settings: PatientProfileSettings): Boolean {
+        fun save(context: Context, settings: PatientProfileSettings): Boolean =
+            saveWithChoices(context, settings, null, null, null)
+
+        internal fun saveWithChoices(context: Context, settings: PatientProfileSettings,
+            owner: String?, display: String?, speech: String?): Boolean {
             return try {
                 val normalized = settings.normalized()
-                com.rehab2.patient.ProfileDocument.update(context) { json ->
+                val applyChanges: (org.json.JSONObject) -> Unit = { json ->
+                    if(display!=null){com.rehab2.settings.L10n.requireLanguage(display);json.put("displayLanguage",display)}
+                    if(speech!=null){com.rehab2.settings.L10n.requireLanguage(speech);json.put("speechLanguage",speech)}
                     require(normalized.birthDate==json.optString("birthDate") || normalized.birthDate.isEmpty() ||
                         com.rehab2.patient.PatientDates.validBirthDate(normalized.birthDate)) { "INVALID_BIRTH_DATE" }
                     json
@@ -72,6 +78,8 @@ data class PatientProfileSettings(
                     .put("therapistContact", normalized.therapistContact)
                     .put("shortDescription", normalized.shortDescription)
                 }
+                if(owner==null) com.rehab2.patient.ProfileDocument.update(context) { applyChanges(it) }
+                else com.rehab2.patient.ProfileDocument.update(context,owner) { applyChanges(it) }
                 AacPatientVoiceSettings.saveGender(context, normalized.gender)
                 true
             } catch (_: Exception) {
