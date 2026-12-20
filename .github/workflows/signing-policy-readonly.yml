@@ -6,6 +6,8 @@ on:
       - '.github/workflows/signing-policy-readonly.yml'
       - 'tools/signing_policy_report.py'
       - 'tests/beta-s0/SigningPolicyReportTest.py'
+      - 'docs/distribution/branch-history.json'
+      - 'docs/distribution/reserve-signing.json'
 permissions:
   contents: read
   actions: read
@@ -25,6 +27,8 @@ jobs:
             /tools/remote_signing_review.py
             /tools/verify_private_candidate.py
             /tests/beta-s0/SigningPolicyReportTest.py
+            /docs/distribution/branch-history.json
+            /docs/distribution/reserve-signing.json
       - name: Prove that missing protections cannot grant access
         run: python3 tests/beta-s0/SigningPolicyReportTest.py
       - name: Report only boolean policy results, never request deployment or signing

@@ -15,6 +15,8 @@ F1 vključuje še [vseh 60 osnovnih zahtev](FEATURE_REGISTER.md). Za štiri obst
 
 ## Trenutna kontrolna točka
 
+Razdelitev 74 + 3 + 7 + 4 je potrjena. Prednost ima F1. Ločeni pregled S0.8 v predlogi F1 obsega drugih 73 zahtev, skupni pregled še vedno vseh 87. [Priprava zaščite vej in ločitve odobritve](PROTECTED_SIGNING_1100.md) ostaja brez dejanskega podpisa. DEV04 in DIST01 povezuje [preizkus zasebne dostave](../tests/beta-s0/private-distribution.test.mjs) s sintetično obnovitveno evidenco. [AI20](../tests/beta-s0/test_beta_evidence.py) preveri veljavnost mej tudi pred prvo meritvijo v vsakem od 16 sklopov. Ti preizkusi ne veljajo za fizični sprejem.
+
 Kandidat 1.2.1100 / 11288 ostaja vezan na vir 1f3d84f7. Povrnitev 11289 se preveri za vsak dejanski izvor posebej. Najprej sledi [oddaljeni telefon brez kabla](REMOTE_868.md). V drugem valu se ločeno preverijo druga tablica, drugi telefon istega stika in prva tablica. Potrjenih povezav ne zamenjaj.
 
 - F1 zajema 74 vrstic. Odprti deli AAC02 in SYNC03 zahtevajo potrjeni skupni katalog, primerjavo popisov in preizkus na ločenih kopijah. Pred potrditvijo ni prvega prenosa.

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createServer,request} from 'node:https';
@@ -152,28 +152,67 @@ test('loopback TLS: a page is not a grant to fetch the package after revocation'
 
 import {xiaomiHandler} from '../../tools/private-xiaomi.mjs';
 
+// Exercise the actual Python -> JS boundary with disposable synthetic receipts.
+function inspectRemote(inspection,subject,installationBinding){
+  const root=mkdtempSync(join(tmpdir(),'rehab-intake-'));
+  try{
+    const device='Xiaomi 11T Pro', dir=join(root,device);
+    mkdirSync(dir);
+    const save=(name,value)=>{
+      const data=JSON.stringify(value);
+      writeFileSync(join(dir,name+'.json'),data);
+      return hash(data);
+    };
+    const file='12345678-1234-4567-8123-123456789abc.rhb';
+    const backup=hash('test only'),reader=hash('reader');
+    writeFileSync(join(dir,file),'test only');
+    const {signedSha256:candidate,recoverySha256:recovery,recoveryDifference,installedSha256:original}=inspection;
+    const time=Math.floor(Date.now()/1000);
+    const review=save('rehearsal',{device,subject,installationBinding,backup,candidate,original,recovery,recoveryDifference,
+      packageReceipt:save('package',{...inspection,restored:false,approvedForInstall:false,staged:hash('stage')}),
+      backupReceipt:save('result',{file,status:'VERIFIED_ENCRYPTED_BACKUP',sourceVersionCode:'11056',
+        candidateHash:candidate,readerHash:reader,sha256:backup,bytes:'9',files:'1'}),
+      observedApk:original,observedCode:11056,observedSigner:inspection.certificate,
+      liveCheckedAt:time-2,verifiedAt:time-1,expiresAt:time+60,
+      stationVerified:true,authorizedSession:true,recoveryPayloadVerified:true,settingsCompared:true,
+      offDeviceCopy:true,sourceRechecked:true,storageSufficient:true,privateChannel:true,noUsb:true,
+      remoteConfirmation:true,protectedRemoteRunner:true,codeReservationChecked:true,privateSigningApproved:true,
+      contentRightsVerified:true,noIdentityReplacement:true,noLocalWorkstation:true,keyAvailable:true,
+      restoredSeparately:true,externalVerified:true,interruptionSafe:true,outOfSpaceSafe:true,
+      contentCompared:true,identityChecked:true});
+    save('expected',{subject,installationBinding,candidate,recovery,recoveryDifference,review,reader});
+    return JSON.parse(execFileSync('python3',['tools/check_beta_evidence.py','--candidate','1100',
+      '--reviewed-source',inspection.source,'remote-868',join(dir,'expected.json'),root],{encoding:'utf8'}));
+  }finally{rmSync(root,{recursive:true,force:true})}
+}
+
 test('Xiaomi first: one signed source, separate current user, device, page and download grants',async()=>{
   const prior='095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f';
   const certificate='b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b';
   const source='1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3';
   const version='1.2.1100',code=11288;
-  const deviceReview=hash('intake'),installationBinding=hash('installation'),subject=hash('recipient');
+  const installationBinding=hash('installation'),subject=hash('recipient');
   const recovery=hash('undo'),recoveryDifference=hash('reviewed-delta');
-  const input={...data({deviceReview,installationBinding,subject,prior,recovery,recoveryDifference,
-    certificate,source,version,code}),deviceReview,certificate,source,version,code,lastCode:11056};
+  const input={...data(),certificate,source,version,code,lastCode:11056};
   Object.assign(input.inspection,{source,certificate,installed:['com.rehab2','1.2.868',11056],
     installedSha256:prior,target:['com.rehab2',version,code],recovery:['com.rehab2','1.2.868',11289],
     recoveryDifference});
-  const review={deviceReview,installationBinding,recovery,candidate:artifact,consistent:true,
-    checkedAt:1,expiresAt:20,approvedForInstall:false,fleetApproved:false};
+  const review=inspectRemote(input.inspection,subject,installationBinding);
+  const {deviceReview,checkedAt:base}=review;
+  const from=base+1,until=base+20;
+  const offer=data({deviceReview,installationBinding,subject,prior,recovery,recoveryDifference,
+    certificate,source,version,code,from,until},[{...row,until}]);
+  Object.assign(input,{deviceReview,approval:offer.approval,rights:offer.rights});
   const origin='https://private.invalid', token=Buffer.alloc(32,23).toString('base64url');
   const grant={active:true,subject,installationBinding,deviceReview,artifact,prior,recovery,
-    audience:origin,validFrom:2,expiresAt:18,view:true,download:true};
-  let current=grant, now=10;
+    audience:origin,validFrom:base+2,expiresAt:base+18,view:true,download:true};
+  let current=grant, now=base+10;
   const config={origin,clock:()=>now,review,sessionLookup:async key=>key===hash(token)?current:null};
   const handler=xiaomiHandler(input,config);
-  for(const delta of [{consistent:false},{installationBinding:hash('another phone')},{expiresAt:19},
-      {candidate:hash('different')},{recovery:hash('other')},{fleetApproved:true}]){
+  for(const delta of [{consistent:false},{installationBinding:hash('another phone')},{expiresAt:until-1},
+      {candidate:hash('different')},{recovery:hash('other')},{fleetApproved:true},
+      {subject:hash('different')},{subject:undefined},{minSdk:23},{payloadCount:2},{expiresAt:base+900001},
+      {payloadDigest:hash('other')},{recoveryDifference:hash('other')},{physicallyVerified:true}]){
     assert.throws(()=>xiaomiHandler(input,{...config,review:{...review,...delta}}));
   }
   const cookie='__Host-rehab='+token;
@@ -200,6 +239,6 @@ test('Xiaomi first: one signed source, separate current user, device, page and d
   assert.equal(await get(path),404);
   current={...grant,active:false};
   assert.equal(await get(path),404);
-  current=grant;now=18;
+  current=grant;now=base+18;
   assert.equal(await get(path),404);
 });

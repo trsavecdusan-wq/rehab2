@@ -13,6 +13,10 @@
 5. Preverite zasebno obnovo in izvedite [pregled dokazil](../tools/check_beta_evidence.py) z možnostmi `--candidate 1100 --reviewed-source 1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3 remote-868` ter potema do neodvisnih odtisov in zasebne evidence. Obvezna je preverjena oddaljena postaja. Pregled velja največ 15 minut od zadnjega odčitka. Ne potrdi namestitve ali drugih naprav.
 6. [Vmesnik za zasebni HTTPS](../tools/private-xiaomi.mjs) potrebuje predhodno potrjeno prijavo pri gostitelju. Gostitelj izda naključen 32-bajtni identifikator seje v zapisu base64url kot piškotek __Host-rehab s Secure, HttpOnly, SameSite=Strict, Path=/, brez Domain. Strežnik hrani le odtis identifikatorja. Potrjeni uporabnik in naprava morata ustrezati podpisani ponudbi. Ob vsakem prikazu in prenosu znova preverite preklic in rok. Dostop za ogled ne omogoča samodejnega prenosa. Uporabnik potrdi sistemsko posodobitev. Namestitve ne sprožite ob neujemanjih ali ponudbi odstranitve.
 
+### Povezava pregleda in zasebne dostave
+
+Za 868 morata neodvisna zasebna evidenca in odobreni pregled vsebovati enak `subject` (neprozoren 64-mestni šestnajstiški odtis naključno dodeljene identitete prejemnika, brez e-pošte ali telefonske številke) ter ločen `installationBinding`. Vezava izhaja iz preverjene identitete in dejanske namestitve. Pri prenosu ju preverite tudi v podpisani ponudbi in živi seji. Rezultat `remote-868` pošljite neposredno v zasebni vmesnik. Obvezno se morajo ujemati pregledani APK, obnovitveni par, razlika obnovitve, najnižji SDK, število in odtis pregledanih datotek. Rok ne sme presegati prvotnega 15-minutnega okna. Ob spremembi katere koli od teh vrednosti ponovno preverite prizadeto dokazilo. Zasebnih dokazil ne nalagajte v javni CI. Test uporablja izmišljene podatke in ne odpre kanala za prenos.
+
 ## Zaporedje po varnostni odobritvi
 
 1. Iz nastavitev Androida in aplikacije potrdi model, Android, ime in kodo različice. V zaupanja vrednem zasebnem okolju preveri paket in podpis nameščenega vira ter primerjaj z odobrenim podpisnikom. Če dokaz ni mogoč, zadrži. Ne zahtevaj ključev, PIN-ov ali podatkov v klepetu.

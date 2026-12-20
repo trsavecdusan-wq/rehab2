@@ -3,6 +3,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 
 from protected_signing import REPO, ENVIRONMENT, BRANCH, environment_check
 
@@ -11,6 +12,17 @@ POLICIES = ENV + "/deployment-branch-policies?per_page=100"
 BRANCHES = {key:"branches/" + name for key,name in (
     ("reserved",BRANCH), ("development","codex/development-package-f-g"), ("default","main"))}
 
+RULES = {k: "rules/branches/"+quote(path.removeprefix("branches/"), safe="")
+         for k,path in BRANCHES.items()}
+
+
+def identity_summary(users, actor_id, owner_id):
+    """Report separation, never names, account IDs, permission or approval."""
+    valid = all(type(i) is int and i>0 for i in (actor_id,owner_id))
+    return dict(trigger_is_owner=actor_id==owner_id if valid else None,
+                owner_is_reviewer=owner_id in users if valid and users else None,
+                other_reviewer_available=bool(users-{actor_id}) if valid and users else None)
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -18,7 +30,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def get(path):
-    if path not in (ENV, POLICIES, *BRANCHES.values()):
+    if path not in (ENV, POLICIES, *BRANCHES.values(), *RULES.values()):
         raise ValueError("unapproved endpoint")
     req = urllib.request.Request("https://api.github.com/repos/"+REPO+"/"+path,
         headers={"Accept":"application/vnd.github+json", "User-Agent":"private-policy-check",
@@ -26,14 +38,16 @@ def get(path):
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=15) as response:
             data=json.loads(response.read(512*1024))
-            return (200,data) if isinstance(data,dict) else (0,{})
+            expected = list if path in RULES.values() else dict
+            return (200,data) if isinstance(data,expected) else (0,{})
     except urllib.error.HTTPError as error:
         return error.code,{}
     except (OSError,ValueError):
         return 0,{}
 
 
-def report(fetch):
+def report(fetch, actor_id=None, owner_id=None):
+    users=set()
     status,env=fetch(ENV)
     code,rules=fetch(POLICIES)
     result={"environment_status":status, "branches_status":code,
@@ -51,7 +65,7 @@ def report(fetch):
     result["branch_type"]=len(rows)==1 and rows[0].get("type")=="branch"
     if status==code==200:
         try:
-            environment_check(env,rules)
+            users=environment_check(env,rules)
             result["policy_confirmed"]=True
         except (ValueError,TypeError,KeyError):
             pass
@@ -59,6 +73,16 @@ def report(fetch):
         http,branch=fetch(path)
         result[name+"_status"]=http
         result[name+"_protected"]=branch.get("protected") is True if http==200 else None
+        # A protected flag alone does not say which rules apply. This endpoint
+        # can also evaluate the reserved name before the branch exists.
+        status,active=fetch(RULES[name])
+        needed={"deletion","non_fast_forward"}
+        if name=="reserved":
+            needed.update({"creation","update"})
+        result[name+"_rules_status"]=status
+        result[name+"_rules_present"]=(needed<={r.get("type") for r in active if isinstance(r,dict)}
+                                        if status==200 and isinstance(active,list) else None)
+    result.update(identity_summary(users,actor_id,owner_id))
     return result
 
 
@@ -66,5 +90,6 @@ if __name__=="__main__":
     if (os.getenv("GITHUB_REPOSITORY")!=REPO or os.getenv("GITHUB_ACTIONS")!="true" or
         os.getenv("GITHUB_REF")!="refs/heads/codex/development-package-f-g"):
         raise SystemExit("Hosted development job only")
-    print("POLICY_METADATA",json.dumps(report(get),sort_keys=True))
+    print("POLICY_METADATA",json.dumps(report(get,int(os.getenv("GITHUB_ACTOR_ID") or 0),
+                                         int(os.getenv("GITHUB_REPOSITORY_OWNER_ID") or 0)),sort_keys=True))
     print("Inspection only. No installation, signing or release authorization.")

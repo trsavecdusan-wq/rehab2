@@ -9,6 +9,23 @@
 3. Pod **Required reviewers** izberite enega zaupanja vrednega uporabnika za pregled. Vključite **Prevent self-review**, odkljukajte **Allow administrators to bypass configured protection rules** in shranite zaščito. Odobritev opravi druga oseba od sprožilca. Če manjka druga identiteta, zadržite podpis. Ne dodeljujte dostopa neznanim osebam.
 4. **Environment secrets pustite prazne.** Ne brišite, prestavljajte, razkrivajte ali kopirajte obstoječih skrivnosti. Ne spreminjajte nastavitev za main, oznake izdaj, vidnost projekta ali pravice OTA. Če manjka nastavitev, ne odpirajte dostopa.
 
+## F1 · sprožilec in odobritev
+
+Pri obeh zagonih pregledanega commita 02614709 ([pregled pravil](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50666246640) in [razvojni preizkus](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50666246567)) sta bila začetni in dejanski sprožilec isti uporabniški račun kot lastnik. V pregledanem vzorcu 20 zadnjih ročnih zagonov je bil sprožilec prav tako lastnik. Trenutni povezovalnik nima ukaza za ločeni workflow_dispatch kot namestitev aplikacije. Podpis je zadržan. Ne dodajajte novega računa in ne izključujte preprečevanja samopotrditve.
+
+[GitHub omogoča](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) sprožitev prek obstoječe namestitve GitHub App z dovoljenjem Actions write. Za takšno možnost bi moral upravljavec integracije zagotavljati dejanski [klic pod identiteto aplikacije](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation). Predlog velja samo ob neodvisni odobritvi varnostne politike za avtomatiziranega sprožilca. Brez novih pravic ali poverilnic v tej fazi.
+
+Pri morebitni prihodnji podpori najprej preverite ločen preizkus brez skrivnosti na nenevarni definiciji. Ne uporabite obstoječega Android workflow_dispatch na main. Zahtevajte potrjeno namestitev in identiteto aplikacije, ujemanje dovoljenega vira in izvedenega commita, prvi poskus, enak [actor in triggering_actor](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) ter človeškega potrjevalca z drugim ID. Preverite tudi zgodovino odobritve za ta zagon in okolje. Akter ne sme potrditi svojega postopka ali obvladovati odobritve. Ponovitev opravila, osebni žeton, sprememba avtorja commita ali posredni sprožilec niso dokaz ločitve. Če politika zahteva dve osebi, aplikacija druge osebe ne nadomesti.
+
+### Začasna zaščita pred uvedbo
+
+Po neodvisnem preverjanju računa odprite [Settings → Rules → Rulesets](https://github.com/trsavecdusan-wq/rehab2/settings/rules). V meniju **New ruleset** uporabite **Import a ruleset** za vsako pregledano datoteko posebej ali vnesite ista pravila ročno. Pred shranitvijo preverite natančna imena vej, Active in prazen seznam izjem. [Navodila GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+
+- [branch-history.json](distribution/branch-history.json) za main in codex/development-package-f-g blokira izbris in prisilni prepis. Navadni razvojni zapisi ostanejo mogoči.
+- [reserve-signing.json](distribution/reserve-signing.json) za codex/private-signing začasno prepove ustvarjanje, spremembe, izbris in prisilni prepis. Vklopite samo, če veja še ne obstaja. Za prihodnjo uvedbo je potreben ločeno odobren prehod na pravilo obveznega pregleda in zaščitene spremembe. Ne odpirajte začasnega okna brez zaščite.
+
+Predlogi ne posegajo v oznake izdaj, definicije OTA ali ključe. Prisotnost pravil preveri bralno opravilo s pregledom veljavnih pravil za vsako ime veje. Ne potrdi odsotnosti izjem, celovitosti delovne postaje ali pravice do uporabe ključev. Iz zgodovinske zaščite vej ne sklepajte o osamitvi skrivnosti. Do neodvisnega pregleda vseh poti pisanja in varnega prehoda podpis ostane zaprt.
+
 ## Omejitev sedanjih postopkov
 
 Pregledana [glavna veja](https://github.com/trsavecdusan-wq/rehab2/blob/56ffd1c40e3f2a73c9198fe732bb319a9c304bd7/.github/workflows/android.yml) ima za podpisni artefakt pogoj za vse veje zunaj pull requestov. To velja za zagone z navedeno definicijo. [Razvojna definicija](https://github.com/trsavecdusan-wq/rehab2/blob/9b572b5696f067c8fcd92ec36e7b11ebdc3bbd90/.github/workflows/android.yml) ima strožji pogoj za main. Obe imata ločeno objavo z oznako v*. Obstoječe podpisno opravilo izroči podatke za podpis tudi okolju gradnje. Nobene od teh poti ne uporabljajte za zasebni preizkus.

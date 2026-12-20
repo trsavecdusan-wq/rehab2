@@ -84,6 +84,10 @@ class ModelTests(unittest.TestCase):
         altered=policies[:-1]+[dict(policies[-1],system="e"*64)]
         with self.assertRaises(ValueError):
             gate.model_matrix(altered,samples[:-1],10)
+        for bad in (dict(end=9),dict(runs=1),dict(model=""),dict(start=11),
+                    dict(maxMiB=0),dict(maxP95ms=False),dict(maxExtraMWhPerHour=float("inf"))):
+            with self.assertRaises(ValueError):
+                gate.model_matrix(policies[:-1]+[dict(policies[-1],**bad)],samples[:-1],10)
         policies[-1]["artifact"]="e"*64
         with self.assertRaises(ValueError):
             gate.model_matrix(policies,samples,10)
@@ -178,10 +182,11 @@ class DeviceTests(unittest.TestCase):
         original,undo,delta,identity=gate.ARCHIVE_868,"c"*64,"6"*64,"7"*64
         package=dict(gate.read(p),source=gate.SOURCE_1100,target=list(gate.RESERVED),
                      installed=["com.rehab2","1.2.868",11056], installedSha256=original,
+                     minSdk=24,payloadCount=5,payloadDigest="2"*64,
                      recovery=["com.rehab2","1.2.868",11289],recoveryDifference=delta)
         proof=dict(gate.read(r),original=original,packageReceipt=save(p,package),
                    backupReceipt=save(b,dict(gate.read(b),sourceVersionCode="11056")),
-                   recoveryDifference=delta,installationBinding=identity,liveCheckedAt=4,
+                   recoveryDifference=delta,installationBinding=identity,subject="3"*64,liveCheckedAt=4,
                    observedApk=original,observedCode=11056,observedSigner=gate.HISTORICAL)
         flags=("stationVerified","authorizedSession","recoveryPayloadVerified","settingsCompared",
                "offDeviceCopy","sourceRechecked","storageSufficient","privateChannel","noUsb",
@@ -190,10 +195,14 @@ class DeviceTests(unittest.TestCase):
         proof.update(dict.fromkeys(flags,True))
         def evaluate(**changes):
             expected=dict(self.approved[model],review=save(r,dict(proof,**changes)),recovery=undo,
-                          recoveryDifference=delta,installationBinding=identity)
+                          recoveryDifference=delta,installationBinding=identity,subject="3"*64)
             return gate.remote_868(self.root,expected,10)
         state=evaluate()
         self.assertTrue(state["consistent"])
+        self.assertEqual((state["subject"],state["payloadDigest"],state["payloadCount"],
+                          state["minSdk"],state["recoveryDifference"]),("3"*64,"2"*64,5,24,delta))
+        with self.assertRaises(ValueError):
+            evaluate(subject="9"*64)
         self.assertFalse(state["approvedForInstall"] or state["physicallyVerified"] or state["fleetApproved"])
         for flag in flags:
             with self.assertRaises(ValueError):

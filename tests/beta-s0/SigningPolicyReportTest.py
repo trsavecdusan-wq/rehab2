@@ -22,6 +22,8 @@ class PolicyTest(unittest.TestCase):
                 return 200,self.env
             if path==check.POLICIES:
                 return 200,self.policy
+            if path in check.RULES.values():
+                return 200,[{"type":"deletion"},{"type":"non_fast_forward"}]
             self.assertIn(path,check.BRANCHES.values())
             return 404,{}
         result=check.report(fixture)
@@ -44,6 +46,31 @@ class PolicyTest(unittest.TestCase):
         self.assertFalse(result["policy_confirmed"])
         for code in (0,403,404):
             self.assertFalse(check.report(lambda path:(code,{}))["policy_confirmed"])
+
+    def test_no_self_approval_or_inference_from_login(self):
+        same=check.identity_summary({7},7,7)
+        self.assertTrue(same["trigger_is_owner"] and same["owner_is_reviewer"])
+        self.assertFalse(same["other_reviewer_available"])
+        self.assertTrue(check.identity_summary({7},8,7)["other_reviewer_available"])
+        self.assertIsNone(check.identity_summary({7},None,7)["trigger_is_owner"])
+        self.assertIsNone(check.identity_summary(set(),7,7)["owner_is_reviewer"])
+        self.assertIsNone(check.identity_summary({7},True,7)["other_reviewer_available"])
+
+    def test_branch_proposals_are_narrow_and_inert(self):
+        report=self.inspect()
+        self.assertTrue(report["development_rules_present"])
+        self.assertFalse(report["reserved_rules_present"])
+        self.assertIsNone(check.report(lambda p:(403,{}))["default_rules_present"])
+        root=Path(__file__).resolve().parents[2]/"docs"/"distribution"
+        for name,targets,restrictions in [
+            ("branch-history",["main","codex/development-package-f-g"],set()),
+            ("reserve-signing",["codex/private-signing"],{"creation","update"})]:
+            item=json.loads((root/(name+".json")).read_text())
+            self.assertEqual(item["target"],"branch")
+            self.assertEqual(item["enforcement"],"active")
+            self.assertEqual(item["bypass_actors"],[])
+            self.assertEqual(item["conditions"],{"ref_name":{"include":["refs/heads/"+b for b in targets],"exclude":[]}})
+            self.assertEqual({rule["type"] for rule in item["rules"]},restrictions|{"deletion","non_fast_forward"})
 
     def test_disallow_other_paths(self):
         for path in ("actions/secrets","actions/variables","environments","/","../actions"):

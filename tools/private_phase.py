@@ -45,7 +45,9 @@ def selection(phase, mapping, rows):
                 "Only blank physical templates are permitted")
         copy=row.copy()
         if row[1]=="S0.8":
-            copy[3]="Ločena odločitev o zasebnem preizkusu po pregledu F1. Celotni sprejem ostane odprt. "+row[3]
+            copy[3]=(f"Preglej vseh {len(mapping[phase])-1} drugih zahtev F1, odprte pogoje in dokaze "
+                     "štirih naprav. Potrebna je ločena odločitev uporabnika za zasebni preizkus. "
+                     "Skupni sprejem 88 zahtev ostane ločen.")
         if row[1]=="DIST01":
             copy[3]+=" Obvezno tudi dovoljenje za zasebno rabo vsake vključene vsebine."
         result.append(copy)
@@ -59,7 +61,8 @@ def verify(core,extensions,phase=None):
     with (DOCS/"BETA_1_PHYSICAL_88.csv").open(newline="",encoding="utf-8") as f:
         header,*rows=csv.reader(f,strict=True)
     views={p:selection(p,mapping,rows) for p in PHASES}
-    require(views["F1"][-1][1]=="S0.8","Private review order")
+    require(views["F1"][-1][1]=="S0.8" and "73 drugih zahtev F1" in views["F1"][-1][3]
+            and "87" in rows[-1][3],"Private and overall review scopes must stay separate")
     if phase:
         writer=csv.writer(sys.stdout,quoting=csv.QUOTE_ALL)
         writer.writerows([header,*views[phase]])

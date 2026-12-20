@@ -39,22 +39,32 @@ def positive(x):
     return x
 
 
-def model_report(policy, sample, now):
-    # The limits must come from an independent prior review, never from the measurements.
-    keys = {"device", "artifact", "model", "language", "channel", "system"}
+MODEL_SCOPE = {"device", "artifact", "model", "language", "channel", "system"}
+
+
+def model_policy(policy, now):
+    # Validate even the unmeasured cells of the prior independent review.
+    keys = MODEL_SCOPE
     require(set(policy) == keys | {"start", "end", "runs", "maxP95ms", "maxMiB", "minSeconds",
                                    "maxExtraMWhPerHour"}, "policy")
-    require(set(sample) == keys | {"measuredAt", "latencyMs", "peakMiB", "baselineMWh",
-                                   "assistedMWh", "seconds"}, "measurements")
-    require(all(policy[k] == sample[k] for k in keys), "different scope")
+    for limit in ("maxP95ms","maxMiB","minSeconds","maxExtraMWhPerHour"):
+        positive(policy[limit])
+    require(type(policy["runs"]) is int and 20 <= policy["runs"] <= 10000 and
+            positive(policy["start"]) <= positive(now) < positive(policy["end"]), "measurement policy")
     for k in ("artifact", "model", "system"):
         digest(policy[k])
     require(policy["device"] in FLEET and policy["language"] in ("sl", "uk")
             and policy["channel"] in ("call", "ambient"), "unsupported scope")
-    require(positive(policy["start"]) <= positive(sample["measuredAt"]) <= now < positive(policy["end"]), "time")
+
+
+def model_report(policy, sample, now):
+    model_policy(policy, now)
+    require(set(sample) == MODEL_SCOPE | {"measuredAt", "latencyMs", "peakMiB", "baselineMWh",
+                                         "assistedMWh", "seconds"}, "measurements")
+    require(all(policy[k] == sample[k] for k in MODEL_SCOPE), "different scope")
+    require(policy["start"] <= positive(sample["measuredAt"]) <= now, "time")
     values = sample["latencyMs"]
-    require(type(policy["runs"]) is int and isinstance(values, list)
-            and 20 <= policy["runs"] <= len(values) <= 10000, "sample size")
+    require(isinstance(values, list) and policy["runs"] <= len(values) <= 10000, "sample size")
     ordered = sorted(positive(v) for v in values)
     p95 = ordered[math.ceil(0.95 * len(values))-1]
     duration = positive(sample["seconds"])
@@ -95,6 +105,7 @@ def model_matrix(policies, samples, now):
     for key in sorted(scope):
         name="/".join(key)
         if key not in samples:
+            model_policy(policies[key], now)
             reports[name]={"measurementsWithinLimits":False,"status":"NOT_TESTED"}
         else:
             reports[name]=model_report(policies[key],samples[key],now)
@@ -174,6 +185,14 @@ def remote_868(root, expected, now):
             proof["observedApk"] == ARCHIVE_868 and proof["observedSigner"] == HISTORICAL and
             proof["observedCode"] == 11056 and type(proof["observedCode"]) is int,
             "missing independent installation evidence")
+    # The recipient is an opaque, independently verified account binding. It must
+    # not be inferred from the model name or from a browser session alone.
+    require(proof["subject"] == digest(expected["subject"]) and
+            len({proof["subject"], proof["installationBinding"], proof["candidate"],
+                 proof["recovery"], proof["original"], HISTORICAL}) == 6, "recipient scope")
+    require(type(package["minSdk"]) is int and package["minSdk"]>=21 and
+            type(package["payloadCount"]) is int and package["payloadCount"]>0 and
+            digest(package["payloadDigest"]), "missing inspected payload metadata")
     for flag in ("protectedRemoteRunner", "codeReservationChecked", "privateSigningApproved",
                  "contentRightsVerified", "noIdentityReplacement", "noUsb", "noLocalWorkstation"):
         require(proof[flag] is True, "incomplete remote evidence")
@@ -181,7 +200,10 @@ def remote_868(root, expected, now):
             proof["expiresAt"] - proof["liveCheckedAt"] <= 900, "refresh remote inspection")
     return dict(consistent=True, approvedForInstall=False, physicallyVerified=False,
                 deviceReview=expected["review"], fleetApproved=False,
-                installationBinding=proof["installationBinding"], candidate=proof["candidate"],
+                subject=proof["subject"], installationBinding=proof["installationBinding"],
+                payloadCount=package["payloadCount"], payloadDigest=package["payloadDigest"],
+                minSdk=package["minSdk"], recoveryDifference=package["recoveryDifference"],
+                candidate=proof["candidate"],
                 recovery=proof["recovery"], checkedAt=math.ceil(proof["verifiedAt"]*1000),
                 expiresAt=math.floor(proof["expiresAt"]*1000))
 

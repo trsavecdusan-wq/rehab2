@@ -21,9 +21,14 @@ export function xiaomiHandler(input,{origin,sessionLookup,review,clock=Date.now}
   const {subject,installationBinding,deviceReview,from,until}=offer;
   check(fingerprint(subject) && fingerprint(installationBinding) && subject!==installationBinding &&
     review.consistent===true && review.fleetApproved===false && review.approvedForInstall===false &&
+    review.physicallyVerified===false && review.subject===subject &&
     review.deviceReview===deviceReview && review.installationBinding===installationBinding &&
+    review.minSdk===input.minSdk && review.payloadCount===input.inspection.payloadCount &&
+    review.payloadDigest===input.inspection.payloadDigest &&
+    review.recoveryDifference===offer.recoveryDifference &&
     review.candidate===offer.sha256 && review.recovery===offer.recovery &&
     Number.isSafeInteger(review.checkedAt) && Number.isSafeInteger(review.expiresAt) &&
+    review.checkedAt>0 && review.expiresAt-review.checkedAt<=900000 &&
     from>=review.checkedAt && until<=review.expiresAt && until-from<=900000);
   return privateHandler(input,async(req,scope)=>{
     const h=req.headers;
