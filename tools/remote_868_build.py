@@ -40,7 +40,10 @@ def compile_set(work):
     cert = hashlib.sha256(sp.check_output(["keytool","-exportcert","-keystore",ks,"-alias","fixture",
                             "-storepass:env","ANDROID_KEYSTORE_PASSWORD"],env=env)).hexdigest()
     require(cert != HISTORICAL, "unexpected certificate")
-    if os.getenv("ONLY_LAYOUT")!="1":
+    side = os.getenv("SIDE_LAB")=="1"
+    if side:
+        require(os.getenv("ONLY_LAYOUT")!="1" and os.getenv("PROFILE_DIAGNOSTIC")!="1", "mixed labs")
+    if os.getenv("ONLY_LAYOUT")!="1" and not side:
         import remote_868_probe
         remote_868_probe.build(work,sdk,ks,env,out/"probe.apk")
     for folder, source in [("previous","8c8e3fe055cda6800208c66dac8f6783771daa93"),
@@ -62,6 +65,12 @@ def compile_set(work):
         dst = out/f"{number}.apk"
         shutil.copyfile(app/"build/outputs/apk/release/app-release.apk", dst)
         require(inspect(dst, sdk, cert, sha(dst))==("com.rehab2",label,number), "manifest mismatch")
+        if side:
+            from remote_868_side import compile_trial
+            require(number==11046, "expected reference fixture")
+            compile_trial(out, sdk, cert, work)
+            (out/"pin").write_text(json.dumps({"11046":sha(dst),"trial":sha(out/"trial.apk")}))
+            return
         if number==11288:
             payload = contents(dst)
             assets = {k:v for k,(_,v) in payload.items() if k.startswith("assets/")}

@@ -138,6 +138,10 @@ def main():
         if preflight:
             print("Empty offline Android 14 available")
             return
+        if "trial" in pins:
+            from remote_868_side import exercise
+            exercise(out, pins, adb, sh, offline)
+            return
         initial = None
         # A harmless canary in the app's external files, on the empty guest only.
         marker="/sdcard/Android/data/com.rehab2/files/f1-858-test.txt"
