@@ -59,6 +59,7 @@ jobs:
           LAB_HOST: ${{ runner.environment }}
         run: |
           set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" </dev/null >/dev/null
           python3 -u lab/tools/remote_868_build.py
       - name: Android 14 offline phone and tablet
@@ -66,8 +67,9 @@ jobs:
           LAB_HOST: ${{ runner.environment }}
         run: |
           set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           test -c /dev/kvm || { echo "KVM unavailable"; exit 1; }
-          if ! test -w /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          if ! test -w /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
           image="system-images;android-34;default;x86_64"
           sdkmanager emulator "$image" </dev/null >/dev/null
           echo no | avdmanager create avd -n disposable868 -k "$image" >/dev/null
