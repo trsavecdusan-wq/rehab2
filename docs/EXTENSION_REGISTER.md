@@ -16,12 +16,12 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 | SET02 | Čarovnik za priključitev | DELNO | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
 | SET03 | Individualna nastavitev | DELNO | Potrjen ločen jezik prikaza in govora, mreža, slike, sposobnosti in veljaven skrbniški dostop. |
 | SET04 | Več profilov na napravi | DELNO | Uporabnik varno menja le svoje paciente. En kontakt lahko sodeluje z več pacienti. |
-| DIST01 | Stalna spletna stran | NAROČENO | Samo odobren podpisan redni APK, preverjen odtis in datoteka. Brez samodejne namestitve ali objave. |
-| DIST02 | Zasebna koda in Google Play | NAROČENO | Ločene pravice za kodo in izid, kontinuiteta podpisa in preizkus prehoda iz zasebne namestitve. |
+| DIST01 | Stalna spletna stran | DELNO | Samo odobren podpisan redni APK, preverjen odtis in datoteka. Brez samodejne namestitve ali objave. |
+| DIST02 | Zasebna koda in Google Play | DELNO | Ločene pravice za kodo in izid, kontinuiteta podpisa in preizkus prehoda iz zasebne namestitve. |
 | LIC01 | Pravice na profil | DELNO | DEMO, BASIC, PRO in PROFESSIONAL. Ena pravica za odobrene naprave pacienta. Vloge so ločene od paketa. |
 | LIC02 | Brezplačna in trajna pravica | DELNO | Povabljeni kontakt ima osnovni dostop brez plačila. Individualna trajna izjema samo za preverjeni ID in brez osebnega imena v kodi. |
 | LIC03 | Nedotakljiva osnova | DELNO | Tudi ob izteku ali izpadu ostanejo komunikacija, nujne funkcije in lastni podatki. Odjemalec si ne more sam podeliti pravic. |
-| LIC04 | Izvor in licenčni pregled | NAROČENO | Za vsak vir evidenca dovoljenj za delo, prilagajanje, redistribucijo, atribucijo in trženje. Nejasno ostane zadržano. |
+| LIC04 | Izvor in licenčni pregled | DELNO | Za vsak vir evidenca dovoljenj za delo, prilagajanje, redistribucijo, atribucijo in trženje. Nejasno ostane zadržano. |
 | ORG01 | Ustanove in oddelki | DELNO | Ločene ustanove, oddelki, sobe, naprave in pacienti. Dve pooblaščeni tablici vidita isti seznam brez vnaprejšnje omejitve števila pacientov. |
 | ORG02 | Osebje in dostop | DELNO | Identiteta zaposlenega je ločena od naprave. Izmena, omejeno nadomeščanje in takojšen preklic na vseh odjemalcih. |
 | ORG03 | Skupni kontakt osebja | DELNO | Pacient pošlje slikovno zahtevo ali kliče svoj oddelek. Prepoved medoddelčnega razkritja. |
@@ -44,3 +44,11 @@ Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in nji
 - SET01–03 · setup-plan.test preveri 25 izvornih ID, zavrnitev prepisovanja, različna jezika in isti vhod za QR in povezavo. Manjkajo dejanski zasloni, lokalna atomska potrditev v seji in povezava s skenerjem.
 - ORG01–03 in DESK01–04 · ward-desk.test preveri oddelke in izmene, ponovitev, rezervno osebje, dva odjemalca SQLite, prekinitev in dve aktivni zahtevi. Brez produkcijskega obveščanja, meritev obremenitve, dejanskih video tokov ali nujne uporabe.
 - DEV04 · [zadržan preizkus 868](REMOTE_868.md). Za DEV05 sta poleg četrte naprave potrebna potrjena uskladitev kataloga ter primerjava zasebnih kopij.
+- MOD01 · [2075f3bd · devet jeder Androida](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50579694398). Uspelo preverjanje devetih pogodb iz izvorne kode in 24 testov sinhronizacije. Brez prevajanja APK in brez trditve o fizičnem delovanju.
+- DIST01/02 in LIC04 · [predloga in popis za presojo](DISTRIBUTION_AND_RIGHTS.md). Brez javnega naslova za prenos, objave, preverjanja pravic za posamezne datoteke ali prijave v trgovino.
+
+### Razvojno stanje po 231b3e02
+
+**PARTIAL.** [Stalna pravila](../AGENTS.md) in [arhitektura](MODULAR_ARCHITECTURE.md) veljajo za vseh 60 osnovnih zahtev in 28 dodatkov. Preverjeni izvor kandidata 1094 ostaja nespremenjen. Razvojni HEAD ni njegova zamenjava. Brez novega APK, namestitve, spremembe produkcije ali OTA.
+
+Odprto ostaja povezovanje odobrenih sej s storitvami, uporabniški vmesnik, sprožanje obvestil in prenos medijev. Sprememba ProfileExchange.kt še nima dokaza gradnje Android. Posodabljanje vseh podatkovnih paketov, neodvisna namestitev strežniških delov in fizični sprejem še niso potrjeni. Številk ponovljenih testov ne seštevaj.
