@@ -48,6 +48,11 @@ def compile_set(work):
     side = os.getenv("SIDE_LAB")=="1"
     if side:
         require(os.getenv("ONLY_LAYOUT")!="1" and os.getenv("PROFILE_DIAGNOSTIC")!="1", "mixed labs")
+    cold = os.getenv("COLD_868")=="1"
+    if cold:
+        require(version=="868" and not side and os.getenv("CONTACT_FIXTURE")=="1"
+                and os.getenv("ONLY_LAYOUT")!="1" and os.getenv("RECOVERY_INVENTORY")!="1",
+                "cold lab requires only the synthetic contact and reviewed candidate")
     inventory = os.getenv("RECOVERY_INVENTORY")=="1"
     if inventory:
         require(version=="868" and not side, "wrong origin")
@@ -62,6 +67,10 @@ def compile_set(work):
         require(not run("git","-C",folder,"status","--porcelain").strip(), "modified checkout")
     for folder, label, number in [("previous",live[1],code), ("candidate",RESERVED[1],11288),
                                   ("previous",undo[1],undo[2])]:
+        if cold and number==11289:
+            from remote_868_cold import compile_reader
+            compile_reader(out, sdk, ks, env)
+            return
         if inventory and number!=11289:
             continue
         if os.getenv("ONLY_LAYOUT")=="1" and number!=11288:

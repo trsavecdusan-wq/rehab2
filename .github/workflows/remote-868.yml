@@ -28,6 +28,7 @@ jobs:
             /tools/remote_868_*.py
             /tools/restore_858.py
             /tools/guest-isolated.sh
+            /tests/beta-s0/backup-reader/
             /tests/beta-s0/side1100/
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -78,6 +79,7 @@ jobs:
     timeout-minutes: 30
     env:
       LAB_ORIGIN: ${{ contains(github.event.head_commit.message, '[from-868]') && '868' || '858' }}
+      COLD_868: ${{ contains(github.event.head_commit.message, '[cold-868]') && '1' || '0' }}
       CONTACT_FIXTURE: ${{ contains(github.event.head_commit.message, '[contact-view]') && '1' || '0' }}
       PROFILE_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[art-evidence]') && '1' || '0' }}
       INSPECT_FIXTURE: ${{ contains(github.event.head_commit.message, '[side-inspection]') && '1' || '0' }}

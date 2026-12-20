@@ -171,6 +171,12 @@ def main():
         _, _, live, _ = origin_for("868" if "11056" in pins else "858")
         code = live[2]
         require(not ("11056" in pins and "11046" in pins), "ambiguous starting APK")
+        if "cold" in pins:
+            require(contact and code==11056 and set(pins)=={"11056","11288","cold","role","probe"},
+                    "wrong cold lab scope")
+            from remote_868_cold import exercise
+            exercise(out, pins, tool, SERIAL, adb, sh, offline, surface)
+            return
         marker="/sdcard/Android/data/com.rehab2/files/f1-recovery-test.txt"
         layouts = []
         launches = []
