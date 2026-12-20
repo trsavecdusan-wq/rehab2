@@ -125,7 +125,7 @@
       "encrypted_database": 2
     },
     "app/src/main/java/com/rehab2/aac/PatientProfileSettings.kt": {
-      "profile_document": 2
+      "profile_document": 3
     },
     "app/src/main/java/com/rehab2/aac/ScheduledReports.kt": {
       "preferences_typed_write": 2
@@ -345,7 +345,8 @@
     },
     "app/src/main/java/com/rehab2/PatientSetupWizardActivity.kt": {
       "preferences_open": 1,
-      "preferences_typed_write": 2
+      "preferences_typed_write": 2,
+      "file_write": 1
     },
     "app/src/main/java/com/rehab2/PersonalIconDisplayActivity.kt": {
       "preferences_typed_write": 1

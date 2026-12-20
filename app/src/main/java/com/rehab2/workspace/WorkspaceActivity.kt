@@ -28,6 +28,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
     private var pending = ""
     private var generation = 0
     private var video: WardVideo? = null
+    private var snapshot = ""
     private var active = false
     private lateinit var alert: WardAlert
 
@@ -41,6 +42,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
         })
     }
     private fun page(title: String) {
+        snapshot=""
         list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,24,20,20) }
         setContentView(ScrollView(this).apply { addView(list) })
         label(t(title))
@@ -90,7 +92,7 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             val result=runCatching { client.send(selected,op,body) }
             runOnUiThread {
                 if (!active || epoch!=token || isFinishing) return@runOnUiThread
-                result.onSuccess(done).onFailure {
+                result.mapCatching(done).onFailure {
                     alert.clear()
                     page("failed")
                     button("refresh"){ if (pending.isNotEmpty() && role=="patient") status() else openRole() }
@@ -132,8 +134,14 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
                 label(t("plan")+" · "+view.getString("plan"))
                 if(role=="caregiver") {
                     button("devices"){ devices() }
-                    if(view.optBoolean("localMatch"))button("setup"){
-                        startActivity(Intent(this,com.rehab2.PatientSetupWizardActivity::class.java))
+                    if(view.optBoolean("localMatch") && !CallNetwork.peer(this))button("setup"){
+                        com.rehab2.security.AdminAccess.require(this) {
+                            if(active && role=="caregiver")send("menu"){ fresh ->
+                                if (fresh.optBoolean("localMatch") && fresh.optString("role")=="caregiver")
+                                    startActivity(Intent(this,com.rehab2.PatientSetupWizardActivity::class.java))
+                                else leaveAndReturn()
+                            }
+                        }
                     }
                 }
                 if(role=="patient"){
@@ -168,9 +176,13 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
     }
+    private fun leaveAndReturn(){ leave();choose() }
     private fun dashboard() {
         send("dashboard"){ data ->
+            val current=data.toString()
+            if(snapshot==current){ later { dashboard() };return@send }
             page(role)
+            snapshot=current
             val rows=data.getJSONArray("requests")
             if(rows.length()==0)alert.clear()
             for(i in 0 until rows.length()){

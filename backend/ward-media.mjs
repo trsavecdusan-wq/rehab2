@@ -23,10 +23,12 @@ export function wardMedia(desk,ice,now=Date.now){
     const snapshot=await desk.run(org,ward,(w,time,s)=>{
       const c=w.jobs[b.id];requireState(c);
       if(patient){
-        requireState(c.patient===profile && c.origin===device &&
+        requireState(c.patient===profile && c.origin===device && c.subject===principal &&
           s.patients[profile]?.roles[principal]?.includes('patient'));
       }else requireState(role==='employee'&&member(w,principal,device,time)&&
         c.device===device&&c.employee===principal);
+      if(patient && c.state!=='closed' && (operation==='status' ||
+          (operation==='poll'&&generation===c.generation)))c.originUntil=time+60000;
       if(operation==='status'&&patient)return {state:c.state,generation:c.generation};
       requireState(Number.isSafeInteger(generation)&&generation===c.generation,409);
       if(operation==='end'){

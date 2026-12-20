@@ -330,7 +330,8 @@
       "uses": [
         "call-ice",
         "patient-devices",
-        "ward-media"
+        "ward-media",
+        "workspace-identity"
       ],
       "test": "workspace.test.mjs",
       "target": "isolated",
@@ -349,6 +350,19 @@
       "test": "workspace.test.mjs",
       "target": "isolated",
       "maxLines": 180
+    },
+    "workspace-identity": {
+      "responsibility": "Revocable server-approved device and principal bindings",
+      "version": 1,
+      "api": [
+        "sessionDirectory"
+      ],
+      "uses": [
+        "patient-devices"
+      ],
+      "test": "workspace.test.mjs",
+      "target": "isolated",
+      "maxLines": 100
     }
   }
 }

@@ -31,5 +31,8 @@
   "workspace.confirm": "Potrdi",
   "workspace.cancel": "Prekliči",
   "workspace.working": "Povezovanje …",
-  "workspace.unavailable": "Za ta profil ni varno povezane lokalne kopije."
+  "workspace.unavailable": "Za ta profil ni varno povezane lokalne kopije.",
+  "workspace.preview": "Predogled pred shranjevanjem",
+  "workspace.left": "Upravljanje na levi",
+  "workspace.right": "Upravljanje na desni"
 }

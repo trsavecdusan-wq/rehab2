@@ -31,5 +31,8 @@
   "workspace.confirm": "Підтвердити",
   "workspace.cancel": "Скасувати",
   "workspace.working": "З’єднання …",
-  "workspace.unavailable": "Для цього профілю немає безпечно прив’язаної локальної копії."
+  "workspace.unavailable": "Для цього профілю немає безпечно прив’язаної локальної копії.",
+  "workspace.preview": "Перегляд перед збереженням",
+  "workspace.left": "Керування ліворуч",
+  "workspace.right": "Керування праворуч"
 }

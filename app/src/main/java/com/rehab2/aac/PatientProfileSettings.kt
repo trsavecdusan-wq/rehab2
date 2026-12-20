@@ -55,13 +55,14 @@ data class PatientProfileSettings(
         }
 
         fun save(context: Context, settings: PatientProfileSettings): Boolean =
-            saveWithChoices(context, settings, null, null, null)
+            saveWithChoices(context, settings, null, null, null, null)
 
         internal fun saveWithChoices(context: Context, settings: PatientProfileSettings,
-            owner: String?, display: String?, speech: String?): Boolean {
+            owner: String?, display: String?, speech: String?, controls: String?): Boolean {
             return try {
                 val normalized = settings.normalized()
                 val applyChanges: (org.json.JSONObject) -> Unit = { json ->
+                    if(controls!=null){ require(controls=="left" || controls=="right");json.put("controlsSide",controls) }
                     if(display!=null){com.rehab2.settings.L10n.requireLanguage(display);json.put("displayLanguage",display)}
                     if(speech!=null){com.rehab2.settings.L10n.requireLanguage(speech);json.put("speechLanguage",speech)}
                     require(normalized.birthDate==json.optString("birthDate") || normalized.birthDate.isEmpty() ||

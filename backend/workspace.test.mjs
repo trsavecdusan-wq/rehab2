@@ -1,7 +1,9 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,randomUUID} from 'node:crypto';
+import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto';
 import {createBackend} from './server.mjs';
+import {sessionDirectory} from './workspace-identity.mjs';
 import {createWorkspace} from './workspace.mjs';
 import {ProfileAccess} from './profile-access.mjs';
 import {WardDesk} from './ward-desk.mjs';
@@ -110,4 +112,67 @@ test('four simultaneous Android WebRTC pages in both directions with two additio
   assert.equal((await post('s0','dashboard')).requests[0].id,'job4');
   await accept(0,4);
   assert.equal((await post('admin','stats')).waiting,1);
+});
+
+test('revocation and abandoned patient devices free the staff slot without waiting for a media write',async t=>{
+  const {post,ask,accept,advance,tokens,users}=await fixture(t);
+  await ask(0);await accept(0);
+  await post('owner','revoke',{id:users[tokens.p0][0].device});
+  await assert.rejects(post('s0','poll',{id:'job0',generation:1}),/409/);
+  assert.equal((await post('admin','stats')).active,0);
+  await ask(1);await accept(1);
+  await assert.rejects(post('p1','request',{id:'double'}));
+  advance(29000);
+  await post('s1','poll',{id:'job1',generation:1});
+  await post('p1','poll',{id:'job1',generation:1});
+  advance(29000);await post('s1','poll',{id:'job1',generation:1});
+  advance(29000);await post('s1','poll',{id:'job1',generation:1});
+  advance(4000);
+  await assert.rejects(post('s1','poll',{id:'job1',generation:1}),/409/);
+  assert.equal((await post('admin','stats')).active,0);
+});
+
+// Independent of profile IDs, a session needs a current server approval.
+test('directory resolves authenticated roles only, expiring admin sessions and revocation without a reconnect',async()=>{
+  let now=5;
+  const token=randomUUID(),digest=createHash('sha256').update(token).digest('hex');
+  const scope={approved:true,key:'one',role:'caregiver',profile:'a'};
+  const record={principal:'owner',device:'device',revoked:false,expiresAt:100,adminUntil:10,
+    scopes:[scope,{...scope,key:'two',profile:'b',role:'contact'},{...scope,key:'three',approved:false}]};
+  const resolve=sessionDirectory(async key=>key===digest?record:null,()=>now);
+  assert.deepEqual(await resolve(randomUUID()),[]);
+  assert.deepEqual((await resolve(token)).map(x=>x.key),['one','two']);
+  now=10;
+  assert.deepEqual((await resolve(token)).map(x=>x.key),['two']);
+  record.revoked=true;
+  assert.deepEqual(await resolve(token),[]);
+  record.revoked=false;record.scopes.push({...scope,key:'two'});
+  assert.deepEqual(await resolve(token),[]);
+  record.scopes.pop();now=100;
+  assert.deepEqual(await resolve(token),[]);
+});
+
+test('Android client and workspace share operations, translations and compact phone dimensions',()=>{
+  const read=p=>readFileSync(new URL('../app/src/main/'+p,import.meta.url),'utf8');
+  const src=name=>read('java/com/rehab2/workspace/'+name+'.kt');
+  const ui=src('WorkspaceActivity'),client=src('WorkspaceClient'),video=src('WardVideo');
+  const choices=lang=>JSON.parse(read('assets/localization/workspace/'+lang+'.json'));
+  const sl=choices('sl'),uk=choices('uk');
+  assert.deepEqual(Object.keys(sl).sort(),Object.keys(uk).sort());
+  assert.ok(Object.values(uk).every(s=>s.trim())&&Object.values(sl).every(s=>s.trim()));
+  for(const [,key] of ui.matchAll(/\b(?:t|button|page)\("([A-Za-z]+)"/g))assert.ok(sl['workspace.'+key],key);
+  for(const [,op] of ui.matchAll(/\bsend\("([A-Za-z]+)"/g))assert.ok(client.includes('"'+op+'"'),op);
+  assert.match(video,/transcription",false/);
+  assert.ok(!video.includes('deviceToken(')&&!video.includes('LiveBackend.save'));
+  assert.ok(client.includes('boundOrigin = origin') && client.includes('BuildConfig.DEBUG'));
+  assert.match(read('AndroidManifest.xml'),/workspace.WorkspaceActivity" android:exported="false"/);
+  const dims=folder=>Object.fromEntries([...read('res/'+folder+'/communicator.xml')
+    .matchAll(/name="communicator_(\w+)">(\d+)dp/g)].map(([,name,n])=>[name,Number(n)]));
+  const compact=dims('values'),wide=dims('values-w480dp');
+  assert.equal(wide.side,24);
+  for(const width of [320,360,411]){
+    assert.ok((width-2*compact.side-12)/6>=48);
+    assert.ok((width-2*compact.side-8)*0.425-8-compact.flag>64);
+  }
+  assert.equal(read('res/layout/activity_main.xml').match(/android:id="@\+id\/tileAac/g).length,16);
 });

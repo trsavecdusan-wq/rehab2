@@ -82,6 +82,10 @@ export class WardDesk{
       w.devices[device]={employee,until:0};
     });
   }
+  checkAssignment(org,ward,employee,device){
+    ids(employee,device);
+    return this.run(org,ward,(w,now)=>check(w.devices[device]?.employee===employee&&authorized(w,employee,now)));
+  }
   heartbeat(org,ward,employee,device){
     ids(employee,device);
     return this.run(org,ward,(w,now)=>{
@@ -107,13 +111,18 @@ export class WardDesk{
     if(symbol!==null)ids(symbol);
     return this.run(org,ward,(w,now,s)=>{
       check(w.patients[patient] && s.patients[patient].roles[principal]?.includes('patient'));
+      if(origin!==null){
+        const device=s.patients[patient].devices[origin];
+        check(device&&!device.revoked,'DEVICE_UNAVAILABLE');
+      }
       const prior=w.jobs[id];
       if(prior){
         check(prior.patient===patient && prior.origin===origin && prior.symbol===symbol,'REQUEST_CONFLICT');
         return {id,state:prior.state,duplicate:true};
       }
+      if(origin!==null)check(!array(w.jobs).some(c=>c.patient===patient && c.state!=='closed'),'ALREADY_REQUESTED');
       s.queueOrder=(s.queueOrder??0)+1;
-      w.jobs[id]={id,patient,symbol,origin,order:s.queueOrder,at:now,receivedAt:null,
+      w.jobs[id]={id,patient,symbol,origin,subject:principal,originUntil:now+60000,order:s.queueOrder,at:now,receivedAt:null,
         state:'waiting',ringing:[],generation:0,urgent:false,history:[]};
       return {id,state:'waiting',duplicate:false};
     });

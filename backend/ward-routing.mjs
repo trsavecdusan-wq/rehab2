@@ -17,6 +17,15 @@ export function tick(s,now){
   for(const w of array(s.wards)){
     for(const c of array(w.jobs)){
       if(c.state==='closed')continue;
+      if(c.origin!=null){
+        const p=s.patients?.[c.patient];
+        // A disabled origin must not retain an active staff session. A lost
+        // network has a grace period while the same device recovers.
+        if(!p?.devices[c.origin] || p.devices[c.origin].revoked ||
+           !p.roles[c.subject]?.includes('patient') || now>=c.originUntil){
+          c.state='closed';c.closedAt=now;c.ringing=[];continue;
+        }
+      }
       if(c.state==='active'){
         if(!member(w,c.employee,c.device,now)){
           // Keep the reservation through a short reconnect. After the lease

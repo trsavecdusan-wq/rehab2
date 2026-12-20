@@ -1,0 +1,8 @@
+<resources>
+    <dimen name="communicator_side">24dp</dimen>
+    <dimen name="communicator_bottom">24dp</dimen>
+    <dimen name="communicator_header_gap">16dp</dimen>
+    <dimen name="communicator_grid_gap">20dp</dimen>
+    <dimen name="communicator_speed">96dp</dimen>
+    <dimen name="communicator_flag">63dp</dimen>
+</resources>

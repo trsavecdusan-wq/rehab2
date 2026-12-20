@@ -4,10 +4,12 @@
 // fields may only select a granted scope, never supply identity or authority.
 import {safeId} from './patient-devices.mjs';
 import {wardMedia} from './ward-media.mjs';
+import {sessionDirectory} from './workspace-identity.mjs';
 import {callIce} from './call-ice.mjs';
 
 function check(value,status=403){if(!value)throw Object.assign(new Error('Denied'),{status})}
-export function createWorkspace({access,desk,authenticate,ice=callIce,now=Date.now,notify=async()=>{}}){
+export function createWorkspace({access,desk,readApproved,authenticate,ice=callIce,now=Date.now,notify=async()=>{}}){
+  const resolve=authenticate??sessionDirectory(readApproved,now);
   const media=wardMedia(desk,ice,now);
   const notified=new Map();
   async function pulse(org,ward){
@@ -32,14 +34,14 @@ export function createWorkspace({access,desk,authenticate,ice=callIce,now=Date.n
   }
   async function handle(action,b,token){
     check(typeof token==='string' && token.length>=32,401);
-    const scopes=await authenticate(token);
+    const scopes=await resolve(token);
     check(Array.isArray(scopes)&&scopes.length,401);
     if(action==='profiles'){
       const choices=[];
       for(const s of scopes){
         try{
           if(s.role==='employee'){
-            await desk.heartbeat(s.org,s.ward,s.principal,s.device);
+            await desk.checkAssignment(s.org,s.ward,s.principal,s.device);
           }else if(s.role==='administrator'){
             await desk.stats(s.org,s.ward,s.principal);
           }else{
