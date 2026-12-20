@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.rehab2"/></queries>
     <application android:allowBackup="false" android:label="REHAB TEST 1100"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".DemoActivity" android:exported="true" android:screenOrientation="portrait">

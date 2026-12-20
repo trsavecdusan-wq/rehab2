@@ -58,12 +58,17 @@ def compile_set(work):
         if number == 11289:
             import restore_858
             restore_858.prepare(Path("previous"),Path("candidate"))
-        print("Isolated release fixture", label, number)
-        sp.run(["gradle","-q","--no-daemon","--max-workers=2",
-                "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
-               cwd=folder, env=env, check=True)
-        dst = out/f"{number}.apk"
-        shutil.copyfile(app/"build/outputs/apk/release/app-release.apk", dst)
+        if side and os.getenv("INSPECT_FIXTURE")=="1":
+            from remote_868_side import make_metadata_fixture
+            dst = out/"11046.apk"
+            make_metadata_fixture(work, sdk, ks, env, dst)
+        else:
+            print("Isolated release fixture", label, number)
+            sp.run(["gradle","-q","--no-daemon","--max-workers=2",
+                    "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
+                   cwd=folder, env=env, check=True)
+            dst = out/f"{number}.apk"
+            shutil.copyfile(app/"build/outputs/apk/release/app-release.apk", dst)
         require(inspect(dst, sdk, cert, sha(dst))==("com.rehab2",label,number), "manifest mismatch")
         if side:
             from remote_868_side import compile_trial

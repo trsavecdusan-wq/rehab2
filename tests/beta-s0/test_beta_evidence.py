@@ -15,6 +15,30 @@ def save(path, data):
     return gate.sha(path)
 
 
+class RecoveryChangeReview(unittest.TestCase):
+    def test_art_report_does_not_authorize_an_exception(self):
+        from recovery_858_review import delta
+        a, b = (8,b"a"*32), (8,b"b"*32)
+        original = {key:a for key in ("AndroidManifest.xml","classes.dex",apk.PROFILE,apk.PROFILE+"m")}
+        rescue = dict.fromkeys(original,b)
+        original["assets/control"] = rescue["assets/control"] = a
+        seen=[]
+        report = delta(original,rescue,seen.append)
+        self.assertEqual(len(report),4)
+        self.assertEqual(seen,[set(original)-{"assets/control"}])
+        with self.assertRaises(ValueError):
+            apk.recovery_difference(original,rescue)
+        def changed(_):
+            raise ValueError("different methods")
+        with self.assertRaises(ValueError):
+            delta(original,rescue,changed)
+        for key,value in (("classes2.dex",b),("assets/control",b),("classes.dex",a),
+                          ("classes.dex",(0,b"b"*32)),(apk.PROFILE,a),("AndroidManifest.xml",a)):
+            with self.assertRaises(ValueError):
+                delta(original,{**rescue,key:value},seen.append)
+        self.assertEqual(len(seen),1)
+
+
 class Usb858Test(unittest.TestCase):
     def setUp(self):
         import usb_858

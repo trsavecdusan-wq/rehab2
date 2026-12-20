@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 30
     env:
       PROFILE_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[art-evidence]') && '1' || '0' }}
+      INSPECT_FIXTURE: ${{ contains(github.event.head_commit.message, '[side-inspection]') && '1' || '0' }}
       SIDE_LAB: ${{ contains(github.event.head_commit.message, '[side-lab]') && '1' || '0' }}
       ONLY_LAYOUT: ${{ contains(github.event.head_commit.message, '[layout-only]') && '1' || '0' }}
     steps:

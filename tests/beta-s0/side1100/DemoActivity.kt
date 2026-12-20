@@ -13,6 +13,7 @@ class DemoActivity : Activity() {
     private val press = AacTilePress()
     private var page = "home"
     private var uk = false
+    private var checking = false
     private fun title(item: AacItem) = if (uk) item.uk else item.sl
     private fun back() {
         page = AacFixedTopRow.previous(history) ?: "home"
@@ -55,6 +56,25 @@ class DemoActivity : Activity() {
         }
         control("SL / UK") { uk = !uk; draw() }
         control(if (uk) "ВИХІД" else "IZHOD") { finish() }
+        control(if (uk) "ЗВІРИТИ 858" else "PREVERI 858") {
+            if (!checking) {
+                checking = true
+                val language = uk
+                val pm = packageManager
+                val display = android.app.AlertDialog.Builder(this)
+                    .setTitle(if (uk) "Лише перевірка · Без оновлення" else "Samo preverjanje · Brez nadgradnje")
+                    .setMessage("…")
+                    .setPositiveButton(if (uk) "ЗАКРИТИ" else "ZAPRI", null)
+                    .show()
+                Thread {
+                    val result = Installed858.read(pm, language)
+                    runOnUiThread {
+                        checking = false
+                        if (!isFinishing && !isDestroyed && display.isShowing) display.setMessage(result)
+                    }
+                }.start()
+            }
+        }
         val panel = AacFixedTopRow.page(Trial.pages.getValue(page), Trial.fixed, 5, 0)
         val message = caption(if (uk) "Пробні дані · Без викликів" else "Vzorčni podatki · Brez klicev")
         repeat(5) { line ->

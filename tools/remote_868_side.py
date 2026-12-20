@@ -34,15 +34,19 @@ def compile_trial(out, sdk, other_cert, work):
     shutil.copyfile(src/"AndroidManifest.xml",main/"AndroidManifest.xml")
     for name in CONTROLLERS:
         shutil.copyfile(root/"app/src/main/java/com/rehab2/aac"/name,java/name)
-    for name in ("DemoActivity.kt","Fixture.kt"):
+    for name in ("DemoActivity.kt","Fixture.kt","Installed858.kt"):
         shutil.copyfile(src/name,java/name)
     sp.run(["gradle","-q","--no-daemon","--max-workers=2","app:assembleRelease"],
            cwd=project,env=dict(os.environ,REHAB_VERIFY_MIRROR="1"),check=True)
     unsigned = project/"app/build/outputs/apk/release/app-release-unsigned.apk"
+    from xml.etree import ElementTree
+    allowed = ElementTree.parse(main/"AndroidManifest.xml").findall("queries/package")
+    require(len(allowed)==1 and allowed[0].get("{http://schemas.android.com/apk/res/android}name")==BASE,
+            "only one permitted package query")
     tree = run(sdk/"aapt","dump","xmltree",unsigned,"AndroidManifest.xml")
-    require(re.findall(r"E: ([\w.-]+)",tree)==["manifest","uses-sdk","application","activity",
+    require(re.findall(r"E: ([\w.-]+)",tree)==["manifest","uses-sdk","queries","package","application","activity",
             "intent-filter","action","category"],"unexpected component or permission")
-    require("sharedUserId" not in tree and "android.intent.action.MAIN" in tree and
+    require(tree.count('"'+BASE+'"')>=1 and "sharedUserId" not in tree and "android.intent.action.MAIN" in tree and
             "android.intent.category.LAUNCHER" in tree and
             re.search(r"android:allowBackup[^\n]*\(type 0x12\)0x0+\s",tree),"unsafe trial")
     require("uses-permission" not in run(sdk/"aapt","dump","permissions",unsigned),"permissions")
@@ -58,8 +62,33 @@ def compile_trial(out, sdk, other_cert, work):
     sp.run([sdk/"apksigner","sign","--ks",ks,"--ks-pass","env:TRIAL_PASSWORD","--out",dst,unsigned],
            env=env,check=True)
     require(inspect(dst,sdk,cert,sha(dst))==(TRIAL,"1.2.1100-isolated",11288),"trial identity")
+    from verify_private_candidate import contents
+    import json
+    def fingerprint(apk):
+        entries = sorted((name,mode,value.hex()) for name,(mode,value) in contents(apk).items())
+        return hashlib.sha256(json.dumps(entries,separators=(",",":")).encode()).hexdigest()
+    pin = fingerprint(dst)
+    require(fingerprint(unsigned)==pin,"synthetic payload changed at signing")
+    print("Trial payload SHA256",pin)
     print("Verified isolated launcher, no permissions, distinct disposable signer")
-    return cert
+    return cert,pin
+
+
+def make_metadata_fixture(work, sdk, ks, env, dst):
+    # No app code, data or services. For fast *negative* signer checks only.
+    manifest = work/"AndroidManifest.xml"
+    manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        package="com.rehab2" android:versionCode="11046" android:versionName="1.2.858">
+        <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+        <application android:hasCode="false" android:allowBackup="false"/>
+    </manifest>""")
+    raw, aligned = work/"stub.apk", work/"aligned.apk"
+    sp.run([sdk/"aapt","package","-M",manifest,"-I",sdk.parents[1]/"platforms/android-34/android.jar",
+            "-F",raw],check=True)
+    sp.run([sdk/"zipalign","4",raw,aligned],check=True)
+    sp.run([sdk/"apksigner","sign","--ks",ks,"--ks-pass","env:ANDROID_KEYSTORE_PASSWORD",
+            "--out",dst,aligned],env=env,check=True)
+    print("Negative control only: synthetic 858 metadata with no application code")
 
 
 def exercise(out, pins, adb, sh, offline):
@@ -100,7 +129,7 @@ def exercise(out, pins, adb, sh, offline):
         root = ET.fromstring(adb("exec-out","cat","/data/local/tmp/lab.xml"))
         cells = [n for n in root.iter("node") if n.get("package")==TRIAL and
                  n.get("clickable")=="true" and n.get("enabled")=="true"]
-        require(len(cells)==count+2 and [n.get("content-desc") for n in cells[:5]]==first,
+        require(len(cells)==count+3 and [n.get("content-desc") for n in cells[:5]]==first,
                 "unexpected grid or fixed controls")
         return cells
 
@@ -112,6 +141,18 @@ def exercise(out, pins, adb, sh, offline):
 
     sl = ["DA","NE","HVALA","RAZUMEM","NE RAZUMEM"]
     uk = ["ТАК","НІ","ДЯКУЮ","РОЗУМІЮ","НЕ РОЗУМІЮ"]
+    tap(screen(sl,25),"PREVERI 858")
+    for _ in range(5):
+        time.sleep(1)
+        sh("uiautomator","dump","/data/local/tmp/lab.xml")
+        dialog = ET.fromstring(adb("exec-out","cat","/data/local/tmp/lab.xml"))
+        labels = [n.get("text") for n in dialog.iter("node") if n.get("package")==TRIAL]
+        if "858/11046 ✓   Podpis ×   APK ×" in labels:
+            break
+    else:
+        raise ValueError("must recognize test version but reject both laboratory signer and bytes")
+    print("PASS offline inspection recognized version and rejected both non-release certificate and bytes")
+    sh("input","keyevent","KEYCODE_BACK")
     tap(screen(sl,25),"PIJAČA")
     tap(screen(sl,7),"VODA")
     tap(screen(sl,7),"SL / UK")
