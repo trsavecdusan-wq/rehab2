@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import struct
 import subprocess as sp
 import time
@@ -18,17 +19,24 @@ def main():
     guard()
     home = Path(os.environ["ANDROID_HOME"])
     out = Path(os.environ["RUNNER_TEMP"])/"lab868"
-    pins = json.loads((out/"pin").read_text())
+    preflight = sys.argv[1:]==["--preflight"]
+    pins = {} if preflight else json.loads((out/"pin").read_text())
     tool = home/"platform-tools/adb"
     require(not any(k in os.environ for k in ("ADB_SERVER_SOCKET","ANDROID_SERIAL","ANDROID_ADB_SERVER_ADDRESS")),
             "unexpected bridge")
     require(len(sp.check_output([tool,"devices"],text=True).strip().splitlines())==1,"runner is not empty")
+    log=Path(os.environ["RUNNER_TEMP"])/"avd-boot.log"
     emu = sp.Popen([home/"emulator/emulator","-avd","disposable868","-port","5554","-no-window",
-                    "-no-snapshot","-no-boot-anim","-noaudio","-gpu","swiftshader_indirect","-no-metrics",
+                    "-no-snapshot","-no-boot-anim","-noaudio","-gpu","swiftshader","-memory","2048",
+                    "-partition-size","3072","-cores","2",
                     "-camera-back","none","-camera-front","none"],
-                   stdout=sp.DEVNULL)
+                   stdout=log.open("wb"),stderr=sp.STDOUT)
     def adb(*args, binary=False):
-        require(emu.poll() is None,"AVD exited")
+        if emu.poll() is not None:
+            for line in log.read_text(errors="replace").splitlines()[-60:]:
+                if re.search("error|fatal|space|panic|unknown|invalid|fail|support|skin|permission",line,re.I):
+                    print("AVD:",line[:180])
+            raise ValueError(f"AVD exited {emu.returncode}")
         return sp.check_output([tool,"-s",SERIAL,*args],text=not binary,timeout=100)
     def sh(*args):
         return adb("shell",*args).strip()
@@ -72,6 +80,7 @@ def main():
     def bounds(node):
         return tuple(map(int,re.findall(r"-?\d+",node.get("bounds"))))
     try:
+        time.sleep(4)
         for tick in range(120):
             try:
                 if sh("getprop","sys.boot_completed")=="1":
@@ -90,6 +99,10 @@ def main():
         sh("wm","size","720x1600")
         time.sleep(3)
         require(not sh("pm","list","packages",PKG),"preexisting package")
+        offline()
+        if preflight:
+            print("Empty offline Android 14 available")
+            return
         initial = None
         layouts = []
         launches = []

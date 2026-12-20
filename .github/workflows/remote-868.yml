@@ -54,6 +54,20 @@ jobs:
           gradle-version: 8.7
           cache-disabled: true
           build-scan-publish: false
+      - name: Confirm availability of disposable Android 14 before any compilation
+        env:
+          LAB_HOST: ${{ runner.environment }}
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          df -h "$RUNNER_TEMP"
+          test -c /dev/kvm || { echo "KVM unavailable"; exit 1; }
+          if ! test -w /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          image="system-images;android-34;default;x86_64"
+          sdkmanager emulator "$image" </dev/null >/dev/null
+          echo no | avdmanager create avd -n disposable868 -k "$image" >/dev/null
+          "$ANDROID_HOME/emulator/emulator" -version
+          python3 -u lab/tools/remote_868_guest.py --preflight
       - name: Temporary laboratory signatures and rollback payload check
         env:
           LAB_HOST: ${{ runner.environment }}
@@ -70,9 +84,5 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           test -s "$RUNNER_TEMP/lab868/pin" || exit 1
-          test -c /dev/kvm || { echo "KVM unavailable"; exit 1; }
-          if ! test -w /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
-          image="system-images;android-34;default;x86_64"
-          sdkmanager emulator "$image" </dev/null >/dev/null
-          echo no | avdmanager create avd -n disposable868 -k "$image" >/dev/null
+          df -h "$RUNNER_TEMP"
           python3 -u lab/tools/remote_868_guest.py
