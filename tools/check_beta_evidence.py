@@ -7,9 +7,10 @@ import re
 import statistics
 import time
 from pathlib import Path
-from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha
+from verify_private_candidate import SOURCE, HISTORICAL, TARGET, require, rollback_check, sha, release_spec, NEXT
 
 MODELS = ("SM-X306B", "VOG-L29", "SM-T575")
+FLEET = MODELS + ("Xiaomi 11T Pro",)
 DIGEST = re.compile("[0-9a-f]{64}")
 ARCHIVE = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.rhb")
 
@@ -48,7 +49,7 @@ def model_report(policy, sample, now):
     require(all(policy[k] == sample[k] for k in keys), "different scope")
     for k in ("artifact", "model", "system"):
         digest(policy[k])
-    require(policy["device"] in MODELS and policy["language"] in ("sl", "uk")
+    require(policy["device"] in FLEET and policy["language"] in ("sl", "uk")
             and policy["channel"] in ("call", "ambient"), "unsupported scope")
     require(positive(policy["start"]) <= positive(sample["measuredAt"]) <= now < positive(policy["end"]), "time")
     values = sample["latencyMs"]
@@ -71,19 +72,52 @@ def model_report(policy, sample, now):
                 optionalTierEnabled=False, remoteAuthorized=False)
 
 
-def handoff(folder, expected, now):
+def model_matrix(policies, samples, now):
+    """Report each device/language/channel independently. No grant is issued."""
+    require(isinstance(policies,list) and isinstance(samples,list), "model evidence")
+    def index(rows):
+        result={}
+        for row in rows:
+            require(type(row) is dict, "row")
+            key=(row["device"],row["language"],row["channel"])
+            require(key not in result, "duplicate scope")
+            result[key]=row
+        return result
+    policies,samples=index(policies),index(samples)
+    scope={(m,l,c) for m in FLEET for l in ("sl","uk") for c in ("ambient","call")}
+    require(set(policies)==scope and set(samples)<=scope and
+            len({digest(row["artifact"]) for row in policies.values()})==1, "wrong measurement set")
+    reports={}
+    for key in sorted(scope):
+        name="/".join(key)
+        if key not in samples:
+            reports[name]={"measurementsWithinLimits":False,"status":"NOT_TESTED"}
+        else:
+            reports[name]=model_report(policies[key],samples[key],now)
+    return dict(results=reports, measurementsWithinLimits=all(r["measurementsWithinLimits"] for r in reports.values()),
+                optionalTierEnabled=False, remoteAuthorized=False)
+
+
+def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
     require(folder.is_dir() and not folder.is_symlink(), "private directory")
     proof = read(folder/"rehearsal.json", digest(expected["review"]))
     result = read(folder/"package.json", digest(proof["packageReceipt"]))
     require(result["signed"] is True and result["recoveryMetadata"] is True
             and result["approvedForInstall"] is False and result["restored"] is False
-            and result["source"] == SOURCE and result["certificate"] == HISTORICAL
-            and result["target"] == list(TARGET), "signing metadata")
+            and result["source"] == spec[0] and result["certificate"] == HISTORICAL
+            and result["target"] == list(spec[1]), "signing metadata")
     live, recovery = result["installed"], result["recovery"]
     for row in (live, recovery, result["target"]):
         require(isinstance(row, list) and len(row) == 3 and type(row[2]) is int
                 and re.fullmatch(r"1\.2\.[0-9]+", row[1]), "package version")
-    rollback_check(tuple(live), tuple(recovery))
+    rollback_check(tuple(live), tuple(recovery), spec[1])
+    if spec[1] == NEXT:
+        require(proof["stationVerified"] is True and proof["authorizedSession"] is True and
+                proof["recoveryPayloadVerified"] is True and proof["settingsCompared"] is True and
+                proof["offDeviceCopy"] is True and proof["sourceRechecked"] is True and
+                proof["storageSufficient"] is True and proof["privateChannel"] is True, "incomplete handoff")
+        if folder.name == FLEET[-1]:
+            require(proof["noUsb"] is True and proof["remoteConfirmation"] is True, "remote device")
     require(len({digest(result[k]) for k in ("staged","signedSha256","installedSha256","recoverySha256")}) == 4,
             "reused artifact")
     backup = read(folder/"result.json", digest(proof["backupReceipt"]))
@@ -109,19 +143,27 @@ def handoff(folder, expected, now):
     return backup["sha256"]
 
 
-def check_set(root, approved, now):
-    require(set(approved) == set(MODELS), "target set")
-    states, used = {}, {}
+def check_set(root, approved, now, spec=(SOURCE, TARGET)):
+    models = FLEET if spec[1] == NEXT else MODELS
+    require(set(approved) == set(models), "target set")
+    states, used, origins, undo = {}, {}, {}, {}
     candidate = {digest(item["candidate"]) for item in approved.values()}
     require(len(candidate) == 1, "different beta candidates")
-    for model in MODELS:
+    for model in models:
         try:
-            fingerprint = handoff(root/model, approved[model], now)
+            fingerprint = handoff(root/model, approved[model], now, spec)
+            if spec[1] == NEXT:
+                package = read(root/model/"package.json")
+                for seen, key, value in ((origins,package["installedSha256"],package["installed"]),
+                                         (undo,package["recoverySha256"],package["installedSha256"])):
+                    previous, previous_model = seen.setdefault(key,(value,model))
+                    if previous != value:
+                        states[model] = states[previous_model] = "AMBIGUOUS_PAIR"
             if fingerprint in used:
                 states[model] = states[used[fingerprint]] = "DUPLICATE_BACKUP"
             else:
                 used[fingerprint] = model
-                states[model] = "CONSISTENT"
+                states.setdefault(model,"CONSISTENT")
         except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError):
             states[model] = "MISSING_OR_INCONSISTENT"
     return dict(devices=states, consistent=all(s == "CONSISTENT" for s in states.values()),
@@ -130,17 +172,19 @@ def check_set(root, approved, now):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["model", "devices"])
+    parser.add_argument("--candidate", choices=["1094","1098"], default="1094")
+    parser.add_argument("mode", choices=["model", "matrix", "devices"])
     parser.add_argument("review", type=Path)
     parser.add_argument("input", type=Path)
     args = parser.parse_args()
     try:
         approved = read(args.review)
-        if args.mode == "model":
-            result = model_report(approved, read(args.input), int(time.time()))
+        if args.mode in ("model","matrix"):
+            evaluate = model_report if args.mode=="model" else model_matrix
+            result = evaluate(approved, read(args.input), int(time.time()))
             ok = result["measurementsWithinLimits"]
         else:
-            result = check_set(args.input, approved, int(time.time()))
+            result = check_set(args.input, approved, int(time.time()), release_spec(args.candidate))
             ok = result["consistent"]
         print(json.dumps(result, allow_nan=False))
         return 0 if ok else 1

@@ -1,4 +1,4 @@
-"""Read-only private signing checks for 1094. Never loads a key or permits installation."""
+"""Read-only private signing checks. 1094 remains the default. Never loads a key or permits installation."""
 import argparse
 import hashlib
 import json
@@ -63,36 +63,59 @@ def inspect(path, tools, expected, digest):
     return pkg, name, int(code)
 
 
-def source_check(commit, candidate, temporary_cert, digest, tools):
-    require(commit == SOURCE, "unexpected source")
+NEXT = ("com.rehab2", "1.2.1098", 11286)
+
+
+def release_spec(version):
+    if version == "1094":
+        return SOURCE, TARGET
+    require(version == "1098", "unknown candidate")
+    # Pinned after the verified build, outside the mutable private evidence directory.
+    path = Path(__file__).resolve().parents[1] / "docs/BETA_1_PRIVATE_INPUTS_1098.json"
+    require(path.is_file() and not path.is_symlink(), "unverified source")
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    require(spec["target"] == list(NEXT) and spec["recoveryCode"] == NEXT[2]+1 and
+            spec["historicalCertificateSha256"] == HISTORICAL and
+            re.fullmatch("[a-f0-9]{40}", spec["source"]) and spec["source"] != SOURCE,
+            "invalid candidate pin")
+    return spec["source"], NEXT
+
+
+def source_check(commit, candidate, temporary_cert, digest, tools, spec=(SOURCE, TARGET)):
+    require(commit == spec[0], "unexpected source")
     require(temporary_cert not in (HISTORICAL, DEBUG), "requires isolated staging certificate")
-    require(inspect(candidate, tools, temporary_cert, digest) == TARGET, "wrong regular candidate")
+    require(inspect(candidate, tools, temporary_cert, digest) == spec[1], "wrong regular candidate")
     contents(candidate)
     require(sha(candidate) == digest, "staging artifact changed")
 
 
-def signed_check(staged, output, final_cert, tools):
+def signed_check(staged, output, final_cert, tools, target=TARGET):
     require(not staged.samefile(output), "separate signed output required")
     signed_hash = sha(output)
-    require(inspect(output, tools, final_cert, signed_hash) == TARGET, "wrong signed candidate")
+    require(inspect(output, tools, final_cert, signed_hash) == target, "wrong signed candidate")
     require(contents(staged) == contents(output), "changed application payload")
     require(sha(output) == signed_hash, "signed output changed")
     return signed_hash
 
 
-def rollback_check(installed, restore):
+def rollback_check(installed, restore, target=TARGET):
     pkg, version, number = installed
-    require(pkg == TARGET[0] and 0 < number < TARGET[2] and number % 2 == 0, "source not approved")
-    require(restore[:2] == (pkg, version) and restore[2] > TARGET[2] and restore[2] % 2 == 1,
+    require(pkg == target[0] and 0 < number < target[2] and number % 2 == 0, "source not approved")
+    require(restore[:2] == (pkg, version) and restore[2] > target[2] and restore[2] % 2 == 1,
             "wrong recovery target")
 
 
-def recovery_pair(installed, recovery, recovery_sha, tools, certificate):
+    if target == NEXT:
+        require(restore[2] == target[2]+1 and re.fullmatch(r"1\.2\.[0-9]+",version)
+                and number == 10188 + int(version.split(".")[-1]), "unreviewed origin or recovery")
+
+
+def recovery_pair(installed, recovery, recovery_sha, tools, certificate, target=TARGET):
     require(not installed.samefile(recovery), "duplicate APK")
     original_sha = sha(installed)
     live = inspect(installed, tools, certificate, original_sha)
     undo = inspect(recovery, tools, certificate, recovery_sha)
-    rollback_check(live, undo)
+    rollback_check(live, undo, target)
     require(sha(installed) == original_sha and sha(recovery) == recovery_sha, "pair changed")
     return dict(installed=list(live), installedSha256=original_sha,
                 recovery=list(undo), recoverySha256=recovery_sha, recoveryMetadata=True)
@@ -100,6 +123,7 @@ def recovery_pair(installed, recovery, recovery_sha, tools, certificate):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", choices=["1094", "1098"], default="1094")
     parser.add_argument("--tools", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--staged", type=Path, required=True)
@@ -111,18 +135,19 @@ def main():
     parser.add_argument("--recovery", type=Path)
     parser.add_argument("--recovery-sha256")
     args = parser.parse_args()
+    spec = release_spec(args.candidate)
     require(bool(args.signed) == bool(args.expected_cert), "supply independent certificate for signed package")
     pair = [args.installed, args.recovery, args.recovery_sha256]
     require(not any(pair) or (all(pair) and args.signed), "incomplete recovery pair")
-    source_check(args.commit, args.staged, args.staging_cert, args.staged_sha256, args.tools)
-    result = dict(source=SOURCE, staged=args.staged_sha256, signed=False, recoveryMetadata=False,
+    source_check(args.commit, args.staged, args.staging_cert, args.staged_sha256, args.tools, spec)
+    result = dict(source=spec[0], staged=args.staged_sha256, signed=False, recoveryMetadata=False,
                   approvedForInstall=False, restored=False)
     if args.signed:
         require(args.expected_cert == HISTORICAL, "independent certificate does not match history")
-        result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools)
-        result.update(signed=True, certificate=HISTORICAL, target=list(TARGET))
+        result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools, spec[1])
+        result.update(signed=True, certificate=HISTORICAL, target=list(spec[1]))
     if all(pair):
-        result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL))
+        result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL, spec[1]))
         require(sha(args.signed) == result["signedSha256"], "signed candidate changed")
     require(sha(args.staged) == args.staged_sha256, "staging artifact changed")
     print(json.dumps(result, sort_keys=True))

@@ -47,6 +47,24 @@ class ModelTests(unittest.TestCase):
             gate.model_report(self.policy, self.sample, 20)
 
 
+    def test_device_matrix_never_combines_scopes_or_enables_a_model(self):
+        scope=[dict(device=m,language=l,channel=c) for m in gate.FLEET
+               for l in ("sl","uk") for c in ("ambient","call")]
+        policies=[dict(self.policy,**key) for key in scope]
+        samples=[dict(self.sample,**key) for key in scope]
+        report=gate.model_matrix(policies,samples[::-1],10)
+        self.assertTrue(report["measurementsWithinLimits"])
+        self.assertFalse(report["optionalTierEnabled"] or report["remoteAuthorized"])
+        self.assertFalse(gate.model_matrix(policies,samples[:-1],10)["measurementsWithinLimits"])
+        samples[-1]["latencyMs"]=[83]*20
+        self.assertFalse(gate.model_matrix(policies,samples,10)["measurementsWithinLimits"])
+        with self.assertRaises(ValueError):
+            gate.model_matrix(policies,samples+[samples[0]],10)
+        policies[-1]["artifact"]="e"*64
+        with self.assertRaises(ValueError):
+            gate.model_matrix(policies,samples,10)
+
+
 class DeviceTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
@@ -76,6 +94,38 @@ class DeviceTests(unittest.TestCase):
                      verifiedAt=5, expiresAt=12, packageReceipt=gate.sha(folder/"package.json"),
                      backupReceipt=gate.sha(folder/"result.json"))
         self.approved[model] = dict(candidate="a"*64, reader="e"*64, review=save(folder/"rehearsal.json", proof))
+
+    def test_four_distinct_recoveries_with_remote_device(self):
+        self.record(gate.FLEET[-1],b"remote")
+        spec=("9"*40,gate.NEXT)
+        for device,version in zip(gate.FLEET,[1092,1092,1094,868]):
+            folder=self.root/device
+            p,b,r=(folder/name for name in ("package.json","result.json","rehearsal.json"))
+            label="1.2."+str(version)
+            old=["com.rehab2",label,10188+version]
+            original=gate.hashlib.sha256(("source"+label).encode()).hexdigest()
+            undo=gate.hashlib.sha256(("undo"+label).encode()).hexdigest()
+            package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
+                         installedSha256=original,recoverySha256=undo,
+                         recovery=["com.rehab2",label,11287])
+            proof=dict(gate.read(r),original=original,recovery=undo,packageReceipt=save(p,package),backupReceipt=save(b,
+                dict(gate.read(b),sourceVersionCode=str(old[-1]))),stationVerified=True,authorizedSession=True,
+                recoveryPayloadVerified=True,settingsCompared=True,offDeviceCopy=True,sourceRechecked=True,
+                storageSufficient=True,privateChannel=True,noUsb=True,remoteConfirmation=True)
+            self.approved[device]["review"]=save(r,proof)
+        result=gate.check_set(self.root,self.approved,10,spec)
+        self.assertTrue(result["consistent"])
+        self.assertFalse(result["approvedForInstall"] or result["physicallyVerified"])
+        for field in ("remoteConfirmation","noUsb","sourceRechecked","stationVerified","recoveryPayloadVerified"):
+            self.approved[device]["review"]=save(r,dict(proof,**{field:False}))
+            result=gate.check_set(self.root,self.approved,10,spec)
+            self.assertEqual(list(result["devices"].values()).count("CONSISTENT"),3)
+            self.assertFalse(result["consistent"])
+        for bad in (11283,11285,11286,11289):
+            with self.assertRaises(ValueError):
+                gate.rollback_check(tuple(old),("com.rehab2",label,bad),gate.NEXT)
+        with self.assertRaises(ValueError):
+            gate.rollback_check(("com.rehab2",label,11280),("com.rehab2",label,11287),gate.NEXT)
 
     def test_only_consistency(self):
         r = gate.check_set(self.root, self.approved, 10)
