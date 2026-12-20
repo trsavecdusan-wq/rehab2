@@ -180,7 +180,10 @@ def remote_868(root, expected, now):
     require(positive(proof["liveCheckedAt"]) <= proof["verifiedAt"] and
             proof["expiresAt"] - proof["liveCheckedAt"] <= 900, "refresh remote inspection")
     return dict(consistent=True, approvedForInstall=False, physicallyVerified=False,
-                deviceReview=expected["review"], fleetApproved=False)
+                deviceReview=expected["review"], fleetApproved=False,
+                installationBinding=proof["installationBinding"], candidate=proof["candidate"],
+                recovery=proof["recovery"], checkedAt=math.ceil(proof["verifiedAt"]*1000),
+                expiresAt=math.floor(proof["expiresAt"]*1000))
 
 
 def check_set(root, approved, now, spec=(SOURCE, TARGET)):

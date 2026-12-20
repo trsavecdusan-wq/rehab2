@@ -4,6 +4,7 @@ on:
     branches: [codex/development-package-f-g]
     paths:
       - 'tools/verify_private_candidate.py'
+      - 'tools/remote_signing_review.py'
       - 'tests/beta-s0/SigningRehearsal.py'
       - '.github/workflows/isolated-apk-check.yml'
 permissions:
@@ -19,6 +20,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/verify_private_candidate.py
+            /tools/remote_signing_review.py
             /tests/beta-s0/SigningRehearsal.py
       - name: Validate only disposable fixtures in runner temporary storage
         run: |

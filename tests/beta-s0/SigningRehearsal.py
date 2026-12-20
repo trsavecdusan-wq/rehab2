@@ -110,6 +110,39 @@ def exercise(root):
         recovery, _ = sign(fixture("restore"+str(n), version=old, code=regular+1), second, "undo"+str(n))
         metadata = policy.recovery_pair(origin, recovery, policy.sha(recovery), tools, other, policy.RESERVED)
         require(re.fullmatch("[a-f0-9]{64}",metadata["recoveryDifference"]), "missing difference")
+        if n==868:
+            # Exercise the protected, read-only CLI with disposable certificates only.
+            import json
+            import shutil
+            import remote_signing_review as review
+            import unittest.mock as mock
+            bundle=root/"temporary-review"
+            bundle.mkdir()
+            staged_undo,_=sign(recovery,first,"staged-rollback")
+            for path,name in [(origin,"original"),(temp,"reviewed"),(staged_undo,"reviewed-recovery"),
+                              (approved,"signed"),(recovery,"signed-recovery")]:
+                shutil.copyfile(path,bundle/(name+".apk"))
+            subprocess.run(["keytool","-exportcert","-keystore",second,"-alias","fixture",
+                            "-storepass:env","SYNTHETIC_PASS","-file",bundle/"signer.der"],check=True)
+            record=dict(scope="private-868-1100",source=review.SOURCE,recoverySource=review.BASE,
+                        signer=other,stageCertificate=cert,regular=policy.sha(temp),recovery=policy.sha(staged_undo),
+                        recoveryDifference=metadata["recoveryDifference"],environmentProtected=True,
+                        reviewedWorkflow=True,noPublicUpload=True,codesChecked=True,contentCleared=True,
+                        scopedClientConfig=True,originConfirmed=True,signingAuthorized=True,until=30)
+            record["from"]=10
+            receipt=bundle/"review.json"
+            receipt.write_text(json.dumps(record))
+            pin=policy.sha(receipt)
+            rejected(review.verify,bundle,pin,tools,11)
+            with mock.patch.object(policy,"HISTORICAL",other), mock.patch.object(review,"ORIGIN",policy.sha(origin)):
+                rejected(review.verify,bundle,"0"*64,tools,11)
+                rejected(review.verify,bundle,pin,tools,30)
+                require(not review.verify(bundle,pin,tools,11)["signedPairChecked"],"stage only")
+                pair=review.verify(bundle,pin,tools,11,True)
+                require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
+                shutil.copyfile(approved,bundle/"signed-recovery.apk")
+                rejected(review.verify,bundle,pin,tools,11,True)
+            print("PASS remote staging, paired signing, expiry, substituted recovery and untrusted signer")
     changed, _ = sign(fixture("altered", version=old, code=regular+1, payload=b"altered"), second, "modified")
     rejected(policy.recovery_pair,origin,changed,policy.sha(changed),tools,other,policy.RESERVED)
     print("PASS 1100 synthetic staging, four recovery origins and changed-asset refusal")

@@ -149,3 +149,57 @@ test('loopback TLS: a page is not a grant to fetch the package after revocation'
   active=false;
   assert.equal((await get(path))[0],404);
 });
+
+import {xiaomiHandler} from '../../tools/private-xiaomi.mjs';
+
+test('Xiaomi first: one signed source, separate current user, device, page and download grants',async()=>{
+  const prior='095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f';
+  const certificate='b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b';
+  const source='1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3';
+  const version='1.2.1100',code=11288;
+  const deviceReview=hash('intake'),installationBinding=hash('installation'),subject=hash('recipient');
+  const recovery=hash('undo'),recoveryDifference=hash('reviewed-delta');
+  const input={...data({deviceReview,installationBinding,subject,prior,recovery,recoveryDifference,
+    certificate,source,version,code}),deviceReview,certificate,source,version,code,lastCode:11056};
+  Object.assign(input.inspection,{source,certificate,installed:['com.rehab2','1.2.868',11056],
+    installedSha256:prior,target:['com.rehab2',version,code],recovery:['com.rehab2','1.2.868',11289],
+    recoveryDifference});
+  const review={deviceReview,installationBinding,recovery,candidate:artifact,consistent:true,
+    checkedAt:1,expiresAt:20,approvedForInstall:false,fleetApproved:false};
+  const origin='https://private.invalid', token=Buffer.alloc(32,23).toString('base64url');
+  const grant={active:true,subject,installationBinding,deviceReview,artifact,prior,recovery,
+    audience:origin,validFrom:2,expiresAt:18,view:true,download:true};
+  let current=grant, now=10;
+  const config={origin,clock:()=>now,review,sessionLookup:async key=>key===hash(token)?current:null};
+  const handler=xiaomiHandler(input,config);
+  for(const delta of [{consistent:false},{installationBinding:hash('another phone')},{expiresAt:19},
+      {candidate:hash('different')},{recovery:hash('other')},{fleetApproved:true}]){
+    assert.throws(()=>xiaomiHandler(input,{...config,review:{...review,...delta}}));
+  }
+  const cookie='__Host-rehab='+token;
+  async function get(url,headers={}){
+    const res={statusCode:200,setHeader(){},end(body){this.body=body}};
+    await handler({method:'GET',socket:{encrypted:true},url,headers:{host:'private.invalid',cookie,...headers}},res);
+    if(res.statusCode!==200)assert.equal(res.body,undefined);
+    return res.statusCode;
+  }
+  const path='/artifacts/'+artifact+'/rehab.apk';
+  assert.equal(await get('/'),200);
+  assert.equal(await get(path),200);
+  assert.equal(await get('/?access=fixture'),404);
+  for(const h of [{cookie:''},{cookie:cookie+'; '+cookie},{host:'example.org'},{origin:'https://example.org'},
+      {'sec-fetch-site':'cross-site'},{authorization:'Bearer fixture'},{range:'bytes=0-4'}]){
+    assert.equal(await get(path,h),404);
+  }
+  for(const field of ['subject','installationBinding','artifact','prior','recovery','deviceReview','audience']){
+    current={...grant,[field]:hash('other')};
+    assert.equal(await get(path),404);
+  }
+  current={...grant,download:false};
+  assert.equal(await get('/'),200);
+  assert.equal(await get(path),404);
+  current={...grant,active:false};
+  assert.equal(await get(path),404);
+  current=grant;now=18;
+  assert.equal(await get(path),404);
+});
