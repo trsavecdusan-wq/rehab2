@@ -19,7 +19,7 @@ public class PatientProfileSwitcherTest {
         boolean[] fail={false};
         PatientProfileSwitcher manager=new PatientProfileSwitcher(root,profile,(from,to)->{
             if (fail[0] && to.equals(profile)) throw new IOException("Simulated write failure");
-            Files.move(from.toPath(),to.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            com.rehab2.data.PlatformAtomicFiles.replace(from,to);
         },bytes->{
             String text=new String(bytes,"UTF-8");org.json.JSONTokener tokener=new org.json.JSONTokener(text);
             if(!Arrays.equals(bytes,text.getBytes("UTF-8"))||!(tokener.nextValue() instanceof org.json.JSONObject)||tokener.nextClean()!=0)throw new IOException("Invalid synthetic profile");

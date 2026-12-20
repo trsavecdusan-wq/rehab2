@@ -32,7 +32,8 @@
       "test": "patient-images/PatientProfileSwitcherTest.java",
       "maxLines": 110,
       "uses": [
-        "data/RecoverableFileStore"
+        "data/RecoverableFileStore",
+        "patient/PatientImageStore"
       ]
     },
     "patient/PatientSpeechGrammar": {
@@ -106,6 +107,21 @@
       "uses": [
         "content/ContentPackageStage"
       ]
+    },
+    "patient/PatientImageStore": {
+      "api": "importImage",
+      "test": "patient-images/PatientProfileSwitcherTest.java",
+      "maxLines": 494,
+      "uses": [
+        "data/RecoverableFileStore",
+        "data/PlatformAtomicFiles"
+      ]
+    },
+    "data/PlatformAtomicFiles": {
+      "api": "replace",
+      "test": "patient-images/PatientProfileSwitcherTest.java",
+      "maxLines": 40,
+      "uses": []
     }
   }
 }
