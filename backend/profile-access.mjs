@@ -47,6 +47,12 @@ export class ProfileAccess extends PatientDevices {
     check(view.capabilities.includes(capability));
     return {role,profile:patient,capability};
   }
+  async devices(patient,principal){
+    return this.tx(s=>{
+      const p=this.patient(s,patient);this.role(p,principal,['caregiver']);
+      return Object.entries(p.devices).filter(([,d])=>!d.revoked).map(([id,d])=>({id,name:d.name}));
+    });
+  }
   async profiles(principal){
     check(safeId(principal));
     return this.tx(s=>Object.entries(s.patients??{}).flatMap(([profile,p])=>

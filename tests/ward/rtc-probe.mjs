@@ -12,7 +12,7 @@ export async function verifyMedia(t,send){
     [name,readFileSync(new URL('../../app/src/main/assets/calls/'+name,import.meta.url))]));
   const prefix='/'+randomUUID()+'/';
   const results=new Map();
-  const script=`
+  const script=`(()=>{
     const index=Number(location.search.slice(1));
     const send=(op,body)=>fetch('wire/'+index+'/'+op,{method:'POST',body:JSON.stringify(body)});
     window.NativeCall={
@@ -21,6 +21,7 @@ export async function verifyMedia(t,send){
         if(!r.ok)throw Error();reply(n,await r.json(),null);
       }).catch(()=>reply(n,null,{code:'BACKEND_FAILURE'}))}
     };
+    window.onerror=()=>{send('stats',{state:'script-error',a:0,v:0});return true};
     boot({id:'job'+Math.floor(index/2),role:index%2?'peer':'patient',caller:'patient',
       language:'sl',uiLanguage:'sl',camera:true,microphone:true,transcription:false});
     setInterval(async()=>{
@@ -32,7 +33,7 @@ export async function verifyMedia(t,send){
       }
       send('stats',{state:pc?.connectionState||'pending',a,v});
     },700);
-  `;
+  })();`;
   let done,fail;
   const completed=new Promise((ok,no)=>{done=ok;fail=no});
   const server=http.createServer(async(req,res)=>{

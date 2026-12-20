@@ -65,7 +65,13 @@ test('authorized scopes, wrong role, separate profiles, no device impersonation 
   await assert.rejects(post('p0','menu',{scope:'owner'}),/403/);
   await assert.rejects(post('p0','stats',{role:'administrator'}),/403/);
   const id=users[tokens.p0][0].device;
+  assert.deepEqual((await post('owner','devices')).devices,[{id,name:'Unit'}]);
+  await assert.rejects(post('p0','devices'),/403/);
+  await assert.rejects(post('owner','rename',{scope:'second',id,name:'Elsewhere'}),/403/);
+  await post('owner','rename',{id,name:'Local'});
+  assert.equal((await post('owner','devices')).devices[0].name,'Local');
   await post('owner','revoke',{id});
+  assert.equal((await post('owner','devices')).devices.length,0);
   await assert.rejects(post('p0','request',{id:'job'}),/403/);
   assert.equal((await post('p1','menu')).ward,true);
 });

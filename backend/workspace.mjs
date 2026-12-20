@@ -21,7 +21,7 @@ export function createWorkspace({access,desk,authenticate,ice=callIce,now=Date.n
     const prefix=org+'/'+ward+'/';
     for(const key of notified.keys())if(key.startsWith(prefix)&&!offers[key.slice(prefix.length)]){
       notified.delete(key);
-      await notify(key.slice(prefix.length),'clear').catch(()=>{});
+      try{await notify(key.slice(prefix.length),'clear')}catch{/* actual state is polled */}
     }
     for(const [device,id] of Object.entries(offers)){
       const key=prefix+device;
@@ -77,9 +77,14 @@ export function createWorkspace({access,desk,authenticate,ice=callIce,now=Date.n
       if(role==='patient')check(session?.id===device);
       const view=await access.menu(profile,principal,role,session);
       if(action==='menu')return {role,plan:view.plan,capabilities:view.capabilities,
+        localMatch:typeof a.localProfile==='string' && a.localProfile.length>0 && a.localProfile===b.localProfile,
         ward:role==='patient'&&!!org&&!!ward};
       if(role==='caregiver'&&view.capabilities.includes('devices')){
-        if(action==='invite')return access.invitation(profile,principal,b.name);
+        if(action==='devices')return {devices:await access.devices(profile,principal)};
+        if(action==='invite'){
+          check(typeof b.name==='string' && b.name.trim() && b.name.length<=80 && !/[\x00-\x1f\x7f]/.test(b.name),400);
+          return access.invitation(profile,principal,b.name.trim());
+        }
         if(action==='rename')return access.rename(profile,principal,b.id,b.name);
         if(action==='revoke'){await access.revoke(profile,principal,b.id);return {revoked:true}}
       }
