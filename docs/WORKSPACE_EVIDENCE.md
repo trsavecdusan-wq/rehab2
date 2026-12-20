@@ -8,6 +8,10 @@ Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi 
 
 [Pregled 2c58f32f](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50581661451) je razširil preverjanje preklica, izpada in odziva odjemalca. Strežniški sklop je opravil 239 testov. Predhodni poskus je zaznal spremembo dveh dostopov do shrambe. Popis je usklajen s pregledanim atomskim pisanjem in preverjanjem profila. Nadzor ostane vključen.
 
+[Obnova povezave d4a2c091](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582037913) · 240 uspešnih strežniških testov. Na eni strani smo prekinili poizvedbo za signalizacijo in sprožili novo pogajanje ICE. Po obnovi smo ponovno preverili rast števcev zvoka in slike na vseh osmih koncih. To ne simulira popolnega izpada interneta.
+
+[Preizkus oddelčnih prošenj 9def20ff](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50582562348) · 241 uspešnih strežniških testov. Nadaljnji pregled prevodov je imeni datotek klica obravnaval kot ključa za prevod. Popravek uporablja polne poti v paketu in preveri obstoj vseh šestih virov. Pravila preverjanja prevodov ostanejo enaka.
+
 | ID | Izvedba ali dokaz | Preverjeni obseg oziroma priprava | Še odprto |
 |---|---|---|---|
 | ROLE01 | workspace.test.mjs, profile-access.test.mjs, WorkspaceActivity | Seznam, ponudba funkcij in zavrnitev nedovoljene vloge. | Preveriti vse operacije končnega uporabnika za vsako vlogo, predvsem prehod kontakta in terapevta iz izbire v dejanje. |
@@ -30,11 +34,11 @@ Sledi stanje razvojne veje, ločeno od fizičnega sprejema in objave. Preizkusi 
 | LIC04 | [Inventar pravic](DISTRIBUTION_AND_RIGHTS.md) | Pripravljen popis skupin, brez presoje posameznih datotek. | Za vsak distribuirani vir zbrati dovoljenja pred objavo. |
 | ORG01 | ward-desk.test.mjs, WorkspaceActivity | Izolacija oddelkov in istovetnost dveh seznamov. | Preveriti storitev z dejanskim imenikom in spremembo sobe. |
 | ORG02 | workspace-identity.mjs, ward-desk.test.mjs | Ločena identiteta in naprava, časovno omejena pravica, preklic in nadomeščanje. | Povezati z zasebnim virom identitet in izmen. |
-| ORG03 | ward-desk.test.mjs, WardVideo | Slikovna zahteva in obravnava klica na strežniku. | Povezati izbiro dovoljenega simbola v aplikaciji in njegov prikaz pri zaposlenem. |
+| ORG03 | workspace.test.mjs, WardPictures, CallContactsActivity, WorkspaceActivity | VIDEO → Osebje oddelka, štirje simboli, prevzem in zaključek. Strežnik zavrne povezavo s kamero in mikrofonom za slikovne prošnje. | Preveriti dejanski prikaz na različnih napravah in sprejem pri zaposlenem. |
 | DESK01 | workspace.test.mjs, tests/ward/rtc-probe.mjs | Štirje sočasni klici, osem sprejemnih strani, spor ob prevzemu. | Fizični zvok, kamera, mobilno omrežje in TURN niso preverjeni. |
-| DESK02 | ward-desk.test.mjs, workspace.test.mjs | Dva čakajoča, prednost, preusmerjanje in zasedenost. | Preveriti zanesljivo prebujanje zaprte aplikacije in trajni časovnik ob odsotnosti prometa. |
-| DESK03 | ward-desk.test.mjs, WardAlert | Ločena oddaja, prejem, prevzem in časi odzivanja. | S sintetičnimi podatki še preveriti obvestila Androida ob izgubi omrežja. |
-| DESK04 | workspace.test.mjs, ward-desk.test.mjs | Ponovni priklop, pretečena rezervacija, preklic, pozni zaključek in zapuščena seja. | Preizkusiti ponovno vzpostavitev medijskega toka po prehodu med internetnimi povezavami in zamenjavi strežniškega procesa. |
+| DESK02 | ward-desk.test.mjs, workspace.test.mjs | Dva čakajoča, prednost, preusmerjanje, zasedenost in ponovitev obvestila ter preklica. | Preverjanje ponovitev časovnika je sintetično. Za uporabo sta potrebna gostitelj časovnika in preverjeno prebujanje zaprte aplikacije. |
+| DESK03 | ward-desk.test.mjs, WardAlert, ward-notifications.mjs | Ločena oddaja, prejem, prevzem in časi odzivanja. | S sintetičnimi podatki še preveriti obvestila Androida ob izgubi omrežja. |
+| DESK04 | workspace.test.mjs, ward-desk.test.mjs | Prekinjena poizvedba HTTP, nova generacija ICE in rast števcev RTP, pretečena rezervacija, preklic, pozni zaključek in zapuščena seja. | Preizkusiti ponovno vzpostavitev medijskega toka po prehodu med internetnimi povezavami in zamenjavi strežniškega procesa. |
 | MOD01 | module-boundaries.test.mjs, [pogodbe](ANDROID_CORE.json) | Preverjen graf strežnika, uvozi in devet jeder Java. | Pokrivati dodatne dele ob naslednjih stvarnih spremembah, brez množičnega prepisa. |
 | MOD02 | profile-access.test.mjs, workspace.test.mjs | Vloge so ločene od pravic paketov. | Preveriti izklop v vseh odvisnih vmesnikih in delovanje osnovnih funkcij. |
 | MOD03 | [Arhitektura](MODULAR_ARCHITECTURE.md) | Razvojna storitev je privzeto odklopljena, pogodbe in izvor za obnovitev so ločeni. | Preveriti dejansko ločeno dostavo in povrnitev vseh vrst vsebin. |
