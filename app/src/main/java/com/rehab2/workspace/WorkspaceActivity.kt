@@ -145,9 +145,12 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             val code=scanned
             scanned=null
             if(data.optBoolean("joinable")){
+                val requested=data.optString("joinRole","patient")
+                check(requested in setOf("patient","contact","therapist","caregiver","employee"))
+                label(t(requested))
                 button("join"){reading=true;reader.launch(Intent(this,InvitationReader::class.java))}
                 val guard=epoch
-                if(code!=null)track(android.app.AlertDialog.Builder(this).setMessage(t("join"))
+                if(code!=null)track(android.app.AlertDialog.Builder(this).setMessage(t("join")+" · "+t(requested))
                     .setNegativeButton(t("cancel"),null)
                     .setPositiveButton(t("confirm")){_,_->
                         if(guard==epoch&&active&&client.current()){
@@ -173,7 +176,8 @@ class WorkspaceActivity : com.rehab2.settings.LocalizedActivity() {
             "employee"->{WardWake.schedule(this,true);dashboard()}
             "administrator"->send("stats"){ data ->
                 page(role)
-                for(key in listOf("active","waiting"))label(t(key)+" · "+data.getInt(key))
+                panels().invite("employee")
+                for(key in listOf("active","waiting","receivedCount","answeredCount"))label(t(key)+" · "+data.optInt(when(key){"receivedCount"->"received";"answeredCount"->"answered";else->key}))
                 button("refresh"){ openRole() }
             }
             else->send("menu"){ view ->

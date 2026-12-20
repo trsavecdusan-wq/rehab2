@@ -69,7 +69,7 @@ export class WardDesk{
         check(parent&&!parent.cover&&cover!==employee&&parent.from<=from&&until<=parent.until);
       }
       if(w.shifts[employee]){
-        for(const d of array(w.devices))if(d.employee===employee)d.until=0;
+        for(const d of array(w.devices))if(d.employee===employee){d.until=0;d.wakeUntil=0;delete d.push}
       }
       w.shifts[employee]={from,until,cover,reserve};
     });
@@ -78,7 +78,7 @@ export class WardDesk{
     ids(admin,employee,device);
     return this.run(org,ward,(w,now,s)=>{
       check(w.admin===admin && w.shifts[employee]);
-      check(!array(s.wards).some(x=>x.devices[device]),'DEVICE_IN_USE');
+      check(!w.devices[device]&&array(s.wards).every(x=>!x.devices[device]||x.devices[device].employee===employee&&x.org===org),'DEVICE_IN_USE');
       w.devices[device]={employee,until:0};
     });
   }

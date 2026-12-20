@@ -53,23 +53,28 @@ internal class WorkspacePanels(private val host:Activity,private val ui:Port,pri
             }
         }
     }
+    fun invite(target:String) {
+        val admin=role=="administrator" && target=="employee"
+        if(!admin && !(role=="caregiver" && target in listOf("patient","contact","therapist","caregiver")))return
+        ui.button("issue"+target.replaceFirstChar{it.uppercaseChar()}){
+            val guard=ui.revision()
+            val name=EditText(host).apply{isSingleLine=true;hint=t("name");isSaveEnabled=false}
+            ui.track(android.app.AlertDialog.Builder(host).setTitle(t("issue")+" · "+t(target)).setView(name)
+                .setNegativeButton(t("cancel"),null)
+                .setPositiveButton(t("confirm")){_,_->
+                    if(ui.valid(guard)&&name.text.isNotBlank()){
+                        ui.send("issueLink",JSONObject().put("role",target).put("name",name.text.toString())){ r->
+                            val link=InvitationQr.link(com.rehab2.aac.LiveBackend.url(host),r.getString("code"))
+                            ui.track(InvitationQr.show(host,link))
+                        }
+                    }
+                }.show())
+        }
+    }
     fun devices(){
         ui.send("devices"){ data ->
             ui.page("devices")
-            ui.button("issue"){
-                val guard=ui.revision()
-                val name=EditText(host).apply{isSingleLine=true;hint=t("name");isSaveEnabled=false}
-                ui.track(android.app.AlertDialog.Builder(host).setTitle(t("issue")).setView(name)
-                    .setNegativeButton(t("cancel"),null)
-                    .setPositiveButton(t("confirm")){_,_->
-                        if(ui.valid(guard)&&role=="caregiver"&&name.text.isNotBlank()){
-                            ui.send("issueLink",JSONObject().put("name",name.text.toString())){ r->
-                                val link=InvitationQr.link(com.rehab2.aac.LiveBackend.url(host),r.getString("code"))
-                                ui.track(InvitationQr.show(host,link))
-                            }
-                        }
-                    }.show())
-            }
+            listOf("patient","contact","caregiver","therapist").forEach { invite(it) }
             val entries=data.getJSONArray("devices")
             for(i in 0 until entries.length()){
                 val d=entries.getJSONObject(i)

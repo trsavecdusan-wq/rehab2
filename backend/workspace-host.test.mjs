@@ -249,3 +249,77 @@ test('resume an unacknowledged ward request only on its origin and never prolong
   advance(1001);
   assert.equal((await first('menu')).pending,undefined);
 });
+
+test('role QR requires independent authorization, does not create tablet rights or infer a new person',async t=>{
+  const {request,approve,host,owner,patient,code,restart}=await fixture(t);
+  await request(patient,'joinLink',{code});
+  const scopes=[];
+  for(const [role,id,who] of [['caregiver','control','relative'],['contact','mobile','guest'],
+      ['contact','secondPhone','guest'],['therapist','clinic','teacher']]){
+    const token=randomUUID();
+    await approve(token,id,who,null,{localProfile:'local',joinProfile:'p',joinRole:role,joinUntil:60000});
+    const link=await request(owner,'issueLink',{name:'Synthetic',role});
+    assert.equal((await request(token,'profiles')).joinRole,role);
+    await assert.rejects(request(token,'joinLink',{code}));
+    if(id!=='secondPhone'){
+      await assert.rejects(request(token,'joinLink',link));
+      await host().access.grantRoles('p','c',who,[role]);
+    }
+    await request(token,'joinLink',{...link,role:'patient'});
+    const {scope}= (await request(token,'profiles')).choices[0];
+    assert.equal((await request(token,'menu',{scope})).role,role);
+    await assert.rejects(host().access.changes('p',{id,token}));
+    scopes.push({token,scope});
+  }
+  await restart();
+  const [guardian,x,y,teacher]=scopes;
+  await request(x.token,'propose',{scope:x.scope,id:'one'});
+  assert.equal((await request(y.token,'inbox',{scope:y.scope})).offers.length,1);
+  await assert.rejects(request(teacher.token,'propose',{scope:teacher.scope,id:'two'}));
+  assert.equal((await request(guardian.token,'devices',{scope:guardian.scope})).devices.length,1);
+  await host().revoke(fingerprint(x.token));
+  await assert.rejects(request(x.token,'inbox',{scope:x.scope}));
+  assert.equal((await request(y.token,'inbox',{scope:y.scope})).offers.length,1);
+  await assert.rejects(request(owner,'issueLink',{name:'Escalation',role:'administrator'}));
+});
+
+test('same employee in two wards, two staff stations, independent wake and one atomic claim',async t=>{
+  const {host,approve,request,patient,owner,staff,code,restart}=await fixture(t);
+  const admin=randomUUID(),station=randomUUID(),a=['facility','room','admin'],b=['facility','other','admin'];
+  await approve(admin,'chief','admin','administrator');
+  await assert.rejects(request(owner,'issueLink',{role:'employee',name:'test'}));
+  const link=await request(admin,'issueLink',{role:'employee',name:'station2'});
+  await approve(station,'station2','nurse',null,{joinRole:'employee',joinOrg:'facility',joinWard:'room',joinUntil:5000,localProfile:'local'});
+  await assert.rejects(request(station,'joinLink',link));
+  await host().desk.schedule(...a,'nurse',{from:0,until:500000});
+  await host().desk.assign(...a,'nurse','station2');
+  await request(station,'joinLink',link);
+  const scope=(await request(station,'profiles')).choices[0].scope;
+  await host().desk.provision(...b);
+  await host().desk.schedule(...b,'e',{from:0,until:500000});
+  await host().desk.assign(...b,'e','station');
+  await host().desk.schedule(...b,'different',{from:0,until:500000});
+  await assert.rejects(host().desk.assign(...b,'different','station2'));
+  const grant=(key,ward)=>({key,role:'employee',approved:true,org:'facility',ward});
+  await approve(staff,'station','e','employee',{scopes:[grant('one','room'),grant('two','other')]});
+  const push=randomUUID();
+  await request(staff,'subscribe',{push});
+  await request(staff,'subscribe',{scope:'two',push});
+  await request(station,'subscribe',{scope,push:randomUUID()});
+  await request(patient,'joinLink',{code});
+  const origin=(await request(patient,'profiles')).choices[0].scope;
+  await request(patient,'request',{scope:origin,id:'job'});
+  await restart();
+  assert.equal((await request(staff,'notice')).waiting,true);
+  assert.equal((await request(staff,'notice',{scope:'two'})).waiting,false);
+  assert.equal((await request(staff,'dashboard',{scope:'two'})).patients.length,0);
+  assert.equal((await request(staff,'dashboard')).requests.length,1);
+  assert.equal((await request(station,'dashboard',{scope})).requests.length,1);
+  const claim={id:'job',op:'accept',generation:0};
+  const result=await Promise.allSettled([request(staff,'respond',claim),request(station,'respond',{...claim,scope})]);
+  assert.equal(result.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal((await request(admin,'stats')).answered,1);
+  assert.equal((await request(station,'notice',{scope})).waiting,false);
+  await host().desk.schedule(...a,'nurse',null);
+  await assert.rejects(request(station,'dashboard',{scope}));
+});

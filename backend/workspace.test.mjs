@@ -188,7 +188,7 @@ test('Android client and workspace share operations, translations and compact ph
   assert.ok(Object.values(uk).every(s=>s.trim())&&Object.values(sl).every(s=>s.trim()));
   for(const [,key] of ui.matchAll(/\b(?:t|button|page)\("([A-Za-z]+)"/g))assert.ok(sl['workspace.'+key],key);
   for(const [,op] of ui.matchAll(/\bsend\("([A-Za-z]+)"/g))assert.ok(client.includes('"'+op+'"'),op);
-  for(const key of ['resumeVideo','resumePicture'])assert.ok(sl['workspace.'+key]&&uk['workspace.'+key]);
+  for(const key of ['resumeVideo','resumePicture','issuePatient','issueCaregiver','issueContact','issueTherapist','issueEmployee','receivedCount','answeredCount'])assert.ok(sl['workspace.'+key]&&uk['workspace.'+key]);
   const recovery=ui.slice(ui.indexOf('private fun wardMenu('),ui.indexOf('private fun request('));
   assert.ok(recovery.includes('prior.getString("id")') && recovery.includes('symbol!=null || ready()'));
   assert.ok(!recovery.includes('connect()')&&!recovery.includes('UUID.randomUUID()'));

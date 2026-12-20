@@ -1,6 +1,7 @@
 // Scoped enrollment, never an identity provider. A fresh, independently
 // approved device session is required as well as a one-time invitation.
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {authorized} from './ward-routing.mjs';
 import {safeId} from './patient-devices.mjs';
 
 export const fingerprint=v=>createHash('sha256').update(v).digest('hex');
@@ -10,29 +11,60 @@ export function linking(tx,now){
   return (op,b,token)=>tx(s=>{
     const time=now(),hash=fingerprint(token),r=s.directory?.[hash];
     check(r&&r.revoked===false&&r.expiresAt>time&&safeId(r.device)&&safeId(r.principal));
-    const admin=r.scopes.find(g=>g.approved===true&&g.role==='caregiver'&&g.key===b.scope);
+    const admin=r.scopes.find(g=>g.approved===true&&g.key===b.scope);
     if(op==='issueLink'){
       check(admin&&r.adminUntil>time&&validName(b.name));
+      const role=b.role??'patient';
       const p=s.patients?.[admin.profile];
-      check(p?.roles[r.principal]?.includes('caregiver'));
+      if(role==='employee'){
+        check(admin.role==='administrator'&&s.wards?.[admin.org+'/'+admin.ward]?.admin===r.principal);
+      }else check(['patient','contact','caregiver','therapist'].includes(role)&&
+        admin.role==='caregiver'&&p?.roles[r.principal]?.includes('caregiver'));
       const code=randomBytes(32).toString('base64url'),expires=time+86400000;
       s.links??={};
       for(const [id,x] of Object.entries(s.links))if(x.expires<=time)delete s.links[id];
-      s.links[fingerprint(code)]={profile:admin.profile,version:p.number,by:hash,scope:admin.key,
-        expires,name:b.name.trim()};
+      const grant=role==='employee'?{org:admin.org,ward:admin.ward}:{profile:admin.profile,version:p.number};
+      s.links[fingerprint(code)]={...grant,by:hash,scope:admin.key,role,expires,name:b.name.trim()};
       return {code,expires};
     }
     check(op==='joinLink' && /^[A-Za-z0-9_-]{43}$/.test(b.code)&&typeof b.code==='string');
     const link=s.links?.[fingerprint(b.code)];
     check(link&&time<link.expires&&safeId(b.localProfile)&&r.localProfile===b.localProfile);
-    const p=s.patients[link.profile],owner=s.directory[link.by];
-    check(p&&p.number===link.version);
+    const role=link.role??'patient',owner=s.directory[link.by],p=s.patients?.[link.profile];
+    const same=x=>x.approved===true&&x.role===role&&
+      (role==='employee'?x.org===link.org&&x.ward===link.ward:x.profile===link.profile);
+    if(role!=='employee')check(p&&p.number===link.version);
+    if(role==='caregiver')check(Number.isSafeInteger(r.adminUntil)&&r.adminUntil>time);
     if(link.claim){
-      check(link.claim===hash && !p.devices[r.device]?.revoked && p.devices[r.device]?.hash===hash);
+      check(link.claim===hash&&r.scopes.some(same));
+      if(role==='patient')check(!p.devices[r.device]?.revoked&&p.devices[r.device]?.hash===hash);
+      else if(role==='employee'){
+        const w=s.wards[link.org+'/'+link.ward];
+        check(w.devices[r.device]?.employee===r.principal&&authorized(w,r.principal,time));
+      }else check(p.roles[r.principal]?.includes(role));
       return {joined:true};
     }
-    check(owner?.revoked===false&&owner.expiresAt>time&&p.roles[owner.principal]?.includes('caregiver')&&
-      owner.scopes.some(x=>x.key===link.scope&&x.approved===true&&x.role==='caregiver'&&x.profile===link.profile));
+    check(owner?.revoked===false&&owner.expiresAt>time&&r.joinUntil>time&&r.scopes.length===0);
+    const issuer=owner.scopes.find(x=>x.key===link.scope&&x.approved===true);
+    check((r.joinRole??'patient')===role);
+    const binding={key:randomUUID(),approved:true,role,localProfile:r.localProfile,label:r.joinLabel??role};
+    if(role==='employee'){
+      const w=s.wards?.[link.org+'/'+link.ward];
+      check(issuer?.role==='administrator'&&issuer.org===link.org&&issuer.ward===link.ward&&
+        w?.admin===owner.principal&&r.joinOrg===link.org&&r.joinWard===link.ward&&
+        w.devices[r.device]?.employee===r.principal&&authorized(w,r.principal,time));
+      Object.assign(binding,{org:link.org,ward:link.ward});
+    }else{
+      check(p.roles[owner.principal]?.includes('caregiver')&&issuer?.role==='caregiver'&&
+        issuer.profile===link.profile&&r.joinProfile===link.profile);
+      binding.profile=link.profile;
+      if(role!=='patient')check(p.roles[r.principal]?.includes(role));
+    }
+    if(role!=='patient'){
+      r.scopes.push(binding);link.claim=hash;
+      delete r.joinUntil;delete r.joinRole;delete r.joinProfile;delete r.joinOrg;delete r.joinWard;
+      return {joined:true};
+    }
     // No implicit merge, no role escalation, no displacement of another device.
     check(r.joinUntil>time&&r.joinProfile===link.profile&&r.scopes.length===0&&
       !Object.values(s.patients).some(x=>x.devices[r.device])&&
@@ -40,7 +72,7 @@ export function linking(tx,now){
     check(!p.roles[r.principal]||p.roles[r.principal].includes('patient'));
     p.roles[r.principal]??=['patient'];
     p.devices[r.device]={hash,name:link.name,incoming:true,revoked:false};
-    const scope={key:randomUUID(),approved:true,role:'patient',profile:link.profile,localProfile:r.localProfile};
+    const scope=binding;
     const placement=Object.values(s.wards??{}).find(w=>w.patients[link.profile]);
     if(placement)Object.assign(scope,{org:placement.org,ward:placement.ward});
     r.scopes.push(scope);link.claim=hash;delete r.joinUntil;delete r.joinProfile;

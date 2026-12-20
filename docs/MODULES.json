@@ -415,7 +415,8 @@
         "linking"
       ],
       "uses": [
-        "patient-devices"
+        "patient-devices",
+        "ward-routing"
       ],
       "test": "workspace-host.test.mjs",
       "target": "isolated",

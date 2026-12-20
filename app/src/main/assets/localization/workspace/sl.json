@@ -61,5 +61,12 @@
   "workspace.yes": "Sprejmi",
   "workspace.no": "Zavrni",
   "workspace.resumeVideo": "Nadaljuj videoklic",
-  "workspace.resumePicture": "Preveri poslano prošnjo"
+  "workspace.resumePicture": "Preveri poslano prošnjo",
+  "workspace.issuePatient": "Povabi pacientovo napravo",
+  "workspace.issueContact": "Povabi svojca",
+  "workspace.issueCaregiver": "Povabi skrbnika",
+  "workspace.issueTherapist": "Povabi terapevta",
+  "workspace.issueEmployee": "Povabi osebje oddelka",
+  "workspace.receivedCount": "Prejete prošnje",
+  "workspace.answeredCount": "Prevzete prošnje"
 }

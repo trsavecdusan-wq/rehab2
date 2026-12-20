@@ -24,8 +24,10 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
     check(b&&typeof b==='object'&&!Array.isArray(b),400);
     if(operations&&action==='joinLink')return operations.link(action,b,token);
     const scopes=await resolve(token);
-    if(operations&&action==='profiles'&&scopes.length===0&&await operations.joinable(token,b.localProfile))
-      return {choices:[],joinable:true};
+    if(operations&&action==='profiles'&&scopes.length===0){
+      const joinRole=await operations.joinable(token,b.localProfile);
+      if(joinRole)return {choices:[],joinable:true,joinRole};
+    }
     check(Array.isArray(scopes)&&scopes.length,401);
     if(action==='profiles'){
       const choices=[];
@@ -52,6 +54,7 @@ export function createWorkspace({access,desk,readApproved,authenticate,ice=callI
     const a=matches[0],{role,profile,principal,session,org,ward,device}=a;
     const unit=[org,ward],staff=[org,ward,principal,device];
     if(role==='administrator'){
+      if(action==='issueLink'&&operations&&b.role==='employee')return operations.link(action,b,token);
       check(action==='stats');
       return desk.stats(...unit,principal);
     }

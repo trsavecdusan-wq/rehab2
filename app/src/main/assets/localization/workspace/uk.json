@@ -61,5 +61,12 @@
   "workspace.yes": "Прийняти",
   "workspace.no": "Відхилити",
   "workspace.resumeVideo": "Продовжити відеодзвінок",
-  "workspace.resumePicture": "Перевірити надіслане прохання"
+  "workspace.resumePicture": "Перевірити надіслане прохання",
+  "workspace.issuePatient": "Запросити пристрій пацієнта",
+  "workspace.issueContact": "Запросити близьку людину",
+  "workspace.issueCaregiver": "Запросити опікуна",
+  "workspace.issueTherapist": "Запросити терапевта",
+  "workspace.issueEmployee": "Запросити персонал відділення",
+  "workspace.receivedCount": "Отримані прохання",
+  "workspace.answeredCount": "Прийняті прохання"
 }

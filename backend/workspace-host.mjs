@@ -33,15 +33,16 @@ export function openWorkspaceHost({path,key,issuer,ice,push,alarm,now=Date.now})
     link:linking(tx,now),
     joinable:(token,local)=>tx(s=>{
       const r=s.directory?.[fingerprint(token)];
-      return !!(valid(r,now())&&r.scopes.length===0&&r.joinUntil>now()&&safeId(local)&&local===r.localProfile);
+      return valid(r,now())&&r.scopes.length===0&&r.joinUntil>now()&&safeId(local)&&local===r.localProfile
+        ? r.joinRole??'patient':null;
     }),
     subscribe:(a,token,b)=>desk.run(a.org,a.ward,(w,time,s)=>{
       const d=w.devices[a.device],hash=fingerprint(token),r=s.directory[hash];
       check(d&&d.employee===a.principal&&r.device===a.device&&valid(r,time)&&authorized(w,d.employee,time));
       check(b.push===null||typeof b.push==='string'&&/^[a-zA-Z0-9._:-]{20,4096}$/.test(b.push));
       d.binding=hash;check(assignment(s,w,d,time));
-      if(b.push!==null)for(const other of Object.values(s.wards))for(const old of Object.values(other.devices)){
-        if(old!==d&&old.push===b.push){delete old.push;old.wakeUntil=0}
+      if(b.push!==null)for(const other of Object.values(s.wards))for(const [id,old] of Object.entries(other.devices)){
+        if(old!==d&&old.push===b.push&&(old.binding!==hash||id!==a.device)){delete old.push;old.wakeUntil=0}
       }
       if(w.delivery&&d.push!==b.push)delete w.delivery[a.device];
       d.push=b.push;d.wakeUntil=b.push?Math.min(r.expiresAt,w.shifts[d.employee].until):0;
@@ -71,7 +72,10 @@ export function openWorkspaceHost({path,key,issuer,ice,push,alarm,now=Date.now})
     },
     approve(hash,record){
       check(/^[0-9a-f]{64}$/.test(hash)&&valid(record,now())&&safeId(record.device)&&
-        safeId(record.principal)&&Array.isArray(record.scopes)&&record.scopes.every(g=>safeId(g.key)));
+        safeId(record.principal)&&Array.isArray(record.scopes)&&record.scopes.every(g=>safeId(g.key))&&
+        (record.joinLabel===undefined||typeof record.joinLabel==='string'&&record.joinLabel.trim()&&record.joinLabel.length<=80)&&
+        new Set(record.scopes.map(g=>g.key)).size===record.scopes.length&&
+        ['patient','contact','caregiver','therapist','employee'].includes(record.joinRole??'patient'));
       return tx(s=>{
         s.directory??={};const prior=s.directory[hash];
         check(!prior||prior.revoked===false&&prior.device===record.device&&prior.principal===record.principal);
