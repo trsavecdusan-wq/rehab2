@@ -40,6 +40,21 @@ public final class ReviewTransferTest {
         check(!review.verifiedGraph("[]".getBytes(UTF_8),Map.of()));
         rejected("[]{}",Map.of());
         rejected(valid+"{}",assets);
+        var alternate=items.getJSONObject(0);
+        alternate.put("imagePath","system/item.png");
+        check(review.verifiedGraph(root.toString().getBytes(UTF_8),assets));
+        for(String path:List.of("custom/person.jpg","system/../custom/a","file:///ignored","/sdcard/item")){
+            alternate.put("imagePath",path);
+            rejected(root.toString(),assets);
+        }
+        alternate.remove("imagePath");
+        alternate.put("iconSource","unknown");
+        rejected(root.toString(),assets);
+        alternate.remove("iconSource");
+        var firstMedia=alternate.getJSONObject("media");
+        alternate.put("media",new JSONObject().put("image","photo").put("personal",false));
+        rejected(root.toString(),assets);
+        alternate.put("media",firstMedia);
         rejected(valid,Map.of());
         var wrong=new HashMap<>(assets); wrong.put("photo","translation");
         rejected(valid,wrong);

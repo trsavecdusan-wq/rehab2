@@ -20,9 +20,21 @@ internal object AnswerTierSession {
         val currentBuild:()->Build?,val authorized:()->Boolean,
         val model:AnswerPolicy.Tier?,val external:AnswerPolicy.Tier?,val reserve:(()->Boolean)?,
         val untilElapsed:Long)
-    private val current=AtomicReference<Attachment?>()
-    fun clear(){current.set(null)}
-    fun attached()=current.get()!=null
+    // Up to four language/channel pairs for one live actor. A concurrent
+    // detach invalidates an in-flight attach even when both states are empty.
+    private class Binding(val value:Attachment)
+    private class State(val byScope:Map<AnswerPolicy.Session,Binding> = emptyMap())
+    private val current=AtomicReference(State())
+    private fun key(s:AnswerPolicy.Session)=s.copy(allowModel=false,measured=false,allowRemote=false)
+    fun clear(){current.set(State())}
+    fun attached()=current.get().byScope.isNotEmpty()
+    private fun remove(binding:Binding){
+        while(true){
+            val old=current.get()
+            val scope=key(binding.value.session)
+            if(old.byScope[scope]!==binding || current.compareAndSet(old,State(old.byScope-scope)))return
+        }
+    }
     private fun permitted(a:Attachment):Boolean=runCatching {
         val s=a.session
         s.enabled && s.revision>0 && s.language in setOf("sl","uk") &&
@@ -38,26 +50,29 @@ internal object AnswerTierSession {
             runCatching{a.currentBuild()==m.build}.getOrDefault(false)
     }
     fun attach(a:Attachment):Boolean{
+        val old=current.get()
         if(!permitted(a) || a.untilElapsed-SystemClock.elapsedRealtime() !in 1L..900000L)return false
         if(a.model!=null && (!a.session.allowModel || !a.session.measured || !measured(a)))return false
         if(a.external!=null && (!a.session.allowRemote || a.reserve==null))return false
         if(a.model==null && a.external==null)return false
-        current.set(a)
-        if(permitted(a))return true
-        current.compareAndSet(a,null)
+        val scope=key(a.session)
+        val sameActor=old.byScope.filterKeys{it.copy(language=scope.language,channel=scope.channel)==scope}
+        val binding=Binding(a)
+        if(!current.compareAndSet(old,State(sameActor+(scope to binding))))return false
+        if(permitted(a) && current.get().byScope[scope]===binding)return true
+        remove(binding)
         return false
     }
     fun forQuestion(local:AnswerPolicy.Session,ids:List<String>,capture:()->Boolean):AnswerPolicy.Refinement? {
-        val a=current.get()?:return null
-        if(!permitted(a)){current.compareAndSet(a,null);return null}
-        if(a.session.copy(allowModel=false,measured=false,allowRemote=false)!=local)return null
+        val binding=current.get().byScope[local]?:return null
+        val a=binding.value
         fun valid():Boolean {
-            if(current.get()!==a || !runCatching{capture()}.getOrDefault(false))return false
+            if(current.get().byScope[local]!==binding || !runCatching{capture()}.getOrDefault(false))return false
             if(!permitted(a) || (a.model!=null && !measured(a))){
-                current.compareAndSet(a,null)
+                remove(binding)
                 return false
             }
-            return current.get()===a
+            return current.get().byScope[local]===binding
         }
         if(!valid())return null
         return AnswerPolicy.Refinement(a.session,ids,::valid,a.model,a.external,a.reserve)

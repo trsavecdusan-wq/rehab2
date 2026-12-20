@@ -1250,7 +1250,17 @@ public class GuideSyncTest {
         var ambientReport=new AnswerTierSession.Measurement(build,"uk","ambient",20,70,true,true,now+5000);
         ok(tiers.attach(new AnswerTierSession.Attachment(ambient,ambientReport,system::get,permit::get,ready,null,null,now+5000)));
         ok(tiers.forQuestion(localScope,ids,()->true)==null);
+        var localAmbient=new AnswerPolicy.Session(owner,p.getRevision(),guide.since(),true,false,false,false,"uk","ambient",actor);
+        ok(tiers.attach(attachment));
+        ok(tiers.forQuestion(localScope,ids,()->true)!=null && tiers.forQuestion(localAmbient,ids,()->true)!=null);
+        var cancelled=tiers.forQuestion(localScope,ids,()->true);
         tiers.clear();
+        ok(tiers.attach(attachment));
+        ok(guide.rankAnswers(ids,"call","uk",cancelled).equals(ids) && paid.get()==1);
+        tiers.clear();
+        ok(!tiers.attach(new AnswerTierSession.Attachment(request,report,system::get,()->{
+            tiers.clear();return true;
+        },ready,null,null,now+5000)));
         ok(!tiers.attached());
         var measured=one.get();
         ok(guide.rankAnswers(ids,"call","uk",measured).equals(preferred) && calls.get()==1 && reservations.get()==0);

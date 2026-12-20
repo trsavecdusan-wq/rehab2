@@ -2,7 +2,7 @@
 
 Povezani del [trajnega registra](FEATURE_REGISTER.md). Osnovnih 60 zahtev in njihov sprejem ostaneta ločena od spodnjih nalog. Oznaka DELNO vključuje programski del v izolaciji. Dokaz storitve, fizično preverjanje in potrditev uporabnika se vodijo ločeno. Nobena razširitev še ni sprejeta za uporabo.
 
-Razvoj 1100 · [preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-1100). [Prvi preizkus povezav](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50611877422) je preveril prevajanje Androida, dejanja za posamezne vloge, prenos šifriranih delov kataloga in omejitev povabil. Nadaljnja dokazila so vezana na točni commit gradnje. 
+Razvoj 1100 · [preverjanje na gostovanem JVM in Androidova gradnja](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50612806600/job/156172752894) in [popravljena kontrola obnovitve](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50613104076). Celotni prvi postopek je ustavila napaka v preverjalniku različice. PREVERJENO V CI pomeni preverjanje navedenega obsega s sintetičnimi podatki in ne zapira fizičnega sprejema. [Preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-1100). [Prvi preizkus povezav](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50611877422) je preveril prevajanje Androida, dejanja za posamezne vloge, prenos šifriranih delov kataloga in omejitev povabil. Nadaljnja dokazila so vezana na točni commit gradnje.
 
 [Izoliran preizkus več profilov, zamenjave naprave in oddelka](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50608437933) · DEV02, SET04 in ORG03 so prešli v preverjanje CI. Dokazi in fizične omejitve so v [pregledu](WORKSPACE_EVIDENCE.md). Starejši seštevki spodaj veljajo za navedene pretekle gradnje.
 
@@ -10,15 +10,15 @@ Razvoj 1100 · [preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-11
 |---|---|---|---|
 | ROLE01 | Vloge v enem APK | PREVERJENO V CI | Odobrena vloga in izbrani profil omejita dejanja na strežniku in prikaz. Menjava naprave ne poveča pravic. |
 | ROLE02 | Pacient na telefonu ali tablici | DELNO | Isti profil v ozkem in širokem prikazu. Brez premika mest ali prekrivanja tipk. |
-| ROLE03 | Ločeni profili | DELNO | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
+| ROLE03 | Ločeni profili | PREVERJENO V CI | Ob menjavi profila ni ostankov predlogov, pomnilnika AI, medijev ali dovoljenj drugega pacienta. |
 | DEV01 | Več odobrenih naprav | PREVERJENO V CI | Več kot 12 članov. Lastni identifikatorji, brez skupnega ključa naprave ali omejitve po številu. |
 | DEV02 | Življenjski cikel naprave | PREVERJENO V CI | Poimenuj, dodaj, zamenjaj in prekliči posamezno napravo. Ostale obdržijo stanje in pravice. |
 | DEV03 | Več telefonov istega kontakta | PREVERJENO V CI | Ločeni poverilnici, isto razmerje, prvi sprejem zmaga v obe smeri. Pozni odgovori ne prekinejo zveze. |
 | DEV04 | Četrta naprava in obnova | DELNO | Remote Xiaomi 11T Pro Android 14 od 868. Brez USB, potrjena kopija, obnovitev, podpis, podatki in povrnitev. |
-| DEV05 | Uskladitev odobrenih naprav | DELNO | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
-| SET01 | Nov profil brez osebnih podatkov | DELNO | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
-| SET02 | Čarovnik za priključitev | DELNO | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
-| SET03 | Individualna nastavitev | DELNO | Potrjen ločen jezik prikaza in govora, mreža, slike, sposobnosti in veljaven skrbniški dostop. |
+| DEV05 | Uskladitev odobrenih naprav | PREVERJENO V CI | Šifriranje, izpad, sočasnost in obnovitev po SYNC01–06 na štirih napravah. Telefon ne dobi celotnega profila. |
+| SET01 | Nov profil brez osebnih podatkov | PREVERJENO V CI | Čist splošni katalog, brez zasebnih podatkov. Prekinitev čarovnika ne prepiše starih profilov. |
+| SET02 | Čarovnik za priključitev | PREVERJENO V CI | Povezava in QR uporabita isto enkratno pot s preverjanjem izvora, poteka, dodatne naprave in vloge. |
+| SET03 | Individualna nastavitev | PREVERJENO V CI | Potrjen ločen jezik prikaza in govora, mreža, slike, sposobnosti in veljaven skrbniški dostop. |
 | SET04 | Več profilov na napravi | PREVERJENO V CI | Uporabnik varno menja le svoje paciente. En kontakt lahko sodeluje z več pacienti. |
 | DIST01 | Stalna spletna stran | DELNO | Samo odobren podpisan redni APK, preverjen odtis in datoteka. Brez samodejne namestitve ali objave. |
 | DIST02 | Zasebna koda in Google Play | DELNO | Ločene pravice za kodo in izid, kontinuiteta podpisa in preizkus prehoda iz zasebne namestitve. |
@@ -33,8 +33,8 @@ Razvoj 1100 · [preverjanja in zadržani koraki](WORKSPACE_EVIDENCE.md#razvoj-11
 | DESK02 | Čakanje in preusmerjanje | PREVERJENO V CI | Vrstni red, prednost, dovoljeni nadomestni prejemniki in enkratno opozorilo o odsotnem odzivu. |
 | DESK03 | Prejem in statistika | PREVERJENO V CI | Loči oddajo, potrditev prejema, osebni prevzem in konec. Statistika po dogodkih brez dvojnikov. |
 | DESK04 | Obnova povezave | PREVERJENO V CI | Izpad, ponovna prijava, sočasni prevzem, ponovljen dogodek in ponovni zagon brez dodatnega prevzema. Ni nadomestilo za sestrski klic. |
-| MOD01 | Meje modulov | DELNO | Vsak modul ima določeno odgovornost, različico pogodbe, odvisnosti, teste in dokaz o vplivu. Brez novih ciklov ali nedokumentirane širitve velikih razredov. |
-| MOD02 | Neodvisno vključevanje | DELNO | Modul je dostopen samo v odobrenem obsegu vloge in licence. Odvzem ene funkcije ne vpliva na osnovno komunikacijo in druge module. |
+| MOD01 | Meje modulov | PREVERJENO V CI | Vsak modul ima določeno odgovornost, različico pogodbe, odvisnosti, teste in dokaz o vplivu. Brez novih ciklov ali nedokumentirane širitve velikih razredov. |
+| MOD02 | Neodvisno vključevanje | PREVERJENO V CI | Modul je dostopen samo v odobrenem obsegu vloge in licence. Odvzem ene funkcije ne vpliva na osnovno komunikacijo in druge module. |
 | MOD03 | Neodvisne nadgradnje | DELNO | Prejšnji odjemalec ostane združljiv. Paket vsebine je ločen od kode. Preizkušeni so zavrnitev nezdružljive različice, zamenjava in povrnitev. Enoten APK za spremembo Android kode. |
 
 ### Dokazi

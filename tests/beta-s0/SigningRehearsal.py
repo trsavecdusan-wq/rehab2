@@ -96,6 +96,23 @@ def exercise(root):
     rejected(policy.recovery_pair, live, undo, "0"*64, tools, other)
     rejected(policy.recovery_pair, live, undo, digest, tools, cert)
     rejected(policy.recovery_pair, live, live, policy.sha(live), tools, other)
+    # Exercise Android build-tools on real, disposable manifests. The old
+    # numbers are test inputs, not assertions about installed versions.
+    _, version, regular = policy.RESERVED
+    package = fixture("slot", version=version, code=regular)
+    temp, _ = sign(package, first, "isolated")
+    approved, _ = sign(temp, second, "isolated-copy")
+    policy.source_check("e"*40, temp, cert, policy.sha(temp), tools, ("e"*40, policy.RESERVED))
+    policy.signed_check(temp, approved, other, tools, policy.RESERVED)
+    for n in (868, 1092, 1096, 1098):
+        old = "1.2."+str(n)
+        origin, _ = sign(fixture("source"+str(n), version=old, code=10188+n), second, "live"+str(n))
+        recovery, _ = sign(fixture("restore"+str(n), version=old, code=regular+1), second, "undo"+str(n))
+        metadata = policy.recovery_pair(origin, recovery, policy.sha(recovery), tools, other, policy.RESERVED)
+        require(re.fullmatch("[a-f0-9]{64}",metadata["recoveryDifference"]), "missing difference")
+    changed, _ = sign(fixture("altered", version=old, code=regular+1, payload=b"altered"), second, "modified")
+    rejected(policy.recovery_pair,origin,changed,policy.sha(changed),tools,other,policy.RESERVED)
+    print("PASS 1100 synthetic staging, four recovery origins and changed-asset refusal")
     print("Signing rehearsal passed: disposable signers, matched payload and recovery pair, 17 negative cases")
 
 

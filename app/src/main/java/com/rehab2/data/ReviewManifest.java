@@ -43,14 +43,35 @@ public final class ReviewManifest {
         require(type.equals(refs.get(key)));
         used.add(key);
     }
-    private static void media(JSONObject item,String id,Map<String,String> refs,Set<String> used)throws JSONException{
+    private static void media(JSONObject item,String id,Map<String,String> refs,Set<String> used,
+                              Map<String,Boolean> imageOwners)throws JSONException{
         JSONObject m=item.getJSONObject("media");
         Object personal=m.get("personal");
         require(personal instanceof Boolean && m.has("image")!=m.has("builtin"));
-        if(Arrays.asList("CUSTOM","CUSTOM_PHOTO","PATIENT","PATIENT_PHOTO","PLACE_PHOTO").contains(item.optString("iconSource")))
+        String origin=item.has("iconSource")?token(item.get("iconSource")):"SYSTEM";
+        if(!Arrays.asList("SYSTEM","SOCA","ARASAAC").contains(origin)){
+            require(Arrays.asList("CUSTOM","CUSTOM_PHOTO","PATIENT","PATIENT_PHOTO","PLACE_PHOTO").contains(origin));
             require((boolean)personal);
-        if(m.has("image"))reference(refs,used,m.get("image"),"imageChunk");
-        else require(!(boolean)personal && id.equals(m.get("builtin")));
+        }
+        // A legacy SYSTEM marker does not establish that its local file
+        // belongs to the public set. Cross-device lookups use opaque IDs only.
+        if(item.has("imagePath") && !item.isNull("imagePath")){
+            Object raw=item.get("imagePath");
+            require(raw instanceof String);
+            String path=(String)raw;
+            if(!path.isEmpty()){
+                require(path.length()<=512 && !path.startsWith("/") && !path.contains("\\") && !path.contains(":"));
+                for(String part:path.split("/",-1))token(part);
+                if(!path.startsWith("system/") && !path.startsWith("soca/") && !path.startsWith("arasaac/"))
+                    require((boolean)personal);
+            }
+        }
+        if(m.has("image")){
+            String ref=token(m.get("image"));
+            reference(refs,used,ref,"imageChunk");
+            Boolean prior=imageOwners.put(ref,(Boolean)personal);
+            require(prior==null || prior.equals(personal));
+        }else require(!(boolean)personal && id.equals(m.get("builtin")));
         if(m.has("translation"))reference(refs,used,m.get("translation"),"translation");
         if(m.has("speech")){
             JSONObject speech=m.getJSONObject("speech");
@@ -91,6 +112,7 @@ public final class ReviewManifest {
         require(Integer.valueOf(1).equals(root.get("reviewVersion")) && HOME.equals(tokens(root.getJSONArray("home"))));
         JSONArray rows=root.getJSONArray("items");
         require(rows.length()>=25 && rows.length()<=10000);
+        Map<String,Boolean> imageOwners=new HashMap<>();
         Graph graph=new Graph();
         Map<String,Map<Integer,String>> pages=new HashMap<>();
         Map<String,String> jumps=new HashMap<>();
@@ -113,7 +135,7 @@ public final class ReviewManifest {
                 }
             }
             if("open_page".equals(row.optString("actionType")))jumps.put(id,token(row.get("targetPageId")));
-            media(row,id,resources,used);
+            media(row,id,resources,used,imageOwners);
         }
         require(used.equals(resources.keySet()));
         for(Map.Entry<String,String> jump:jumps.entrySet()){
