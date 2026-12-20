@@ -2,6 +2,10 @@
 
 [Osnovni register](FEATURE_REGISTER.md) · [Register razširitev](EXTENSION_REGISTER.md) · [Prvotna merila za vse naprave](BETA_1_PHYSICAL_88.csv) · [Prejšnje kontrolne točke](../DEVELOPMENT_STATUS.md)
 
+## F1 · ločeno preverjanje brez USB
+
+[Preizkus 1100 ob 858](TRIAL_1100.md) vsebuje dokaze za obstoječa merila upravljanja in distribucije. Dva izolirana preizkusa Android 14 sta uspešna. Zasebni prenos, fizično preverjanje izvora, podpis rednega para, povrnitev in sprejem ostajajo odprti. Število zahtev in merila vseh štirih faz ostajajo enaka.
+
 ## Prednost po fazah
 
 Vseh 60 osnovnih zahtev je v F1. Dodatnih 28 ID je razporejenih spodaj. Dokazila, podrobna merila in zgodovinski rezultati ostajajo v obeh izvirnih registrih.

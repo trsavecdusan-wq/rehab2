@@ -1,0 +1,98 @@
+# Install ONLY as .github/workflows/trial.yml in the single-owner PRIVATE repository.
+# Never add release secrets, production config or patient material.
+name: REHAB TEST 1100
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  trial:
+    if: >-
+      github.repository == 'trsavecdusan-wq/novarehab-trial' &&
+      github.event.repository.private == true &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Require owner-only private run and a hosted runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOSTED: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          test "$HOSTED" = github-hosted
+          gh api "repos/$GITHUB_REPOSITORY" | jq -e '.private and .visibility == "private" and (.fork == false) and .owner.type == "User" and .owner.login == "trsavecdusan-wq"'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trsavecdusan-wq/rehab2
+          ref: c5fd9cfaaf3ebaf95880d3419da2c7feeae2b360
+          path: lab
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/beta-s0/side1100/
+            /tools/remote_868_side.py
+            /tools/verify_private_candidate.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trsavecdusan-wq/rehab2
+          ref: 1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3
+          path: candidate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /settings.gradle
+            /gradle.properties
+            /build.gradle
+            /app/src/main/java/com/rehab2/aac/AacFixedTopRow.kt
+            /app/src/main/java/com/rehab2/aac/AacTilePress.kt
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: 8.7
+          cache-disabled: true
+          build-scan-publish: false
+      - name: Build only the synthetic side application
+        env:
+          LAB_HOST: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          test "$(git -C lab rev-parse HEAD)" = c5fd9cfaaf3ebaf95880d3419da2c7feeae2b360
+          test -z "$(git -C lab status --porcelain)"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" </dev/null >/dev/null
+          python3 -I - <<'PY'
+          import sys, os, tempfile
+          from pathlib import Path
+          sys.path.insert(0,str(Path("lab/tools").resolve()))
+          from remote_868_side import compile_trial, sha
+          out=Path(os.environ["RUNNER_TEMP"])/"deliver"
+          out.mkdir(mode=0o700)
+          with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
+              cert,payload=compile_trial(out,Path(os.environ["ANDROID_HOME"])/"build-tools/34.0.0",None,Path(folder))
+          if payload!="1a7833404b39f3f004992f3bdd8343350d87d194380f6824f0dfd097f94d2114":
+              raise SystemExit("Synthetic APK differs from the tested payload")
+          apk=out/"REHAB-TEST-1100.apk"
+          (out/"trial.apk").rename(apk)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as summary:
+              print("### Synthetic only · org.novarehab.trial1100\n\nAPK SHA256 `"+sha(apk)+"`\n\nCertificate SHA256 `"+cert+"`",file=summary)
+          PY
+      - name: Recheck privacy immediately before delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY" | jq -e '.private and .visibility == "private" and (.fork == false)'
+          test -f "$RUNNER_TEMP/deliver/REHAB-TEST-1100.apk"
+          test ! -L "$RUNNER_TEMP/deliver/REHAB-TEST-1100.apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: REHAB-TEST-1100
+          path: ${{ runner.temp }}/deliver/REHAB-TEST-1100.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
