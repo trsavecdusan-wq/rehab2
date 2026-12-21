@@ -1,0 +1,58 @@
+name: NovaRehab private signing
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: novarehab-owner-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'trsavecdusan-wq/rehab2' &&
+      github.ref == 'refs/heads/codex/private-signing' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.ref_protected && github.run_attempt == 1
+    name: Owner review • PREVERI for identity only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: novarehab-private-signing
+    steps:
+      - name: Read only this immutable revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /gate.py
+            /SigningIdentity.java
+      - name: Check deployment review and current branch protection
+        id: approval
+        env:
+          POLICY_READ_TOKEN: ${{ github.token }}
+          HOSTED: ${{ runner.environment }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "${RUNNER_DEBUG:-0}" != 1
+          python3 -I -B gate.py
+      - name: Verify the existing store and certificate in memory only
+        if: success() && steps.approval.outputs.mode == 'identity'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          HOSTED: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          ulimit -c 0
+          export RUNNER_ENVIRONMENT="$HOSTED"
+          unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
+          exec "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --source 17 SigningIdentity.java --protected-check

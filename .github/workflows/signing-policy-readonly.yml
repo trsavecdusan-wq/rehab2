@@ -3,6 +3,7 @@ on:
   push:
     branches: [codex/development-package-f-g]
     paths:
+      - 'docs/distribution/owner-gate/**'
       - '.github/workflows/signing-policy-readonly.yml'
       - 'tools/signing_policy_report.py'
       - 'tools/signing_origin.py'
@@ -57,3 +58,25 @@ jobs:
         env:
           POLICY_READ_TOKEN: ${{ github.token }}
         run: python3 tools/signing_policy_report.py
+  gate-check:
+    if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[freeze-check]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/distribution/owner-gate/
+            /tools/SigningIdentity.java
+      - name: Validate inert workflow, JVM options and absent-credential refusal
+        run: |
+          set -euo pipefail
+          ruby -ryaml -e 'w=YAML.load_file(ARGV[0]); abort unless w["jobs"]["review"]["steps"].length == 3' docs/distribution/owner-gate/private-signing.yml.example
+          if "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --source 17 tools/SigningIdentity.java --protected-check > "$RUNNER_TEMP/refusal"; then exit 1; else test "$?" = 2; fi
+          grep -qx HOLD "$RUNNER_TEMP/refusal"
+      - name: Inspect live policy without a deployment
+        env:
+          POLICY_READ_TOKEN: ${{ github.token }}
+        run: python3 -I -B docs/distribution/owner-gate/check.py
