@@ -1,0 +1,31 @@
+{
+  "sourceBase": "fc2c1b9ec8f3524525bf408bbb35111ea4ed98d1",
+  "target": [
+    "com.rehab2",
+    "1.2.1102",
+    11290
+  ],
+  "recoveryCode": 11291,
+  "protectedPairs": [
+    [
+      11282,
+      11283
+    ],
+    [
+      11284,
+      11285
+    ],
+    [
+      11286,
+      11287
+    ],
+    [
+      11288,
+      11289
+    ]
+  ],
+  "externalReservationVerified": false,
+  "approvedForSigning": false,
+  "approvedForInstall": false,
+  "approvedForPublication": false
+}

@@ -1,4 +1,13 @@
 {
+  "workspace.ota.open": "ZASEBNA NADGRADNJA",
+  "workspace.ota.checking": "Preverjam zasebno izdajo in izvor aplikacije …",
+  "workspace.ota.blocked": "Preveri povezavo naprave s profilom in končaj morebitni klic.",
+  "workspace.ota.missing": "Zasebna izdaja ni na voljo ali preverjanje ni uspelo. Oznaka za skrbnika\n{id}",
+  "workspace.ota.ready": "Na voljo je zasebna različica {version}.",
+  "workspace.ota.confirm": "Nadgradnja {from} → {version}. Nadaljuj samo po preverjanju šifrirane kopije podatkov in možnosti obnovitve na tej napravi. Namestitev boš potrdil še v Androidu.",
+  "workspace.ota.download": "Potrjujem in prenesem",
+  "workspace.ota.receiving": "Prenašam in preverjam podpis …",
+  "workspace.ota.failed": "Prenos, preverjanje ali priprava obnove ni uspela. Poskusi znova.",
   "workspace.enterLink": "Vnesi povezavo povabila",
   "workspace.parcel.open": "Pošlji pregledani katalog",
   "workspace.parcel.review": "Pošlji samo potrjeni šifrirani paket catalog.nrc napravam tega profila za ločen pregled. Trenutna mreža in osebne slike se ne spremenijo.",

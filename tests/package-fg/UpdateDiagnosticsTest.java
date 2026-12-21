@@ -19,7 +19,26 @@ public final class UpdateDiagnosticsTest {
             .put("draft",draft).put("prerelease",prerelease).put("assets",new JSONArray().put(new JSONObject()
             .put("name",apk?"rehab-release.apk":"report.txt").put("browser_download_url","https://example.invalid/synthetic.apk")));
     }
+    private static void privateOffer() throws Exception {
+        String source="a".repeat(64);
+        JSONObject good=new JSONObject().put("from",11288).put("original",source)
+            .put("to",11290).put("version","1.2.1102").put("receipt","b".repeat(64))
+            .put("size",188000000).put("sha256","c".repeat(64));
+        var parsed=com.rehab2.update.PrivateOffer.Companion.parse(good,11288L,source);
+        check(!parsed.getExpected().getRollback() && parsed.getExpected().getVersionCode()==11290L,"private offer");
+        Object[][] cases={{"from",11056},{"to",11291},{"to",11288},{"version","1.2.1100"},
+            {"original","f".repeat(64)},{"receipt","bad"},{"size",536870913L},{"sha256",source},
+            {"size",3.1},{"url","https://invalid.example/recovery-only.apk"}};
+        for(Object[] test:cases){
+            JSONObject changed=new JSONObject(good.toString()).put((String)test[0],test[1]);
+            try {com.rehab2.update.PrivateOffer.Companion.parse(changed,11288L,source);}
+            catch(IllegalArgumentException ex){continue;}
+            throw new AssertionError("private offer accepted "+test[0]);
+        }
+        System.out.println("Private offer: 1 exact match, 10 invalid offers rejected");
+    }
     public static void main(String[] args)throws Exception {
+        privateOffer();
         LoadLanguagePacks.initialize(java.nio.file.Path.of(args[0]));
         GitHubUpdateClient client=new GitHubUpdateClient();
         JSONArray rows=new JSONArray().put(release("v1.2.900","11088",false,false,true))

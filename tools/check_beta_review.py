@@ -38,12 +38,15 @@ if (len(expected)!=88 or len(checks)!=88 or len(header)!=12
     raise SystemExit("Incorrect or preapproved four-device acceptance template")
 print("88 distinct acceptance checks, four devices, no preapproved results")
 
-slot = json.loads((root / 'docs/BETA_1_RESERVATION_1100.json').read_text(encoding='utf-8'))
+previous = json.loads((root / 'docs/BETA_1_RESERVATION_1100.json').read_text(encoding='utf-8'))
+if previous['target'] != ['com.rehab2','1.2.1100',11288] or previous['recoveryCode'] != 11289:
+    raise SystemExit('Preserve the 1100 signing and recovery reservation')
+slot = json.loads((root / 'docs/BETA_1_RESERVATION_1102.json').read_text(encoding='utf-8'))
 gradle = (root / "app/build.gradle").read_text(encoding="utf-8")
 pkg, label, code = slot["target"]
-if (pkg != "com.rehab2" or code != 11288 or slot["recoveryCode"] != code+1 or
-    slot["protectedPairs"] != [[11282,11283],[11284,11285],[11286,11287]] or
-    label != "1.2.1100" or not all(slot[k] is False for k in (
+if (pkg != "com.rehab2" or code != 11290 or slot["recoveryCode"] != code+1 or
+    slot["protectedPairs"] != [[11282,11283],[11284,11285],[11286,11287],[11288,11289]] or
+    label != "1.2.1102" or not all(slot[k] is False for k in (
         "externalReservationVerified","approvedForSigning","approvedForInstall","approvedForPublication")) or
     not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
     not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):

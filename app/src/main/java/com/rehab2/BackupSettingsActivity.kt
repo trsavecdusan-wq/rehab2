@@ -89,9 +89,9 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         txtReleaseNotes = findViewById(R.id.txtReleaseNotes)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
         btnDownloadApk = findViewById(R.id.btnDownloadApk)
-        btnDownloadApk.visibility = View.GONE
-        btnDownloadApk.isEnabled = false
-        btnDownloadApk.isClickable = false
+        btnDownloadApk.visibility = View.VISIBLE
+        btnDownloadApk.text = L10n.uiText(this,"workspace.ota.open")
+        btnDownloadApk.isEnabled = true
         btnRestorePreviousVersion = findViewById(R.id.btnRestorePreviousVersion)
 
         @Suppress("DEPRECATION")
@@ -125,6 +125,22 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
 
+        val privatePanel = com.rehab2.update.PrivateUpdatePanel(this,btnDownloadApk,txtUpdateStatus,
+            busy = { working ->
+                btnDownloadApk.isEnabled = !working
+                btnCheckUpdate.isEnabled = !working
+                if (working) btnRestorePreviousVersion.isEnabled = false else refreshRestoreButtonState()
+            },
+            install = { file, expected ->
+                if (!preparePreviousRestorableFromCurrentInstalled(file)) {
+                    txtUpdateStatus.text = L10n.uiText(this,"workspace.ota.failed")
+                } else openInstallHandoff(file,expected)
+            })
+        btnDownloadApk.setOnClickListener {
+            if (!installValidationRunning && pendingInstallApkPath == null) {
+                privatePanel.checkNow(currentVersionCode,currentVersionName)
+            }
+        }
         btnRestorePreviousVersion.setOnClickListener {
             showRestoreConfirmationDialog()
         }
@@ -161,8 +177,6 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun checkForUpdate() {
         setPrimaryButtonChecking()
-        btnDownloadApk.isEnabled = false
-        btnDownloadApk.isClickable = false
         txtUpdateStatus.text = t("checking")
         txtReleaseNotes.text = ""
 
@@ -538,6 +552,12 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             mainHandler.post {
                 installValidationRunning = false
                 if (isFinishing || isDestroyed) return@post
+                if (apkFile.name=="private-regular.apk" && (expected==null ||
+                    com.rehab2.calls.CallNetwork.active!=null ||
+                    !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))) {
+                    txtUpdateStatus.text=L10n.uiText(this,"workspace.ota.blocked")
+                    return@post
+                }
                 if (!verified) {
                     txtUpdateStatus.text = L10n.uiText(this, "update.download.verification")
                     refreshPrimaryActionButtonState()
@@ -610,24 +630,28 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun setPrimaryButtonChecking() {
+        btnDownloadApk.isEnabled = false
         btnCheckUpdate.isEnabled = false
         btnCheckUpdate.text = t("checkingButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonDownloading() {
+        btnDownloadApk.isEnabled = false
         btnCheckUpdate.isEnabled = false
         btnCheckUpdate.text = t("downloadingButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(BUSY_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonReadyForCheck() {
+        btnDownloadApk.isEnabled = true
         btnCheckUpdate.isEnabled = true
         btnCheckUpdate.text = t("checkButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(CHECK_BUTTON_COLOR)
     }
 
     private fun setPrimaryButtonReadyForDownload() {
+        btnDownloadApk.isEnabled = true
         btnCheckUpdate.isEnabled = true
         btnCheckUpdate.text = t("downloadButton")
         btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(DOWNLOAD_BUTTON_COLOR)
