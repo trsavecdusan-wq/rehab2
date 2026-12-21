@@ -47,7 +47,12 @@ pkg, label, code = slot["target"]
 if (pkg != "com.rehab2" or code != 11290 or slot["recoveryCode"] != code+1 or
     slot["protectedPairs"] != [[11282,11283],[11284,11285],[11286,11287],[11288,11289]] or
     label != "1.2.1102" or not all(slot[k] is False for k in (
-        "externalReservationVerified","approvedForSigning","approvedForInstall","approvedForPublication")) or
+        "externalReservationVerified","approvedForSigning","approvedForInstall","approvedForPublication"))):
+    raise SystemExit("Previous version reservation changed")
+
+# Next consecutive pair. Historical records remain immutable.
+label, code, companion = "1.2.1104", 11292, 11293
+if (code != slot["recoveryCode"] + 1 or code % 2 or companion != code + 1 or
     not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
     not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):
     raise SystemExit("Check regular and recovery reservations before next candidate")
