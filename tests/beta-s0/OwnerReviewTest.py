@@ -141,9 +141,21 @@ class FixtureProof {
         return (os.environ["SYNTHETIC_PASS"],)*2
     android=dual.AndroidPairSigner(tools,key,"fixture",passwords)
     fixture.assertEqual(android.public_certificate_der(),cert)
+    # The bundle contains a reference signed.apk for the later comparison.
+    # Check overwrite refusal separately from rejection of a wrong input hash.
+    staged=bundle/"reviewed.apk"
+    output=bundle/"signed.apk"
+    previous=sha(output)
     with fixture.assertRaises(ValueError):
-        android.sign(bundle/"reviewed.apk",bundle/"signed.apk","0"*64,gate.policy.HISTORICAL)
-    fixture.assertFalse((bundle/"signed.apk").exists())
+        android.sign(staged,output,sha(staged),gate.policy.HISTORICAL)
+    fixture.assertEqual(sha(output),previous)
+    with tempfile.TemporaryDirectory() as isolated:
+        import shutil
+        original=Path(isolated)/staged.name
+        shutil.copyfile(staged,original)
+        with fixture.assertRaises(ValueError):
+            android.sign(original,Path(isolated)/output.name,"0"*64,gate.policy.HISTORICAL)
+        fixture.assertFalse((Path(isolated)/output.name).exists())
     for mode in ("no-permission","wrong-proof","replay","revoked","complete"):
         authority=Mock()
         authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
