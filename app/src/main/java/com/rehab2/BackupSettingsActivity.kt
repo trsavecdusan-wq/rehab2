@@ -125,8 +125,16 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             }
         }
 
+        val recoveryButton = Button(this).apply {
+            text=L10n.uiText(this@BackupSettingsActivity,"workspace.ota.recover")
+            textSize=17f
+        }
+        (btnDownloadApk.parent as android.widget.LinearLayout).apply {
+            addView(recoveryButton,indexOfChild(btnDownloadApk)+1,android.widget.LinearLayout.LayoutParams(-1,-2))
+        }
         val privatePanel = com.rehab2.update.PrivateUpdatePanel(this,btnDownloadApk,txtUpdateStatus,
             busy = { working ->
+                recoveryButton.isEnabled = !working
                 btnDownloadApk.isEnabled = !working
                 btnCheckUpdate.isEnabled = !working
                 if (working) btnRestorePreviousVersion.isEnabled = false else refreshRestoreButtonState()
@@ -138,7 +146,13 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 btnRestorePreviousVersion.isEnabled = false
                 Thread {
                     val prepared=runCatching {
-                        preparePreviousRestorableFromCurrentInstalled(file, fromPackageManager=true)
+                        if (expected.rollback) {
+                            // Never replace the pre-upgrade backup with the build being rolled back.
+                            val current=File(applicationInfo.sourceDir)
+                            ApkTrust.verify(this,file,expected)
+                            check(expected.versionCode==currentVersionCode+1)
+                            copyFileAtomically(current,File(getBackupDirectory(),"private-before-return.apk"),"Before private return")
+                        } else preparePreviousRestorableFromCurrentInstalled(file, fromPackageManager=true)
                     }.getOrDefault(false)
                     mainHandler.post {
                         installValidationRunning = false
@@ -155,6 +169,10 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             if (!installValidationRunning && pendingInstallApkPath == null) {
                 privatePanel.checkNow(currentVersionCode,currentVersionName)
             }
+        }
+        recoveryButton.setOnClickListener {
+            if(btnDownloadApk.isEnabled && !installValidationRunning && pendingInstallApkPath==null)
+                privatePanel.checkNow(currentVersionCode,currentVersionName,true)
         }
         btnRestorePreviousVersion.setOnClickListener {
             showRestoreConfirmationDialog()
@@ -571,7 +589,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             mainHandler.post {
                 installValidationRunning = false
                 if (isFinishing || isDestroyed) return@post
-                if (apkFile.name=="private-regular.apk" && (expected==null ||
+                if (apkFile.name.startsWith("private-") && (expected==null || expected.rollback!=(apkFile.name=="private-recovery.apk") ||
                     com.rehab2.calls.CallNetwork.active!=null ||
                     !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))) {
                     txtUpdateStatus.text=L10n.uiText(this,"workspace.ota.blocked")

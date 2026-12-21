@@ -52,7 +52,7 @@ class CallPhoneActivity:com.rehab2.settings.LocalizedActivity(){
         host=FrameLayout(this);setContentView(host)
     }
     override fun onSaveInstanceState(out:Bundle){out.putBoolean("phoneSettings",settingsOpen);super.onSaveInstanceState(out)}
-    override fun onResume(){super.onResume();if(recoveryRouted)return;com.rehab2.recovery.StartupRecovery.begin("calls");foreground=true;if(!CallNetwork.peer(this)){finish();return};render();lobby?.close();if(CallNetwork.enabled(this))lobby=CallLobby(this){render()};CallUpdates.check(this);com.rehab2.recovery.StartupRecovery.healthy(this)}
+    override fun onResume(){super.onResume();if(recoveryRouted)return;com.rehab2.update.UpdateReturn.clear(this);com.rehab2.recovery.StartupRecovery.begin("calls");foreground=true;if(!CallNetwork.peer(this)){finish();return};render();lobby?.close();if(CallNetwork.enabled(this))lobby=CallLobby(this){render()};CallUpdates.check(this);com.rehab2.recovery.StartupRecovery.healthy(this)}
     override fun onPause(){com.rehab2.recovery.StartupRecovery.suspendWatch();foreground=false;lobby?.close();lobby=null;super.onPause()}
     override fun onStop(){if(media!=null){media?.close();media=null;CallNetwork.stop(this)};super.onStop()}
     override fun onDestroy(){destroyed=true;pageGeneration++;super.onDestroy()}

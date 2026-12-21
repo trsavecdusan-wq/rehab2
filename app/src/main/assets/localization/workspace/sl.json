@@ -84,5 +84,10 @@
   "workspace.issueTherapist": "Povabi terapevta",
   "workspace.issueEmployee": "Povabi osebje oddelka",
   "workspace.receivedCount": "Prejete prošnje",
-  "workspace.answeredCount": "Prevzete prošnje"
+  "workspace.answeredCount": "Prevzete prošnje",
+  "workspace.role.patient": "PACIENT",
+  "workspace.role.contact": "KONTAKT",
+  "workspace.ota.recover": "ZASEBNA POVRNITEV",
+  "workspace.ota.undo": "Povrnitev {from} → {version}. Pred potrditvijo preveri kopijo podatkov in dovoljenje za vrnitev na prejšnjo različico. Ta paket ne obnovi podatkov iz kopije.",
+  "workspace.ota.reopen": "Posodobitev je nameščena. Tapni za odprtje aplikacije."
 }

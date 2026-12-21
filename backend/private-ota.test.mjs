@@ -24,7 +24,7 @@ function setup(){
   function allow(...tokens){cfg.NR_OTA_GRANTS=JSON.stringify(Object.fromEntries(tokens.map(t=>
     [hash('rehab-ota-v1:'+hash(t)),{from:11288,to:11290,receipt}])));}
   allow(secret);
-  const state={rel,target,allow,addresses,host:'release-assets.githubusercontent.com'};
+  const state={cfg,rel,target,allow,addresses,host:'release-assets.githubusercontent.com'};
   const fetcher=async(url,o)=>{
     addresses.push(String(url));
     if(url instanceof URL){
@@ -36,6 +36,7 @@ function setup(){
     if(url.endsWith(repo))return Response.json(target);
     if(url.endsWith('/tags/'+tag))return Response.json(rel);
     if(url.endsWith('/assets/1'))return new Response(proof);
+    if(url.endsWith('/assets/4'))return new Response('undo');
     if(url.endsWith('/assets/3'))return new Response(null,{status:302,headers:{location:'https://'+state.host+'/temporary'}});
     throw Error('unexpected asset');
   };
@@ -80,4 +81,26 @@ test('fail closed on changed baseline, unpublished or public release, wrong rece
   for(const change of [{original:hash('changed')},{from:11289},{version:'1.2.858'},{receipt:hash('other')}]){
     await assert.rejects(setup().updates(hash(secret),{...input,receipt,...change},true));
   }
+});
+
+test('recovery requires a distinct expiring grant, installed regular digest and matching receipt',async()=>{
+  const s=setup(),id=hash(secret),key=hash('rehab-ota-v1:'+id);
+  const rescue={...input,from:11290,version:'1.2.1102',original:hash(apk),mode:'recovery'};
+  const authorize=until=>{s.cfg.NR_OTA_GRANTS=JSON.stringify({[key]:{mode:'recovery',from:11288,to:11290,receipt,until}})};
+  await assert.rejects(s.updates(id,rescue,false),{status:403});
+  for(const time of [Date.now()-1,Date.now()+90000000]){
+    authorize(time);await assert.rejects(s.updates(id,rescue,false),{status:403});
+  }
+  authorize(Date.now()+3600000);
+  await assert.rejects(s.updates(id,input,false),{status:403});
+  await assert.rejects(s.updates(id,{...rescue,original},false));
+  await assert.rejects(s.updates(id,rescue,true),{status:403});
+  assert.deepEqual(await s.updates(id,rescue,false),{from:11290,to:11291,version:'1.2.1100',
+    original:hash(apk),sha256:hash('undo'),size:4,receipt,recoveryFrom:11288});
+  const stream=await s.updates(id,{...rescue,receipt},true);
+  await assert.rejects(s.updates(id,rescue,false),{status:429});
+  const {PassThrough}=await import('node:stream');
+  const response=new PassThrough();response.writeHead=()=>{};let data='';
+  response.on('data',x=>{data+=x});await stream(response);assert.equal(data,'undo');
+  assert.equal((await s.updates(id,rescue,false)).to,11291);
 });

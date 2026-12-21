@@ -69,6 +69,7 @@ object PowerRecovery {
             }
             Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED->{
                 if(KioskPolicy.home(c)||KioskPolicy.enabled(c))launch(c)
+                if(intent.action==Intent.ACTION_MY_PACKAGE_REPLACED)com.rehab2.update.UpdateReturn.ready(c)
             }
         }
     }

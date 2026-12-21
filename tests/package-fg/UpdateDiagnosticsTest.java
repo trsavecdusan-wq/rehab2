@@ -35,6 +35,26 @@ public final class UpdateDiagnosticsTest {
             catch(IllegalArgumentException ex){continue;}
             throw new AssertionError("private offer accepted "+test[0]);
         }
+        var roles=com.rehab2.calls.RolePolicy.INSTANCE;
+        var patient=com.rehab2.calls.RolePolicy.Role.PATIENT;
+        var contact=com.rehab2.calls.RolePolicy.Role.CONTACT;
+        var setup=com.rehab2.calls.RolePolicy.Role.CONTACT_SETUP;
+        check(roles.resolve(false,null,true,false)==com.rehab2.calls.RolePolicy.Role.CHOOSE,"clean install");
+        check(roles.resolve(false,null,false,false)==patient,"existing tablet");
+        check(roles.resolve(false,null,true,true)==patient,"existing data");
+        check(roles.resolve(true,null,false,true)==contact,"868 peer preserved");
+        check(roles.resolve(false,"contact_setup",false,true)==setup,"pending invitation");
+        check(!roles.mayPair(patient,false,false) && roles.mayPair(patient,false,true),"admin only");
+        check(!roles.mayPair(patient,true,true) && !roles.mayPair(contact,false,true),"bound identities locked");
+        check(roles.mayPair(setup,false,false),"fresh contact");
+        JSONObject undo=new JSONObject(good.toString()).put("from",11290).put("to",11291)
+            .put("version","1.2.868").put("recoveryFrom",11056);
+        check(com.rehab2.update.PrivateOffer.Companion.parse(undo,11290L,source,true).getExpected().getRollback(),"explicit return");
+        try {com.rehab2.update.PrivateOffer.Companion.parse(undo,11290L,source,false); throw new AssertionError();}
+        catch(IllegalArgumentException accepted){}
+        try {com.rehab2.update.PrivateOffer.Companion.parse(undo.put("to",11293),11290L,source,true); throw new AssertionError();}
+        catch(IllegalArgumentException accepted){}
+        System.out.println("PASS: new and existing roles, protected pairing and separate recovery");
         System.out.println("Private offer: 1 exact match, 10 invalid offers rejected");
     }
     public static void main(String[] args)throws Exception {

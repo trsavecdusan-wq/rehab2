@@ -877,7 +877,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         super.onWindowFocusChanged(hasFocus)
         if(hasFocus){
             WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
-            com.rehab2.calls.CallInstallHandoff.offer(this)
+            if(!recoveryRouted)com.rehab2.update.UpdateReturn.clear(this)
         }
     }
 
@@ -886,7 +886,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         super.onCreate(if(com.rehab2.recovery.StartupRecovery.needed(this))null else savedInstanceState)
         recoveryRouted=com.rehab2.recovery.StartupRecovery.route(this)
         if(recoveryRouted)return
-        if(!com.rehab2.recovery.StartupRecovery.isolated(this))com.rehab2.calls.CallInstallHandoff.initialize(this)
+        if(!com.rehab2.recovery.StartupRecovery.isolated(this)){
+            recoveryRouted=true
+            if(com.rehab2.calls.RoleEntry.route(this))return
+            recoveryRouted=false
+            (application as LiveApplication).initializeModules()
+        }
         prepareHomeWindow()
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

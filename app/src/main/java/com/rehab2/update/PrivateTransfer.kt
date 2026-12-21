@@ -15,7 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /** Same device credential as calls. Only the pinned host sees it. No cookies or redirects. */
-internal class PrivateTransfer(private val c: Context, private val code: Long, private val label: String) {
+internal class PrivateTransfer(private val c: Context, private val code: Long, private val label: String, private val recovery:Boolean) {
     private val isPeer = CallNetwork.peer(c)
     private val profile = if (isPeer) null else CallContactStore.patient(c)
     private fun hash(value: String) = MessageDigest.getInstance("SHA-256")
@@ -34,7 +34,7 @@ internal class PrivateTransfer(private val c: Context, private val code: Long, p
         ApkTrust.sha256(original)
     }
     private fun body()=JSONObject().put("from",code).put("version",label)
-        .put("original",baseline).apply { if (profile!=null) put("profile",profile) }
+        .put("original",baseline).apply { if (profile!=null) put("profile",profile); if(recovery)put("mode","recovery") }
 
     fun current(): Boolean = runCatching { identity(credential())==id }.getOrDefault(false)
     fun checkOffer(): PrivateOffer {
@@ -43,7 +43,7 @@ internal class PrivateTransfer(private val c: Context, private val code: Long, p
         val info=LiveBackend.request(c,"/v1/calls/privateUpdate",body(),token=token,
             boundOrigin=LiveBackend.CALL_SERVER,track=false)
         check(current())
-        return PrivateOffer.parse(info,code,baseline)
+        return PrivateOffer.parse(info,code,baseline,recovery)
     }
 
     fun download(offer:PrivateOffer):File {
@@ -77,7 +77,7 @@ internal class PrivateTransfer(private val c: Context, private val code: Long, p
             }
             ApkTrust.verify(c,tmp,offer.expected)
             check(checkOffer()==offer)
-            val file=File(dir,"private-regular.apk")
+            val file=File(dir,if(recovery)"private-recovery.apk" else "private-regular.apk")
             android.system.Os.rename(tmp.absolutePath,file.absolutePath)
             return file
         } finally { tmp.delete() }

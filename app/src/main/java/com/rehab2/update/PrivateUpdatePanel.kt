@@ -18,12 +18,12 @@ internal class PrivateUpdatePanel(
     private fun resumed()= !host.isFinishing && !host.isDestroyed &&
         host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
-    fun checkNow(code:Long,label:String) {
+    fun checkNow(code:Long,label:String,recovery:Boolean=false) {
         if(!resumed())return
         busy(true)
         status.text=text("checking")
         Thread {
-            val client=runCatching { PrivateTransfer(host.applicationContext,code,label) }.getOrNull()
+            val client=runCatching { PrivateTransfer(host.applicationContext,code,label,recovery) }.getOrNull()
             val offer=runCatching { client?.checkOffer() }.getOrNull()
             host.runOnUiThread {
                 if(host.isDestroyed || host.isFinishing)return@runOnUiThread
@@ -36,8 +36,8 @@ internal class PrivateUpdatePanel(
                 }
                 status.text=text("ready","version" to offer.expected.versionName)
                 if(!resumed())return@runOnUiThread
-                AlertDialog.Builder(host).setTitle(button.text)
-                    .setMessage(text("confirm","version" to offer.expected.versionName,"from" to label))
+                AlertDialog.Builder(host).setTitle(if(recovery)text("recover") else button.text)
+                    .setMessage(text(if(recovery)"undo" else "confirm","version" to offer.expected.versionName,"from" to label))
                     .setNegativeButton(android.R.string.cancel,null)
                     .setPositiveButton(text("download")){_,_-> receive(client,offer)}.show()
             }

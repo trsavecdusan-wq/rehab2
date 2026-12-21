@@ -37,12 +37,16 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
   return async function offer(identity,b,download){
     const id=sha('rehab-ota-v1:'+identity);
     const grant=JSON.parse(config.NR_OTA_GRANTS||'{}')?.[id];
-    requireOk(grant && digest(grant.receipt) && regular(grant.from) && regular(grant.to) &&
-      grant.to>=11288 && grant.to>grant.from && grant.from===b.from && digest(b.original) &&
+    const undo=b.mode==='recovery';
+    requireOk(b.mode===undefined || undo,403);
+    requireOk(grant && (undo ? grant.mode==='recovery' && Number.isSafeInteger(grant.until) &&
+      grant.until>Date.now() && grant.until-Date.now()<=86400000 : grant.mode===undefined) && digest(grant.receipt) && regular(grant.from) && regular(grant.to) &&
+      grant.to>=11288 && grant.to>grant.from && (undo?grant.to:grant.from)===b.from && digest(b.original) &&
       b.version===label(b.from) && (!download || b.receipt===grant.receipt),403);
     const key=config.NR_OTA_READ;
     requireOk(typeof key==='string' && key.length>=20,503);
     requireOk(!active.has(id),429);active.add(id);
+    let streaming=false;
     try {
       const {from,to,receipt}=grant,tag='beta-'+to+'-from-'+from;
       const timeout=AbortSignal.timeout(22000);
@@ -71,7 +75,7 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
       const matches=(row,n,code=n)=>Array.isArray(row)&&row.length===3&&row[0]==='com.rehab2'&&row[1]===label(n)&&row[2]===code;
       requireOk(matches(p.installed,from) && matches(p.target,to) && matches(p.recovery,from,to+1) &&
         p.signed===true && p.certificate===certificate && p.recoveryMetadata===true &&
-        p.installedSha256===b.original && digest(p.signedSha256) && digest(p.recoverySha256) &&
+        digest(p.installedSha256) && (undo?p.signedSha256:p.installedSha256)===b.original && digest(p.signedSha256) && digest(p.recoverySha256) &&
         new Set([p.installedSha256,p.signedSha256,p.recoverySha256]).size===3 &&
         regularApk.digest==='sha256:'+p.signedSha256 && recovery.digest==='sha256:'+p.recoverySha256);
       // Verify the exact private/release.py index without following any URL in the feed.
@@ -79,16 +83,20 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
         body:'VERSION_NAME='+label(to)+'\nVERSION_CODE='+to+'\nORIGIN_CODE='+from,
         assets:[{name:regularApk.name,browser_download_url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+regularApk.name,digest:regularApk.digest}]}]);
       requireOk(index.digest==='sha256:'+sha(expected) && index.size===Buffer.byteLength(expected));
-      if(!download)return {from,to,version:label(to),original:b.original,sha256:p.signedSha256,size:regularApk.size,receipt};
-      const response=await asset(get,fetcher,regularApk,AbortSignal.timeout(600000));
-      return async res=>{
+      const file=undo?recovery:regularApk;
+      if(!download)return undo ?
+        {from:to,to:to+1,version:label(from),original:b.original,sha256:p.recoverySha256,size:file.size,receipt,recoveryFrom:from} :
+        {from,to,version:label(to),original:b.original,sha256:p.signedSha256,size:file.size,receipt};
+      const response=await asset(get,fetcher,file,AbortSignal.timeout(600000));
+      streaming=true;
+      return async res=>{try {
         let count=0;
-        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':regularApk.size,
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size,
           'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
         await pipeline(Readable.fromWeb(response.body),new Transform({
-          transform(chunk,_,cb){count+=chunk.length;cb(count>regularApk.size?Error('Invalid length'):null,chunk);}
+          transform(chunk,_,cb){count+=chunk.length;cb(count>file.size?Error('Invalid length'):null,chunk);}
         }),res);
-      };
-    }finally{active.delete(id);}
+      }finally{active.delete(id);}};
+    }finally{if(!streaming)active.delete(id);}
   };
 }

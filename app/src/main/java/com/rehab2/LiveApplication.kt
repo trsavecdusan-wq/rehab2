@@ -20,10 +20,16 @@ class LiveApplication : Application() {
             guard.begin("communicator");PowerRecovery.initialize(this)
             baseInitialized=true
         }
+        if(!guard.isolated(this)){
+            when(com.rehab2.calls.RoleEntry.role(this)){
+                com.rehab2.calls.RolePolicy.Role.CHOOSE,com.rehab2.calls.RolePolicy.Role.CONTACT_SETUP -> {guard.endApplication();return}
+                else -> Unit
+            }
+        }
         if(!optionalInitialized&&!guard.isolated(this)) {
             optionalAttempted=true
             guard.begin("calls");com.rehab2.calls.CallInstallHandoff.initialize(this);com.rehab2.calls.CallPush.initialize(this)
-            guard.begin("monitor");LiveCapture.initialize(this);com.rehab2.aac.LiveReporting.initialize(this)
+            if(!com.rehab2.calls.CallNetwork.peer(this)){guard.begin("monitor");LiveCapture.initialize(this);com.rehab2.aac.LiveReporting.initialize(this)}
             optionalInitialized=true
         }
         guard.endApplication()

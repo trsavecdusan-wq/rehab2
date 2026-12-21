@@ -84,5 +84,10 @@
   "workspace.issueTherapist": "Запросити терапевта",
   "workspace.issueEmployee": "Запросити персонал відділення",
   "workspace.receivedCount": "Отримані прохання",
-  "workspace.answeredCount": "Прийняті прохання"
+  "workspace.answeredCount": "Прийняті прохання",
+  "workspace.role.patient": "ПАЦІЄНТ",
+  "workspace.role.contact": "КОНТАКТ",
+  "workspace.ota.recover": "ПРИВАТНЕ ВІДНОВЛЕННЯ",
+  "workspace.ota.undo": "Повернення {from} → {version}. Перед підтвердженням перевірте резервну копію й дозвіл на повернення до попередньої версії. Цей пакет не відновлює дані з копії.",
+  "workspace.ota.reopen": "Оновлення встановлено. Торкніться, щоб відкрити застосунок."
 }
