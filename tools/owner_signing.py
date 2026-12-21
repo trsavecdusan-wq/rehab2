@@ -5,6 +5,8 @@ The normal two-person signer cannot select this policy through a dispatch input.
 """
 from dataclasses import dataclass
 import re
+import os
+import stat
 import remote_signing_review as review
 
 from protected_signing import REPO, BRANCH, ENVIRONMENT, _reviewers, _execution
@@ -108,6 +110,48 @@ def preflight(trust, state, review_sha, now):
             state["runStartedAt"] + 3600, "stale run")
     return dict(manualReviewMatched=True, approvedForSigning=False,
                 approvedForInstall=False, publicUpload=False)
+
+
+class OwnerRunAuthority:
+    """One-use permit in the host's existing private audit directory.
+
+    Use a single durable, owner-only Linux directory shared by all attempts.
+    A hosted runner's temporary checkout is NOT durable. The host provides
+    live GitHub observations and attests storage availability at preflight.
+    A crash, incomplete write or later revocation never unlocks the same run.
+    """
+    def __init__(self, trust, current, directory, clock):
+        self.trust, self.current = trust, current
+        self.directory, self.clock = directory, clock
+
+    def consume(self, run, pin):
+        require(_id(run), "invalid execution")
+        state = self.current()
+        preflight(self.trust, state, pin, int(self.clock()))
+        require(state["run"] == run and state.get("signingAuthorized") is True,
+                "live permission required")
+        root=self.directory
+        require(root.is_absolute() and root.resolve(strict=True)==root, "private audit location required")
+        directory=os.open(root,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            meta=os.fstat(directory)
+            require(meta.st_uid==os.getuid() and stat.S_IMODE(meta.st_mode)==0o700,
+                    "private audit permissions required")
+            # Scope by repository + run, never by a replaceable APK digest.
+            name=f"owner-{self.trust.repository}-{run}.used"
+            try:
+                entry=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,
+                              0o600,dir_fd=directory)
+            except FileExistsError:
+                return False
+            with os.fdopen(entry,"wb") as stream:
+                stream.write((pin+"\n").encode("ascii"))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.fsync(directory)
+            return True
+        finally:
+            os.close(directory)
 
 
 def verify_reviewed_pair(trust, authority, folder, tools, review_sha, clock):

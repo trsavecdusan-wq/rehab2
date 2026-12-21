@@ -44,6 +44,33 @@ class OwnerReviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             solo.preflight(self.trust,self.live,"b"*64,11)
 
+    def test_owner_run_consumed_once_across_workers_and_restart(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import tempfile
+        self.live["signingAuthorized"]=True
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work).resolve()
+            def worker(_):
+                return solo.OwnerRunAuthority(self.trust,lambda: self.live,folder,lambda:11)
+            with self.assertRaises(ValueError):
+                worker(0).consume(124,self.pin)
+            folder.chmod(0o750)
+            with self.assertRaises(ValueError):
+                worker(0).consume(123,self.pin)
+            folder.chmod(0o700)
+            self.assertFalse(any(folder.iterdir()))
+            with ThreadPoolExecutor(max_workers=4) as threads:
+                self.assertEqual(sum(threads.map(lambda n:worker(n).consume(123,self.pin),range(8))),1)
+            self.assertFalse(worker(0).consume(123,self.pin))
+            marker,=folder.iterdir()
+            self.assertEqual(marker.read_text().strip(),self.pin)
+            marker.write_bytes(b"")  # interrupted write is still consumed
+            self.assertFalse(worker(0).consume(123,self.pin))
+            self.pin="b"*64
+            self.live["approvedReview"]=self.pin
+            self.live["approvals"][0]["comment"]=solo.confirmation(123,self.pin)
+            self.assertFalse(worker(0).consume(123,self.pin))
+
     def test_reject_substitutions(self):
         changes=[
             ("environment.id",33),("environment.can_admins_bypass",True),
@@ -139,7 +166,7 @@ class FixtureProof {
     key.chmod(0o600)
     def passwords():
         return (os.environ["SYNTHETIC_PASS"],)*2
-    android=dual.AndroidPairSigner(tools,key,"fixture",passwords)
+    android=dual.AndroidPairSigner(tools,key,"fixture",passwords,pin)
     fixture.assertEqual(android.public_certificate_der(),cert)
     # The bundle contains a reference signed.apk for the later comparison.
     # Check overwrite refusal separately from rejection of a wrong input hash.
@@ -155,11 +182,20 @@ class FixtureProof {
         shutil.copyfile(staged,original)
         with fixture.assertRaises(ValueError):
             android.sign(original,Path(isolated)/output.name,"0"*64,gate.policy.HISTORICAL)
+        shutil.copyfile(bundle/"review.json",original.parent/"review.json")
+        swapped=dual.AndroidPairSigner(tools,key,"fixture",passwords,"c"*64)
+        with fixture.assertRaises(ValueError):
+            swapped.sign(original,Path(isolated)/output.name,sha(original),gate.policy.HISTORICAL)
         fixture.assertFalse((Path(isolated)/output.name).exists())
     for mode in ("no-permission","wrong-proof","replay","revoked","complete"):
         authority=Mock()
         authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
-        authority.consume.return_value=mode!="replay"
+        audit=bundle.parent/("audit-"+mode)
+        audit.mkdir(mode=0o700)
+        ledger=solo.OwnerRunAuthority(fixture.trust,authority.current,audit.resolve(),lambda:11)
+        authority.consume.side_effect=ledger.consume
+        if mode=="replay":
+            fixture.assertTrue(ledger.consume(123,pin))
         signer=Mock()
         signer.public_certificate_der.side_effect=android.public_certificate_der
         def sign(src,dst,digest,fingerprint):

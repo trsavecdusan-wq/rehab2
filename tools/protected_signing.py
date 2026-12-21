@@ -82,7 +82,9 @@ class AndroidPairSigner:
     directories. The owner transaction checks the live approval and consumes
     it before this adapter first runs. Secrets never enter the argument list.
     """
-    def __init__(self, tools, store, alias, passwords):
+    def __init__(self, tools, store, alias, passwords, review_pin):
+        require(re.fullmatch("[0-9a-f]{64}",review_pin), "missing owner pin")
+        self._pin=review_pin
         self._tools, self._store = Path(tools), Path(store)
         self._alias, self._passwords = alias, passwords
 
@@ -117,6 +119,15 @@ class AndroidPairSigner:
                 src.parent.resolve()!=self._store.parent.resolve() and
                 not dst.exists() and not dst.is_symlink() and src.is_file() and not src.is_symlink()
                 and sha(src)==digest and fingerprint==review.policy.HISTORICAL, "unreviewed signing input")
+        record=src.parent/"review.json"
+        require(not record.is_symlink() and record.is_file() and record.stat().st_size<=16384,
+                "missing signed-off review")
+        data=record.read_bytes()
+        require(hashlib.sha256(data).hexdigest()==self._pin,"different signed-off review")
+        expected=json.loads(data,object_pairs_hook=review.unique)
+        field="regular" if dst.name==OUTPUTS[0] else "recovery"
+        require(expected["signer"]==fingerprint and expected[field]==digest and
+                expected["signingAuthorized"] is True, "pair not authorized")
         self._invoke([self._tools/"apksigner","sign","--ks",self._store,"--ks-key-alias",self._alias,
                       "--ks-pass","env:NR_STORE_PASS","--key-pass","env:NR_ENTRY_PASS",
                       "--v4-signing-enabled","false","--out",dst,src])
