@@ -1,4 +1,4 @@
-"""Build-time recipe for the pinned 858 and 868 recovery trees only. No signing.
+"""Build-time recipe for the pinned 858 and 868 recovery trees. No release key access.
 Both inputs must be clean, pinned temporary checkouts. Never run on a live app.
 """
 from pathlib import Path
@@ -72,3 +72,105 @@ def prepare(previous, candidate, *, version="858"):
     calls.write_text(source.replace(guard,'error("RECOVERY_READ_ONLY")'))
     backend.write_text(data)
     config.write_text(old.replace(f"versionCode {live[2]}",f"versionCode {undo[2]}"))
+
+
+def _client_config(raw, approved):
+    """Project only four public Android resource values, never server credentials."""
+    import hashlib
+    import json
+    from remote_signing_review import unique
+    require(hashlib.sha256(raw.encode()).hexdigest()==approved,"unapproved client configuration")
+    obj=json.loads(raw,object_pairs_hook=unique)
+    require("private_key" not in obj and "type" not in obj and "private_key_id" not in obj,
+            "server configuration not accepted")
+    matches=[c for c in obj["client"] if c["client_info"].get("android_client_info",{}).get("package_name")=="com.rehab2"]
+    require(len(matches)==1,"one reviewed client required")
+    info=obj["project_info"]
+    number,project=info["project_number"],info["project_id"]
+    app=matches[0]["client_info"]["mobilesdk_app_id"]
+    key=matches[0]["api_key"][0]["current_key"]
+    require(all(type(s) is str and s and s.strip()==s for s in (number,project,app,key)) and
+            number.isdecimal() and int(number)>0 and app.startswith("1:"+number+":android:") and
+            not project.startswith("demo-") and key!="invalid-offline-fixture","missing release resources")
+    return json.dumps(dict(project_info=dict(project_id=project,project_number=number),
+        client=[dict(client_info=dict(mobilesdk_app_id=app,android_client_info=dict(package_name="com.rehab2")),
+                     api_key=[dict(current_key=key)])]),separators=(",",":"))
+
+
+def stage_868(root, reference, private_dir, approved_config_sha, revision):
+    """Full Gradle release + 868 rollback on the isolated build runner only.
+    Immutable checked-out trees are disposable. No signing authority, uploader,
+    callbacks into the owner job or installation. Review the returned build pins
+    independently. The final signer must never execute Gradle or candidate code.
+    """
+    import hashlib
+    import os
+    import re
+    import secrets
+    import shutil
+    import subprocess
+    import tempfile
+    import verify_private_candidate as policy
+    from recovery_858_review import MAPPED_868
+    from remote_signing_review import preview_868
+    from protected_signing import REPO, BRANCH
+    env=os.environ
+    require(all(env.get(k)==v for k,v in dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
+        GITHUB_REPOSITORY=REPO,GITHUB_REF="refs/heads/"+BRANCH,GITHUB_REF_PROTECTED="true",
+        GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_NAME="workflow_dispatch",GITHUB_SHA=revision).items())
+        and re.fullmatch("[0-9a-f]{40}",revision) and revision.strip("0") and
+        env.get("GITHUB_ACTOR")==env.get("GITHUB_TRIGGERING_ACTOR")==REPO.split("/")[0]
+        and not any(k.startswith("ANDROID_KEY") for k in env),"isolated owner build required")
+    require(root.resolve()==Path(env["GITHUB_WORKSPACE"]).resolve() and
+            private_dir.resolve()==private_dir and private_dir.is_dir() and
+            private_dir.stat().st_mode & 0o077==0 and not any(private_dir.iterdir()) and
+            not private_dir.is_relative_to(root.resolve()),"private staging volume required")
+    tools=Path(env["ANDROID_HOME"])/"build-tools/34.0.0"
+    require(policy.inspect(reference,tools,policy.HISTORICAL,ORIGIN_868)==LIVE_868,"wrong archived APK")
+    config=_client_config(env["NOVAREHAB_FIREBASE_CONFIG_JSON"],approved_config_sha)
+    previous,candidate=root/"previous",root/"candidate"
+    for tree in (previous,candidate):
+        require(tree.resolve()==tree and (tree/".git").is_dir() and
+                not run("git","-C",tree,"ls-files","--others").strip(),
+                "clean ephemeral checkout required")
+    prepare(previous,candidate,version="868")
+    with tempfile.TemporaryDirectory(dir=private_dir) as tmp:
+        work=Path(tmp)
+        stage=work/"stage"
+        stage.mkdir(mode=0o700)
+        shutil.copyfile(reference,stage/"original.apk")
+        # No inherited runner tokens, GitHub credentials, signing secrets, or
+        # shared init scripts. Both variants use the SAME ephemeral identity.
+        child={k:env[k] for k in ("PATH","JAVA_HOME","ANDROID_HOME")}
+        child.update(HOME=str(work),GRADLE_USER_HOME=str(work/"gradle"),LANG="C.UTF-8",
+                     GITHUB_ACTIONS="true",REHAB_VERIFY_MIRROR="1")
+        password=secrets.token_hex(32)
+        ks=work/"stage.p12"
+        child.update(ANDROID_KEYSTORE_PATH=str(ks),ANDROID_KEY_ALIAS="stage",
+                     ANDROID_KEYSTORE_PASSWORD=password,ANDROID_KEY_PASSWORD=password)
+        def execute(args,cwd,public=False):
+            proc=subprocess.run(args,cwd=cwd,env=child,stdin=subprocess.DEVNULL,
+                  stdout=subprocess.PIPE if public else subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                  timeout=1200)
+            require(proc.returncode==0,"private release stage failed")
+            return proc.stdout
+        store=["-keystore",ks,"-storepass:env","ANDROID_KEYSTORE_PASSWORD","-alias","stage"]
+        execute(["keytool","-genkeypair","-noprompt","-keyalg","RSA","-keysize","2048",
+                 "-storetype","PKCS12","-validity","2","-dname","CN=Private stage",*store],work)
+        cert=hashlib.sha256(execute(["keytool","-exportcert",*store],work,True)).hexdigest()
+        require(cert not in (policy.HISTORICAL,policy.DEBUG),"unexpected temporary signer")
+        child["NOVAREHAB_FIREBASE_CONFIG_JSON"]=config
+        for tree,name in ((candidate,"reviewed.apk"),(previous,"reviewed-recovery.apk")):
+            execute(["gradle","-q","--no-daemon","--max-workers=2","--no-build-cache",
+                     "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],tree)
+            output=tree/"app/build/outputs/apk/release/app-release.apk"
+            require(output.is_file() and output.resolve()==output,"unexpected release output")
+            shutil.copyfile(output,stage/name)
+        result=preview_868(stage,tools,cert,policy.sha(stage/"reviewed.apk"),
+                           policy.sha(stage/"reviewed-recovery.apk"),MAPPED_868,mapped=True)
+        inventory=policy.rights_inventory(policy.contents(stage/"reviewed.apk"))
+        result.update(inventory)
+        result["executionRevision"]=revision
+        require(not (private_dir/"stage").exists(),"occupied handoff")
+        stage.rename(private_dir/"stage")
+        return result

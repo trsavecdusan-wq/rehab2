@@ -154,6 +154,27 @@ class Restoration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 live.get(bad)
 
+    def test_hidden_exceptions_require_separate_same_revision(self):
+        import signing_policy_report as live
+        full=dict(self.state["ruleset"],updated_at="current",created_at="previous",node_id="rule-55")
+        hidden={k:v for k,v in full.items() if k!="bypass_actors"}
+        record=dict(rule=full,observedAt=10,run=123,review=self.drill.review_sha)
+        def resolve(rule=hidden,observed=record,now=11):
+            observe=None if observed is None else lambda ident,run,pin:observed
+            return live._complete_rule(rule,observe,self.trust,123,self.drill.review_sha,7,lambda:now)
+        self.assertEqual(resolve(),full)
+        for other in (None,dict(record,run=124),dict(record,review="f"*64),dict(record,observedAt=6),
+                      dict(record,observedAt=12),dict(record,rule=hidden),
+                      dict(record,rule=dict(full,bypass_actors=[{}]))):
+            with self.assertRaises(ValueError):
+                resolve(observed=other)
+        for altered in (dict(hidden,updated_at="newer"),dict(hidden,node_id="other"),
+                        dict(hidden,conditions={}),dict(full,bypass_actors=[{}])):
+            with self.assertRaises(ValueError):
+                resolve(rule=altered)
+        with self.assertRaises(ValueError):
+            resolve(now=911)
+
     def test_owner_handoff_never_signs(self):
         live=Mock()
         live.current.return_value=self.state

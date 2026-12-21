@@ -54,7 +54,31 @@ def get(path):
         return 0,{}
 
 
-def current_owner(trust, evidence, pin, clock):
+def _complete_rule(rule, independent_review, trust, run, pin, started, clock):
+    """The Actions read token normally cannot see bypass_actors.
+    A second, live repository administration observation may supply the
+    full rule only for this approval. Never accept a cached 'no bypass' bit.
+    """
+    from verify_private_candidate import require
+    if "bypass_actors" in rule:
+        require(rule["bypass_actors"]==[], "signing rule has exceptions")
+        return rule
+    require(callable(independent_review), "missing privileged ruleset evidence")
+    observed=independent_review(trust.ruleset,run,pin)
+    now=int(clock())
+    require(type(observed) is dict and observed.get("run")==run and observed.get("review")==pin and
+            type(observed.get("observedAt")) is int and started <= observed["observedAt"] <= now
+            and now-observed["observedAt"]<=900,"unbound or expired ruleset evidence")
+    full=observed.get("rule")
+    keys=("id","source","source_type","name","target","enforcement","node_id","created_at",
+          "updated_at","conditions","rules")
+    require(type(full) is dict and full.get("bypass_actors")==[] and
+            all(k in rule and rule[k] and rule[k]==full.get(k) for k in keys),
+            "different signing rule or missing exception list")
+    return full
+
+
+def current_owner(trust, evidence, pin, clock, *, independent_review=None):
     """Live provider for OwnerRunAuthority on the protected host only.
 
     evidence() is the independent host, never a request, workflow input or
@@ -79,7 +103,8 @@ def current_owner(trust, evidence, pin, clock):
     path=f"actions/runs/{run}"
     env=read(ENV)
     policies=read(POLICIES)
-    rule=read(f"rulesets/{trust.ruleset}")
+    rule=_complete_rule(read(f"rulesets/{trust.ruleset}"),independent_review,trust,run,pin,
+                        facts["runStartedAt"],clock)
     branch=read(BRANCHES["reserved"])
     require(branch["name"]==BRANCH and branch["protected"] is True and
             branch["commit"]["sha"]==trust.revision,"unprotected signing revision")

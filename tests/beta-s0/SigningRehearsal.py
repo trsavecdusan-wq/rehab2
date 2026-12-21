@@ -20,6 +20,77 @@ def rejected(fn, *args):
     raise AssertionError(fn.__name__ + " accepted invalid evidence")
 
 
+def check_full_stage_contract(root,bundle,tools,cert,record):
+    # Reuse the two disposable signed APKs. No third application or live config.
+    import hashlib
+    import json
+    import shutil
+    from unittest import mock
+    import restore_858 as origins
+    import remote_signing_review as review
+    workspace=root/"work"
+    workspace.mkdir()
+    for name in ("previous","candidate"):
+        (workspace/name/".git").mkdir(parents=True)
+    config=dict(project_info=dict(project_id="fixture",project_number="42"),
+                client=[dict(client_info=dict(mobilesdk_app_id="1:42:android:abc",
+                  android_client_info=dict(package_name="com.rehab2")),api_key=[dict(current_key="placeholder")])])
+    def pin(raw):
+        return hashlib.sha256(raw.encode()).hexdigest()
+    raw=json.dumps(config)
+    for wrong in (dict(config,private_key="forbidden"),dict(config,client=config["client"]*2),
+                  dict(config,project_info=dict(project_id="fixture",project_number="17"))):
+        item=json.dumps(wrong)
+        rejected(origins._client_config,item,pin(item))
+    rejected(origins._client_config,raw,"0"*64)
+    data=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
+        GITHUB_REPOSITORY="trsavecdusan-wq/rehab2",GITHUB_REF="refs/heads/codex/private-signing",
+        GITHUB_REF_PROTECTED="true",GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_NAME="workflow_dispatch",
+        GITHUB_SHA="b"*40,GITHUB_ACTOR="trsavecdusan-wq",GITHUB_TRIGGERING_ACTOR="trsavecdusan-wq",
+        GITHUB_WORKSPACE=str(workspace),NOVAREHAB_FIREBASE_CONFIG_JSON=raw,
+        ANDROID_HOME=str(tools.parents[1]),JAVA_HOME="/unused",PATH="/usr/bin:/bin",GITHUB_TOKEN="not-a-token")
+    directory=root/"handoff"
+    directory.mkdir(mode=0o700)
+    args=(workspace,bundle/"original.apk",directory,pin(raw),data["GITHUB_SHA"])
+    builds=[]
+    def invoke(cmd,*,cwd,env,**options):
+        policy.require("GITHUB_TOKEN" not in env and "ANDROID_KEYSTORE_BASE64" not in env,"inherited secrets")
+        if cmd[0]=="gradle":
+            policy.require(cmd[-1]=="app:assembleRelease" and "--no-daemon" in cmd,"release build")
+            builds.append(cwd.name)
+            output=cwd/"app/build/outputs/apk/release/app-release.apk"
+            output.parent.mkdir(exist_ok=True,parents=True)
+            shutil.copyfile(bundle/("reviewed.apk" if cwd.name=="candidate" else "reviewed-recovery.apk"),output)
+        else:
+            policy.require(cmd[0]=="keytool" and "NOVAREHAB_FIREBASE_CONFIG_JSON" not in env,"stage tool")
+        return subprocess.CompletedProcess(cmd,0,stdout=b"temporary certificate")
+    def preview(stage,sdk,identity,regular,undo,difference,*,mapped):
+        policy.require(mapped and identity==hashlib.sha256(b"temporary certificate").hexdigest()
+                       and regular==record["regular"] and undo==record["recovery"] and sdk==tools,
+                       "wrong stage identity or APK")
+        return dict(approvedForInstall=False,approvedForSigning=False)
+    with mock.patch.dict(os.environ,data,clear=True), mock.patch.object(origins,"prepare") as prep, \
+         mock.patch.object(origins,"run",return_value=""), mock.patch.object(policy,"inspect",return_value=origins.LIVE_868), \
+         mock.patch.object(subprocess,"run",side_effect=invoke), mock.patch.object(review,"preview_868",side_effect=preview) as gate:
+        for denied in (dict(GITHUB_REF="refs/heads/main"),dict(ANDROID_KEYSTORE_BASE64="never"),
+                       dict(GITHUB_RUN_ATTEMPT="2"),dict(GITHUB_REF_PROTECTED="false")):
+            with mock.patch.dict(os.environ,denied):
+                rejected(origins.stage_868,*args)
+        prep.assert_not_called()
+        gate.side_effect=ValueError("rejected staged pair")
+        rejected(origins.stage_868,*args)
+        policy.require(not any(directory.iterdir()),"partial output")
+        gate.side_effect=preview
+        builds.clear()
+        result=origins.stage_868(*args)
+        policy.require(builds==["candidate","previous"] and result["payloadCount"]>0 and
+            not result["approvedForSigning"] and not result["approvedForInstall"] and
+            {p.name for p in (directory/"stage").iterdir()}=={"original.apk","reviewed.apk","reviewed-recovery.apk"},
+            "unexpected release handoff")
+        rejected(origins.stage_868,*args)
+    print("PASS 868 full staging contract: isolated inputs, release order, no partial handoff")
+
+
 def exercise(root):
     sdk = Path(os.environ["ANDROID_HOME"])
     tools = sdk / "build-tools/34.0.0"
@@ -161,6 +232,7 @@ def exercise(root):
                         rejected(review.preview_868,folder,tools,other,*args[3:],record["recoveryDifference"])
                         require(set(folder.iterdir())==before,"no writes during preview")
                         print("PASS 868 pre-approval: no keystore, no owner receipt, wrong digest and signer refused")
+                    check_full_stage_contract(root,bundle,tools,cert,record)
                     OwnerReviewTest.exercise_owner_signing(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)
                 require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
