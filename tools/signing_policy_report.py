@@ -98,6 +98,20 @@ def report(fetch, actor_id=None, owner_id=None):
     result["owner_branch_shape"]=(result["reserved_status"]==200 and
                                   result["reserved_protected"] is True and
                                   result["reserved_rules_present"] is True)
+    # Distinguish stale/missing evidence from a confirmed policy failure.
+    # This is intentionally not an authorization decision.
+    if status != 200 or code != 200:
+        result["owner_review_status"]="METADATA_UNAVAILABLE"
+    elif result["admins_blocked"] is None or type(owner_id) is not int or owner_id<=0:
+        result["owner_review_status"]="INCOMPLETE"
+    elif not result["owner_only_configuration"]:
+        result["owner_review_status"]="OWNER_RULE_NOT_MATCHED"
+    elif result["reserved_status"]==404:
+        result["owner_review_status"]="NO_SIGNING_BRANCH"
+    elif not result["owner_branch_shape"]:
+        result["owner_review_status"]="BRANCH_RULES_NOT_CONFIRMED"
+    else:
+        result["owner_review_status"]="STRUCTURE_ONLY"
     return result
 
 

@@ -12,7 +12,6 @@ import time
 import zipfile
 import verify_private_candidate as policy
 
-from restore_858 import origin_for
 SOURCE = policy.SOURCE_1100
 check = policy.require
 
@@ -24,6 +23,8 @@ def unique(items):
 
 
 def reviewed_origin(review):
+    # The read-only environment job deliberately has no recovery source code.
+    from restore_858 import origin_for
     # Both fields are bound by the externally supplied digest, never inferred
     # from a caller's device name, dispatch parameter or APK file name.
     if review["scope"]=="private-858-1100":
@@ -35,23 +36,8 @@ def reviewed_origin(review):
     return selected
 
 
-def verify(inputs, approval_pin, tools, now, final=False):
-    check(not inputs.is_symlink() and inputs.is_dir(), "input directory")
-    record = inputs/"review.json"
-    check(record.is_file() and not record.is_symlink() and record.stat().st_size<=16384, "review file")
-    raw = record.read_bytes()
-    import hashlib
-    check(hashlib.sha256(raw).hexdigest()==approval_pin, "external pin")
-    review = json.loads(raw, object_pairs_hook=unique)
-    _, original, live, restore = reviewed_origin(review)
-    check(review["source"]==SOURCE and review["signer"]==policy.HISTORICAL, "scope")
-    check(all(type(review[k]) is int for k in ("from","until")) and
-          0<review["from"]<=now<review["until"]<=review["from"]+3600, "approval window")
-    for flag in ("environmentProtected","reviewedWorkflow","noPublicUpload","codesChecked",
-                 "contentCleared","scopedClientConfig","originConfirmed","signingAuthorized"):
-        check(review[flag] is True, "missing approval")
-    cert = inputs/"signer.der"
-    check(cert.is_file() and not cert.is_symlink() and policy.sha(cert)==policy.HISTORICAL, "public certificate")
+def _stage(inputs, review, tools, origin):
+    _, original, live, restore = origin
     staging = review["stageCertificate"]
     check(isinstance(staging,str) and re.fullmatch(r"[a-f0-9]{64}",staging) and
           staging not in (policy.HISTORICAL,policy.DEBUG), "staging certificate")
@@ -69,6 +55,51 @@ def verify(inputs, approval_pin, tools, now, final=False):
               "unbound 868 code inventory")
         difference = pinned_mapping((prior,rollback),mapping)
     check(difference==review["recoveryDifference"],"unreviewed recovery change")
+    check([policy.sha(p) for p in (prior,regular,rollback)]==[original,review["regular"],review["recovery"]],
+          "staging changed")
+    return prior, regular, rollback, mapping, difference
+
+
+def preview_868(inputs, tools, staging_cert, regular_sha, recovery_sha, difference, *, mapped=False):
+    """Inspect both pinned outputs before owner approval, without signing access.
+    The host supplies build attestations independently. Never infer authorization
+    or a verified device from the bundle. This is not a review.json generator.
+    """
+    from restore_858 import origin_for
+    check(inputs.is_dir() and not inputs.is_symlink(),"private directory")
+    check(all(type(x) is str and re.fullmatch("[0-9a-f]{64}",x)
+              for x in (regular_sha,recovery_sha,difference)) and
+          type(mapped) is bool,"invalid build pins")
+    source, original, live, restore=origin_for("868")
+    request=dict(scope="private-868-1100",source=SOURCE,recoverySource=source,
+                 signer=policy.HISTORICAL,stageCertificate=staging_cert,regular=regular_sha,
+                 recovery=recovery_sha,recoveryDifference=difference)
+    if mapped:
+        request["reviewed868CodeInventory"]=difference
+    _stage(inputs,request,tools,reviewed_origin(request))
+    return dict(build=request,original=original,installed=list(live),target=list(policy.RESERVED),
+                recovery=list(restore),approvedForSigning=False,approvedForInstall=False,publicUpload=False)
+
+
+def verify(inputs, approval_pin, tools, now, final=False):
+    check(not inputs.is_symlink() and inputs.is_dir(), "input directory")
+    record = inputs/"review.json"
+    check(record.is_file() and not record.is_symlink() and record.stat().st_size<=16384, "review file")
+    raw = record.read_bytes()
+    import hashlib
+    check(hashlib.sha256(raw).hexdigest()==approval_pin, "external pin")
+    review = json.loads(raw, object_pairs_hook=unique)
+    origin = reviewed_origin(review)
+    _, original, live, restore = origin
+    check(review["source"]==SOURCE and review["signer"]==policy.HISTORICAL, "scope")
+    check(all(type(review[k]) is int for k in ("from","until")) and
+          0<review["from"]<=now<review["until"]<=review["from"]+3600, "approval window")
+    for flag in ("environmentProtected","reviewedWorkflow","noPublicUpload","codesChecked",
+                 "contentCleared","scopedClientConfig","originConfirmed","signingAuthorized"):
+        check(review[flag] is True, "missing approval")
+    cert = inputs/"signer.der"
+    check(cert.is_file() and not cert.is_symlink() and policy.sha(cert)==policy.HISTORICAL, "public certificate")
+    prior,regular,rollback,mapping,difference=_stage(inputs,review,tools,origin)
     result = dict(pairChecked=True,source=SOURCE,approvedForInstall=False,publicUpload=False,
                   signedPairChecked=False)
     if final:

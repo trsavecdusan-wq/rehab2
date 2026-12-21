@@ -53,6 +53,7 @@ class PolicyTest(unittest.TestCase):
         result=check.report(read,7,7)
         self.assertTrue(result["owner_only_configuration"] and result["owner_branch_shape"])
         self.assertFalse(result["reserved_creation_blocked"])
+        self.assertEqual(result["owner_review_status"],"STRUCTURE_ONLY")
         self.assertFalse(result["policy_confirmed"] or result["signing_allowed"])
         self.assertFalse(check.report(read,7,9)["owner_only_configuration"])
         self.rule["reviewers"].append(dict(type="User",reviewer=dict(id=9)))
@@ -62,9 +63,12 @@ class PolicyTest(unittest.TestCase):
         self.env.pop("can_admins_bypass")
         result=self.inspect()
         self.assertIsNone(result["admins_blocked"])
+        self.assertEqual(result["owner_review_status"],"INCOMPLETE")
         self.assertFalse(result["policy_confirmed"])
         for code in (0,403,404):
-            self.assertFalse(check.report(lambda path:(code,{}))["policy_confirmed"])
+            missing=check.report(lambda path:(code,{}))
+            self.assertFalse(missing["policy_confirmed"] or missing["signing_allowed"])
+            self.assertEqual(missing["owner_review_status"],"METADATA_UNAVAILABLE")
 
     def test_no_self_approval_or_inference_from_login(self):
         same=check.identity_summary({7},7,7)

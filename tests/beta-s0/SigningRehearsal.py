@@ -144,6 +144,23 @@ def exercise(root):
                 import ProtectedPairTest
                 ProtectedPairTest.exercise(bundle,pin,tools,second)
                 if n == 868:
+                    # Review must work before an owner has authorized any key
+                    # access. Supply only the historical and two staged APKs.
+                    with tempfile.TemporaryDirectory() as private:
+                        folder=Path(private)
+                        for name in ("original.apk","reviewed.apk","reviewed-recovery.apk"):
+                            shutil.copyfile(bundle/name,folder/name)
+                        before=set(folder.iterdir())
+                        args=(folder,tools,cert,record["regular"],record["recovery"])
+                        view=review.preview_868(*args,record["recoveryDifference"])
+                        require([view[k][2] for k in ("installed","target","recovery")]==[11056,11288,11289]
+                                and not any(view[k] for k in ("approvedForSigning","approvedForInstall","publicUpload"))
+                                and "signingAuthorized" not in view["build"]
+                                and all(record[k]==v for k,v in view["build"].items()),"owner preview scope")
+                        rejected(review.preview_868,*args,"0"*64)
+                        rejected(review.preview_868,folder,tools,other,*args[3:],record["recoveryDifference"])
+                        require(set(folder.iterdir())==before,"no writes during preview")
+                        print("PASS 868 pre-approval: no keystore, no owner receipt, wrong digest and signer refused")
                     OwnerReviewTest.exercise_owner_signing(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)
                 require(pair["signedPairChecked"] and not pair["approvedForInstall"],"review only")
