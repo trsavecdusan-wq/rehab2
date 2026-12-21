@@ -114,11 +114,12 @@
         "call-push",
         "call-store",
         "call-transcript",
-        "localization"
+        "localization",
+        "private-ota"
       ],
       "test": "calls.test.mjs",
       "target": "runtime",
-      "maxLines": 500
+      "maxLines": 510
     },
     "cleanup": {
       "responsibility": "Attachment retention",
@@ -263,7 +264,7 @@
       ],
       "test": "http-contract.test.mjs",
       "target": "runtime",
-      "maxLines": 190
+      "maxLines": 195
     },
     "ward-routing": {
       "responsibility": "Queue order, leases and occupancy",
@@ -447,6 +448,17 @@
       "test": "workspace-host.test.mjs",
       "target": "isolated",
       "maxLines": 100
+    },
+    "private-ota": {
+      "responsibility": "Authorized private APK delivery with pinned origin, receipt and recovery pair",
+      "version": 1,
+      "api": [
+        "privateOta"
+      ],
+      "uses": [],
+      "test": "private-ota.test.mjs",
+      "target": "runtime",
+      "maxLines": 145
     }
   }
 }

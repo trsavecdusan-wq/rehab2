@@ -1,3 +1,4 @@
+import {privateOta} from './private-ota.mjs';
 import {randomBytes,createHash} from 'node:crypto';
 import {contactPhones} from './call-devices.mjs';
 import {callProfiles} from './call-profiles.mjs';
@@ -12,7 +13,7 @@ const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 // Management requires a trusted server-side grant, never a flag sent by the client.
-export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]',managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
+export function createCalls({updates=privateOta(),enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]',managePeerDevices=()=>false,groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
   const {authorizedPeer,peerTargets,deviceName,enrollment,addInvitation}=
     contactPhones({enrollments,profiles,fail,now,id,hash,save,ttl:INVITATION_TTL_SECONDS});
@@ -122,7 +123,7 @@ export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]
     // Avoid a database read for every idle/ICE poll, but never serve new text from cache.
     const pendingText=action==='poll'&&device&&[...calls.values()].some(v=>v.owner===owner&&
       (!b.id||calls.get(b.id)===v)&&v.capture?.rows.some(row=>row.seq>Number(b.transcriptAfter||0)));
-    const r=await record(owner, pendingText || action==='peerDevices' || (!device && action==='signal') || ['photo','start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
+    const r=await record(owner, pendingText || action==='peerDevices' || (!device && action==='signal') || ['privateUpdate','privateApk','photo','start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>authorizedPeer(v,credentialHash));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
@@ -138,6 +139,11 @@ export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]
     reconcileAccepts(owner,r);
     // Bounded maintenance after authenticated use; never logs report content.
     reports.cleanup?.().catch(()=>{});
+    if(action==='privateUpdate'||action==='privateApk'){
+      if(device?!valid(b.profile):!entry[1].approved)fail(403,'Approval required');
+      // Outside the signaling queue. Each request must pass fresh per-device authorization.
+      return {deferred:()=>updates(device?principal:credentialHash,b,action==='privateApk')};
+    }
     if(action==='history'){
       if(!device&&!entry[1].approved)fail(403,'Approval required');
       if(device&&!valid(b.profile))fail(400,'Invalid profile');

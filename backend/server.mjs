@@ -64,7 +64,9 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
         if(size>maxBody)return send(413,{error:'Request too large'});
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||Array.isArray(body)||typeof body!=='object')throw new Error();}catch{return send(400,{error:'Invalid JSON'});}
         if(extension)return send(200,await workspace(req.url.split('/').pop(),body,token));
-        return send(200,await calls(req.url.split('/').pop(),body,token,device));
+        const result=await calls(req.url.split('/').pop(),body,token,device);
+        if(req.url==='/v1/calls/privateApk')return await result(res);
+        return send(200,result);
       }
       const sessionEntry=[...sessions].find(([,s])=>equal(s.token,token));
       const session=sessionEntry?.[1];
