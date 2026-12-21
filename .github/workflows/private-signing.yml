@@ -9,10 +9,10 @@ concurrency:
 
 jobs:
   pair:
-    name: 11290 + 11291 • private distribution only
+    name: 11292 + 11293 • private distribution only
     if: >-
       github.repository == 'trsavecdusan-wq/rehab2' &&
-      github.ref == 'refs/heads/codex/private-signing-1102' &&
+      github.ref == 'refs/heads/codex/private-signing-1104' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -47,7 +47,7 @@ jobs:
         with:
           repository: trsavecdusan-wq/novarehab-trial
           token: ${{ secrets.NR_TRIAL_TRANSFER }}
-          ref: ba7280ccc66eeb7591a109b22462a43c02edf51a
+          ref: 651df00257ced7132e63ea6c3b6844af6867c3eb
           persist-credentials: false
           path: delivery
           sparse-checkout-cone-mode: false
