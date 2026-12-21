@@ -267,7 +267,7 @@ class FixtureProof {
         finally:
             disconnected.rename(key)
     signature=prove(drill.message())
-    for bad in (b"unrelated",drill.message()+b"x",drill.message().replace(b"11289",b"11291"),
+    for bad in (b"unrelated",drill.message()[:-1],drill.message()+b"x",drill.message()+b"\n",drill.message().replace(b"11289",b"11291"),
                 gate.Drill(drill.nonce,pin,122,now-1,now+299).message(),
                 gate.Drill(drill.nonce,pin,123,now-60,now-10).message()):
         with fixture.assertRaises(subprocess.CalledProcessError):

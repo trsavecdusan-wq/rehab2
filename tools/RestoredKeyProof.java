@@ -21,7 +21,7 @@ final class RestoredKeyProof {
     static long validate(byte[] message, String approval, long now) {
         require(message.length<=512);
         String[] parts=new String(message,StandardCharsets.US_ASCII).split("\n",-1);
-        require(parts.length==9 && parts[0].equals("NovaRehab/restore-proof/v1") &&
+        require(parts.length==10 && parts[9].isEmpty() && parts[0].equals("NovaRehab/restore-proof/v1") &&
             parts[1].equals("trsavecdusan-wq/rehab2") && parts[2].equals(SOURCE) &&
             parts[3].equals("com.rehab2/11288/11289") &&
             parts[4].matches("[a-f0-9]{64}") && !parts[4].matches("0+") &&
