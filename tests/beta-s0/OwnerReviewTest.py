@@ -136,17 +136,22 @@ class FixtureProof {
 }
 """)
     signature=subprocess.check_output(["java",java],input=drill.message(),cwd=bundle.parent,timeout=25)
+    key.chmod(0o600)
+    def passwords():
+        return (os.environ["SYNTHETIC_PASS"],)*2
+    android=dual.AndroidPairSigner(tools,key,"fixture",passwords)
+    fixture.assertEqual(android.public_certificate_der(),cert)
+    with fixture.assertRaises(ValueError):
+        android.sign(bundle/"reviewed.apk",bundle/"signed.apk","0"*64,gate.policy.HISTORICAL)
+    fixture.assertFalse((bundle/"signed.apk").exists())
     for mode in ("no-permission","wrong-proof","replay","revoked","complete"):
         authority=Mock()
         authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
         authority.consume.return_value=mode!="replay"
         signer=Mock()
-        signer.public_certificate_der.return_value=cert
+        signer.public_certificate_der.side_effect=android.public_certificate_der
         def sign(src,dst,digest,fingerprint):
-            require(sha(src)==digest and fingerprint==gate.policy.HISTORICAL,"unauthorized bytes")
-            subprocess.run([tools/"apksigner","sign","--ks",key,"--ks-pass","env:SYNTHETIC_PASS",
-                "--v4-signing-enabled","false","--out",dst,src],check=True,
-                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            android.sign(src,dst,digest,fingerprint)
             if mode=="revoked":
                 authority.current.return_value["signingAuthorized"]=False
         signer.sign.side_effect=sign
@@ -168,6 +173,7 @@ class FixtureProof {
                 with fixture.assertRaises(ValueError):
                     attempt()
                 fixture.assertEqual(signer.sign.call_count,int(mode=="revoked"))
+                fixture.assertEqual(signer.public_certificate_der.call_count,int(mode=="revoked"))
                 fixture.assertFalse(any(root.iterdir()))
             if mode in ("no-permission","wrong-proof"):
                 authority.consume.assert_not_called()

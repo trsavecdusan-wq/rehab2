@@ -60,13 +60,18 @@ def probe(serial, model, inventory, transport, *, station_verified, physical_usb
                 approvedForBackup=False,approvedForInstall=False))
 
 
-def inspect_copy(folder, before, after, *, reader_sha, candidate_sha, version="858"):
-    """Private transfer consistency only. Never decrypt or claim a restore."""
+def verify_probes(before, after, *, version):
     _, origin, live, _ = origin_for(version)
-    folder=Path(folder)
-    require(type(before) is Snapshot and before==after and before.details["apk"]==origin and
+    require(type(before) is type(after) is Snapshot and before is not after and before==after and before.details["apk"]==origin and
             before.details["version"]==live[1] and before.details["package"]==live[0] and
             before.details["code"]==live[2] and before.details["certificateByExactMatch"]==HISTORICAL,"recheck source")
+
+
+def inspect_copy(folder, before, after, *, reader_sha, candidate_sha, version="858"):
+    """Private transfer consistency only. Never decrypt or claim a restore."""
+    verify_probes(before, after, version=version)
+    _, origin, live, _ = origin_for(version)
+    folder=Path(folder)
     require(folder.is_dir() and not folder.is_symlink(),"backup folder")
     info=read(folder/"result.json")
     require(info["status"]=="VERIFIED_ENCRYPTED_BACKUP" and

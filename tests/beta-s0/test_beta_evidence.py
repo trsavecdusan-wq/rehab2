@@ -368,17 +368,20 @@ class DeviceTests(unittest.TestCase):
     def test_reserved_four_device_path(self):
         self.verify_fleet(gate.RESERVED)
 
-    def verify_fleet(self, target):
+    def test_usb_868_device_and_four_device_review(self):
+        self.verify_fleet(gate.RESERVED,usb=True)
+
+    def verify_fleet(self, target, *, usb=False):
         self.record(gate.FLEET[-1],b"remote")
         spec=(gate.SOURCE_1100 if target==gate.RESERVED else "9"*40,target)
-        for device,version in zip(gate.FLEET,[1092,1092,1094,858]):
+        for device,version in zip(gate.FLEET,[1092,1092,1094,868 if usb else 858]):
             folder=self.root/device
             p,b,r=(folder/name for name in ("package.json","result.json","rehearsal.json"))
             label="1.2."+str(version)
             old=["com.rehab2",label,10188+version]
             original=gate.hashlib.sha256(("source"+label).encode()).hexdigest()
-            if target == gate.RESERVED and version == 858:
-                original=gate.ARCHIVE_858
+            if target == gate.RESERVED and version in (858,868):
+                original=gate.origin_for(str(version))[1]
             undo=gate.hashlib.sha256(("undo"+label).encode()).hexdigest()
             package=dict(gate.read(p),source=spec[0],target=list(spec[1]),installed=old,
                          installedSha256=original,recoverySha256=undo,
@@ -401,6 +404,34 @@ class DeviceTests(unittest.TestCase):
                              noLocalWorkstation=True,liveBindingAfterUpgrade=True,liveBindingAfterRecovery=True,
                              legacyDataComparedAfterRecovery=True)
             self.approved[device]["review"]=save(r,proof)
+        if usb:
+            from dataclasses import replace
+            lab=Usb858Test()
+            lab.setUp()
+            change={"dumpsys package com.rehab2":"versionCode=11056 minSdk=21\nversionName=1.2.868",
+                    "sha256sum "+lab.path:original+"  "+lab.path}
+            before,after=(lab.probe(change,"868") for _ in range(2))
+            expected=self.approved[device]
+            expected.update(transport="usb",originVersion="868")
+            proof.update(noUsb=False,noLocalWorkstation=False,physicalUsbConfirmed=True,remoteConfirmation=False)
+            expected["review"]=save(r,proof)
+            def receipt(first=before,last=after):
+                return gate.usb_868(self.root,expected,10,first,last)
+            self.assertEqual(receipt(),dict(consistent=True,transport="usb",originCode=11056,
+                             approvedForInstall=False,physicallyVerified=False,fleetApproved=False))
+            self.assertTrue(gate.check_set(self.root,self.approved,10,spec,xiaomi_usb=(before,after))["consistent"])
+            self.assertFalse(gate.check_set(self.root,self.approved,10,spec)["consistent"])
+            with self.assertRaises(ValueError):
+                gate.remote_intake(self.root,expected,10,"868")
+            for other in (before,lab.probe(),replace(after,serial="other")):
+                with self.assertRaises(ValueError):
+                    receipt(last=other)
+            for field in ("physicalUsbConfirmed","remoteConfirmation","stationVerified","restoredSeparately",
+                          "noUsb","noLocalWorkstation","offDeviceCopy","liveBindingAfterRecovery"):
+                expected["review"]=save(r,dict(proof,**{field:not proof[field]}))
+                with self.assertRaises(ValueError):
+                    receipt()
+            return
         result=gate.check_set(self.root,self.approved,10,spec)
         self.assertTrue(result["consistent"])
         self.assertFalse(result["approvedForInstall"] or result["physicallyVerified"])

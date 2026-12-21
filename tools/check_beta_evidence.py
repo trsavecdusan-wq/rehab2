@@ -114,8 +114,10 @@ def model_matrix(policies, samples, now):
                 optionalTierEnabled=False, remoteAuthorized=False)
 
 
-def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
+def handoff(folder, expected, now, spec=(SOURCE, TARGET), *, usb_pair=None):
     require(folder.is_dir() and not folder.is_symlink(), "private directory")
+    if usb_pair is not None:
+        require(spec==(SOURCE_1100, RESERVED) and folder.name==FLEET[-1], "unsupported USB origin")
     proof = read(folder/"rehearsal.json", digest(expected["review"]))
     result = read(folder/"package.json", digest(proof["packageReceipt"]))
     require(result["signed"] is True and result["recoveryMetadata"] is True
@@ -136,7 +138,21 @@ def handoff(folder, expected, now, spec=(SOURCE, TARGET)):
                 proof["offDeviceCopy"] is True and proof["sourceRechecked"] is True and
                 proof["storageSufficient"] is True and proof["privateChannel"] is True, "incomplete handoff")
         if folder.name == FLEET[-1]:
-            require(proof["noUsb"] is True and proof["remoteConfirmation"] is True, "remote device")
+            if usb_pair is None:
+                require(proof["noUsb"] is True and proof["remoteConfirmation"] is True and
+                        expected.get("transport","remote")=="remote", "remote device")
+            else:
+                from usb_858 import verify_probes
+                require(expected["transport"]=="usb" and expected["originVersion"]=="868" and
+                        proof["noUsb"] is False and proof["noLocalWorkstation"] is False and
+                        proof["physicalUsbConfirmed"] is True and proof["remoteConfirmation"] is False,
+                        "USB review required")
+                before,after=usb_pair
+                verify_probes(before,after,version="868")
+                require(len({expected["reader"],expected["candidate"],before.details["apk"]})==3,
+                        "backup binding")
+                require(type(result["minSdk"]) is int and before.details["api"]>=result["minSdk"],
+                        "unsupported device SDK")
     require(len({digest(result[k]) for k in ("staged","signedSha256","installedSha256","recoverySha256")}) == 4,
             "reused artifact")
     backup = read(folder/"result.json", digest(proof["backupReceipt"]))
@@ -182,7 +198,27 @@ def remote_intake(root, expected, now, version):
     return _remote_receipt(proof, package, expected, version)
 
 
+def usb_868(root, expected, now, before, after):
+    """Private host only. Two live probe snapshots, never a switch on a remote receipt."""
+    folder=root/FLEET[-1]
+    require(not root.is_symlink(), "private directory")
+    spec=release_spec("1100", SOURCE_1100)
+    handoff(folder, expected, now, spec, usb_pair=(before,after))
+    proof=read(folder/"rehearsal.json",digest(expected["review"]))
+    package=read(folder/"package.json",digest(proof["packageReceipt"]))
+    _device_receipt(proof,package,expected,"868")
+    # Never return a transferable HTTPS delivery ticket or any hardware identifier.
+    return dict(consistent=True,transport="usb",originCode=11056,approvedForInstall=False,
+                physicallyVerified=False,fleetApproved=False)
+
+
 def _remote_receipt(proof, package, expected, version):
+    require(proof["noUsb"] is True and proof["noLocalWorkstation"] is True and
+            expected.get("transport","remote")=="remote", "remote-only evidence required")
+    return _device_receipt(proof, package, expected, version)
+
+
+def _device_receipt(proof, package, expected, version):
     _, archive, live, undo = origin_for(version)
     require(package["installed"] == list(live) and
             package["installedSha256"] == archive and
@@ -202,7 +238,7 @@ def _remote_receipt(proof, package, expected, version):
             type(package["payloadCount"]) is int and package["payloadCount"]>0 and
             digest(package["payloadDigest"]), "missing inspected payload metadata")
     for flag in ("protectedRemoteRunner", "codeReservationChecked", "privateSigningApproved",
-                 "contentRightsVerified", "noIdentityReplacement", "noUsb", "noLocalWorkstation",
+                 "contentRightsVerified", "noIdentityReplacement",
                  "liveBindingAfterUpgrade", "liveBindingAfterRecovery", "legacyDataComparedAfterRecovery"):
         require(proof[flag] is True, "incomplete remote evidence")
     require(positive(proof["liveCheckedAt"]) <= proof["verifiedAt"] and
@@ -217,7 +253,7 @@ def _remote_receipt(proof, package, expected, version):
                 expiresAt=math.floor(proof["expiresAt"]*1000))
 
 
-def check_set(root, approved, now, spec=(SOURCE, TARGET)):
+def check_set(root, approved, now, spec=(SOURCE, TARGET), *, xiaomi_usb=None):
     models = FLEET if spec[1] in (NEXT, RESERVED) else MODELS
     require(set(approved) == set(models), "target set")
     states, used, origins, undo = {}, {}, {}, {}
@@ -233,7 +269,8 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
     require(len(candidate) == 1, "different beta candidates")
     for model in models:
         try:
-            fingerprint = handoff(root/model, approved[model], now, spec)
+            pair = xiaomi_usb if model==FLEET[-1] else None
+            fingerprint = handoff(root/model, approved[model], now, spec, usb_pair=pair)
             if spec[1] in (NEXT, RESERVED):
                 proof = read(root/model/"rehearsal.json",digest(approved[model]["review"]))
                 package = read(root/model/"package.json",digest(proof["packageReceipt"]))
@@ -242,7 +279,10 @@ def check_set(root, approved, now, spec=(SOURCE, TARGET)):
                     require(all(proof[k] == expected[k] for k in ("subject","installationBinding")),
                             "incorrect device or profile")
                     if model == FLEET[-1]:
-                        _remote_receipt(proof, package, expected, expected.get("originVersion","858"))
+                        if pair is None:
+                            _remote_receipt(proof, package, expected, expected.get("originVersion","858"))
+                        else:
+                            _device_receipt(proof, package, expected, "868")
                 for seen, key, value in ((origins,package["installedSha256"],package["installed"]),
                                          (undo,package["recoverySha256"],package["installedSha256"])):
                     group = seen.setdefault(key,[])
