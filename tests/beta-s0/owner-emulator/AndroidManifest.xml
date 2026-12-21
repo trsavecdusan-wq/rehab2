@@ -1,5 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehab2.ownerprobe">
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
-    <instrumentation android:name=".OwnerTest" android:targetPackage="com.rehab2"/>
-    <application android:label="REHAB test"/>
-</manifest>
