@@ -76,6 +76,7 @@ jobs:
           test -z "${NOVAREHAB_FIREBASE_CONFIG_JSON:-}${ANDROID_KEYSTORE_BASE64:-}${ANDROID_KEYSTORE_PASSWORD:-}${ANDROID_KEY_PASSWORD:-}"
           python3 tools/check_feature_register.py
           python3 tools/check_beta_review.py
+          python3 tests/beta-s0/OwnerReviewTest.py OwnerReviewTest.test_compiled_pair_is_locked_before_owner_request
           node --test tests/beta-s0/private-distribution.test.mjs
       - name: Check synthetic access and profile exchange
         if: ${{ !contains(github.event.head_commit.message, '[private delivery]') && !contains(github.event.head_commit.message, '[calls only]') && !contains(github.event.head_commit.message, '[observation only]') }}

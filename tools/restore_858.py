@@ -105,6 +105,34 @@ def project_client_resources(raw):
                      api_key=[dict(current_key=key)])]),separators=(",",":"))
 
 
+# Verified on the hosted Android build in run 50751177623 (ea3b6ef0).
+# Package ZIP timestamps, alignment and the disposable staging certificate
+# are not inputs. Every non-signature entry, including client resources, is.
+REVIEWED_PAYLOADS_868 = (
+    (1574, "61ac8cf64c186619ddb4ed14bc0dac4213cc411172a951c64729c4f3915a1b2f"),
+    (1556, "bf336c631f1bed9d80bbece519053addd5fe36d006df6cbb5742358422bf12c8"),
+)
+
+
+def checked_inventories_868(stage, build):
+    """Bind the host's approval request to the exact two compiled inventories."""
+    import verify_private_candidate as policy
+    source, _, _, _ = origin_for("868")
+    require(build["source"] == SOURCE_1100 and build["recoverySource"] == source and
+            build["scope"] == "private-868-1100", "different reviewed trees")
+    pair = (("reviewed.apk","regular"), ("reviewed-recovery.apk","recovery"))
+    rows = []
+    for (name,field),expected in zip(pair,REVIEWED_PAYLOADS_868,strict=True):
+        apk = stage/name
+        require(apk.is_file() and not apk.is_symlink() and policy.sha(apk)==build[field],
+                "changed file in private stage")
+        row = policy.rights_inventory(policy.contents(apk))
+        require((row["payloadCount"],row["payloadDigest"])==expected and policy.sha(apk)==build[field],
+                "changed compiled inventory, review the difference before signing")
+        rows.append(row)
+    return rows[0]
+
+
 def stage_868(root, reference, private_dir, approved_config_sha, revision):
     """Full Gradle release + 868 rollback on the isolated build runner only.
     Immutable checked-out trees are disposable. No signing authority, uploader,
@@ -176,7 +204,7 @@ def stage_868(root, reference, private_dir, approved_config_sha, revision):
             shutil.copyfile(output,stage/name)
         result=preview_868(stage,tools,cert,policy.sha(stage/"reviewed.apk"),
                            policy.sha(stage/"reviewed-recovery.apk"),MAPPED_868,mapped=True)
-        inventory=policy.rights_inventory(policy.contents(stage/"reviewed.apk"))
+        inventory=checked_inventories_868(stage,result["build"])
         result.update(inventory)
         result["executionRevision"]=revision
         require(not (private_dir/"stage").exists(),"occupied handoff")

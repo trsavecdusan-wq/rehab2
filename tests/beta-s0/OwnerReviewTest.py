@@ -33,6 +33,41 @@ class OwnerReviewTest(unittest.TestCase):
         d["approvals"]=[dict(user=user,state="approved",comment=solo.confirmation(123,self.pin),
                              environments=[dict(name=dual.ENVIRONMENT,id=32)])]
 
+    def test_compiled_pair_is_locked_before_owner_request(self):
+        import tempfile
+        from unittest.mock import patch
+        from zipfile import ZipFile
+        import verify_private_candidate as policy
+        import restore_858 as stage
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            first,second=root/"reviewed.apk",root/"reviewed-recovery.apk"
+            def write(path,body):
+                with ZipFile(path,"w") as archive:
+                    archive.writestr("AndroidManifest.xml",b"fixture")
+                    archive.writestr("classes.dex",body)
+                    archive.writestr("resources.arsc",b"fixture")
+            write(first,b"regular")
+            write(second,b"undo")
+            def record():
+                return dict(scope="private-868-1100",source=policy.SOURCE_1100,
+                    recoverySource=stage.BASE_868,regular=policy.sha(first),recovery=policy.sha(second))
+            pair=record()
+            # A synthetically self-consistent review never meets real build pins.
+            with self.assertRaises(ValueError): stage.checked_inventories_868(root,pair)
+            rows=[policy.rights_inventory(policy.contents(p)) for p in (first,second)]
+            pins=tuple((row["payloadCount"],row["payloadDigest"]) for row in rows)
+            with patch.object(stage,"REVIEWED_PAYLOADS_868",pins):
+                self.assertEqual(stage.checked_inventories_868(root,pair),rows[0])
+                with self.assertRaises(ValueError):
+                    stage.checked_inventories_868(root,dict(pair,recoverySource=stage.BASE))
+                write(second,b"unreviewed")
+                for bad in (pair,record()):
+                    with self.assertRaises(ValueError): stage.checked_inventories_868(root,bad)
+                write(second,b"undo")
+                write(first,b"unreviewed")
+                with self.assertRaises(ValueError): stage.checked_inventories_868(root,record())
+
     def test_owner_policy_is_separate_and_inert(self):
         result=solo.preflight(self.trust,self.live,self.pin,11)
         self.assertEqual(result,dict(manualReviewMatched=True,approvedForSigning=False,
