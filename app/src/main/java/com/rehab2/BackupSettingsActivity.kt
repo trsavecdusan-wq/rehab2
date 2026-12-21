@@ -132,9 +132,24 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 if (working) btnRestorePreviousVersion.isEnabled = false else refreshRestoreButtonState()
             },
             install = { file, expected ->
-                if (!preparePreviousRestorableFromCurrentInstalled(file)) {
-                    txtUpdateStatus.text = L10n.uiText(this,"workspace.ota.failed")
-                } else openInstallHandoff(file,expected)
+                installValidationRunning = true
+                btnCheckUpdate.isEnabled = false
+                btnDownloadApk.isEnabled = false
+                btnRestorePreviousVersion.isEnabled = false
+                Thread {
+                    val prepared=runCatching {
+                        preparePreviousRestorableFromCurrentInstalled(file, fromPackageManager=true)
+                    }.getOrDefault(false)
+                    mainHandler.post {
+                        installValidationRunning = false
+                        if (isFinishing || isDestroyed) return@post
+                        refreshRestoreButtonState()
+                        refreshPrimaryActionButtonState()
+                        if (!prepared) {
+                            txtUpdateStatus.text = L10n.uiText(this,"workspace.ota.failed")
+                        } else openInstallHandoff(file,expected)
+                    }
+                }.start()
             })
         btnDownloadApk.setOnClickListener {
             if (!installValidationRunning && pendingInstallApkPath == null) {
@@ -423,7 +438,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private fun preparePreviousRestorableFromCurrentInstalled(downloadedFile: File): Boolean {
+    private fun preparePreviousRestorableFromCurrentInstalled(downloadedFile: File, fromPackageManager: Boolean = false): Boolean {
         return try {
             val downloadedReleaseInfo = readApkArchiveInfo(downloadedFile)
             val downloadedReleaseVersionCode = downloadedReleaseInfo?.versionCode
@@ -436,8 +451,12 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 return false
             }
 
-            val currentInstalledFile = getCurrentInstalledReleaseApkFile()
-            Log.i("NovaRehabUpdater", "Current installed cache APK: ${currentInstalledFile.absolutePath}")
+            // A private browser installation has no public OTA cache. Use the exact running
+            // APK as input to the same mandatory signature, version and atomic copy checks.
+            val currentInstalledFile = if (fromPackageManager) {
+                if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) return false
+                File(applicationInfo.sourceDir)
+            } else getCurrentInstalledReleaseApkFile()
             if (!currentInstalledFile.exists() || currentInstalledFile.length() <= 0L) {
                 Log.e("NovaRehabUpdater", "Current installed cache APK missing or empty")
                 return false
