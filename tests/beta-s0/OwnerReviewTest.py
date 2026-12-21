@@ -234,7 +234,12 @@ class FixtureProof {
         with fixture.assertRaises(ValueError):
             swapped.sign(original,Path(isolated)/output.name,sha(original),gate.policy.HISTORICAL)
         fixture.assertFalse((Path(isolated)/output.name).exists())
-    for mode in ("no-permission","wrong-proof","replay","revoked","complete"):
+    # The protected service consumes the actual three-file stage_868 output.
+    source=bundle.parent/"gradle-only"
+    source.mkdir(mode=0o700)
+    for name in dual.INPUTS[:3]:
+        shutil.copyfile(bundle/name,source/name)
+    for mode in ("no-permission","wrong-proof","wrong-stage","replay","revoked","complete"):
         authority=Mock()
         authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
         audit=bundle.parent/("audit-"+mode)
@@ -253,8 +258,9 @@ class FixtureProof {
         with tempfile.TemporaryDirectory() as output:
             root=Path(output)
             def attempt():
-                return gate.sign_owner_868(fixture.trust,authority,bundle,root,tools,drill,
-                    cert,b"invalid" if mode=="wrong-proof" else signature,signer,lambda:11)
+                return gate.sign_owner_868(fixture.trust,authority,source,root,tools,drill,
+                    cert,b"invalid" if mode=="wrong-proof" else signature,signer,lambda:11,
+                    stage=stage,checks=dict(checks,originConfirmed=mode!="wrong-stage"))
             if mode=="complete":
                 result=attempt()
                 receipt=result["packageReceipt"]
@@ -262,7 +268,13 @@ class FixtureProof {
                 fixture.assertFalse(result["approvedForInstall"] or result["publicUpload"])
                 fixture.assertEqual([receipt[k][2] for k in ("installed","target","recovery")],
                                     [11056,11288,11289])
-                fixture.assertEqual({p.name for p in (root/"pair").iterdir()},set(dual.OUTPUTS))
+                fixture.assertEqual({p.name for p in (root/"pair").iterdir()},set(dual.OUTPUTS)|{"package.json"})
+                file=root/"pair"/"package.json"
+                fixture.assertEqual(file.stat().st_mode & 0o777,0o600)
+                fixture.assertEqual(json.loads(file.read_bytes()),receipt)
+                fixture.assertEqual(sha(file),result["packageReceiptSha256"])
+                for name,field in zip(dual.OUTPUTS,("signedSha256","recoverySha256")):
+                    fixture.assertEqual(sha(root/"pair"/name),receipt[field])
                 fixture.assertEqual(signer.sign.call_count,2)
             else:
                 with fixture.assertRaises(ValueError):
@@ -270,11 +282,11 @@ class FixtureProof {
                 fixture.assertEqual(signer.sign.call_count,int(mode=="revoked"))
                 fixture.assertEqual(signer.public_certificate_der.call_count,int(mode=="revoked"))
                 fixture.assertFalse(any(root.iterdir()))
-            if mode in ("no-permission","wrong-proof"):
+            if mode in ("no-permission","wrong-proof","wrong-stage"):
                 authority.consume.assert_not_called()
             else:
                 authority.consume.assert_called_once_with(123,pin)
-    print("PASS 868 owner pair: exact request, expiry, substituted pair, proof, separate permission, one consumption, revocation after first, complete receipt")
+    print("PASS 868 owner pair: exact request, expiry, substituted pair, proof, separate permission, one consumption, revocation after first, atomic package.json with both APKs")
 
 
 if __name__=="__main__":

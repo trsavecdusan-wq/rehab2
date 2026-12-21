@@ -145,7 +145,7 @@ def sign_pair(inputs: Path, private_root: Path, tools: Path, pin, authority, sig
     return _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, current)
 
 
-def _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, current, *, scope=None):
+def _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, current, *, scope=None, owner_inputs=None):
     """Common transaction. Only the two host entry points supply the live permit check."""
     identity = current()
     require(not inputs.is_symlink() and inputs.is_dir() and not private_root.is_symlink()
@@ -155,7 +155,19 @@ def _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, cu
     destination = private_root/"pair"
     with tempfile.TemporaryDirectory(dir=private_root) as tmp:
         work = Path(tmp)
-        for name in INPUTS:
+        # Only the historical two-reviewer path reads a prepared receipt.
+        # F1 takes only the three APKs from Gradle. Public DER and the exact
+        # canonical owner record come from the isolated reviewer.
+        if scope=="private-868-1100":
+            require(type(owner_inputs) is tuple and len(owner_inputs)==2, "missing owner handoff")
+            raw, cert=owner_inputs
+            require(hashlib.sha256(raw).hexdigest()==pin and
+                    hashlib.sha256(cert).hexdigest()==review.policy.HISTORICAL, "wrong host inputs")
+            (work/"review.json").write_bytes(raw)
+            (work/"signer.der").write_bytes(cert)
+        else:
+            require(scope is None and owner_inputs is None, "invalid signing scope")
+        for name in (INPUTS[:3] if owner_inputs is not None else INPUTS):
             item = inputs/name
             require(not item.is_symlink() and item.is_file(), "unexpected input")
             shutil.copyfile(item, work/name)
@@ -180,6 +192,23 @@ def _publish_pair(inputs, private_root, tools, pin, authority, signer, clock, cu
             require(item.is_file() and not item.is_symlink() and item.stat().st_nlink==1 and
                     sha(item)==result[key],"output changed")
             item.rename(pair/name)
+        if owner_inputs is not None:
+            # Commit the backup inspector's exact package.json with both APKs.
+            # No device, subject or recovery authorization appears in this file.
+            receipt=result["packageReceipt"]
+            require(receipt["signedSha256"]==result["regular"] and
+                    receipt["recoverySha256"]==result["recovery"] and
+                    receipt["approvedForInstall"] is False and receipt["restored"] is False,
+                    "invalid handoff receipt")
+            data=json.dumps(receipt,sort_keys=True,separators=(",",":"),allow_nan=False).encode("ascii")
+            path=pair/"package.json"
+            with path.open("xb") as stream:
+                os.fchmod(stream.fileno(),0o600)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            result["packageReceiptSha256"]=hashlib.sha256(data).hexdigest()
+            require(sha(path)==result["packageReceiptSha256"],"incomplete handoff receipt")
         require(current()==identity and int(clock())<reviewed["until"] and not destination.exists(),
                 "handoff blocked")
         pair.rename(destination)

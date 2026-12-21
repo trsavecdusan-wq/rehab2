@@ -88,7 +88,7 @@ def verify_owner_handoff(trust, authority, folder, tools, drill, certificate_der
 
 
 def sign_owner_868(trust, authority, folder, private_root, tools, drill,
-                   certificate_der, signature, signer, clock):
+                   certificate_der, signature, signer, clock, *, stage, checks):
     """Private host only. No dispatch switch, raw key, upload or install path.
     The host supplies the enrolled workflow, live owner authorization and
     durable atomic consume(run, review). Preflight or a drill alone cannot sign.
@@ -106,5 +106,10 @@ def sign_owner_868(trust, authority, folder, private_root, tools, drill,
                 "fresh post-approval proof required")
         return owner_signing._execution(state, drill.review_sha, int(clock()))
 
+    # Rebuild the approval from live host evidence, not from caller-supplied
+    # review.json or a certificate packaged by the Gradle job.
+    current()
+    raw=owner_signing.approved_record_868(trust, authority, stage, checks, clock)
+    require(hashlib.sha256(raw).hexdigest()==drill.review_sha,"different restoration approval")
     return _publish_pair(folder, private_root, tools, drill.review_sha, authority, signer,
-                         clock, current, scope="private-868-1100")
+                         clock, current, scope="private-868-1100", owner_inputs=(raw,certificate_der))
