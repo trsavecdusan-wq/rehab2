@@ -100,6 +100,10 @@ def verify(inputs, approval_pin, tools, now, final=False):
     cert = inputs/"signer.der"
     check(cert.is_file() and not cert.is_symlink() and policy.sha(cert)==policy.HISTORICAL, "public certificate")
     prior,regular,rollback,mapping,difference=_stage(inputs,review,tools,origin)
+    if "ownerRun" in review:
+        inventory=policy.rights_inventory(policy.contents(regular))
+        check(all(review[k]==v for k,v in inventory.items()) and review["original"]==original,
+              "unreviewed APK content")
     result = dict(pairChecked=True,source=SOURCE,approvedForInstall=False,publicUpload=False,
                   signedPairChecked=False)
     if final:
@@ -113,6 +117,10 @@ def verify(inputs, approval_pin, tools, now, final=False):
         result["packageReceipt"]=dict(source=SOURCE,staged=review["regular"],signedSha256=result["regular"],
             approvedForInstall=False,restored=False,**pair,
             **policy.signed_metadata(signed,result["regular"],tools,policy.RESERVED))
+        if "ownerRun" in review:
+            receipt=result["packageReceipt"]
+            check(all(review[k]==receipt[k] for k in ("payloadDigest","payloadCount")) and
+                  review["original"]==receipt["installedSha256"],"different reviewed payload")
         check(policy.sha(undo)==result["recovery"],"recovery changed before receipt")
         result["signedPairChecked"]=True
     check([policy.sha(p) for p in (prior,regular,rollback)]==[original,review["regular"],review["recovery"]],

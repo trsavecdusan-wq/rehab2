@@ -166,3 +166,75 @@ def verify_reviewed_pair(trust, authority, folder, tools, review_sha, clock):
             _execution(final, review_sha, int(clock())) and pair["pairChecked"] is True and
             pair["signedPairChecked"] is False, "review changed during verification")
     return dict(result, stagedPairChecked=True)
+
+
+def _record_868(trust, run, start, end, stage, checks):
+    """Only trusted host observations, never a dispatch payload or file from Gradle."""
+    from restore_858 import origin_for
+    from recovery_858_review import MAPPED_868
+    require(type(trust) is Enrollment and _id(run) and _id(start) and _id(end) and
+            start < end <= start+3600, "invalid owner review window")
+    source, original, live, undo = origin_for("868")
+    require(stage["executionRevision"]==trust.revision and stage["original"]==original and
+            stage["installed"]==list(live) and stage["target"]==list(review.policy.RESERVED) and
+            stage["recovery"]==list(undo) and _id(stage["payloadCount"]) and
+            all(stage[k] is False for k in ("approvedForSigning","approvedForInstall","publicUpload")),
+            "unexpected staging result")
+    fields=("environmentProtected","reviewedWorkflow","noPublicUpload","codesChecked",
+            "contentCleared","scopedClientConfig","originConfirmed")
+    require(all(checks.get(k) is True for k in fields) and
+            checks.get("payloadDigest")==stage["payloadDigest"] and
+            checks.get("payloadCount")==stage["payloadCount"], "independent checks incomplete")
+    _sha(stage["payloadDigest"],64)
+    build=stage["build"]
+    require(build["scope"]=="private-868-1100" and build["source"]==review.SOURCE and
+            build["recoverySource"]==source and build["signer"]==review.policy.HISTORICAL and
+            build["stageCertificate"] not in (review.policy.HISTORICAL, review.policy.DEBUG) and
+            build["regular"]!=build["recovery"], "wrong private pair")
+    result={k:build[k] for k in ("scope","source","recoverySource","signer",
+                                  "regular","recovery","stageCertificate","recoveryDifference")}
+    for k in ("regular","recovery","stageCertificate","recoveryDifference"):
+        _sha(result[k],64)
+    if "reviewed868CodeInventory" in build:
+        require(build["reviewed868CodeInventory"]==result["recoveryDifference"]==MAPPED_868,
+                "unexpected code inventory")
+        result["reviewed868CodeInventory"]=MAPPED_868
+    result.update({k:checks[k] for k in fields})
+    result.update(ownerRun=run, ownerRevision=trust.revision, ownerWorkflow=trust.workflow,
+                  ownerRepository=trust.repository, ownerEnvironment=trust.environment,
+                  ownerRuleset=trust.ruleset, ownerId=trust.owner, original=original,
+                  payloadDigest=stage["payloadDigest"],payloadCount=stage["payloadCount"],until=end)
+    result["from"]=start
+    return result
+
+
+def _encoding(record):
+    import json
+    return json.dumps(record,sort_keys=True,separators=(",",":"),allow_nan=False).encode("ascii")
+
+
+def owner_request_868(trust, run, start, end, stage, checks):
+    """Commit to the exact future receipt. No permission, file or key is issued."""
+    import hashlib
+    record=_record_868(trust,run,start,end,stage,checks)
+    pin=hashlib.sha256(_encoding(dict(record,signingAuthorized=True))).hexdigest()
+    return dict(reviewSha256=pin,comment=confirmation(run,pin),regular=record["regular"],
+                recovery=record["recovery"],until=end,approvedForSigning=False,
+                approvedForInstall=False,publicUpload=False)
+
+
+def approved_record_868(trust, authority, stage, checks, clock):
+    """Reconstruct only after a live GitHub decision and separate host permission.
+    The existing signer still verifies the actual files, restored identity and
+    single-use permit. This function never consumes the owner's permission.
+    """
+    import hashlib
+    state=authority.current()
+    pin=state["approvedReview"]
+    preflight(trust,state,pin,int(clock()))
+    require(state.get("signingAuthorized") is True,"owner permission absent")
+    record=_record_868(trust,state["run"],state["runStartedAt"],state["expiresAt"],stage,checks)
+    record["signingAuthorized"]=state["signingAuthorized"]
+    raw=_encoding(record)
+    require(hashlib.sha256(raw).hexdigest()==pin,"approval does not cover this pair")
+    return raw

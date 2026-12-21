@@ -140,7 +140,54 @@ def exercise_owner_signing(bundle,pin,tools,key):
     owner.update(approvedReview=pin, signingAuthorized=True, separateEncryptedCopy=True,
                  recoveryAccessVerified=True, originalSourceDisconnected=True,
                  restoredInIsolation=True, challengeCurrent=True)
-    owner["approvals"][0]["comment"] = solo.confirmation(owner["run"],pin)
+    # Build exactly the record bound to the reviewed synthetic pair, not
+    # a receipt provided by the Gradle process or by a workflow input.
+    record=json.loads((bundle/"review.json").read_bytes())
+    profile=gate.policy.rights_inventory(gate.policy.contents(bundle/"reviewed.apk"))
+    checks={k:record[k] for k in ("environmentProtected","reviewedWorkflow","noPublicUpload",
+            "codesChecked","contentCleared","scopedClientConfig","originConfirmed")}
+    checks.update(profile)
+    from restore_858 import origin_for
+    _,original,live,undo=origin_for("868")
+    stage=dict(executionRevision=fixture.trust.revision,original=original,installed=list(live),
+        target=list(gate.policy.RESERVED),recovery=list(undo),approvedForSigning=False,
+        approvedForInstall=False,publicUpload=False,build=record,**profile)
+    args=(fixture.trust,123,7,30,stage)
+    request=solo.owner_request_868(*args,checks)
+    fixture.assertFalse(request["approvedForSigning"] or request["approvedForInstall"])
+    fixture.assertNotEqual(request["reviewSha256"],pin)
+    with fixture.assertRaises(ValueError):
+        solo.owner_request_868(*args,dict(checks,originConfirmed=False))
+    with fixture.assertRaises(ValueError):
+        solo.owner_request_868(*args,dict(checks,payloadDigest="0"*64))
+    pin=request["reviewSha256"]
+    owner["approvedReview"]=pin
+    owner["approvals"][0]["comment"]=request["comment"]
+    access=Mock()
+    def read():
+        return solo.approved_record_868(fixture.trust,access,stage,checks,lambda:11)
+    for wrong in (dict(owner,signingAuthorized=False),dict(owner,approvals=[]),
+                  dict(owner,expiresAt=29),dict(owner,run=124)):
+        access.current.return_value=wrong
+        with fixture.assertRaises(ValueError):
+            read()
+    access.current.return_value=owner
+    stage["build"]=dict(record,regular="e"*64)
+    with fixture.assertRaises(ValueError):
+        read()
+    stage["build"]=record
+    raw=read()
+    access.consume.assert_not_called()
+    import shutil
+    fresh=bundle.parent/"owner-input"
+    fresh.mkdir(mode=0o700)
+    for name in dual.INPUTS:
+        if name!="review.json":
+            shutil.copyfile(bundle/name,fresh/name)
+    (fresh/"review.json").write_bytes(raw)
+    fixture.assertEqual(sha(fresh/"review.json"),pin)
+    shutil.copyfile(bundle/"signed.apk",fresh/"signed.apk")
+    bundle=fresh
     drill=gate.Drill(secrets.token_bytes(32),pin,123,10,29)
     cert=(bundle/"signer.der").read_bytes()
     require(key.name=="reviewed.p12" and key.parent==bundle.parent and
@@ -227,7 +274,7 @@ class FixtureProof {
                 authority.consume.assert_not_called()
             else:
                 authority.consume.assert_called_once_with(123,pin)
-    print("PASS 868 owner pair: proof, separate permission, one consumption, revocation after first, complete receipt")
+    print("PASS 868 owner pair: exact request, expiry, substituted pair, proof, separate permission, one consumption, revocation after first, complete receipt")
 
 
 if __name__=="__main__":
