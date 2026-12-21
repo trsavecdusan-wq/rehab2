@@ -163,6 +163,9 @@ def exercise_owner_signing(bundle,pin,tools,key):
     """Reuse the throwaway PKCS12 and APK pair from the isolated CI rehearsal."""
     import os
     import secrets
+    import time
+    from unittest.mock import patch
+    import restore_858 as origins
     import subprocess
     import tempfile
     from unittest.mock import Mock
@@ -172,6 +175,8 @@ def exercise_owner_signing(bundle,pin,tools,key):
     fixture = OwnerReviewTest()
     fixture.setUp()
     owner = fixture.live
+    now=int(time.time())
+    owner.update(runStartedAt=now-4,approvedAt=now-2,expiresAt=now+300)
     owner.update(approvedReview=pin, signingAuthorized=True, separateEncryptedCopy=True,
                  recoveryAccessVerified=True, originalSourceDisconnected=True,
                  restoredInIsolation=True, challengeCurrent=True)
@@ -187,7 +192,7 @@ def exercise_owner_signing(bundle,pin,tools,key):
     stage=dict(executionRevision=fixture.trust.revision,original=original,installed=list(live),
         target=list(gate.policy.RESERVED),recovery=list(undo),approvedForSigning=False,
         approvedForInstall=False,publicUpload=False,build=record,**profile)
-    args=(fixture.trust,123,7,30,stage)
+    args=(fixture.trust,123,now-4,now+300,stage)
     request=solo.owner_request_868(*args,checks)
     fixture.assertFalse(request["approvedForSigning"] or request["approvedForInstall"])
     fixture.assertNotEqual(request["reviewSha256"],pin)
@@ -200,7 +205,7 @@ def exercise_owner_signing(bundle,pin,tools,key):
     owner["approvals"][0]["comment"]=request["comment"]
     access=Mock()
     def read():
-        return solo.approved_record_868(fixture.trust,access,stage,checks,lambda:11)
+        return solo.approved_record_868(fixture.trust,access,stage,checks,time.time)
     for wrong in (dict(owner,signingAuthorized=False),dict(owner,approvals=[]),
                   dict(owner,expiresAt=29),dict(owner,run=124)):
         access.current.return_value=wrong
@@ -223,28 +228,50 @@ def exercise_owner_signing(bundle,pin,tools,key):
     fixture.assertEqual(sha(fresh/"review.json"),pin)
     shutil.copyfile(bundle/"signed.apk",fresh/"signed.apk")
     bundle=fresh
-    drill=gate.Drill(secrets.token_bytes(32),pin,123,10,29)
+    drill=gate.Drill(secrets.token_bytes(32),pin,123,now-1,now+299)
     cert=(bundle/"signer.der").read_bytes()
     require(key.name=="reviewed.p12" and key.parent==bundle.parent and
             not any(k.startswith(("ANDROID_KEY","NOVAREHAB_FIREBASE")) for k in os.environ),
             "synthetic signing only")
-    java=bundle.parent/"FixtureProof.java"
-    java.write_text("""
-import java.security.*;
-import java.io.*;
+    original=(ROOT/"tools"/"RestoredKeyProof.java").read_text()
+    originalPin=original.split('String SIGNER="')[1].split('"')[0]
+    require(originalPin!=gate.policy.HISTORICAL and gate.policy.SOURCE_1100 in original,"fixture only")
+    java=bundle.parent/"RestoredKeyProof.java"
+    java.write_text(original.replace(originalPin,gate.policy.HISTORICAL))
+    runner=bundle.parent/"FixtureProof.java"
+    runner.write_text("""
+import java.nio.file.*;
 class FixtureProof {
     public static void main(String[] args) throws Exception {
-        char[] password = System.getenv("SYNTHETIC_PASS").toCharArray();
-        KeyStore store = KeyStore.getInstance(new File("reviewed.p12"), password);
-        Signature s = Signature.getInstance("SHA256withRSA");
-        s.initSign((PrivateKey)store.getKey("fixture",password));
-        s.update(System.in.readAllBytes());
-        System.out.write(s.sign());
-        System.out.flush();
+        char[] a=System.getenv("SYNTHETIC_PASS").toCharArray(), b=a.clone();
+        byte[] sig=RestoredKeyProof.prove(Path.of("restored.p12").toRealPath(),
+            a,b,System.in.readAllBytes(),args[0]);
+        for(char[] chars:new char[][]{a,b}) for(char c:chars) if(c!=0) throw new AssertionError();
+        System.out.write(sig);
     }
 }
 """)
-    signature=subprocess.check_output(["java",java],input=drill.message(),cwd=bundle.parent,timeout=25)
+    # Only the disposable lab certificate is substituted. Prove a different
+    # file, with the original fixture path absent during proof generation.
+    subprocess.run(["javac","--release","17",java,runner],cwd=bundle.parent,check=True)
+    restored=bundle.parent/"restored.p12"
+    shutil.copyfile(key,restored)
+    restored.chmod(0o600)
+    def prove(message):
+        disconnected=bundle.parent/"disconnected-test-store"
+        key.rename(disconnected)
+        try:
+            return subprocess.check_output(["java","-cp",".","FixtureProof",request["comment"]],
+                cwd=bundle.parent,input=message,stderr=subprocess.DEVNULL,timeout=20,
+                env={"PATH":os.environ["PATH"],"SYNTHETIC_PASS":os.environ["SYNTHETIC_PASS"]})
+        finally:
+            disconnected.rename(key)
+    signature=prove(drill.message())
+    for bad in (b"unrelated",drill.message()+b"x",drill.message().replace(b"11289",b"11291"),
+                gate.Drill(drill.nonce,pin,122,now-1,now+299).message(),
+                gate.Drill(drill.nonce,pin,123,now-60,now-10).message()):
+        with fixture.assertRaises(subprocess.CalledProcessError):
+            prove(bad)
     key.chmod(0o600)
     def passwords():
         return (os.environ["SYNTHETIC_PASS"],)*2
@@ -279,7 +306,7 @@ class FixtureProof {
         authority.current.return_value=dict(owner,signingAuthorized=mode!="no-permission")
         audit=bundle.parent/("audit-"+mode)
         audit.mkdir(mode=0o700)
-        ledger=solo.OwnerRunAuthority(fixture.trust,authority.current,audit.resolve(),lambda:11)
+        ledger=solo.OwnerRunAuthority(fixture.trust,authority.current,audit.resolve(),time.time)
         authority.consume.side_effect=ledger.consume
         if mode=="replay":
             fixture.assertTrue(ledger.consume(123,pin))
@@ -294,10 +321,25 @@ class FixtureProof {
             root=Path(output)
             def attempt():
                 return gate.sign_owner_868(fixture.trust,authority,source,root,tools,drill,
-                    cert,b"invalid" if mode=="wrong-proof" else signature,signer,lambda:11,
+                    cert,b"invalid" if mode=="wrong-proof" else signature,signer,time.time,
                     stage=stage,checks=dict(checks,originConfirmed=mode!="wrong-stage"))
             if mode=="complete":
-                result=attempt()
+                def complete():
+                    return gate.restore_and_sign_868(fixture.trust,authority,source,root,tools,cert,
+                        prove,signer,time.time,stage=stage,checks=checks)
+                with fixture.assertRaises(ValueError):
+                    complete()
+                rows=[gate.policy.rights_inventory(gate.policy.contents(source/f)) for f in dual.INPUTS[1:3]]
+                pins=tuple((row["payloadCount"],row["payloadDigest"]) for row in rows)
+                with patch.object(gate,"OWNER_WORKFLOW",(19,22,44,55,"1"*40)), \
+                     patch.object(origins,"REVIEWED_PAYLOADS_868",pins):
+                    authority.current.return_value["originalSourceDisconnected"]=False
+                    with fixture.assertRaises(ValueError):
+                        complete()
+                    authority.consume.assert_not_called()
+                    authority.current.return_value["originalSourceDisconnected"]=True
+                    result=complete()
+                print("PASS isolated copy challenge, original unavailable, approval scope and pair signing")
                 receipt=result["packageReceipt"]
                 fixture.assertTrue(result["signedPairChecked"])
                 fixture.assertFalse(result["approvedForInstall"] or result["publicUpload"])

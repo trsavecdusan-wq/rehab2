@@ -113,3 +113,39 @@ def sign_owner_868(trust, authority, folder, private_root, tools, drill,
     require(hashlib.sha256(raw).hexdigest()==drill.review_sha,"different restoration approval")
     return _publish_pair(folder, private_root, tools, drill.review_sha, authority, signer,
                          clock, current, scope="private-868-1100", owner_inputs=(raw,certificate_der))
+
+
+OWNER_WORKFLOW = (275805248,1234275142,462150082,30091022,"4db32cd976f9c9e5d0a4f36be002aaac7d81a356")
+
+
+def restore_and_sign_868(trust, authority, folder, private_root, tools, certificate_der,
+                         restored_proof, signer, clock, *, stage, checks):
+    """Protected host only. The offline operator receives just the fixed
+    challenge and returns its proof, never the keystore or credentials.
+    Custody, live approval and durable consumption remain independent.
+    """
+    import secrets
+    from restore_858 import checked_inventories_868
+    require(type(trust) is owner_signing.Enrollment and
+            (trust.owner,trust.repository,trust.workflow,trust.ruleset,trust.revision)==
+            OWNER_WORKFLOW,
+            "wrong protected workflow")
+    require(type(certificate_der) is bytes and 0<len(certificate_der)<=16384 and
+            hashlib.sha256(certificate_der).hexdigest()==policy.HISTORICAL,
+            "wrong independent public certificate")
+    raw=owner_signing.approved_record_868(trust,authority,stage,checks,clock)
+    pin=hashlib.sha256(raw).hexdigest()
+    inventory=checked_inventories_868(folder,stage["build"])
+    require(all(stage[k]==v for k,v in inventory.items()),"changed compiled pair")
+    state=authority.current()
+    now=int(clock())
+    owner_signing.preflight(trust,state,pin,now)
+    require(state.get("signingAuthorized") is True and all(state.get(k) is True for k in
+            ("separateEncryptedCopy","originalSourceDisconnected","restoredInIsolation")),
+            "isolated recovery unavailable")
+    drill=Drill(secrets.token_bytes(32),pin,state["run"],now,state["expiresAt"])
+    signature=restored_proof(drill.message())
+    # The host must independently observe recovery access and freshness;
+    # neither the callback nor its response can set either permission.
+    return sign_owner_868(trust,authority,folder,private_root,tools,drill,
+                          certificate_der,signature,signer,clock,stage=stage,checks=checks)
