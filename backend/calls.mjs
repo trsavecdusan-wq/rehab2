@@ -109,9 +109,12 @@ export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]
     const route=profiles.route(device,principal,b,action);
     const owner=route.owner;b=route.body;
     if(!/^[a-f0-9]{64}$/.test(owner))fail(401,'Unauthorized');
-    // Independent polling budgets for authenticated members. The peer and
-    // ungrouped clients retain the original limit. AI budgets remain per patient.
-    const limitKey=device&&profiles.grouped(owner)?'tablet:'+principal:owner;
+    // Only previously authenticated phones have a bucket. Unknown credentials
+    // share the owner limit, so guesses cannot allocate buckets or evade throttling.
+    const credentialHash=device?null:hash(token);
+    const grouped=profiles.grouped(owner);
+    const phoneKey=grouped&&!device?'phone:'+credentialHash:null;
+    const limitKey=grouped&&device?'tablet:'+principal:phoneKey&&limits.has(phoneKey)?phoneKey:owner;
     const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
     if(++bucket.count>180)fail(429,'Slow down');
     limits.set(limitKey,bucket);
@@ -121,10 +124,15 @@ export function createCalls({enrollments=process.env.CALL_PHONE_ENROLLMENTS??'[]
       (!b.id||calls.get(b.id)===v)&&v.capture?.rows.some(row=>row.seq>Number(b.transcriptAfter||0)));
     const r=await record(owner, pendingText || action==='peerDevices' || (!device && action==='signal') || ['photo','start','accept','consent','transcribe','selection','review','end','configure','invite','claim','approve','revoke','registerPush','finishReview','ackReview','history'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
-    const credentialHash=device?null:hash(token);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>authorizedPeer(v,credentialHash));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
+    // Calls are serialized. Transfer only this verified request to the new
+    // device budget. Pair approval, activity and AI quotas stay independent.
+    if(phoneKey && limitKey===owner && entry?.[1].approved && action!=='claim'){
+      bucket.count--;
+      limits.set(phoneKey,{count:1,until:now()+60000});
+    }
     // After an ambiguous write, the first successful read reconciles the reservation
     // before another tablet can accept, decline or receive any signaling.
     reconcileAccepts(owner,r);

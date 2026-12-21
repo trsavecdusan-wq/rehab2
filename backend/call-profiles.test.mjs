@@ -302,9 +302,9 @@ test('Photo wire limit is confined to the exchange and ciphertext is private to 
  assert.equal((await request(b,{...recipient,...read})).status,404);
 });
 
-async function secondPhone(){
+async function secondPhone(now=Date.now){
   let approved=true;
-  const f=await setup(false,group,'friend',Date.now,()=>approved);
+  const f=await setup(false,group,'friend',now,()=>approved);
   const confirmation=(await f.peer('status')).confirmation;
   const manage=(op,fields={})=>f.first('peerDevices',{op,confirmation,...fields});
   const secret='d'.repeat(64),extra=(action,body={})=>f.api(action,body,hash(a)+'.'+secret,false);
@@ -362,6 +362,34 @@ test('Device operations cannot silently replace a relationship or grant themselv
   await assert.rejects(manage('revoke',{deviceId:'original'}),{status:409});
   withdraw();
   await assert.rejects(manage('list'),{status:403});
+});
+
+for(const index of [0,1])test('A busy phone must not throttle the other phone answering '+index,async()=>{
+  let time=100000;
+  const {first,peer,extra,manage,deviceId}=await secondPhone(()=>time);
+  const [busy,other]=index?[peer,extra]:[extra,peer];
+  time+=60001; // fresh counters for both phones
+  for(let i=0;i<180;i++)await busy('poll');
+  await assert.rejects(busy('poll'),{status:429});
+  const {id}=await first('start');
+  assert.equal((await other('poll')).id,id);
+  assert.equal((await other('accept',{id})).accepted,true);
+  await other('signal',{id,kind:'answer',payload:{sdp:'fixture'}});
+  assert.equal((await first('poll',{id})).events.length,1);
+  await first('end',{id});
+  time+=60001;
+  assert.equal((await busy('poll')).state,'idle');
+  await manage('revoke',{deviceId});
+  await assert.rejects(extra('poll'),{status:401});
+  assert.equal((await peer('status')).approved,true);
+});
+
+test('Rotating unknown phone credentials cannot multiply the anonymous request budget',async()=>{
+  const {api,peer}=await setup(false,group,'friend',()=>100000);
+  for(let i=0;i<179;i++)
+    await assert.rejects(api('poll',{},hash(a)+'.'+hash('unpaired'+i),false),{status:401});
+  await assert.rejects(api('poll',{},hash(a)+'.'+hash('overflow'),false),{status:429});
+  assert.equal((await peer('status')).approved,true);
 });
 
 test('Retiring the original phone keeps the other device and relationship',async()=>{

@@ -102,7 +102,7 @@
       "maxLines": 180
     },
     "calls": {
-      "responsibility": "Call lifecycle",
+      "responsibility": "Call lifecycle and request limits per confirmed device in a grouped profile",
       "version": 1,
       "api": [
         "createCalls"
