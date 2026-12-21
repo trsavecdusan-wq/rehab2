@@ -25,7 +25,7 @@ Med preizkušanjem ne prosi uporabnika za PIN ali za ponavljajoče potrditve PIN
 
 F1 ima prednost. Poimenovanja pacientov, osebni popisi in dokazila z naprav ostanejo zasebni. Upoštevaj docs/BETA_PHASE_REGISTER.md za vseh 88 ID iz docs/FEATURE_REGISTER.md in docs/EXTENSION_REGISTER.md. Vzdržuj vse ID, dokaze in prvotna merila. Ne odstranjuj izvedenih delov poznejših faz. Ob spremembi zaženi tools/check_feature_register.py na oddaljenem izvajalniku. Pregled F1 ne zapre S0.8 za celoten sistem. Skrb za varnost, neprekinjeno osnovno komunikacijo in pravice vsebin velja tudi za zasebni preizkus.
 
-Po varnostni odobritvi najprej pripravi in preveri Xiaomi 11T Pro po docs/REMOTE_858.md brez USB in ADB. Drugi val je SM-X306B, VOG-L29, SM-T575, za vsako namestitev ločeno. Nikoli ne zamenjaj drugega telefona istega stika. Zgodovinski vrstni red v dokumentih ostane kot dokaz. Do odobritve veljajo strožje oddaljene omejitve. Priprava okolja ne potrjuje varnosti naprave ali podpisnika. Brez posegov v main, podpisa z rednimi ključi, javne distribucije ali produkcije.
+Po varnostni odobritvi najprej pripravi in preveri Xiaomi 11T Pro po docs/REMOTE_868.md za potrjeni izvor 1.2.868 / 11056 brez USB in ADB. Drugi val je SM-X306B, VOG-L29, SM-T575, za vsako namestitev ločeno. Nikoli ne zamenjaj drugega telefona istega stika. Zgodovinski vrstni red v dokumentih ostane kot dokaz. Do odobritve veljajo strožje oddaljene omejitve. Priprava okolja ne potrjuje varnosti naprave ali podpisnika. Brez posegov v main, podpisa z rednimi ključi, javne distribucije ali produkcije.
 
 ## Trajni register zahtev
 
@@ -69,4 +69,11 @@ Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, p
 
 ## Četrti testni cilj
 
-- Xiaomi 11T Pro je ločena oddaljena naprava istega kontakta kot Huawei. Brez USB, ADB in samodejne nadgradnje. Po potrditvi varnosti in dovoljenju velja postopek v docs/REMOTE_858.md. Preveri lastno kopijo in pot povrnitve z dejanske izvorne različice. Nikoli ne zamenjaj obstoječe povezave za dodajanje telefona.
+- Xiaomi 11T Pro je ločena oddaljena naprava istega kontakta kot Huawei. Brez USB, ADB in samodejne nadgradnje. Po potrditvi varnosti in dovoljenju uporabi docs/REMOTE_868.md. Zgodovinski docs/REMOTE_858.md velja samo za izvor 858. Preveri lastno kopijo in pot povrnitve z dejanske izvorne različice. Nikoli ne zamenjaj obstoječe povezave za dodajanje telefona.
+
+
+## Stalna zasebna distribucija F1 · DIST01 in DEV04
+
+- Vsak dokončan, odobren in preverjen redno podpisani APK z ustreznim preverjenim povratnim parom dostavi v zasebne GitHub Releases repozitorija trsavecdusan-wq/novarehab-trial. Postopek je na veji codex/f1-private-distribution v private/README.md. Pred predajo in objavo preveri zasebnost cilja, lastnika, pravice za vsebino, odtise, certifikat, paket, kode in natančni izvor. Nikoli ne deli gradnje z začasnim certifikatom. Ne prenašaj podpisnih virov, konfiguracij, uporabniških posnetkov ali kopij.
+- Za vsak izvor uporabi njegovo oznako beta-<ciljna koda>-from-<izvorna koda> in povezavo do zasebne izdaje, ne kratkotrajnega preusmeritvenega naslova. Ne zamenjuj že objavljenih prilog. V redno zasebno ponudbo vključi samo rehab-release.apk. Datoteka recovery-only.apk zahteva ločeno dovoljenje za povrnitev. Javnega OTA in produkcije ne spreminjaj.
+- Zasebni prenos zahteva pooblaščen dostop do repozitorija. Nikoli ne vgrajuj poverilnic v APK ali povezavo. Uporabi potrjeni zasebni prenos v brskalniku. Možnost prenosa po kablu ostane po varnostni odobritvi. Vsako namestitev in povrnitev posebej potrdi lastnik po preverjanju kopije, obnove in vloge. Objavljena izdaja sama ne odobri posega.

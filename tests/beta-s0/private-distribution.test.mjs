@@ -223,29 +223,49 @@ for (const [originVersion,lastCode,prior] of [
     assert.throws(()=>xiaomiHandler(input,{...config,review:{...review,...delta}}));
   }
   const cookie='__Host-rehab='+token;
-  async function get(url,headers={}){
+  const ota=xiaomiHandler(input,{...config,privateOta:true});
+  let body;
+  async function get(url,headers={},serve=handler){
     const res={statusCode:200,setHeader(){},end(body){this.body=body}};
-    await handler({method:'GET',socket:{encrypted:true},url,headers:{host:'private.invalid',cookie,...headers}},res);
+    await serve({method:'GET',socket:{encrypted:true},url,headers:{host:'private.invalid',cookie,...headers}},res);
+    body=res.body;
     if(res.statusCode!==200)assert.equal(res.body,undefined);
     return res.statusCode;
   }
   const path='/artifacts/'+artifact+'/rehab.apk';
   assert.equal(await get('/'),200);
   assert.equal(await get(path),200);
+  const listing='/private-ota.json';
+  assert.equal(await get(listing),404);
+  assert.equal(await get(listing,{},ota),200);
+  assert.deepEqual(JSON.parse(body),[{tag_name:'v1.2.1100',draft:false,prerelease:false,
+    body:'VERSION_NAME=1.2.1100\nVERSION_CODE=11288\nORIGIN_CODE='+lastCode,
+    assets:[{name:'rehab-release.apk',browser_download_url:origin+path,digest:'sha256:'+artifact}]}]);
+  assert.equal(await get(path,{},ota),200);
+  assert.equal(hash(body),artifact);
+  assert.equal(await get(listing+'?token=fixture',{},ota),404);
+  assert.equal(await get('/recovery-only.apk',{},ota),404);
   assert.equal(await get('/?access=fixture'),404);
   for(const h of [{cookie:''},{cookie:cookie+'; '+cookie},{host:'example.org'},{origin:'https://example.org'},
       {'sec-fetch-site':'cross-site'},{authorization:'Bearer fixture'},{range:'bytes=0-4'}]){
     assert.equal(await get(path,h),404);
+    assert.equal(await get(listing,h,ota),404);
   }
   for(const field of ['subject','installationBinding','artifact','prior','recovery','deviceReview','audience']){
     current={...grant,[field]:hash('other')};
     assert.equal(await get(path),404);
   }
+  current={...grant,view:false};
+  assert.equal(await get(listing,{},ota),404);
   current={...grant,download:false};
+  assert.equal(await get(listing,{},ota),200);
+  assert.equal(await get(path,{},ota),404);
   assert.equal(await get('/'),200);
   assert.equal(await get(path),404);
   current={...grant,active:false};
+  assert.equal(await get(listing,{},ota),404);
   assert.equal(await get(path),404);
   current=grant;now=base+18;
+  assert.equal(await get(listing,{},ota),404);
   assert.equal(await get(path),404);
 });

@@ -1,4 +1,4 @@
-// Private HTTPS adapter. No listener, key storage, user login or OTA route.
+// Private HTTPS adapter. No listener, key storage, user login or public OTA route.
 // The host authenticates the user and installation separately. The live lookup
 // is server-side and must not accept client-supplied identity headers.
 import {createHash} from 'node:crypto';
@@ -12,7 +12,7 @@ const archives=new Map([[11046,'4b3316f79443a435db291c885b3d46d2634faec44d295878
 const signer='b253edef6ab6de917e70961c65d4d8b3cbc4727cbab109c6e9319e521583c51b';
 function check(ok){if(!ok)throw Error('Remote delivery on hold')}
 
-export function xiaomiHandler(input,{origin,sessionLookup,review,clock=Date.now}){
+export function xiaomiHandler(input,{origin,sessionLookup,review,clock=Date.now,privateOta=false}){
   const host=new URL(origin);
   check(host.protocol==='https:' && origin===host.origin && typeof sessionLookup==='function');
   const prior=archives.get(input.lastCode);
@@ -50,5 +50,5 @@ export function xiaomiHandler(input,{origin,sessionLookup,review,clock=Date.now}
       Number.isSafeInteger(grant.validFrom) && Number.isSafeInteger(grant.expiresAt) &&
       grant.validFrom>=from && grant.validFrom<=now && now<grant.expiresAt && grant.expiresAt<=until &&
       (scope.download?grant.download===true:grant.view===true);
-  },clock);
+  },clock,privateOta===true ? origin : null);
 }

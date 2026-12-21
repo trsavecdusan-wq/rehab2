@@ -92,12 +92,22 @@ export function renderPrivateOffer({approval,approver,rights,reviewer,inventory,
 // A private HTTPS host supplies trusted receipts and its live authorization
 // check. No bearer URL, cookies, file names or query parameters are parsed here.
 // A page view never grants download access. No listener is created by this module.
-export function privateHandler(input,authorize,clock=Date.now){
+export function privateHandler(input,authorize,clock=Date.now,privateOrigin=null){
   const apk=Buffer.from(input.bytes);
   const {html,link,expires}=renderPrivateOffer({...input,bytes:apk,now:clock()});
   const artifact=hash(apk), prior=input.inspection.installedSha256;
   const approved=JSON.parse(input.approval.payload);
   const start=approved.from;
+  // Opt in only at a separately authenticated host. Both requests enter
+  // the existing per-installation check. Do not follow a feed-supplied URL.
+  let index=null;
+  if(privateOrigin!==null){
+    const base=new URL(privateOrigin);
+    check(base.protocol==='https:' && base.origin===privateOrigin && input.code>=11288);
+    index=JSON.stringify([{tag_name:'v'+input.version,draft:false,prerelease:false,
+      body:'VERSION_NAME='+input.version+'\nVERSION_CODE='+input.code+'\nORIGIN_CODE='+input.lastCode,
+      assets:[{name:'rehab-release.apk',browser_download_url:base.origin+'/'+link,digest:'sha256:'+artifact}]}]);
+  }
   const recovery=input.inspection.recoverySha256, deviceReview=input.deviceReview;
   check(digest(deviceReview) && approved.deviceReview===deviceReview);
   check(approved.prior===prior && approved.recovery===recovery);
@@ -113,11 +123,16 @@ export function privateHandler(input,authorize,clock=Date.now){
     const deny=()=>{res.statusCode=404;res.end()};
     const valid=()=>{const now=clock();return Number.isSafeInteger(now)&&now>=start&&now<expires};
     const download=req.url==='/'+link;
+    const listing=index!==null && req.url==='/private-ota.json';
     try {
-      if(req.socket?.encrypted!==true || req.method!=='GET' || (!download && req.url!=='/') || !valid())return deny();
+      if(req.socket?.encrypted!==true || req.method!=='GET' || (!download && !listing && req.url!=='/') || !valid())return deny();
       const allowed=await authorize(req,{artifact,prior,recovery,deviceReview,download});
       if(allowed!==true || !valid() || req.destroyed)return deny();
     } catch {return deny()}
+    if(listing){
+      res.setHeader('Content-Type','application/json; charset=utf-8');
+      return res.end(index);
+    }
     res.setHeader('Content-Type',download?'application/vnd.android.package-archive':'text/html; charset=utf-8');
     if(download)res.setHeader('Content-Disposition','attachment; filename="rehab.apk"');
     res.end(download?apk:html);
