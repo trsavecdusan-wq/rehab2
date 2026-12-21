@@ -10,6 +10,143 @@ on:
 permissions:
   contents: read
 jobs:
+  release-client-868:
+    if: >-
+      github.repository == 'trsavecdusan-wq/rehab2' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.ref_protected && github.run_attempt == 1 &&
+      contains(github.event.head_commit.message, '[client-868]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trsavecdusan-wq/rehab2
+          path: lab
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/verify_private_candidate.py
+            /tools/remote_868_art.py
+            /tools/recovery_858_review.py
+            /tools/restore_858.py
+            /tools/remote_signing_review.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trsavecdusan-wq/rehab2
+          persist-credentials: false
+          path: previous
+          ref: af1d3e0ea2adb0bc47d74050d11b323f40121283
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/src/main/
+            /app/build.gradle
+            /build.gradle
+            /settings.gradle
+            /gradle.properties
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trsavecdusan-wq/rehab2
+          persist-credentials: false
+          path: candidate
+          ref: 1f3d84f73c22f4e82ffe8f071a0dadab63ce4ab3
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/src/main/
+            /app/build.gradle
+            /build.gradle
+            /settings.gradle
+            /gradle.properties
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: 8.7
+          cache-disabled: true
+          build-scan-publish: false
+      - name: Read pinned public reference, never install it
+        run: |
+          set -eu
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-filesize 350000000 \
+            https://github.com/trsavecdusan-wq/rehab2/releases/download/test-video-1.2.868/rehab-release.apk -o "$RUNNER_TEMP/reference.apk"
+          echo "095fa1d122cb80d7fa91db755b234305792970a165048eeaf1c275493a73279f  $RUNNER_TEMP/reference.apk" | sha256sum --check
+      - name: Require the reviewed 34.0.0 tools
+        run: |
+          if ! test -f "$ANDROID_HOME/platforms/android-34/android.jar" || ! test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"; then
+            sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          fi
+      - name: Build both full release trees and verify the actual Android client resources
+        env:
+          NOVAREHAB_FIREBASE_CONFIG_JSON: ${{ secrets.NOVAREHAB_FIREBASE_CONFIG_JSON }}
+          HOSTED: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -u - <<'PY'
+          import hashlib, os, secrets, subprocess, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0,str(Path("lab/tools").resolve()))
+          import verify_private_candidate as policy
+          import restore_858 as origin
+          from recovery_858_review import MAPPED_868, pinned_mapping
+          from verify_private_candidate import require, sha
+          sdk=Path(os.environ["ANDROID_HOME"])/"build-tools/34.0.0"
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=root/"reference.apk"
+          require(os.environ["HOSTED"]=="github-hosted" and not any(
+              k.startswith("ANDROID_KEY") for k in os.environ),"isolated client compilation only")
+          try:
+              raw=os.environ.pop("NOVAREHAB_FIREBASE_CONFIG_JSON")
+              config=origin.project_client_resources(raw)
+              del raw
+          except Exception:
+              raise SystemExit("HOLD: Android client configuration unavailable or invalid") from None
+          require(policy.inspect(old,sdk,policy.HISTORICAL,origin.ORIGIN_868)==origin.LIVE_868,
+                  "archived 868 mismatch")
+          origin.prepare(Path("previous"),Path("candidate"),version="868")
+          with tempfile.TemporaryDirectory(dir=root) as folder:
+              ks=Path(folder)/"stage.p12"
+              password=secrets.token_hex(32)
+              env={k:os.environ[k] for k in ("PATH","JAVA_HOME","ANDROID_HOME")}
+              env.update(LANG="C.UTF-8",HOME=folder,GRADLE_USER_HOME=str(Path(folder)/"gradle"),
+                  GITHUB_ACTIONS="true",REHAB_VERIFY_MIRROR="1",ANDROID_KEYSTORE_PATH=str(ks),
+                  ANDROID_KEY_ALIAS="stage",ANDROID_KEYSTORE_PASSWORD=password,ANDROID_KEY_PASSWORD=password)
+              store=["-keystore",ks,"-storepass:env","ANDROID_KEYSTORE_PASSWORD","-alias","stage"]
+              subprocess.run(["keytool","-genkeypair","-noprompt","-keyalg","RSA","-keysize","2048",
+                  "-storetype","PKCS12","-validity","2","-dname","CN=Unreleased build",*store],env=env,check=True)
+              cert=hashlib.sha256(subprocess.check_output(["keytool","-exportcert",*store],env=env)).hexdigest()
+              require(cert not in (policy.HISTORICAL,policy.DEBUG),"unexpected certificate")
+              env["NOVAREHAB_FIREBASE_CONFIG_JSON"]=config
+              # No signing permission. Archive equivalence, not the config's own
+              # checksum, independently verifies all client resources.
+              for tree,target in (("previous",origin.UNDO_868),("candidate",policy.RESERVED)):
+                  print("Building com.rehab2",target[1],target[2])
+                  rc=subprocess.run(["gradle","-q","--no-daemon","--max-workers=2","--no-build-cache",
+                      "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
+                      cwd=tree,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL,timeout=1200).returncode
+                  require(rc==0,"release compilation failed")
+                  apk=Path(tree)/"app/build/outputs/apk/release/app-release.apk"
+                  require(apk.resolve()==Path.cwd()/apk and apk.is_file(),"missing release")
+                  digest=sha(apk)
+                  require(policy.inspect(apk,sdk,cert,digest)==target,"unexpected application identity")
+                  data=policy.contents(apk)
+                  if tree=="previous":
+                      require(data["resources.arsc"]==policy.contents(old)["resources.arsc"],"client resource table mismatch")
+                      require(pinned_mapping((old,apk),MAPPED_868)==MAPPED_868,"different recovery code")
+                      print("PASS 868 exact resource table, manifest, DEX and ART")
+                  else:
+                      assets=Path("candidate/app/src/main/assets")
+                      source={p.relative_to(assets.parent).as_posix():bytes.fromhex(sha(p)) for p in assets.rglob("*") if p.is_file()}
+                      require(source and all(data[k][1]==v for k,v in source.items()),"changed bundled content")
+                      print("PASS unchanged asset count",len(source))
+                  require(sha(apk)==digest,"changed artifact")
+                  print("Reviewed payload",target[2],apk.stat().st_size,policy.rights_inventory(data))
+              print("Both complete release builds verified. No owner key, publication or installation.")
+          PY
   recovery-inventory:
     if: github.repository == 'trsavecdusan-wq/rehab2' && contains(github.event.head_commit.message, '[origin-inventory]')
     runs-on: ubuntu-24.04

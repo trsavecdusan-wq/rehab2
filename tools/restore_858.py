@@ -77,9 +77,17 @@ def prepare(previous, candidate, *, version="858"):
 def _client_config(raw, approved):
     """Project only four public Android resource values, never server credentials."""
     import hashlib
+    require(hashlib.sha256(raw.encode()).hexdigest()==approved,"unapproved client configuration")
+    return project_client_resources(raw)
+
+
+def project_client_resources(raw):
+    """Select Android client fields. A projection alone is never approval.
+    The isolated compiler must prove exact 868 archive equivalence before
+    accepting these as the pair's resources. Signing also needs a host pin.
+    """
     import json
     from remote_signing_review import unique
-    require(hashlib.sha256(raw.encode()).hexdigest()==approved,"unapproved client configuration")
     obj=json.loads(raw,object_pairs_hook=unique)
     require("private_key" not in obj and "type" not in obj and "private_key_id" not in obj,
             "server configuration not accepted")
