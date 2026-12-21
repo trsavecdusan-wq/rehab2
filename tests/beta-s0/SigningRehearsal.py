@@ -68,7 +68,8 @@ def check_full_stage_contract(root,bundle,tools,cert,record):
         policy.require(mapped and identity==hashlib.sha256(b"temporary certificate").hexdigest()
                        and regular==record["regular"] and undo==record["recovery"] and sdk==tools,
                        "wrong stage identity or APK")
-        return dict(approvedForInstall=False,approvedForSigning=False)
+        build={key:record[key] for key in ("scope","source","recoverySource","regular","recovery")}
+        return dict(approvedForInstall=False,approvedForSigning=False,build=build)
     with mock.patch.dict(os.environ,data,clear=True), mock.patch.object(origins,"prepare") as prep, \
          mock.patch.object(origins,"run",return_value=""), mock.patch.object(policy,"inspect",return_value=origins.LIVE_868), \
          mock.patch.object(subprocess,"run",side_effect=invoke), mock.patch.object(review,"preview_868",side_effect=preview) as gate:
@@ -81,8 +82,16 @@ def check_full_stage_contract(root,bundle,tools,cert,record):
         rejected(origins.stage_868,*args)
         policy.require(not any(directory.iterdir()),"partial output")
         gate.side_effect=preview
+        # The real Android inventory must reject even this internally valid
+        # synthetic pair. The rejected run must never leave a transferable APK.
+        rejected(origins.stage_868,*args)
+        policy.require(not any(directory.iterdir()),"unreviewed fixture leaked")
+        rows=[policy.rights_inventory(policy.contents(bundle/name))
+              for name in ("reviewed.apk","reviewed-recovery.apk")]
+        pins=tuple((row["payloadCount"],row["payloadDigest"]) for row in rows)
         builds.clear()
-        result=origins.stage_868(*args)
+        with mock.patch.object(origins,"REVIEWED_PAYLOADS_868",pins):
+            result=origins.stage_868(*args)
         policy.require(builds==["candidate","previous"] and result["payloadCount"]>0 and
             not result["approvedForSigning"] and not result["approvedForInstall"] and
             {p.name for p in (directory/"stage").iterdir()}=={"original.apk","reviewed.apk","reviewed-recovery.apk"},
