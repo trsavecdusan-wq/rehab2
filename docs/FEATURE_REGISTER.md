@@ -2,6 +2,8 @@
 
 [Trajne razširitve po 1094](EXTENSION_REGISTER.md) imajo ločene ID in sprejemna merila. Osnovnih 60 vrstic ostane obveznih.
 
+Pregled različice 1.2.1104 · 11292 / 11293 za združljivost s povrnitvijo kontakta 868. Pri branju ohranimo preverjeni šifrirani vhod za starega odjemalca. S0.6 in DIST01 ostajata odprta do potrjenega para in preizkusa podatkov na napravi. Vseh 60 zahtev in 28 razširitev ostaja v evidenci.
+
 Pregled različice 1.2.1102 · razvojna rezervacija 11290 / 11291. Obstoječih 60 zahtev in 28 razširitev ostaja v evidenci. S0.6 in DIST01 ostajata odprta do potrjenega podpisa, zaščitene uvedbe in fizičnega preizkusa. [Zasebna predaja](PRIVATE_OTA_F1.md).
 
 Pregled različice 1.2.1100 · razvojna veja 11288 · pred fizičnim sprejemom

@@ -48,6 +48,25 @@ public final class BackendCredentialsAndroidTest {
         S0AndroidTest.write(new File(migration,"live-backend.json"),legacy.toString());
         check(token.invoke(api,old).equals(first));check(url.invoke(api,old).equals("https://example.invalid"));
         check(!new File(migration,"live-backend.json").exists());check(new File(migration,"security/live-backend-v1.bin").isFile());
+        // Old paired phones must still work when the authentic 868 reader is restored.
+        final File peerDir=new File(root,"paired");check(peerDir.mkdir());
+        final SharedPreferences role=owner.getSharedPreferences("synthetic_contact_868",Context.MODE_PRIVATE);
+        check(role.edit().putBoolean("peer",true).commit());
+        Context contact=new ContextWrapper(owner){
+            @Override public File getNoBackupFilesDir(){return peerDir;}
+            @Override public SharedPreferences getSharedPreferences(String name,int mode){
+                return name.equals("call_role")?role:super.getSharedPreferences(name,mode);
+            }
+        };
+        File source=new File(peerDir,"live-backend.json");
+        S0AndroidTest.write(source,legacy.toString());byte[] original=S0AndroidTest.read(source);
+        for(int i=0;i<2;i++){
+            check(token.invoke(api,contact).equals(first));check(url.invoke(api,contact).equals("https://example.invalid"));
+            check(Arrays.equals(original,S0AndroidTest.read(source)));
+            check(new File(peerDir,"security/live-backend-v1.bin").isFile());
+        }
+        S0AndroidTest.write(source,"{}");reject(token,api,contact);
+        check(new String(S0AndroidTest.read(source),"UTF-8").equals("{}"));
         S0AndroidTest.write(protectedFile,"damaged synthetic encrypted configuration");byte[] damaged=S0AndroidTest.read(protectedFile);
         reject(token,api,c);reject(save,api,c,"https://example.invalid",first);
         check(Arrays.equals(damaged,S0AndroidTest.read(protectedFile)));check(Arrays.equals(before,S0AndroidTest.read(previous)));

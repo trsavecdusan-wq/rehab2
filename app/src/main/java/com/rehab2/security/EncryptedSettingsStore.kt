@@ -83,10 +83,13 @@ internal class EncryptedSettingsStore(private val context:Context, private val a
             parse(current?:backup?:error("CONFIG_RECOVERY_REQUIRED"))
         }finally{parts.values.forEach{it.fill(0)}}
     }
-    fun read():JSONObject?=RecoverableFileStore.atomic {
+    fun read():JSONObject?=read(false)
+    // The signed 868 contact recovery reads the original Keystore-encrypted record.
+    // Keep only its verified input in place on reads. Explicit replacement still cleans up.
+    fun read(retainForContactRollback:Boolean):JSONObject?=RecoverableFileStore.atomic {
         val protected=store().read()
         if(protected!=null) {
-            val state=decode(protected);cleanMigrated(state)
+            val state=decode(protected);cleanMigrated(state,!retainForContactRollback)
             return@atomic state.getJSONObject("value")
         }
         val parts=linkedMapOf<String,ByteArray>()
@@ -99,7 +102,7 @@ internal class EncryptedSettingsStore(private val context:Context, private val a
             val value=parse(source)
             val cleanup=JSONObject();for((suffix,bytes)in parts)cleanup.put(suffix,digest(bytes))
             val state=JSONObject().put("schema",1).put("value",value).put("legacyCleanup",cleanup)
-            commit(null,state);cleanMigrated(state);value
+            commit(null,state);cleanMigrated(state,!retainForContactRollback);value
         } finally {parts.values.forEach{it.fill(0)}}
     }
     fun save(value:JSONObject)=RecoverableFileStore.atomic {

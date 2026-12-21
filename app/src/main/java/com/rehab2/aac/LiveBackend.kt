@@ -47,7 +47,7 @@ object LiveBackend {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()); generateKey()
         }
     }
-    private fun configuration(c:Context)=settings(c).read()?:throw java.io.FileNotFoundException("BACKEND_NOT_CONFIGURED")
+    private fun configuration(c:Context)=settings(c).read(retainForContactRollback=com.rehab2.calls.CallNetwork.peer(c))?:throw java.io.FileNotFoundException("BACKEND_NOT_CONFIGURED")
     private fun endpoint(url:String):String {
         val uri = java.net.URI(url.trim().trimEnd('/'))
         requireSetting(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/"), "screen.monitor.c631197c6b19")
