@@ -127,6 +127,7 @@ def report(fetch, actor_id=None, owner_id=None):
             result["policy_confirmed"]=True
         except (ValueError,TypeError,KeyError):
             pass
+    effective=[]
     for name,path in BRANCHES.items():
         http,branch=fetch(path)
         result[name+"_status"]=http
@@ -137,12 +138,35 @@ def report(fetch, actor_id=None, owner_id=None):
         needed={"deletion","non_fast_forward"}
         if name=="reserved":
             needed.add("update")
+            effective=active if status==200 and isinstance(active,list) else []
             result["reserved_creation_blocked"]=(any(r.get("type")=="creation" for r in active
                                                    if isinstance(r,dict))
                                                    if status==200 and isinstance(active,list) else None)
         result[name+"_rules_status"]=status
         result[name+"_rules_present"]=(needed<={r.get("type") for r in active if isinstance(r,dict)}
                                         if status==200 and isinstance(active,list) else None)
+    # Resolve the source of the effective restrictions before freezing the
+    # only branch revision. Combined rules from unrelated sources do not count.
+    result["single_freeze_rule"]=False
+    result["freeze_exceptions_empty"]=None
+    if result["reserved_rules_present"]:
+        ids={r.get("ruleset_id") for r in effective if isinstance(r,dict)
+             and r.get("type") in ("deletion","non_fast_forward","update")}
+        if len(ids)==1:
+            rule_id=ids.pop()
+            if type(rule_id) is int and rule_id>0:
+                code,rule=fetch(f"rulesets/{rule_id}")
+                if code==200 and type(rule) is dict:
+                    result["freeze_exceptions_empty"]=(rule["bypass_actors"]==[]
+                        if isinstance(rule.get("bypass_actors"),list) else None)
+                    result["single_freeze_rule"]=(
+                        rule.get("source_type")=="Repository" and rule.get("source")==REPO and
+                        rule.get("target")=="branch" and rule.get("enforcement")=="active" and
+                        rule.get("id")==rule_id and rule.get("conditions")==
+                        {"ref_name":{"include":["refs/heads/"+BRANCH],"exclude":[]}} and
+                        isinstance(rule.get("rules"),list) and
+                        {r.get("type") for r in rule["rules"] if isinstance(r,dict)}==
+                        {"deletion","non_fast_forward","update"})
     result.update(identity_summary(users,actor_id,owner_id))
     # A read-only view of the effective rules does not prove that the bypass list
     # is empty. Do not equate this structure with permission to handle any key.
@@ -151,7 +175,7 @@ def report(fetch, actor_id=None, owner_id=None):
                                   result["reserved_rules_present"] is True)
     # Distinguish stale/missing evidence from a confirmed policy failure.
     # This is intentionally not an authorization decision.
-    if status != 200 or code != 200:
+    if result["environment_status"] != 200 or result["branches_status"] != 200:
         result["owner_review_status"]="METADATA_UNAVAILABLE"
     elif result["admins_blocked"] is None or type(owner_id) is not int or owner_id<=0:
         result["owner_review_status"]="INCOMPLETE"

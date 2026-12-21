@@ -59,6 +59,32 @@ class PolicyTest(unittest.TestCase):
         self.rule["reviewers"].append(dict(type="User",reviewer=dict(id=9)))
         self.assertFalse(check.report(read,7,7)["owner_only_configuration"])
 
+    def test_freeze_is_exact_and_independent_of_environment_visibility(self):
+        types=("deletion","non_fast_forward","update")
+        active=[dict(type=t,ruleset_id=91) for t in types]
+        rule=dict(id=91,source_type="Repository",source=check.REPO,target="branch",
+                  enforcement="active",bypass_actors=[],rules=active,
+                  conditions={"ref_name":{"include":["refs/heads/"+check.BRANCH],"exclude":[]}})
+        def fetch(path):
+            if path==check.ENV: return 403,{}
+            if path==check.POLICIES: return 200,self.policy
+            if path in check.RULES.values(): return 200,active
+            if path=="rulesets/91": return 200,rule
+            return 404,{}
+        def verify():
+            result=check.report(fetch,7,7)
+            self.assertEqual(result["owner_review_status"],"METADATA_UNAVAILABLE")
+            self.assertFalse(result["signing_allowed"])
+            return result
+        self.assertTrue(verify()["single_freeze_rule"])
+        self.assertTrue(verify()["freeze_exceptions_empty"])
+        rule.pop("bypass_actors")
+        self.assertIsNone(verify()["freeze_exceptions_empty"])
+        rule["bypass_actors"]=[{}]
+        self.assertFalse(verify()["freeze_exceptions_empty"])
+        rule["conditions"]["ref_name"]["include"]=["refs/heads/codex/*"]
+        self.assertFalse(verify()["single_freeze_rule"])
+
     def test_unknown_does_not_pass(self):
         self.env.pop("can_admins_bypass")
         result=self.inspect()
