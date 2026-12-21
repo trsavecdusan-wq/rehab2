@@ -1,8 +1,14 @@
 # Četrta naprava · oddaljeni preizkus iz 868
 
-**HOLD.** Xiaomi 11T Pro, Android 14. Navedena namestitev še ni bila odčitana. Samo oddaljeni postopek z uporabnikom, brez USB ali ADB. Ni del [zasebnega nabora za 1092](BETA_1_PRIVATE_INPUTS_1094.json). Datotek, podpisov ali dovoljenj iz tistega nabora ne prevzemi samodejno.
+**HOLD.** Lastnik je na Xiaomi 11T Pro s preverjalnikom B potrdil 1.2.868 / 11056, enoten paket, certifikat, odtis in obstoječo povezavo. To ni svež odčitek ob namestitvi ali dokaz obnovljive kopije. Oddaljena predaja in ločen postopek USB po potrditvi varnosti postaje ostajata na voljo. Ni del [zasebnega nabora za 1092](BETA_1_PRIVATE_INPUTS_1094.json). Datotek, podpisov ali dovoljenj iz tistega nabora ne prevzemi samodejno.
 
 **Dokaz izvora.** [Gradle af1d3e0e](https://github.com/trsavecdusan-wq/rehab2/blob/af1d3e0ea2adb0bc47d74050d11b323f40121283/app/build.gradle) določa com.rehab2, 1.2.868 in 11056. [Gradnja 47912368965](https://github.com/trsavecdusan-wq/rehab2/actions/runs/47912368965) je uspela. To ni dokaz izvora nameščenega APK. [BackupSettingsActivity](https://github.com/trsavecdusan-wq/rehab2/blob/af1d3e0ea2adb0bc47d74050d11b323f40121283/app/src/main/java/com/rehab2/BackupSettingsActivity.kt) vrti kopije APK. Iz tega ni mogoče potrditi šifriranega izvoza uporabniških podatkov ali povrnitve poverilnic.
+
+## Preverjanje obnovitvenega para
+
+Za par 1100 / 11288 in obnovitev 868 / 11289 uporabljaj samo izvor 1f3d84f7 in obnovitveno osnovo af1d3e0e. V postopku enega lastnika pregledu in podpisu pripadata isti par in ista enkratna odobritev. [Preverjen prenos dokazila](https://github.com/trsavecdusan-wq/rehab2/actions/runs/50747763176/job/156597386601) v izoliranem preizkusu shrani `package.json` skupaj z obema datotekama. Odtis dokazila in odtisa obeh APK preveri pred uporabo za zasebni prenos ali USB. Dokazilo samo ne odobri namestitve ali obnove.
+
+Pri samostojnem preverjanju s `verify_private_candidate.py` za ta arhiv poleg celotnega para navedi `--reviewed-868-code-inventory` s predhodno potrjenim odtisom iz [evidence 868](../tools/recovery_858_review.py). Pot izrecno preveri oba profila ART, kode DEX in manifest. Vsaka sprememba slik, stiskanja ali virov, tudi nadomestne nastavitve za obvestila, prepreči odobritev. Ne prenašaj delovnih datotek z začasnim certifikatom na telefon.
 
 ## Xiaomi prvi · postopek brez delovne postaje
 

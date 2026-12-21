@@ -232,6 +232,19 @@ def exercise(root):
                         rejected(review.preview_868,folder,tools,other,*args[3:],record["recoveryDifference"])
                         require(set(folder.iterdir())==before,"no writes during preview")
                         print("PASS 868 pre-approval: no keystore, no owner receipt, wrong digest and signer refused")
+                    # The standalone verifier must forward the reviewed inventory
+                    # to the same strict comparator, never ignore a changed .profm.
+                    import recovery_858_review as mapping
+                    cli=(origin,recovery,policy.sha(recovery),tools,other,policy.RESERVED)
+                    with mock.patch.object(policy,"recovery_pair",wraps=policy.recovery_pair) as delegated:
+                        rejected(policy.inspect_recovery,*cli,"0"*64)
+                        rejected(policy.inspect_recovery,*cli[:-1],policy.TARGET,mapping.MAPPED_868)
+                        rejected(policy.inspect_recovery,approved,*cli[1:],mapping.MAPPED_868)
+                        delegated.assert_not_called()
+                        # A disposable recovery lacks the approved ART inventory.
+                        rejected(policy.inspect_recovery,*cli,mapping.MAPPED_868)
+                        delegated.assert_called_once_with(*cli,mapping_868=mapping.MAPPED_868)
+                    print("PASS 868 standalone intake: exact mapping required, wrong code, archive and ART refused")
                     check_full_stage_contract(root,bundle,tools,cert,record)
                     OwnerReviewTest.exercise_owner_signing(bundle,pin,tools,second)
                 pair=review.verify(bundle,pin,tools,11,True)

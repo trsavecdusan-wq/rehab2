@@ -237,6 +237,16 @@ def signed_metadata(signed, checked_hash, tools, target):
                 **rights_inventory(payload))
 
 
+def inspect_recovery(installed, recovery, recovery_sha, tools, certificate, target, inventory=None):
+    """Apply the same reviewed 868 ART mapping at standalone intake as in the paired signer."""
+    if inventory is not None:
+        from recovery_858_review import MAPPED_868
+        from restore_858 import ORIGIN_868
+        require(target==RESERVED and certificate==HISTORICAL and inventory==MAPPED_868 and
+                sha(installed)==ORIGIN_868,"inventory belongs to a different recovery")
+    return recovery_pair(installed,recovery,recovery_sha,tools,certificate,target,mapping_868=inventory)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=["1094", "1098", "1100"], default="1094")
@@ -251,11 +261,14 @@ def main():
     parser.add_argument("--installed", type=Path)
     parser.add_argument("--recovery", type=Path)
     parser.add_argument("--recovery-sha256")
+    parser.add_argument("--reviewed-868-code-inventory",help="exact owner-reviewed 868 manifest/DEX/ART digest")
     args = parser.parse_args()
     spec = release_spec(args.candidate, args.reviewed_source)
     require(bool(args.signed) == bool(args.expected_cert), "supply independent certificate for signed package")
     pair = [args.installed, args.recovery, args.recovery_sha256]
     require(not any(pair) or (all(pair) and args.signed), "incomplete recovery pair")
+    require(args.reviewed_868_code_inventory is None or (all(pair) and spec==(SOURCE_1100,RESERVED)),
+            "reviewed 868 recovery requires a complete 1100 pair")
     source_check(args.commit, args.staged, args.staging_cert, args.staged_sha256, args.tools, spec)
     result = dict(source=spec[0], staged=args.staged_sha256, signed=False, recoveryMetadata=False,
                   approvedForInstall=False, restored=False)
@@ -264,7 +277,8 @@ def main():
         result["signedSha256"] = signed_check(args.staged, args.signed, HISTORICAL, args.tools, spec[1])
         result.update(signed_metadata(args.signed,result["signedSha256"],args.tools,spec[1]))
     if all(pair):
-        result.update(recovery_pair(args.installed, args.recovery, args.recovery_sha256, args.tools, HISTORICAL, spec[1]))
+        result.update(inspect_recovery(args.installed,args.recovery,args.recovery_sha256,args.tools,
+                                       HISTORICAL,spec[1],args.reviewed_868_code_inventory))
         require(sha(args.signed) == result["signedSha256"], "signed candidate changed")
     require(sha(args.staged) == args.staged_sha256, "staging artifact changed")
     print(json.dumps(result, sort_keys=True))
