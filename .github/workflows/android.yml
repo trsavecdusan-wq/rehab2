@@ -54,7 +54,9 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
   build-main-release-artifact:
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/')
+    # A normal branch push must never invoke the historical signing key.
+    # Preserve the old job for review. The tag release below is unchanged.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

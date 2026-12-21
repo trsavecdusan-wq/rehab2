@@ -1,0 +1,18 @@
+name: NovaRehab private signing
+
+# Register workflow_dispatch only. This default-branch definition cannot sign.
+# The separate owner-approved implementation must be frozen before first use.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refuse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Reject execution of the registration copy
+        run: |
+          echo "::error::Private signing requires the approved immutable signing revision."
+          exit 1
