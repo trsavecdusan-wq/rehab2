@@ -120,6 +120,40 @@ class Restoration(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.check_proof(self.drill,dict(self.state,**{flag:False}),self.der,self.sig,11)
 
+    def test_live_owner_binding_and_withdrawal(self):
+        import signing_policy_report as live
+        from copy import deepcopy
+        source=self.state
+        path="actions/runs/123"
+        server={live.ENV:source["environment"],live.POLICIES:source["policies"],
+                "rulesets/55":source["ruleset"],live.BRANCHES["reserved"]:dict(
+                    name=live.BRANCH,protected=True,commit=dict(sha=self.trust.revision)),
+                path+"/approvals":source["approvals"],
+                path:dict(source["workflowRun"],run_started_at="1970-01-01T00:00:07Z")}
+        def current():
+            return live.current_owner(self.trust,lambda:source,self.drill.review_sha,lambda:11)
+        with patch.object(live,"get",side_effect=lambda key:(200,deepcopy(server[key]))) as api:
+            original=current()
+            self.assertEqual(api.call_count,6)
+            self.assertNotIn("signingAuthorized",original)
+            for key,field,value in ((live.BRANCHES["reserved"],"protected",False),
+                                    (path,"run_attempt",2),(path,"run_started_at","1970-01-01T00:00:08Z"),
+                                    (path,"status","completed"),("rulesets/55","bypass_actors",[{}])):
+                old=server[key][field]
+                server[key][field]=value
+                with self.assertRaises(ValueError):
+                    current()
+                server[key][field]=old
+            server[path+"/approvals"]=[dict(source["approvals"][0],state="rejected")]
+            with self.assertRaises(ValueError):
+                current()
+            self.assertEqual(original["approvals"][0]["state"],"approved")
+        with patch.object(live,"get",return_value=(403,{})), self.assertRaises(ValueError):
+            current()
+        for bad in ("actions/runs/123/logs","actions/runs/123/approvals?x","rulesets/55/../secrets"):
+            with self.assertRaises(ValueError):
+                live.get(bad)
+
     def test_owner_handoff_never_signs(self):
         live=Mock()
         live.current.return_value=self.state

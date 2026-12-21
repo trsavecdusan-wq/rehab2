@@ -1,6 +1,8 @@
 """Read GitHub control metadata only. No deployment, policy changes or secret APIs."""
 import json
 import os
+import re
+from datetime import datetime
 import urllib.error
 import urllib.request
 from urllib.parse import quote
@@ -30,20 +32,69 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def get(path):
-    if path not in (ENV, POLICIES, *BRANCHES.values(), *RULES.values()):
+    run_info = re.fullmatch(r"(?:rulesets/[1-9][0-9]{0,18}|actions/runs/[1-9][0-9]{0,18}(?:/approvals)?)",path)
+    if path not in (ENV, POLICIES, *BRANCHES.values(), *RULES.values()) and not run_info:
         raise ValueError("unapproved endpoint")
     req = urllib.request.Request("https://api.github.com/repos/"+REPO+"/"+path,
         headers={"Accept":"application/vnd.github+json", "User-Agent":"private-policy-check",
                  "Authorization":"Bearer "+os.environ["POLICY_READ_TOKEN"]}, method="GET")
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=15) as response:
-            data=json.loads(response.read(512*1024))
-            expected = list if path in RULES.values() else dict
+            if 'rel="next"' in response.headers.get("Link",""):
+                return 0,{}
+            raw=response.read(512*1024+1)
+            if len(raw)>512*1024:
+                return 0,{}
+            data=json.loads(raw)
+            expected = list if path in RULES.values() or path.endswith("/approvals") else dict
             return (200,data) if isinstance(data,expected) else (0,{})
     except urllib.error.HTTPError as error:
         return error.code,{}
     except (OSError,ValueError):
         return 0,{}
+
+
+def current_owner(trust, evidence, pin, clock):
+    """Live provider for OwnerRunAuthority on the protected host only.
+
+    evidence() is the independent host, never a request, workflow input or
+    bundle. It retains responsibility for custody, OTA, source review, the
+    approval timestamp and its own explicit permission. No grant is issued
+    here. Every call replaces ALL GitHub observations, including revocations.
+    """
+    import owner_signing as owner
+    from verify_private_candidate import require
+    require(type(trust) is owner.Enrollment, "missing enrollment")
+    facts=dict(evidence())
+    owner._sha(pin,64)
+    run=facts["run"]
+    require(owner._id(run) and facts["approvedReview"]==pin and
+            facts["executionCommit"]==trust.revision, "wrong execution")
+
+    def read(path,kind=dict):
+        status,body=get(path)
+        require(status==200 and type(body) is kind,"incomplete GitHub evidence")
+        return body
+
+    path=f"actions/runs/{run}"
+    env=read(ENV)
+    policies=read(POLICIES)
+    rule=read(f"rulesets/{trust.ruleset}")
+    branch=read(BRANCHES["reserved"])
+    require(branch["name"]==BRANCH and branch["protected"] is True and
+            branch["commit"]["sha"]==trust.revision,"unprotected signing revision")
+    approvals=read(path+"/approvals",list)
+    current=read(path)
+    require(len(approvals)==1 and approvals[0]["state"]=="approved","expected one live decision")
+    start=current["run_started_at"]
+    require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",start) and
+            int(datetime.fromisoformat(start.replace("Z","+00:00")).timestamp())==facts["runStartedAt"],
+            "run time mismatch")
+    facts.update(environment=env,policies=policies,ruleset=rule,workflowRun=current,
+                 branchHead=branch["commit"]["sha"],approvalHistoryRun=run,approvals=approvals,
+                 actor=current["actor"]["id"],reviewer=approvals[0]["user"]["id"])
+    owner.preflight(trust,facts,pin,int(clock()))
+    return facts
 
 
 def report(fetch, actor_id=None, owner_id=None):
