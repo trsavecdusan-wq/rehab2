@@ -1,5 +1,6 @@
 """Only disposable test data. No repository signing secret or APK build."""
 from dataclasses import replace
+import base64
 from pathlib import Path
 import hashlib
 import os
@@ -13,6 +14,64 @@ from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"tools"))
 import OwnerReviewTest as fixture
 import signing_restoration as gate
+
+
+class SigningIdentityTest(unittest.TestCase):
+    def test_only_disposable_identity_no_key_material_in_output(self):
+        if any(k.startswith(("ANDROID_KEY","NOVAREHAB_FIREBASE")) for k in os.environ):
+            self.fail("disposable runner required")
+        source=Path(__file__).resolve().parents[2]/"tools/SigningIdentity.java"
+        program=source.read_text()
+        self.assertEqual(program.count(gate.policy.HISTORICAL),1)
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            secret=secrets.token_hex(18)
+            base={"PATH":os.environ["PATH"],"LANG":"C.UTF-8","HOME":work}
+            def run(args,env=base):
+                return subprocess.run(args,cwd=work,env=env,stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=35)
+            def check(args,env,status,message):
+                result=run(["java","-cp",work,"SigningIdentity",*args],env)
+                self.assertEqual((result.returncode,result.stdout,result.stderr)==
+                                 (status,(message+"\n").encode(),b""),True,"unexpected validator result")
+            def compile_for(pin):
+                src=folder/source.name
+                src.write_text(program.replace(gate.policy.HISTORICAL,pin))
+                self.assertEqual(run(["javac","--release","17",str(src)]).returncode,0)
+            for fmt in ("JKS","PKCS12"):
+                ks=folder/(fmt+".jks")
+                env=dict(base,DISPOSABLE=secret)
+                common=["-keystore",str(ks),"-alias","disposable","-storepass:env","DISPOSABLE"]
+                self.assertEqual(run(["keytool","-genkeypair","-noprompt","-keyalg","RSA",
+                        "-storetype",fmt,"-keypass:env","DISPOSABLE","-validity","1",
+                        "-dname","CN=Fixture",*common],env).returncode,0)
+                data=ks.read_bytes()
+                der=run(["keytool","-exportcert",*common],env)
+                self.assertEqual(der.returncode,0)
+                pin=hashlib.sha256(der.stdout).hexdigest()
+                self.assertNotEqual(pin,gate.policy.HISTORICAL)
+                # Isolated subprocess only. No token, checkout credential or external API.
+                config=dict(base,ANDROID_KEY_ALIAS="disposable",ANDROID_KEYSTORE_PASSWORD=secret,
+                    ANDROID_KEY_PASSWORD=secret,ANDROID_KEYSTORE_BASE64=base64.b64encode(data).decode(),
+                    GITHUB_ACTIONS="true",GITHUB_REPOSITORY="trsavecdusan-wq/rehab2",
+                    GITHUB_REF="refs/heads/codex/private-signing",GITHUB_EVENT_NAME="workflow_dispatch",
+                    GITHUB_RUN_ATTEMPT="1",GITHUB_REF_PROTECTED="true",RUNNER_ENVIRONMENT="github-hosted",
+                    GITHUB_REPOSITORY_OWNER="fixture",GITHUB_ACTOR="fixture",GITHUB_TRIGGERING_ACTOR="fixture")
+                step=["--protected-check"]
+                compile_for(gate.policy.HISTORICAL)
+                check(step,config,2,"HOLD")
+                compile_for(pin)
+                check(step,config,0,"IDENTITY_AND_ACCESS_MATCH_ONLY")
+                for name in ("ANDROID_KEYSTORE_PASSWORD","ANDROID_KEY_PASSWORD","ANDROID_KEY_ALIAS",
+                             "ANDROID_KEYSTORE_BASE64","GITHUB_REF","GITHUB_REF_PROTECTED",
+                             "GITHUB_RUN_ATTEMPT","GITHUB_TRIGGERING_ACTOR","RUNNER_ENVIRONMENT"):
+                    check(step,dict(config,**{name:"invalid"}),2,"HOLD")
+                if fmt=="JKS":
+                    check(["--public-hint",str(ks)],base,2,"PUBLIC_MATCH_UNVERIFIED")
+                    link=folder/"link.jks"
+                    link.symlink_to(ks)
+                    check(["--public-hint",str(link)],base,2,"INCONCLUSIVE")
+                self.assertEqual(ks.read_bytes()==data,True,"archive changed")
 
 
 class Restoration(unittest.TestCase):

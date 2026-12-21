@@ -8,6 +8,14 @@
 
 Če izvirnika ni mogoče najti, ohranite trenutne štiri vnose in vsa obstoječa razmerja zaupanja. Ne izvažajte vrednosti v dokument, drugo skladišče, artefakt ali dnevnik. Brez dodatnega dovoljenja ne izvajajte podpisovanja z obstoječo shrambo. Pot pod istim ključem ostane tehnično možna le dokler je vir dosegljiv in preverjen. Ni nadomestilo za obnovljivo kopijo. Prehod v drugo okolje in izključitev starega dostopa obravnavajte ločeno. Brez dokazljive osamitve in obnovljivosti ne preklopite okolja. Nikoli ne poskusite z novim ključem ali odstranitvijo aplikacije.
 
+### Preverjanje arhiva brez znanega gesla
+
+Na nepotrjeni postaji arhiva ne odpirajte. Nikamor ga ne prenesite. Šele na zaupanja vredni postaji z JDK 17 lahko iz pregledane kopije preverjalnika izvedete `java tools/SigningIdentity.java --public-hint "<lokalna pot do arhiva>"`. Ne vpisujte gesla. Pot ostane lokalna. Postopek prebere samo javne podatke, ki jih omogoči standardni ponudnik shrambe. Nikoli ne zahteva zasebnega vnosa. `PUBLIC_MATCH_UNVERIFIED` pomeni ujemanje javnega certifikata brez dokaza celovitosti ali obnovljivosti. `INCONCLUSIVE` velja tudi za PKCS12, ki certifikata brez gesla ne pokaže. Obe možnosti vrneta neuspešno kodo za samodejno odobritev.
+
+Za preverbo vira GitHub uporabite ločeni korak po ročnem pregledu in zaščiti vseh porabnikov. Na zaščitenem gostovanem izvajalniku Linux zaženite `java tools/SigningIdentity.java --protected-check` iz preverjene nespremenljive revizije. V samo ta korak zaščitenega okolja preslikajte štiri istoimenske vnose ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD in ANDROID_KEY_PASSWORD. Ne uporabljajte Gradla, predpomnilnika, predmetov za prenos ali dnevniškega izpisa okolja. Ne kopirajte arhiva z računalnika. To je navodilo za pregledano podpisno vejo in ni dejaven postopek na razvojni veji.
+
+`IDENTITY_AND_ACCESS_MATCH_ONLY` potrdi celovitost spletne shrambe, ujemanje certifikata in dostop z obema obstoječima gesloma v pomnilniku. `HOLD` ustavi nadaljnje delo s ključem. Noben rezultat ne potrjuje neodvisne obnovitve arhiva. Pregledovalnik ne ustvari podpisa in ne nadomesti pravil okolja, odobritve lastnika ali dokazila o obnovi. Vsebine in oznake zasebnega vnosa ne izpisuje.
+
 ## Ena kontrolna točka pred posegi
 
 1. **Izvor.** V telefonu preverite različico in ali je povezava REHAB ohranjena. Brez občutljivih podatkov v pogovoru. Z zaupanja vrednim pregledovalnikom na telefonu potrdite paket, kodo, pravi certifikat in odtis nameščene datoteke. Za izvor **1.2.868 / 11056** velja [postopek za 868](REMOTE_868.md). Starejša [pot 858](REMOTE_858.md) ostaja ločena. Zadržite ob neujemajoči različici, deljeni namestitvi ali nepričakovanih datotekah. Za druge izvore pripravite lastno povrnitev.
