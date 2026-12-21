@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           umask 077
           python3 -I -u - <<'PY'
-          import hashlib, os, secrets, subprocess, sys, tempfile
+          import hashlib, os, re, secrets, subprocess, sys, tempfile
           from pathlib import Path
           sys.path.insert(0,str(Path("lab/tools").resolve()))
           import verify_private_candidate as policy
@@ -110,8 +110,8 @@ jobs:
           with tempfile.TemporaryDirectory(dir=root) as folder:
               ks=Path(folder)/"stage.p12"
               password=secrets.token_hex(32)
-              env={k:os.environ[k] for k in ("PATH","JAVA_HOME","ANDROID_HOME")}
-              env.update(LANG="C.UTF-8",HOME=folder,GRADLE_USER_HOME=str(Path(folder)/"gradle"),
+              env={k:os.environ[k] for k in ("PATH","JAVA_HOME","ANDROID_HOME","HOME","GRADLE_USER_HOME") if k in os.environ}
+              env.update(LANG="C.UTF-8",
                   GITHUB_ACTIONS="true",REHAB_VERIFY_MIRROR="1",ANDROID_KEYSTORE_PATH=str(ks),
                   ANDROID_KEY_ALIAS="stage",ANDROID_KEYSTORE_PASSWORD=password,ANDROID_KEY_PASSWORD=password)
               store=["-keystore",ks,"-storepass:env","ANDROID_KEYSTORE_PASSWORD","-alias","stage"]
@@ -124,11 +124,28 @@ jobs:
               # checksum, independently verifies all client resources.
               for tree,target in (("previous",origin.UNDO_868),("candidate",policy.RESERVED)):
                   print("Building com.rehab2",target[1],target[2])
-                  rc=subprocess.run(["gradle","-q","--no-daemon","--max-workers=2","--no-build-cache",
+                  proc=subprocess.run(["gradle","--console=plain","--no-daemon","--max-workers=2","--no-build-cache",
                       "-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8","app:assembleRelease"],
-                      cwd=tree,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                      stderr=subprocess.DEVNULL,timeout=1200).returncode
-                  require(rc==0,"release compilation failed")
+                      cwd=tree,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT,timeout=1200)
+                  if proc.returncode:
+                      # Report known task names and categories only. No raw
+                      # configuration, file contents, source lines or URLs.
+                      log=proc.stdout.decode("utf-8","replace")
+                      tasks=re.findall(r"^> Task :app:([a-zA-Z0-9]+)",log,re.M)
+                      names=("compileReleaseKotlin","compileReleaseJavaWithJavac","mergeReleaseResources",
+                          "processReleaseResources","lintVitalAnalyzeRelease","mergeExtDexRelease",
+                          "packageRelease","validateSigningRelease","mergeReleaseAssets","mergeDexRelease")
+                      print("Last tasks",[x for x in tasks if x in names][-4:],"exit",proc.returncode)
+                      for reason in ("Could not resolve","Could not find","Could not GET","Could not download",
+                          "Failed to transform","not found","SDK location","license","keystore","OutOfMemory",
+                          "No space left","daemon disappeared","Permission denied","timed out","Connection reset",
+                          "Unresolved reference","Compilation error","Compilation failed","Type mismatch",
+                          "AAPT","lint found","failed to read","Could not determine","Kotlin compile daemon",
+                          "not enough memory","Too Many Requests","Service Unavailable","Bad Gateway","PKIX"):
+                          if reason.lower() in log.lower():
+                              print("Build category:",reason)
+                      raise SystemExit("HOLD: release compilation failed")
                   apk=Path(tree)/"app/build/outputs/apk/release/app-release.apk"
                   require(apk.resolve()==Path.cwd()/apk and apk.is_file(),"missing release")
                   digest=sha(apk)
