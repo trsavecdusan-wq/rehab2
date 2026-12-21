@@ -1,3 +1,4 @@
+import {privateOta} from './private-ota.mjs';
 import {randomBytes,createHash} from 'node:crypto';
 import {callProfiles} from './call-profiles.mjs';
 import {callIce} from './call-ice.mjs';
@@ -10,7 +11,7 @@ const id=()=>randomBytes(24).toString('hex');
 const INVITATION_TTL_SECONDS=24*60*60;
 const valid=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(s);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
-export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
+export function createCalls({updates=privateOta(),groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||'[]'),store=createCallStore(),reports=store.reports,now=Date.now,push=createCallPush(),usage,transcribe=createCallTranscriber({usage}),review=createCallReviewer({usage})}={}){
   const profiles=callProfiles(groups);
   // Never wait on an offline device or a provider retry inside the signaling queue.
   function notify(targets,key,event,expires,contact,session){
@@ -48,13 +49,17 @@ export function createCalls({groups=JSON.parse(process.env.CALL_PATIENT_GROUPS||
     const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
     if(++bucket.count>180)fail(429,'Slow down');
     limits.set(limitKey,bucket);
-    const r=await record(owner, ['configure','invite','claim','approve','revoke','registerPush'].includes(action));
+    const r=await record(owner, ['privateUpdate','privateApk','configure','invite','claim','approve','revoke','registerPush'].includes(action));
     r.contacts=Object.assign(Object.create(null),r.contacts);
     const entry=device?null:Object.entries(r.contacts).find(([,v])=>v.peerHash===hash(token));
     const contact=device?b.contact:entry?.[0], role=device?'patient':'peer';
     if(!device && action!=='claim' && !entry)fail(401,'Unauthorized');
     // Bounded maintenance after authenticated use; never logs report content.
     reports.cleanup?.().catch(()=>{});
+    if(action==='privateUpdate'||action==='privateApk'){
+      if(device?!valid(b.profile):!entry[1].approved)fail(403,'Approval required');
+      return {deferred:()=>updates(hash(token),b,action==='privateApk')};
+    }
     if(action==='history'){
       if(!device&&!entry[1].approved)fail(403,'Approval required');
       if(device&&!valid(b.profile))fail(400,'Invalid profile');
