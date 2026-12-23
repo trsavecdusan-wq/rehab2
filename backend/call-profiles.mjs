@@ -19,7 +19,7 @@ export function callProfiles(groups){
     return local ? member.profile+'_'+local : null;
   }
   for(const group of groups){
-    if(!Array.isArray(group)||group.length<2||group.length>12)bad();
+    if(!Array.isArray(group)||group.length<2)bad();
     const [root]=group;
     for(const member of group){
       if(!member||typeof member.owner!=='string'||!/^[a-f0-9]{64}$/.test(member.owner)||!id(member.profile)||members.has(member.owner))bad();

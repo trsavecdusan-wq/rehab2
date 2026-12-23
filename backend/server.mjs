@@ -1,3 +1,4 @@
+import {approvedInstallation} from './private-ota.mjs';
 import http from 'node:http';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +11,7 @@ import {callPageFor} from './call-page.mjs';
 
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
-export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
+export function createBackend({installation=installationCheck(),deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
   audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), usage=createUsage({now}), calls=createCalls({usage})}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
@@ -25,9 +26,19 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
     res.setHeader('Cache-Control','no-store'); res.setHeader('Content-Type','application/json');
     const send=(code,data)=>{res.writeHead(code);res.end(JSON.stringify(data));};
     const path=(req.url||'').split('?')[0];
+    if(req.method==='GET' && req.url==='/call/download'){
+      // Never pass a pairing fragment, cookie, credential, or a signed asset URL on.
+      res.setHeader('Referrer-Policy','no-referrer');
+      res.setHeader('Cache-Control','private, no-store');
+      const current=await installation();
+      if(!current)return send(503,{error:'Private release unavailable'});
+      res.writeHead(302,{Location:current.url+'#download'});return res.end();
+    }
     if(req.method==='GET' && (path==='/call'||publicPaths.has(path))) {
       const language=pageLanguage(new URLSearchParams((req.url||'').slice(path.length+1)).get('lang'),req.headers['accept-language']);
-      const call=path==='/call'?callPageFor(language):null;
+      const current=path==='/call' && process.env.NR_OTA_READ ? await installation() : null;
+      const call=path==='/call'?callPageFor(language,current?.version):null;
+      if(call)res.setHeader('Cache-Control','private, no-store');
       res.setHeader('Content-Type','text/html; charset=utf-8');
       res.setHeader('Content-Language',language);res.setHeader('Vary','Accept-Language');
       res.setHeader('Referrer-Policy','no-referrer');
@@ -147,7 +158,20 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
   server.requestTimeout=35000;server.headersTimeout=10000;
   return server;
 }
+// Share simultaneous checks and limit anonymous requests to one metadata read per minute.
+export function installationCheck(check=approvedInstallation,clock=Date.now){
+  let pending,until=0;
+  return ()=>{
+    if(!pending || clock()>=until){
+      until=clock()+60000;
+      pending=Promise.resolve().then(()=>check()).catch(()=>null);
+    }
+    return pending;
+  };
+}
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(!process.env.OPENAI_API_KEY || !process.env.DEVICE_TOKEN_SHA256)throw new Error('Set server OPENAI_API_KEY and DEVICE_TOKEN_SHA256');
-  createBackend().listen(Number(process.env.PORT||8080),'0.0.0.0');
+  const installation=installationCheck();
+  createBackend({installation}).listen(Number(process.env.PORT||8080),'0.0.0.0');
+  if(process.env.NR_OTA_READ)installation().then(r=>console.info(r?'Private APK receipt verified '+r.version:'Private APK receipt unavailable'));
 }
