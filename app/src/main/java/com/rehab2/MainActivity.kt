@@ -968,9 +968,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         })
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         seekVolume = findViewById(R.id.seekVolume)
-        val urgentHost = findViewById<android.widget.LinearLayout>(R.id.urgentHelpHost)
-        urgentHost.addView(com.rehab2.aac.PatientHelp.button(this),android.widget.LinearLayout.LayoutParams(-1,-1))
-        findViewById<View>(R.id.compactUrgentHelp).setOnClickListener {
+        findViewById<View>(R.id.statusHelp).setOnClickListener {
             tilePress.cancel()
             com.rehab2.aac.PatientHelp.show(this)
         }
@@ -1200,17 +1198,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    // The full red ribbon is optional. Its compact alternative shares the same
-    // local speech dialog and never takes a communicator slot or contacts a third party.
     private fun refreshHelpEntry() {
-        val entry = com.rehab2.aac.HelpEntry.entry(com.rehab2.aac.AacIconPresentation.urgentBar(this))
-        findViewById<View>(R.id.urgentHelpHost).visibility =
-            if (entry == com.rehab2.aac.HelpEntry.Entry.FULL) View.VISIBLE else View.GONE
-        findViewById<android.widget.Button>(R.id.compactUrgentHelp).apply {
-            visibility = if (entry == com.rehab2.aac.HelpEntry.Entry.COMPACT) View.VISIBLE else View.GONE
-            text = patientText("content.aac.word.help.label", patientDisplayLanguage(), "SOS")
+        findViewById<android.widget.Button>(R.id.statusHelp).apply {
+            text = "✚ " + patientText("content.aac.word.help.label", patientDisplayLanguage(), "POMOČ").uppercase()
             contentDescription = com.rehab2.aac.PatientHelp.title(this@MainActivity)
-            if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_SP)
+            setBackgroundColor(0xff81222b.toInt())
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,16,1,TypedValue.COMPLEX_UNIT_DIP)
         }
     }
 
@@ -1673,7 +1666,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             val lp = binding.label.layoutParams as FrameLayout.LayoutParams
             val height = if (onlyText) binding.view.height else band
             if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
-            val reserve = if (binding.label.visibility == View.VISIBLE && !onlyText) band else 0
+            val reserve = 0
+            binding.label.setBackgroundColor(0xb5101a25.toInt())
             binding.icon?.let { icon ->
                 val ip = icon.layoutParams as FrameLayout.LayoutParams
                 if (ip.bottomMargin != reserve) { ip.bottomMargin = reserve; icon.layoutParams = ip }
@@ -4994,7 +4988,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             }
             com.rehab2.ui.RehabDesign.label(textView, 3)
         }
-        com.rehab2.ui.RehabDesign.bindGroup(findViewById(R.id.radioAndStatusHeader), radioTiles, 18f)
+        radioTiles.forEach { tile ->
+            com.rehab2.ui.RehabDesign.label(tile,2)
+            tile.ellipsize=TextUtils.TruncateAt.END
+            tile.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if(resources.configuration.screenWidthDp<500) 11f else 14f)
+        }
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {
         if(headerGestureRejected) {

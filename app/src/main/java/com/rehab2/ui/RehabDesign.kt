@@ -80,25 +80,9 @@ object RehabDesign {
         }
     }
 
-    /** Keep the usual image area until a whole-word caption needs a third line.
-     * All cells keep equal image/text bands. This uses actual width and font scale,
-     * never rewrites the caption or speech, and is recomputed for each page.
-     */
     fun gridLabelFraction(views: List<TextView>): Float {
-        val visible = views.filter { it.visibility == View.VISIBLE && it.text.isNotBlank() && it.width > 0 }
-        val threeLines = visible.any { view ->
-            val width = view.width - view.compoundPaddingLeft - view.compoundPaddingRight
-            if (width <= 0) false else {
-                val text = (view.transformationMethod?.getTransformation(view.text, view) ?: view.text).toString()
-                val paint = TextPaint(view.paint).apply { textSize = 6f * view.resources.displayMetrics.scaledDensity }
-                @Suppress("DEPRECATION")
-                val layout = StaticLayout(text, paint, width, Layout.Alignment.ALIGN_CENTER, 1f, 0f, false)
-                layout.lineCount > 2
-            }
-        }
-        val lines = if (threeLines) 3 else 2
-        views.forEach { if (it.maxLines != lines) it.maxLines = lines }
-        return if (threeLines) .46f else LABEL_FRACTION
+        views.forEach { if(it.maxLines!=2)it.maxLines=2 }
+        return LABEL_FRACTION
     }
 
     /** One font size for the entire visible group, respecting real bounds and font scale.

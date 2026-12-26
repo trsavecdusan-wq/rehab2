@@ -36,19 +36,26 @@ class CallMissed(private val a:Activity) {
     fun refreshUi(){draw()}
     private fun draw(){
         if(closed||a.isFinishing||CallContactStore.patient(a)!=patient)return
-        val host=a.findViewById<LinearLayout>(R.id.missedCalls)?:return
-        // A missing/unreadable pairing must not crash the phone's offline home.
-        if(!CallBackendAccess.ready(a)){host.removeAllViews();return}
+        if(!CallBackendAccess.ready(a)){
+            if(a is com.rehab2.MainActivity)com.rehab2.camera.PatientModules.badge(a,0)
+            else a.findViewById<LinearLayout>(R.id.missedCalls)?.removeAllViews()
+            return
+        }
         val sequence=++drawId
         read(a){scope,snapshot->if(sequence==drawId && !closed && scope.patient==patient)paint(scope,snapshot)}
     }
     private fun paint(scope:Binding,snapshot:CallHistoryCache.Snapshot){
-        val host=a.findViewById<LinearLayout>(R.id.missedCalls)?:return
-        host.setOnClickListener(null);host.setOnLongClickListener(null)
+
         val all=snapshot.rows
         val role=if(CallNetwork.peer(a))"peer" else "patient"
         val midnight=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
         val missed=MissedCallPolicy.reminders(all.map{MissedCallPolicy.Entry(it.optString("id"),it.optString("contact"),it.optString("caller"),it.optString("outcome"),it.optLong("startedAt"))},role,midnight)
+        if(a is com.rehab2.MainActivity){
+            com.rehab2.camera.PatientModules.badge(a,missed.count { it.id !in snapshot.read })
+            return
+        }
+        val host=a.findViewById<LinearLayout>(R.id.missedCalls)?:return
+        host.setOnClickListener(null);host.setOnLongClickListener(null)
         host.removeAllViews()
         if(role=="peer"){
             host.visibility=View.VISIBLE

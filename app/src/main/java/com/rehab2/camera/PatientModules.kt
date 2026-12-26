@@ -13,7 +13,18 @@ import com.rehab2.aac.AacPatientImages
 object PatientModules {
     private val ids=com.rehab2.settings.ModuleConfiguration.ids
     private fun t(a:Context,key:String)=com.rehab2.settings.L10n.uiText(a,"screen.modules.$key")
-    private fun label(a:Context,id:String)=t(a,"label.$id")
+    private val counts=java.util.WeakHashMap<Activity,Int>()
+    fun badge(a:Activity,count:Int){
+        counts[a]=count
+        a.findViewById<TextView>(R.id.btnVideoCalls)?.let {
+            it.text=label(a,"video")
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(it,8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+    }
+    private fun label(a:Context,id:String):String {
+        val n=if(id=="video" && a is Activity)counts[a]?:0 else 0
+        return t(a,"label.$id") + if(n>0)"  $n" else ""
+    }
     private fun prefs(a:Context,owner:String)=a.getSharedPreferences("modules_$owner",Context.MODE_PRIVATE)
     private fun order(a:Context,owner:String):List<String> =
         (prefs(a,owner).getString("order",ids.joinToString(",")).orEmpty().split(",").filter{it in ids}+ids).distinct()
