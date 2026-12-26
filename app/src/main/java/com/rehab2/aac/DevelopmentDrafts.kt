@@ -55,13 +55,15 @@ object DevelopmentDrafts {
         val all=rows(c,patient)
         // Rejection survives sessions; a new timestamp alone is not new evidence.
         if(all.any { it.optString("signature")==key || DraftJournal.reviewed(it,question,missing,reason) })return
-        if(all.size>=200)return // Bounded journal; never evict approved/rejected decisions silently.
+        // Bounded journal; never evict approved/rejected decisions silently. Only a
+        // draft in which nothing useful was found may make room for a new one.
+        val spare=if(all.size>=200)all.firstOrNull{it.optString("state")=="pending" && it.optBoolean("aiNothing")}?:return else null
         val row=JSONObject().put("id","draft_"+UUID.randomUUID().toString().replace("-",""))
             .put("signature",key).put("state","pending").put("question",question.take(2000))
             .put("missing",missing.take(200)).put("reason",reason.take(1000)).put("nearest",nearest.take(200))
             .put("session",session).put("elapsedMs",time).put("createdAt",System.currentTimeMillis())
             .put("baseLanguage",L10n.ui(c)).put("parent","").put("motif","").put("labelSl","").put("labelUk","").put("speechSl","").put("speechUk","")
-        write(c,patient,all+row,permitted=permitted)
+        write(c,patient,all.filter{it!==spare}+row,permitted=permitted)
     }
     @Synchronized fun proposeCall(c:Context,patient:String,p:JSONObject,session:String,permitted:()->Boolean) {
         if(owner(c)!=patient || !permitted())return
@@ -84,6 +86,33 @@ object DevelopmentDrafts {
             } finally { temp.delete() }
         }
     }
+    /** The caregiver's remark is kept until the changed draft has arrived. */
+    @Synchronized fun remark(c:Context,patient:String,expected:JSONObject,text:String) {
+        require(text.isNotBlank() && text.length<=1000)
+        val row=JSONObject(expected.toString()).put("remark",text.trim())
+        row.remove("aiNothing")
+        saveReviewed(c,patient,expected,row,false)
+    }
+    /** Applied only to the exact draft that was sent. An edit made meanwhile wins. */
+    @Synchronized internal fun applyAssistant(c:Context,patient:String,sent:JSONObject,result:JSONObject,permitted:()->Boolean) {
+        val id=sent.getString("id")
+        val row=rows(c,patient).firstOrNull{it.getString("id")==id}?:return
+        if(!permitted() || row.optString("state")!="pending" || !DraftJournal.sameReview(row,sent))return
+        if(!result.optBoolean("found")){save(c,patient,row.put("aiNothing",true),false,permitted);return}
+        DraftContent.copyIncoming(row,JSONObject().put("content",result.getJSONObject("content")))
+        if(row.optString("missing").isBlank() || row.has("remark"))row.put("missing",DraftContent.value(row,DraftContent.base(row),"label").take(200))
+        val parent=result.optString("parent")
+        if(parent.isNotBlank() && LiveSuggestions.catalog(c).any{it.id==parent && DraftContent.isMenu(it) && !it.id.startsWith("draft_")})row.put("parent",parent)
+        row.remove("remark");row.remove("aiNothing")
+        val encoded=result.optString("imageJpeg")
+        save(c,patient,row,false,permitted)
+        if(encoded.isBlank() || encoded.length>280000 || !permitted())return
+        val temp=File.createTempFile("draft-", ".jpg",directory(c,patient))
+        try {
+            temp.writeBytes(android.util.Base64.decode(encoded,android.util.Base64.DEFAULT))
+            importImage(c,patient,id,Uri.fromFile(temp),permitted)
+        } finally { temp.delete() }
+    }
     @Synchronized fun save(c:Context,patient:String,row:JSONObject,approve:Boolean=false,permitted:()->Boolean={true}) {
         val all=rows(c,patient);check(all.any { it.getString("id")==row.getString("id") })
         val old=all.first { it.getString("id")==row.getString("id") }
@@ -99,7 +128,7 @@ object DevelopmentDrafts {
             val labels=DraftContent.values(row,"label").values.map{it.trim().lowercase(Locale.ROOT)}.toSet()
             val duplicate=catalog.firstOrNull { item->(item.labelByLanguage.values+item.labelSl+item.labelUk.orEmpty()).any{it.trim().lowercase(Locale.ROOT) in labels} }
             check(duplicate==null) { fail("duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(c))}.orEmpty()) }
-            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
+            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && (DraftContent.isMenu(it) || old.optString("parent")==it.id && old.optBoolean("hadApproval")) && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
             check(image(c,patient,row.getString("id"))!=null) { fail("chooseImage") }
             if(!old.optBoolean("hadApproval"))preserve=true
             DraftContent.markApprovedLanguages(row,required)
@@ -169,9 +198,6 @@ object DevelopmentDrafts {
     fun image(c:Context,id:String)=image(c,owner(c),id)
     @Synchronized fun merge(c:Context,catalog:List<AacItem>):List<AacItem> {
         val approved=runCatching { rows(c).filter { row->row.optString("state")=="approved" && row.optString("id").matches(Regex("draft_[a-f0-9]{32}")) && DraftContent.complete(row,DraftContent.approvedLanguages(row)) } }.getOrDefault(emptyList())
-        val additions=approved.map(DraftContent::toItem)
-        return catalog.map { item->val children=additions.filter { it.parentId==item.id }.map { it.id }
-            if(children.isEmpty())item else item.copy(children=(item.children+children).distinct(),opensSubicons=true)
-        }+additions
+        return DraftContent.append(catalog,approved.map(DraftContent::toItem))
     }
 }

@@ -248,6 +248,9 @@ object LiveReporting {
                     valid={ScheduledReports.allowed(c,patient,type,stamp,targets)})
             }
         }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
+        runCatching { ProposalMail.tick(c,patient){id,body,images->
+            put(c,patient,id,"proposal",body,images,valid={owner(c)==patient && ProposalMail.enabled(c)})
+        } }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
         val events = File(folder, "pending-events.json")
         if (events in list(c,folder)) {
             if (!preferences.getBoolean("events", false)) retire(c,events)
@@ -306,6 +309,7 @@ object LiveReporting {
                 if(!summary && kind!="call")return when(kind){
                     "startup" -> preferences.getBoolean("startup",false)
                     "events" -> preferences.getBoolean("events",false)
+                    "proposal" -> ProposalMail.enabled(c)
                     "test" -> true
                     else -> false
                 }
@@ -351,6 +355,8 @@ object LiveReporting {
                 request.remove("firstAttempt")
                 if(summary) request.put("summaryKind",kind)
                 else if(kind=="events") request.put("stream","events")
+                // The mail service accepts draft pictures only with this existing kind.
+                else if(kind=="proposal") request.put("kind","call")
                 val outgoing=com.rehab2.data.ProfileExchange.current(c,patient)
                 check(MailShelf.matches(row,MailShelf.route(patient,
                     outgoing?.device ?: checkNotNull(LiveBackend.tabletFingerprint(c)),outgoing)))

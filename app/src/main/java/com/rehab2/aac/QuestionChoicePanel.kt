@@ -75,7 +75,7 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         val active=LiveCapture.questionsEnabled() && grid.visibility==View.VISIBLE && LiveCaptureSettings.load(activity).showAnswers
         panel.visibility=if(active)View.VISIBLE else View.GONE
         if(!active){handler.postDelayed(this,450);return}
-        status.text=t(if(LiveCapture.status.failed)"content.answer.stopFailed" else "content.answer.stop")+
+        status.text=(if(LiveQuestionChoices.isCheck(LiveQuestionChoices.state.current))"👉 " else "")+t(if(LiveCapture.status.failed)"content.answer.stopFailed" else "content.answer.stop")+
             " · "+t("origin."+com.rehab2.rehabilitation.ChoiceOrigin.current(LiveQuestionChoices.state.patient))
         LiveQuestionChoices.state.tick()
         val batch=LiveQuestionChoices.state.current
@@ -84,6 +84,12 @@ class QuestionChoicePanel(private val activity:Activity, private val grid:View,
         if(selectedLanguage!=language && rendered!=-1L)LiveQuestionChoices.clear("display_language_changed")
         val current=LiveQuestionChoices.state.current
         if((current?.serial ?: -1L)!=rendered)render(current,selectedLanguage)
+        // Her own confirmed movement only frames a picture. She still chooses it herself.
+        val hint=current?.let{ReactionLog.hint(it.patient)}
+        cards.indices.forEach{i->
+            val on=hint!=null && current.ids.getOrNull(i)==hint
+            if(cards[i].isSelected!=on){cards[i].isSelected=on;cards[i].setBackgroundColor(if(on)Color.rgb(46,160,67) else Color.rgb(237,241,245))}
+        }
         handler.postDelayed(this,250)
     } }
     private fun render(batch:QuestionChoiceState.Batch?,lang:String) {

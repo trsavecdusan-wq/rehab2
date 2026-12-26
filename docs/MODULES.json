@@ -92,6 +92,7 @@
         "createCallReviewer",
         "createCallTranscriber",
         "createDraftIllustrator",
+        "draftKit",
         "pcmWav"
       ],
       "uses": [
@@ -255,6 +256,7 @@
         "createBackend"
       ],
       "uses": [
+        "ai-draft",
         "ai-usage",
         "call-page",
         "calls",
@@ -265,7 +267,7 @@
       ],
       "test": "http-contract.test.mjs",
       "target": "runtime",
-      "maxLines": 195
+      "maxLines": 200
     },
     "ward-routing": {
       "responsibility": "Queue order, leases and occupancy",
@@ -471,6 +473,20 @@
       "test": "call-group.test.mjs",
       "target": "runtime",
       "maxLines": 120
+    },
+    "ai-draft": {
+      "responsibility": "One complete icon draft and its change by a caregiver remark",
+      "version": 1,
+      "api": [
+        "createDrafter"
+      ],
+      "uses": [
+        "call-transcript",
+        "localization"
+      ],
+      "test": "ai-draft.test.mjs",
+      "target": "runtime",
+      "maxLines": 80
     }
   }
 }

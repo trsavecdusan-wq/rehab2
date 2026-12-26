@@ -133,7 +133,7 @@ object LiveBackend {
         val credential=token?:decryptToken(config)
         val request = Request.Builder().url(base + path).header("Authorization", "Bearer $credential")
         if (body == null) request.delete() else request.post(body.toString().toRequestBody("application/json".toMediaType()))
-        val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview")) reviewClient else client
+        val selected = if(path in setOf("/v1/calls/review", "/v1/calls/finishReview", "/v1/calls/testReview", "/v1/drafts")) reviewClient else client
         val call = selected.newCall(request.build())
         if (track) transfers.begin(call)
         try {

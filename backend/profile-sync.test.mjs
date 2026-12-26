@@ -179,6 +179,10 @@ test('grouped calls require a stable call ID before delivery routing',async()=>{
   });
   const a=await report(0,'call-final-'+id);
   const b=await report(1,'missed-'+id+'-012345abcdef');
+  // Waiting drafts stay a mail of this tablet; anything else of this kind is still refused.
+  const drafts='proposal-12345678-1234-1234-1234-123456789012-0123456789ab',own=await report(0,drafts);
+  assert.equal(own.owner,members[0].owner);assert.equal(own.body.id,drafts);
+  await assert.rejects(report(0,'proposal-call'),{status:409});
   assert.equal(a.owner,b.owner);
   assert.equal(a.body.id,b.body.id);
   for(const key of [undefined,null,12,['missed-'+id],'other','call-final-'+id.slice(1),'missed-'+id+'-extra']){
