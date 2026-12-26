@@ -72,6 +72,18 @@ object DraftContent {
         (0 until a.length()).map{a.optString(it)}.distinct()
     }?:listOf("sl","uk") // Old approvals always required these two languages.
     fun markApprovedLanguages(row:JSONObject,required:List<String>) { require(complete(row,required));row.put("approvedLanguages",JSONArray(required)) }
+    /** An existing icon that already opens sub-icons. A speaking icon must never turn into a menu. */
+    fun isMenu(item:AacItem)=item.children.isNotEmpty() || item.opensSubicons
+    /** Additions only: every existing icon keeps its place, words, picture and action.
+     * A menu gets the new sub-icons after its own; new main icons come after all others. */
+    fun append(catalog:List<AacItem>,additions:List<AacItem>):List<AacItem> {
+        val ids=catalog.mapTo(HashSet()){it.id}
+        val fresh=additions.filter{it.id !in ids}.distinctBy{it.id}
+        return catalog.map{item->
+            val children=fresh.filter{it.parentId==item.id}.map{it.id}
+            if(children.isEmpty())item else item.copy(children=(item.children+children).distinct())
+        }+fresh
+    }
     fun toItem(row:JSONObject):AacItem {
         val parent=row.optString("parent").takeIf{it.isNotBlank()}
         val labels=values(row,"label");val speech=values(row,"speech");val base=base(row)
@@ -79,6 +91,6 @@ object DraftContent {
             speakTextSl=speech["sl"],speakTextUk=speech["uk"],speechText=speech[base],baseLanguage=base,
             labelByLanguage=labels,speechTextByLanguage=speech,activeLanguages=approvedLanguages(row),
             parentId=parent,visibleUnderIds=listOfNotNull(parent),isRootItem=parent==null,isHiddenUntilParent=parent!=null,
-            conceptId=row.getString("id"),userEdited=true,addsToSentence=false,speaksImmediately=true)
+            conceptId=row.getString("id"),userEdited=true,addsToSentence=false,speaksImmediately=true,priority=Int.MAX_VALUE)
     }
 }

@@ -63,6 +63,22 @@ public final class DraftContentTest {
             try{content.copyIncoming(legacy,badInput);throw new AssertionError("Accepted invalid field");}catch(IllegalArgumentException expected){checks++;}
             check(legacy.toString().equals(saved),"Invalid import partially rewrote journal");
         }
+        // New icons may only be added. Everything the patient already knows stays byte for byte the same.
+        List<AacItem> known=new ArrayList<>();
+        for(String[] v:new String[][]{{"yes",""},{"food",""},{"soup","food"},{"bread","food"}})
+            known.add(content.toItem(new JSONObject().put("id",v[0]).put("labelSl",v[0]).put("speechSl",v[0]).put("parent",v[1])));
+        known=content.append(known.subList(0,2),known.subList(2,4));
+        check(content.isMenu(known.get(1))&&!content.isMenu(known.get(0)),"Menu or speaking icon misread");
+        List<AacItem> extra=new ArrayList<>();
+        extra.add(content.toItem(new JSONObject().put("id","draft_a").put("labelSl","Jogurt").put("speechSl","Jogurt.").put("parent","food")));
+        extra.add(content.toItem(new JSONObject().put("id","draft_b").put("labelSl","Odeja").put("speechSl","Odejo.").put("parent","")));
+        extra.add(content.toItem(new JSONObject().put("id","yes").put("labelSl","Zamenjava").put("speechSl","Zamenjava.").put("parent","")));
+        List<AacItem> after=content.append(known,extra);
+        check(after.size()==known.size()+2,"An existing icon was replaced or lost");
+        for(int i=0;i<known.size();i++)if(i!=1)check(after.get(i).equals(known.get(i)),"Existing icon changed");
+        check(after.get(1).getChildren().equals(Arrays.asList("soup","bread","draft_a")),"Existing sub-icons moved");
+        check(after.get(1).getLabelSl().equals("food")&&after.get(1).getOpensSubicons()==known.get(1).getOpensSubicons(),"Menu itself changed");
+        check(extra.get(1).getPriority()==Integer.MAX_VALUE&&extra.get(1).isRootItem(),"New main icon is not last");
         System.out.println("PASS: "+checks+" multilingual draft storage, original evidence and approval checks");
     }
 }
