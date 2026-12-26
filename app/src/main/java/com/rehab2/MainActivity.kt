@@ -1572,7 +1572,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         lastMainAacRenderedLanguage = languageCode
         val displaySlots = mainAacDisplaySlots(visibleItems)
         mainAacTileBindings.forEachIndexed { index, binding ->
-            val item = displaySlots.getOrNull(index)
+            val item = displaySlots.getOrNull(index)?.takeUnless { it.id=="help" || it.id=="pomoc" }
             binding.item = item
             binding.view.visibility = View.VISIBLE
             item?.let {
@@ -1742,7 +1742,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
         mainAacTileBindings.forEachIndexed { index, binding ->
-            val item = restoredSlots.getOrNull(index)
+            val item = restoredSlots.getOrNull(index)?.takeUnless { it.id=="help" || it.id=="pomoc" }
             binding.item = item
             binding.view.visibility = View.VISIBLE
             item?.let {
@@ -1878,6 +1878,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun handleMainAacTileTouch(tile: View, token: Any, event: MotionEvent, item: AacItem): Boolean {
+        if(event.actionMasked!=MotionEvent.ACTION_DOWN && event.actionMasked!=MotionEvent.ACTION_MOVE)tile.alpha=1f
         if (event.actionMasked == MotionEvent.ACTION_CANCEL || event.pointerCount != 1 ||
             event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
             tilePress.cancel()
@@ -1886,6 +1887,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 tilePress.begin(token, event.getPointerId(0), event.rawX, event.rawY)
+                tile.alpha=.72f
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -3593,7 +3595,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
                 binding.label.bringToFront()
-                requestTileLayout()
                 iconView.setCompoundDrawables(null, null, null, null)
                 iconView.text = ""
                 iconView.visibility = View.GONE

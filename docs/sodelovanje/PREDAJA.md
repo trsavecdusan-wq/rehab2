@@ -15,6 +15,8 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 
 **Stanje po 4f0356df.** Obe povratni gradnji sta uspeli v zasebnem opravilu 51986711741. Datoteki za 11297 se razlikujeta po vsebini. V repozitoriju novarehab-trial veja codex/p005-build-2 gradi 11296 in kontrolni izvor 11280 v opravilu 51987832398. Prejšnji javni pregled je zahteval uskladitev kopij SL/UK za strežnik. V tem koraku sta kopiji usklajeni in Androidovi viri nespremenjeni. Naslednje preverjanje zajema zaščiteni emulator, povrnitvi in posnetke.
 
+**Pregled po 34e64318.** V zasebnem opravilu 160739817903 je uspelo 2.880 primerov ure in 30 preverjanj izračuna hitrosti. Prvi zajem ni prevedel orodja Screens.java. Popravek razredne poti je v codex/p005-screen-2 (51988341701). To so vmesni posnetki. Nova tipka KLICI nadomešča besedilo VIDEO za stike, stari mesti help in pomoc se skrijeta samo med prikazom, brez preureditve kataloga. Naslednji korak je končna ponovitev gradnje in emulatorja iz novega izvora.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.
