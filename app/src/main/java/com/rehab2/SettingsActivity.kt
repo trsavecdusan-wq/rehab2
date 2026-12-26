@@ -1441,7 +1441,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
         editSpeechApiBaseUrl.setText(config.baseUrl.ifBlank { AacSpeechApiConfig.DEFAULT_BASE_URL })
         editSpeechApiModel.setText(config.model.ifBlank { AacSpeechApiConfig.DEFAULT_MODEL })
-        editSpeechApiVoice.setText(com.rehab2.aac.AacPatientVoiceSettings.voice(this, false))
+        refreshVoiceName()
         editSpeechApiSpeed.setText(formatSpeechSpeedLabel(com.rehab2.aac.AacPatientVoiceSettings.speed(this)))
     }
 
@@ -2175,7 +2175,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     releaseSpeechLoudnessTestPlayer()
                 }
             })
-            speakText(t("screen.settings.runtime.21e00f5c3824"), com.rehab2.settings.L10n.ui(this@SettingsActivity))
+            val language=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this@SettingsActivity)
+            speakText(com.rehab2.settings.L10n.text("screen.settings.runtime.21e00f5c3824",language), language)
         }
     }
 
@@ -2580,7 +2581,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         return service.copy(enabled = key.isNotBlank(), apiKey = key,
             baseUrl = editSpeechApiBaseUrl.text?.toString().orEmpty().trim(),
             model = editSpeechApiModel.text?.toString().orEmpty().trim(),
-            voiceId = editSpeechApiVoice.text?.toString().orEmpty().trim(), speed = selectedSpeechSpeed())
+            voiceId = com.rehab2.aac.AacPatientVoiceSettings.voice(this,false), speed = selectedSpeechSpeed())
     }
 
     private fun saveSpeechApiSettings(showSavedToast: Boolean): Boolean {
@@ -2603,7 +2604,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun testSpeechApi() {
         com.rehab2.aac.SpeechPreferencesDialog.show(this, false, pendingSpeechConfig()) {
-            editSpeechApiVoice.setText(com.rehab2.aac.AacPatientVoiceSettings.voice(this, false))
+            refreshVoiceName()
             editSpeechApiSpeed.setText(formatSpeechSpeedLabel(com.rehab2.aac.AacPatientVoiceSettings.speed(this)))
         }
     }
@@ -2617,9 +2618,15 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         startActivityForResult(intent, REQUEST_IMPORT_SPEECH_API_KEY)
     }
 
+    private fun refreshVoiceName(){
+        val api=com.rehab2.aac.AacPatientVoiceSettings
+        val name=api.local(this,false,com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this))
+        editSpeechApiVoice.setText(if(name!=null)t("p005.local")+" · "+name else t("p005.online")+" · "+api.voice(this,false))
+    }
+
     private fun showSpeechVoicePicker() {
         val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
-        val lang=com.rehab2.settings.L10n.ui(this)
+        val lang=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this)
         val api=com.rehab2.aac.AacPatientVoiceSettings
         val online=api.voices
         
@@ -2637,7 +2644,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                         val device=local.getOrNull(i)
                         val web=if(device==null)online[i-local.size] else api.voice(this,false)
                         if(api.saveSelection(this,owner,false,web,selectedSpeechSpeed(),device,lang,true)){
-                            editSpeechApiVoice.setText(web)
+                            refreshVoiceName()
                             editSpeechApiVoice.contentDescription=labels[i]
                             testAacSpeechLoudness()
                         }else Toast.makeText(this,t("speech.saveFailed"),Toast.LENGTH_LONG).show()

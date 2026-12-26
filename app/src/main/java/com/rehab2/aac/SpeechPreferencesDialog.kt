@@ -46,7 +46,7 @@ object SpeechPreferencesDialog {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 preview.cancel()
-                val ok = runCatching { AacPatientVoiceSettings.saveSelection(activity, owner, guide, voices[voice.selectedItemPosition], rates[rate.selectedItemPosition]) }.getOrDefault(false)
+                val ok = runCatching { AacPatientVoiceSettings.saveSelection(activity, owner, guide, voices[voice.selectedItemPosition], rates[rate.selectedItemPosition],explicit=true) }.getOrDefault(false)
                 if (ok) { saved(); dialog.dismiss() } else status.text = t("speech.saveFailed")
             }
         }

@@ -539,7 +539,7 @@ class AacAudioPlayer(
                     prepared.start()
                     SpeechPlaybackDiagnostic.record(context,requestedVoice,details.voice,requestedSpeed,details.encodedSpeed,details.rate,requestedLanguage,details.source)
                     if(details.source=="retained_unknown") Toast.makeText(context,com.rehab2.settings.L10n.uiText(context,"speech.retained"),Toast.LENGTH_LONG).show()
-                    else if(details.source=="previous_voice" || details.source=="android_tts") Toast.makeText(context,
+                    else if(details.source=="previous_voice" || (details.source=="android_tts" && selectedLocal==null)) Toast.makeText(context,
                         com.rehab2.settings.L10n.uiText(context,"speech.fallback","voice" to details.voice),Toast.LENGTH_LONG).show()
                     traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
                     val playSerial=serial

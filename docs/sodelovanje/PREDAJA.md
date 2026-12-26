@@ -11,6 +11,8 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 - Zadnji uspešni korak je prevajanje Android A in B (51985924839 in 51986102276). Prvi skupni pregled 51986620629 je odkril izgubljen dostop do oddelka. Vrnjen je kot kontakt, besedila so v obeh jezikovnih paketih. Zapis dostopov do nastavitev vključuje dve branji in dva zapisa izbire glasu.
 - Naslednji korak je kontrola najnovejšega Android Build and Release, potem zasebna sintetična gradnja in emulator iz istega commita. Prvi poskus 51986711741 je iz cb28db8c in ni kandidat za podpis po spremembah. Preveri obe poti na sintetičnem profilu, izvor → 11296 → ustrezni 11297. Loči datoteki po izvoru, saj imata enako kodo. V matriki je 21297 samo oznaka opravila za povrnitev na 1106.
 
+**Nadaljevanje po fdf61fb9.** Prevajanje vseh štirih delov je uspelo v opravilu 160736204798. Zasebna gradnja povratne vsebine 1092 je uspela v 160735330609. Skupni pregled po popravku oddelka teče v 51987572984. V nastavitvah je zdaj prikazan izbran glas naprave. Naslednji korak je gradnja tega popravka in ločena preizkusa povrnitve.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.
