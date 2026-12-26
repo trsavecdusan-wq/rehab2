@@ -147,9 +147,36 @@ class SettingsCenterActivity:com.rehab2.settings.LocalizedActivity() {
             val dialog=AlertDialog.Builder(this).setTitle(t("addProfessional")).setView(body).setPositiveButton(t("confirm"),null).setNegativeButton(t("cancel"),null).create()
             dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{runCatching{L10n.createProfessional(this,name.text.toString(),if(role.selectedItemPosition==0)"therapist" else "caregiver",L10n.professional(this))}.onSuccess{dialog.dismiss();home()}.onFailure{message(t("error"))}}};dialog.show()}
     }
+    private fun levelSuggestions(){
+        if(snapshot.values.optBoolean("manual") || !snapshot.values.optBoolean("gamesEnabled"))return
+        val panel=root
+        val language=lang()
+        val values=snapshot.values
+        val output=TextView(this).apply{visibility=android.view.View.GONE;SettingsAppearance.text(this,true)}
+        panel.addView(output)
+        worker.execute{
+            val rows=runCatching {
+                val guide=com.rehab2.rehabilitation.PersonalGuide(store.db,owner)
+                if(!guide.adaptation("games").enabled)return@execute
+                val history=com.rehab2.rehabilitation.GuideExchange.evidence(store.db,owner)
+                listOf("memory","sorting","garden","butterfly","bubbles").mapNotNull{kind->
+                    val current=values.getInt(if(kind=="memory")"memoryPairs" else kind+"Level")
+                    val next=com.rehab2.rehabilitation.GuideExchange.gameLevel(history,owner,kind,language,current)
+                    if(next<=current)null else L10n.text("games.$kind.title",language)+"  "+current+" → "+next
+                }
+            }.getOrNull()?:return@execute
+            runOnUiThread{
+                if(!closed && panel===root && rows.isNotEmpty()){
+                    output.text=L10n.text("workspace.games.levelProposal",language)+"\n"+rows.joinToString("\n")
+                    output.visibility=android.view.View.VISIBLE
+                }
+            }
+        }
+    }
     private fun catalog(category:String?=null,initialQuery:String=""){page("all");button(t("menu")){home()};button(t("save"),primary=true){confirmSave()}
         category?.let{group->
             text(SettingsCatalog.category(group,lang()),22f)
+            if(group=="games")levelSuggestions()
             SettingsHelp.topics.firstOrNull{it.category==group}?.let{topic->
                 button("? "+topic.text("title",lang()),group){
                     AlertDialog.Builder(this).setTitle(topic.text("title",lang()))

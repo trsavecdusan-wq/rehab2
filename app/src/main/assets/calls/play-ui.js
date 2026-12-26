@@ -166,7 +166,7 @@ globalThis.RehabPlay=(()=>{
  }
  function render(){
   clearTimeout(tipTimer);clearTimeout(botTimer);board.textContent='';
-  if(!ready){line(name('offline'));return;}
+  if(!ready){line(words('📵','offline')).setAttribute('aria-label',name('offline'));return;}
   const g=local?(solo?E.view(solo,0):null):state?.game;
   if(!g&&!state){
    if(!owner)line(name('menu'),'lead');
@@ -187,10 +187,10 @@ globalThis.RehabPlay=(()=>{
   const status=g.done?result:mine?'turn':'wait';
   line(owner?({lost:'🔁',won:'🏆',draw:'🤝',done:'🎉',turn:'👉',wait:'⏳'})[status]:title(g.kind)+' · '+name(status),'lead').setAttribute('aria-label',name(status));
   if(g.kind==='lesson'&&!g.done){
-   if(!g.paused||g.pausedBy===actor())btn(g.paused?'▶ '+name('resume'):'Ⅱ '+name('pause'),()=>act('pause'));
-   if(g.paused){line(name('pause'));btn('✕ '+name('exit'),()=>act('exit'));return;}
+   if(!g.paused||g.pausedBy===actor())btn(g.paused?say('▶','resume'):say('Ⅱ','pause'),()=>act('pause')).setAttribute('aria-label',name(g.paused?'resume':'pause'));
+   if(g.paused){line(words('⏸','pause'));btn(say('✕','exit'),()=>act('exit')).setAttribute('aria-label',name('exit'));return;}
    if(g.turn===1&&mine&&Number.isInteger(g.page))btn(name(g.page?'firstPage':'secondPage'),()=>act('page'));
-   if(g.turn===1)line((g.correct?'✓ ':'')+name('guide'));
+   if(g.turn===1)line((g.correct?'✓ ':'')+words('👤','guide'));
   }
   const area=line('','tiles');
   function option(x,label){

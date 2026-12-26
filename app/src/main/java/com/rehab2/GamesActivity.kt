@@ -120,8 +120,8 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         contentDescription=label;textSize=40f;minHeight=dp(height);setPadding(dp(4),dp(4),dp(4),dp(4))}
     private fun fill(row:LinearLayout){root.addView(row,LinearLayout.LayoutParams(-1,0,1f))}
     private fun tile(row:LinearLayout,kind:String,label:String,action:()->Unit){
-        icon(pictures[kind].orEmpty(),label,row,132,action).apply{
-            textSize=60f;layoutParams=LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(dp(5),dp(5),dp(5),dp(5))}
+        icon(pictures[kind].orEmpty(),label,row,if(resources.configuration.screenHeightDp<780)86 else 118,action).apply{
+            textSize=if(resources.configuration.screenHeightDp<780)42f else 56f;layoutParams=LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(dp(5),dp(5),dp(5),dp(5))}
             if(kind=="blocks")RehabDesign.pictureAction(this,BlocksPicture())
         }
     }
@@ -411,11 +411,14 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         memories?.let{g->
             val photo=puzzlePhoto?:return
             // Personal photo questions are done together with a caregiver who reads them.
-            note(t(if(helpShowing)"memories.help" else "memories.question.${g.step}"))
+            cue(if(helpShowing)"💡" else listOf("💭","🤔","💗")[g.step],t(if(helpShowing)"memories.help" else "memories.question.${g.step}"))
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("memories.reference")},LinearLayout.LayoutParams(-1,dp(260)))
             for(option in 0 until g.options(g.step))button(t("memories.answer.${g.step}.$option")){
                 if(active()&&!helpShowing&&g.choose(option)){persist("ACTIVE");render()}
-            }.apply{isEnabled=!helpShowing&&!g.awaitingNext
+            }.apply{
+                val symbols=listOf(listOf("🗣️","👀","⏭"),listOf("👍","👎","🤷","⏭"),listOf("🙂","🙁","🤷","⏭"))
+                com.rehab2.ui.pictureCaption(this,symbols[g.step][option],text.toString(),38)
+                isEnabled=!helpShowing&&!g.awaitingNext
                 if(g.answer(g.step)==option)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe3edf4.toInt());setStroke(dp(3),0xff315b76.toInt())}}
             if(g.awaitingNext||helpShowing)icon("▶",t("next")){if(active()){
                 if(helpShowing)helpShowing=false else g.next()

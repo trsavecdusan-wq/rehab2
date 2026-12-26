@@ -1675,7 +1675,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
     private val mainAacPresentationFit = Runnable {
-        com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, when (mainAacSelectedGridSize()) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f })
+        com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, 11f)
     }
 
     /** Equal text and image areas; presentation only, including all submenu pages. */
@@ -1688,7 +1688,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             binding.label.maxLines=2
             val height = if (onlyText) binding.view.height else ViewGroup.LayoutParams.WRAP_CONTENT
             if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
-            val reserve = 0
+            val reserve = if(com.rehab2.aac.AacIconPresentation.hidden(this))0 else dp(22)
             binding.label.setBackgroundColor(0xb5101a25.toInt())
             binding.icon?.let { icon ->
                 val ip = icon.layoutParams as FrameLayout.LayoutParams
@@ -3614,6 +3614,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                         setMargins(dp(2), dp(2), dp(2), dp(2))
                     })
                 }
+                val inset=if(noLabels)0 else dp(22)
+                (fitImage.layoutParams as FrameLayout.LayoutParams).also{it.bottomMargin=dp(2)+inset;fitImage.layoutParams=it}
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
                 binding.label.bringToFront()
@@ -4013,7 +4015,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (item.id != "yes" && item.id != "no") return null
         return getSharedPreferences("aac_fixed_answer_display", MODE_PRIVATE)
             .getString(item.id, "both")
-            ?.takeIf { it in setOf("symbol", "text", "both") }
+            ?.takeIf { it in setOf("symbol", "both") }
             ?: "symbol"
     }
 

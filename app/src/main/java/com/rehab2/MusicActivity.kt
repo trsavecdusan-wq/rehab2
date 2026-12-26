@@ -251,13 +251,13 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
                 if(!valid() || !current() || !access.grant.active() || access.grant!=marks.grant)return@runOnUiThread
                 shared.visibility=View.VISIBLE
                 if(track==null){
-                    shared.text=t("sharedList")
+                    com.rehab2.ui.pictureCaption(shared,"👥 🎵",t("sharedList"))
                     shared.setOnClickListener{if(valid() && actionable())sharedPage(marks,0)}
                     return@runOnUiThread
                 }
-                if(key==null){shared.text=t("sharedUnavailable");shared.isEnabled=false;return@runOnUiThread}
+                if(key==null){com.rehab2.ui.pictureCaption(shared,"🔒",t("sharedUnavailable"));shared.isEnabled=false;return@runOnUiThread}
                 val before=marks.rows.getValue(key)
-                shared.text=t(when{before.conflict->"reviewShared";before.starred->"dropShared";else->"addShared"})
+                com.rehab2.ui.pictureCaption(shared,if(before.starred)"👥 ⭐" else "👥 ☆",t(when{before.conflict->"reviewShared";before.starred->"dropShared";else->"addShared"}))
                 fun edit(star:Boolean){
                     if(!valid() || !actionable() || !shared.isEnabled)return
                     shared.isEnabled=false

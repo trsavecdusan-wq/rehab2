@@ -23,7 +23,7 @@ object PatientHelp {
 
     fun button(a: Activity, action: () -> Unit = { show(a) }): Button = Button(a).apply {
         tag = "rehab-urgent-button"
-        text = label(a,"title"); contentDescription = text
+        text = "🆘"; contentDescription = label(a,"title")
         RehabDesign.button(this, primary = true)
         setBackgroundColor(0xff9e251f.toInt()); setTextColor(Color.WHITE)
         val size = (36 * resources.displayMetrics.density).toInt()
@@ -63,7 +63,7 @@ object PatientHelp {
         val body = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL;setPadding(8,8,8,8);setBackgroundColor(RehabDesign.SURFACE)}
         body.addView(notice)
         val grid = LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
-        val dialog = AlertDialog.Builder(a).setTitle(label(a,"title")).setView(body).create()
+        val dialog = AlertDialog.Builder(a).setView(body).create()
         ids.chunked(2).forEach { pair ->
             val row=LinearLayout(a)
             pair.forEach { id ->
@@ -104,7 +104,7 @@ object PatientHelp {
 
     fun refresh(a: Activity) {
         a.findViewById<View>(android.R.id.content)?.findViewWithTag<Button>("rehab-urgent-button")?.apply {
-            text = label(a,"title");contentDescription = text
+            text = "🆘";contentDescription = label(a,"title")
         }
     }
 

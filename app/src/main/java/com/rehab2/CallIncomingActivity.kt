@@ -68,6 +68,11 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
         if(!current() || !CallPush.watch(this,id)){finish();return}
         val panel=com.rehab2.ui.IncomingCallPanel.create(this,t("call.checkCall"),t("call.peer"),t("call.accept"),t("call.decline"))
         status=panel.status;portrait=panel.portrait;accept=panel.accept
+        if(!CallNetwork.peer(this)){
+            status.textSize=13f
+            com.rehab2.ui.pictureCaption(accept,"📞 ✓",t("call.accept"),38)
+            com.rehab2.ui.pictureCaption(panel.decline,"📵 ✕",t("call.decline"),38)
+        }
         accept.setOnClickListener{answer()}
         panel.decline.setOnClickListener{CallPushWork.schedule(this@CallIncomingActivity,"decline",this@CallIncomingActivity.id);close()}
         setContentView(panel.root);handler.post(refresh);handler.postDelayed({close()},45000)

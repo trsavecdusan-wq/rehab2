@@ -85,7 +85,7 @@ function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');con
 }
 function callLanguages(){return Object.keys(globalThis.REHAB_CALL_I18N.languages).filter(code=>globalThis.REHAB_CALL_I18N.packs[code]);}
 function applyLanguage(language){if(!callLanguages().includes(language))return false;const changed=cfg.language!==language;cfg.language=language;
- document.documentElement.lang=cfg.uiLanguage;$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent=t('web.end');status(lastStatus.key,lastStatus.args);
+ document.documentElement.lang=cfg.uiLanguage;$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent=cfg.role==='patient'?'📵':t('web.end');$('end').setAttribute?.('aria-label',t('web.end'));status(lastStatus.key,lastStatus.args);
  if(changed){if(cfg.role==='peer'){heardEpoch++;incoming=null;stopRemoteSpeech();clearRemoteSymbol();}
   try{NativeCall.language?.(language);}catch{}}return true;
 }

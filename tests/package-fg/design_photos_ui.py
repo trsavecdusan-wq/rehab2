@@ -74,7 +74,7 @@ def design_photos_ui(active,scales):
     for kind in ('puzzle','memories'):
      name=tag+'-'+kind;click(pack['games.'+kind+'.title'],'p3-photo-kind-'+name)
      click(pack['games.'+kind+'.photo'].replace('{count}','1'),'p3-photo-choice-'+name)
-     click(pack['games.start'],'p3-photo-start-'+name)
+     assert node(save('p3-photo-one-touch-'+name),pack['games.start']) is None
      find(pack['games.'+kind+'.reference'],'p3-photo-reference-'+name)
      click(pack['games.help'],'p3-photo-help-'+name)
      find(pack['games.next'],'p3-photo-help-visible-'+name);click(pack['games.next'],'p3-photo-help-dismiss-'+name)
@@ -87,9 +87,9 @@ def design_photos_ui(active,scales):
       click(pack['games.memories.answer.0.2'],'p3-photo-skip-'+name)
       click(pack['games.next'],'p3-photo-next-'+name)
      find(pack['games.complete'],'p3-photo-complete-'+name)
-     find(pack['games.memories.resultMeaning'] if kind=='memories' else pack['games.resultMeaning'],'p3-photo-result-'+name)
+     assert node(save('p3-photo-result-'+name),pack['games.resultMeaning']) is None
      click(pack['games.home'],'p3-photo-home-'+name)
-    click(pack['games.exit'],'p3-photo-exit-'+tag)
+    click(pack['p005.back'],'p3-photo-exit-'+tag)
     if language=='uk':
      tap(save('p3-photo-restore-flag'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-photo-restore-language'),'SI')
   assert shell(f'cat {root}/active.properties')==active

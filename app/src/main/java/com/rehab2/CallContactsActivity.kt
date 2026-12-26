@@ -42,7 +42,7 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
         if(contacts.isEmpty()) root.addView(TextView(this).apply{com.rehab2.ui.pictureCaption(this,"📞 ∅",t("call.noContacts"),52)})
         contacts.sortedBy { it.name.lowercase() }.forEach { contact ->
-            val image=ImageView(this).apply{contentDescription=contact.name;scaleType=ImageView.ScaleType.FIT_CENTER;setImageResource(android.R.drawable.sym_action_call);setOnClickListener{choose(contact)}}
+            val image=ImageView(this).apply{contentDescription=contact.name;scaleType=ImageView.ScaleType.FIT_CENTER;setImageDrawable(com.rehab2.ui.ContactPlaceholder());setOnClickListener{choose(contact)}}
             root.addView(image,LinearLayout.LayoutParams(-1,(132*resources.displayMetrics.density).toInt()))
             loadPortrait(contact,image)
             text(contact.name)
@@ -50,7 +50,7 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun choose(contact: CallContactStore.Contact) {
         screen()
-        val image=ImageView(this).apply { setImageResource(android.R.drawable.sym_action_call);contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
+        val image=ImageView(this).apply { setImageDrawable(com.rehab2.ui.ContactPlaceholder());contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
         root.addView(image,LinearLayout.LayoutParams(-1,240))
         val serial=screenSerial
         loadPortrait(contact,image)
