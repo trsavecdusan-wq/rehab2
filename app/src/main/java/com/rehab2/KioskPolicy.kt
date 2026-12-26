@@ -60,5 +60,6 @@ object KioskPolicy {
             check(Build.VERSION.SDK_INT>=28&&owner(a)&&manager(a).isLockTaskPermitted(pkg))
             a.startActivity(intent,ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())
         }else a.startActivity(intent)
+        com.rehab2.ui.ExternalReturn.show(a,pkg)
     }
 }

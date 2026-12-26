@@ -54,7 +54,7 @@ class DrawingActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(title:String,scroll:Boolean=true){screen++;canvas=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),dp(8),dp(6));setBackgroundColor(RehabDesign.background)}
-        shell.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        shell.addView(com.rehab2.ui.CommunicatorReturn.button(this){exit()},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val body=if(scroll)ScrollView(this).apply{addView(root)} else root
         shell.addView(body,LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
@@ -81,7 +81,7 @@ class DrawingActivity:com.rehab2.settings.LocalizedActivity() {
                 button(label){open(v)}
             }}
             if(drawings.size>visibleDrawings)button(L10n.uiText(this,"overview.more")){visibleDrawings+=20;home()}
-            button(t("notNow")){finish()}
+
         }
     }
     private fun choose(){page(t("new"));message.text=t("chooseHelp")

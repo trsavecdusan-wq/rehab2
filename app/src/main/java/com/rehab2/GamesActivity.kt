@@ -96,7 +96,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(title:String){screen++;boardView=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
-        shell.addView(Button(this).apply{text=t("exit");com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{exit()}},LinearLayout.LayoutParams(-1,-2))
+        shell.addView(com.rehab2.ui.CommunicatorReturn.button(this){exit()},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(shell);com.rehab2.aac.LiveTestSession.attach(this)
         root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
@@ -186,7 +186,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             button(t("garden.title")){choose("garden")}
             button(t("coffee.title")){choose("coffee")}
             button(t("memories.title")){choosePhotos("memories",0)}
-            button(t("notNow")){finish()}
+
         }
     }
     private fun readPhoto(kind:String,id:String,expected:String?=null):PuzzlePhoto.Source = when(kind){

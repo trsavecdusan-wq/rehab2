@@ -19,6 +19,13 @@ class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         fun text(s:String){root.addView(TextView(this).apply{text=s;textSize=18f})}
         fun button(s:String,action:()->Unit){root.addView(Button(this).apply{text=s;minHeight=72;setOnClickListener{runCatching(action).onFailure{Toast.makeText(context,userError(it),Toast.LENGTH_LONG).show()}}})}
         text(KioskPolicy.status(this))
+        val ua=com.rehab2.settings.L10n.ui(this)=="uk"
+        if(android.os.Build.VERSION.SDK_INT>=26)button(if(ua)"Кнопка повернення поверх програм" else "Tipka za vrnitev nad aplikacijami"){
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:$packageName")))
+        }
+        val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        if(com.rehab2.calls.GalleryExchange.available(this,owner))
+            button(t("gallery.exchange.receive")){com.rehab2.calls.GalleryExchange.choose(this,owner)}
         text(t("screen.system.2c25864c0cd2"))
         val selected=KioskPolicy.packages(this).toMutableSet()
         val apps=packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)

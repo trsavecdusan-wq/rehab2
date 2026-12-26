@@ -62,10 +62,10 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         val d=Dialog(a,android.R.style.Theme_Material_NoActionBar)
         dialog=d
         val root=column().apply{setBackgroundColor(navy);setPadding(dp(10),dp(8),dp(10),dp(12))}
-        root.tile(title(label,25f))
+        if(admin)root.tile(title(label,25f)) else root.addView(com.rehab2.ui.CommunicatorReturn.button(a){close()},LinearLayout.LayoutParams(-1,-2))
         val content=column()
         root.addView(ScrollView(a).apply{addView(content)},LinearLayout.LayoutParams(-1,0,1f))
-        root.tile(button(t(if(admin)"closed" else "back"),teal){close()})
+        if(admin)root.tile(button(t("closed"),teal){close()})
         d.setContentView(root)
         d.setOnDismissListener{
             if(dialog===d){disposeWeb();dialog=null}
@@ -79,42 +79,11 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
     fun show(){
         if(!ready())return
         val root=page(t("title"))
-        val role=ChoiceOrigin.current(catalog.owner)
-        val badge=title(L10n.uiText(a,"origin."+role),16f)
-        root.tile(badge)
-        val ticket=ChoiceOrigin.ticket(catalog.owner)
-        fun valid()=ticket!=null && ChoiceOrigin.accepts(catalog.owner,ticket)
-        val items=sources()
-        val best=runCatching{catalog.preferred(items,lang)}.getOrNull()?.takeIf{valid()}
-        if(items.isEmpty())root.tile(title(t("empty")))
-        val markButtons=linkedMapOf<Source,Button>()
-        items.chunked(2).forEach{pair->
-            val line=row()
-            for(v in pair){
-                val label=(if(v==best)t("fav")+"\n" else "")+v.name
-                var suggested=v==best
-                val tile=button(label,if(suggested)teal else blue){
-                    if(!suggested || valid())choose(v)
-                }
-                if(suggested)tile.watchRecommendation({valid()}){
-                    suggested=false
-                    tile.text=v.name
-                    (tile.background as? android.graphics.drawable.GradientDrawable)?.setColor(blue)
-                    badge.text=L10n.uiText(a,"origin."+ChoiceOrigin.current(catalog.owner))
-                }
-                tile.minimumHeight=dp(100)
-                val entry=column()
-                entry.tile(tile)
-                val star=button("",navy){}.apply{visibility=View.GONE}
-                markButtons[v]=star
-                entry.tile(star)
-                line.tile(entry,0,1f)
-            }
-            root.addView(line)
+        val available=sources()
+        for((pkg,label) in listOf("com.google.android.youtube" to "YouTube","com.netflix.mediaclient" to "Netflix")){
+            val source=available.firstOrNull{!it.web && it.target==pkg}
+            root.tile(button(label,blue){if(source!=null)choose(source) else fail()})
         }
-        readBookmarks(markButtons)
-        root.tile(button(t("radio")){stations()})
-        root.tile(title(t("login"),16f))
     }
     /** Fetch only marks for the visible, locally approved sources. A star is
      * independent from a recommendation and never starts the player. */
@@ -180,18 +149,18 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         if(!ready()||v !in sources())return
         if(v.web){openWeb(v);return}
         val launch=catalog.launch(v)?:return fail()
-        prompt(AlertDialog.Builder(a).setTitle(v.name).setMessage(t("ext")).setPositiveButton(t("go")){_,_->
+
             if(ready() && v in sources() && catalog.launch(v)?.component==launch.component){
                 runCatching{
                     val tap=catalog.tap(v)
-                    a.startActivity(launch)
+                a.startActivity(launch)
+                com.rehab2.ui.ExternalReturn.show(a,v.target)
                     previous=v;external=true
                     close()
                     runCatching{catalog.record(v,tap)}
                     runCatching{returnNotice()}
                 }.onFailure{fail()}
             }
-        })
     }
     private fun returnNotice(){
         val service=a.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -204,7 +173,7 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
     private fun clearNotice()=(a.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel("tv",5188)
     fun pause(){web?.onPause()}
     fun resume(){
-        if(external)clearNotice()
+        if(external){clearNotice();com.rehab2.ui.ExternalReturn.hide()}
         if(!ready()){close();return}
         external=false
         web?.onResume()

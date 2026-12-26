@@ -60,11 +60,12 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
         val back=button("camera.mirror.back","screen.camera.7003728b6bab",exit)
         photo=button("camera.mirror.photo","screen.camera.257a7ab9a91c"){capture()}
         switch=button("camera.mirror.switch","screen.camera.00697616d9fc"){policy.switchLens();restart()}
-        val p=com.rehab2.patient.PatientProfileStore.load(a)
-        val right=(p.controlsSide.ifBlank {p.controlHand})=="right"
-        val buttons=if(right)listOf(switch to 1f,photo to 1f,back to 1f) else listOf(back to 1f,photo to 1f,switch to 1f)
-        buttons.forEach{(b,w)->controls.addView(b,LayoutParams(0,-1,w))}
-        addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
+        if(review==null){
+            addView(com.rehab2.ui.CommunicatorReturn.button(a,exit),0,LayoutParams(-1,-2))
+        }else{
+            listOf(back,photo,switch).forEach{controls.addView(it,LayoutParams(0,-1,1f))}
+            addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
+        }
         policy.open();if(review!=null)policy.switchLens();photo.isEnabled=false;switch.isEnabled=false
         texture.setOnTouchListener {_,e->if(e.action==MotionEvent.ACTION_DOWN)touch();true}
     }

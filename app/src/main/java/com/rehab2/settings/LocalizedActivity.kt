@@ -8,10 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
  * Does not change the device locale, patient profile, or force recreation of PIN-gated screens.
  */
 open class LocalizedActivity : AppCompatActivity() {
-    override fun onContentChanged() {
-        super.onContentChanged()
-        com.rehab2.aac.PatientHelp.installModuleBar(this)
-    }
+
     override fun onDestroy() {
         com.rehab2.aac.PatientHelp.close(this)
         super.onDestroy()

@@ -57,32 +57,62 @@ object PatientGallery {
         fun t(key:String)=com.rehab2.settings.L10n.uiText(a,key)
         val owner=AacPatientImages.store(a).currentPatientId()
             val files=folder(a,owner).listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.name}
-        val picker=AlertDialog.Builder(a).setTitle(t("screen.camera.ea3d4d502933"))
-            .setItems(files.map {com.rehab2.settings.L10n.date(it.lastModified(),com.rehab2.settings.L10n.ui(a))}.toTypedArray()) {_,i->
-                if(owner!=AacPatientImages.store(a).currentPatientId())return@setItems
-                val image=ImageView(a).apply {adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER}
-                val dialog=AlertDialog.Builder(a).setView(image).setPositiveButton(t("screen.camera.0d434e303c42"),null)
-                    .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null).create()
-                val observe=a is com.rehab2.MainActivity&&com.rehab2.aac.LiveTestSession.active&&
-                    com.rehab2.aac.LiveCaptureSettings.load(a).let{it.galleryCamera&&it.camera&&it.sendAi}
-                if(observe) dialog.setButton(AlertDialog.BUTTON_NEGATIVE,t("content.answer.galleryStop"),null as android.content.DialogInterface.OnClickListener?)
-                dialog.show()
-                val stop=if(observe)dialog.getButton(AlertDialog.BUTTON_NEGATIVE)else null
-                com.rehab2.aac.LiveCapture.coverMedia(a,dialog,stop)
-                dialog.setOnDismissListener{com.rehab2.aac.LiveCapture.uncoverMedia(a,dialog)}
-                com.rehab2.aac.PatientHelp.attachToDialog(a,dialog)
-                Thread {
-                    val b=BitmapFactory.decodeFile(files[i].path,BitmapFactory.Options().apply{inSampleSize=2})
-                    a.runOnUiThread {if(dialog.isShowing&&owner==AacPatientImages.store(a).currentPatientId())image.setImageBitmap(b) else b?.recycle()}
-                }.start()
-            }.setNegativeButton(t("screen.camera.0d434e303c42"),null)
-            .setNeutralButton(com.rehab2.aac.PatientHelp.title(a),null)
-            .apply {
-                if(a is androidx.appcompat.app.AppCompatActivity && com.rehab2.calls.GalleryExchange.available(a,owner))
-                    setPositiveButton(t("gallery.exchange.receive")){_,_->com.rehab2.calls.GalleryExchange.choose(a,owner)}
-                if(files.isEmpty())setMessage(t("screen.camera.0e41b782c7d6"))}.show()
-            .also {com.rehab2.aac.PatientHelp.attachToDialog(a,it)}
-        com.rehab2.aac.LiveCapture.coverMedia(a,picker)
-        picker.setOnDismissListener{com.rehab2.aac.LiveCapture.uncoverMedia(a,picker)}
+        val dialog=android.app.Dialog(a,android.R.style.Theme_Material_NoActionBar)
+        val frame=FrameLayout(a)
+        val executor=java.util.concurrent.Executors.newSingleThreadExecutor()
+        val grid=GridView(a).apply{numColumns=3;verticalSpacing=6;horizontalSpacing=6}
+        val full=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;visibility=android.view.View.GONE}
+        frame.addView(grid);frame.addView(full)
+        if(files.isEmpty())frame.addView(TextView(a).apply{text=t("screen.camera.0e41b782c7d6");gravity=android.view.Gravity.CENTER;textSize=22f})
+        var position=0
+        fun load(view:ImageView,index:Int,limit:Int){
+            val ticket=Any();view.tag=ticket;view.setImageDrawable(null)
+            executor.execute{
+                if(view.tag!==ticket)return@execute
+                val bitmap=runCatching{
+                    val path=files[index].path
+                    val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    BitmapFactory.decodeFile(path,opt)
+                    opt.inJustDecodeBounds=false;opt.inSampleSize=1
+                    while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>limit)opt.inSampleSize*=2
+                    BitmapFactory.decodeFile(path,opt)
+                }.getOrNull()
+                a.runOnUiThread{
+                    if(dialog.isShowing && owner==AacPatientImages.store(a).currentPatientId() && view.tag===ticket)view.setImageBitmap(bitmap)
+                    else bitmap?.recycle()
+                }
+            }
+        }
+        fun display(index:Int){
+            if(files.isEmpty()||owner!=AacPatientImages.store(a).currentPatientId())return
+            position=index.coerceIn(files.indices)
+            grid.visibility=android.view.View.GONE;full.visibility=android.view.View.VISIBLE
+            load(full,position,2048)
+        }
+        grid.adapter=object:BaseAdapter(){
+            override fun getCount()=files.size
+            override fun getItem(i:Int)=i
+            override fun getItemId(i:Int)=i.toLong()
+            override fun getView(i:Int,old:android.view.View?,parent:android.view.ViewGroup):android.view.View{
+                val v=old as? ImageView?:ImageView(a).apply{
+                    layoutParams=AbsListView.LayoutParams(-1,(160*resources.displayMetrics.density).toInt())
+                    scaleType=ImageView.ScaleType.CENTER_CROP
+                }
+                load(v,i,512);return v
+            }
+        }
+        grid.setOnItemClickListener{_,_,i,_->display(i)}
+        full.setOnClickListener{full.visibility=android.view.View.GONE;grid.visibility=android.view.View.VISIBLE}
+        var down=0f
+        full.setOnTouchListener{v,e->
+            when(e.actionMasked){
+                android.view.MotionEvent.ACTION_DOWN->down=e.x
+                android.view.MotionEvent.ACTION_UP->if(kotlin.math.abs(e.x-down)>48*a.resources.displayMetrics.density)display(position+if(e.x<down)1 else -1) else v.performClick()
+            };true
+        }
+        dialog.setContentView(com.rehab2.ui.CommunicatorReturn.shell(a,frame){dialog.dismiss()})
+        dialog.setOnDismissListener{executor.shutdownNow();com.rehab2.aac.LiveCapture.uncoverMedia(a,dialog)}
+        dialog.show()
+        com.rehab2.aac.LiveCapture.coverMedia(a,dialog)
     }
 }

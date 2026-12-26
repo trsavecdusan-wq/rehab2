@@ -32,17 +32,7 @@ object PatientHelp {
         setOnClickListener { action() }
     }
 
-    /** A reserved row, never an overlay that obscures a patient's existing controls. */
-    fun installModuleBar(a: Activity) {
-        if (a.javaClass.simpleName !in modules) return
-        val content = a.findViewById<ViewGroup>(android.R.id.content) ?: return
-        if (content.childCount != 1 || content.getChildAt(0).tag == "rehab-urgent-shell") return
-        val original = content.getChildAt(0);content.removeView(original)
-        val shell = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL;tag="rehab-urgent-shell" }
-        shell.addView(button(a),LinearLayout.LayoutParams(-1,(72*a.resources.displayMetrics.density).toInt()))
-        shell.addView(original,LinearLayout.LayoutParams(-1,0,1f))
-        content.addView(shell,ViewGroup.LayoutParams(-1,-1))
-    }
+
 
     fun show(a: Activity) {
         if (a.isFinishing || a.isDestroyed || dialogs[a]?.isShowing == true) return

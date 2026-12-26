@@ -21,27 +21,31 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun screen() {
         screenSerial++
         root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,16,24,16) }
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,ScrollView(this).apply{addView(root)}){finish()})
     }
     private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=23f; gravity=Gravity.CENTER; setPadding(8,16,8,16) }) }
     private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { text=value; minHeight=96; setOnClickListener { action() } }) }
     private fun showContacts() {
-        screen(); text(t("call.contactsTitle")); button(t("call.back")) { finish() }
+        screen()
         val group=intent.getStringExtra("group")
-        if(group==null && com.rehab2.workspace.WorkspaceActivity.available(this)) {
-            button(t("workspace.department")) {
-                startActivity(android.content.Intent(this,com.rehab2.workspace.WorkspaceActivity::class.java)
-                    .putExtra("patientWard",true))
-            }
-        }
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
         if(contacts.isEmpty())text(t("call.noContacts"))
-        contacts.sortedBy { it.name.lowercase() }.forEach { contact -> button(contact.name) { choose(contact) } }
+        contacts.sortedBy { it.name.lowercase() }.forEach { contact ->
+            val image=ImageView(this).apply{contentDescription=contact.name;scaleType=ImageView.ScaleType.FIT_CENTER;setImageResource(android.R.drawable.sym_action_call);setOnClickListener{choose(contact)}}
+            root.addView(image,LinearLayout.LayoutParams(-1,(132*resources.displayMetrics.density).toInt()))
+            loadPortrait(contact,image)
+            button(contact.name){choose(contact)}
+        }
     }
     private fun choose(contact: CallContactStore.Contact) {
         screen(); text(contact.name)
         val image=ImageView(this).apply { contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
         root.addView(image,LinearLayout.LayoutParams(-1,240))
+        val serial=screenSerial
+        loadPortrait(contact,image)
+        callButton(contact,serial)
+    }
+    private fun loadPortrait(contact:CallContactStore.Contact,image:ImageView){
         val serial=screenSerial
         Thread {
             val bitmap=runCatching {
@@ -56,10 +60,12 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }.getOrNull()
             runOnUiThread {
-                if(!isFinishing && !isDestroyed && serial==screenSerial && CallContactStore.patient(this)==patient)image.setImageBitmap(bitmap)
+                if(!isFinishing && !isDestroyed && serial==screenSerial && CallContactStore.patient(this)==patient)bitmap?.let{image.setImageBitmap(it)}
                 else bitmap?.recycle()
             }
         }.start()
+    }
+    private fun callButton(contact:CallContactStore.Contact,serial:Int){
         text(t("call.videoBeforeAccept"))
         button(t("call.start")) {
             if(starting || serial!=screenSerial)return@button
@@ -89,6 +95,6 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
                 }
             }.start()
         }
-        button(t("call.cancel")) { showContacts() }
+
     }
 }
