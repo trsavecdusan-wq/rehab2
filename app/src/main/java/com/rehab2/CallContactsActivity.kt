@@ -23,8 +23,8 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
         root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,16,24,16) }
         setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,ScrollView(this).apply{addView(root)}){finish()})
     }
-    private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=23f; gravity=Gravity.CENTER; setPadding(8,16,8,16) }) }
-    private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { text=value; minHeight=96; setOnClickListener { action() } }) }
+    private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=12f; gravity=Gravity.CENTER; setPadding(8,16,8,16) }) }
+    private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { com.rehab2.ui.pictureCaption(this,"📹",value,40); minHeight=96; setOnClickListener { action() } }) }
     private fun showContacts() {
         screen()
         val group=intent.getStringExtra("group")
@@ -40,20 +40,21 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
             root.addView(ward,LinearLayout.LayoutParams(-1,(96*resources.displayMetrics.density).toInt()))
         }
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
-        if(contacts.isEmpty())text(t("call.noContacts"))
+        if(contacts.isEmpty()) root.addView(TextView(this).apply{com.rehab2.ui.pictureCaption(this,"📞 ∅",t("call.noContacts"),52)})
         contacts.sortedBy { it.name.lowercase() }.forEach { contact ->
             val image=ImageView(this).apply{contentDescription=contact.name;scaleType=ImageView.ScaleType.FIT_CENTER;setImageResource(android.R.drawable.sym_action_call);setOnClickListener{choose(contact)}}
             root.addView(image,LinearLayout.LayoutParams(-1,(132*resources.displayMetrics.density).toInt()))
             loadPortrait(contact,image)
-            button(contact.name){choose(contact)}
+            text(contact.name)
         }
     }
     private fun choose(contact: CallContactStore.Contact) {
-        screen(); text(contact.name)
-        val image=ImageView(this).apply { contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
+        screen()
+        val image=ImageView(this).apply { setImageResource(android.R.drawable.sym_action_call);contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
         root.addView(image,LinearLayout.LayoutParams(-1,240))
         val serial=screenSerial
         loadPortrait(contact,image)
+        text(contact.name)
         callButton(contact,serial)
     }
     private fun loadPortrait(contact:CallContactStore.Contact,image:ImageView){

@@ -1213,10 +1213,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun refreshHelpEntry() {
         findViewById<android.widget.Button>(R.id.statusHelp).apply {
-            text = "✚ " + patientText("content.aac.word.help.label", patientDisplayLanguage(), "POMOČ").uppercase()
+            text = "🆘"
             contentDescription = com.rehab2.aac.PatientHelp.title(this@MainActivity)
             setBackgroundColor(0xff81222b.toInt())
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,16,1,TypedValue.COMPLEX_UNIT_DIP)
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,12,32,1,TypedValue.COMPLEX_UNIT_DIP)
         }
     }
 
@@ -4256,7 +4256,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun refreshStatusModule() {
         refreshMainUiLanguage()
         val displayLanguage = patientDisplayLanguage()
-        findViewById<TextView>(R.id.btnAllowedApps).text=L10n.text("screen.main.apps", displayLanguage)
+        com.rehab2.camera.PatientModules.refreshLabels(this)
         com.rehab2.aac.OrientationWeatherCache.warm(this,getActiveSpeechLanguage())
         val activeLanguage = getActiveSpeechLanguage()
         if (::mainAacTileBindings.isInitialized &&
@@ -5009,12 +5009,18 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 val station=visibleRadioStations[index]
                 textView.text=station?.let { com.rehab2.radio.RadioStationLabels.display(it.name, it.buttonLabel) } ?: uiText("android.radio_empty_label")
             }
-            com.rehab2.ui.RehabDesign.label(textView, 3)
+            com.rehab2.ui.RehabDesign.label(textView, 2)
+            val symbol=when(index){
+                VIDEO_TILE_INDEX -> "📺"
+                MP3_TILE_INDEX -> "🎧"
+                else -> if(visibleRadioStations[index]==null)"➖" else "📻"
+            }
+            com.rehab2.ui.pictureCaption(textView,symbol,textView.text.toString(),22)
         }
         radioTiles.forEach { tile ->
             com.rehab2.ui.RehabDesign.label(tile,2)
             tile.ellipsize=TextUtils.TruncateAt.END
-            tile.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if(resources.configuration.screenWidthDp<500) 11f else 14f)
+            tile.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if(resources.configuration.screenWidthDp<500) 9f else 11f)
         }
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {

@@ -40,8 +40,8 @@ object PatientHelp {
         val owner = if(recovery)null else AacPatientImages.store(a).currentPatientId()
         val loader = AacIconLoader()
         val speaker = if (recovery || a is com.rehab2.MainActivity) null else AacAudioPlayer(a)
-        val notice=TextView(a).apply {text=label(a,"notice");RehabDesign.text(this);setTextColor(Color.WHITE);setPadding(8,4,8,4)}
-        val fallback=if(recovery)com.rehab2.recovery.RecoverySpeech(a){notice.text=label(a,"voiceUnavailable")} else null
+        val notice=TextView(a).apply {contentDescription=label(a,"notice");text="🔊";RehabDesign.text(this);setTextColor(Color.WHITE);setPadding(8,4,8,4)}
+        val fallback=if(recovery)com.rehab2.recovery.RecoverySpeech(a){notice.contentDescription=label(a,"voiceUnavailable");notice.text="🔇"} else null
         val items = AacStarterContentV1.items().associateBy { it.id }
         val localItems by lazy { AacEditorStorage.loadItems(a).associateBy { it.id } }
         fun say(id: String) {
@@ -49,11 +49,11 @@ object PatientHelp {
             val language = if(recovery)language(a) else AacLanguageResolver.readSelectedLanguageCode(a)
             val text = L10n.text("help.urgent.$id.speech",language)
             val item = items[id]
-            notice.text=label(a,"notice")
+            notice.contentDescription=label(a,"notice");notice.text="🔊"
             val missing:()->Unit={
                 if(dialogs[a]?.isShowing==true && notice.isAttachedToWindow &&
                     (recovery || owner==AacPatientImages.store(a).currentPatientId())){
-                    notice.text=label(a,"voiceUnavailable")
+                    notice.contentDescription=label(a,"voiceUnavailable");notice.text="🔇"
                 }
             }
             if(recovery)fallback?.speak(text,language)
@@ -73,9 +73,9 @@ object PatientHelp {
                     contentDescription=label(a,"$id.label");setOnClickListener {say(id)}
                 }
                 val image=ImageView(a).apply {scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-                val text=TextView(a).apply {this.text=label(a,"$id.label");setTextColor(Color.WHITE);textSize=18f;gravity=Gravity.CENTER;RehabDesign.label(this,3);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP)}
+                val text=TextView(a).apply {this.text=label(a,"$id.label");setTextColor(Color.WHITE);textSize=18f;gravity=Gravity.CENTER;RehabDesign.label(this,3);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,12,1,android.util.TypedValue.COMPLEX_UNIT_DIP)}
                 tile.addView(image,LinearLayout.LayoutParams(-1,0,1f))
-                tile.addView(text,LinearLayout.LayoutParams(-1,0,1f))
+                tile.addView(text,LinearLayout.LayoutParams(-1,(20*a.resources.displayMetrics.density).toInt()))
                 row.addView(tile,LinearLayout.LayoutParams(0,-1,1f).apply {setMargins(3,3,3,3)})
                 // Shipped symbols remain visible even if a patient catalogue cannot be read.
                 items[id]?.imagePath?.let { path ->
@@ -91,7 +91,7 @@ object PatientHelp {
             grid.addView(row,LinearLayout.LayoutParams(-1,0,1f))
         }
         body.addView(grid,LinearLayout.LayoutParams(-1,0,1f))
-        body.addView(Button(a).apply {text=label(a,"back");RehabDesign.button(this);setOnClickListener {dialog.dismiss()}})
+        body.addView(Button(a).apply {RehabDesign.button(this);text="⬅ 🏠";contentDescription=label(a,"back");textSize=28f;setOnClickListener {dialog.dismiss()}})
         dialog.setOnDismissListener {loader.close();speaker?.release();fallback?.close();dialogs.remove(a)}
         dialogs[a]=dialog
         dialog.show()

@@ -113,14 +113,25 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
 
-        status=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
+        status=TextView(this).apply{RehabDesign.text(this);textSize=12f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
         usageNotice=if(permission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,action:()->Unit)=Button(this).apply{
-        text=label;com.rehab2.ui.RehabDesign.patientButton(this);setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
+        com.rehab2.ui.RehabDesign.patientButton(this)
+        val symbol=when(label){
+            t("favorites"),t("addFavorite")->"⭐"
+            t("removeFavorite")->"☆"
+            t("more")->"⬇"
+            t("chooseOther")->"↩"
+            t("play")->"▶️"
+            t("all")->"🎶"
+            else->if(label.startsWith("★"))"⭐" else "🎵"
+        }
+        com.rehab2.ui.pictureCaption(this,symbol,label)
+        setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
     }
     private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
-        if(tracks.isEmpty())return
+        if(tracks.isEmpty()){com.rehab2.ui.pictureCaption(status,"🎧 ∅",t("empty"),52);return}
         if(!validPicks())recommended=emptyList()
         val panel=root
         if(!favoritesOnly&&recommended.isNotEmpty()){
@@ -191,7 +202,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     private var prepared=false
     private fun buttonReady(file:java.io.File,token:Long){if(token!=generation)return;playable=file;prepared=false;playButton?.isEnabled=true;updatePlayback()}
     private fun detail(){page();val track=selected?:return
-        root.addView(TextView(this).apply{RehabDesign.text(this);text=track.displayName;textSize=23f})
+        root.addView(TextView(this).apply{RehabDesign.text(this);text=track.displayName;textSize=12f})
         cover=Cover();root.addView(cover,LinearLayout.LayoutParams(-1,dp(180)))
         playButton=button(t("play")){
             if(desiredPlay){pause()}else if(!failed){
@@ -203,13 +214,13 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
         }.apply{isEnabled=player!=null&&!failed}
         button(t(if(track.id in favorites)"removeFavorite" else "addFavorite")){toggleFavorite(track)}
         sharedButton(track)
-        val toggle=CheckBox(this).apply{RehabDesign.text(this);text=t("rhythm");textSize=21f;minHeight=dp(60);isChecked=rhythmEnabled
+        val toggle=CheckBox(this).apply{RehabDesign.text(this);text="🥁";contentDescription=t("rhythm");textSize=30f;minHeight=dp(60);isChecked=rhythmEnabled
             setOnCheckedChangeListener{_,value->rhythmEnabled=value;rhythmButton?.visibility=if(value)View.VISIBLE else View.GONE}}
         root.addView(toggle)
         rhythmButton=button(t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))){
-            if(playing&&rhythmEnabled&&rhythm.tap(SystemClock.elapsedRealtime()))rhythmButton?.text=t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this)))
+            if(playing&&rhythmEnabled&&rhythm.tap(SystemClock.elapsedRealtime()))rhythmButton?.let{com.rehab2.ui.pictureCaption(it,"👏",t("tap","count" to L10n.number(rhythm.taps,L10n.ui(this))))}
         }.apply{visibility=if(rhythmEnabled)View.VISIBLE else View.GONE}
-        root.addView(TextView(this).apply{RehabDesign.text(this);text=t("rhythmHelp");textSize=16f})
+        root.addView(TextView(this).apply{RehabDesign.text(this);text=t("rhythmHelp");textSize=11f})
         button(t("chooseOther")){releasePlayer();selected=null;picture=null;library()}
         updatePlayback()
     }
@@ -327,7 +338,7 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             },{status.text=t("storageError")})}}
     }
     private fun updatePlayback(){if(!::status.isInitialized)return
-        playButton?.text=t(if(desiredPlay)"pause" else if(ended)"again" else "play")
+        playButton?.let{com.rehab2.ui.pictureCaption(it,if(desiredPlay)"⏸" else if(ended)"🔁" else "▶️",t(if(desiredPlay)"pause" else if(ended)"again" else "play"))}
         if(!failed&&selected!=null)status.text=t(if(playing)"playing" else if(ended)"ended" else if(desiredPlay)"loading" else "paused")
         rhythmButton?.isEnabled=playing
     }
