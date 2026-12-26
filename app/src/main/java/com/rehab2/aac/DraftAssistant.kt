@@ -49,7 +49,7 @@ object DraftAssistant {
         val labels=(DevelopmentDrafts.rows(c,owner).filter{it.getString("id")!=row.getString("id")}.flatMap{DraftContent.values(it,"label").values}+
             catalog.flatMap{listOfNotNull(it.labelSl,it.labelUk)}).filter{it.isNotBlank() && it !in own}.distinct().take(400).map{it.take(160)}
         // Only existing caregiver-visible menus. yes/no and other drafts are never a parent.
-        val menus=catalog.filter{it.activeForPatient && it.children.isNotEmpty() && !it.id.startsWith("draft_") && it.id !in ReactionRules.answers}
+        val menus=catalog.filter{it.activeForPatient && DraftContent.isMenu(it) && !it.id.startsWith("draft_") && it.id !in ReactionRules.answers}
             .distinctBy{it.id}.take(60).map{JSONObject().put("id",it.id.take(80)).put("label",AacLocalizedTextResolver.resolveLabel(it,language).take(160))}
         val result=JSONObject().put("question",row.optString("question")).put("missing",row.optString("missing"))
             .put("remark",row.optString("remark")).put("catalog",JSONArray(labels)).put("menus",JSONArray(menus))

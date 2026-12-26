@@ -102,7 +102,7 @@ object DevelopmentDrafts {
         DraftContent.copyIncoming(row,JSONObject().put("content",result.getJSONObject("content")))
         if(row.optString("missing").isBlank() || row.has("remark"))row.put("missing",DraftContent.value(row,DraftContent.base(row),"label").take(200))
         val parent=result.optString("parent")
-        if(parent.isNotBlank() && LiveSuggestions.catalog(c).any{it.id==parent})row.put("parent",parent)
+        if(parent.isNotBlank() && LiveSuggestions.catalog(c).any{it.id==parent && DraftContent.isMenu(it) && !it.id.startsWith("draft_")})row.put("parent",parent)
         row.remove("remark");row.remove("aiNothing")
         val encoded=result.optString("imageJpeg")
         save(c,patient,row,false,permitted)
@@ -128,7 +128,7 @@ object DevelopmentDrafts {
             val labels=DraftContent.values(row,"label").values.map{it.trim().lowercase(Locale.ROOT)}.toSet()
             val duplicate=catalog.firstOrNull { item->(item.labelByLanguage.values+item.labelSl+item.labelUk.orEmpty()).any{it.trim().lowercase(Locale.ROOT) in labels} }
             check(duplicate==null) { fail("duplicate","label" to duplicate?.let{AacLocalizedTextResolver.resolveLabel(it,L10n.ui(c))}.orEmpty()) }
-            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
+            check(row.optString("parent").isBlank() || catalog.any { it.id==row.optString("parent") && (DraftContent.isMenu(it) || old.optString("parent")==it.id && old.optBoolean("hadApproval")) && !it.id.startsWith("draft_") && it.id !in setOf("yes","no","dont_understand") }) { fail("invalidParent") }
             check(image(c,patient,row.getString("id"))!=null) { fail("chooseImage") }
             if(!old.optBoolean("hadApproval"))preserve=true
             DraftContent.markApprovedLanguages(row,required)
@@ -198,9 +198,6 @@ object DevelopmentDrafts {
     fun image(c:Context,id:String)=image(c,owner(c),id)
     @Synchronized fun merge(c:Context,catalog:List<AacItem>):List<AacItem> {
         val approved=runCatching { rows(c).filter { row->row.optString("state")=="approved" && row.optString("id").matches(Regex("draft_[a-f0-9]{32}")) && DraftContent.complete(row,DraftContent.approvedLanguages(row)) } }.getOrDefault(emptyList())
-        val additions=approved.map(DraftContent::toItem)
-        return catalog.map { item->val children=additions.filter { it.parentId==item.id }.map { it.id }
-            if(children.isEmpty())item else item.copy(children=(item.children+children).distinct(),opensSubicons=true)
-        }+additions
+        return DraftContent.append(catalog,approved.map(DraftContent::toItem))
     }
 }
