@@ -172,7 +172,7 @@ globalThis.RehabPlay=(()=>{
    if(!owner)line(name('menu'),'lead');
    const menu=owner?line('','menu'):board;
    if(local&&saved)btn('▶ '+title(saved.kind),()=>{solo=saved;reported=false;localHints=0;resumed=true;spent=0;started=performance.now();render();},menu).setAttribute('aria-label',name('resume'));
-   for(const k of E.kinds.filter(permitted)){const b=btn(title(k),()=>create(k),menu);if(owner)b.setAttribute('aria-label',name(k));}
+   for(const k of E.kinds.filter(permitted)){const b=btn(title(k),()=>create(k,actor()),menu);if(owner)b.setAttribute('aria-label',name(k));}
    return;
   }
   if(!g){
