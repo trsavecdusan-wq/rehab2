@@ -222,6 +222,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         }
         val rounds=choice(t("screen.learningsettings.98e5af662100"),(1..10).map{"$it"},data.getInt("rounds")-1)
         val minutes=choice(t("screen.learningsettings.57e630533d53"),(1..60).map{"$it"},data.getInt("minutes")-1)
+        val seconds=listOf(5,8,10,15,20,30,45,60)
+        val wait=choice(if(userLanguage()=="uk")"Час на відповідь (с)" else "Čas za odgovor (s)",seconds.map{it.toString()},seconds.indexOf(data.optInt("answerSeconds",10)).coerceAtLeast(0))
         val delayValues=listOf(0,300,600,1000,2000,3000)
         val delay=choice(t("screen.learningsettings.19610c4206f5"),delayValues.map{"$it"},delayValues.indexOf(data.optInt("responseDelayMs",300)))
         val intervalValues=listOf(0,30,60,120,240)
@@ -232,6 +234,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         button(t("screen.learningsettings.a3d10ceb9091")){val new=JSONObject(data.toString()).put("enabled",enabled.isChecked).put("instructionLanguage",languages[instructions.selectedItemPosition])
             .put("wordLanguage",languages[words.selectedItemPosition]).put("level",starts[level.selectedItemPosition]).put("maximum",limits[maximum.selectedItemPosition]).put("manual",manual.isChecked)
             .put("rounds",rounds.selectedItemPosition+1).put("minutes",minutes.selectedItemPosition+1).put("responseDelayMs",delayValues[delay.selectedItemPosition]).put("suggestionMinutes",intervalValues[interval.selectedItemPosition])
+            new.put("answerSeconds",seconds[wait.selectedItemPosition])
             new.put("allowed",JSONArray(permissions.filterValues{it.isChecked}.keys.toList()))
             work({repo.saveSettings(owner,new)}){data=new;menu()}
         }

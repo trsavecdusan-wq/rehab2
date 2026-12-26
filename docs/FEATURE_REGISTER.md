@@ -2,6 +2,8 @@
 
 [Trajne razširitve po 1094](EXTENSION_REGISTER.md) imajo ločene ID in sprejemna merila. Osnovnih 60 vrstic ostane obveznih.
 
+Pregled različice 1.2.1108 · P-005 za izvora 11280 in 11294. Redna koda 11296 in ločena povratna APK-ja 11297 z izvorno vsebino 1092 ali 1106. Ohranjenih je 60 zahtev in 28 razširitev. AAC02 in SYNC03 ostaneta odprta. Fizični sprejem, podpis in namestitev še niso odobreni.
+
 Pregled različice 1.2.1106 · P-004 za izvor 1.2.1092 / 11280. Redna koda 11294, povratna 11295 z vsebino 1092. Vseh 60 zahtev in 28 razširitev ohranja dosedanje dokaze in odprte pogoje. AAC02 in SYNC03 ostaneta odprta. Ni samodejne menjave ikon, podmenijev, osebnih slik, postavitve ali povezav. Preveri vsako napravo posebej pred prehodom in po njem. Brez odobritve podpisa ali namestitve.
 
 Pregled različice 1.2.1104 · 11292 / 11293 za združljivost s povrnitvijo kontakta 868. Pri branju ohranimo preverjeni šifrirani vhod za starega odjemalca. S0.6 in DIST01 ostajata odprta do potrjenega para in preizkusa podatkov na napravi. Vseh 60 zahtev in 28 razširitev ostaja v evidenci.

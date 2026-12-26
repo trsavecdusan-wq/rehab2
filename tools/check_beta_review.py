@@ -54,7 +54,10 @@ if (pkg != "com.rehab2" or code != 11290 or slot["recoveryCode"] != code+1 or
 previous_pair = (11292, 11293)
 if previous_pair != (slot["recoveryCode"] + 1, slot["recoveryCode"] + 2):
     raise SystemExit("Previous 1104 reservation changed")
-label, code, companion = "1.2.1106", 11294, 11295
+prior=json.loads((root / "docs/BETA_1_RESERVATION_1106.json").read_text(encoding="utf-8"))
+previous_pair=(prior["target"][2],prior["recovery"][2])
+if previous_pair != (11294,11295): raise SystemExit("Previous 1106 reservation changed")
+label, code, companion = "1.2.1108", 11296, 11297
 if (code != previous_pair[1] + 1 or code % 2 or companion != code + 1 or
     not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
     not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):

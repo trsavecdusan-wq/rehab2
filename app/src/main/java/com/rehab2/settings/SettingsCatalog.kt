@@ -59,7 +59,7 @@ object SettingsCatalog {
         s("maximum","learning",Kind.INTEGER,4,2,6),
         s("manual","learning",Kind.BOOLEAN,false),
         s("rounds","learning",Kind.INTEGER,3,1,10),
-        s("minutes","learning",Kind.INTEGER,10,1,60,unit="min"),
+        s("minutes","learning",Kind.INTEGER,5,1,60,unit="min"),
         s("responseDelayMs","access",Kind.INTEGER,300,0,3000,unit="ms"),
         s("suggestionMinutes","learning",Kind.ENUM,"0",choices=listOf("0","30","60","120","240"),unit="min"),
         s("source","speech",Kind.ENUM,"synth",choices=listOf("synth","recording","familiar")),
