@@ -23,6 +23,16 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 
 **PR #7 je združen v 7f3131fb.** Pregledan je bil e009a391. Obe prejšnji napaki sta bili kopiji prevodov, prevajanje je uspelo. Popravki pregleda 8099880777 vključujejo nadomestni glas istega jezika in shranjen zvok, nepremično tipko 84 dp s 16 sp, največ dve vrstici podlage, polnoč ter začetek odštevanja šele po omogočenih slikah. Zadnji uspešni preizkus pred združitvijo je 51988341701. Izveden je tools/sync-localization.py. Na GitHubu preveri skladnost, obe poti in posnetke iz združene kode. Opravilo 51989246069 je pred združitvijo, ne podpisuj njegovih datotek. Premor tujega predvajalnika ne potrjuje sprostitve pomnilnika.
 
+**Po združitvi · veljavno za kodo 9e407100.** [Preverjanje in prevajanje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/51989681001) sta uspela. Zasebna gradnja [51989754755](https://github.com/trsavecdusan-wq/novarehab-trial/actions/runs/51989754755) uporablja potek 6a3deb64 na codex/p005-build-5. Dodatni preizkus 51991122589 uporablja isti vhod. Naslednji korak je pregled posnetkov in rezultatov obeh poti.
+
+| Vhod za pregled | SHA-256 pred zaščitenim podpisom |
+| --- | --- |
+| 1.2.1108 / 11296 | `5e19d4a670ed3006a507398516951864eaeeff561b5e3e31a57f16803671d0dc` |
+| 11280 → povrnitev 1.2.1092 / 11297 | `afa67c6f31e32f972abe08c224bfac198f04a3d5f25f53ee0f78ead85d4e8cb8` |
+| 11294 → povrnitev 1.2.1106 / 11297 | `c1b4813325b8bdf356944add1040249571e2f3dd7ccad7545b166d50cd4d45a9` |
+
+Začasni preizkusni podpisi niso primerni za naprave. V obeh arhivih `P005-STAGE-FROM-<izvor>` primerjaj odtisa datotek reviewed.apk in reviewed-recovery.apk z vrsticama za ustrezen izvor. Ob izteku hrambe ali razliki ponovi gradnjo, preizkuse in odobritev za nove odtise.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.
