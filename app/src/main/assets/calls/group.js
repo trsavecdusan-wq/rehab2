@@ -4,7 +4,7 @@
 // second ordinary call, on a contact's phone it is the direct contact link.
 globalThis.GroupCall=(()=>{
  const videos=$('videos'),head=$('callHead');
- let tile=null,people=[],microphoneOn=true,greeted=false,listed=false,asked=0,choice=null,failed='',heard='',agreed='',agreeing=false;
+ let tile=null,people=[],microphoneOn=true,greeted=false,listed=false,asked=0,choice=null,failed='',heard='',agreed='',agreeing=false,retryAt=0;const tries=new Map();
  const tablet=()=>cfg.role==='patient';
  const make=(tag,props={},parent)=>{const e=Object.assign(document.createElement(tag),props);parent?.append(e);return e;};
  const add=make('button',{id:'groupAdd',type:'button',textContent:'➕',hidden:true});
@@ -78,14 +78,26 @@ globalThis.GroupCall=(()=>{
  }
  function frame(owner,config){
   const f=make('iframe',{allow:'camera; microphone; autoplay',title:config.name||'REHAB'});
-  f.onload=()=>{
-   const child=f.contentWindow;if(tile!==owner||stopped||typeof child?.boot!=='function')return;
+  // A frame that does not load or cannot be isolated ends only the third link.
+  const broken=()=>{
+   clearTimeout(limit);if(tile!==owner||stopped||owner.child)return;
+   diag('GROUP_FAILED',{error:'FRAME'});
+   if(owner.link){const n=(tries.get(owner.link)||0)+1;tries.set(owner.link,n);retryAt=Date.now()+3000;if(n>=3)failed=owner.link;}
+   close(!owner.link);
+  };
+  const limit=setTimeout(broken,GroupCall.frameLimit||20000);
+  f.onerror=broken;
+  f.onload=()=>{try{load();}catch{owner.child=null;broken();}};
+  const load=()=>{
+   const child=f.contentWindow;if(tile!==owner||stopped)return;
+   if(typeof child?.boot!=='function'){broken();return;}
    Object.defineProperty(child,'NativeCall',{value:bridge(owner,child),configurable:true,writable:true});
    // One camera and one microphone. The frame gets copies, never a second capture.
    Object.defineProperty(child.navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
     if(!stream)throw new child.DOMException('','NotReadableError');
     return new child.MediaStream(stream.getTracks().map(t=>t.clone()));}});
-   child.document.body.classList.add('embedded');owner.child=child;
+   if(child.NativeCall===globalThis.NativeCall)throw Error('bridge');
+   child.document.body.classList.add('embedded');owner.child=child;clearTimeout(limit);
    // The frame has no game of its own. On the tablet it only carries the guest's moves.
    const play=config.role==='patient';
    child.RehabPlay={boot(){},connection(){},close(){},opened(){if(play&&tile===owner)RehabPlay.setGuest(m=>child.groupPlay(m));},
@@ -127,7 +139,7 @@ globalThis.GroupCall=(()=>{
    if(!greeted)greeted=say({op:'hello'});
    const link=r.mesh?.id;
    if(tile&&tile.link!==link)close(false);
-   if(!tile&&link&&link!==failed&&started){
+   if(!tile&&link&&link!==failed&&started&&Date.now()>=retryAt){
     dismiss();const opened=open({link});
     frame(opened,{id:link,role:'peer',caller:r.mesh.offer?'peer':'patient'});
    }

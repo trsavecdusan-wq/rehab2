@@ -23,7 +23,7 @@ class CallGroup(private val activity:Activity,private val call:CallNetwork.Activ
     fun request(action:String,body:JSONObject,onCall:(okhttp3.Call)->Unit):JSONObject {
         verify()
         return when(action){
-            "guestContacts"->contacts()
+            "guestContacts"->contacts(onCall)
             "guestStart"->{
                 val key=body.getString("contact").takeIf{it!=call.contact && it in allowed()}?:error("GUEST_NOT_ALLOWED")
                 val result=CallNetwork.request(activity,"start",JSONObject().put("contact",key).put("join",call.id),onCall)
@@ -45,15 +45,18 @@ class CallGroup(private val activity:Activity,private val call:CallNetwork.Activ
     }
 
     /** Only contacts that the caregiver allowed and whose phone is already paired. */
-    private fun contacts():JSONObject {
+    private fun contacts(onCall:(okhttp3.Call)->Unit):JSONObject {
+        val rows=CallNetwork.request(activity,"status",onCall=onCall).optJSONArray("contacts")?:JSONArray()
+        // The answer may arrive after a hang-up, a profile change or a withdrawn permission.
+        verify()
         val local=allowed()
-        val rows=CallNetwork.request(activity,"status").optJSONArray("contacts")?:JSONArray()
         val paired=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}
             .filter{it.optBoolean("approved")&&it.optBoolean("outgoing")}.map{it.optString("contact")}.toSet()
         val result=JSONArray()
         local.filterKeys{it in paired}.entries.sortedBy{it.value.name.lowercase()}.take(12).forEach{(key,contact)->
             result.put(JSONObject().put("key",key).put("name",contact.name).put("image",picture(key)))
         }
+        verify()
         return JSONObject().put("contacts",result)
     }
     private fun picture(key:String):String = runCatching {

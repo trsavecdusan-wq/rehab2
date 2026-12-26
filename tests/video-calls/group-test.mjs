@@ -120,6 +120,14 @@ try{
   await T.locator('#groupTile').waitFor({state:'detached',timeout:20000});await A.locator('#groupTile').waitFor({state:'detached',timeout:20000});
   await live(T,'after guest left');assert.equal(await A.evaluate(()=>window.testEnded),undefined);
   assert.equal(await T.evaluate(()=>stream.getTracks().every(t=>t.readyState==='live'&&t.enabled)),true);step('guest leaves, first call continues');
+  // A frame that cannot load ends only the third link and leaves room for another try.
+  await T.evaluate(()=>{GroupCall.frameLimit=2500;});
+  await T.route('**/call.html',r=>r.request().frame()===T.mainFrame()?r.fallback():r.fulfill({contentType:'text/html',body:'<p></p>'}));
+  await T.locator('#groupAdd').click();await T.locator('#groupChoice .people button').nth(1).click();
+  await T.waitForFunction(()=>events.some(e=>e.startsWith('GROUP_FAILED')),null,{timeout:15000});
+  await T.locator('#groupTile').waitFor({state:'detached',timeout:15000});await live(T,'after a broken frame');
+  await T.unroute('**/call.html');await T.evaluate(()=>{delete GroupCall.frameLimit;});
+  step('a broken third window leaves the first call running');
   await T.locator('#groupAdd').click();await T.locator('#groupChoice .people button').nth(1).click();
   let again;for(let i=0;i<40&&again?.state!=='ringing';i++){again=await phone('cene','poll');await new Promise(r=>setTimeout(r,250));}
   await phone('cene','accept',{id:again.id});
