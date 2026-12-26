@@ -52,10 +52,14 @@ Ob vsaki različici preglej odprte vrstice docs/FEATURE_REGISTER.md in dokaze, p
 - Najprej preveri tools/Invoke-RehabLightCheck.ps1 -Task Status. Lokalne preglede izvajaj zaporedno. Za Git, Devices in Register uporabi isto orodje s parametrom -Task. Počakaj na izhod vseh procesov posameznega opravila. Ob opozorilu o pomnilniku, CPE, disku, Javi ali emulatorju zadrži dodatne preizkuse. Dovoljena ostaneta samo lahka diagnostika in varovanje sprememb. Ne zapiraj nepovezanih procesov.
 - Po izpadu najprej zavaruj nedokončane spremembe. Ne izvajaj clean, reset, samodejnega brisanja ali povrnitve. Za merila in ločitev podatkov glej docs/WORKSTATION_SAFETY.md.
 
-## BETA 1 · 60 zahtev in omejitev do potrditve varnosti
+## BETA 1 · 60 zahtev in dovoljena fizična faza
 
 - Vseh 60 zahtev obravnavaj v enem procesu. Loči programske vrzeli, avtomatizirane dokaze, meritve na napravah, zunanje pogoje in uporabnikov sprejem. Blokada ene naloge naj ne ustavi neodvisnih nalog.
-- Dokler varnost računalnika ni potrjena in fizična faza dovoljena, delaj samo oddaljeno s sintetičnimi podatki. Brez lokalnih ukazov, ADB, naprav, produkcijskih ključev in namestitev. To ima prednost pred postopkom na delovni postaji in splošnim navodilom za namestitev.
+- **Odločitev lastnika, 26. 12. 2026.** Lastnik je po več varnostnih pregledih potrdil varnost računalnika in dovolil fizično fazo. S tem je pogoj o varnosti delovne postaje v tem in drugih dokumentih izpolnjen. Lastnika o tem ne sprašuj znova, razen ob novem konkretnem varnostnem znaku. Ta odločitev ima prednost pred starejšimi zapisi o čakanju na potrditev postaje.
+  - Brez dodatnega vprašanja: branje modela, različice, podpisa in prostora na priključenih napravah prek ADB ter izdelava in preverjanje šifrirane kopije po obstoječem postopku.
+  - Po eni izrecni potrditvi lastnika za vsako napravo: namestitev ločene aplikacije Rehab TEST ali nadgradnja com.rehab2. To velja tudi namesto splošnega navodila o samodejni namestitvi na vse priključene naprave. Pred nadgradnjo com.rehab2 ostanejo obvezni ustrezen podpis, višja koda, sveža preverjena kopija in ustrezna pot povrnitve.
+  - Še vedno prepovedano: odstranitev aplikacije, brisanje podatkov, izpis ali prenos ključev v nešifrirani obliki, obvod PIN-a, sprememba zaklepa Androida in javni OTA. Redni podpis ostane v zaščitenem okolju GitHub.
+  - Gradnje ostanejo na GitHubu zaradi omejenega pomnilnika računalnika.
 - Izvedi ciljne funkcionalne in varnostne preizkuse na gostovanih izvajalnikih GitHub Actions. Združi povezane spremembe. APK pripravi šele ob preverjeni celoti po regresiji, brez vmesnih APK za posamične popravke. Brez združitve v main ali javnega OTA brez odobritve.
 - Po potrditvi varnosti in začetku fizične faze za vsako ustrezno podpisano redno testno različico uporabi zgornje pogoje za SM-X306B, VOG-L29 in SM-T575. Za vsako napravo posebej preveri podpis, različico, kopijo in povrnitev. Ohranitev vseh pacientovih podatkov ima prednost.
 
