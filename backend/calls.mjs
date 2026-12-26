@@ -118,8 +118,7 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
     const phoneKey=grouped&&!device?'phone:'+credentialHash:null;
     const limitKey=grouped&&device?'tablet:'+principal:phoneKey&&limits.has(phoneKey)?phoneKey:owner;
     const bucket=limits.get(limitKey)||{count:0,until:now()+60000};
-    // Charge each request at the rate in effect when it arrived. Leaving a
-    // group must not retroactively triple the cost of the earlier polls.
+    // Price polls on arrival so leaving a group never triples the cost of past polls.
     const cost=540/group.limit(owner);
     if(bucket.count+cost>540)fail(429,'Slow down');
     bucket.count+=cost;
