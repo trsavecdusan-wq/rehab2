@@ -51,8 +51,11 @@ if (pkg != "com.rehab2" or code != 11290 or slot["recoveryCode"] != code+1 or
     raise SystemExit("Previous version reservation changed")
 
 # Next consecutive pair. Historical records remain immutable.
-label, code, companion = "1.2.1104", 11292, 11293
-if (code != slot["recoveryCode"] + 1 or code % 2 or companion != code + 1 or
+previous_pair = (11292, 11293)
+if previous_pair != (slot["recoveryCode"] + 1, slot["recoveryCode"] + 2):
+    raise SystemExit("Previous 1104 reservation changed")
+label, code, companion = "1.2.1106", 11294, 11295
+if (code != previous_pair[1] + 1 or code % 2 or companion != code + 1 or
     not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
     not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):
     raise SystemExit("Check regular and recovery reservations before next candidate")

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "source": [
+    "com.rehab2",
+    "1.2.1092",
+    11280
+  ],
+  "sourceCommit": "8c5cf87968423761a24c74575ef9c3e0e40a4f86",
+  "target": [
+    "com.rehab2",
+    "1.2.1106",
+    11294
+  ],
+  "recovery": [
+    "com.rehab2",
+    "1.2.1092",
+    11295
+  ],
+  "approvedForSigning": false,
+  "approvedForInstall": false,
+  "approvedForPublication": false
+}
