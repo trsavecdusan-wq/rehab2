@@ -60,6 +60,7 @@ internal object ScheduledReports {
             val events=com.rehab2.rehabilitation.GuideExchange.report(repo.db,owner,from,to)
             val measured=measuredMs(guide.intervals(from,to).values.flatten(),from)
             val enabled=consent.enabled
+            val learned=if(enabled)ReactionStore(repo.db,owner).state() else null
             check(owner==LiveReporting.owner(c) && guide.permission()==consent)
             L10n.supported().associateWith{lang->
                 fun n(v:Number)=L10n.number(v,lang)
@@ -74,11 +75,21 @@ internal object ScheduledReports {
                         "stops" to n(events.count{it.optString("outcome") in setOf("STOPPED","DECLINED")}),
                         "music" to n(events.count{it.optString("module")=="music" && it.optString("outcome")=="PLAYED"}),
                         "video" to n(events.count{it.optString("module")=="video"})))
+                    if(learned!=null)append(learning(learned,from,to,lang))
                 }
             }
         }
     }
 
+    /** Counts of her own answers. A movement is reported, never translated into a wish. */
+    internal fun learning(state:org.json.JSONObject,from:Long,to:Long,lang:String)=buildString {
+        val yes=ReactionRules.reliability(state,"yes",from,to)
+        val no=ReactionRules.reliability(state,"no",from,to)
+        if(yes.second+no.second>0)append("\n"+L10n.text("summary.checks",lang,"yes" to "${yes.first}/${yes.second}","no" to "${no.first}/${no.second}"))
+        for((movement,counts) in ReactionRules.observed(state,from,to))append("\n"+L10n.text("summary.movement",lang,
+            "movement" to L10n.text("screen.review.movement."+movement,lang),"yes" to (counts["yes"]?:0).toString(),
+            "no" to (counts["no"]?:0).toString(),"unclear" to (counts["dont_understand"]?:0).toString()))
+    }
     fun tick(c:Context,owner:String,queue:(String,String,Long,Long,List<String>,Map<String,String>)->Boolean) {
         if(owner!=LiveReporting.owner(c))return
         val p=LiveReporting.prefs(c)

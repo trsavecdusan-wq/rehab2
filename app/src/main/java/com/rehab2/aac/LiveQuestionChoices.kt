@@ -30,9 +30,15 @@ object LiveQuestionChoices {
     private val learning=mutableMapOf<Long,AnswerMemory>()
     @Volatile private var replyEpoch=0L
     private var completion:((String)->Unit)?=null
+    private class Check(val answer:String,val subject:String,val language:String,val actor:Long,val permit:QuestionChoiceState.Permission,val at:Long)
+    private var planned:Check?=null
+    private var checking:Pair<Long,Check>?=null
+    private val checks=ArrayDeque<Long>()
+    private var source:Context?=null
+    fun isCheck(batch:QuestionChoiceState.Batch?)=batch!=null && batch.endedAt==checking?.first
     fun reset(patient:String="",sessionId:String="") {
         check(Looper.myLooper()==Looper.getMainLooper())
-        completion=null;replyEpoch++
+        completion=null;replyEpoch++;planned=null;checking=null
         previousUtterance=-1L;samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();items.clear();session=sessionId;state.reset(patient)
         com.rehab2.rehabilitation.ChoiceOrigin.forget()
     }
@@ -40,6 +46,7 @@ object LiveQuestionChoices {
     fun clear(reason:String) {
         if(reason!="answer_completed")replyEpoch++
         if(state.current!=null)LiveTestSession.record("question_dismissed",reason)
+        planned=null;checking=null
         completion=null
         previousUtterance=-1L;samples.clear();learning.clear();revision++;cutoff=SystemClock.elapsedRealtime();state.clear();items.clear()
     }
@@ -49,6 +56,7 @@ object LiveQuestionChoices {
     fun questionActive()=state.current!=null
     fun transcript(c:Context,text:String,startMs:Long,endMs:Long,owner:String,sessionId:String,audio:org.json.JSONObject?,permitted:()->Boolean) {
         // Called on main only after capture-generation, foreground and speech-overlap checks.
+        source=c.applicationContext
         val endedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-endMs)
         val startedAt=SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-startMs)
         if(owner!=state.patient || sessionId!=session || startedAt<cutoff || endedAt<=cutoff || state.isAnswering()) {
@@ -85,6 +93,8 @@ object LiveQuestionChoices {
                 }
                 if(decision==null || memory?.active()==false)return@post // Ordinary conversation never replaces a pending question.
                 LiveTestSession.observationWithContext("question_recognized",text,startMs,L10n.message("monitor.system.recognized","language" to decision.language))
+                ReactionLog.question(c,owner,endedAt)
+                LiveCapture.lookNow()
                 LiveTestSession.observationWithContext("question_ended","",endMs,L10n.message("monitor.system.questionEnded","start" to startMs,"end" to endMs))
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())
                 if(decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))
@@ -103,6 +113,7 @@ object LiveQuestionChoices {
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
                 if(discover() && (decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))) io.execute {
                     runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs,::discover) }
+                    DraftAssistant.run(c,owner,::discover)
                 }
             }
         }
@@ -114,6 +125,7 @@ object LiveQuestionChoices {
             return false
         }
         revision++;cutoff=SystemClock.elapsedRealtime()
+        verify(batch,id,permit)
         val memory=learning[batch.endedAt]
         learning.clear()
         if(memory!=null)
@@ -130,7 +142,52 @@ object LiveQuestionChoices {
         if(!state.isAnswering())return
         completion?.invoke(kind)
         LiveTestSession.record("question_answer_$kind", "id=${state.current?.serial}")
+        val next=planned.takeIf{kind=="completed"}
+        planned=null
         clear("answer_$kind")
+        if(next!=null)offerCheck(next)
+    }
+    private fun verify(batch:QuestionChoiceState.Batch,id:String,permit:QuestionChoiceState.Permission) {
+        val c=source
+        val running=checking
+        planned=null;checking=null
+        if(c==null)return
+        if(running!=null && running.first==batch.endedAt){
+            val check=running.second
+            val ok=AnswerCheck.agrees(check.answer,check.subject,id)
+            ReactionLog.checked(c,batch.patient,check.actor,check.answer,ok,check.at)
+            LiveTestSession.record("answer_checked","answer=${check.answer}; subject=${check.subject}; picked=$id; agrees=$ok")
+            return
+        }
+        val subject=AnswerCheck.subject(batch.options)?:return
+        if(id !in setOf("yes","no") || !LiveCaptureSettings.load(c).checkAnswers || !AnswerCheck.due(checks.toList(),SystemClock.elapsedRealtime()))return
+        val actor=com.rehab2.rehabilitation.ChoiceOrigin.ticket(batch.patient)?:return
+        planned=Check(id,subject,batch.language,actor,permit,System.currentTimeMillis())
+    }
+    /** Two pictures of the same kind. Any new question, stop or change of person takes precedence. */
+    private fun offerCheck(check:Check) {
+        val c=source?:return
+        val epoch=revision
+        val patient=state.patient
+        main.postDelayed({
+            if(epoch!=revision || state.current!=null)return@postDelayed
+            io.execute {
+                val catalog=runCatching{LiveSuggestions.answerCatalogue(c)}.getOrDefault(emptyMap())
+                main.post offer@{
+                    val ids=AnswerCheck.options(check.subject,catalog.keys,checks.size)?:return@offer
+                    if(epoch!=revision || state.current!=null || state.patient!=patient || !check.permit.active() ||
+                        !com.rehab2.rehabilitation.ChoiceOrigin.accepts(patient,check.actor) ||
+                        !LiveCaptureSettings.load(c).let{it.showAnswers && it.checkAnswers})return@offer
+                    val now=SystemClock.elapsedRealtime()
+                    if(!state.offer(patient,"check:"+now,check.language,ids,now))return@offer
+                    items.attach(now,catalog,QuestionChoiceState.Permission{check.permit.active()})
+                    checking=now to check
+                    while(checks.size>=64)checks.removeFirst()
+                    checks.addLast(now)
+                    changed()
+                }
+            }
+        },1200L)
     }
     fun speechText(item:AacItem,language:String):String? {
         if(language !in setOf("sl","uk") || language !in L10n.supported())return null

@@ -79,7 +79,7 @@ object LiveTestSession {
         if ((kind in setOf("tap", "communicator_event", "page_shown", "input_ready", "question_selected", "question_rejected") || kind.startsWith("question_answer_")) &&
             !com.rehab2.aac.ai.AacObservation.isEnabled(context)) return
         if (SystemClock.elapsedRealtime() >= expires) { clear(); return }
-        if (kind == "tap") tap++
+        if (kind == "tap") { tap++; ReactionLog.answer(context,patient,detail) }
         if (events.size >= 2000) events.removeAt(0)
         append(Event(SystemClock.elapsedRealtime() - started, kind, detail.take(2000), tap,presentation=presentation))
     }

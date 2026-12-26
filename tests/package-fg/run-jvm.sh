@@ -13,6 +13,8 @@ test -n "$stdlib"
 cp="app/build/tmp/kotlin-classes/debug:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:$json:$stdlib"
 javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/OutboxScopeTest.java
 java -cp "build/package-fg-jvm:$cp" OutboxScopeTest
+javac -encoding UTF-8 -cp "$cp" -d build/package-fg-jvm tests/package-fg/ReactionRulesTest.java
+java -cp "build/package-fg-jvm:$cp" ReactionRulesTest
 # Isolate the synthetic store and Android Base64 stand-in from all other tests.
 mkdir -p build/guide-jvm
 zxing=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.zxing/core/3.5.3" -name 'core-3.5.3.jar' -print -quit)

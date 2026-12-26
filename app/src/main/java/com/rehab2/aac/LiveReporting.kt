@@ -14,6 +14,8 @@ import java.util.concurrent.Executors
 
 /** Bounded private outbox. Sending is opt-in and uses existing recipients; never includes raw media. */
 object LiveReporting {
+    @Volatile private var activeProposal:okhttp3.Call?=null
+    fun stopProposalDelivery(){ activeProposal?.cancel() }
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var context: Context? = null
@@ -248,6 +250,9 @@ object LiveReporting {
                     valid={ScheduledReports.allowed(c,patient,type,stamp,targets)})
             }
         }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
+        runCatching { ProposalMail.tick(c,patient){id,body,images->
+            put(c,patient,id,"proposal",body,images,valid={owner(c)==patient && ProposalMail.enabled(c)})
+        } }.onFailure { status=L10n.message("screen.monitor.425532bfd936").copy(failed=true) }
         val events = File(folder, "pending-events.json")
         if (events in list(c,folder)) {
             if (!preferences.getBoolean("events", false)) retire(c,events)
@@ -306,6 +311,7 @@ object LiveReporting {
                 if(!summary && kind!="call")return when(kind){
                     "startup" -> preferences.getBoolean("startup",false)
                     "events" -> preferences.getBoolean("events",false)
+                    "proposal" -> ProposalMail.enabled(c)
                     "test" -> true
                     else -> false
                 }
@@ -351,6 +357,8 @@ object LiveReporting {
                 request.remove("firstAttempt")
                 if(summary) request.put("summaryKind",kind)
                 else if(kind=="events") request.put("stream","events")
+                // The mail service accepts draft pictures only with this existing kind.
+                else if(kind=="proposal") request.put("kind","call")
                 val outgoing=com.rehab2.data.ProfileExchange.current(c,patient)
                 check(MailShelf.matches(row,MailShelf.route(patient,
                     outgoing?.device ?: checkNotNull(LiveBackend.tabletFingerprint(c)),outgoing)))
@@ -374,6 +382,7 @@ object LiveReporting {
                 check(revision%2L==0L && approved())
                 val result = LiveBackend.request(c, "/v1/delivery/report", request, track = false,
                     boundOrigin=LiveBackend.CALL_SERVER,onCall={
+                        if(kind=="proposal")activeProposal=it
                         check(LiveBackend.bindingRevision()==revision && approved())
                     })
                 check(result.optString("state") == "accepted")
@@ -386,6 +395,8 @@ object LiveReporting {
                     row.put("state", "error").put("attempts", attempt).put("nextAt", System.currentTimeMillis() + minOf(3600000L, 30000L * (1L shl minOf(attempt, 6))))}
                 status = if (e is LiveBackend.HttpFailure && e.code in setOf(403, 404, 503) || e is com.rehab2.settings.L10n.Failure)
                     com.rehab2.settings.L10n.message("screen.monitor.12a2da930219").copy(failed=true) else com.rehab2.settings.L10n.message("screen.monitor.807d54a4e31a").copy(failed=true)
+            } finally {
+                if(kind=="proposal")activeProposal=null
             }
             save(c,file, row)
         }

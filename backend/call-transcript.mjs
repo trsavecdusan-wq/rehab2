@@ -5,6 +5,7 @@ const stringSchema={type:'string'};
 const objectSchema=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const languageSchema=value=>objectSchema(Object.fromEntries(supportedLanguages.map(language=>[language,value])));
 const boundedText=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
+export const draftKit={fields:draftFields,objectSchema,languageSchema,boundedText,legacyDraft:content=>legacyDraft(content)};
 // Old APKs still read these aliases. New clients use the language-keyed content;
 // this compatibility adapter does not select a report's language.
 function legacyDraft(content){return {labelSl:content.sl.label,labelUk:content.uk.label,

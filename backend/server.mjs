@@ -7,11 +7,12 @@ import {publicPaths,publicPage} from './public-pages.mjs';
 import {pageLanguage,supportedLanguages} from './localization.mjs';
 import {createUsage} from './ai-usage.mjs';
 import {createCalls} from './calls.mjs';
+import {createDrafter} from './ai-draft.mjs';
 import {callPageFor} from './call-page.mjs';
 const hash = x => createHash('sha256').update(x).digest('hex');
 const equal = (a,b) => a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||'').split(','), apiKey=process.env.OPENAI_API_KEY,
-  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), profiles=createProfileSync(), usage=createUsage({now}), workspace=null, calls=createCalls({usage})}={}) {
+  audioModel=process.env.TRANSCRIBE_MODEL||'gpt-transcribe', visionModel=process.env.VISION_MODEL||'gpt-4.1-mini', fetcher=fetch, now=Date.now, delivery=createDelivery(), profiles=createProfileSync(), usage=createUsage({now}), workspace=null, calls=createCalls({usage}), draft=createDrafter({usage,apiKey,fetcher})}={}) {
   const sessions=new Map(), quota=new Map();const readyAt={audio:0,vision:0};
   async function upstream(path, options={}) {
     const signal=options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000);
@@ -80,6 +81,11 @@ export function createBackend({deviceHashes=(process.env.DEVICE_TOKEN_SHA256||''
       if(req.method==='POST'&&req.url==='/v1/usage'){
         if(!device)return send(403,{error:'Device credential required'});
         return send(200,await usage.read(owner));
+      }
+      if(req.method==='POST'&&req.url==='/v1/drafts'){
+        if(!device)return send(403,{error:'Device credential required'});
+        const gone=new AbortController();res.once('close',()=>gone.abort());
+        const result=await draft({owner,body,signal:gone.signal});return send(200,result);
       }
       if(req.method==='POST' && /^\/v1\/profile\/(binding|changes|push|catalog)$/.test(req.url||'')){
         if(!device)return send(403,{error:'Device credential required'});
