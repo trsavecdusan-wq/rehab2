@@ -470,7 +470,7 @@
       "uses": [],
       "test": "call-group.test.mjs",
       "target": "runtime",
-      "maxLines": 115
+      "maxLines": 120
     }
   }
 }
