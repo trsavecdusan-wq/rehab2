@@ -20,6 +20,6 @@ object SpokenClock {
             return "Зараз $hour година"+(if(m==0) "" else " і "+number(m,true)+" "+suffix)+"."
         }
         val suffix=when(m){1->"minuta";2->"minuti";3,4->"minute";else->"minut"}
-        return "Ura je "+number(h,false)+(if(m==0) "" else " in "+number(m,false)+" "+suffix)+"."
+        return "Ura je "+(if(h==0)"polnoč" else number(h,false))+(if(m==0) "" else " in "+number(m,false)+" "+suffix)+"."
     }
 }

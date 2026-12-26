@@ -111,7 +111,9 @@ object RehabDesign {
     @Suppress("DEPRECATION")
     private fun fits(view: TextView, size: Float): Boolean {
         val width = view.width - view.compoundPaddingLeft - view.compoundPaddingRight
-        val height = view.height - view.compoundPaddingTop - view.compoundPaddingBottom
+        val available=if(view.layoutParams?.height==android.view.ViewGroup.LayoutParams.WRAP_CONTENT && view.parent is android.widget.FrameLayout)
+            (view.parent as View).height else view.height
+        val height = available - view.compoundPaddingTop - view.compoundPaddingBottom
         if (width <= 0 || height <= 0) return false
         val text = (view.transformationMethod?.getTransformation(view.text, view) ?: view.text).toString()
         val paint = TextPaint(view.paint).apply { textSize = size }

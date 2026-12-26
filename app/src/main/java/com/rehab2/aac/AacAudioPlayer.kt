@@ -77,6 +77,9 @@ class AacAudioPlayer(
     private var requestedLanguage = "sl"
     private var requestedLocalOnly = false
     private var urgentUnavailable: (() -> Unit)? = null
+    private var localRescue:(()->Boolean)?=null
+    private var failedLocal:String?=null
+    private var activeLocal:String?=null
     private data class PlaybackDetails(val source:String="review", val voice:String="unknown", val encodedSpeed:Double?=null, val rate:Float=1f)
     private fun currentRequest(serial:Int) = !released && serial==speechRequestSerial && requestSelection==AacPatientVoiceSettings.selectionToken(context)
     private fun playVerified(file:File?, voice:String=requestedVoice, source:String="cache_verified") =
@@ -274,13 +277,12 @@ class AacAudioPlayer(
         requestedLocalOnly = true
         urgentUnavailable = unavailable
         speechListener?.onSpeechRequested(trimmed,languageCode,item,false)
-        if(selectedLocal!=null){speakAndroidFallback(trimmed,languageCode);return}
-        val voice=AacPatientVoiceSettings.voice(context,false)
-        val speed=AacPatientVoiceSettings.speed(context)
-        if(playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,voice,speed),voice))return
-        for(previous in AacPatientVoiceSettings.previousVoices(context,false))
-            if(playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,previous,speed),previous,"previous_voice"))return
-        if(playRetained(speechCache.getLegacyGeneratedSpeechFile(trimmed,languageCode,voice,speed)))return
+        // Never start a network request from HELP. A verified cache hit for
+        // the chosen web voice is also a valid offline first choice.
+        if(selectedLocal==null && playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,requestedVoice,requestedSpeed))){
+            localRescue={speakAndroidFallback(trimmed,languageCode);true}
+            return
+        }
         speakAndroidFallback(trimmed,languageCode)
     }
 
@@ -449,8 +451,34 @@ class AacAudioPlayer(
         }
     }
 
+    private fun savedSpeech(text:String,language:String):Boolean {
+        // Only exact phrase/language matches. Never reuse an ID-only recording.
+        val voices=listOf(AacPatientVoiceSettings.voice(context,false))+AacPatientVoiceSettings.voices
+        for(speed in listOf(requestedSpeed,0.88,1.0,0.75,1.25).distinct()){
+            val rate=requestedSpeed/speed
+            if(rate !in 0.25..4.0)continue
+            for(voice in voices.distinct()){
+                val file=speechCache.getGeneratedSpeechFile(text,language,voice,speed)?:continue
+                if(playAudioFileIfAvailable(file,PlaybackDetails("previous_voice",voice,speed,rate.toFloat())))return true
+            }
+        }
+        val legacy=speechCache.getLegacyGeneratedSpeechFile(text,language,voices.first(),requestedSpeed)
+        return playAudioFileIfAvailable(legacy,PlaybackDetails("retained_unknown","unknown",null,requestedSpeed.toFloat()))
+    }
+
     private fun speakAndroidFallback(text: String, languageCode: String) {
         if (released) return
+        val ticket=speechRequestSerial
+        localRescue={
+            if(!currentRequest(ticket))false else if(activeLocal!=null && failedLocal==null){
+                failedLocal=activeLocal
+                // Give a different local voice a fresh synthesis ID. Late callbacks
+                // from the failed voice must not cancel the replacement.
+                speechRequestSerial++
+                speakAndroidFallback(text,languageCode)
+                true
+            }else savedSpeech(text,languageCode)
+        }
         if (isTtsReady && !configureTtsLanguage(languageCode)) {
             val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
             traceAudio("Android TTS fallback unavailable language=$normalizedLanguage")
@@ -542,7 +570,7 @@ class AacAudioPlayer(
                     prepared.start()
                     SpeechPlaybackDiagnostic.record(context,requestedVoice,details.voice,requestedSpeed,details.encodedSpeed,details.rate,requestedLanguage,details.source)
                     if(details.source=="retained_unknown") Toast.makeText(context,com.rehab2.settings.L10n.uiText(context,"speech.retained"),Toast.LENGTH_LONG).show()
-                    else if(details.source=="previous_voice" || (details.source=="android_tts" && selectedLocal==null)) Toast.makeText(context,
+                    else if(details.source=="previous_voice" || (details.source=="android_tts" && selectedLocal!=details.voice)) Toast.makeText(context,
                         com.rehab2.settings.L10n.uiText(context,"speech.fallback","voice" to details.voice),Toast.LENGTH_LONG).show()
                     traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
                     val playSerial=serial
@@ -564,26 +592,23 @@ class AacAudioPlayer(
         val tts = textToSpeech ?: return false
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         val ttsLanguageTag = AacLanguageResolver.ttsLanguageTag(languageCode)
-        val selectedResult = tts.setLanguage(Locale.forLanguageTag(ttsLanguageTag))
-        selectedLocal?.let { name ->
-            val selected=tts.voices?.firstOrNull{it.name==name && !it.isNetworkConnectionRequired &&
-                it.locale.language==Locale.forLanguageTag(ttsLanguageTag).language}?:return false
-            return tts.setVoice(selected)==TextToSpeech.SUCCESS && tts.setPitch(1f)==TextToSpeech.SUCCESS
-        }
-        if (requestedLocalOnly) {
-            // setLanguage may select a network voice. A ready engine alone does not
-            // prove that this language can speak offline, including queued init.
-            val localVoice = tts.voices?.filter {
-                !it.isNetworkConnectionRequired &&
-                    it.locale.language == Locale.forLanguageTag(ttsLanguageTag).language
-            }?.maxByOrNull { it.quality }
-            if (!isLanguageUsable(selectedResult) || localVoice == null ||
-                tts.setVoice(localVoice) != TextToSpeech.SUCCESS) {
-                traceAudio("URGENT_LOCAL_VOICE_UNAVAILABLE language=$normalizedLanguage")
-                return false
+        val selectedResult = runCatching{tts.setLanguage(Locale.forLanguageTag(ttsLanguageTag))}.getOrDefault(TextToSpeech.ERROR)
+        if(requestedLocalOnly || selectedLocal!=null || failedLocal!=null) {
+            activeLocal=null
+            val language=Locale.forLanguageTag(ttsLanguageTag).language
+            val choices=runCatching { tts.voices.orEmpty().filter {
+                !it.isNetworkConnectionRequired && it.locale.language==language && it.name!=failedLocal
+            }.sortedWith(compareByDescending<android.speech.tts.Voice>{it.name==selectedLocal}.thenByDescending{it.quality}) }.getOrDefault(emptyList())
+            for(voice in choices){
+                if(runCatching{tts.setVoice(voice)==TextToSpeech.SUCCESS &&
+                    tts.voice?.name==voice.name && tts.voice?.isNetworkConnectionRequired==false &&
+                    tts.setPitch(1f)==TextToSpeech.SUCCESS}.getOrDefault(false)){
+                    activeLocal=voice.name
+                    return true
+                }
             }
-            tts.setPitch(1f)
-            return true
+            traceAudio("URGENT_LOCAL_VOICE_UNAVAILABLE language=$normalizedLanguage")
+            return false
         }
         if(isLanguageUsable(selectedResult)) {
             tts.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language==Locale.forLanguageTag(ttsLanguageTag).language }
@@ -624,6 +649,13 @@ class AacAudioPlayer(
             pendingTextToSpeak = text
             pendingLanguageCode = AacLanguageResolver.normalize(languageCode)
             traceAudio("TTS not ready; queued text")
+            val serial=speechRequestSerial
+            mainHandler.postDelayed({
+                if(currentRequest(serial) && pendingTextToSpeak!=null){
+                    pendingTextToSpeak=null
+                    notifySpeechError()
+                }
+            },if(requestedLocalOnly)900L else 2500L)
 
             return
         }
@@ -744,6 +776,9 @@ class AacAudioPlayer(
     }
 
     private fun nextSpeechRequestSerial(): Int {
+        localRescue=null
+        failedLocal=null
+        activeLocal=null
         urgentUnavailable = null
         speechRequestSerial += 1
         return speechRequestSerial
@@ -772,6 +807,7 @@ class AacAudioPlayer(
     }
 
     private fun notifySpeechStarted() {
+        localRescue=null
         com.rehab2.aac.LiveTestSession.record("sound_start")
         isSpeechActive = true
         runCatching { RadioDuckingCoordinator.duckForSpeech(context, this) }
@@ -804,6 +840,9 @@ class AacAudioPlayer(
 
     private fun notifySpeechError() {
         val serial=speechRequestSerial
+        val rescue=localRescue
+        localRescue=null
+        if(rescue!=null && currentRequest(serial) && runCatching{rescue()}.getOrDefault(false))return
         val warn=urgentUnavailable
         urgentUnavailable=null
         if(warn!=null)mainHandler.post{if(!released && serial==speechRequestSerial)warn()}

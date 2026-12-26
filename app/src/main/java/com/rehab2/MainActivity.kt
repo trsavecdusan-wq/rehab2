@@ -1671,13 +1671,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     /** Equal text and image areas; presentation only, including all submenu pages. */
     private fun layoutMainAacPresentation() {
         if (!::mainAacTileBindings.isInitialized) return
-        val fraction = com.rehab2.ui.RehabDesign.gridLabelFraction(mainAacTileBindings.map { it.label })
-        val band = ((mainAacTileBindings.firstOrNull()?.view?.height ?: 0) * fraction).toInt()
-        if (band <= 0) return
+        if((mainAacTileBindings.firstOrNull()?.view?.height?:0)<=0)return
         mainAacTileBindings.forEach { binding ->
             val onlyText = binding.item?.let { fixedMainAacAnswerDisplayMode(it) == "text" } == true
             val lp = binding.label.layoutParams as FrameLayout.LayoutParams
-            val height = if (onlyText) binding.view.height else band
+            binding.label.maxLines=2
+            val height = if (onlyText) binding.view.height else ViewGroup.LayoutParams.WRAP_CONTENT
             if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
             val reserve = 0
             binding.label.setBackgroundColor(0xb5101a25.toInt())

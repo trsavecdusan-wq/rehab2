@@ -21,6 +21,8 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 
 **Vmesna preizkusa 51988341701 sta uspela.** Na začasnih podpisih sta preverjeni obe poti od izvora skozi 11296 do 11297, vključno s sintetično sliko, identiteto, postavitvijo in povezavo. 34 posnetkov je pokazalo odrezano uro na ozkem zaslonu, podvojen prikaz pri nedostopnem govoru ter glavo in nogo v ogledalu. Popravki so v tej reviziji. Za končno oceno ponovi preizkusa z zadnjim APK-jem. Starejših preizkusnih datotek ne podpisuj.
 
+**PR #7 je združen v 7f3131fb.** Pregledan je bil e009a391. Obe prejšnji napaki sta bili kopiji prevodov, prevajanje je uspelo. Popravki pregleda 8099880777 vključujejo nadomestni glas istega jezika in shranjen zvok, nepremično tipko 84 dp s 16 sp, največ dve vrstici podlage, polnoč ter začetek odštevanja šele po omogočenih slikah. Zadnji uspešni preizkus pred združitvijo je 51988341701. Izveden je tools/sync-localization.py. Na GitHubu preveri skladnost, obe poti in posnetke iz združene kode. Opravilo 51989246069 je pred združitvijo, ne podpisuj njegovih datotek. Premor tujega predvajalnika ne potrjuje sprostitve pomnilnika.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.

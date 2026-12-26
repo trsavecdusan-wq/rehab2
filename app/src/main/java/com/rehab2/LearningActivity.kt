@@ -494,8 +494,18 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root){visible(choices.size,it)}
         else if(mode!="spoken_image")root.addView(TextView(this).apply{RehabDesign.text(this);text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
         if(automatic){
-            // The answer time begins when the pictures are usable, never during the question.
-            answerHost.postDelayed({if(screen==pageId)startAnswerTime()},12_000L)
+            // No timer on disabled choices. If the engine never calls back,
+            // supply a visible cue and let the same two-image gate enable them.
+            answerHost.postDelayed({
+                if(current() && foreground && screen==pageId && session===s && !waiting && !answered &&
+                    CallNetwork.active==null && s.resultAllowed(owner,token)){
+                    if(presentation.ready(screen)){
+                        helped=true
+                        message.text=item.word(wordLanguage())
+                        cueDelivered?.invoke()
+                    }else finishActivity()
+                }
+            },12_000L)
         }
         if(!automatic && !answered)button(t("ui.skip")){
             if(!answered && foreground && index==round && s.resultAllowed(owner,token)){
@@ -566,7 +576,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun accountTime(){saveUsage(false);if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
     private fun contentStamp()=java.security.MessageDigest.getInstance("SHA-256").digest(choices.joinToString("\u001f"){"${it.id}\u001e${it.sl}\u001e${it.uk}\u001e${it.file}"}.toByteArray()).joinToString(""){"%02x".format(it)}
-    private fun pauseSession(){speech.stop();val s=session?:return;if(s.state()==ActivitySession.State.ACTIVE){accountTime();if(!answered&&shown>0)responseElapsed+=SystemClock.elapsedRealtime()-shown;shown=0;s.incomingCall();transition();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")};if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()}
+    private fun pauseSession(){speech.stop();val s=session?:return;if(s.state()==ActivitySession.State.ACTIVE){accountTime();if(!answered&&shown>0)responseElapsed+=SystemClock.elapsedRealtime()-shown;shown=0;s.incomingCall();transition();record.put("pauses",record.getInt("pauses")+1);persist("PAUSED")};if(foreground&&s.state()==ActivitySession.State.PAUSED){if(automatic)finishActivity() else pausedPage()}}
     private fun pausedPage(){page(t("screen.learning.7d03e278e7bb"));message.text=t("screen.learning.64cf5733ffbd")
         button(t("screen.learning.a7753802b39b")){if(CallNetwork.active==null&&session?.resumeByPatient(owner)==true){transition();activeAt=SystemClock.elapsedRealtime();shown=activeAt;renderQuestion()}}
         button(t("screen.learning.9a8b424098c6")){stopSession();home()}}
