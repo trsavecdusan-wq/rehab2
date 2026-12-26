@@ -1,4 +1,10 @@
 {
+  "p005.timeout": "Čas za odgovor (s)",
+  "p005.back": "NAZAJ V KOMUNIKATOR",
+  "p005.empty": "Ni dovoljenih aplikacij",
+  "p005.overlay": "Tipka za vrnitev nad aplikacijami",
+  "p005.local": "Na tablici",
+  "p005.online": "Splet",
   "aac.audit.PERSONAL_SOURCE_UNAVAILABLE": "Osebna slika trenutno ni dosegljiva. To ne pomeni, da je izbrisana.",
   "aac.audit.SOURCE_UNAVAILABLE": "Slikovni vir ni dosegljiv in preverjena obnova ni na voljo.",
   "aac.audit.IMAGE_UNREADABLE": "Izbrane slikovne datoteke ni mogoče prikazati.",
