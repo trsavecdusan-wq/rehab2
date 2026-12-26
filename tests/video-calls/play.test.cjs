@@ -121,3 +121,40 @@ test('memory counts patient attempts independently of a partner finishing the bo
  assert.deepEqual(v.score,[0,4]);
  assert.equal(v.round,5);
 });
+const seats=[0,1,2];
+for(const kind of E.kinds.filter(k=>!E.cards({kind:k})))test(kind+' passes the turn around three people and survives the guest leaving',()=>{
+ for(const inviter of seats){
+  const room=E.session(5,kind,inviter,2,undefined,()=>3);
+  const act=(p,action,x)=>room.act(p,{id:5,rev:room.state(0).rev,action,x});
+  // Only the invited side starts it: the patient for a contact, any contact for the patient.
+  assert.equal(act(inviter,'accept'),false);if(inviter)assert.equal(act(3-inviter,'accept'),false);
+  assert.equal(act(inviter?0:2,'accept'),true);
+  const seen=new Set();
+  for(let i=0;i<60&&!room.state(0).game.done;i++){
+   // Seat 2 is shown to itself as seat 1.
+   const views=seats.map(p=>room.state(p).game),mine=[views[0].turn===0,views[1].turn===1,views[2].turn===1];
+   assert.equal(mine.filter(Boolean).length,1);const p=mine.indexOf(true);seen.add(p);
+   for(const q of seats)if(q!==p){assert.equal(views[q].moves.length,0);assert.equal(act(q,'move',views[p].moves[0]),false);}
+   const m=views[p].moves;act(p,'move',m[Math.floor(Math.random()*m.length)]);
+  }
+  // A short puzzle can be solved before the third turn.
+  assert.ok(seen.size===3||kind==='puzzle'&&seen.size>=1,kind);
+ }
+ const room=E.session(5,kind,0,2,undefined,()=>3);const act=(p,action,x)=>room.act(p,{id:5,rev:room.state(0).rev,action,x});
+ act(1,'accept');assert.ok(room.state(2).game);assert.ok(act(2,'exit'));
+ assert.equal(room.state(2),null);assert.equal(room.state(0).ended,false);assert.equal(act(2,'move',0),false);
+ for(let i=0;i<20&&!room.state(0).game.done;i++){const p=room.state(0).game.turn;assert.ok(p<2);act(p,'move',room.state(p).game.moves[0]);}
+});
+test('shared learning alternates the two contacts as teachers',()=>{
+ const room=E.session(5,'lesson',1,2,undefined,()=>3);const act=(p,action,x)=>room.act(p,{id:5,rev:room.state(0).rev,action,x});
+ act(0,'accept');const teachers=[];
+ while(!room.state(0).game.done){
+  const p=room.state(1).game.turn===1?1:2;teachers.push(p);assert.ok(act(p,'move',room.state(p).game.moves[0]));
+  const g=room.state(0).game;assert.equal(g.turn,0);assert.ok(act(0,'move',g.options.find(o=>o[1]===g.prompt)[0]));
+ }
+ assert.deepEqual(teachers,[1,2,1,2,1,2]);
+});
+test('cards stay a game for two and hide everything from the guest',()=>{
+ const room=E.session(5,'durak',0,2,undefined,()=>3);
+ room.act(1,{id:5,rev:0,action:'accept'});assert.equal(room.state(2),null);assert.equal(room.act(2,{id:5,rev:1,action:'exit'}),false);assert.equal(room.leave(),false);
+});

@@ -9,8 +9,9 @@ Stanje: pripravljeno v kodi, privzeto izklopljeno. Ni na živem strežniku in ni
 - Največ trije udeleženci. Doda lahko samo tablica, ki vodi klic. Klicani lahko stik le predlaga, potrdi se na tablici s sliko, ✓ in ✕.
 - Izbrana beseda in slika s tablice gresta obema. Pripravljeni sta v jeziku prvega stika, drugi sliši isti posnetek.
 - Mikrofon in kamera se zajameta enkrat. Zapora mikrofona med govorom tablice velja za obe povezavi.
-- Ob povabilu tretjega se prepis v obeh klicih ustavi in se do konca ne more vklopiti. Prej zbrane vrstice prepisa se zavržejo.
-- Igre ostanejo med tablico in prvim stikom.
+- Ob povabilu tretjega se prepis ustavi. Nadaljuje se šele, ko vse tri naprave znova potrdijo svojo nastavitev za prav to povezavo. Starejši telefon tega ne zna, zato z njim skupnega prepisa ni. Kdorkoli ga ustavi do konca klica in s tem izbriše zbrane vrstice. Telefona prepisa nikoli ne dobita.
+- Prepis vseh treh je en sam. Tretji je v poročilu označen posebej. Predlogi ikon nastanejo iz celotnega pogovora.
+- Vse igre razen kart in fotografije v sestavljanki so za tri. Vrsta gre: pacientka, prvi stik, drugi stik. Pri skupnem učenju se stika izmenjujeta kot učitelja. Če drugi stik odide, igra teče naprej v dvoje.
 - Če odide drugi stik, se prvi klic nadaljuje. Če konča prvi stik ali tablica, se konča vse.
 - Starejša različica telefona se lahko pridruži tablici, drugega stika pa ne vidi in ne sliši.
 

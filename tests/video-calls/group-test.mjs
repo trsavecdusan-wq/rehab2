@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createCalls} from '../../backend/call-test-fixture.mjs';
-const rows=new Map(),api=createCalls({push:async()=>({sent:true}),transcribe:async()=>'x',review:async()=>[],
+const rows=new Map(),api=createCalls({push:async()=>({sent:true}),transcribe:async()=>'Synthetic words',review:async()=>[],
   store:{get:async k=>structuredClone(rows.get(k)||{contacts:{}}),put:async(k,v)=>rows.set(k,structuredClone(v))}});
 const token='synthetic-test-owner-'.repeat(3),owner=createHash('sha256').update(token).digest('hex');
 const tablet=(a,b={})=>api(a,b,token,true),cred={},names=['ana','bor','cene'];
@@ -44,7 +44,7 @@ async function open(who,call,config,viewport){
   await page.addInitScript(()=>{window.events=[];if(window.parent===window)window.NativeCall={request:(...a)=>window.nativeRequest(...a),ended:()=>{window.testEnded=true;},peerLanguage(){},question(){},language(){},speechGateReady(){},
     diagnostic:(event,raw)=>window.events.push(event+' '+raw)};});
   await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-  await page.evaluate(c=>boot(c),{id:call.id,pairing:owner,role:who==='tablet'?'patient':'peer',caller:'patient',name:who==='tablet'?'ANA':'PACIENTKA',uiLanguage:'sl',language:'sl',leftControls:false,microphone:true,camera:true,transcription:false,groupCalls:true,...config});
+  await page.evaluate(c=>boot(c),{id:call.id,pairing:owner,role:who==='tablet'?'patient':'peer',caller:'patient',name:who==='tablet'?'ANA':'PACIENTKA',uiLanguage:'sl',language:'sl',leftControls:false,microphone:true,camera:true,transcription:true,groupCalls:true,...config});
   return page;
 }
 const live=async(target,label)=>{
@@ -73,6 +73,29 @@ try{
   await live(T,'tablet main still live');step('all three see and hear each other over six media directions');
   await new Promise(r=>setTimeout(r,1500));
   await T.screenshot({path:'build/group-tablet.png'});await A.screenshot({path:'build/group-phone.png'});
+  // Everyone's own setting is on, so the shared transcript opens and marks the third person.
+  let heard=[];for(let i=0;i<80&&!(heard.some(x=>x.speaker==='guest')&&heard.some(x=>x.source==='peer_microphone'&&!x.speaker)&&heard.some(x=>x.source==='patient_microphone'));i++){
+    heard=(await tablet('poll',{id:first.id,contact:'ana'})).transcripts;await new Promise(r=>setTimeout(r,500));}
+  assert.ok(heard.some(x=>x.speaker==='guest'),'guest words');assert.ok(heard.some(x=>x.source==='patient_microphone'),'tablet words');
+  for(const p of [T,A,B])assert.equal(await p.locator('#capture').isVisible(),true);
+  step('shared transcript has all three speakers and a visible stop on every device');
+  // One memory game with three seats, started by the guest.
+  await T.evaluate(()=>RehabPlay.allow(true,true,false));
+  await B.locator('#playToggle').click({timeout:15000});await B.locator('#playBoard button').nth(2).click();
+  await T.locator('#playBoard .yes').click({timeout:10000});
+  for(const p of [T,A,B])await p.locator('.tiles.memory').waitFor({timeout:10000});
+  const order=[];
+  for(let i=0;i<40&&new Set(order).size<3;i++){
+    let turn=null;for(const [n,p] of [['tablet',T],['ana',A],['bor',B]])if(await p.locator('.tiles .possible').count())turn=[n,p];
+    if(!turn){await new Promise(r=>setTimeout(r,200));continue;}
+    order.push(turn[0]);const n=await turn[1].locator('.tiles .possible').count();
+    await turn[1].locator('.tiles .possible').nth(Math.floor(Math.random()*n)).click();await new Promise(r=>setTimeout(r,350));
+  }
+  assert.equal(new Set(order).size,3);await T.screenshot({path:'build/group-game.png'});await A.screenshot({path:'build/group-game-phone.png'});
+  await B.locator('#playBoard .no').click();await B.locator('#playBoard').waitFor({state:'hidden',timeout:8000});
+  assert.equal(await A.locator('.tiles.memory').isVisible(),true);assert.equal(await T.locator('.tiles.memory').isVisible(),true);
+  await T.locator('#playBoard .no').click();await A.locator('#playBoard').waitFor({state:'hidden',timeout:8000});
+  step('a game for three, started by the guest, continues for two after the guest leaves it');
   // One captured microphone, muted everywhere while the tablet speaks.
   const muted=()=>T.evaluate(()=>stream.getAudioTracks()[0].enabled),copy=()=>tb.evaluate(()=>stream.getAudioTracks()[0].enabled);
   assert.deepEqual([await muted(),await copy()],[true,true]);
@@ -89,6 +112,10 @@ try{
   for(const [p,n] of [[A,'ana'],[B,'bor']])await p.waitForFunction(()=>events.some(e=>e.startsWith('REMOTE_AAC_FINISHED')),null,{timeout:15000}).catch(()=>{throw Error('Word not heard: '+n);});
   for(const p of [A,B])assert.equal(await p.evaluate(()=>events.filter(e=>e.startsWith('REMOTE_AAC_STARTED')).length),1);
   step('spoken word is heard by both contacts');
+  // Any one person ends the transcript for everyone.
+  await A.locator('#capture').click();
+  for(const p of [T,B])await p.waitForFunction(()=>captureEnabled===false,null,{timeout:12000});
+  assert.deepEqual((await tablet('poll',{id:first.id,contact:'ana'})).transcripts,[]);step('one contact stops the transcript for all three');
   await B.locator('#end').click();await phone('bor','end',{id:ring.id});
   await T.locator('#groupTile').waitFor({state:'detached',timeout:20000});await A.locator('#groupTile').waitFor({state:'detached',timeout:20000});
   await live(T,'after guest left');assert.equal(await A.evaluate(()=>window.testEnded),undefined);

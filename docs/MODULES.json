@@ -120,7 +120,7 @@
       ],
       "test": "calls.test.mjs",
       "target": "runtime",
-      "maxLines": 513
+      "maxLines": 524
     },
     "cleanup": {
       "responsibility": "Attachment retention",
@@ -470,7 +470,7 @@
       "uses": [],
       "test": "call-group.test.mjs",
       "target": "runtime",
-      "maxLines": 90
+      "maxLines": 115
     }
   }
 }

@@ -77,16 +77,57 @@ test('declined or expired guest leaves the first call untouched',async()=>{
   assert.equal((await tablet('poll',{id:e.id})).state,'idle');
   assert.equal((await tablet('poll',{id:first.id})).state,'accepted');
 });
-test('transcription stops when a third person is invited and cannot restart',async()=>{
-  const {tablet,phones,first}=await setup();
-  await tablet('consent',{id:first.id,contact:'ana',enabled:true});await phones.ana('consent',{id:first.id,enabled:true});
-  const before=await tablet('poll',{id:first.id});assert.deepEqual(before.consent,{patient:true,peer:true});
+const wav=()=>{const n=16000,b=Buffer.alloc(44+n*2);b.write('RIFF');b.writeUInt32LE(36+n*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);return b.toString('base64');};
+const say=(f,id,x={})=>f('transcribe',{id,audio:wav(),language:'sl',...x});
+async function pair(){
+  const s=await setup();
+  await s.tablet('consent',{id:s.first.id,contact:'ana',enabled:true});await s.phones.ana('consent',{id:s.first.id,enabled:true});
+  await say(s.phones.ana,s.first.id);
+  return s;
+}
+test('transcription pauses for a guest and resumes only after all three agree to this link',async()=>{
+  const {tablet,phones,first,tick}=await pair();
+  const before=await tablet('poll',{id:first.id});assert.deepEqual(before.consent,{patient:true,peer:true});assert.equal(before.transcripts.length,1);
   const g=await tablet('start',{contact:'bor',join:first.id});
-  const after=await tablet('poll',{id:first.id});assert.deepEqual(after.consent,{patient:false,peer:false});assert.notEqual(after.captureEpoch,before.captureEpoch);
+  const paused=await tablet('poll',{id:first.id});assert.deepEqual(paused.consent,{patient:false,peer:false});assert.notEqual(paused.captureEpoch,before.captureEpoch);
+  await fails(say(phones.ana,first.id),403);
   await phones.bor('accept',{id:g.id});
-  for(const [f,id,contact] of [[phones.ana,first.id],[phones.bor,g.id],[tablet,first.id,'ana'],[tablet,g.id,'bor']])
-    assert.deepEqual((await f('consent',{id,contact,enabled:true})).consent,{patient:false,peer:false});
-  await fails(phones.ana('transcribe',{id:first.id,audio:''}),403);
+  const link=(await tablet('poll',{id:first.id})).shared;assert.equal(link,(await phones.ana('poll')).mesh.id);
+  // An older phone knows only the two-person consent. It never opens a shared transcript.
+  await phones.bor('consent',{id:g.id,enabled:true});
+  await tablet('consent',{id:first.id,contact:'ana',enabled:true,shared:link});await phones.ana('consent',{id:first.id,enabled:true,shared:link});
+  tick(7000);await fails(say(phones.bor,g.id),403);await fails(say(phones.ana,first.id),403);
+  await phones.bor('consent',{id:g.id,enabled:true,shared:'0'.repeat(48)});await fails(say(phones.bor,g.id),403);
+  assert.deepEqual((await phones.bor('consent',{id:g.id,enabled:true,shared:link})).consent,{patient:true,peer:true});
+  await say(phones.bor,g.id);await say(phones.ana,first.id);await say(tablet,first.id,{contact:'ana'});
+  const rows=(await tablet('poll',{id:first.id})).transcripts;
+  assert.deepEqual(rows.map(r=>[r.seq,r.source,r.speaker]),[[1,'peer_microphone',undefined],[2,'peer_microphone','guest'],[3,'peer_microphone',undefined],[4,'patient_microphone',undefined]]);
+  // Words never travel to either phone.
+  assert.deepEqual((await phones.ana('poll')).transcripts,[]);assert.deepEqual((await phones.bor('poll')).transcripts,[]);
+  await phones.bor('end',{id:g.id});
+  const back=await tablet('poll',{id:first.id});assert.deepEqual(back.consent,{patient:true,peer:true});assert.equal(back.transcripts.length,4);
+  tick(7000);await say(phones.ana,first.id);
+});
+test('one stop ends shared transcription for the rest of the call and removes the words',async()=>{
+  for(const who of ['ana','bor','tablet']){
+    const {tablet,phones,first,tick}=await pair();
+    const g=await tablet('start',{contact:'bor',join:first.id});await phones.bor('accept',{id:g.id});
+    const shared=(await tablet('poll',{id:first.id})).shared;
+    const all=()=>Promise.all([tablet('consent',{id:first.id,contact:'ana',enabled:true,shared}),phones.ana('consent',{id:first.id,enabled:true,shared}),phones.bor('consent',{id:g.id,enabled:true,shared})]);
+    await all();tick(7000);await say(phones.bor,g.id);
+    const stop={enabled:false,stopForCall:true};
+    if(who==='tablet')await tablet('consent',{id:first.id,contact:'ana',...stop});else await phones[who]('consent',{id:who==='ana'?first.id:g.id,...stop});
+    await all();
+    const p=await tablet('poll',{id:first.id});assert.deepEqual([p.consent,p.transcripts],[{patient:false,peer:false},[]],who);
+    await phones.bor('end',{id:g.id});assert.deepEqual((await tablet('poll',{id:first.id})).consent,{patient:false,peer:false},who);
+  }
+});
+test('a declined guest restores the pair, a withdrawal while ringing stays withdrawn',async()=>{
+  const {tablet,phones,first}=await pair();
+  let g=await tablet('start',{contact:'bor',join:first.id});await phones.bor('end',{id:g.id});
+  assert.deepEqual((await tablet('poll',{id:first.id})).consent,{patient:true,peer:true});
+  g=await tablet('start',{contact:'cene',join:first.id});await phones.ana('consent',{id:first.id,enabled:false});await phones.cene('end',{id:g.id});
+  const p=await tablet('poll',{id:first.id});assert.deepEqual([p.consent.peer,p.transcripts],[false,[]]);
 });
 test('removing the first contact closes the linked guest and the media link',async()=>{
   const {tablet,phones,first}=await setup();

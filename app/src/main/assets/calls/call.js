@@ -40,6 +40,10 @@ const microphoneGate=createMicrophoneGate(()=>({tracks:stream?.getAudioTracks?.(
 // the microphone and speech decisions; this page only applies them to its link.
 let groupMicrophoneToken=0;
 function groupMicrophone(on){++groupMicrophoneToken;if(on)microphoneGate.release('group',groupMicrophoneToken);else microphoneGate.hold('group',groupMicrophoneToken);}
+function groupPlay(m){
+ if(stopped||channel?.readyState!=='open'||channel.bufferedAmount>131072)return false;
+ try{channel.send(JSON.stringify({...m,call:cfg.id,type:'playV1'}));return true;}catch{return false;}
+}
 function groupSpeech(meaning){sendSpeechMeaning({...meaning,heardEpoch:peerHeardEpoch});}
 function prepareNativeSpeech(token){const allowed=!stopped&&microphoneGate.hold('native',token);diag('AAC_MIC_GATE',{audio:false,generation:token});NativeCall.speechGateReady(token,allowed);}
 function releaseNativeSpeech(token){microphoneGate.releaseAfter('native',token,SPEECH_OUTPUT_TAIL_MS);diag('AAC_MIC_RELEASE',{generation:token});}

@@ -11,6 +11,13 @@ export function callGroup({calls,fail,id,now}){
     if(main.mesh?.guest!==guest[0])main.mesh={guest:guest[0],id:id(),events:[],seq:0};
     return {mesh:main.mesh,side:v.group?'guest':'main'};
   }
+  const capture=()=>({patient:false,peer:false,epoch:0,rows:[],seq:0,jobs:new Map(),count:0,lastReview:-Infinity,lastAudio:{}});
+  // Any change starts a new epoch, so a late recording cannot enter it.
+  function set(c,patient,peer){
+    if(c.patient===patient&&c.peer===peer)return;
+    c.patient=patient;c.peer=peer;c.epoch++;
+    for(const job of c.jobs.values())job.abort();c.jobs.clear();
+  }
   return {
     // Up to five signaling loops share one owner while a shared call is alive.
     limit:owner=>[...calls.values()].some(v=>v.owner===owner&&v.group)?540:180,
@@ -25,17 +32,57 @@ export function callGroup({calls,fail,id,now}){
       if(!policy?.approved||policy.peerHash!==main.peerHash)fail(403,'Call permission changed');
       return main;
     },
-    // Consent was given for a conversation between two people. It ends for the
-    // rest of both calls as soon as a third person is invited.
-    stopCapture(v){
-      v.noCapture=true;
-      if(!v.capture)return;
-      v.capture.patient=false;v.capture.peer=false;v.capture.stopped=true;v.capture.rows=[];
-      v.capture.epoch++;for(const job of v.capture.jobs.values())job.abort();v.capture.jobs.clear();
+    // Consent for two people never covers a third. Capture pauses while a guest is
+    // invited and resumes only when all three have agreed to this exact link.
+    pause(main,guest){
+      const c=main.capture??=capture();
+      main.pair={patient:c.patient,peer:c.peer};main.shared=null;
+      c.held=c.held||(c.patient&&c.peer);
+      set(c,false,false);
+      guest.capture=capture();
     },
-    invite(key,v){
+    capture,
+    // Returns null for an ordinary two-person call.
+    consent(b,v,role){
+      const first=v.group||b.id,main=calls.get(first);
+      if(!v.group&&!guests(first).length)return null;
+      const side=role==='patient'?'patient':v.group?'guest':'peer';
+      const both=[main,...guests(first).map(([,g])=>g)];
+      if(b.stopForCall===true){
+        for(const x of both){x.capture??=capture();set(x.capture,false,false);x.capture.stopped=true;x.capture.held=false;x.capture.rows=[];}
+        main.shared=null;
+      }else if(b.enabled!==true){
+        // Withdrawal also removes the words already collected, as in every call.
+        if(side!=='guest')main.pair[side]=false;
+        if(main.shared)main.shared[side]=false;
+        main.capture.rows=[];main.capture.held=false;
+      }else{
+        if(side!=='guest'&&b.shared===undefined)main.pair[side]=true;
+        const now=link(b.id,v)?.mesh.id;
+        if(now&&b.shared===now){
+          if(main.shared?.id!==now)main.shared={id:now,patient:false,peer:false,guest:false};
+          main.shared[side]=true;if(side!=='guest')main.pair[side]=true;
+        }
+      }
+      const a=main.shared||{};
+      if(!main.capture.stopped){
+        set(main.capture,!!a.patient,!!(a.peer&&a.guest));
+        for(const [,g] of guests(first))set(g.capture,!!(a.patient&&a.peer),!!a.guest);
+      }
+      return {patient:v.capture.patient,peer:v.capture.peer};
+    },
+    // The first call holds one common transcript, with the third person marked.
+    sink:(key,v)=>v.group?{key:v.group,call:calls.get(v.group),speaker:{speaker:'guest'}}:{key,call:v,speaker:{}},
+    // After the guest leaves, the original pair's own choices apply again.
+    released(v){
+      const main=v?.group&&calls.get(v.group);
+      if(!main)return;
+      main.shared=null;
+      if(main.capture&&!main.capture.stopped)set(main.capture,!!main.pair?.patient,!!main.pair?.peer);
+    },
+    invite(key,v,device){
       const found=link(key,v);
-      return found?{mesh:{id:found.mesh.id,offer:found.side==='main'}}:{};
+      return !found?{}:device?{shared:found.mesh.id}:{mesh:{id:found.mesh.id,offer:found.side==='main'}};
     },
     signal(b,v,device){
       if(device)fail(403,'Contact link only');

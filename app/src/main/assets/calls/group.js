@@ -4,7 +4,7 @@
 // second ordinary call, on a contact's phone it is the direct contact link.
 globalThis.GroupCall=(()=>{
  const videos=$('videos'),head=$('callHead');
- let tile=null,people=[],microphoneOn=true,greeted=false,listed=false,asked=0,choice=null,failed='',heard='';
+ let tile=null,people=[],microphoneOn=true,greeted=false,listed=false,asked=0,choice=null,failed='',heard='',agreed='',agreeing=false;
  const tablet=()=>cfg.role==='patient';
  const make=(tag,props={},parent)=>{const e=Object.assign(document.createElement(tag),props);parent?.append(e);return e;};
  const add=make('button',{id:'groupAdd',type:'button',textContent:'➕',hidden:true});
@@ -86,10 +86,13 @@ globalThis.GroupCall=(()=>{
     if(!stream)throw new child.DOMException('','NotReadableError');
     return new child.MediaStream(stream.getTracks().map(t=>t.clone()));}});
    child.document.body.classList.add('embedded');owner.child=child;
+   // The frame has no game of its own. On the tablet it only carries the guest's moves.
+   const play=config.role==='patient';
+   child.RehabPlay={boot(){},connection(){},close(){},opened(){if(play&&tile===owner)RehabPlay.setGuest(m=>child.groupPlay(m));},
+    receive(m){if(play&&tile===owner)RehabPlay.fromGuest(m);}};
    child.boot({id:config.id,role:config.role,caller:config.caller,name:config.name||'REHAB',pairing:config.role==='patient'?cfg.pairing:'',
     uiLanguage:cfg.uiLanguage,language:cfg.language,leftControls:cfg.leftControls,microphone:!!stream?.getAudioTracks().length,
     camera:!!stream?.getVideoTracks().length,transcription:false,showSymbols:cfg.showSymbols,groupCalls:false});
-   child.RehabPlay?.allow(false,false);
    child.groupMicrophone(microphoneOn);
   };
   f.src='call.html';owner.box.prepend(f);
@@ -97,14 +100,23 @@ globalThis.GroupCall=(()=>{
  function close(tell=true){
   const old=tile;if(!old)return;
   tile=null;heard='';
+  if(tablet())RehabPlay.setGuest(null);
   try{old.child?.shutdown();}catch{}
   if(tell&&old.id)api('end',{guestCall:old.id}).catch(()=>{});
   old.box.remove();videos.classList.remove('group');
   if(tablet())say({op:'closed'});
   refresh();
  }
+ // A choice for two people does not cover a third. Each device states its own
+ // caregiver-approved setting again for this exact link; one missing answer means no transcript.
+ function agree(link){
+  if(!link||link===agreed||agreeing||!preferenceSent)return;
+  agreeing=true;
+  api('consent',{enabled:cfg.transcription===true&&!stopRequested,shared:link}).then(()=>{agreed=link;},()=>{}).finally(()=>{agreeing=false;});
+ }
  function observe(r){
   if(stopped)return;
+  agree(tablet()?r.shared:r.mesh?.id);
   if(tablet()){
    if(!listed&&pc?.connectionState==='connected'){
     listed=true;
