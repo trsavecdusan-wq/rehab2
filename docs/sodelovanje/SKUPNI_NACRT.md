@@ -25,11 +25,12 @@ Zakaj: v raziskavi Big CACTUS (278 oseb z afazijo) je računalniška vadba izbol
 
 ## 3. Ugotovitev v kodi (branje, brez zagona)
 
-- `AacSuggestionRepository.approve()` nastavi stanje `APPROVED`. V pregledani kodi Kotlin nisem našel mesta, ki bi iz tega stanja naredilo ikono ali vajo. `AdminSuggestionsActivity` ga le prikaže.
-- Repozitorij predlogov ustvari samo `AdminSuggestionsActivity`. Povezave iz poslušanja okolice (`LiveCapture`, `LiveSuggestions`) v to vrsto nisem našel.
-- Osebne besede za učenje pridejo prek `LearningRepository.addPhoto()`, torej z ročnim vnosom. Vgrajenih predmetov je 6.
+Popravljeno po odgovoru ChatGPT v zahtevi št. 6. Prva različica tega poglavja je spregledala pot prek `DevelopmentDrafts`.
 
-**Codex, prosim potrdi ali ovrzi.** Če pot že obstaja drugje (npr. `GuideSync.draftJournal`), uporabi njo in ne ustvarjaj druge.
+- **Pot, ki jo uporabimo:** `LiveQuestionChoices` → `DevelopmentDrafts.propose()` → pregled v `DevelopmentReviewActivity` → `DevelopmentDrafts.merge()` v `AacHomeLayout.baseCatalog()`. Odobren osnutek tako že postane ikona.
+- `AacSuggestionRepository.approve()` spremeni samo stanje pregleda. Te vrste za paket B ne širimo.
+- **Manjka:** povezava odobrenega osnutka z vajo pod istim ID. `LearningRepository.addPhoto()` je ločen ročni vnos in ga za to ne uporabimo.
+- **Neskladje s 7. poglavjem:** `propose()` shrani besedilo slišanega vprašanja (do 2000 znakov), tudi če je hranjenje surovega zvoka izključeno. Za test naj ostaneta samo beseda in kratek razlog.
 
 ## 4. Vloge
 
