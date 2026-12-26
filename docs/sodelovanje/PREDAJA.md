@@ -23,7 +23,7 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 
 **PR #7 je združen v 7f3131fb.** Pregledan je bil e009a391. Obe prejšnji napaki sta bili kopiji prevodov, prevajanje je uspelo. Popravki pregleda 8099880777 vključujejo nadomestni glas istega jezika in shranjen zvok, nepremično tipko 84 dp s 16 sp, največ dve vrstici podlage, polnoč ter začetek odštevanja šele po omogočenih slikah. Zadnji uspešni preizkus pred združitvijo je 51988341701. Izveden je tools/sync-localization.py. Na GitHubu preveri skladnost, obe poti in posnetke iz združene kode. Opravilo 51989246069 je pred združitvijo, ne podpisuj njegovih datotek. Premor tujega predvajalnika ne potrjuje sprostitve pomnilnika.
 
-**Po združitvi · veljavno za kodo 9e407100.** [Preverjanje in prevajanje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/51989681001) sta uspela. Zasebna gradnja [51989754755](https://github.com/trsavecdusan-wq/novarehab-trial/actions/runs/51989754755) uporablja potek 6a3deb64 na codex/p005-build-5. Dodatni preizkus 51991122589 uporablja isti vhod. Naslednji korak je pregled posnetkov in rezultatov obeh poti.
+**Po združitvi · veljavno za kodo 9e407100.** [Preverjanje in prevajanje](https://github.com/trsavecdusan-wq/rehab2/actions/runs/51989681001) sta uspela. Zasebna gradnja [51989754755](https://github.com/trsavecdusan-wq/novarehab-trial/actions/runs/51989754755) uporablja potek 6a3deb64 na codex/p005-build-5. Dodatni preizkus 51991122589 uporablja isti vhod. Rezultati so spodaj.
 
 | Vhod za pregled | SHA-256 pred zaščitenim podpisom |
 | --- | --- |
@@ -32,6 +32,21 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 | 11294 → povrnitev 1.2.1106 / 11297 | `c1b4813325b8bdf356944add1040249571e2f3dd7ccad7545b166d50cd4d45a9` |
 
 Začasni preizkusni podpisi niso primerni za naprave. V obeh arhivih `P005-STAGE-FROM-<izvor>` primerjaj odtisa datotek reviewed.apk in reviewed-recovery.apk z vrsticama za ustrezen izvor. Ob izteku hrambe ali razliki ponovi gradnjo, preizkuse in odobritev za nove odtise.
+
+## Zadnje preverjanje in naslednji korak
+
+Za Androidovo kodo 9e407100 sta uspeli obe poti 11280 → 11296 → 11297 (1092) in 11294 → 11296 → 11297 (1106). [GitHub 51989754755](https://github.com/trsavecdusan-wq/novarehab-trial/actions/runs/51989754755) je preveril zagon, identiteto namestitve, kontrolne podatke, sliko, postavitev, povezavo, sintetično šifrirano kopijo in nespremenjeno vsebino ob začasnem testnem podpisu. Uspelo je 2.880 primerov ure in 30 izračunov hitrosti. [GitHub 51991122589](https://github.com/trsavecdusan-wq/novarehab-trial/actions/runs/51991122589) je na obeh poteh potrdil nadaljevanje po enem preskoku brez napake, 28 px na treh straneh radia ter vrnitev po dotiku 1.300 ms s premikom 55 dp. Iz zaslonskih arhivov prvega postopka vzemi vseh 36 slik in iz drugega po šest dodatnih za vsak jezik (radio, gallery, external). Hramba slik je 10 dni, parov APK 14 dni.
+
+| Emulator Android 14 | dotik mediana / p95 v ms | stran mediana / p95 v ms |
+| --- | --- | --- |
+| 11280 | 288 / 674 | 424 / 464 |
+| 11296 po 11280 | 203 / 270 | 502 / 557 |
+| 11294 | 220 / 585 | 397 / 416 |
+| 11296 po 11294 | 171 / 297 | 432 / 454 |
+
+Meritev do naslednjega onPreDraw po programskem dogodku, 20 vzorcev na polje razen 18 pri starih dotikih. Cilja 100 in 200 ms sta presežena. Naslednji razvojni korak je profiliranje menjave strani, predvsem vezave slik in merjenja napisov. Ob popravku ponovi oba preizkusa in zamenjaj odtise. Brez nove odobritve ni zaščitenega podpisa ali namestitve.
+
+Odprto ostaja poslušanje glasov, hitrost in zakasnitev govora na napravah. Emulator brez govornega vira je pokazal opozorilo POMOČ. Sintetični profil nima stikov, aplikacij, glasbe ali prave kamere, igre in risanje so izključeni, učne besede ostajajo slovenske tudi ob ukrajinskem vmesniku. Prekrivanje je preverjeno nad testno dejavnostjo, ne v prijavljenem YouTubu ali Netflixu. Premor in sprostitev pomnilnika nista potrjena. Dejanski PIN in osebni podatki niso bili predmet poskusov.
 
 ## USB po ločeni odobritvi
 
