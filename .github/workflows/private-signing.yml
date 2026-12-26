@@ -9,10 +9,10 @@ concurrency:
 
 jobs:
   pair:
-    name: 11292 + 11293 • private distribution only
+    name: 11294 + 11295 + reader • private draft only
     if: >-
       github.repository == 'trsavecdusan-wq/rehab2' &&
-      github.ref == 'refs/heads/codex/private-signing-1104' &&
+      github.ref == 'refs/heads/codex/private-signing-1106' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -31,32 +31,23 @@ jobs:
         with:
           repository: trsavecdusan-wq/rehab2
           path: lab
-          ref: 753bfdab565b9429221bea80940bd4669bf4fc34
+          ref: bf066174d9b807f59959c85f4398f348eb338ed8
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/verify_private_candidate.py
-            /tools/remote_868_art.py
-            /tools/recovery_858_review.py
-            /tools/restore_858.py
-            /tools/remote_signing_review.py
-            /tools/owner_signing.py
-            /tools/signing_restoration.py
-            /tools/protected_signing.py
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: trsavecdusan-wq/novarehab-trial
           token: ${{ secrets.NR_TRIAL_TRANSFER }}
-          ref: 651df00257ced7132e63ea6c3b6844af6867c3eb
+          ref: 0e4b19c9fdec778c9dcc6d1c584a8830894f9ca2
           persist-credentials: false
           path: delivery
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /private/stage.py
-            /private/release.py
+            /pair/SignReader.java
             /pair/SignPair.java
             /pair/gate.py
-            /pair/intake.py
             /pair/pair.py
       - name: Check owner approval, environment and protected revision
         env:
@@ -91,21 +82,45 @@ jobs:
           ulimit -c 0
           unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
           exec "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --class-path "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" --source 17 delivery/pair/SignPair.java
+      - name: Check pair payloads and embed the verified signed candidate
+        id: reader
+        run: python3 -I -B delivery/pair/pair.py reader
+      - name: Recheck owner approval immediately before signing
+        env:
+          POLICY_READ_TOKEN: ${{ github.token }}
+          HOSTED: ${{ runner.environment }}
+        run: python3 -I -B delivery/pair/gate.py
+      - name: Sign only the bound backup reader
+        env:
+          APPROVED_READER: ${{ steps.reader.outputs.reader }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          ulimit -c 0
+          unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
+          exec "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --class-path "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" --source 17 delivery/pair/SignReader.java
       - name: Verify the output signatures and unchanged contents
         id: finish
         env:
-          APPROVED_REGULAR: ${{ steps.prepare.outputs.regular }}
-          APPROVED_RECOVERY: ${{ steps.prepare.outputs.recovery }}
+          APPROVED_READER: ${{ steps.reader.outputs.reader }}
         run: python3 -I -B delivery/pair/pair.py finish
-      - name: Recheck owner approval for private distribution
+      - name: Recheck owner approval for private retention
         id: final_review
         env:
           POLICY_READ_TOKEN: ${{ github.token }}
           HOSTED: ${{ runner.environment }}
         run: python3 -I -B delivery/pair/gate.py
-      - name: Send verified pair to private release checks
+      - name: Retain verified inputs as an unpublished private draft
         env:
           GH_TOKEN: ${{ secrets.NR_TRIAL_TRANSFER }}
           APPROVED_PRIVATE_PAIR: ${{ steps.final_review.outputs.private_scope }}
-          PAIR_RECEIPT: ${{ steps.finish.outputs.receipt }}
-        run: python3 -I -B delivery/pair/pair.py submit
+          FINAL_REGULAR: ${{ steps.finish.outputs.regular }}
+          FINAL_RECOVERY: ${{ steps.finish.outputs.recovery }}
+          FINAL_READER: ${{ steps.finish.outputs.reader }}
+        run: python3 -I -B delivery/pair/pair.py retain
