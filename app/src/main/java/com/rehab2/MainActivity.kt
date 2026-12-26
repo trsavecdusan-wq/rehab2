@@ -633,7 +633,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
     private fun refreshCommunicationClock(){
         val measured=communicationUsage.enabled()
-        val date=L10n.dateSkeleton(System.currentTimeMillis(),"yHm",patientDisplayLanguage())
+        val now=System.currentTimeMillis()
+        val date=L10n.dateSkeleton(now,"y",patientDisplayLanguage())+"\n"+L10n.dateSkeleton(now,"Hm",patientDisplayLanguage())
+        txtStatusYearTime.setSingleLine(false)
+        txtStatusYearTime.maxLines=2
         txtStatusYearTime.text=(if(measured)"⏱ " else "")+date
         txtStatusYearTime.contentDescription=if(measured)uiText("usage.communicationOn")+" · "+date else date
     }
@@ -981,6 +984,14 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         txtStatusWeather = findViewById(R.id.txtStatusWeather)
         txtStatusSpeed = findViewById(R.id.txtStatusSpeed)
         txtStatusTodayDistance = findViewById(R.id.txtStatusTodayDistance)
+        if(resources.configuration.screenWidthDp<480){
+            for(v in listOf(txtStatusDay,txtStatusDate,txtStatusYearTime,txtStatusBatteryNetwork)){
+                v.layoutParams=v.layoutParams.apply{width=if(v===txtStatusBatteryNetwork)0 else ViewGroup.LayoutParams.MATCH_PARENT}
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,7,12,1,TypedValue.COMPLEX_UNIT_DIP)
+            }
+            txtStatusTodayDistance.setTextSize(TypedValue.COMPLEX_UNIT_DIP,10f)
+            txtStatusSpeed.setTextSize(TypedValue.COMPLEX_UNIT_DIP,19f)
+        }
         powerOverlay = findViewById(R.id.powerOverlay)
         txtPowerOverlayTitle = findViewById(R.id.txtPowerOverlayTitle)
         txtPowerOverlaySubtitle = findViewById(R.id.txtPowerOverlaySubtitle)
@@ -1095,10 +1106,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
         val grid=findViewById<View>(R.id.mainAacGridContainer)
-        val host=grid.parent as LinearLayout
+        val host=findViewById<ViewGroup>(android.R.id.content)
         val panel=com.rehab2.camera.MirrorPanel(this){closeMirror()}
+        panel.isClickable=true
+        panel.setPadding(0,dp(8),0,dp(24))
         mirrorPanel=panel
-        host.addView(panel,host.indexOfChild(grid),LinearLayout.LayoutParams(-1,0,1f))
+        host.addView(panel,ViewGroup.LayoutParams(-1,-1))
         grid.visibility=View.GONE
         panel.resume()
     }

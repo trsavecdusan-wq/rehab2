@@ -2629,7 +2629,6 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val lang=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this)
         val api=com.rehab2.aac.AacPatientVoiceSettings
         val online=api.voices
-        
         var engine:android.speech.tts.TextToSpeech?=null
         engine=android.speech.tts.TextToSpeech(applicationContext){result->
             runOnUiThread {

@@ -19,7 +19,6 @@ class KioskSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         fun text(s:String){root.addView(TextView(this).apply{text=s;textSize=18f})}
         fun button(s:String,action:()->Unit){root.addView(Button(this).apply{text=s;minHeight=72;setOnClickListener{runCatching(action).onFailure{Toast.makeText(context,userError(it),Toast.LENGTH_LONG).show()}}})}
         text(KioskPolicy.status(this))
-        
         if(android.os.Build.VERSION.SDK_INT>=26)button(t("p005.overlay")){
             startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:$packageName")))
         }

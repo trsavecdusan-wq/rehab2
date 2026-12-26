@@ -145,6 +145,9 @@ class AacAudioPlayer(
         }
     }
 
+    fun localVoices(language:String):List<String> = textToSpeech?.voices.orEmpty()
+        .filter{!it.isNetworkConnectionRequired && it.locale.language==language}.map{it.name}.sorted()
+
     fun setSpeechListener(listener: SpeechListener?) {
         speechListener = listener
     }

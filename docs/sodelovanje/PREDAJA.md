@@ -17,6 +17,10 @@ Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://git
 
 **Pregled po 34e64318.** V zasebnem opravilu 160739817903 je uspelo 2.880 primerov ure in 30 preverjanj izračuna hitrosti. Prvi zajem ni prevedel orodja Screens.java. Popravek razredne poti je v codex/p005-screen-2 (51988341701). To so vmesni posnetki. Nova tipka KLICI nadomešča besedilo VIDEO za stike, stari mesti help in pomoc se skrijeta samo med prikazom, brez preureditve kataloga. Naslednji korak je končna ponovitev gradnje in emulatorja iz novega izvora.
 
+**Po 60d59c40.** GitHub 51987918198 je uspešno zaključil vse preglede in prevajanje. Po pregledu drugega govornega izbirnika sta še v osebnih nastavitvah ločena lokalni in spletni glas ter takojšnji vzorec. Ogledalo se odpira čez celotno vsebino. Osveži končno gradnjo in vse posnetke, saj se je Androidova koda spremenila.
+
+**Vmesna preizkusa 51988341701 sta uspela.** Na začasnih podpisih sta preverjeni obe poti od izvora skozi 11296 do 11297, vključno s sintetično sliko, identiteto, postavitvijo in povezavo. 34 posnetkov je pokazalo odrezano uro na ozkem zaslonu, podvojen prikaz pri nedostopnem govoru ter glavo in nogo v ogledalu. Popravki so v tej reviziji. Za končno oceno ponovi preizkusa z zadnjim APK-jem. Starejših preizkusnih datotek ne podpisuj.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.

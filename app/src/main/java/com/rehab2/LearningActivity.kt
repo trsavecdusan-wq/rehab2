@@ -65,12 +65,15 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
         speech=LearningSpeech(this,owner){if(current()){
-            message.text=t("screen.learning.2595ebf7fba0")
+            if(automatic && target!=null)message.text=target!!.word(wordLanguage())
+            else message.text=t("screen.learning.2595ebf7fba0")
             if(!answered && foreground && session?.state()==ActivitySession.State.ACTIVE){
                 // Do not turn a missing spoken cue into an assistance request
                 // or an independent success. Preserve actual responses.
                 record.put("promptUnavailable",true)
-                if((automatic || mode=="spoken_image") && !helped){
+                if(automatic){
+                    if(cueDelivered!=null){helped=true;cueDelivered?.invoke()}
+                } else if(mode=="spoken_image" && !helped){
                     helped=true
                     target?.let{visualCue(it)}
                 }

@@ -73,7 +73,7 @@ object PatientHelp {
                     contentDescription=label(a,"$id.label");setOnClickListener {say(id)}
                 }
                 val image=ImageView(a).apply {scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-                val text=TextView(a).apply {this.text=label(a,"$id.label");setTextColor(Color.WHITE);textSize=18f;gravity=Gravity.CENTER;RehabDesign.label(this,3)}
+                val text=TextView(a).apply {this.text=label(a,"$id.label");setTextColor(Color.WHITE);textSize=18f;gravity=Gravity.CENTER;RehabDesign.label(this,3);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP)}
                 tile.addView(image,LinearLayout.LayoutParams(-1,0,1f))
                 tile.addView(text,LinearLayout.LayoutParams(-1,0,1f))
                 row.addView(tile,LinearLayout.LayoutParams(0,-1,1f).apply {setMargins(3,3,3,3)})
