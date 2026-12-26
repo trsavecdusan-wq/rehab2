@@ -203,7 +203,7 @@ globalThis.RehabPlay=(()=>{
    const info=line('🂠 '+g.stock+' · '+words('★','trump')+' '+E.card(g.trump)+' · 👤 '+g.other);
    board.insertBefore(info,area);
    const table=line(g.board.map(E.card).join('  ')||'—','rowCards');board.insertBefore(table,area);
-   g.hand.forEach(x=>option(x,E.card(x)));
+   g.hand.forEach(x=>{const b=option(x,E.card(x));if(/[♥♦]/.test(b.textContent))b.style.color='#b3142b';});
    if(g.moves.includes(-2))option(-2,words('✋','take')).setAttribute('aria-label',name('take'));
    if(g.moves.includes(-1))option(-1,words('✅','pass')).setAttribute('aria-label',name('pass'));
    if(!owner)line(name(g.taking?'taking':g.turn===g.attack?'attack':'defend'));
@@ -238,7 +238,7 @@ globalThis.RehabPlay=(()=>{
    }
    if(!owner&&E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
   if(!g.done&&mine&&g.kind!=='lesson'){btn(say(owner?'💡':'?','help'),()=>{hint(true);}).setAttribute('aria-label',name('help'));tipTimer=setTimeout(hint,20000);}
-  const leave=btn(local?'▦':say('✕','exit'),()=>act('exit'));leave.setAttribute('aria-label',name('exit'));if(!local)leave.className='no';
+  const leave=btn(local?'🎲':say('✕','exit'),()=>act('exit'));leave.setAttribute('aria-label',name('exit'));if(!local)leave.className='no';
   if(local&&!mine&&!g.done){
    const current=solo;
    botTimer=setTimeout(()=>{
