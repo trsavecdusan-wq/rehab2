@@ -161,7 +161,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         return category in LearningCatalog.categories && (0 until allowed.length()).any{allowed.optString(it)==category} &&
             (category!="personal" || personal.count{it.word(language).isNotBlank()}>=2)
     }
-    private fun home(){pendingPlan=emptyList();programSpent=0;automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")
+    private fun home(){if(automatic){finishActivity();return};pendingPlan=emptyList();programSpent=0;automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")
         button(t("web.play.auto")){pendingPlan=emptyList();programSpent=0;automatic=true;nextBlock()}
         button(t("web.play.daily")){daily()}
         work({repo.results(owner).lastOrNull{it.value.optString("outcome")=="PAUSED"}}){saved->if(saved!=null)button(t("screen.learning.b6c6240f7924")){restorePaused(saved.id,saved.value)}}
@@ -406,11 +406,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             val frame=screen
             message.text=item.word(wordLanguage())
             image(item,root)
-            speak(item)
-            root.postDelayed({
-                if(current() && screen==frame && session===s && foreground && CallNetwork.active==null &&
-                    s.state()==ActivitySession.State.ACTIVE)renderQuestion()
-            },2400L)
+            speakThen(item,{current() && screen==frame && session===s && foreground && CallNetwork.active==null &&
+                s.state()==ActivitySession.State.ACTIVE}){renderQuestion()}
         }else renderQuestion()
         persist("ACTIVE")
     }
@@ -455,9 +452,23 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val presentation=LessonCollections.Presentation(pageId,choices.size+if(reference)1 else 0)
         val tiles=mutableListOf<LinearLayout>()
         val cue=LessonCollections.Cue(pageId,mode=="spoken_image" && !answered)
+        val answerHost=root
+        var waiting=false
+        fun startAnswerTime(){
+            if(!automatic || answered || waiting)return
+            waiting=true
+            answerHost.postDelayed({
+                if(current() && foreground && screen==pageId && session===s && !answered &&
+                    CallNetwork.active==null && s.resultAllowed(owner,token)){
+                    record.put("skipped",record.optInt("skipped")+1)
+                    solution(item,s,index)
+                }
+            },settings.optInt("answerSeconds",20).coerceIn(5,60)*1000L)
+        }
         fun enable(){
             tiles.forEach{it.isEnabled=true}
             if(!answered)shown=SystemClock.elapsedRealtime()
+            startAnswerTime()
         }
         if(mode=="spoken_image" && !answered){
             message.text=t("screen.learning.4900a261670e")
@@ -480,14 +491,8 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         }else if(mode in listOf("same_image","image_word","object_photo"))image(if(mode=="object_photo")LearningCatalog.objects.first{it.id==item.reference} else item,root){visible(choices.size,it)}
         else if(mode!="spoken_image")root.addView(TextView(this).apply{RehabDesign.text(this);text=item.word(wordLanguage());textSize=38f;gravity=android.view.Gravity.CENTER})
         if(automatic){
-            val timeout=settings.optInt("answerSeconds",10).coerceIn(5,60)*1000L
-            root.postDelayed({
-                if(current() && foreground && screen==pageId && session===s && !answered &&
-                    CallNetwork.active==null && s.resultAllowed(owner,token)){
-                    record.put("skipped",record.optInt("skipped")+1)
-                    solution(item,s,index)
-                }
-            },timeout)
+            // The answer time begins when the pictures are usable, never during the question.
+            answerHost.postDelayed({if(screen==pageId)startAnswerTime()},12_000L)
         }
         if(!automatic && !answered)button(t("ui.skip")){
             if(!answered && foreground && index==round && s.resultAllowed(owner,token)){
@@ -540,15 +545,21 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         val frame=screen
         message.text=item.word(wordLanguage())
         image(item,root)
-        speak(item)
-        root.postDelayed({
-            if(current() && foreground && screen==frame && session===s && round==index &&
-                CallNetwork.active==null && s.state()==ActivitySession.State.ACTIVE){round++;nextQuestion()}
-        },2600L)
+        speakThen(item,{current() && foreground && screen==frame && session===s && round==index &&
+            CallNetwork.active==null && s.state()==ActivitySession.State.ACTIVE}){round++;nextQuestion()}
     }
-    private fun speak(item:LearningCatalog.Item){val token=session?.generation();val s=session?:return;val lang=wordLanguage()
+    /** Continue only after the word was heard. A failed or missing voice has a bounded wait. */
+    private fun speakThen(item:LearningCatalog.Item,valid:()->Boolean,next:()->Unit){
+        val host=root
+        val begun=SystemClock.elapsedRealtime()
+        var used=false
+        fun go(){if(!used){used=true;if(valid())next()}}
+        host.postDelayed({go()},8000L)
+        speak(item){host.postDelayed({go()},maxOf(700L,2400L-(SystemClock.elapsedRealtime()-begun)))}
+    }
+    private fun speak(item:LearningCatalog.Item,finished:()->Unit={}){val token=session?.generation();val s=session?:return;val lang=wordLanguage()
         val delivered=cueDelivered
-        work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground && CallNetwork.active==null && session===s && s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth"){delivered?.invoke()}}
+        work({repo.recording(owner,item.id,lang)?.let{repo.file(owner,it.optString("file"))}}){file->if(foreground && CallNetwork.active==null && session===s && s.resultAllowed(owner,token?:-1))speech.play(item.word(lang),lang,settings.optString("voice"),if(settings.optString("source")=="synth")null else file,settings.optString("source")!="synth"){delivered?.invoke();finished()}}
     }
     private fun accountTime(){saveUsage(false);if(activeAt>0){duration+=SystemClock.elapsedRealtime()-activeAt;activeAt=0}}
     private fun contentStamp()=java.security.MessageDigest.getInstance("SHA-256").digest(choices.joinToString("\u001f"){"${it.id}\u001e${it.sl}\u001e${it.uk}\u001e${it.file}"}.toByteArray()).joinToString(""){"%02x".format(it)}
@@ -587,7 +598,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(back==null || !current()){finishActivity();return}
         if(!busy){speech.stop();back()}
     }
-    override fun onResume(){super.onResume();foreground=true;if(::owner.isInitialized&&!current()){finish();return};if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED)pausedPage();if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}}}
+    override fun onResume(){super.onResume();foreground=true;if(::owner.isInitialized&&!current()){finish();return};if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED){if(automatic){stopSession();session=null;nextBlock()} else pausedPage()};if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}}}
     override fun onPause(){foreground=false;if(::speech.isInitialized)pauseSession();lobby?.close();lobby=null;super.onPause()}
     override fun onDestroy(){usageHandler.removeCallbacksAndMessages(null);if(::speech.isInitialized){if(session?.state()!=ActivitySession.State.PAUSED)stopSession();speech.close()};closed=true;worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }
