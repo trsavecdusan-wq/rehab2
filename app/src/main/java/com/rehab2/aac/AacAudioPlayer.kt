@@ -71,6 +71,8 @@ class AacAudioPlayer(
     private var requestStartedAt=0L
     private var requestSelection = ""
     private var requestedVoice = "unknown"
+    private var selectedLocal:String?=null
+    private var explicitVoice=false
     private var requestedSpeed = 1.0
     private var requestedLanguage = "sl"
     private var requestedLocalOnly = false
@@ -79,7 +81,7 @@ class AacAudioPlayer(
     private fun currentRequest(serial:Int) = !released && serial==speechRequestSerial && requestSelection==AacPatientVoiceSettings.selectionToken(context)
     private fun playVerified(file:File?, voice:String=requestedVoice, source:String="cache_verified") =
         playAudioFileIfAvailable(file, PlaybackDetails(source, voice, requestedSpeed, SpeechPlaybackRate.factor(requestedSpeed,requestedSpeed).toFloat()))
-    private fun playRetained(file:File?) = playAudioFileIfAvailable(file,
+    private fun playRetained(file:File?) = !explicitVoice && playAudioFileIfAvailable(file,
         PlaybackDetails("retained_unknown","unknown",null,SpeechPlaybackRate.factor(requestedSpeed,null).toFloat()))
 
     private fun logTechnical(tag: String, message: String) {
@@ -169,6 +171,7 @@ class AacAudioPlayer(
             return
         }
         speechListener?.onSpeechRequested(fallbackText, speechLanguageCode, item, false)
+        if(selectedLocal!=null){speakAndroidFallback(fallbackText,speechLanguageCode);return}
 
         // Existing speech must work immediately, including offline. Exact reviewed
         // generation wins; personal/legacy item recordings are never overwritten.
@@ -230,6 +233,7 @@ class AacAudioPlayer(
         if(trimmed.isBlank())return
         val requestSerial=beginSpeechRequest(true,languageCode)
         speechListener?.onSpeechRequested(trimmed, languageCode, null, true)
+        if(selectedLocal!=null){speakAndroidFallback(trimmed,languageCode);return}
         traceAudio("speakText called text='${trimmed.take(80)}' language=$languageCode statusLocalFirst=true")
         val config=AacPatientVoiceSettings.configuration(context, true)
         val voice=AacPatientVoiceSettings.voice(context,true)
@@ -237,7 +241,7 @@ class AacAudioPlayer(
         traceAudio("STATUS_TIMING cacheLookupMs=${android.os.SystemClock.elapsedRealtime()-started}")
         if(playVerified(cached,voice))return
         // Local synthesis does not wait behind network generation, weather or AI.
-        if(isTtsReady && !isTtsFailed && configureTtsLanguage(languageCode)) {
+        if(!explicitVoice && isTtsReady && !isTtsFailed && configureTtsLanguage(languageCode)) {
             speakAndroidFallback(trimmed,languageCode);return
         }
         traceAudio("STATUS_TIMING noLocalVoice=true; network required on this device")
@@ -267,6 +271,7 @@ class AacAudioPlayer(
         requestedLocalOnly = true
         urgentUnavailable = unavailable
         speechListener?.onSpeechRequested(trimmed,languageCode,item,false)
+        if(selectedLocal!=null){speakAndroidFallback(trimmed,languageCode);return}
         val voice=AacPatientVoiceSettings.voice(context,false)
         val speed=AacPatientVoiceSettings.speed(context)
         if(playVerified(speechCache.getGeneratedSpeechFile(trimmed,languageCode,voice,speed),voice))return
@@ -286,6 +291,7 @@ class AacAudioPlayer(
 
         val requestSerial = beginSpeechRequest(guide, languageCode)
         speechListener?.onSpeechRequested(trimmed, languageCode, item, guide)
+        if(selectedLocal!=null){speakAndroidFallback(trimmed,languageCode);return}
 
         playGeneratedSpeechOrFallback(
             text = trimmed,
@@ -324,7 +330,9 @@ class AacAudioPlayer(
 
     private fun beginSpeechRequest(guide:Boolean=false, language:String="sl"): Int {
         requestSelection = AacPatientVoiceSettings.selectionToken(context)
-        requestedVoice = AacPatientVoiceSettings.voice(context,guide)
+        selectedLocal=AacPatientVoiceSettings.local(context,guide,language)
+        explicitVoice=AacPatientVoiceSettings.explicit(context,guide)
+        requestedVoice = selectedLocal ?: AacPatientVoiceSettings.voice(context,guide)
         requestedSpeed = AacPatientVoiceSettings.speed(context)
         requestedLanguage = AacLanguageResolver.normalize(language)
         requestedLocalOnly = false
@@ -554,6 +562,11 @@ class AacAudioPlayer(
         val normalizedLanguage = AacLanguageResolver.normalize(languageCode)
         val ttsLanguageTag = AacLanguageResolver.ttsLanguageTag(languageCode)
         val selectedResult = tts.setLanguage(Locale.forLanguageTag(ttsLanguageTag))
+        selectedLocal?.let { name ->
+            val selected=tts.voices?.firstOrNull{it.name==name && !it.isNetworkConnectionRequired &&
+                it.locale.language==Locale.forLanguageTag(ttsLanguageTag).language}?:return false
+            return tts.setVoice(selected)==TextToSpeech.SUCCESS && tts.setPitch(1f)==TextToSpeech.SUCCESS
+        }
         if (requestedLocalOnly) {
             // setLanguage may select a network voice. A ready engine alone does not
             // prove that this language can speak offline, including queued init.
@@ -626,7 +639,7 @@ class AacAudioPlayer(
         if (file == null) { notifySpeechError(); return }
         synthesisFiles[utteranceId] = file
         val result = runCatching {
-            val rate = textToSpeech?.setSpeechRate(AacPatientVoiceSettings.speed(context).toFloat())
+            val rate = textToSpeech?.setSpeechRate(requestedSpeed.toFloat())
             if (rate != TextToSpeech.SUCCESS) TextToSpeech.ERROR
             else textToSpeech?.synthesizeToFile(text, Bundle(), file, utteranceId)
         }.getOrDefault(TextToSpeech.ERROR)

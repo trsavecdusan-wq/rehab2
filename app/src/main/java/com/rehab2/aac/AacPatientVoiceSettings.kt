@@ -67,7 +67,7 @@ object AacPatientVoiceSettings {
         val revision=context.getSharedPreferences("patient_voice_roles",Context.MODE_PRIVATE).getLong("$id.revision",0)
         return listOf(id,male(context),voice(context,false),voice(context,true),speed(context),revision).joinToString(":")
     }
-    @Synchronized fun saveSelection(context: Context, expectedPatient: String, guide: Boolean, voice: String, speed: Double): Boolean {
+    @Synchronized fun saveSelection(context: Context, expectedPatient: String, guide: Boolean, voice: String, speed: Double, localName:String?=null, language:String="", explicit:Boolean=false): Boolean {
         require(voice in voices && speed.isFinite() && speed in 0.25..4.0)
         if (AacPatientImages.store(context).currentPatientId() != expectedPatient) return false
         val previous = this.voice(context, guide)
@@ -76,13 +76,26 @@ object AacPatientVoiceSettings {
         val prefs=context.getSharedPreferences("patient_voice_roles", Context.MODE_PRIVATE)
         val edit=prefs.edit().putString(key, voice)
         if(previous!=voice)edit.putString("$key.previous",previous)
+        if(explicit || previous!=voice){
+            edit.putBoolean("$key.explicit",true)
+            if(localName!=null) edit.putString("$key.local.$language",localName)
+            else prefs.all.keys.filter{it.startsWith("$key.local.")}.forEach { edit.remove(it) }
+        }
         edit.putString("$id.speed", speed.toString())
         edit.putLong("$id.revision",prefs.getLong("$id.revision",0).let { if(it==Long.MAX_VALUE) 0 else it+1 })
         if (AacPatientImages.store(context).currentPatientId() != expectedPatient) return false
         return edit.commit()
     }
-    /** A voice change must not remove access to already downloaded speech offline. */
+    private fun role(c:Context,guide:Boolean):String {
+        val id=AacPatientImages.store(c).currentPatientId()
+        return "$id.${if(guide)"guide" else "patient"}.${if(male(c))"male" else "female"}"
+    }
+    fun local(c:Context,guide:Boolean,language:String)=c.getSharedPreferences("patient_voice_roles",0)
+        .getString(role(c,guide)+".local."+AacLanguageResolver.normalize(language),null)
+    fun explicit(c:Context,guide:Boolean)=c.getSharedPreferences("patient_voice_roles",0).getBoolean(role(c,guide)+".explicit",false)
+    // Keep old files available without silently choosing them after an explicit switch.
     fun previousVoices(context:Context,guide:Boolean):List<String> {
+        if(explicit(context,guide))return emptyList()
         val id=AacPatientImages.store(context).currentPatientId()
         val key="$id.${if(guide) "guide" else "patient"}.${if(male(context)) "male" else "female"}"
         return listOfNotNull(context.getSharedPreferences("patient_voice_roles",Context.MODE_PRIVATE).getString("$key.previous",null),

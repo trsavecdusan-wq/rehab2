@@ -45,7 +45,8 @@ object StatusOrientationSpeaker {
                 "month" to t("month.${calendar.get(Calendar.MONTH)}"))
         }
         if (settings.speakTime) {
-            parts += t("time", "time" to L10n.dateSkeleton(calendar.timeInMillis, "Hm", language, calendar.timeZone))
+            parts += if(language=="sl" || language=="uk") SpokenClock.say(calendar.get(Calendar.HOUR_OF_DAY),calendar.get(Calendar.MINUTE),language)
+                else t("time", "time" to L10n.dateSkeleton(calendar.timeInMillis, "Hm", language, calendar.timeZone))
         }
         return parts.joinToString(" ").trim()
     }

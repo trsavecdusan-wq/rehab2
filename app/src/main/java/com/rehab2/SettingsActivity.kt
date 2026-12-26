@@ -184,7 +184,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         private val SPEECH_SPEED_OPTIONS = arrayOf(
             "Počasno (0.75)" to 0.75,
             "Normalno (0.88)" to 0.88,
-            "Hitro (1.10)" to 1.10
+            "1.0" to 1.0, "Hitro (1.10)" to 1.10, "1.25" to 1.25
         )
         private val MAIN_ICON_DELAY_OPTIONS = arrayOf(
             "0 ms" to 0L,
@@ -2160,7 +2160,9 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         releaseSpeechLoudnessTestPlayer()
         speechLoudnessTestPlayer = AacAudioPlayer(this).apply {
             setSpeechListener(object : AacAudioPlayer.SpeechListener {
-                override fun onSpeechStarted() = Unit
+                override fun onSpeechStarted() {
+                    Toast.makeText(this@SettingsActivity,com.rehab2.aac.SpeechPlaybackDiagnostic.formatted(this@SettingsActivity),Toast.LENGTH_LONG).show()
+                }
                 override fun onSpeechCompleted() {
                     releaseSpeechLoudnessTestPlayer()
                 }
@@ -2616,15 +2618,32 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun showSpeechVoicePicker() {
-        val current = editSpeechApiVoice.text?.toString().orEmpty()
-        val selectedIndex = SPEECH_VOICE_OPTIONS.indexOf(current).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle(t("screen.settings.runtime.b4aa7d98befd"))
-            .setSingleChoiceItems(SPEECH_VOICE_OPTIONS, selectedIndex) { dialog, which ->
-                editSpeechApiVoice.setText(SPEECH_VOICE_OPTIONS[which])
-                dialog.dismiss()
+        val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val lang=com.rehab2.settings.L10n.ui(this)
+        val api=com.rehab2.aac.AacPatientVoiceSettings
+        val online=api.voices
+        val ua=lang=="uk"
+        var engine:android.speech.tts.TextToSpeech?=null
+        engine=android.speech.tts.TextToSpeech(applicationContext){result->
+            runOnUiThread {
+                val local=if(result==android.speech.tts.TextToSpeech.SUCCESS)engine?.voices.orEmpty()
+                    .filter{!it.isNetworkConnectionRequired && it.locale.language==lang}.map{it.name}.sorted() else emptyList()
+                engine?.shutdown()
+                if(isDestroyed || isFinishing || !hasWindowFocus())return@runOnUiThread
+                val labels=local.map{(if(ua)"На пристрої · " else "Na tablici · ")+it}+
+                    online.map{(if(ua)"Онлайн · " else "Splet · ")+it}
+                AlertDialog.Builder(this).setTitle(t("speech.voice"))
+                    .setItems(labels.toTypedArray()){_,i->
+                        val device=local.getOrNull(i)
+                        val web=if(device==null)online[i-local.size] else api.voice(this,false)
+                        if(api.saveSelection(this,owner,false,web,selectedSpeechSpeed(),device,lang,true)){
+                            editSpeechApiVoice.setText(web)
+                            editSpeechApiVoice.contentDescription=labels[i]
+                            testAacSpeechLoudness()
+                        }else Toast.makeText(this,t("speech.saveFailed"),Toast.LENGTH_LONG).show()
+                    }.show()
             }
-            .show()
+        }
     }
 
     private fun showPersistentTopRowCountPicker() {
@@ -2666,8 +2685,14 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         AlertDialog.Builder(this)
             .setTitle(t("screen.settings.runtime.af40158c9415"))
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
-                editSpeechApiSpeed.setText(formatSpeechSpeedLabel(SPEECH_SPEED_OPTIONS[which].second))
+                val api=com.rehab2.aac.AacPatientVoiceSettings
+                val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+                val rate=SPEECH_SPEED_OPTIONS[which].second
                 dialog.dismiss()
+                if(api.saveSelection(this,owner,false,api.voice(this,false),rate)){
+                    editSpeechApiSpeed.setText(formatSpeechSpeedLabel(rate))
+                    testAacSpeechLoudness()
+                }else Toast.makeText(this,t("speech.saveFailed"),Toast.LENGTH_LONG).show()
             }
             .show()
     }

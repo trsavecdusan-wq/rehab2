@@ -1644,13 +1644,20 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val value = label.toString().trim()
         labelView.text = value
         labelView.visibility = if (value.isBlank() || com.rehab2.aac.AacIconPresentation.hidden(this)) View.GONE else View.VISIBLE
-        mainAacGridContainer.removeCallbacks(mainAacPresentationLayout)
-        mainAacGridContainer.post(mainAacPresentationLayout)
+        requestTileLayout()
     }
 
     // The same container survives grid rebuilds: retain one listener, not one per grid size.
-    private val mainAacLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutMainAacPresentation() }
-    private val mainAacPresentationLayout = Runnable { layoutMainAacPresentation() }
+    private val mainAacLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestTileLayout() }
+    private var framePending=false
+    private fun requestTileLayout() {
+        if(framePending)return
+        framePending=true
+        mainAacGridContainer.postOnAnimation {
+            framePending=false
+            if(!isDestroyed)layoutMainAacPresentation()
+        }
+    }
     private val mainAacPresentationFit = Runnable {
         com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, when (mainAacSelectedGridSize()) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f })
     }
@@ -3592,7 +3599,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
                 binding.label.bringToFront()
-                layoutMainAacPresentation()
+                requestTileLayout()
                 iconView.setCompoundDrawables(null, null, null, null)
                 iconView.text = ""
                 iconView.visibility = View.GONE
@@ -5084,20 +5091,32 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun appendAudioDiagnosticEvent(event: String) {
-        val prefs = com.rehab2.aac.TechnicalAudioPreferences.forPatient(this)
+        AudioBatch.add(com.rehab2.aac.TechnicalAudioPreferences.forPatient(this),event)
+    }
+
+    private object AudioBatch {
+        private val worker=java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+        private val pending=mutableMapOf<android.content.SharedPreferences,java.util.ArrayDeque<Pair<Long,String>>>()
+        @Synchronized fun add(prefs:android.content.SharedPreferences,event:String) {
+            val queue=pending.getOrPut(prefs){java.util.ArrayDeque()}
+            if(queue.isEmpty())worker.schedule({ flush(prefs) },150,java.util.concurrent.TimeUnit.MILLISECONDS)
+            if(queue.size>=AUDIO_EVENT_LIMIT)queue.removeFirst()
+            queue.addLast(System.currentTimeMillis() to event)
+        }
+        private fun flush(prefs:android.content.SharedPreferences) {
+            val batch=synchronized(this){pending.remove(prefs)}?:return
         val existing = prefs.getString(KEY_AUDIO_EVENTS, "[]").orEmpty()
         val sourceArray = runCatching { JSONArray(existing) }.getOrElse { JSONArray() }
         val events = mutableListOf<JSONObject>()
         for (index in 0 until sourceArray.length()) {
             sourceArray.optJSONObject(index)?.let(events::add)
         }
-        events += JSONObject()
-            .put("timestamp", System.currentTimeMillis())
-            .put("event", event)
+        for((at,event) in batch)events += JSONObject().put("timestamp",at).put("event",event)
         val trimmed = events.takeLast(AUDIO_EVENT_LIMIT)
         val targetArray = JSONArray()
         trimmed.forEach { targetArray.put(it) }
         prefs.edit().putString(KEY_AUDIO_EVENTS, targetArray.toString()).apply()
+        }
     }
 
     private fun stationKey(station: SavedRadioStation): String {
