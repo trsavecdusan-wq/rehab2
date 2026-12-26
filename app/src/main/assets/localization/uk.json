@@ -7417,5 +7417,18 @@
   "screen.review.movement.head_turn": "повертає голову",
   "screen.review.movement.gaze_away": "відводить погляд",
   "screen.review.movement.smile": "усміхається",
-  "screen.review.movement.expression_change": "змінює вираз обличчя"
+  "screen.review.movement.expression_change": "змінює вираз обличчя",
+  "content.answer.check": "Після ТАК або НІ перевіряти ще двома картинками (їжа, напої, місце)",
+  "proposalMail.enable": "Одразу надсилати пропозиції електронною поштою",
+  "proposalMail.consent": "Налаштовані отримувачі одразу, не частіше ніж раз на 10 хвилин, отримуватимуть запропоновані піктограми із зображенням, почутим реченням і поміченими рухами. Почуте речення міг сказати будь-хто поруч. Чи маєте ви дозвіл на надсилання?",
+  "proposalMail.title": "REHAB — ПРОПОЗИЦІЇ НА ПЕРЕВІРКУ",
+  "proposalMail.icon": "НОВА ПІКТОГРАМА: {label}",
+  "proposalMail.movement": "ЇЇ РУХ: коли після запитання {movement}, вона сама вибрала {answer}, {hits} з {total} разів. Значення ще не підтверджено.",
+  "proposalMail.yes": "ТАК",
+  "proposalMail.no": "НІ",
+  "proposalMail.dont_understand": "НЕ РОЗУМІЮ",
+  "proposalMail.open": "Підтвердьте або напишіть зауваження в застосунку: Налаштування, пропозиції розвитку. Без підтвердження на планшеті нічого не змінюється.",
+  "summary.checks": "Перевірені відповіді, що збіглися: ТАК {yes}, НІ {no}.",
+  "summary.movement": "Після запитання {movement}: потім вибрала ТАК {yes}, НІ {no}, НЕ РОЗУМІЮ {unclear}.",
+  "screen.review.week": "ОСТАННІ 7 ДНІВ"
 }

@@ -58,6 +58,9 @@ class DevelopmentReviewActivity:com.rehab2.settings.LocalizedActivity() {
         val rules=reactions()
         val count=ready.size+rules.size
         root.addView(TextView(this).apply{text=if(count==0)t("screen.review.none") else t("screen.review.count","count" to count.toString());textSize=26f;setPadding(0,8,0,20)})
+        val learned=runCatching{com.rehab2.rehabilitation.LearningRepository(this).use{ReactionStore(it.db,owner).state()}}.getOrNull()
+        if(learned!=null)ScheduledReports.learning(learned,System.currentTimeMillis()-604800000L,Long.MAX_VALUE,com.rehab2.settings.L10n.ui(this)).trim()
+            .takeIf{it.isNotEmpty()}?.let{line(card(root),t("screen.review.week")+"\n"+it,16f)}
         for(rule in rules)reaction(root,rule)
         for(row in ready)proposal(root,row)
         val waiting=open.filterValues{it==DraftAssistant.Stage.WORKING || it==DraftAssistant.Stage.WAITING}

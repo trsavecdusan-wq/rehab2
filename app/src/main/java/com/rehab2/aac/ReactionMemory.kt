@@ -44,6 +44,32 @@ object ReactionRules {
         val total=counts.values.sum()
         return if(total>=MINIMUM && best.value*5>=total*4)Rule(movement,best.key,best.value,total) else null
     }
+    /** The second choice contradicted her yes or no, so its movement must not teach anything. */
+    @JvmStatic fun checked(state:JSONObject,answer:String,ok:Boolean,answeredAt:Long,at:Long):JSONObject {
+        require(answer=="yes" || answer=="no")
+        val old=state.optJSONArray("checks")?:JSONArray()
+        val rows=(0 until old.length()).map{old.getJSONObject(it)}+JSONObject().put("a",answer).put("ok",ok).put("at",at)
+        state.put("checks",JSONArray(rows.takeLast(KEEP)))
+        val pairs=state.optJSONArray("pairs")
+        if(!ok && pairs!=null && pairs.length()>0){
+            val last=pairs.getJSONObject(pairs.length()-1)
+            if(last.optString("a")==answer && last.optLong("at")>=answeredAt-1000)
+                state.put("pairs",JSONArray((0 until pairs.length()-1).map{pairs.getJSONObject(it)}))
+        }
+        return state
+    }
+    /** Agreed and all checks of one answer in a period. */
+    @JvmStatic fun reliability(state:JSONObject,answer:String,from:Long,to:Long):Pair<Int,Int> {
+        val rows=state.optJSONArray("checks")?:return 0 to 0
+        val mine=(0 until rows.length()).map{rows.getJSONObject(it)}.filter{it.optString("a")==answer && it.optLong("at") in from until to}
+        return mine.count{it.optBoolean("ok")} to mine.size
+    }
+    /** How often each movement went with each of her answers in a period. */
+    @JvmStatic fun observed(state:JSONObject,from:Long,to:Long):Map<String,Map<String,Int>> {
+        val rows=state.optJSONArray("pairs")?:return emptyMap()
+        return (0 until rows.length()).map{rows.getJSONObject(it)}.filter{it.optLong("at") in from until to && it.optString("m") in movements}
+            .groupBy{it.optString("m")}.mapValues{(_,v)->v.groupingBy{it.optString("a")}.eachCount()}
+    }
     /** A rejected rule returns only after twice as much evidence. */
     @JvmStatic fun suggestions(state:JSONObject):List<Rule> = movements.mapNotNull{rule(state,it)}.filter{r->
         val d=state.optJSONObject("decisions")?.optJSONObject(r.movement)
@@ -121,6 +147,15 @@ object ReactionLog {
     @Synchronized fun hint(patient:String)=hint?.takeIf{
         patient==owner && ChoiceOrigin.accepts(patient,ticket) && SystemClock.elapsedRealtime()-it.second<30000
     }?.first
+    /** Same worker as the answer itself, so the movement is already stored when it is withdrawn. */
+    fun checked(c:Context,patient:String,actor:Long,answer:String,ok:Boolean,answeredAt:Long) {
+        val app=c.applicationContext
+        io.execute{runCatching{LearningRepository(app).use{
+            ReactionStore(it.db,patient).change({ChoiceOrigin.accepts(patient,actor)}){s->
+                ReactionRules.checked(s,answer,ok,answeredAt,System.currentTimeMillis())
+            }
+        }}}
+    }
     fun answer(c:Context,patient:String,id:String) {
         val event:String;val actor:Long
         synchronized(this){

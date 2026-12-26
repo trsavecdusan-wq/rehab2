@@ -24,6 +24,8 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
     private lateinit var raw:Switch
     private lateinit var answers:Switch
     private lateinit var callCamera:Switch
+    private lateinit var checkAnswers:Switch
+    private var proposalMail:Switch?=null
     private lateinit var galleryCamera:Switch
     private lateinit var activityCamera:Switch
     private lateinit var discover:Switch
@@ -105,6 +107,11 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             LiveQuestionChoices.clear("settings_changed")
             sync()
         }
+        checkAnswers=toggle(t("content.answer.check")) { enabled ->
+            LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(checkAnswers=enabled))
+            LiveQuestionChoices.clear("settings_changed")
+            sync()
+        }
         raw=toggle(t("screen.monitor.1bdb8225ec29")){enabled->
             choice(enabled,t("screen.monitor.b0e9792a40a4")){
                 LiveCaptureSettings.save(this,LiveCaptureSettings.load(this).copy(keepRaw=enabled));LiveCapture.settingsChanged(this);sync()
@@ -135,6 +142,12 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
         callImages=toggle(t("summary.images")){enabled->
             choice(enabled,t("summary.imageConsent")){
                 reportPrefs.edit().putBoolean("callImages",enabled).apply()
+                sync()
+            }
+        }
+        proposalMail=toggle(t("proposalMail.enable")){enabled->
+            choice(enabled,t("proposalMail.consent")){
+                reportPrefs.edit().putBoolean("proposalMail",enabled).apply()
                 sync()
             }
         }
@@ -278,7 +291,7 @@ class LiveCaptureActivity:com.rehab2.settings.LocalizedActivity(){
             dialog.dismiss()
         }
     }
-    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;answers.isChecked=s.showAnswers;activityCamera.isChecked=s.activityCamera;galleryCamera.isChecked=s.galleryCamera;callCamera.isChecked=s.callCamera;discover.isChecked=s.discover;callMail.isChecked=LiveReporting.callMail(this);callImages.isChecked=LiveReporting.callImages(this);callImages.isEnabled=callMail.isChecked;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
+    private fun sync(){binding=true;val s=LiveCaptureSettings.load(this);mic.isChecked=s.microphone;cam.isChecked=s.camera;ai.isChecked=s.sendAi;raw.isChecked=s.keepRaw;answers.isChecked=s.showAnswers;activityCamera.isChecked=s.activityCamera;galleryCamera.isChecked=s.galleryCamera;callCamera.isChecked=s.callCamera;checkAnswers.isChecked=s.checkAnswers;proposalMail?.isChecked=LiveReporting.prefs(this).getBoolean("proposalMail",false);discover.isChecked=s.discover;callMail.isChecked=LiveReporting.callMail(this);callImages.isChecked=LiveReporting.callImages(this);callImages.isEnabled=callMail.isChecked;reportEvents?.isChecked=LiveReporting.prefs(this).getBoolean("events",false);clips?.isChecked=EventClips.prefs(this).getBoolean("capture",false);clipSharing?.isChecked=EventClips.prefs(this).getBoolean("share",false);videoClips?.isChecked=EventClips.prefs(this).getBoolean("video",false);binding=false}
     private fun clipList(){
         val rows=EventClips.rows(this)
         AlertDialog.Builder(this).setTitle(t("screen.monitor.2afdd0574851")).setItems(rows.map { "${EventClips.stateLabel(this,it)} • ${EventClips.formatLabel(this,it)} • ${EventClips.questionLabel(this,it)}" }.toTypedArray()){_,i->

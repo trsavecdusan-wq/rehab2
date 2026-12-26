@@ -7417,5 +7417,18 @@
   "screen.review.movement.head_turn": "obrne glavo",
   "screen.review.movement.gaze_away": "pogleda stran",
   "screen.review.movement.smile": "se nasmehne",
-  "screen.review.movement.expression_change": "spremeni izraz"
+  "screen.review.movement.expression_change": "spremeni izraz",
+  "content.answer.check": "Po DA ali NE preveri še z dvema sličicama (hrana, pijača, kraj)",
+  "proposalMail.enable": "Predloge sproti pošiljaj na e-pošto",
+  "proposalMail.consent": "Nastavljeni prejemniki bodo sproti, največ vsakih 10 minut, prejeli predlagane ikone s sliko, slišanim stavkom in opaženimi gibi. Slišani stavek je lahko izrekel kdorkoli v bližini. Ali imate dovoljenje za pošiljanje?",
+  "proposalMail.title": "REHAB — PREDLOGI ZA PREGLED",
+  "proposalMail.icon": "NOVA IKONA: {label}",
+  "proposalMail.movement": "NJEN GIB: ko po vprašanju {movement}, je sama izbrala {answer}, {hits} od {total}-krat. Pomen še ni potrjen.",
+  "proposalMail.yes": "DA",
+  "proposalMail.no": "NE",
+  "proposalMail.dont_understand": "NE RAZUMEM",
+  "proposalMail.open": "Potrdite ali napišite pripombo v aplikaciji: Nastavitve, razvojni predlogi. Brez potrditve se na tablici nič ne spremeni.",
+  "summary.checks": "Preverjeni odgovori, ki so se ujemali: DA {yes}, NE {no}.",
+  "summary.movement": "Po vprašanju {movement}: nato izbrala DA {yes}, NE {no}, NE RAZUMEM {unclear}.",
+  "screen.review.week": "ZADNJIH 7 DNI"
 }

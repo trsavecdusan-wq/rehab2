@@ -1,4 +1,6 @@
+import com.rehab2.aac.AnswerCheck;
 import com.rehab2.aac.ReactionRules;
+import java.util.*;
 import org.json.JSONObject;
 
 /** Synthetic movements only. */
@@ -34,6 +36,26 @@ public class ReactionRulesTest {
         check(many.optJSONArray("pairs").length()==ReactionRules.KEEP);
         for(String bad:new String[]{"pain","no_clear_event",""})try{ReactionRules.add(s,bad,"no",1);check(false);}catch(IllegalArgumentException expected){n++;}
         try{ReactionRules.add(s,"smile","water",1);check(false);}catch(IllegalArgumentException expected){n++;}
+        // The second choice decides whether a yes or no was reliable.
+        check("water".equals(AnswerCheck.subject(Arrays.asList("yes","no","water"))));
+        for(String never:new String[]{"pain","help","toilet"})check(AnswerCheck.subject(Arrays.asList("yes","no",never))==null);
+        check(AnswerCheck.subject(Arrays.asList("water","tea","not_this"))==null);
+        Set<String> have=new HashSet<>(Arrays.asList("water","tea","juice","not_this"));
+        check(AnswerCheck.options("water",have,0).equals(Arrays.asList("water","tea","not_this")));
+        check(AnswerCheck.options("water",have,1).equals(Arrays.asList("tea","water","not_this")));
+        check(AnswerCheck.options("water",have,2).equals(Arrays.asList("water","juice","not_this")));
+        check(AnswerCheck.options("soup",have,0)==null);
+        check(AnswerCheck.agrees("yes","water","water")&&!AnswerCheck.agrees("yes","water","tea"));
+        check(AnswerCheck.agrees("no","water","not_this")&&!AnswerCheck.agrees("no","water","water"));
+        check(!AnswerCheck.due(Arrays.asList(1000L),2000)&&AnswerCheck.due(Arrays.asList(1000L),700000));
+        check(!AnswerCheck.due(Collections.nCopies(8,0L),700000)&&AnswerCheck.due(Collections.nCopies(8,0L),86400000L));
+        JSONObject c=new JSONObject();ReactionRules.add(c,"head_up_down","yes",5000);
+        ReactionRules.checked(c,"yes",true,5000,6000);check(c.optJSONArray("pairs").length()==1);
+        ReactionRules.add(c,"head_up_down","no",9000);ReactionRules.checked(c,"no",false,9000,9500);
+        check(c.optJSONArray("pairs").length()==1);
+        check(ReactionRules.reliability(c,"yes",0,10000).getFirst()==1&&ReactionRules.reliability(c,"no",0,10000).getFirst()==0);
+        check(ReactionRules.reliability(c,"no",0,10000).getSecond()==1&&ReactionRules.reliability(c,"no",0,9000).getSecond()==0);
+        check(ReactionRules.observed(c,0,10000).get("head_up_down").get("yes")==1);
         System.out.println("ReactionRulesTest "+n);
     }
 }
