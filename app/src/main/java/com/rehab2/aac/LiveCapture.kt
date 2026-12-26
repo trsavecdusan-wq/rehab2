@@ -30,6 +30,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val busy = AtomicBoolean(false)
+    private val lookWaiting = AtomicBoolean(false)
     private var registered = false
     private var activityCount=0
     private val policy=CaptureLaunchPolicy()
@@ -324,6 +325,7 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                     EventVideo.audio(buffer,n,LiveTestSession.elapsedMs())
                     if(!audioGate.accepts(speech)){utterance.reset();continue}
                     val segment=utterance.add(buffer,n,LiveTestSession.elapsedMs()) ?: continue
+                    speechAt=SystemClock.elapsedRealtime()
                     val pcm=segment.pcm
                     val wav=ByteBuffer.allocate(44+pcm.size).order(ByteOrder.LITTLE_ENDIAN)
                         .put("RIFF".toByteArray()).putInt(36+pcm.size).put("WAVEfmt ".toByteArray()).putInt(16)
@@ -392,11 +394,14 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                                 addTarget(images.surface);set(CaptureRequest.JPEG_QUALITY,60.toByte())
                                 set(CaptureRequest.JPEG_ORIENTATION,chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:0)
                             }.build()
+                            var last=SystemClock.elapsedRealtime()-20000
                             handler.post(object:Runnable{override fun run(){
                                 if(!cameraValid())return
+                                if(!lookDue(last)){handler.postDelayed(this,400);return}
+                                last=SystemClock.elapsedRealtime()
                                 frames.clear()
                                 for(i in 0..2)handler.postDelayed({if(cameraValid())resources.open(epoch){runCatching { session.capture(request,null,handler) }}},i*500L)
-                                handler.postDelayed(this,20000)
+                                handler.postDelayed(this,2000)
                             }})
                             }.onFailure{session.close();device.close();cameraVerified=false;status=com.rehab2.settings.L10n.message("screen.monitor.dd9a04106845").copy(failed=true)} })session.close()
                         }
@@ -425,52 +430,14 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
             }
         }
     }
-    // Never open a second camera during WebRTC. This gate only accepts a single
-    // short burst explicitly released from the on-screen local preview.
-    internal fun callWindow(a:Activity, owner:String):Int? {
-        if (com.rehab2.calls.CallNetwork.active != null && visible.get() === a) pauseAmbient()
-        val epoch=captureGeneration
-        return epoch.takeIf {
-            visible.get()===a && !covered() && callPermitted(a,owner,epoch)
-        }
-    }
-    private fun callPermitted(c:Context,owner:String,epoch:Int):Boolean = runCatching {
-        valid(epoch) && owner.isNotBlank() && owner==sessionPatient &&
-            sendAi && camera && remote!=null && LiveTestSession.elapsedMs() in 0L until 1800000L &&
-            (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive &&
-            !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked &&
-            ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED &&
-            AacPatientImages.store(c).currentPatientId()==owner &&
-            LiveCaptureSettings.load(c).let { it.camera && it.sendAi && it.callCamera }
-    }.getOrDefault(false)
-
-    internal fun callSample(owner:String,epoch:Int,start:Long,frames:List<String>,current:()->Boolean,
-                            track:(okhttp3.Call)->Unit,done:(Boolean)->Unit) {
-        val c=app ?: return done(false)
-        val session=remote ?: return done(false)
-        val local=LiveTestSession.sessionId
-        val end=LiveTestSession.elapsedMs()
-        val evidence=CaptureEvidence(owner,local,"camera")
-        fun permitted()=current() && session===remote && local.isNotBlank() &&
-            local==LiveTestSession.sessionId && callPermitted(c,owner,epoch)
-        if(!permitted() || end-start !in 500L..5000L || frames.size!=3 ||
-            frames.any{it.length !in 100..150000 || !it.startsWith("/9j/")} ||
-            !busy.compareAndSet(false,true))return done(false)
-        io.execute {
-            var accepted=false
-            try {
-                if(!permitted())return@execute
-                val body=JSONObject().put("frames",JSONArray(frames)).put("startMs",start).put("endMs",end)
-                val result=LiveBackend.request(c,"/v1/sessions/${session.id}/camera",body,session.token,
-                    onCall={call -> track(call);if(!permitted())call.cancel()},boundOrigin=session.origin)
-                if(!permitted() || result.optBoolean("simulated",true))return@execute
-                val hint=evidence.description(result.optString("text"))
-                val metadata=L10n.message("monitor.system.observation","start" to start,"end" to end,
-                    "description" to L10n.message("monitor.system.$hint"))
-                accepted=LiveTestSession.acceptCapture(evidence,start,"",metadata,::permitted)
-            } catch(_:Exception){ /* No raw frame, response or exception in diagnostics. */ }
-            finally { busy.set(false);main.post{done(accepted && permitted())} }
-        }
+    // The camera looks when people talk nearby, not all day. A recognised question may look sooner.
+    @Volatile private var speechAt=0L
+    @Volatile private var lookAt=0L
+    fun lookNow(){lookAt=SystemClock.elapsedRealtime()}
+    private fun lookDue(last:Long):Boolean {
+        val now=SystemClock.elapsedRealtime()
+        if(recording==null)return now-last>=20000
+        return (lookAt>last && now-last>=4000) || (speechAt>last && now-last>=20000)
     }
 
     private fun submit(epoch:Int,kind:String,body:JSONObject,speech:Long?=null) {
@@ -513,8 +480,11 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
         val id=session.id
         fun permitted()=allowedNow(external=true) && id==remoteId
         if(!permitted())return
-        if(!busy.compareAndSet(false,true)){LiveTestSession.recordCapture(scope,"capture_skipped",L10n.message("monitor.system.busy"));return}
+        // Speech and the look that follows it belong together: one look may wait for the words.
+        val queued=!busy.compareAndSet(false,true)
+        if(queued && (kind!="camera" || !lookWaiting.compareAndSet(false,true))){LiveTestSession.recordCapture(scope,"capture_skipped",L10n.message("monitor.system.busy"));return}
         io.execute {
+            if(queued){lookWaiting.set(false);busy.set(true)}
             try {
                 if(!permitted())return@execute
                 val result=LiveBackend.request(app!!,"/v1/sessions/$id/$kind",body,session.token,
@@ -533,7 +503,11 @@ object LiveCapture : Application.ActivityLifecycleCallbacks {
                 if(!LiveTestSession.acceptCapture(scope,body.optLong("startMs"),original,metadata){
                     permitted() && (kind!="audio" || audioGate.accepts(speech))
                 })return@execute
-                if(kind=="audio")audioVerified=true else cameraVerified=true
+                if(kind=="audio")audioVerified=true else {
+                    cameraVerified=true
+                    ReactionLog.movement(context,owner,result.optString("text"),
+                        SystemClock.elapsedRealtime()-(LiveTestSession.elapsedMs()-body.optLong("startMs")))
+                }
                 if(kind=="audio" && original.isNotBlank()) main.post {
                     if(permitted() && audioGate.accepts(speech))
                         LiveQuestionChoices.transcript(app!!,result.optString("text"),body.optLong("startMs"),body.optLong("questionEndMs",body.optLong("endMs")),owner,localSession,body,::permitted)

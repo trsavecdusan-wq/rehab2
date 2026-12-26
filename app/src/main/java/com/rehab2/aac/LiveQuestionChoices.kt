@@ -85,6 +85,8 @@ object LiveQuestionChoices {
                 }
                 if(decision==null || memory?.active()==false)return@post // Ordinary conversation never replaces a pending question.
                 LiveTestSession.observationWithContext("question_recognized",text,startMs,L10n.message("monitor.system.recognized","language" to decision.language))
+                ReactionLog.question(c,owner,endedAt)
+                LiveCapture.lookNow()
                 LiveTestSession.observationWithContext("question_ended","",endMs,L10n.message("monitor.system.questionEnded","start" to startMs,"end" to endMs))
                 if(decision.missing.isNotEmpty())LiveTestSession.record("question_missing_concept",decision.missing.joinToString())
                 if(decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))
@@ -103,6 +105,7 @@ object LiveQuestionChoices {
                 if(audio!=null)EventClips.capture(c,owner,sessionId,text,audio)
                 if(discover() && (decision.missing.isNotEmpty() || decision.reason !in setOf("explicit_two_options","specific_question","open_choices"))) io.execute {
                     runCatching { DevelopmentDrafts.propose(c,owner,text,decision.missing.joinToString(),decision.reason,decision.ids.joinToString(),sessionId,startMs,::discover) }
+                    DraftAssistant.run(c,owner,::discover)
                 }
             }
         }

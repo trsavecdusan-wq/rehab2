@@ -17,8 +17,9 @@ import java.io.ByteArrayOutputStream
 /** UI thread only. No command from the peer can select a photo or speak an AAC reply. */
 internal class CallActivities(
     private val a:Activity,private val call:CallNetwork.Active,private val io:ExecutorService,
-    private val js:(String)->Unit,private val reply:(AacItem,String)->Unit
+    private val js:(String)->Unit,private val reply:(AacItem,String)->Unit,private val asked:()->Unit
 ) {
+    private companion object{const val HEARD_LATE=8000L}
     @Volatile private var closed=false
     private var enabled=false
     private var expanded=false
@@ -200,6 +201,10 @@ internal class CallActivities(
                 val decision=CallQuestionIds.contextual(raw,catalog.keys,emptyMap(),prior,submitted)?:return@runCatching emptyList<AacItem>()
                 val ids=CallQuestionIds.options(decision,catalog.keys)
                 offer=CallQuestionIds.offer(ids,lang,submitted)
+                // Speech reaches the tablet as a finished segment, so her reply may already be visible.
+                if(!allowed())return@execute
+                ReactionLog.question(a,call.patient,submitted-HEARD_LATE)
+                a.runOnUiThread{if(valid())asked()}
                 if(decision.reason=="open_choices"){
                     if(!allowed())return@execute
                     memory=com.rehab2.aac.AnswerMemory.offer(a,call.patient,lang,ids,actor,"call"){allowed()}
@@ -219,7 +224,10 @@ internal class CallActivities(
                         if(row!==answers)return
                         if(!currentRow() || memory?.active()==false || !valid() || !CallTranscription.enabled(a))
                             clearAnswers()
-                        else row.postDelayed(this,250L)
+                        else {
+                            mark(row)
+                            row.postDelayed(this,250L)
+                        }
                     }
                 }
                 row.postDelayed(expiry,250L)
@@ -255,6 +263,7 @@ internal class CallActivities(
                     val b=ImageButton(a).apply{
                         scaleType=ImageView.ScaleType.FIT_CENTER
                         contentDescription=AacLocalizedTextResolver.resolveLabel(item,L10n.ui(a))
+                        tag=item.id
                         isEnabled=false
                         val press=AacTilePress()
                         setOnTouchListener { v,event->
@@ -315,6 +324,14 @@ internal class CallActivities(
                 }
                 renderOptions()
             }
+        }
+    }
+    /** Her own confirmed movement only frames a picture. She still chooses it herself. */
+    private fun mark(row:LinearLayout){
+        val hint=ReactionLog.hint(call.patient)
+        for(i in 0 until row.childCount)(row.getChildAt(i) as? ImageButton)?.let{b->
+            val on=hint!=null && b.tag==hint
+            if(b.isSelected!=on){b.isSelected=on;b.setBackgroundColor(android.graphics.Color.rgb(if(on)46 else 214,if(on)160 else 215,if(on)67 else 215))}
         }
     }
     private fun clearAnswers(){
