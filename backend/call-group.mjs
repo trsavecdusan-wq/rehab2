@@ -1,6 +1,7 @@
 // Shared call: the patient's accepted call plus one linked ordinary call.
 // The two-person call is unchanged. Only the handling tablet can add a contact.
 export function callGroup({calls,fail,id,now}){
+  const busy=new Map();
   const guests=key=>[...calls].filter(([,v])=>v.group===key);
   // The contacts exchange media directly. The link exists only while both calls
   // are accepted and is replaced when another guest joins.
@@ -20,7 +21,12 @@ export function callGroup({calls,fail,id,now}){
   }
   return {
     // Up to five signaling loops share one owner while a shared call is alive.
-    limit:owner=>[...calls.values()].some(v=>v.owner===owner&&v.group)?540:180,
+    // The same minute still holds their requests after the guest has left.
+    limit(owner){
+      if([...calls.values()].some(v=>v.owner===owner&&v.group))busy.set(owner,now()+60000);
+      if((busy.get(owner)||0)>now())return 540;
+      busy.delete(owner);return 180;
+    },
     orphan:v=>!!v.group&&calls.get(v.group)?.state!=='accepted',
     join(b,{device,owner,principal,contact,contacts}){
       if(b.join===undefined)return null;
