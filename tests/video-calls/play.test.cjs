@@ -158,3 +158,10 @@ test('cards stay a game for two and hide everything from the guest',()=>{
  const room=E.session(5,'durak',0,2,undefined,()=>3);
  room.act(1,{id:5,rev:0,action:'accept'});assert.equal(room.state(2),null);assert.equal(room.act(2,{id:5,rev:1,action:'exit'}),false);assert.equal(room.leave(),false);
 });
+test('the other side accepts whether the patient, a contact or the guest starts',()=>{
+ for(const inviter of [0,1,2]){
+  const room=E.session(9,'shapes',inviter,2,undefined,()=>3);
+  for(const p of [0,1,2])assert.equal(room.state(p).inviter,inviter?1:0);
+  assert.equal(room.act(inviter?0:1,{id:9,rev:0,action:'accept'}),true);
+ }
+});

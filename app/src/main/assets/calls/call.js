@@ -40,6 +40,7 @@ const microphoneGate=createMicrophoneGate(()=>({tracks:stream?.getAudioTracks?.(
 // the microphone and speech decisions; this page only applies them to its link.
 let groupMicrophoneToken=0;
 function groupMicrophone(on){++groupMicrophoneToken;if(on)microphoneGate.release('group',groupMicrophoneToken);else microphoneGate.hold('group',groupMicrophoneToken);}
+// The frame forwards game messages; the parent page owns the game.
 function groupPlay(m){
  if(stopped||channel?.readyState!=='open'||channel.bufferedAmount>131072)return false;
  try{channel.send(JSON.stringify({...m,call:cfg.id,type:'playV1'}));return true;}catch{return false;}
