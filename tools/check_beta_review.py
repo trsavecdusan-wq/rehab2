@@ -60,7 +60,11 @@ if previous_pair != (11294,11295): raise SystemExit("Previous 1106 reservation c
 previous_pair=(11296,11297)
 if previous_pair[0]!=prior["recovery"][2]+1 or previous_pair[1]!=previous_pair[0]+1:
     raise SystemExit("Previous 1108 reservation changed")
-label, code, companion = "1.2.1110", 11298, 11299
+pair1110 = (11298,11299)
+if pair1110 != (previous_pair[1]+1,previous_pair[1]+2):
+    raise SystemExit("Previous 1110 reservation changed")
+previous_pair = pair1110
+label, code, companion = "1.2.1112", 11300, 11301
 if (code != previous_pair[1] + 1 or code % 2 or companion != code + 1 or
     not re.search(r'^\s*versionCode\s+'+str(code)+r'\s*$',gradle,re.M) or
     not re.search(r'^\s*versionName\s+"'+re.escape(label)+r'"\s*$',gradle,re.M)):
