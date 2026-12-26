@@ -1,0 +1,50 @@
+# P-005 · predaja 26. 12. 2026
+
+Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://github.com/trsavecdusan-wq/rehab2/pull/6#issuecomment-8099324138) in [popravek POMOČ](https://github.com/trsavecdusan-wq/rehab2/pull/6#issuecomment-8099424235). Pred delom preberi AGENTS.md in SKUPNI_NACRT.md. Gradnje in testi samo na GitHubu. Ne podpisuj, ne objavljaj in ne nameščaj brez izrecne odobritve.
+
+## Izvedeno in odprto
+
+- A · 1534a04e. Izbira spletnega ali lokalnega glasu, vzorec in hitrost, ura SL/UK, dnevnik v ozadju in postavitev na sličico. Zadnja zapisa iz kopij sta iz 11280, na SM-X306B coral, na SM-T575 marin, oba iz predpomnilnika pri 0,88. ART na X306B speed-profile, na T575 verify. Manjkajo zvočna meritev, p95 in svež zapis govora 11294.
+- B · 437899db. Stalna geometrija in radio, POMOČ nad hitrostjo, številka na KLICI. Obe tablici 1200 × 1920 pri 320 dpi. Preveri še ožji telefon in povečano pisavo.
+- C · aa05170c. Enotna vrnitev, TV, galerija, stiki in dovoljene aplikacije. Premor tujega predvajalnika je zahteva brez zagotovila. Preveri prijavo in prekrivanje na fizični napravi šele po odobritvi.
+- D · cb28db8c. Učenje po dotiku, dve izbiri, rešitev brez kazni, privzeto pet minut. Obstoječe trajanje ostane. Preveri časovno omejitev, klic in izhod.
+- Zadnji uspešni korak je prevajanje Android A in B (51985924839 in 51986102276). Prvi skupni pregled 51986620629 je odkril izgubljen dostop do oddelka. Vrnjen je kot kontakt, besedila so v obeh jezikovnih paketih. Zapis dostopov do nastavitev vključuje dve branji in dva zapisa izbire glasu.
+- Naslednji korak je kontrola najnovejšega Android Build and Release, potem zasebna sintetična gradnja in emulator iz istega commita. Prvi poskus 51986711741 je iz cb28db8c in ni kandidat za podpis po spremembah. Preveri obe poti na sintetičnem profilu, izvor → 11296 → ustrezni 11297. Loči datoteki po izvoru, saj imata enako kodo. V matriki je 21297 samo oznaka opravila za povrnitev na 1106.
+
+## USB po ločeni odobritvi
+
+SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.
+
+V PowerShell 7.4+ iz korena veje. Pred uporabo pripravi preverjene podpisane datoteke in neodvisno potrjene SHA-256 v spremenljivkah spodaj. Bralnik mora vsebovati natančno podpisani ciljni APK. Bralnik 1106 ni bralnik 1108. Preveri različico, prosti prostor, certifikate, ustrezno povratno pot ter dovoljenje za začasno namestitev in odstranitev samo bralnika. Prekini ob kakršnemkoli odstopanju.
+
+```powershell
+$ErrorActionPreference='Stop'
+$adb="$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+$model='SM-X306B'
+$usbModel=$model.Replace('-','_')
+$rows=@(& $adb devices -l | Where-Object {$_ -match "^\S+\s+device\s+.*model:$usbModel\s"})
+if($rows.Count -ne 1){throw 'USB'}
+$device=($rows[0] -split '\s+')[0]
+if((& $adb -s $device shell getprop ro.product.model).Trim() -cne $model){throw 'Model'}
+& $adb -s $device shell dumpsys package com.rehab2 | Select-String 'versionName=|versionCode=|firstInstallTime='
+& $adb -s $device shell df -k /data
+if((Get-FileHash $apk).Hash -ne $approvedHash -or (Get-FileHash $reader).Hash -ne $readerHash){throw 'SHA-256'}
+& ./tools/Invoke-RehabColdBackup.ps1 -Serial $device -Adb $adb -ReaderApk $reader -ReaderHash $readerHash -CandidateHash $approvedHash
+# $backupId je GUID mape pravkar izdelane kopije. Preveri v istem računu Windows.
+& ./tools/Test-P005Escrow.ps1 -BackupId $backupId
+```
+
+Potrdi rezultat VERIFIED, izvor, svežino, odstranitev bralnika in nespremenjene podatke. Ob spremembah ponovi kopijo. Test-P005Escrow uporablja obstoječ preverjen predpomnilnik brez lokalnega prevajanja. Če ga ni, ustavi postopek.
+
+Šele po izrecni potrditvi lastnika za ta model, natančno različico 11296 in odtis. Nikoli ne uporabi te poti za povrnitev.
+
+```powershell
+if($approvedModel -cne $model -or $approvedCode -ne 11296 -or (Get-FileHash $apk).Hash -ne $approvedHash){throw 'Approval'}
+if((& $adb -s $device shell getprop ro.product.model).Trim() -cne $model){throw 'Model'}
+& $adb -s $device install -r $apk
+if($LASTEXITCODE){throw 'Namestitev'}
+& $adb -s $device shell dumpsys package com.rehab2 | Select-String 'versionName=|versionCode=|firstInstallTime='
+& $adb -s $device shell am start -W -n com.rehab2/.MainActivity
+```
+
+Preveri nameščeni SHA-256, podpis, zagon, mrežo, slike, nastavitve in povezave. Ob izgubi ali neuspelem zagonu ustavi in obvesti lastnika. Ne odstrani REHAB-a, ne briši podatkov, ne zakleni zaslona in ne spreminjaj povezav. Za povrnitev je potrebna ločena odobritev.

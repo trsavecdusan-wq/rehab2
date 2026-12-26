@@ -25,7 +25,7 @@ class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
             },GridLayout.LayoutParams().apply{width=resources.displayMetrics.widthPixels/3;height=(124*resources.displayMetrics.density).toInt()})
         }
         val content=if(root.childCount>0) ScrollView(this).apply{addView(root)}
-            else TextView(this).apply{text=if(com.rehab2.settings.L10n.ui(context)=="uk")"Немає дозволених програм" else "Ni dovoljenih aplikacij";gravity=android.view.Gravity.CENTER;textSize=22f}
+            else TextView(this).apply{text=t("p005.empty");gravity=android.view.Gravity.CENTER;textSize=22f}
         setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,content){finish()})
     }
 

@@ -2622,7 +2622,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         val lang=com.rehab2.settings.L10n.ui(this)
         val api=com.rehab2.aac.AacPatientVoiceSettings
         val online=api.voices
-        val ua=lang=="uk"
+        
         var engine:android.speech.tts.TextToSpeech?=null
         engine=android.speech.tts.TextToSpeech(applicationContext){result->
             runOnUiThread {
@@ -2630,8 +2630,8 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     .filter{!it.isNetworkConnectionRequired && it.locale.language==lang}.map{it.name}.sorted() else emptyList()
                 engine?.shutdown()
                 if(isDestroyed || isFinishing || !hasWindowFocus())return@runOnUiThread
-                val labels=local.map{(if(ua)"На пристрої · " else "Na tablici · ")+it}+
-                    online.map{(if(ua)"Онлайн · " else "Splet · ")+it}
+                val labels=local.map{t("p005.local")+" · "+it}+
+                    online.map{t("p005.online")+" · "+it}
                 AlertDialog.Builder(this).setTitle(t("speech.voice"))
                     .setItems(labels.toTypedArray()){_,i->
                         val device=local.getOrNull(i)

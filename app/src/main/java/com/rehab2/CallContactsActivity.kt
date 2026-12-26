@@ -28,6 +28,17 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun showContacts() {
         screen()
         val group=intent.getStringExtra("group")
+        if(group==null && com.rehab2.workspace.WorkspaceActivity.available(this)){
+            val ward=ImageButton(this).apply{
+                contentDescription=t("workspace.department")
+                setImageResource(android.R.drawable.sym_action_call)
+                setOnClickListener {
+                    startActivity(android.content.Intent(this@CallContactsActivity,com.rehab2.workspace.WorkspaceActivity::class.java)
+                        .putExtra("patientWard",true))
+                }
+            }
+            root.addView(ward,LinearLayout.LayoutParams(-1,(96*resources.displayMetrics.density).toInt()))
+        }
         val contacts=runCatching { CallContactStore.contacts(this,patient).filter { it.outgoing && (group==null || it.group==group) } }.getOrDefault(emptyList())
         if(contacts.isEmpty())text(t("call.noContacts"))
         contacts.sortedBy { it.name.lowercase() }.forEach { contact ->

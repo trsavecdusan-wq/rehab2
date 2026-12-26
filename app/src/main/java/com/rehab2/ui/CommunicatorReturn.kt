@@ -4,11 +4,7 @@ import android.app.Activity
 import android.widget.*
 
 object CommunicatorReturn {
-    fun title(a:Activity)=when(com.rehab2.settings.L10n.ui(a)){
-        "uk"->"НАЗАД ДО КОМУНІКАТОРА"
-        "sl"->"NAZAJ V KOMUNIKATOR"
-        else->com.rehab2.settings.L10n.uiText(a,"ui.back")
-    }
+    fun title(a:Activity)=com.rehab2.settings.L10n.uiText(a,"p005.back")
     fun button(a:Activity,action:()->Unit)=Button(a).apply {
         text=title(a)
         setBackgroundColor(0xff13665e.toInt())

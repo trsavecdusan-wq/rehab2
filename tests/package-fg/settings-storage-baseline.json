@@ -190,8 +190,8 @@
       "aac_path": 1
     },
     "app/src/main/java/com/rehab2/aac/AacPatientVoiceSettings.kt": {
-      "preferences_open": 7,
-      "preferences_typed_write": 6
+      "preferences_open": 9,
+      "preferences_typed_write": 8
     },
     "app/src/main/java/com/rehab2/aac/AacProfile.kt": {
       "preferences_open": 2,
