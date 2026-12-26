@@ -53,6 +53,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         override fun prepare(token:Long) { js("window.prepareNativeSpeech ? prepareNativeSpeech($token) : NativeCall.speechGateReady($token,false)") }
         override fun release(token:Long) { js("window.releaseNativeSpeech&&releaseNativeSpeech($token)") }
     })
+    private val group=CallGroup(activity,call){!closed&&CallNetwork.active?.id==call.id}
     private val activities=CallActivities(activity,call,imageWorker,::js,answer)
     private val origin="https://novarehab.invalid"
     private val observation=CallObservation(activity,call,view,"$origin/call.html")
@@ -76,7 +77,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         view.addJavascriptInterface(Bridge(),"NativeCall")
         view.webViewClient=object:WebViewClient(){
             override fun onReceivedError(v:WebView,r:WebResourceRequest,e:WebResourceError){if(r.isForMainFrame){CallDiagnostics.event(activity,"WEBVIEW_ERROR");js("window.fatal&&fatal('WEBVIEW_ERROR')")}}
-            override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
+            // The shared-call tile is a frame with the same bundled page. Nothing else may load.
+            override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=r.isForMainFrame || r.url.toString()!="$origin/call.html"
             override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse {
                 val path=r.url.path
                 if(r.url.toString().startsWith("$origin/asset/")){
@@ -88,7 +90,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                     val input=runCatching{file?.takeIf{it.isFile&&it.length()<=8*1024*1024}?.inputStream()}.getOrNull()
                     return WebResourceResponse("application/octet-stream",null,input?:java.io.ByteArrayInputStream(byteArrayOf()))
                 }
-                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js" || r.url.toString() in setOf("$origin/call-l10n.js","$origin/play-engine.js","$origin/play-ui.js","$origin/play.css"))
+                return if(r.url.toString()=="$origin/call.html" || r.url.toString()=="$origin/call.js" || r.url.toString() in setOf("$origin/call-l10n.js","$origin/play-engine.js","$origin/play-ui.js","$origin/play.css","$origin/group.js"))
                     WebResourceResponse(when(path!!.substringAfterLast('.')){"js"->"application/javascript";"css"->"text/css";else->"text/html"},"UTF-8",activity.assets.open("calls/"+path.substringAfterLast('/')))
                 else WebResourceResponse("text/plain","UTF-8",java.io.ByteArrayInputStream(byteArrayOf()))
             }
@@ -97,7 +99,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
                 val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
-                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
+                js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("groupCalls",call.role=="peer"||CallGroup.enabled(activity,call.patient)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
                 activities.init()
                 observation.showControl()
                 imageWorker.execute {
@@ -176,7 +178,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }}
         @JavascriptInterface fun diagnostic(event:String,raw:String){if(!closed&&raw.length<=2048)runCatching{CallDiagnostics.event(activity,event,JSONObject(raw));CallMissed.timeline(activity,call,event)}}
         @JavascriptInterface fun request(ticket:Int,action:String,raw:String){
-            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection","language"))return
+            if(closed || action !in setOf("poll","signal","ice","end","consent","transcribe","review","selection","language","mesh","guestStart","guestContacts"))return
             val slow=action=="transcribe" || action=="review" || action=="consent"
             val gate=when(action){"review"->reviewBusy;"consent"->consentBusy;else->transcriptionBusy}
             if(slow && !gate.compareAndSet(false,true)) { activity.runOnUiThread { js("reply($ticket,null,true)") };return }
@@ -185,6 +187,10 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 val result=runCatching {
                     check(CallNetwork.peer(activity) || CallContactStore.patient(activity)==call.patient)
                     val b=JSONObject(raw).put("id",call.id).put("contact",call.contact)
+                    if(action=="mesh")check(call.role=="peer")
+                    if(action.startsWith("guest")||b.has("guestCall"))return@runCatching group.request(action,b){
+                        running=it;requests.add(it);if(closed)it.cancel()
+                    }
                     if(action=="consent"){
                         if(b.optBoolean("stopForCall"))stopTranscription()
                         b.put("enabled",b.optBoolean("enabled")&&captureAllowed())

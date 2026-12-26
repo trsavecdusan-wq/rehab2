@@ -308,6 +308,10 @@
     "app/src/main/java/com/rehab2/calls/CallDiagnostics.kt": {
       "file_write": 1
     },
+    "app/src/main/java/com/rehab2/calls/CallGroup.kt": {
+      "preferences_open": 1,
+      "preferences_typed_write": 1
+    },
     "app/src/main/java/com/rehab2/calls/CallIdentity.kt": {
       "preferences_open": 2,
       "preferences_typed_write": 1

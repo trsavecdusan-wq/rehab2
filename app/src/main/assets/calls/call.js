@@ -23,6 +23,7 @@ const SPEECH_OUTPUT_TAIL_MS=250;
 function createMicrophoneGate(read){
  const versions=new Map(),holds=new Map(),ending=new Map();
  function refresh(){const s=read(),enabled=!s.stopped&&!!s.microphone&&holds.size===0;
+  globalThis.GroupCall?.microphone(enabled);
   try{for(const t of s.tracks)t.enabled=enabled;return s.tracks.every(t=>t.enabled===enabled);}catch{return false;}}
  return {refresh,isHeld:()=>holds.size>0,
   hold(kind,token){if(!Number.isSafeInteger(token)||token<1)return false;const last=versions.get(kind)||0;
@@ -35,6 +36,16 @@ function createMicrophoneGate(read){
  };
 }
 const microphoneGate=createMicrophoneGate(()=>({tracks:stream?.getAudioTracks?.()||[],microphone:cfg?.microphone,stopped}));
+// Used only when this page is a tile inside a shared call. The parent page owns
+// the microphone and speech decisions; this page only applies them to its link.
+let groupMicrophoneToken=0;
+function groupMicrophone(on){++groupMicrophoneToken;if(on)microphoneGate.release('group',groupMicrophoneToken);else microphoneGate.hold('group',groupMicrophoneToken);}
+// The frame forwards game messages; the parent page owns the game.
+function groupPlay(m){
+ if(stopped||channel?.readyState!=='open'||channel.bufferedAmount>131072)return false;
+ try{channel.send(JSON.stringify({...m,call:cfg.id,type:'playV1'}));return true;}catch{return false;}
+}
+function groupSpeech(meaning){sendSpeechMeaning({...meaning,heardEpoch:peerHeardEpoch});}
 function prepareNativeSpeech(token){const allowed=!stopped&&microphoneGate.hold('native',token);diag('AAC_MIC_GATE',{audio:false,generation:token});NativeCall.speechGateReady(token,allowed);}
 function releaseNativeSpeech(token){microphoneGate.releaseAfter('native',token,SPEECH_OUTPUT_TAIL_MS);diag('AAC_MIC_RELEASE',{generation:token});}
 function clearRemoteSymbol(){$('aac').style.display='none';$('symbol').src='';$('label').textContent='';}
@@ -97,7 +108,7 @@ function sendHeardPreference(){if(cfg.role==='peer'&&channel?.readyState==='open
  channel.send(JSON.stringify({call:cfg.id,type:'heardLanguage',version:2,language:cfg.language,heardEpoch}));}
 function validHeard(m){return speechProtocol!==2||(Number.isSafeInteger(m.heardEpoch)&&m.heardEpoch===heardEpoch);}
 if($('language'))$('language').onclick=chooseLanguage;
-function shutdown(){stopped=true;globalThis.RehabPlay?.close();epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
+function shutdown(){stopped=true;globalThis.GroupCall?.close();globalThis.RehabPlay?.close();epoch++;stopCapture();clearTimeout(timer);clearTimeout(remoteLoadTimer);clearTimeout(remoteOutputTimer);clearInterval(watchdog);clearInterval(statsTimer);remoteSound?.pause();stream?.getTracks().forEach(t=>t.stop());channel?.close?.();pc?.close();$('local').srcObject=null;$('remote').srcObject=null;for(const url of assets.values())URL.revokeObjectURL(url);assets.clear();ice=[];incoming=null;for(const p of acknowledgements.values())p.resolve('need');acknowledgements.clear();for(const [n,p] of pending){clearTimeout(p.t);p.reject(Object.assign(Error('closed'),{name:'AbortError'}));}pending.clear();diag('MEDIA_RELEASED');}
 $('end').onclick=()=>{shutdown();NativeCall.ended();};
 async function offer(){
  if(!pc||stopped||negotiating)return;
@@ -210,6 +221,7 @@ function bind(dc){channel=dc;let receiveQueue=Promise.resolve(),queued=0;
  }catch{incoming=null;}}
  dc.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>25000||stopped||dc!==channel)return;try{
   const m=JSON.parse(e.data);if(m.call!==cfg.id)return;
+  if(m.type==='groupV1'){globalThis.GroupCall?.receive(m);return;}
   if(m.type==='playV1'){globalThis.RehabPlay?.receive(m);return;}
   // The phone may acknowledge cache availability, but may never send an icon or speech.
   if(cfg.role==='patient'){
@@ -324,6 +336,7 @@ async function poll(){if(stopped||busy)return;busy=true;let stage='poll';try{con
   if(!failedAt)failedAt=Date.now();status('web.temporaryFailure');
  }finally{busy=false;if(!stopped)timer=setTimeout(poll,1500);}}
 function boot(config){if(booted)return;booted=true;cfg=config;cfg.recognitionLanguage=config.recognitionLanguage||config.language;if(!globalThis.REHAB_CALL_I18N.packs[cfg.uiLanguage])throw Error('UNSUPPORTED_UI_LANGUAGE');for(const [id,key,attribute] of [['language','web.changeLanguage','aria-label'],['remote','web.peer','aria-label'],['local','web.camera','aria-label'],['symbol','web.receivedSymbol','alt']])$(id).setAttribute(attribute,t(key));$('capture').textContent=t('web.transcription');setupAt=Date.now();$('remoteName').textContent=cfg.name||'REHAB';$('callHead').className=cfg.leftControls?'left':'';globalThis.RehabPlay?.boot();showPortrait();applyLanguage(cfg.language||'sl');status('web.connecting');diag('BOOT',{state:cfg.role});
+ if(cfg.groupCalls===true&&window.parent===window){const extra=document.createElement('script');extra.src='group.js';extra.onload=()=>globalThis.GroupCall?.boot();document.head.append(extra);}
  watchdog=setInterval(()=>{if(stopped)return;if((failedAt&&Date.now()-failedAt>SETUP_LIMIT)||(!started&&Date.now()-setupAt>90000)){fatal('CONNECT_TIMEOUT');return;}if(restartDue(Date.now()))networkChanged();},1000);
  statsTimer=setInterval(mediaStats,10000);
  // Show the caller's preview while ringing; one shared acquisition promise.
