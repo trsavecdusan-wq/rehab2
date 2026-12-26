@@ -98,9 +98,12 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
         shell.addView(com.rehab2.ui.CommunicatorReturn.button(this){exit()},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(shell);com.rehab2.aac.LiveTestSession.attach(this)
-        root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
-        message=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+        shell.addView(ScrollView(this).apply{isFillViewport=true;addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.aac.LiveTestSession.cameraStop(this),0);setContentView(shell);com.rehab2.aac.LiveTestSession.attach(this)
+        // The patient does not read. Titles and instructions stay in the model for
+        // accessibility and evidence; only pictures and caregiver notices are visible.
+        setTitle(title)
+        root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true);visibility=View.GONE})
+        message=TextView(this).apply{RehabDesign.text(this);textSize=19f;setPadding(0,dp(8),0,dp(8));visibility=View.GONE};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@GamesActivity,if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
     }
     private fun button(label:String,parent:LinearLayout=root,action:()->Unit):Button {
@@ -109,8 +112,21 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             setOnClickListener{if(current()&&this@GamesActivity.foreground&&!busy&&token==screen&&CallNetwork.active==null)action()}
             parent.addView(this,if(parent==root)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))}
     }
+    /** Text for the caregiver only: a missing permission or an error. */
+    private fun note(text:String){message.textSize=19f;message.gravity=android.view.Gravity.START;message.text=text;message.contentDescription=null;message.visibility=View.VISIBLE}
+    /** Neutral picture feedback. It is never a red cross or a penalty. */
+    private fun cue(symbol:String,label:String){message.textSize=44f;message.gravity=android.view.Gravity.CENTER;message.text=symbol;message.contentDescription=label;message.visibility=View.VISIBLE}
+    private fun icon(symbol:String,label:String,parent:LinearLayout=root,height:Int=88,action:()->Unit)=button(symbol,parent,action).apply{
+        contentDescription=label;textSize=40f;minHeight=dp(height);setPadding(dp(4),dp(4),dp(4),dp(4))}
+    private fun fill(row:LinearLayout){root.addView(row,LinearLayout.LayoutParams(-1,0,1f))}
+    private fun tile(row:LinearLayout,kind:String,label:String,action:()->Unit){
+        icon(pictures[kind].orEmpty(),label,row,132,action).apply{
+            textSize=60f;layoutParams=LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(dp(5),dp(5),dp(5),dp(5))}
+            if(kind=="blocks")RehabDesign.pictureAction(this,BlocksPicture())
+        }
+    }
     private fun <T> work(run:()->T,done:(T)->Unit){busy=true;val token=screen
-        worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("storageError")}}}
+        worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){note(t("storageError"))}}}
     }
     private var solo:SoloPlayView?=null
     private fun openSolo(){
@@ -125,7 +141,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         }){(saved,levels)->
             if(!foreground||CallNetwork.active!=null)return@work
             val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-            layout.addView(Button(this).apply{text=t("exit");RehabDesign.patientButton(this);setOnClickListener{leaveSolo()}})
+            layout.addView(Button(this).apply{text="🎲";contentDescription=t("home");RehabDesign.patientButton(this);textSize=36f;setOnClickListener{leaveSolo()}})
             val currentLevels=if(actor!=null && ChoiceOrigin.accepts(owner,actor))levels else JSONObject()
             solo=SoloPlayView(this,saved,currentLevels,{
                 actor!=null && ChoiceOrigin.accepts(owner,actor) && CallNetwork.active==null
@@ -156,7 +172,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             usagePermission=data.permission
             history=if(canAdapt())data.evidence else emptyList()
             preferences=if(canAdapt())data.preferences else emptyMap()
-            if(!values.optBoolean("gamesEnabled")){message.text=t("disabled");return@work}
+            if(!values.optBoolean("gamesEnabled")){note(t("disabled"));return@work}
             if(intent.getBooleanExtra("suggestPuzzle",false)&&values.optBoolean("puzzlePhotosEnabled")){
                 intent.removeExtra("suggestPuzzle")
                 choosePhotos("puzzle",0);return@work
@@ -174,19 +190,23 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                 message.text=listOf(message.text,L10n.uiText(this,"web.play.suggest"),ideas.take(2).joinToString(" · "){t(it+".title")}).joinToString("\n")
             }
             records.lastOrNull{it.optString("outcome") in listOf("ACTIVE","PAUSED","INTERRUPTED_BY_CALL")}?.let{value->
-                button(t("resumeSaved")){restore(value)}
+                val row=LinearLayout(this);fill(row)
+                icon("▶  "+pictures[value.optString("exercise")].orEmpty(),t("resumeSaved"),row,112){restore(value)}.apply{
+                    textSize=52f;layoutParams=LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(dp(5),dp(5),dp(5),dp(5))}}
             }
-            button(L10n.uiText(this,"web.play.solo")){openSolo()}
-            button(t("memory.title")){choose("memory")}
-            button(t("blocks.title")){choose("blocks")}
-            button(t("bubbles.title")){choose("bubbles")}
-            button(t("butterfly.title")){choose("butterfly")}
-            button(t("puzzle.title")){choosePhotos("puzzle",0)}
-            button(t("sorting.title")){choose("sorting")}
-            button(t("garden.title")){choose("garden")}
-            button(t("coffee.title")){choose("coffee")}
-            button(t("memories.title")){choosePhotos("memories",0)}
-
+            // Photo activities appear only after the caregiver allowed photos, so a
+            // picture never leads the patient to a text-only refusal.
+            val shown=buildList {
+                add("cards");add("blocks");add("memory");add("butterfly");add("bubbles");add("sorting");add("garden");add("coffee")
+                if(values.optBoolean("puzzlePhotosEnabled"))add("puzzle")
+                if(values.optBoolean("memoriesPhotosEnabled"))add("memories")
+            }
+            shown.chunked(2).forEach{pair->
+                val row=LinearLayout(this);fill(row)
+                pair.forEach{kind->tile(row,kind,if(kind=="cards")L10n.uiText(this,"web.play.solo") else t("$kind.title")){
+                    when(kind){"cards"->openSolo();"puzzle","memories"->choosePhotos(kind,0);else->choose(kind)}
+                }}
+            }
         }
     }
     private fun readPhoto(kind:String,id:String,expected:String?=null):PuzzlePhoto.Source = when(kind){
@@ -200,73 +220,32 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val ids=if(allowed)repo.photos(owner).map{it.id}else emptyList()
             Triple(allowed,ids.size,ids.drop(offset).take(4).mapIndexedNotNull{index,id->runCatching{(offset+index+1) to readPhoto(kind,id)}.getOrNull()})
         }){(allowed,count,photos)->
-            message.text=t(if(!allowed)"$kind.permission" else if(count==0)"$kind.empty" else if(photos.isEmpty())"$kind.missing" else "$kind.selectPhoto")
+            if(photos.isEmpty())note(t(if(!allowed)"$kind.permission" else if(count==0)"$kind.empty" else "$kind.missing"))
             photos.forEach{(index,photo)->
                 root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.photo","count" to number(index))
                     isFocusable=true;setOnClickListener{if(!busy&&current()){puzzlePhoto=photo;choose(kind)}}
-                },LinearLayout.LayoutParams(-1,dp(140)))
-                button(t("$kind.photo","count" to number(index))){puzzlePhoto=photo;choose(kind)}
+                },LinearLayout.LayoutParams(-1,dp(170)).apply{setMargins(0,dp(6),0,dp(6))})
             }
-            if(offset>0)button(t("$kind.previousPhotos")){choosePhotos(kind,(offset-4).coerceAtLeast(0))}
-            if(offset+4<count)button(t("$kind.nextPhotos")){choosePhotos(kind,offset+4)}
-            button(t("home")){loadHome()}
+            if(offset>0)icon("◀",t("$kind.previousPhotos")){choosePhotos(kind,(offset-4).coerceAtLeast(0))}
+            if(offset+4<count)icon("▶",t("$kind.nextPhotos")){choosePhotos(kind,offset+4)}
+            icon("🎲",t("home")){loadHome()}
         }
     }
-    private fun choose(kind:String){page(t("$kind.title"));message.text=t("$kind.help")
+    /** One touch starts the caregiver's configured level. Levels are changed in settings, never by the patient. */
+    private fun choose(kind:String){
         val levels=when(kind){"memory"->(2..6).toList();"coffee","memories"->(1..3).toList();else->(1..6).toList()}
         val configured=settings.getInt(if(kind=="memory")"memoryPairs" else "${kind}Level")
         val origin=ChoiceOrigin.activity(owner)
-        val adaptive=canAdapt()
-        val default=preferences[kind]?.takeIf{adaptive && it.optString("selection") in setOf("patient","continuation") &&
+        val level=preferences[kind]?.takeIf{canAdapt() && it.optString("selection") in setOf("patient","continuation") &&
             it.optLong("permission")==usagePermission.revision && it.optString("language")==L10n.ui(this) &&
             it.optLong("settingsRevision",-1)==settingsRevision}?.optInt("level")?.takeIf{it in levels}?:configured
-        val select=Spinner(this).apply{adapter=ArrayAdapter(this@GamesActivity,android.R.layout.simple_spinner_dropdown_item,levels.map{t(if(kind=="memory")"pairs" else "level","count" to number(it))});setSelection(levels.indexOf(default))}
-        root.addView(select,LinearLayout.LayoutParams(-1,dp(64)))
-        val lang=L10n.ui(this)
-        val photo=puzzlePhoto
-        if(kind in listOf("puzzle","memories")&&photo!=null){
-            root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("$kind.reference")},LinearLayout.LayoutParams(-1,dp(160)))
-        }
-        var initial=default
-        var explicit=false
-        if(adaptive){
-            val shown=screen
-            root.watchRecommendation({shown==screen && canAdapt()}){
-                if(current() && screen==shown && session==null){
-                    select.setSelection(levels.indexOf(configured))
-                    if(!busy)loadHome()
-                }
-            }
-            val remote=history.any{it.optString("exercise")==kind && it.optString("language")==lang && !it.has("game")}
-            val next=if(remote && kind!="puzzle")GuideExchange.gameLevel(history,owner,kind,lang,default) else when(kind){
-                "memory"->GameRecord.memoryProposal(history,owner,lang,default)
-                "sorting"->GameRecord.sortingProposal(history,owner,lang,default)
-                "garden"->GameRecord.gardenProposal(history,owner,lang,default)
-                "puzzle"->if(photo!=null)GameRecord.puzzleProposal(history.filter{it.has("game")},owner,lang,default,photo.id,photo.fingerprint) else default
-                in TargetGame.kinds->GameRecord.targetProposal(history,owner,kind,lang,default)
-                else->default
-            }
-            val suggested=GuideExchange.withSupport(history,owner,kind,lang,default,next,photo?.id,photo?.fingerprint)
-            if(suggested!=default&&suggested in levels){
-                initial=suggested
-                select.setSelection(levels.indexOf(suggested))
-                button(t("suggestion","count" to number(suggested))){
-                    if(canAdapt()){explicit=true;select.setSelection(levels.indexOf(suggested))}else loadHome()
-                }
-            }
-        }
-        button(t("start")){
-            val level=levels[select.selectedItemPosition]
-            if(!origin.currentFor(owner) || (adaptive && !canAdapt()))loadHome()
-            else start(kind,level,origin,adaptive && (explicit || level!=initial))
-        }
-        button(t("notNow")){loadHome()}
+        start(kind,level,origin,false)
     }
     private fun start(kind:String,level:Int,origin:ChoiceOrigin.Activity,explicit:Boolean){
         if(kind in listOf("puzzle","memories")){
             val photo=puzzlePhoto?:return
             work({runCatching{readPhoto(kind,photo.id,photo.fingerprint)}.getOrNull()}){fresh->
-                if(fresh==null)message.text=t("$kind.missing") else {puzzlePhoto=fresh;startReady(kind,level,origin,explicit)}
+                if(fresh==null)note(t("$kind.missing")) else {puzzlePhoto=fresh;startReady(kind,level,origin,explicit)}
             }
         }else startReady(kind,level,origin,explicit)
     }
@@ -316,7 +295,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         session=ActivitySession.restorePaused(owner,value.getString("session"),value.getString("language"),value.getLong("generation"))
         duration=value.getLong("durationMs");activeAt=0;helpShowing=value.optBoolean("helpShowing");usage=null
         persist("PAUSED");pausedPage()
-    }.onFailure{message.text=t("storageError")}}
+    }.onFailure{note(t("storageError"))}}
     private fun render(){if(!active())return
         val kind=record.getString("exercise");page(t("$kind.title"))
         memory?.let{g->
@@ -327,7 +306,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                     if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete() else render()}
                 }.apply{minHeight=dp(84);textSize=38f;contentDescription=if(g.visible(i)||helpShowing)t("symbol.${g.symbol(i)}") else t("hiddenCard","count" to number(i+1));isEnabled=!g.visible(i)&&!g.awaitingNext&&!helpShowing}}
             }
-            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+            if(g.awaitingNext||helpShowing)icon("▶",t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
         }
         blocks?.let{g->
             message.text=t(if(settings.optBoolean("automaticFall")&&g.level>1)"blocks.autoHelp" else "blocks.manualHelp")
@@ -342,21 +321,22 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             }.apply{contentDescription=t("blocks.board");importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES}
             root.addView(boardView,LinearLayout.LayoutParams(-1,dp(if(g.level<=2)300 else 390)))
             val row=LinearLayout(this);root.addView(row)
-            button("←",row){if(active()){g.move(-1);persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("left")
-            button("↻",row){if(active()){g.rotate();persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("rotate")
-            button("→",row){if(active()){g.move(1);persist("ACTIVE");boardView?.invalidate()}}.contentDescription=t("right")
-            button(t("down")){if(active()){g.down();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
-            button(t("drop")){if(active()){g.drop();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
+            button("←",row){if(active()){g.move(-1);persist("ACTIVE");boardView?.invalidate()}}.apply{contentDescription=t("left");textSize=44f;minHeight=dp(88)}
+            button("↻",row){if(active()){g.rotate();persist("ACTIVE");boardView?.invalidate()}}.apply{contentDescription=t("rotate");textSize=44f;minHeight=dp(88)}
+            button("→",row){if(active()){g.move(1);persist("ACTIVE");boardView?.invalidate()}}.apply{contentDescription=t("right");textSize=44f;minHeight=dp(88)}
+            val lower=LinearLayout(this);root.addView(lower)
+            icon("⬇",t("down"),lower){if(active()){g.down();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
+            icon("⏬",t("drop"),lower){if(active()){g.drop();persist("ACTIVE");if(g.finished)complete() else boardView?.invalidate()}}
             scheduleFall()
         }
         target?.let{g->
             message.text=t("target.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
                 t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "${g.kind}.choose")
             if(g.kind=="bubbles")root.addView(TextView(this).apply{RehabDesign.text(this);
-                text=L10n.text("content.learning.word.${targetColors[g.target]}",L10n.ui(this@GamesActivity));textSize=30f
-                setTextColor(0xff202020.toInt());setBackgroundColor(0xfff0f3f5.toInt());gravity=android.view.Gravity.CENTER;minHeight=dp(60)
-                setPadding(dp(16),dp(6),dp(16),dp(6));compoundDrawablePadding=dp(12)
-                setCompoundDrawables(targetSwatch(g.target),null,null,null)
+                contentDescription=L10n.text("content.learning.word.${targetColors[g.target]}",L10n.ui(this@GamesActivity))
+                setBackgroundColor(0xfff0f3f5.toInt());gravity=android.view.Gravity.CENTER;minHeight=dp(100)
+                setPadding(dp(16),dp(8),dp(16),dp(8))
+                setCompoundDrawables(null,targetSwatch(g.target,84),null,null)
             })
             (0 until g.size).toList().chunked(g.columns).forEach{indices->
                 val row=LinearLayout(this);root.addView(row)
@@ -364,7 +344,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                     val chosen=g.selected(i);val symbol=g.symbol(i)
                     val label=if(g.kind=="butterfly"){if(symbol==0)t("butterfly.target") else t("target.empty")}else L10n.text("content.learning.word.${targetColors[symbol]}",L10n.ui(this))
                     button(if(chosen)"✓" else if(g.kind=="butterfly"){if(symbol==0)"🦋" else "·"}else "",row){
-                        if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.isTarget(i))message.text=t("target.another")}}
+                        if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.isTarget(i))cue("↻",t("target.another"))}}
                     }.apply{
                         textSize=if(g.kind=="butterfly")32f else 42f;minHeight=dp(72)
                         contentDescription=t("target.cell","count" to number(i+1),"label" to label)
@@ -374,66 +354,70 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                     }
                 }
             }
-            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+            if(g.awaitingNext||helpShowing)icon("▶",t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
         }
         sorting?.let{g->
             message.text=t("sorting.round","current" to number(g.stage+1),"total" to number(g.rounds))+"\n"+
                 t(if(helpShowing)"helpVisible" else if(g.awaitingNext)"target.nextHelp" else "sorting.choose")
-            root.addView(TextView(this).apply{RehabDesign.text(this);text=sortingLabel(g.card);textSize=24f;gravity=android.view.Gravity.CENTER
-                contentDescription=t("sorting.card","label" to sortingLabel(g.card));setCompoundDrawables(null,SortingToken(g.card,dp(100)),null,null)
+            root.addView(TextView(this).apply{RehabDesign.text(this);gravity=android.view.Gravity.CENTER
+                contentDescription=t("sorting.card","label" to sortingLabel(g.card));setCompoundDrawables(null,SortingToken(g.card,dp(130)),null,null)
                 setPadding(dp(8),dp(10),dp(8),dp(10))})
             g.baskets.indices.toList().chunked(2).forEach{indices->val row=LinearLayout(this);root.addView(row)
-                indices.forEach{i->button(sortingLabel(g.baskets[i]),row){
-                    if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete()else{render();if(!g.solved)message.text=t("sorting.another")}}
+                indices.forEach{i->button("",row){
+                    if(active()&&!helpShowing&&g.choose(i)){persist("ACTIVE");if(g.complete)complete()else{render();if(!g.solved)cue("↻",t("sorting.another"))}}
                 }.apply{minHeight=dp(106);contentDescription=t("sorting.basket","label" to sortingLabel(g.baskets[i]))
-                    setCompoundDrawables(null,SortingToken(g.baskets[i],dp(54)),null,null);isEnabled=!g.solved&&!helpShowing
+                    setCompoundDrawables(null,SortingToken(g.baskets[i],dp(84)),null,null);isEnabled=!g.solved&&!helpShowing
                     if(helpShowing&&i==g.target)setBackgroundColor(0xfff7dc82.toInt())}}
             }
-            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
+            if(g.awaitingNext||helpShowing)icon("▶",t("next")){if(active()){g.next();helpShowing=false;persist("ACTIVE");render()}}
         }
         garden?.let{g->
+            if(g.size==1&&g.selection<0)g.select(0)
             val selected=g.selection
             message.text=if(selected<0)t("garden.chooseBed")else if(g.stage(selected)==3)t("garden.finishedBed")else
                 t("garden.nextAction","action" to t("garden.action.${g.stage(selected)}"))
             (0 until g.size).toList().chunked(2).forEach{indices->val row=LinearLayout(this);root.addView(row)
-                indices.forEach{i->button(t("garden.bed","count" to number(i+1))+"\n"+t("garden.stage.${g.stage(i)}"),row){
+                indices.forEach{i->button("",row){
                     if(active()&&!helpShowing&&g.select(i)){persist("ACTIVE");render()}
-                }.apply{minHeight=dp(114);contentDescription=t("garden.bed","count" to number(i+1));isEnabled=!helpShowing
-                    setCompoundDrawables(null,GardenPicture(g.stage(i),dp(68)),null,null)
+                }.apply{minHeight=dp(114);contentDescription=t("garden.bed","count" to number(i+1))+"\n"+t("garden.stage.${g.stage(i)}");isEnabled=!helpShowing
+                    setCompoundDrawables(null,GardenPicture(g.stage(i),dp(96)),null,null)
                     if(i==selected)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe4efe1.toInt());setStroke(dp(3),0xff315b35.toInt())}
                 }}
             }
-            for(action in 0..2)button(t("garden.action.$action")){
-                if(active()&&!helpShowing){val before=g.steps;if(g.care(action)){persist("ACTIVE");if(g.complete)complete()else{render();if(g.steps==before)message.text=t("garden.other")}}}
+            val care=LinearLayout(this);root.addView(care)
+            for(action in 0..2)icon(listOf("🌱","💧","💐")[action],t("garden.action.$action"),care,104){
+                if(active()&&!helpShowing){val before=g.steps;if(g.care(action)){persist("ACTIVE");if(g.complete)complete()else{render();if(g.steps==before)cue("↻",t("garden.other"))}}}
             }.apply{isEnabled=selected>=0&&g.stage(selected)<3&&!helpShowing
                 if(helpShowing&&selected>=0&&g.stage(selected)==action)setBackgroundColor(0xfff7dc82.toInt())}
-            if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
+            if(helpShowing)icon("▶",t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
         coffee?.let{g->
             message.text=t(if(helpShowing)"coffee.help" else if(g.step==3)"coffee.reviewHelp" else "coffee.question.${g.step}")
             if(g.step<3){
-                for(option in 0 until g.options)button(t("coffee.option.${g.step}.$option")){
+                val rows=(0 until g.options).chunked(2).flatMap{pair->val row=LinearLayout(this);root.addView(row);pair.map{it to row}}
+                for((option,row) in rows)button("",row){
                     if(active()&&!helpShowing&&g.choose(option)){persist("ACTIVE");render()}
-                }.apply{minHeight=dp(96);setCompoundDrawables(CoffeePicture(g.step,option,dp(64)),null,null,null);compoundDrawablePadding=dp(12)
+                }.apply{minHeight=dp(150);contentDescription=t("coffee.option.${g.step}.$option");setCompoundDrawables(null,CoffeePicture(g.step,option,dp(120)),null,null)
                     isEnabled=!helpShowing
                     if(g.choice(g.step)==option)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe3edf4.toInt());setStroke(dp(3),0xff315b76.toInt())}}
-                button(t("next")){if(active()&&!helpShowing&&g.next()){persist("ACTIVE");render()}}.isEnabled=g.choice(g.step)>=0&&!helpShowing
+                icon("▶",t("next")){if(active()&&!helpShowing&&g.next()){persist("ACTIVE");render()}}.isEnabled=g.choice(g.step)>=0&&!helpShowing
             }else{
                 coffeePlan(g)
-                button(t("coffee.confirm")){if(active()&&!helpShowing&&g.confirm())complete()}.isEnabled=!helpShowing
+                icon("✅",t("coffee.confirm")){if(active()&&!helpShowing&&g.confirm())complete()}.isEnabled=!helpShowing
             }
-            if(g.step>0)button(t("coffee.back")){if(active()&&!helpShowing&&g.back()){persist("ACTIVE");render()}}.isEnabled=!helpShowing
-            if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
+            if(g.step>0)icon("◀",t("coffee.back")){if(active()&&!helpShowing&&g.back()){persist("ACTIVE");render()}}.isEnabled=!helpShowing
+            if(helpShowing)icon("▶",t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
         memories?.let{g->
             val photo=puzzlePhoto?:return
-            message.text=t(if(helpShowing)"memories.help" else "memories.question.${g.step}")
+            // Personal photo questions are done together with a caregiver who reads them.
+            note(t(if(helpShowing)"memories.help" else "memories.question.${g.step}"))
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("memories.reference")},LinearLayout.LayoutParams(-1,dp(260)))
             for(option in 0 until g.options(g.step))button(t("memories.answer.${g.step}.$option")){
                 if(active()&&!helpShowing&&g.choose(option)){persist("ACTIVE");render()}
             }.apply{isEnabled=!helpShowing&&!g.awaitingNext
                 if(g.answer(g.step)==option)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffe3edf4.toInt());setStroke(dp(3),0xff315b76.toInt())}}
-            if(g.awaitingNext||helpShowing)button(t("next")){if(active()){
+            if(g.awaitingNext||helpShowing)icon("▶",t("next")){if(active()){
                 if(helpShowing)helpShowing=false else g.next()
                 persist("ACTIVE");if(g.complete)complete()else render()
             }}
@@ -442,14 +426,14 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             val photo=puzzlePhoto?:return
             message.text=t(if(helpShowing)"helpVisible" else if(g.selection<0)"puzzle.choosePiece" else "puzzle.chooseSlot")
             root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(140)))
-            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.board");textSize=20f})
+            root.addView(View(this),LinearLayout.LayoutParams(-1,dp(14)))
             (0 until g.size).toList().chunked(g.columns).forEach{indices->val row=LinearLayout(this);root.addView(row)
                 indices.forEach{i->button(if(g.placed(i)||helpShowing)"" else number(i+1),row){
-                    if(active()&&!helpShowing&&g.place(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.placed(i))message.text=t("puzzle.another")}}
+                    if(active()&&!helpShowing&&g.place(i)){persist("ACTIVE");if(g.complete)complete() else {render();if(!g.placed(i))cue("↻",t("puzzle.another"))}}
                 }.apply{minHeight=dp(90);contentDescription=t("puzzle.slot","count" to number(i+1));isEnabled=!g.placed(i)&&g.selection>=0&&!helpShowing
                     if(g.placed(i)||helpShowing)RehabDesign.pictureAction(this,PuzzleTile(photo.image,g,i))} }
             }
-            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.pieces");textSize=20f})
+            root.addView(View(this),LinearLayout.LayoutParams(-1,dp(14)))
             g.order.filter{!g.placed(it)}.chunked(g.columns).forEach{indices->val row=LinearLayout(this);root.addView(row)
                 indices.forEach{i->button("",row){if(active()&&!helpShowing&&g.select(i)){persist("ACTIVE");render()}}.apply{
                     minHeight=dp(90);contentDescription=t("puzzle.piece","count" to number(i+1));isEnabled=!helpShowing
@@ -457,16 +441,17 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
                     if(g.selection==i)background=android.graphics.drawable.GradientDrawable().apply{setColor(0xffddeaf4.toInt());setStroke(dp(3),0xff234e75.toInt())}
                 }}
             }
-            if(helpShowing)button(t("next")){helpShowing=false;persist("ACTIVE");render()}
+            if(helpShowing)icon("▶",t("next")){helpShowing=false;persist("ACTIVE");render()}
         }
-        button(t("help")){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null||coffee!=null||memories!=null;persist("ACTIVE");if(helpShowing)render() else message.text=t("blocks.help")}}
-        button(t("pause")){pause()}
-        button(t("stop")){stop();loadHome()}
+        val controls=LinearLayout(this);root.addView(controls)
+        if(blocks==null)icon("💡",t("help"),controls){if(active()){record.put("help",record.getInt("help")+1);helpShowing=memory!=null||target!=null||puzzle!=null||sorting!=null||garden!=null||coffee!=null||memories!=null;persist("ACTIVE");if(helpShowing)render()}}
+        icon("⏸",t("pause"),controls){pause()}
+        icon("🎲",t("stop"),controls){stop();loadHome()}
         beginUsage()
     }
     private fun scheduleFall(){handler.removeCallbacks(fall);if(active()&&blocks?.level?.let{it>1}==true&&settings.optBoolean("automaticFall"))handler.postDelayed(fall,settings.getInt("fallIntervalMs").toLong())}
-    private fun targetSwatch(index:Int)=android.graphics.drawable.GradientDrawable().apply{
-        shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(targetPaints[index]);setStroke(dp(2),0xff202020.toInt());setBounds(0,0,dp(40),dp(40))
+    private fun targetSwatch(index:Int,size:Int=40)=android.graphics.drawable.GradientDrawable().apply{
+        shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(targetPaints[index]);setStroke(dp(2),0xff202020.toInt());setBounds(0,0,dp(size),dp(size))
     }
     private fun account(){saveUsage(false);handler.removeCallbacks(fall);if(activeAt>0){duration+=(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0);activeAt=0}}
     private fun pause(){val s=session?:return
@@ -474,13 +459,13 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         if(foreground&&s.state()==ActivitySession.State.PAUSED)pausedPage()
     }
     private fun pausedPage(){page(t("pause"));message.text=t("pausedHelp")
-        button(t("resume")){
+        icon("▶",t("resume"),root,220){
             val kind=record.getString("exercise");val id=puzzle?.photo?:memories?.photo;val hash=puzzle?.fingerprint?:memories?.fingerprint
             if(id==null)resumeReady()else work({runCatching{readPhoto(kind,id,hash)}.getOrNull()}){photo->
-                if(photo==null)message.text=t("$kind.missing")else {puzzlePhoto=photo;resumeReady()}
+                if(photo==null)note(t("$kind.missing"))else {puzzlePhoto=photo;resumeReady()}
             }
         }
-        button(t("stop")){stop();loadHome()}
+        icon("🎲",t("stop"),root,130){stop();loadHome()}
     }
     private fun resumeReady(){if(current()&&foreground&&CallNetwork.active==null&&session?.resumeByPatient(owner)==true){activeAt=SystemClock.elapsedRealtime();persist("ACTIVE");if(memory?.complete==true||blocks?.finished==true||target?.complete==true||puzzle?.complete==true||sorting?.complete==true||garden?.complete==true||coffee?.complete==true||memories?.complete==true)complete() else render()}}
     private fun persist(outcome:String){val s=session?:return
@@ -490,26 +475,24 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
             .put("updatedAt",System.currentTimeMillis()).put("helpShowing",helpShowing).put("durationMs",duration+if(activeAt>0)(SystemClock.elapsedRealtime()-activeAt).coerceAtLeast(0)else 0)
         GameRecord.validate(owner,s.activity(),value)
         worker.execute{val ok=runCatching{repo.writeGameResult(owner,s.activity(),value)}.getOrDefault(false)
-            if(!ok)runOnUiThread{if(current())message.text=t("storageError")}}
+            if(!ok)runOnUiThread{if(current())note(t("storageError"))}}
     }
-    private fun complete(){account();session?.complete();persist("COMPLETED");page(t("complete"));message.text=t("resultMeaning")
-        memory?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("memory.result","pairs" to number(g.matches),"attempts" to number(g.attempts),"misses" to number(g.misses));textSize=22f})}
-        blocks?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("blocks.result","placed" to number(g.placed),"lines" to number(g.lines));textSize=22f})}
-        target?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("target.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
-        sorting?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("sorting.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})}
-        garden?.let{g->root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))
-            root.addView(TextView(this).apply{RehabDesign.text(this);text=t("garden.result","steps" to number(g.steps),"other" to number(g.otherActions));textSize=22f})}
-        coffee?.let{g->message.text=t("coffee.resultMeaning");coffeePlan(g)}
-        memories?.let{message.text=t("memories.resultMeaning")}
-        puzzle?.let{g->root.addView(TextView(this).apply{RehabDesign.text(this);text=t("puzzle.result","hits" to number(g.hits),"misses" to number(g.misses));textSize=22f})
-            puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
-        }
-        button(t("home")){loadHome()}
+    private fun complete(){account();session?.complete();persist("COMPLETED");page(t("complete"))
+        // Counts stay in the saved record and caregiver reports. The patient sees no score.
+        cue("🎉",t("complete"));message.textSize=96f
+        garden?.let{root.addView(ImageView(this).apply{setImageDrawable(GardenPicture(3,dp(180)));contentDescription=t("garden.stage.3")},LinearLayout.LayoutParams(-1,dp(180)))}
+        coffee?.let{coffeePlan(it)}
+        if(puzzle!=null)puzzlePhoto?.let{photo->root.addView(ImageView(this).apply{setImageBitmap(photo.image);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=t("puzzle.reference")},LinearLayout.LayoutParams(-1,dp(240)))}
+        val kind=record.getString("exercise")
+        val row=LinearLayout(this);root.addView(row)
+        icon("🔁",t("start"),row,150){choose(kind)}
+        icon("🎲",t("home"),row,150){loadHome()}
     }
-    private fun coffeePlan(game:CoffeeGame){for(category in 0..2)root.addView(TextView(this).apply{RehabDesign.text(this);
-        text=t("coffee.option.$category.${game.choice(category)}");textSize=24f;minHeight=dp(84);gravity=android.view.Gravity.CENTER_VERTICAL
-        compoundDrawablePadding=dp(16);setCompoundDrawables(CoffeePicture(category,game.choice(category),dp(68)),null,null,null)
-    })}
+    private fun coffeePlan(game:CoffeeGame){val row=LinearLayout(this);root.addView(row)
+        for(category in 0..2)row.addView(ImageView(this).apply{setImageDrawable(CoffeePicture(category,game.choice(category),dp(110)))
+            scaleType=ImageView.ScaleType.CENTER;contentDescription=t("coffee.option.$category.${game.choice(category)}")
+        },LinearLayout.LayoutParams(0,dp(140),1f))
+    }
     private fun stop(){account();session?.let{if(it.state() in listOf(ActivitySession.State.ACTIVE,ActivitySession.State.PAUSED)){it.stop();persist("STOPPED")}}}
     private fun exit(){if(::repo.isInitialized)pause();finish()}
     override fun onBackPressed(){if(solo!=null)leaveSolo() else exit()}
@@ -521,6 +504,19 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onDestroy(){solo?.close();handler.removeCallbacksAndMessages(null);if(::repo.isInitialized){pause();closed=true;worker.execute{repo.close()}}else closed=true
         worker.shutdown();super.onDestroy()}
     private fun sortingLabel(token:SortingGame.Token)=L10n.text("content.learning.word.${targetColors[token.color]}",L10n.ui(this))+" · "+t("sorting.shape.${token.shape}")
+    private class BlocksPicture:android.graphics.drawable.Drawable(){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(canvas:Canvas){
+            val cell=minOf(bounds.width()/4f,bounds.height()/3f);val x=bounds.exactCenterX()-cell*2;val y=bounds.exactCenterY()-cell*1.5f
+            for((column,row,color) in listOf(Triple(1,0,3),Triple(0,1,0),Triple(1,1,3),Triple(2,1,3),Triple(0,2,0),Triple(1,2,0),Triple(2,2,1),Triple(3,2,1),Triple(3,1,1))){
+                paint.color=colors[color]
+                canvas.drawRoundRect(x+column*cell+2,y+row*cell+2,x+(column+1)*cell-2,y+(row+1)*cell-2,cell*.12f,cell*.12f,paint)
+            }
+        }
+        override fun setAlpha(alpha:Int){paint.alpha=alpha}
+        override fun setColorFilter(filter:android.graphics.ColorFilter?){paint.colorFilter=filter}
+        @Deprecated("Drawable opacity") override fun getOpacity()=android.graphics.PixelFormat.TRANSLUCENT
+    }
     private class SortingToken(private val token:SortingGame.Token,size:Int):android.graphics.drawable.Drawable(){
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         init{setBounds(0,0,size,size)}
@@ -550,6 +546,7 @@ class GamesActivity:com.rehab2.settings.LocalizedActivity() {
         @Deprecated("Drawable opacity") override fun getOpacity()=android.graphics.PixelFormat.TRANSLUCENT
     }
     companion object {
+        private val pictures=mapOf("cards" to "🃏","memory" to "⭐ ⭐","butterfly" to "🦋","bubbles" to "🎈","sorting" to "🔴 🔵","garden" to "🌷","coffee" to "☕","puzzle" to "🧩","memories" to "📷","blocks" to "▦")
         private val glyphs=listOf("●","■","▲","◆","✚","★")
         private val colors=listOf(0xff2671a5.toInt(),0xffb76b26.toInt(),0xff38805d.toInt(),0xff8a55a0.toInt(),0xffb04152.toInt(),0xff52718b.toInt())
         private val targetColors=listOf("red","blue","green","yellow","white","black")

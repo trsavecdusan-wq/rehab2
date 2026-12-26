@@ -23,7 +23,7 @@ object ExternalReturn {
             android.graphics.PixelFormat.TRANSLUCENT)
         p.gravity=Gravity.TOP or Gravity.START
         val view=Button(c).apply{
-            text=CommunicatorReturn.title(a);textSize=16f;maxLines=3
+            text="⬅  🏠";contentDescription=CommunicatorReturn.title(a);textSize=34f;maxLines=1
             setPadding(4,0,4,0);setBackgroundColor(0xe813665e.toInt());setTextColor(-1)
             setOnClickListener{
                 hide()
