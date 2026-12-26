@@ -2,6 +2,8 @@
 
 [Trajne razširitve po 1094](EXTENSION_REGISTER.md) imajo ločene ID in sprejemna merila. Osnovnih 60 vrstic ostane obveznih.
 
+Pregled različice 1.2.1112 · razvojna koda 11300 združuje PR #9 in #10. Preveri klic treh, nadaljevanje po odhodu gosta, soglasje vseh za prepis, novo privolitev za kamero, potrditev ikon in gibov, prekinitve DA/NE ter preklic pošte. Vseh 60 zahtev in 28 razširitev ohranja dosedanje dokaze. AAC02 in SYNC03 ostajata odprta. Pred podpisom je treba preveriti povrnitev, združljivost strežnika in fizični sprejem. Brez uvedbe na strežnik.
+
 Pregled različice 1.2.1110 · zasebni prehod samo s 11296 na 11298, povrnitev na 1.2.1108 s kodo 11299. Preveri skrbniški dostop, izolacijo naprav, prenos, obnovo in nespremenjenost podatkov. Podpis, živi strežnik in namestitev čakajo.
 
 Pregled različice 1.2.1108 · P-005 za izvora 11280 in 11294. Redna koda 11296 in ločena povratna APK-ja 11297 z izvorno vsebino 1092 ali 1106. Ohranjenih je 60 zahtev in 28 razširitev. AAC02 in SYNC03 ostaneta odprta. Fizični sprejem, podpis in namestitev še niso odobreni.
