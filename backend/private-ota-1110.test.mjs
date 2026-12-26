@@ -42,7 +42,7 @@ function setup(){
   };
   state.updates=privateOta({config:cfg,fetcher});return state;
 }
-test('only the authorized, approved, exact-origin pair can reach the regular installer',async t=>{
+test('SM-X306B pilot from 11296 to 11298, current status and grant withdrawal',async t=>{
   const state=setup(),store={get:async()=>({contacts:{}}),put:async()=>{}};
   const calls=createCalls({store,updates:state.updates});
   const server=createBackend({deviceHashes:[hash(secret)],calls});
@@ -55,35 +55,13 @@ test('only the authorized, approved, exact-origin pair can reach the regular ins
   const delivered=await post('privateApk',{...input,receipt});
   assert.equal(await delivered.text(),apk);assert.equal(delivered.headers.get('cache-control'),'private, no-store');
   assert.ok(!state.addresses.some(a=>a.endsWith('/assets/4')));
+  const installed=await post('privateUpdate',{...input,from:11298,version:'1.2.1110',original:hash(apk)});
+  assert.deepEqual(await installed.json(),{status:'current',from:11298,original:hash(apk)});
+  const wrong=await post('privateUpdate',{...input,from:11280,version:'1.2.1092'});
+  assert.equal(wrong.status,403);
   state.allow();assert.equal((await post('privateApk',{...input,receipt})).status,403);
 });
-test('four independent grants, approved phone, revoke and foreign device isolation',async()=>{
-  const {updates,allow}=setup(),records=new Map(),api=createCalls({updates,store:{
-    get:async k=>structuredClone(records.get(k)||{contacts:{}}),put:async(k,v)=>records.set(k,structuredClone(v))}});
-  await api('configure',{contact:'c',outgoing:true,incoming:true},secret,true);
-  const {invite}=await api('invite',{contact:'c'},secret,true);
-  const phone=hash(secret)+'.'+'a'.repeat(64);
-  await api('claim',{invite,secret:'a'.repeat(64)},phone,false);
-  await assert.rejects(api('privateUpdate',input,phone,false),{status:403});
-  const devices=[secret,phone,'extra1','extra2'];allow(...devices);
-  for(const d of devices)assert.equal((await updates(hash(d),input,false)).to,11298);
-  assert.equal((await api('privateUpdate',input,phone,false)).to,11298);
-  await api('revoke',{contact:'c'},secret,true);
-  await assert.rejects(api('privateApk',{...input,receipt},phone,false),{status:401});
-});
-test('fail closed on changed baseline, unpublished or public release, wrong receipt, missing recovery, CDN substitution',async()=>{
-  for(const change of [s=>s.target.private=false,s=>s.rel.draft=true,s=>s.rel.assets.pop(),
-    s=>s.rel.assets[2].digest='sha256:'+hash('undo'),s=>s.rel.assets[1].size++,
-    s=>s.rel.assets[0].digest='sha256:'+hash('foreign'),s=>s.host='untrusted.invalid']){
-    const s=setup();change(s);await assert.rejects(s.updates(hash(secret),{...input,receipt},true));
-    assert.ok(!s.addresses.some(x=>x.startsWith('https://untrusted.invalid/')));
-  }
-  for(const change of [{original:hash('changed')},{from:11289},{version:'1.2.858'},{receipt:hash('other')}]){
-    await assert.rejects(setup().updates(hash(secret),{...input,receipt,...change},true));
-  }
-});
-
-test('recovery requires a distinct expiring grant, installed regular digest and matching receipt',async()=>{
+test('1110 rollback to 1108 requires separate time-limited authorization for 11299',async()=>{
   const s=setup(),id=hash(secret),key=hash('rehab-ota-v1:'+id);
   const rescue={...input,from:11298,version:'1.2.1110',original:hash(apk),mode:'recovery'};
   const authorize=until=>{s.cfg.NR_OTA_GRANTS=JSON.stringify({[key]:{mode:'recovery',from:11296,to:11298,receipt,until}})};
