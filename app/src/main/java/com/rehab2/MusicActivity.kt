@@ -125,12 +125,15 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
             t("chooseOther")->"↩"
             t("play")->"▶️"
             t("all")->"🎶"
-            else->if(label.startsWith("★"))"⭐" else "🎵"
+            else->if(label.startsWith("★"))"⭐" else if(label.startsWith("♫ ")){
+                val symbols=listOf("🎹","🎺","🎸","🎻","🥁","🎷","🎤","🪗")
+                "🎵"+symbols[tracks.indexOfFirst{it.displayName==label.drop(2)}.coerceAtLeast(0)%symbols.size]
+            } else "🎵"
         }
         com.rehab2.ui.pictureCaption(this,symbol,label)
         setOnClickListener{if(actionable())action()};root.addView(this,LinearLayout.LayoutParams(-1,-2))
     }
-    private fun library(){page();status.text=t(if(tracks.isEmpty())"empty" else "choose")
+    private fun library(){page();status.contentDescription=t(if(tracks.isEmpty())"empty" else "choose");status.text=""
         if(tracks.isEmpty()){com.rehab2.ui.pictureCaption(status,"🎧 ∅",t("empty"),52);return}
         if(!validPicks())recommended=emptyList()
         val panel=root

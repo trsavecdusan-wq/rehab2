@@ -5015,7 +5015,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             val symbol=when(index){
                 VIDEO_TILE_INDEX -> "📺"
                 MP3_TILE_INDEX -> "🎧"
-                else -> if(visibleRadioStations[index]==null)"➖" else "📻"
+                else -> visibleRadioStations[index]?.let { station ->
+                    val markers=listOf("🌞","🌷","🍎","🌙","🌻","🍓","🐠","🌳","🦋","🌈","🐦","🍒")
+                    "📻"+markers[(((station.page-1)*4+index) % markers.size).coerceAtLeast(0)]
+                } ?: "➖"
             }
             com.rehab2.ui.pictureCaption(textView,symbol,textView.text.toString(),22)
         }
