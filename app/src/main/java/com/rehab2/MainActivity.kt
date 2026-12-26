@@ -1213,10 +1213,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun refreshHelpEntry() {
         findViewById<android.widget.Button>(R.id.statusHelp).apply {
-            text = "✚ " + patientText("content.aac.word.help.label", patientDisplayLanguage(), "POMOČ").uppercase()
+            text = "🆘"
             contentDescription = com.rehab2.aac.PatientHelp.title(this@MainActivity)
             setBackgroundColor(0xff81222b.toInt())
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,16,1,TypedValue.COMPLEX_UNIT_DIP)
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,12,32,1,TypedValue.COMPLEX_UNIT_DIP)
         }
     }
 
@@ -1675,7 +1675,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
     private val mainAacPresentationFit = Runnable {
-        com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, when (mainAacSelectedGridSize()) { 3 -> 18f; 4 -> 16f; 5 -> 14f; else -> 12f })
+        com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, 11f)
     }
 
     /** Equal text and image areas; presentation only, including all submenu pages. */
@@ -1688,7 +1688,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             binding.label.maxLines=2
             val height = if (onlyText) binding.view.height else ViewGroup.LayoutParams.WRAP_CONTENT
             if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
-            val reserve = 0
+            val reserve = if(com.rehab2.aac.AacIconPresentation.hidden(this))0 else dp(22)
             binding.label.setBackgroundColor(0xb5101a25.toInt())
             binding.icon?.let { icon ->
                 val ip = icon.layoutParams as FrameLayout.LayoutParams
@@ -3614,6 +3614,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                         setMargins(dp(2), dp(2), dp(2), dp(2))
                     })
                 }
+                val inset=if(noLabels)0 else dp(22)
+                (fitImage.layoutParams as FrameLayout.LayoutParams).also{it.bottomMargin=dp(2)+inset;fitImage.layoutParams=it}
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
                 binding.label.bringToFront()
@@ -4013,7 +4015,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if (item.id != "yes" && item.id != "no") return null
         return getSharedPreferences("aac_fixed_answer_display", MODE_PRIVATE)
             .getString(item.id, "both")
-            ?.takeIf { it in setOf("symbol", "text", "both") }
+            ?.takeIf { it in setOf("symbol", "both") }
             ?: "symbol"
     }
 
@@ -4256,7 +4258,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun refreshStatusModule() {
         refreshMainUiLanguage()
         val displayLanguage = patientDisplayLanguage()
-        findViewById<TextView>(R.id.btnAllowedApps).text=L10n.text("screen.main.apps", displayLanguage)
+        com.rehab2.camera.PatientModules.refreshLabels(this)
         com.rehab2.aac.OrientationWeatherCache.warm(this,getActiveSpeechLanguage())
         val activeLanguage = getActiveSpeechLanguage()
         if (::mainAacTileBindings.isInitialized &&
@@ -5009,12 +5011,21 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 val station=visibleRadioStations[index]
                 textView.text=station?.let { com.rehab2.radio.RadioStationLabels.display(it.name, it.buttonLabel) } ?: uiText("android.radio_empty_label")
             }
-            com.rehab2.ui.RehabDesign.label(textView, 3)
+            com.rehab2.ui.RehabDesign.label(textView, 2)
+            val symbol=when(index){
+                VIDEO_TILE_INDEX -> "📺"
+                MP3_TILE_INDEX -> "🎧"
+                else -> visibleRadioStations[index]?.let { station ->
+                    val markers=listOf("🌞","🌷","🍎","🌙","🌻","🍓","🐠","🌳","🦋","🌈","🐦","🍒")
+                    "📻"+markers[(((station.page-1)*4+index) % markers.size).coerceAtLeast(0)]
+                } ?: "➖"
+            }
+            com.rehab2.ui.pictureCaption(textView,symbol,textView.text.toString(),22)
         }
         radioTiles.forEach { tile ->
             com.rehab2.ui.RehabDesign.label(tile,2)
             tile.ellipsize=TextUtils.TruncateAt.END
-            tile.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if(resources.configuration.screenWidthDp<500) 11f else 14f)
+            tile.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if(resources.configuration.screenWidthDp<500) 9f else 11f)
         }
     }
     private fun handleRadioSwipe(event: MotionEvent): Boolean {

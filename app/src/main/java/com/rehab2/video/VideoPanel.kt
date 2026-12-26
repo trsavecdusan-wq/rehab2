@@ -82,7 +82,13 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         val available=sources()
         for((pkg,label) in listOf("com.google.android.youtube" to "YouTube","com.netflix.mediaclient" to "Netflix")){
             val source=available.firstOrNull{!it.web && it.target==pkg}
-            root.tile(button(label,blue){if(source!=null)choose(source) else fail()})
+            root.tile(button(label,blue){if(source!=null)choose(source) else fail()}.apply{
+                com.rehab2.ui.pictureCaption(this,if(pkg.endsWith("youtube"))"▶️" else "🎬",label,62)
+                minHeight=dp(126)
+                runCatching { a.packageManager.getApplicationIcon(pkg) }.getOrNull()?.let { icon ->
+                    icon.setBounds(0,0,dp(80),dp(80));setCompoundDrawables(null,icon,null,null);text=label
+                }
+            })
         }
     }
     /** Fetch only marks for the visible, locally approved sources. A star is

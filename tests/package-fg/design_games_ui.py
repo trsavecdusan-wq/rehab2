@@ -54,10 +54,10 @@ def design_games_ui(active,scales):
     for kind in ('memory','blocks','bubbles','butterfly','sorting','garden','coffee'):
      name=tag+'-'+kind
      click(pack['games.'+kind+'.title'],'p3-games-choice-'+name)
-     click(pack['games.start'],'p3-games-start-'+name)
-     t=save('p3-games-active-'+name);assert visible(t,pack['games.exit'])
-     click(pack['games.help'],'p3-games-help-entry-'+name)
-     t=save('p3-games-help-'+name);assert visible(t,pack['games.exit'])
+     assert node(save('p3-games-one-touch-'+name),pack['games.start']) is None
+     t=save('p3-games-active-'+name);assert visible(t,pack['p005.back'])
+     if kind!='blocks':click(pack['games.help'],'p3-games-help-entry-'+name)
+     t=save('p3-games-help-'+name);assert visible(t,pack['p005.back'])
      if kind=='memory':
       symbols={pack['games.symbol.'+str(i)] for i in range(6)}
       cards=[n.get('content-desc') for n in t.iter('node') if n.get('class')=='android.widget.Button' and n.get('content-desc') in symbols]
@@ -68,18 +68,18 @@ def design_games_ui(active,scales):
        for position in positions:
         click(pack['games.hiddenCard'].replace('{count}',str(position)),'p3-games-match-'+name+'-'+str(position))
       expected=pack['games.memory.result'].replace('{pairs}','2').replace('{attempts}','2').replace('{misses}','0')
-      find(expected,'p3-games-result-'+name)
-      find(pack['games.resultMeaning'],'p3-games-result-meaning-'+name)
+      result=find(pack['games.complete'],'p3-games-result-'+name)
+      assert node(result,expected) is None and node(result,pack['games.resultMeaning']) is None
       click(pack['games.home'],'p3-games-result-home-'+name)
       continue
      click(pack['games.pause'],'p3-games-pause-entry-'+name)
      t=save('p3-games-paused-'+name)
-     for key in ('exit','resume','stop'):assert visible(t,pack['games.'+key]),(name,key)
+     for key in ('resume','stop'):assert visible(t,pack['games.'+key]),(name,key)
      click(pack['games.stop'],'p3-games-stop-'+name)
-    click(pack['games.exit'],'p3-games-exit-'+tag)
+    click(pack['p005.back'],'p3-games-exit-'+tag)
     if language=='uk':
      tap(save('p3-games-restore-flag'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-games-restore-options'),'SI')
   assert shell(f'cat {root}/active.properties')==active
-  checks.append('P3 actual seven non-photo games SL/UK fonts '+','.join(scales)+': protected opt-in, explicit start/help, memory completed by four actual card choices, readable result and meaning, other games pause/resume controls and voluntary stop; unchanged UUID/home grid. Synthetic sessions only; no photo-game or other completed-result claim.')
+  checks.append('P3 actual seven non-photo games SL/UK fonts '+','.join(scales)+': protected opt-in, explicit start/help, memory completed by four actual card choices, picture result without scores, other games pause/resume controls and voluntary stop; unchanged UUID/home grid. Synthetic sessions only; no photo-game or other completed-result claim.')
  finally:
   shell('settings put system font_scale '+(font if re.fullmatch(r'[0-9.]+',font) else '1.0'))

@@ -30,19 +30,19 @@ def design_modules_ui(active,scales=('1.0','2.0')):
    if language=='uk':
     tap(save('p3-module-language'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-module-language-options'),'UA')
    t=save('p3-radio-'+scale+'-'+language)
-   assert node(t,'com.rehab2:id/txtRadioTile1').get('text','').casefold()=='radio antena (105.2 mhz)'
-   assert node(t,'com.rehab2:id/txtRadioTile2').get('text','').casefold()=='moj radio'
+   assert node(t,'com.rehab2:id/txtRadioTile1').get('content-desc','').casefold()=='radio antena (105.2 mhz)'
+   assert node(t,'com.rehab2:id/txtRadioTile2').get('content-desc','').casefold()=='moj radio'
    open_module(pack,'learning');t=save('p3-learning-'+scale+'-'+language)
-   exit_label=pack['screen.learning.15bfae2ab3fa'];assert node(t,exit_label) is not None
+   exit_label=pack['p005.back'];assert node(t,exit_label) is not None
    tap(t,exit_label)
    open_module(pack,'games');t=save('p3-games-'+scale+'-'+language)
    assert node(t,pack['games.start']) is None
    tap(seek(pack['games.memory.title']),pack['games.memory.title'])
-   t=save('p3-games-choice-'+scale+'-'+language);assert node(t,pack['games.start']) is not None
-   tap(seek(pack['games.exit']),pack['games.exit'])
+   t=save('p3-games-choice-'+scale+'-'+language);assert node(t,pack['games.start']) is None and node(t,pack['games.pause']) is not None
+   tap(seek(pack['p005.back']),pack['p005.back'])
    tap(save('p3-music-entry'),'com.rehab2:id/txtRadioTile6');t=save('p3-music-'+scale+'-'+language)
    assert node(t,pack['music.empty']) is not None
-   tap(t,pack['music.exit'])
+   tap(t,pack['p005.back'])
    if language=='uk':
     tap(save('p3-module-language-restore'),'com.rehab2:id/txtStatusLanguageFlag');tap(save('p3-module-language-restore-options'),'SI')
  assert shell('cat '+radio)==radio_before,'Display rewrote saved radio labels'

@@ -14,11 +14,25 @@ object PatientModules {
     private val ids=com.rehab2.settings.ModuleConfiguration.ids
     private fun t(a:Context,key:String)=com.rehab2.settings.L10n.uiText(a,"screen.modules.$key")
     private val counts=java.util.WeakHashMap<Activity,Int>()
+    private val symbols=mapOf("video" to "📞","gallery" to "🖼️","mirror" to "🪞","apps" to "📱","music" to "🎵","learning" to "📚","games" to "🎲","drawing" to "🎨","more" to "•••")
+    private fun picture(v:TextView,a:Activity,id:String){
+        val n=if(id=="video")counts[a]?:0 else 0
+        val symbol=symbols.getValue(id)+if(n>0)" $n" else ""
+        com.rehab2.ui.pictureCaption(v,symbol,if(id=="more")t(a,"more") else t(a,"label.$id"),26)
+        if(n>0)v.contentDescription=label(a,id)
+    }
+    fun refreshLabels(a:Activity){
+        val host=a.findViewById<View>(R.id.btnVideoCalls)?.parent as? LinearLayout?:return
+        for(i in 0 until host.childCount){
+            val v=host.getChildAt(i) as? TextView?:continue
+            val id=v.getTag(R.id.btnVideoCalls) as? String?:continue
+            picture(v,a,id)
+        }
+    }
     fun badge(a:Activity,count:Int){
         counts[a]=count
         a.findViewById<TextView>(R.id.btnVideoCalls)?.let {
-            it.text=label(a,"video")
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(it,8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            picture(it,a,"video")
         }
     }
     private fun label(a:Context,id:String):String {
@@ -49,18 +63,24 @@ object PatientModules {
         // Keep all ID-bearing controls attached even in overflow, so existing call code still resolves them.
         for(id in ids) {
             val v=views.getValue(id)
-            if(v is TextView){v.text=label(a,id);v.textSize=14f;v.gravity=android.view.Gravity.CENTER;v.setTextColor(com.rehab2.ui.RehabDesign.TEXT);v.setBackgroundColor(com.rehab2.ui.RehabDesign.NAVIGATION);com.rehab2.ui.RehabDesign.label(v,1);v.setPadding(4,0,4,0)}
+            if(v is TextView){v.setTag(R.id.btnVideoCalls,id);v.textSize=11f;v.gravity=android.view.Gravity.CENTER;v.setTextColor(com.rehab2.ui.RehabDesign.TEXT);v.setBackgroundColor(com.rehab2.ui.RehabDesign.NAVIGATION);com.rehab2.ui.RehabDesign.label(v,1);v.setPadding(4,0,4,0)}
             host.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(2,0,2,0)})
             v.visibility=View.GONE
         }
         direct.forEach {id->val v=views.getValue(id);host.removeView(v);host.addView(v);v.visibility=View.VISIBLE}
-        if(visible.size>direct.size) host.addView(Button(a).apply {text=t(a,"more");setOnClickListener {
+        if(visible.size>direct.size) host.addView(Button(a).apply {setTag(R.id.btnVideoCalls,"more");setOnClickListener {
             val other=visible.drop(direct.size)
-            AlertDialog.Builder(a).setItems(other.map{label(a,it)}.toTypedArray()){_,i->views.getValue(other[i]).performClick()}.setNegativeButton(t(a,"back"),null).show()
+            val list=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+            val dialog=AlertDialog.Builder(a).setView(ScrollView(a).apply{addView(list)}).create()
+            for(key in other)list.addView(Button(a).apply{
+                picture(this,a,key);setOnClickListener{dialog.dismiss();views.getValue(key).performClick()}
+            })
+            list.addView(com.rehab2.ui.CommunicatorReturn.button(a){dialog.dismiss()})
+            dialog.show()
         }},LinearLayout.LayoutParams(0,-1,1f))
         val labels=(0 until host.childCount).mapNotNull{host.getChildAt(it) as? TextView}
-        labels.forEach{com.rehab2.ui.RehabDesign.label(it,1)}
-        com.rehab2.ui.RehabDesign.bindGroup(host,labels,14f)
+        labels.forEach{com.rehab2.ui.RehabDesign.label(it,2);it.setPadding(2,0,2,0)}
+        refreshLabels(a)
     }
     fun show(a:Activity) {
         if(android.os.Build.VERSION.SDK_INT>=26){com.rehab2.SettingsCenterActivity.openCategoryAfterPin(a,AacPatientImages.store(a).currentPatientId(),"modules");return}

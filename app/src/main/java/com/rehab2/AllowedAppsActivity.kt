@@ -25,7 +25,7 @@ class AllowedAppsActivity:com.rehab2.settings.LocalizedActivity() {
             },GridLayout.LayoutParams().apply{width=resources.displayMetrics.widthPixels/3;height=(124*resources.displayMetrics.density).toInt()})
         }
         val content=if(root.childCount>0) ScrollView(this).apply{addView(root)}
-            else TextView(this).apply{text=t("p005.empty");gravity=android.view.Gravity.CENTER;textSize=22f}
+            else TextView(this).apply{com.rehab2.ui.pictureCaption(this,"📱 ∅",t("p005.empty"),52)}
         setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,content){finish()})
     }
 
