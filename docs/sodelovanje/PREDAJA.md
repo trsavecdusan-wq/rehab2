@@ -48,6 +48,16 @@ Meritev do naslednjega onPreDraw po programskem dogodku, 20 vzorcev na polje raz
 
 Odprto ostaja poslušanje glasov, hitrost in zakasnitev govora na napravah. Emulator brez govornega vira je pokazal opozorilo POMOČ. Sintetični profil nima stikov, aplikacij, glasbe ali prave kamere, igre in risanje so izključeni, učne besede ostajajo slovenske tudi ob ukrajinskem vmesniku. Prekrivanje je preverjeno nad testno dejavnostjo, ne v prijavljenem YouTubu ali Netflixu. Premor in sprostitev pomnilnika nista potrjena. Dejanski PIN in osebni podatki niso bili predmet poskusov.
 
+## Zadnje stanje pred namestitvijo 1108
+
+[Zaščiteni podpis](https://github.com/trsavecdusan-wq/rehab2/actions/runs/51994124298) je uspel samo za 11296, 11297 z vsebino 1106 za izvor 11294 ter bralnik. Zasebni osnutek v novarehab-trial je `private-11296-11297-reader-from-11294`. Preverjeni so vsebina, zgodovinski certifikat in vezava bralnika na podpisani APK. Končni SHA-256 za datoteke v build/p005-signed94 prvotnega delovnega prostora so spodaj.
+
+- backup-reader.apk · `e182c33d904d9546067d75a54f430c0bc512e931e4200cbecd4f1072724580ce`
+- recovery-only.apk · `6d4386749a02c6eebae6c1e87b9f08b74ef20675bd63c117c7ebf8ea9c69aa3c`
+- rehab-release.apk · `b68879e2cc626cb3839cd951f6b5a636d636005f71f2ccf73f74dde5c8a610bb`
+
+SM-X306B je ostal na 1.2.1106 / 11294 z enakim odtisom. Sveža šifrirana kopija v build/p005/build/private-backups prvotnega delovnega prostora ima 2.902 datoteki in je prestala preverjanje celotnega toka. Začasni bralnik je odstranjen. Druge naprave so nespremenjene. Pred nadgradnjo počakaj na ločeno odobritev za SM-X306B in preveri svežino kopije. [Pripombe za naslednjo različico](https://github.com/trsavecdusan-wq/rehab2/pull/6#issuecomment-8100636379) ne spreminjajo podpisane gradnje.
+
 ## USB po ločeni odobritvi
 
 SM-X306B ima 1.2.1106 / 11294. SM-T575 in VOG-L29 imata 1.2.1092 / 11280. Trenutno ni odobritve za nobeno namestitev. Skrbniški PIN ostane nespremenjen. Izvorne kopije so lokalno v ignorirani mapi build/p004-r2/build/private-backups prvotnega delovnega prostora. Ne prenašaj jih, ne izpisuj njihove vsebine in ne dodajaj v Git.
