@@ -223,7 +223,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
         val rounds=choice(t("screen.learningsettings.98e5af662100"),(1..10).map{"$it"},data.getInt("rounds")-1)
         val minutes=choice(t("screen.learningsettings.57e630533d53"),(1..60).map{"$it"},data.getInt("minutes")-1)
         val seconds=listOf(5,8,10,15,20,30,45,60)
-        val wait=choice(t("p005.timeout"),seconds.map{it.toString()},seconds.indexOf(data.optInt("answerSeconds",10)).coerceAtLeast(0))
+        val wait=choice(t("p005.timeout"),seconds.map{it.toString()},seconds.indexOf(data.optInt("answerSeconds",20)).coerceAtLeast(0))
         val delayValues=listOf(0,300,600,1000,2000,3000)
         val delay=choice(t("screen.learningsettings.19610c4206f5"),delayValues.map{"$it"},delayValues.indexOf(data.optInt("responseDelayMs",300)))
         val intervalValues=listOf(0,30,60,120,240)
