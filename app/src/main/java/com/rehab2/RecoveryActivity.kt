@@ -33,7 +33,7 @@ class RecoveryActivity:Activity() {
         button(t("export")) { safe { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{
             addCategory(Intent.CATEGORY_OPENABLE);type="application/json";putExtra(Intent.EXTRA_TITLE,"rehab-startup-diagnostic.json")
         },946) } }
-        button(t("update")) { pin { safe { startActivity(Intent(this,BackupSettingsActivity::class.java)) } } }
+        button(t("update")) { pin { safe { BackupSettingsActivity.afterAdmin(this, recovery = true) } } }
         button(t("settings")) { pin { safe {
             val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
             SettingsCenterActivity.openAfterPin(this,owner)

@@ -1572,11 +1572,12 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         }
     }
 
-    private fun showMainAacItems(items: List<AacItem>, resetPaging: Boolean = true) {
+    private fun showMainAacItems(items: List<AacItem>, resetPaging: Boolean = true, pageGesture:Boolean=false) {
         ensureMainAacGridBindings()
         if (resetPaging) {
             currentMainAacGridPageIndex = 0
         }
+        val previousLanguage=lastMainAacRenderedLanguage
         currentMainAacOrderedItems = items
         val visibleItems = mainAacVisiblePageItems(items)
         lastMainAacFinalItemCountAfterCap = visibleItems.size
@@ -1584,8 +1585,15 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val languageCode = AacLanguageResolver.displayLanguage(this)
         lastMainAacRenderedLanguage = languageCode
         val displaySlots = mainAacDisplaySlots(visibleItems)
+        val paging=pageGesture && previousLanguage==languageCode
         mainAacTileBindings.forEachIndexed { index, binding ->
             val item = displaySlots.getOrNull(index)?.takeUnless { it.id=="help" || it.id=="pomoc" }
+            // Only a page gesture can reuse an already decoded fixed slot. Full refreshes
+            // still resolve every patient-specific image and language.
+            if(paging && index<mainAacSelectedGridSize() && item!=null && item===binding.item &&
+                binding.view.isEnabled && binding.view.visibility==View.VISIBLE &&
+                binding.view.findViewWithTag<ImageView>("aac-no-label-image")?.let{it.visibility==View.VISIBLE && it.drawable!=null}==true)
+                return@forEachIndexed
             binding.item = item
             binding.view.visibility = View.VISIBLE
             item?.let {
@@ -1648,13 +1656,15 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
 
     private fun bindMainAacOverlayLabel(labelView: TextView, label: CharSequence) {
         val value = label.toString().trim()
-        labelView.text = value
+        if(!TextUtils.equals(labelView.text,value))labelView.text = value
         labelView.visibility = if (value.isBlank() || com.rehab2.aac.AacIconPresentation.hidden(this)) View.GONE else View.VISIBLE
         requestTileLayout()
     }
 
     // The same container survives grid rebuilds: retain one listener, not one per grid size.
-    private val mainAacLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestTileLayout() }
+    private val mainAacLayoutListener = View.OnLayoutChangeListener { _, l,t,r,b, oldL,oldT,oldR,oldB ->
+        if(r-l!=oldR-oldL || b-t!=oldB-oldT) requestTileLayout()
+    }
     private var framePending=false
     private fun requestTileLayout() {
         if(framePending)return
@@ -1875,7 +1885,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
         currentMainAacGridPageIndex -= 1
-        showMainAacItems(currentMainAacOrderedItems, resetPaging = false)
+        showMainAacItems(currentMainAacOrderedItems, resetPaging = false,pageGesture=true)
     }
 
     private fun showNextMainAacGridPage() {
@@ -1886,7 +1896,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             return
         }
         currentMainAacGridPageIndex += 1
-        showMainAacItems(currentMainAacOrderedItems, resetPaging = false)
+        showMainAacItems(currentMainAacOrderedItems, resetPaging = false,pageGesture=true)
     }
 
     private fun handleMainAacTileTouch(tile: View, token: Any, event: MotionEvent, item: AacItem): Boolean {

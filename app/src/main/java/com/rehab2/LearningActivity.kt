@@ -100,10 +100,10 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             orientation=android.widget.LinearLayout.VERTICAL
             addView(com.rehab2.aac.LiveTestSession.cameraStop(this@LearningActivity))
             addView(com.rehab2.ui.CommunicatorReturn.button(this@LearningActivity){finishActivity()},LinearLayout.LayoutParams(-1,-2))
-            addView(ScrollView(this@LearningActivity).apply{addView(root)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
+            addView(ScrollView(this@LearningActivity).apply{isFillViewport=true;addView(root)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
         })
         if(!automatic)root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
-        message=TextView(this).apply{RehabDesign.text(this);textSize=20f;setPadding(0,dp(8),0,dp(8))};root.addView(message)
+        message=TextView(this).apply{RehabDesign.text(this);textSize=if(automatic)40f else 20f;gravity=android.view.Gravity.CENTER;setPadding(0,dp(8),0,dp(8))};root.addView(message)
         usageNotice=if(usagePermission.enabled)TextView(this).apply{RehabDesign.text(this);text=t(if(usageUnavailable)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)} else null
     }
     private fun button(label:String,action:()->Unit):Button{
@@ -425,10 +425,10 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(category=="personal" && item.file.isBlank() && item.asset.isBlank() && item.glyph.isBlank()){
             loaded(false);return
         }
-        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=40f;gravity=android.view.Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(96)));loaded(true);return}
-        val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,LinearLayout.LayoutParams(-1,dp(if(choices.size<=2)192 else 148)))
+        if(item.asset.isBlank()&&item.file.isBlank()){parent.addView(TextView(this).apply{RehabDesign.text(this);text=item.glyph.ifBlank{item.word(wordLanguage())};textSize=if(automatic)96f else 40f;gravity=android.view.Gravity.CENTER},if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,dp(96)));loaded(true);return}
+        val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO};parent.addView(image,if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,dp(if(choices.size<=2)192 else 148)))
         val token=screen;worker.execute{val bitmap=runCatching {
-            val options=BitmapFactory.Options().apply{inSampleSize=2}
+            val options=BitmapFactory.Options().apply{inSampleSize=if(automatic)1 else 2}
             if(item.file.isNotBlank())repo.file(owner,item.file)?.let{file->
                 options.inJustDecodeBounds=true
                 BitmapFactory.decodeFile(file.path,options)
@@ -513,11 +513,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 round++;nextQuestion()
             }
         }
-        val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid)
+        val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid,if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,-2))
         val left=com.rehab2.patient.PatientProfileStore.load(this).controlHand=="left"
-        choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row)
+        choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row,if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,-2))
             (if(left)rowItems else rowItems.reversed()).forEach{option->val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(0xffe6eef4.toInt());minimumHeight=dp(140);isClickable=true;isFocusable=true}
-                row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
+                row.addView(card,LinearLayout.LayoutParams(0,if(automatic)-1 else -2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
                 val slot=tiles.size
                 tiles.add(card)
                 card.isEnabled=false

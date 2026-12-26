@@ -24,12 +24,21 @@ internal class PrivateUpdatePanel(
         status.text=text("checking")
         Thread {
             val client=runCatching { PrivateTransfer(host.applicationContext,code,label,recovery) }.getOrNull()
-            val offer=runCatching { client?.checkOffer() }.getOrNull()
+            val result=runCatching { client?.checkOffer() }
+            val offer=result.getOrNull()
             host.runOnUiThread {
                 if(host.isDestroyed || host.isFinishing)return@runOnUiThread
                 busy(false)
                 if(client==null || !client.current()){status.text=text("blocked");return@runOnUiThread}
+                if(result.isSuccess && offer==null){
+                    status.text=text("current")
+                    return@runOnUiThread
+                }
                 if(offer==null){
+                    if(android.os.Build.MODEL.equals("SM-X306B",true)){
+                        status.text=text("unavailable")
+                        return@runOnUiThread
+                    }
                     status.text=text("missing","id" to client.id)
                     status.setTextIsSelectable(true)
                     return@runOnUiThread

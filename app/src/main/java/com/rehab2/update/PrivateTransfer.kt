@@ -37,12 +37,14 @@ internal class PrivateTransfer(private val c: Context, private val code: Long, p
         .put("original",baseline).apply { if (profile!=null) put("profile",profile); if(recovery)put("mode","recovery") }
 
     fun current(): Boolean = runCatching { identity(credential())==id }.getOrDefault(false)
-    fun checkOffer(): PrivateOffer {
+    fun checkOffer(): PrivateOffer? {
         val token=credential()
         check(identity(token)==id)
         val info=LiveBackend.request(c,"/v1/calls/privateUpdate",body(),token=token,
             boundOrigin=LiveBackend.CALL_SERVER,track=false)
         check(current())
+        if(!recovery && info.length()==3 && info.opt("status")=="current" &&
+            info.opt("original")==baseline && info.opt("from").let{ (it is Int || it is Long) && (it as Number).toLong()==code })return null
         return PrivateOffer.parse(info,code,baseline,recovery)
     }
 

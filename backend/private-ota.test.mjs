@@ -15,6 +15,25 @@ const input={version:'1.2.1100',from:11288,profile:'fixture',original}, receipt=
 const feed=JSON.stringify([{tag_name:'v1.2.1102',draft:false,prerelease:false,
   body:'VERSION_NAME=1.2.1102\nVERSION_CODE=11290\nORIGIN_CODE=11288',
   assets:[{name:'rehab-release.apk',browser_download_url:'https://github.com/'+repo+'/releases/download/'+tag+'/rehab-release.apk',digest:'sha256:'+hash(apk)}]}]);
+test('pilot current state requires the exact source, device and digest and never grants bytes',async()=>{
+  const s=setup(),id=hash(secret),key=hash('rehab-ota-v1:'+id);
+  const request={...input,version:'1.2.1108',from:11296};
+  s.cfg.NR_OTA_GRANTS=JSON.stringify({[key]:{mode:'current',from:11296,original}});
+  assert.deepEqual(await s.updates(id,request,false),{status:'current',from:11296,original});
+  for(const delta of [{from:11294},{original:hash('wrong')},{version:'1.2.1106'},{mode:'recovery'}])
+    await assert.rejects(s.updates(id,{...request,...delta},false),{status:403});
+  await assert.rejects(s.updates(id,request,true),{status:403});
+  await assert.rejects(s.updates(hash('other-device'),request,false),{status:403});
+  assert.equal(s.addresses.length,0);
+});
+test('after installation only verified regular bytes receive current and no replay',async()=>{
+  const s=setup(),id=hash(secret),req={...input,from:11290,version:'1.2.1102',original:hash(apk)};
+  assert.deepEqual(await s.updates(id,req,false),{status:'current',from:req.from,original:req.original});
+  await assert.rejects(s.updates(id,{...req,receipt},true),{status:403});
+  await assert.rejects(s.updates(id,{...req,original},false));
+  s.rel.draft=true;
+  await assert.rejects(s.updates(id,req,false));
+});
 function setup(){
   const target={full_name:repo,owner:{id:275805248},id:1504841338,private:true,visibility:'private'};
   const rel={tag_name:tag,draft:false,prerelease:true,published_at:'2026-01-01',assets:

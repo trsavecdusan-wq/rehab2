@@ -450,8 +450,8 @@
       "maxLines": 100
     },
     "private-ota": {
-      "responsibility": "Authorized private APK delivery with pinned origin, receipt and recovery pair",
-      "version": 1,
+      "responsibility": "Authorized private APK delivery with pinned origin, receipt, recovery pair and explicit current state",
+      "version": 2,
       "api": [
         "privateOta"
       ],

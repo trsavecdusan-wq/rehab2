@@ -29,7 +29,7 @@ object LearningCatalog {
     fun outcome(code:String,language:String)=L10n.text("content.learning.outcome."+(code.takeIf{it in setOf("ACTIVE","PAUSED","COMPLETED","DECLINED","STOPPED","INTERRUPTED")}?:"UNKNOWN"),language)
     private fun concept(id:String,glyph:String="",asset:String="")=Item(id,glyph=glyph,asset=asset,key=id)
     private fun literal(id:String,value:String,language:String,glyph:String=value)=Item(id,glyph=glyph,translations=mapOf(language to value))
-    val objects=listOf(concept("water",asset="drink_water.png"),concept("bread",asset="breakfast_bread.png"),
+    val objects=listOf(concept("water",asset="drink_water.png"),concept("bread",glyph="🍞"),
         concept("fish",asset="food_fish.png"),concept("cheese",asset="food_cheese.png"),
         concept("grapes",asset="food_grapes.png"),concept("icecream",asset="food_icecream.png"))
     fun items(category:String,language:String,personal:List<Item>):List<Item> {

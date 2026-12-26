@@ -1,5 +1,17 @@
 # NovaRehab – stalna pravila za redne testne nadgradnje
 
+## Zadnja odločitev lastnika · zasebna nadgradnja po 1.2.1108
+
+Ta odločitev ima prednost pred starejšimi navodili o samodejnih namestitvah, zaporedju naprav in P-001.
+
+- P-001 je ustavljena. Lastnik je preklical trajno dovoljenje za `com.rehab2.test`. Po ločeni potrditvi je bil TEST odstranjen s SM-X306B. Ne gradi, nameščaj ali nadgrajuj ga več. Ostane samo `com.rehab2` s številčenjem 1.2.x.
+- Prva zasebna nadgradnja brez USB je dovoljena za pripravo samo za SM-X306B iz 1.2.1108 / 11296. Uporabi docs/PRIVATE_OTA_F1.md in posamezno dodelitev po preverjeni identiteti naprave. Javni OTA ostane nespremenjen. SM-T575 in telefon ostaneta brez posegov in z dosedanjimi pravili.
+- Na SM-X306B so manjši popravki lahko brez sveže kopije prek USB samo ob nespremenjeni obliki podatkov, obstoječi preverjeni kopiji in ustrezni povratni različici za točen izvor. Ohraniti je treba ikone, slike, stike, nastavitve in PIN. Za povrnitev zahtevaj ločeno dovoljenje.
+- Preizkusi samo z izmišljenimi podatki na GitHubu. Pred spremembo živega strežnika se ustavi, opiši spremembo, vpliv na klice in potrebna dejanja lastnika. Ne zahtevaj ključev, žetonov ali gesel v pogovoru.
+- Pred zaščitenim podpisom na GitHubu počakaj na dodatne pripombe lastnika. Ena lastnikova potrditev na različico v zaščitenem okolju. Namestitev potrdi lastnik na tablici. Brez javne objave.
+
+## Starejša pravila, kjer niso spremenjena
+
 - Vsako novo podpisano in preverjeno redno testno različico APK namesti na vse priključene ciljne naprave, za katere je nadgradnja varna. Cilji so druga tablica Samsung SM-X306B, telefon Huawei VOG-L29 in prva tablica Samsung SM-T575. Ovira na eni napravi ne sme ustaviti preostalih.
 - Pred posegom izvedi `adb devices -l`. Na vsaki napravi posebej potrdi model, serijsko številko, dejanski paket, različico in podpis. Vedno uporabi `adb -s`. Nedosegljivo napravo označi kot čakajočo in navedi potreben ukrep.
 - Zahtevaj veljaven obstoječi certifikat, preverjeno gradnjo, višji sod versionCode, svežo preverjeno šifrirano kopijo z dostopnim ključem, preverjeno pripravo obnove in ustrezno podpisano pot povrnitve za izvorno različico. Ob nejasnem lastniškem dostopu, nepopolni kopiji ali nevarni migraciji zadrži samo prizadeto napravo. Lihi APK je namenjen izključno ločeni odobreni obnovi.

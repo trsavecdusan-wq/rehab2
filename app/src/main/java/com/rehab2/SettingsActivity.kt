@@ -697,7 +697,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnSettingsHubBackup).setOnClickListener {
-            startActivity(Intent(this, BackupSettingsActivity::class.java))
+            BackupSettingsActivity.open(this)
         }
 
         findViewById<Button>(R.id.btnSettingsHubAdvanced).setOnClickListener {
@@ -743,7 +743,7 @@ class SettingsActivity : com.rehab2.settings.LocalizedActivity() {
         }
 
         findViewById<Button>(R.id.btnBackupSettings).setOnClickListener {
-            startActivity(Intent(this, BackupSettingsActivity::class.java))
+            BackupSettingsActivity.open(this)
         }
 
         findViewById<Button>(R.id.btnAacPackSettings).setOnClickListener {

@@ -1,4 +1,7 @@
 {
+  "workspace.ota.check": "Preveri",
+  "workspace.ota.current": "Za to napravo ni nove različice.",
+  "workspace.ota.unavailable": "Preverjanje ni uspelo. Preverite povezavo in odobritev naprave.",
   "workspace.ota.open": "ZASEBNA NADGRADNJA",
   "workspace.ota.checking": "Preverjam zasebno izdajo in izvor aplikacije …",
   "workspace.ota.blocked": "Preveri povezavo naprave s profilom in končaj morebitni klic.",

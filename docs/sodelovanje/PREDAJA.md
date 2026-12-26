@@ -2,6 +2,16 @@
 
 Delovna veja `codex/p005-communicator` iz `bf066174`. Odpri [nalogo](https://github.com/trsavecdusan-wq/rehab2/pull/6#issuecomment-8099324138) in [popravek POMOČ](https://github.com/trsavecdusan-wq/rehab2/pull/6#issuecomment-8099424235). Pred delom preberi AGENTS.md in SKUPNI_NACRT.md. Gradnje in testi samo na GitHubu. Ne podpisuj, ne objavljaj in ne nameščaj brez izrecne odobritve.
 
+## Trenutno stanje · zasebna nadgradnja po P-005
+
+- P-001 je ustavljena. Lastnik je preklical trajno dovoljenje za `com.rehab2.test`. Po ločeni potrditvi je bil TEST odstranjen s SM-X306B. Ne gradi, nameščaj ali nadgrajuj ga več. Ostane samo `com.rehab2` s številčenjem 1.2.x.
+- Prva zasebna nadgradnja brez USB je dovoljena za pripravo samo za SM-X306B iz 1.2.1108 / 11296. Uporabi docs/PRIVATE_OTA_F1.md in posamezno dodelitev po preverjeni identiteti naprave. Javni OTA ostane nespremenjen. SM-T575 in telefon ostaneta brez posegov in z dosedanjimi pravili.
+- Na SM-X306B so manjši popravki lahko brez sveže kopije prek USB samo ob nespremenjeni obliki podatkov, obstoječi preverjeni kopiji in ustrezni povratni različici za točen izvor. Ohraniti je treba ikone, slike, stike, nastavitve in PIN. Za povrnitev zahtevaj ločeno dovoljenje.
+- Preizkusi samo z izmišljenimi podatki na GitHubu. Pred spremembo živega strežnika se ustavi, opiši spremembo, vpliv na klice in potrebna dejanja lastnika. Ne zahtevaj ključev, žetonov ali gesel v pogovoru.
+- Pred zaščitenim podpisom na GitHubu počakaj na dodatne pripombe lastnika. Ena lastnikova potrditev na različico v zaščitenem okolju. Namestitev potrdi lastnik na tablici. Brez javne objave.
+
+SM-X306B ima potrjen izvor 11296 in preverjeno šifrirano kopijo po nadgradnji. Dosedanja povratna 11297 je za drug prehod. Pripravljamo 11298 in 11299 iz 9e407100. Zadnji uspešni fizični preizkus je zagon 11296, 25 slik in primerjava nastavitev ter stikov. Odtis REHAB-a je tudi po odstranitvi TEST-a ostal enak. Razvojna veja je `codex/private-ota-1110`. Naslednji korak je pregled sintetičnih preizkusov, nato počakaj na pripombe. Spodnji zapisi P-001 in starejši USB postopki so zgodovina, brez dovoljenja za izvedbo.
+
 ## Izvedeno in odprto
 
 - A · 1534a04e. Izbira spletnega ali lokalnega glasu, vzorec in hitrost, ura SL/UK, dnevnik v ozadju in postavitev na sličico. Zadnja zapisa iz kopij sta iz 11280, na SM-X306B coral, na SM-T575 marin, oba iz predpomnilnika pri 0,88. ART na X306B speed-profile, na T575 verify. Manjkajo zvočna meritev, p95 in svež zapis govora 11294.

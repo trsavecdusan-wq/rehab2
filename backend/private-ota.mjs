@@ -39,9 +39,16 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
     const grant=JSON.parse(config.NR_OTA_GRANTS||'{}')?.[id];
     const undo=b.mode==='recovery';
     requireOk(b.mode===undefined || undo,403);
+    // Explicit no-offer state for a provisioned device. It never authorizes a download.
+    if(grant?.mode==='current'){
+      requireOk(!download && !undo && regular(grant.from) && grant.from===b.from &&
+        b.version===label(b.from) && digest(b.original) && grant.original===b.original,403);
+      return {status:'current',from:b.from,original:b.original};
+    }
+    const installed=!undo && !download && grant?.mode===undefined && grant?.to===b.from;
     requireOk(grant && (undo ? grant.mode==='recovery' && Number.isSafeInteger(grant.until) &&
       grant.until>Date.now() && grant.until-Date.now()<=86400000 : grant.mode===undefined) && digest(grant.receipt) && regular(grant.from) && regular(grant.to) &&
-      grant.to>=11288 && grant.to>grant.from && (undo?grant.to:grant.from)===b.from && digest(b.original) &&
+      grant.to>=11288 && grant.to>grant.from && (undo||installed?grant.to:grant.from)===b.from && digest(b.original) &&
       b.version===label(b.from) && (!download || b.receipt===grant.receipt),403);
     const key=config.NR_OTA_READ;
     requireOk(typeof key==='string' && key.length>=20,503);
@@ -75,7 +82,7 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
       const matches=(row,n,code=n)=>Array.isArray(row)&&row.length===3&&row[0]==='com.rehab2'&&row[1]===label(n)&&row[2]===code;
       requireOk(matches(p.installed,from) && matches(p.target,to) && matches(p.recovery,from,to+1) &&
         p.signed===true && p.certificate===certificate && p.recoveryMetadata===true &&
-        digest(p.installedSha256) && (undo?p.signedSha256:p.installedSha256)===b.original && digest(p.signedSha256) && digest(p.recoverySha256) &&
+        digest(p.installedSha256) && (undo||installed?p.signedSha256:p.installedSha256)===b.original && digest(p.signedSha256) && digest(p.recoverySha256) &&
         new Set([p.installedSha256,p.signedSha256,p.recoverySha256]).size===3 &&
         regularApk.digest==='sha256:'+p.signedSha256 && recovery.digest==='sha256:'+p.recoverySha256);
       // Verify the exact private/release.py index without following any URL in the feed.
@@ -83,6 +90,7 @@ export function privateOta({fetcher=fetch,config=process.env}={}) {
         body:'VERSION_NAME='+label(to)+'\nVERSION_CODE='+to+'\nORIGIN_CODE='+from,
         assets:[{name:regularApk.name,browser_download_url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+regularApk.name,digest:regularApk.digest}]}]);
       requireOk(index.digest==='sha256:'+sha(expected) && index.size===Buffer.byteLength(expected));
+      if(installed)return {status:'current',from:to,original:b.original};
       const file=undo?recovery:regularApk;
       if(!download)return undo ?
         {from:to,to:to+1,version:label(from),original:b.original,sha256:p.recoverySha256,size:file.size,receipt,recoveryFrom:from} :
