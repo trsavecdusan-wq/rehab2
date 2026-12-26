@@ -25,7 +25,10 @@ try {
     if($actual -cne $expected){throw 'Display comparison mismatch'}
     $challenge=$request.Substring($request.IndexOf('RHB1.'))
     $id=$challenge.Split('.')[1]
-    $null=New-RehabSealedPacket $path $challenge (Join-Path $dir "owner-$id.sealed")
+    # Publish only after the exclusive writer is closed.
+    $pending=Join-Path $dir 'pending.bin'
+    $null=New-RehabSealedPacket $path $challenge $pending
+    [IO.File]::Move($pending,(Join-Path $dir "owner-$id.sealed"))
     if(!$p.WaitForExit(55000) -or $p.ExitCode){throw 'Interop failed'}
     'PASS first owner Windows DPAPI to Java private archive'
 } finally {$p.Dispose()}
