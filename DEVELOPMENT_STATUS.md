@@ -8,7 +8,7 @@ REQUESTED_EFFORT: HIGH za funkcionalni pregled, EXTRA HIGH za varnostne sprememb
 NEXT_PACKAGE: S0.3 · sprejem pomožnega bralnika v izoliranem Androidu po odobritvi. S0.6 · zaščiteno podpisno okolje. Brez namestitve.
 EFFORT_CHANGE_REQUIRED: NO
 USER_ACTION_REQUIRED: YES
-USER_ACTION: Pred dostopom do naprav je nujno potrditi varno delovno okolje.
+USER_ACTION: Varnost delovnega okolja je lastnik potrdil 26. 12. 2026. Potrebna je samo še potrditev pred vsako posamezno namestitvijo.
 SAFE_WORK_WHILE_WAITING: GitHub Actions s sintetičnimi podatki in brez produkcijskega podpisa. Brez javnega OTA.
 TEST_RESULTS: 50554808720, 50554808738, 50554508197 · oddaljeni sintetični preizkusi. Prejšnji rezultati 50551632753 predaja in obnova, 50551632791 sintetični podpis, 50551957811 primerjava popisov. Brez gradnje nove aplikacije.
 UPDATED_AT: 2026-12-19
