@@ -742,6 +742,8 @@
   "call.microphoneOnAccept": "MIKROFON OB SPREJETEM KLICU",
   "call.cameraOnAccept": "KAMERA OB SPREJETEM KLICU",
   "call.mediaHelp": "To ne vključi kamere ali mikrofona zdaj. Dovoljenja Android se preverijo pred klicem. Snemanje klicev ni vključeno.",
+  "call.shared": "SKUPNI KLIC — DODAJ ŠE ENEGA",
+  "call.sharedHelp": "Med videoklicem lahko dodate še en dovoljen in povezan stik. Predlaga ga lahko tudi klicani, potrdi pa se na tablici. Klicani pri tem vidi imena dovoljenih stikov. Ko povabite tretjega, se prepis pogovora izklopi do konca klica. Če konča prvi klicani, se konča celoten klic.",
   "call.addContact": "DODAJ KONTAKT IZ OBSTOJEČIH IKON",
   "call.previewContacts": "PREDOGLED IZBIRE KONTAKTA",
   "call.readContactsFailed": "Podatkov kontaktov ni mogoče prebrati. Obstoječih podatkov ne prepisujem.",

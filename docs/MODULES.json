@@ -109,6 +109,7 @@
       ],
       "uses": [
         "call-devices",
+        "call-group",
         "call-ice",
         "call-profiles",
         "call-push",
@@ -119,7 +120,7 @@
       ],
       "test": "calls.test.mjs",
       "target": "runtime",
-      "maxLines": 510
+      "maxLines": 513
     },
     "cleanup": {
       "responsibility": "Attachment retention",
@@ -459,6 +460,17 @@
       "test": "private-ota.test.mjs",
       "target": "runtime",
       "maxLines": 145
+    },
+    "call-group": {
+      "responsibility": "Shared call of the patient and two approved contacts",
+      "version": 1,
+      "api": [
+        "callGroup"
+      ],
+      "uses": [],
+      "test": "call-group.test.mjs",
+      "target": "runtime",
+      "maxLines": 90
     }
   }
 }

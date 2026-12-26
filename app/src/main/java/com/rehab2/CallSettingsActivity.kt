@@ -160,6 +160,10 @@ class CallSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         toggle(t("call.microphoneOnAccept"),settings.microphone) { save(mic=it) }
         toggle(t("call.cameraOnAccept"),settings.camera) { save(cam=it) }
         text(t("call.mediaHelp"))
+        toggle(t("call.shared"),com.rehab2.calls.CallGroup.enabled(this,patient)) {
+            if(!com.rehab2.calls.CallGroup.save(this,patient,it)) { Toast.makeText(this,t("call.settingFailed"),Toast.LENGTH_LONG).show();render() }
+        }
+        text(t("call.sharedHelp"))
         button(t("call.addContact")) { chooseIcon() }
         button(t("call.previewContacts")) { startActivity(Intent(this,CallContactsActivity::class.java)) }
         val result=CallContactStore.read(this,patient)
