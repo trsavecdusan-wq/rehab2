@@ -136,8 +136,10 @@ test('removing the first contact closes the linked guest and the media link',asy
   assert.equal((await phones.bor('poll')).state,'idle');assert.equal((await tablet('poll',{id:g.id})).state,'idle');
 });
 test('ordinary limit stays, shared calls get room for their extra loops',async()=>{
-  const {tablet,phones,first}=await setup();
+  const {tablet,phones,first,tick}=await setup();
   const g=await tablet('start',{contact:'bor',join:first.id});await phones.bor('accept',{id:g.id});
   for(let i=0;i<300;i++)await phones.ana('poll');
-  await phones.bor('end',{id:g.id});await fails(phones.ana('poll'),429);
+  // Leaving must not cut off the two who stay; the ordinary limit returns with the next minute.
+  await phones.bor('end',{id:g.id});for(let i=0;i<50;i++)await phones.ana('poll');
+  tick(60001);for(let i=0;i<180;i++)await phones.ana('poll');await fails(phones.ana('poll'),429);
 });
