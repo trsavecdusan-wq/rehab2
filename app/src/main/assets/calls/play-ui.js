@@ -116,7 +116,7 @@ globalThis.RehabPlay=(()=>{
  }
  function voiceDone(token){microphoneGate.releaseAfter('invite',token,SPEECH_OUTPUT_TAIL_MS);}
  function stopVoice(){if(!local&&voiceToken)NativeCall.cancelInvitation?.();}
- function create(kind,by){
+ function create(kind,by=0){
   if(!permitted(kind)||!E.kinds.includes(kind))return;
   photo=null;
   if(local){reported=false;localHints=0;resumed=false;spent=0;started=performance.now();solo=E.start(kind,E.approvedLevel(levels[kind],()=>SoloGame.mayAdapt()));save();render();return;}
@@ -172,7 +172,7 @@ globalThis.RehabPlay=(()=>{
    if(!owner)line(name('menu'),'lead');
    const menu=owner?line('','menu'):board;
    if(local&&saved)btn('▶ '+title(saved.kind),()=>{solo=saved;reported=false;localHints=0;resumed=true;spent=0;started=performance.now();render();},menu).setAttribute('aria-label',name('resume'));
-   for(const k of E.kinds.filter(permitted)){const b=btn(title(k),()=>create(k,actor()),menu);if(owner)b.setAttribute('aria-label',name(k));}
+   for(const k of E.kinds.filter(permitted)){const b=btn(title(k),()=>create(k),menu);if(owner)b.setAttribute('aria-label',name(k));}
    return;
   }
   if(!g){
