@@ -30,7 +30,11 @@ globalThis.RehabPlay=(()=>{
  let host,state,solo,saved,photo=null,serial=0,soloLang,tipTimer,botTimer,invited,voiceToken=0;
  const name=k=>globalThis.REHAB_CALL_I18N.packs[local?soloLang:cfg.uiLanguage]['web.play.'+k];
  const actor=()=>owner?0:1;
- const title=k=>icons[E.kinds.indexOf(k)]+' '+name(k);
+ const title=k=>icons[E.kinds.indexOf(k)]+(owner?'':' '+name(k));
+ // The patient does not read, alone or in a call. Contacts keep the words.
+ // Words remain as accessible names.
+ const say=(symbol,key)=>owner?symbol:symbol+' '+name(key);
+ const words=(symbol,key)=>owner?symbol:name(key);
  function send(data){
   if(local||stopped||channel?.readyState!=='open'||channel.bufferedAmount>131072)return false;
   try{channel.send(JSON.stringify({...data,call:cfg.id,type:'playV1'}));return true;}catch{return false;}
@@ -141,13 +145,13 @@ globalThis.RehabPlay=(()=>{
  }
  function init(lang,json,policy={}){
   levels=policy;
-  local=owner=visible=ready=true;soloLang=lang;
+  local=owner=visible=ready=true;board.classList.add('pictures');soloLang=lang;
   try{const parsed=JSON.parse(json);if(parsed&&E.cards(parsed)&&!parsed.done&&E.legal(parsed).length)saved=parsed;}catch{}
   render();
  }
  function show(on){
   visible=on;clock(measuring());clearTimeout(tipTimer);board.hidden=!on;
-  toggle.textContent=on?'↩ '+name('back'):'🎮 '+name('menu');
+  toggle.textContent=on?say('↩','back'):say('🎮','menu');toggle.setAttribute('aria-label',name(on?'back':'menu'));
   document.body.classList.toggle('playing',on);
   video.style.left=video.style.top='';
   if(!on){spoken='';stopVoice();video.classList.remove('mini');}
@@ -165,21 +169,23 @@ globalThis.RehabPlay=(()=>{
   if(!ready){line(name('offline'));return;}
   const g=local?(solo?E.view(solo,0):null):state?.game;
   if(!g&&!state){
-   line(name('menu'),'lead');
-   if(local&&saved)btn('▶ '+name('resume'),()=>{solo=saved;reported=false;localHints=0;resumed=true;spent=0;started=performance.now();render();});
-   for(const k of E.kinds.filter(permitted))btn(title(k),()=>create(k));
+   if(!owner)line(name('menu'),'lead');
+   const menu=owner?line('','menu'):board;
+   if(local&&saved)btn('▶ '+title(saved.kind),()=>{solo=saved;reported=false;localHints=0;resumed=true;spent=0;started=performance.now();render();},menu).setAttribute('aria-label',name('resume'));
+   for(const k of E.kinds.filter(permitted)){const b=btn(title(k),()=>create(k),menu);if(owner)b.setAttribute('aria-label',name(k));}
    return;
   }
   if(!g){
    const incoming=actor()!==state.inviter;
-   line(name(incoming?'invite':'waiting'),'lead');line(title(state.kind),'big');
-   if(incoming)btn('✓ '+name('accept'),()=>act('accept')).className='yes';
-   btn('✕ '+name(incoming?'no':'exit'),()=>act('exit')).className='no';
+   line(owner?(incoming?'👤 👉':'⏳'):name(incoming?'invite':'waiting'),'lead').setAttribute('aria-label',name(incoming?'invite':'waiting'));line(title(state.kind),'big');
+   if(incoming){const yes=btn(say('✓','accept'),()=>act('accept'));yes.className='yes';yes.setAttribute('aria-label',name('accept'));}
+   const no=btn(say('✕',incoming?'no':'exit'),()=>act('exit'));no.className='no';no.setAttribute('aria-label',name(incoming?'no':'exit'));
    return;
   }
   const mine=g.turn===actor();
   const result=g.done&&E.cards(g)?(g.hand.length?'lost':g.other?'won':'draw'):'done';
-  line(title(g.kind)+' · '+name(g.done?result:mine?'turn':'wait'),'lead');
+  const status=g.done?result:mine?'turn':'wait';
+  line(owner?({lost:'🔁',won:'🏆',draw:'🤝',done:'🎉',turn:'👉',wait:'⏳'})[status]:title(g.kind)+' · '+name(status),'lead').setAttribute('aria-label',name(status));
   if(g.kind==='lesson'&&!g.done){
    if(!g.paused||g.pausedBy===actor())btn(g.paused?'▶ '+name('resume'):'Ⅱ '+name('pause'),()=>act('pause'));
    if(g.paused){line(name('pause'));btn('✕ '+name('exit'),()=>act('exit'));return;}
@@ -194,13 +200,13 @@ globalThis.RehabPlay=(()=>{
    if(ok)b.className='possible';return b;
   }
   if(E.cards(g)){
-   const info=line('🂠 '+g.stock+' · '+name('trump')+' '+E.card(g.trump)+' · 👤 '+g.other);
+   const info=line('🂠 '+g.stock+' · '+words('★','trump')+' '+E.card(g.trump)+' · 👤 '+g.other);
    board.insertBefore(info,area);
    const table=line(g.board.map(E.card).join('  ')||'—','rowCards');board.insertBefore(table,area);
-   g.hand.forEach(x=>option(x,E.card(x)));
-   if(g.moves.includes(-2))option(-2,name('take'));
-   if(g.moves.includes(-1))option(-1,name('pass'));
-   line(name(g.taking?'taking':g.turn===g.attack?'attack':'defend'));
+   g.hand.forEach(x=>{const b=option(x,E.card(x));if(/[♥♦]/.test(b.textContent))b.style.color='#b3142b';});
+   if(g.moves.includes(-2))option(-2,words('✋','take')).setAttribute('aria-label',name('take'));
+   if(g.moves.includes(-1))option(-1,words('✅','pass')).setAttribute('aria-label',name('pass'));
+   if(!owner)line(name(g.taking?'taking':g.turn===g.attack?'attack':'defend'));
   }else if(g.kind==='memory'){
    area.classList.add('memory');
    g.tiles.forEach((v,i)=>option(i,v||'？'));line('👤 '+g.score[actor()]+'  ·  👥 '+g.score[1-actor()]);
@@ -211,7 +217,7 @@ globalThis.RehabPlay=(()=>{
     if(photo){b.style.backgroundImage='url("data:image/jpeg;base64,'+photo+'")';b.style.backgroundPosition=(v%3)*50+'% '+Math.floor(v/3)*100+'%';}
     if(g.open.includes(i))b.classList.add('selected');
    });
-   line(name('swap'));
+   if(!owner)line(name('swap'));
    if(!local&&owner&&modes.photos&&!photo&&!g.done)btn('📷 '+name('choose'),()=>NativeCall.choosePhoto(state.id));
   }else{
    const q=line(g.prompt,'big');board.insertBefore(q,area);
@@ -220,7 +226,7 @@ globalThis.RehabPlay=(()=>{
     if(g.kind==='lesson'&&g.turn===0&&g.helped&&pic===g.prompt)b.classList.add('selected');
    }
    if(g.kind==='lesson'&&g.turn===0&&!g.helped)btn('? '+name('help'),()=>act('help'));
-   line((g.correct===false?name('again')+' ':'')+g.round+' / 6');
+   line((g.correct===false?words('↻','again')+' ':'')+g.round+' / 6');
   }
   const hint=(requested=false)=>{
    if(requested&&owner&&measuring())localHints++;
@@ -230,9 +236,9 @@ globalThis.RehabPlay=(()=>{
     const suggested=cards.find(b=>b.textContent===E.card(g.moves.find(x=>x>=0)))||cards[0];
     suggested?.classList.add('selected');
    }
-   if(E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
-  if(!g.done&&mine&&g.kind!=='lesson'){btn('? '+name('help'),()=>{hint(true);});tipTimer=setTimeout(hint,20000);}
-  btn('✕ '+name('exit'),()=>act('exit')).className='no';
+   if(!owner&&E.cards(g)&&!el('rules'))line(name('rules')).id='rules';};
+  if(!g.done&&mine&&g.kind!=='lesson'){btn(say(owner?'💡':'?','help'),()=>{hint(true);}).setAttribute('aria-label',name('help'));tipTimer=setTimeout(hint,20000);}
+  const leave=btn(local?'🎲':say('✕','exit'),()=>act('exit'));leave.setAttribute('aria-label',name('exit'));if(!local)leave.className='no';
   if(local&&!mine&&!g.done){
    const current=solo;
    botTimer=setTimeout(()=>{
@@ -244,7 +250,7 @@ globalThis.RehabPlay=(()=>{
  }
  function setPhoto(id,jpeg){if(owner&&state?.id===id&&state.game?.kind==='puzzle'&&!photo){photo=jpeg;sync();}}
  function boot(){
-  owner=cfg.role==='patient';toggle.textContent='🎮 '+name('menu');toggle.onclick=()=>show(!visible);
+  owner=cfg.role==='patient';board.classList.toggle('pictures',owner);toggle.textContent=say('🎮','menu');toggle.setAttribute('aria-label',name('menu'));toggle.onclick=()=>show(!visible);
   if(!owner)allow();
   let drag;
   video.onpointerdown=e=>{
