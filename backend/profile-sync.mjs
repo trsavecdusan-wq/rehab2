@@ -128,7 +128,9 @@ export function createProfileSync({now=Date.now,env=process.env,groups=JSON.pars
       await check();
       const call=body.kind==='call'&&typeof body.id==='string'&&/^(call-final-|missed-)([a-f0-9]{48})(?:-[a-f0-9]{12})?$/.exec(body.id);
       // An invalid grouped call must never fall back to a device-local mail receipt.
-      if(body.kind==='call')ensure(call,409);
+      // Drafts waiting for approval belong to this device's caregiver, not to a shared call receipt.
+      const drafts=body.kind==='call'&&/^proposal-[a-f0-9-]{36}-[a-f0-9]{12}$/.test(body.id||'');
+      if(body.kind==='call'&&!drafts)ensure(call,409);
       else if(body.kind!=='events'){
         const {approvalHash,...standalone}=body;
         return {owner,body:standalone,check};
