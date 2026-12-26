@@ -29,3 +29,6 @@ try {
 $ownerTool=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../tools/Confirm-RehabFirstOwner.ps1') -Raw
 [void][System.Management.Automation.Language.Parser]::ParseInput($ownerTool,[ref]$null,[ref]$errors)
 if($errors.Count){throw 'First owner USB syntax failed'}
+if($env:GITHUB_ACTIONS -ceq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_OS -eq 'Windows'){
+    & (Join-Path $PSScriptRoot 'FirstOwnerWindowsTest.ps1')
+}
