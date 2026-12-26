@@ -38,6 +38,7 @@ class AdminAccessFragment:Fragment() {
     companion object {private val worker=Executors.newSingleThreadExecutor();private const val OWNER_REQUEST=7281}
     internal var completion:(()->Unit)?=null
     private var dialog:AlertDialog?=null
+    @Volatile private var usbCancelled=false
     private var started=false
     private var active=true
     private val windowState=AdminWindow()
@@ -61,9 +62,10 @@ class AdminAccessFragment:Fragment() {
         if(active && !windowState.awaitingOwner)close()
         super.onPause()
     }
-    override fun onDestroy(){windowState.close();active=false;completion=null;dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;super.onDestroy()}
+    override fun onDestroy(){usbCancelled=true;windowState.close();active=false;completion=null;dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;super.onDestroy()}
     private fun close(success:Boolean=false) {
         if(!active&&fragmentManager==null)return
+        usbCancelled=true
         active=false;val done=if(success && windowState.usable && isResumed)completion else null;completion=null
         windowState.close()
         enrollmentStore=null
@@ -130,8 +132,14 @@ class AdminAccessFragment:Fragment() {
         }
         val form=AlertDialog.Builder(activity).setTitle(t("setupTitle"))
             .setMessage(t("archiveHelp","id" to id.take(8))).setView(body)
+            .apply { if(android.os.Build.VERSION.SDK_INT>=26)setNeutralButton(t("usbStart"),null) }
             .setPositiveButton(t("continue"),null).setNegativeButton(t("cancel")){_,_->close()}.create()
         attach(form)
+        if(android.os.Build.VERSION.SDK_INT>=26)form.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
+            field.text.clear()
+            usbOwner(id)
+        }
         form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
             val secret=field.readSecret()
@@ -149,7 +157,7 @@ class AdminAccessFragment:Fragment() {
             val store=AdminPinStore(app)
             work({store.firstOwnerResult(id,secret)}){result->
                 if(result==FirstOwnerArchive.Result.VERIFIED){
-                    enrollmentStore=store;authorizedAt=android.os.SystemClock.elapsedRealtime();newPin()
+                    confirmEnrollment(store)
                 }else{
                     val reason=when(result){
                         FirstOwnerArchive.Result.ARCHIVE_CHANGED->"archiveChanged"
@@ -160,6 +168,61 @@ class AdminAccessFragment:Fragment() {
                     field.isEnabled=true
                     form.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
                 }
+            }
+        }
+    }
+    private fun confirmEnrollment(store:AdminPinStore){
+        val form=AlertDialog.Builder(activity).setTitle(t("setupTitle")).setMessage(t("firstConsent"))
+            .setNegativeButton(t("cancel")){_,_->close()}
+            .setPositiveButton(t("firstConsentAction"),null).create()
+        attach(form)
+        form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(!active || !isResumed || !windowState.canSubmit || dialog!==form)return@setOnClickListener
+            enrollmentStore=store
+            authorizedAt=android.os.SystemClock.elapsedRealtime()
+            newPin()
+        }
+    }
+    private fun usbOwner(id:String){
+        val host=activity?:return
+        val form=AlertDialog.Builder(host).setTitle(t("setupTitle")).setMessage(t("archiveVerifying"))
+            .setNegativeButton(t("cancel")){_,_->close()}.create()
+        attach(form)
+        val store=AdminPinStore(host.applicationContext)
+        work({
+            try {
+                store.beginUsb(id).use { transfer->
+                    val code=transfer.code().chunked(4).joinToString(" ")
+                    host.runOnUiThread {
+                        if(active && isResumed && dialog===form)form.setMessage(t("usbCompare","code" to code))
+                    }
+                    var result:FirstOwnerArchive.Result?=null
+                    while(!usbCancelled && result==null){
+                        val raw=transfer.receive(android.os.SystemClock.elapsedRealtime())
+                        if(raw==null){Thread.sleep(350);continue}
+                        try {
+                            if(!usbCancelled){
+                                host.runOnUiThread {
+                                    if(active && dialog===form)form.setMessage(t("archiveVerifying"))
+                                }
+                                result=store.firstOwnerResult(id,raw)
+                            }
+                        } finally {raw.fill(0.toChar())}
+                    }
+                    result?:FirstOwnerArchive.Result.REJECTED
+                }
+            } catch(_:Exception){FirstOwnerArchive.Result.UNREADABLE}
+        }) { value->
+            if(value==FirstOwnerArchive.Result.VERIFIED){
+                confirmEnrollment(store)
+            } else {
+                val reason=when(value){
+                    FirstOwnerArchive.Result.ARCHIVE_CHANGED->"archiveChanged"
+                    FirstOwnerArchive.Result.UNREADABLE->"usbUnavailable"
+                    else->"archiveRejected"
+                }
+                attach(AlertDialog.Builder(host).setTitle(t("setupTitle")).setMessage(t(reason))
+                    .setNegativeButton(t("cancel")){_,_->close()}.create())
             }
         }
     }

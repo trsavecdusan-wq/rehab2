@@ -49,6 +49,11 @@ internal class AdminPinStore(private val context:Context) {
     fun firstArchive():String?=synchronized(LOCK) {
         if(!pristine()) null else FirstOwnerArchive.oldest(context.noBackupFilesDir,updatedAt())?.name
     }
+    fun beginUsb(id:String):FirstOwnerTransfer {
+        require(android.os.Build.VERSION.SDK_INT>=26 && firstArchive()==id)
+        val file=File(context.noBackupFilesDir,"backup-v1/archives/$id")
+        return FirstOwnerTransfer(requireNotNull(context.getExternalFilesDir(null)),file,SystemClock.elapsedRealtime())
+    }
     private var verified:Pair<String,Long>?=null
     fun verifyFirstOwner(id:String,key:CharArray):Boolean =
         firstOwnerResult(id,key)==FirstOwnerArchive.Result.VERIFIED

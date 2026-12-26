@@ -7,6 +7,8 @@ out=build/owner-and-catalog
 mkdir -p "$out"
 javac -encoding UTF-8 -d "$out" "$src/data/ProtectedEnvelope.java" "$src/security/FirstOwnerArchive.java" tests/beta-s0/FirstOwnerArchiveTest.java
 java -cp "$out" FirstOwnerArchiveTest
+javac -encoding UTF-8 -cp "$out" -d "$out" "$src/security/FirstOwnerTransfer.java" tests/beta-s0/FirstOwnerTransferTest.java
+java -cp "$out" FirstOwnerTransferTest
 bash tests/package-fg/download-json.sh
 cp="$out:build/fg-test-libs/json.jar"
 javac -encoding UTF-8 -cp "$cp" -d "$out" "$src/data/ProfileDelta.java" "$src/data/ReviewedCatalog.java" tests/package-fg/ReviewedCatalogTest.java

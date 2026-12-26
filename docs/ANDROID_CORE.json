@@ -158,6 +158,14 @@
       "uses": [],
       "version": 1,
       "responsibility": "Replace files atomically or fail closed"
+    },
+    "security/FirstOwnerTransfer": {
+      "api": "receive",
+      "version": 1,
+      "test": "beta-s0/FirstOwnerTransferTest.java",
+      "responsibility": "Receive one encrypted first-owner proof for verification by the private archive",
+      "maxLines": 115,
+      "uses": []
     }
   },
   "adapters": {

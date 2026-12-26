@@ -25,3 +25,7 @@ try {
     if($font){$font.Dispose()}
     if($small){$small.Dispose()}
 }
+
+$ownerTool=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../tools/Confirm-RehabFirstOwner.ps1') -Raw
+[void][System.Management.Automation.Language.Parser]::ParseInput($ownerTool,[ref]$null,[ref]$errors)
+if($errors.Count){throw 'First owner USB syntax failed'}
