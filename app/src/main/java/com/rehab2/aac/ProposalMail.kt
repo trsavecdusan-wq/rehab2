@@ -8,8 +8,7 @@ import com.rehab2.settings.L10n
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Sends the caregiver what waits for approval. The mail approves nothing and never
- * contains what was heard; that stays on the tablet. Off until switched on. */
+/** Sends the caregiver what waits for approval. The mail approves nothing. Off until switched on. */
 internal object ProposalMail {
     private const val EVERY_MS=600000L
     private data class Item(val key:String,val text:Map<String,String>,val image:java.io.File?)
@@ -48,7 +47,8 @@ internal object ProposalMail {
             Item("d:"+key,L10n.supported().associateWith{language->
                 fun value(field:String)=DraftContent.value(row,language,field)
                 L10n.text("proposalMail.icon",language,"label" to value("label"))+"\n"+
-                    listOf("speech","placement").joinToString("\n"){L10n.text("mail."+it,language)+": "+value(it)}
+                    listOf("speech","meaning","placement").joinToString("\n"){L10n.text("mail."+it,language)+": "+value(it)}+
+                    row.optString("question").take(500).let{if(it.isBlank())"" else "\n"+L10n.text("mail.quote",language)+": "+it}
             },DevelopmentDrafts.image(c,owner,row.getString("id")))
         }
     private fun rules(c:Context,owner:String):List<Item> {
