@@ -7420,7 +7420,7 @@
   "screen.review.movement.expression_change": "spremeni izraz",
   "content.answer.check": "Po DA ali NE preveri še z dvema sličicama (hrana, pijača, kraj)",
   "proposalMail.enable": "Predloge sproti pošiljaj na e-pošto",
-  "proposalMail.consent": "Nastavljeni prejemniki bodo sproti, največ vsakih 10 minut, prejeli predlagane ikone s sliko, slišanim stavkom in opaženimi gibi. Slišani stavek je lahko izrekel kdorkoli v bližini. Ali imate dovoljenje za pošiljanje?",
+  "proposalMail.consent": "Nastavljeni prejemniki bodo sproti, največ vsakih 10 minut, prejeli predlagane ikone s sliko, napisom, izgovorom in mestom ter opažene gibe. Slišani stavek ostane samo na tablici. Ali imate dovoljenje za pošiljanje?",
   "proposalMail.title": "REHAB — PREDLOGI ZA PREGLED",
   "proposalMail.icon": "NOVA IKONA: {label}",
   "proposalMail.movement": "NJEN GIB: ko po vprašanju {movement}, je sama izbrala {answer}, {hits} od {total}-krat. Pomen še ni potrjen.",
