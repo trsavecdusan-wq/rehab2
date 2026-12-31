@@ -176,7 +176,7 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
       limits.set(key,{until:now()+300000});
       return {deferred:async()=>{
         const rows=[{seq:1,text:'Could you bring me a crossword puzzle? I would like to do a crossword puzzle.',source:'synthetic_test'}];
-        const proposals=await review({owner,rows,catalog:['VODA','ČAJ','KAVA','HRANA','ŽELIM','DRUŽINA'],signal:AbortSignal.timeout(145000)});
+        const proposals=await review({owner,rows,catalog:['VODA','ÄŚAJ','KAVA','HRANA','Ĺ˝ELIM','DRUĹ˝INA'],signal:AbortSignal.timeout(145000)});
         return {synthetic:true,rows,proposals};
       }};
     }
@@ -191,6 +191,7 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
         const pending=c.additionalInvite;
         const authorized=pending.grant
           ? profiles.grouped(owner)&&enrollment(owner,key,c,now())?.grant===pending.grant
+          : pending.issuedByPrimary===true && !pending.name ? !profiles.grouped(owner)
           : await managePeerDevices({owner,contact:key,action:'claim',principal:owner})===true;
         if(!c.approved || pending.relationship!==c.peerHash || !authorized)
           fail(403,'Device invitation no longer authorized');
@@ -342,6 +343,10 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
     }
     if(action==='invite'){
       if(!device)fail(403,'Caregiver required');
+      if(c.peerHash && c.approved && !profiles.grouped(owner)){
+        if(route.secondary || principal!==owner)fail(403,'Primary device required');
+        return addInvitation(owner,r,c,'');
+      }
       if(c.peerHash && profiles.grouped(owner)){
         const approval=enrollment(owner,contact,c,now());
         if(!approval||!c.approved||route.secondary||principal!==owner||!route.visible?.(contact))

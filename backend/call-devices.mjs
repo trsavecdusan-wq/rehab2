@@ -47,7 +47,7 @@ export function contactPhones({enrollments,profiles,fail,now,id,hash,save,ttl}){
     const code=owner+'.'+id();
     const seconds=Math.min(ttl,approval?Math.floor((approval.until-at)/1000):Infinity);
     if(seconds<1)fail(403,'Expired approval');
-    c.additionalInvite={relationship:c.peerHash,name,...(approval?{grant:approval.grant}:{})};
+    c.additionalInvite={relationship:c.peerHash,name,...(approval?{grant:approval.grant}:{issuedByPrimary:true})};
     c.inviteHash=hash(code);c.inviteExpires=at+seconds*1000;
     delete c.inviteApproved;
     await save(owner,r);
