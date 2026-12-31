@@ -49,16 +49,19 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     companion object {
         // One-use capability held only in this process, never in an Intent or saved state.
-        private data class Entry(val task:Int,val expires:Long,val recovery:Boolean)
+        private data class Entry(val task:Int,val expires:Long,val recovery:Boolean,val publicRelease:Boolean)
         private var entry:Entry?=null
-        private fun pilot()=Build.MODEL.equals("SM-X306B",ignoreCase=true)
         fun open(host:android.app.Activity){
-            if(pilot()) com.rehab2.security.AdminAccess.require(host){afterAdmin(host)}
-            else host.startActivity(Intent(host,BackupSettingsActivity::class.java))
+            com.rehab2.security.AdminAccess.require(host){afterAdmin(host)}
         }
-        internal fun afterAdmin(host:android.app.Activity,recovery:Boolean=false){
-            if(host.isFinishing || host.isDestroyed)return
-            if(pilot())entry=Entry(host.taskId,android.os.SystemClock.elapsedRealtime()+10000L,recovery)
+        internal fun openPublicNotice(host:android.app.Activity){
+            com.rehab2.security.AdminAccess.require(host){
+                if(com.rehab2.calls.CallNetwork.peer(host))afterAdmin(host,publicRelease=true)
+            }
+        }
+        internal fun afterAdmin(host:android.app.Activity,recovery:Boolean=false,publicRelease:Boolean=false){
+            if(host.isFinishing || host.isDestroyed || com.rehab2.calls.CallNetwork.active!=null)return
+            entry=Entry(host.taskId,android.os.SystemClock.elapsedRealtime()+10000L,recovery,publicRelease)
             host.startActivity(Intent(host,BackupSettingsActivity::class.java))
         }
         private const val CHECK_BUTTON_COLOR = 0xFF214A78.toInt()
@@ -90,17 +93,20 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     private var pendingInstallExpected: ApkTrust.Expected? = null
     private var installValidationRunning = false
 
+    private var privateEntry=true
+    private var authorizedOffer:(()->Boolean)?=null
     private var recoveryEntry=false
     private var checkingPrivate=false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if(pilot()){
+        run {
             val pass=entry
             entry=null
             if(pass==null || pass.task!=taskId || android.os.SystemClock.elapsedRealtime()>pass.expires){
                 finish()
                 return
             }
+            privateEntry=!pass.publicRelease
             recoveryEntry=pass.recovery
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
@@ -139,7 +145,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
             finish()
         }
 
-        if(!pilot())btnCheckUpdate.setOnClickListener {
+        if(!privateEntry)btnCheckUpdate.setOnClickListener {
             val release = latestRelease
             if (release != null && canDownloadLatestRelease()) {
                 txtUpdateStatus.text = t("starting")
@@ -157,7 +163,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         (btnDownloadApk.parent as android.widget.LinearLayout).apply {
             addView(recoveryButton,indexOfChild(btnDownloadApk)+1,android.widget.LinearLayout.LayoutParams(-1,-2))
         }
-        val privatePanel = com.rehab2.update.PrivateUpdatePanel(this,if(pilot())btnCheckUpdate else btnDownloadApk,txtUpdateStatus,
+        val privatePanel = com.rehab2.update.PrivateUpdatePanel(this,if(privateEntry)btnCheckUpdate else btnDownloadApk,txtUpdateStatus,
             busy = { working ->
                 checkingPrivate=working
                 recoveryButton.isEnabled = !working
@@ -165,7 +171,8 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                 btnCheckUpdate.isEnabled = !working
                 if (working) btnRestorePreviousVersion.isEnabled = false else refreshRestoreButtonState()
             },
-            install = { file, expected ->
+            install = { file, expected, authorized ->
+                authorizedOffer=authorized
                 installValidationRunning = true
                 btnCheckUpdate.isEnabled = false
                 btnDownloadApk.isEnabled = false
@@ -191,7 +198,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
                     }
                 }.start()
             })
-        if(pilot()){
+        if(privateEntry){
             listOf(btnDownloadApk,btnRestorePreviousVersion,recoveryButton,txtLatestVersion,txtReleaseNotes)
                 .forEach { it.visibility=View.GONE }
             btnCheckUpdate.setOnClickListener {
@@ -213,13 +220,13 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
         refreshRestoreButtonState()
         refreshPrimaryActionButtonState()
-        if(!pilot() && intent.getBooleanExtra("check_call_update",false) && com.rehab2.calls.CallNetwork.peer(this))checkForUpdate()
+        if(!privateEntry && com.rehab2.calls.CallNetwork.peer(this))checkForUpdate()
     }
 
     override fun onResume() {
         super.onResume()
         if(isFinishing || !::btnCheckUpdate.isInitialized)return
-        if(pilot() && pendingInstallApkPath!=null){
+        if(privateEntry && pendingInstallApkPath!=null){
             if(Build.VERSION.SDK_INT>=26 && !packageManager.canRequestPackageInstalls()){
                 finish()
                 return
@@ -237,7 +244,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
 
     override fun onStop(){
         super.onStop()
-        if(pilot()){
+        if(privateEntry){
             if(pendingInstallApkPath==null)finish()
             else findViewById<View>(android.R.id.content).visibility=View.INVISIBLE
         }
@@ -262,7 +269,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         openInstallHandoff(pendingFile, pendingInstallExpected)
     }
     private fun checkForUpdate() {
-        if(pilot())return
+        if(privateEntry)return
         setPrimaryButtonChecking()
         txtUpdateStatus.text = t("checking")
         txtReleaseNotes.text = ""
@@ -594,7 +601,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun refreshRestoreButtonState() {
-        if(pilot())return
+        if(privateEntry)return
         val backupInfo = readBackupApkInfo()
         val canTriggerRestore = backupInfo.canRestore || backupInfo.downgradeBlocked
         btnRestorePreviousVersion.isEnabled = canTriggerRestore
@@ -640,7 +647,10 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
         if (installValidationRunning) return
         installValidationRunning = true
         Thread {
-            val verified = runCatching { ApkTrust.verify(this, apkFile, expected) }.isSuccess
+            val verified = runCatching {
+                ApkTrust.verify(this, apkFile, expected)
+                if(apkFile.name.startsWith("private-"))check(authorizedOffer?.invoke()==true)
+            }.isSuccess
             mainHandler.post {
                 installValidationRunning = false
                 if (isFinishing || isDestroyed) return@post
@@ -750,7 +760,7 @@ class BackupSettingsActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun refreshPrimaryActionButtonState() {
-        if(pilot()){
+        if(privateEntry){
             btnCheckUpdate.text=L10n.uiText(this,if(recoveryEntry)"workspace.ota.recover" else "workspace.ota.check")
             btnCheckUpdate.isEnabled=!checkingPrivate && !installValidationRunning
             return

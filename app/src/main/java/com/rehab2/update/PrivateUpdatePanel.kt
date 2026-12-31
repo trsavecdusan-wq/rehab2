@@ -11,7 +11,7 @@ import java.io.File
 /** A separate, explicit action shared by the contact and communicator. Never automatic. */
 internal class PrivateUpdatePanel(
     private val host:AppCompatActivity, private val button:Button, private val status:TextView,
-    private val busy:(Boolean)->Unit, private val install:(File,ApkTrust.Expected)->Unit
+    private val busy:(Boolean)->Unit, private val install:(File,ApkTrust.Expected,()->Boolean)->Unit
 ) {
     private fun text(key:String,vararg values:Pair<String,String>)=
         L10n.uiText(host,"workspace.ota."+key,*values)
@@ -35,12 +35,7 @@ internal class PrivateUpdatePanel(
                     return@runOnUiThread
                 }
                 if(offer==null){
-                    if(android.os.Build.MODEL.equals("SM-X306B",true)){
-                        status.text=text("unavailable")
-                        return@runOnUiThread
-                    }
-                    status.text=text("missing","id" to client.id)
-                    status.setTextIsSelectable(true)
+                    status.text=text("unavailable")
                     return@runOnUiThread
                 }
                 status.text=text("ready","version" to offer.expected.versionName)
@@ -63,7 +58,7 @@ internal class PrivateUpdatePanel(
                 if(host.isDestroyed || host.isFinishing)return@runOnUiThread
                 busy(false)
                 if(file==null || !resumed() || !client.current())status.text=text("failed")
-                else install(file,offer.expected)
+                else install(file,offer.expected){client.current() && client.checkOffer()==offer && client.current()}
             }
         }.start()
     }
