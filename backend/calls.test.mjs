@@ -81,7 +81,9 @@ test('a stale caregiver screen cannot revoke the replacement phone',async()=>{
     const {confirmation}=await api('claim',{invite,secret},token,false);
     return {confirmation,status:()=>api('status',{},token,false)};
   }
-  const old=await pair('b'.repeat(64)),current=await pair('d'.repeat(64));
+  const old=await pair('b'.repeat(64));
+  await send('revoke',{confirmation:old.confirmation});
+  const current=await pair('d'.repeat(64));
   assert.notEqual(old.confirmation,current.confirmation);
   for(const confirmation of [old.confirmation,'',null,true]){
     await assert.rejects(send('revoke',{confirmation}),{status:409});

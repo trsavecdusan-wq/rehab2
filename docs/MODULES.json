@@ -121,7 +121,7 @@
       ],
       "test": "calls.test.mjs",
       "target": "runtime",
-      "maxLines": 524
+      "maxLines": 529
     },
     "cleanup": {
       "responsibility": "Attachment retention",
@@ -253,7 +253,8 @@
       "responsibility": "HTTP composition",
       "version": 1,
       "api": [
-        "createBackend"
+        "createBackend",
+        "installationCheck"
       ],
       "uses": [
         "ai-draft",
@@ -262,12 +263,13 @@
         "calls",
         "delivery",
         "localization",
+        "private-ota",
         "profile-sync",
         "public-pages"
       ],
       "test": "http-contract.test.mjs",
       "target": "runtime",
-      "maxLines": 200
+      "maxLines": 220
     },
     "ward-routing": {
       "responsibility": "Queue order, leases and occupancy",
@@ -456,12 +458,14 @@
       "responsibility": "Authorized private APK delivery with pinned origin, receipt, recovery pair and explicit current state",
       "version": 2,
       "api": [
-        "privateOta"
+        "privateOta",
+        "latestApproved",
+        "approvedInstallation"
       ],
       "uses": [],
       "test": "private-ota.test.mjs",
       "target": "runtime",
-      "maxLines": 145
+      "maxLines": 174
     },
     "call-group": {
       "responsibility": "Shared call of the patient and two approved contacts",

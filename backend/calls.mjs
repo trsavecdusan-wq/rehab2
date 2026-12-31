@@ -176,7 +176,7 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
       limits.set(key,{until:now()+300000});
       return {deferred:async()=>{
         const rows=[{seq:1,text:'Could you bring me a crossword puzzle? I would like to do a crossword puzzle.',source:'synthetic_test'}];
-        const proposals=await review({owner,rows,catalog:['VODA','ÄŚAJ','KAVA','HRANA','Ĺ˝ELIM','DRUĹ˝INA'],signal:AbortSignal.timeout(145000)});
+        const proposals=await review({owner,rows,catalog:['VODA','ČAJ','KAVA','HRANA','ŽELIM','DRUŽINA'],signal:AbortSignal.timeout(145000)});
         return {synthetic:true,rows,proposals};
       }};
     }
@@ -203,7 +203,7 @@ export function createCalls({updates=privateOta(),enrollments=process.env.CALL_P
         await save(owner,r);
         return {contact:key,confirmation:c.confirmation,pending:false,approved:true,language:c.language||'sl',patientName:c.patientName||''};
       }
-      if(c.peerHash && (profiles.grouped(owner)||c.consumedGrants?.length||c.extraDevices?.length))
+      if(c.peerHash && (c.approved||profiles.grouped(owner)||c.consumedGrants?.length||c.extraDevices?.length))
         fail(409,'Stale replacement invitation');
       delete c.primaryDisabled;delete c.extraDevices;delete c.primaryName;
       discardPhoto(owner+':'+key);cancelReviews(owner,key);

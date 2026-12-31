@@ -35,6 +35,7 @@ test('push registration is authenticated, routed only to allowed recipient, and 
  await patient('end',{contact:'profile_friend',id:a.id});await new Promise(r=>setImmediate(r));assert.equal(sent[1][2],'end');
  const b=await peer('start');await new Promise(r=>setImmediate(r));assert.equal(sent[2][0],'patient-token'.repeat(5));
  await peer('end',{id:b.id});
+ await patient('revoke',{contact:'profile_friend',confirmation:(await peer('status')).confirmation});
  const next=await patient('invite',{contact:'profile_friend'});await peer('claim',{invite:next.invite,secret:'d'.repeat(64)});
  const after=await patient('start',{contact:'profile_friend'});assert.equal(after.pushRegistered,false);
  await assert.rejects(peer('poll'),{status:401});

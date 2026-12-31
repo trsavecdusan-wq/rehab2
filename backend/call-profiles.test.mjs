@@ -465,7 +465,7 @@ test('Legacy replacement issued before grouping cannot displace the confirmed ph
  const {invite}=await old('invite',data,a,true);
  const grouped=createCalls({groups:[group],store});
  const secret='f'.repeat(64);
- await assert.rejects(grouped('claim',{invite,secret},hash(a)+'.'+secret,false),{status:409});
+ await assert.rejects(grouped('claim',{invite,secret},hash(a)+'.'+secret,false),{status:403});
  assert.equal((await grouped('status',{},phone,false)).approved,true);
  assert.throws(()=>createCalls({enrollments:'malformed',store}),/^Error: Invalid phone enrollment policy$/);
 });

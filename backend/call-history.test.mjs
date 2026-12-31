@@ -35,6 +35,7 @@ test('history is scoped to profile and current peer pairing; old peer cannot fet
  const f=await fixture();const call=await f.peer('start');await f.peer('end',{id:call.id});
  assert.equal((await f.patient('history',{profile:'other'})).history.length,0);
  const other=await f.pair('other_friend','b');assert.equal((await other('history')).history.length,0);
+ await f.patient('revoke',{contact:'profile_friend',confirmation:(await f.peer('status')).confirmation});
  const replacement=await f.pair('profile_friend','c');await assert.rejects(f.peer('history'),{status:401});
  assert.equal((await replacement('history')).history.length,0);
  await assert.rejects(f.patient('history'),{status:400});
