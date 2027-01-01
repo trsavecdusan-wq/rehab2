@@ -210,6 +210,10 @@ public final class ReviewedCatalog {
     /** Returns true only for a complete, authenticated local candidate. Never activates it. */
     public interface LayoutCheck {
         void verify(byte[] layout,Map<String,String> resources)throws Exception;
+        // Only stage supplies digests, after authenticating the entire pinned index.
+        default void verified(byte[] layout,Map<String,String> resources,Map<String,String> hashes)throws Exception {
+            verify(layout,resources);
+        }
     }
     public synchronized boolean stage(int maxDownloads)throws Exception {
         return stage(maxDownloads,null);
@@ -277,7 +281,9 @@ public final class ReviewedCatalog {
         access.key();
         if(check!=null){
             guard(layout!=null);
-            check.verify(layout,Collections.unmodifiableMap(resources));
+            Map<String,String> hashes=new HashMap<>();
+            for(Entry entry:entries)if(!entry.kind.equals("layout"))hashes.put(entry.id,entry.sha);
+            check.verified(layout,Collections.unmodifiableMap(resources),Collections.unmodifiableMap(hashes));
             access.key();
         }
         return true;

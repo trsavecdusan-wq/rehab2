@@ -90,3 +90,5 @@ java -cp "build/package-fg-jvm:$cp" CallSpeechSelectionTest app/src/main/assets/
 java -cp "build/package-fg-jvm:$cp" CallSpeechDeliveryTest
 javac -encoding UTF-8 -cp "$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/package-fg/AacCaptionTest.java
 java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" AacCaptionTest
+javac -encoding UTF-8 -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" -d build/package-fg-jvm tests/package-fg/AacV10PreviewTest.java
+java -cp "build/package-fg-jvm:$cp:$ANDROID_HOME/platforms/android-34/android.jar" AacV10PreviewTest app/src/main/assets/localization

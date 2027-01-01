@@ -195,6 +195,22 @@
       "maxLines": 85,
       "uses": []
     },
+    "aac/AacFallbackSymbol": {
+      "version": 1,
+      "api": "resolve",
+      "responsibility": "Resolve shared AAC fallback symbols without changing speech or labels",
+      "test": "package-fg/AacCaptionTest.java",
+      "maxLines": 35,
+      "uses": []
+    },
+    "aac/AacV10Preview": {
+      "version": 1,
+      "api": "read",
+      "responsibility": "Compare offline authenticated V10 proposals with the active snapshot without writing it",
+      "test": "package-fg/AacV10PreviewTest.java",
+      "maxLines": 125,
+      "uses": ["aac/AacTransferReview"]
+    },
     "aac/AacTransferReview": {
       "version": 1,
       "api": "verifiedGraph",
