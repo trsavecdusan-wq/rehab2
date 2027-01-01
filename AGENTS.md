@@ -2,7 +2,7 @@
 
 ## Pacientkin uporabniški vmesnik
 
-Pacientka ne zna brati. Na njenih zaslonih, v igrah in med videoklicem naj izbira po slikah. Besedilo za upravljanje sodi v nastavitve. Pod sliko je lahko majhen napis za svojce. Ohrani opise za dostopnost, govor, osebne fotografije in številko zgrešenih klicev. Preveri tablični in telefonski prikaz. Stik lahko uporablja besedilo. Igre lahko predlagata oba udeleženca dvostranskega klica. Ne uvajaj konferenc.
+Pacientka ne zna brati. Na njenih zaslonih, v igrah in med videoklicem naj izbira po slikah. Besedilo za upravljanje sodi v nastavitve. V komunikatorju naj bo izbirni napis za svojce ločen sloj čez spodnji del slike. Izklop napisov ne spremeni okvirja slike, položaja tipke, govora ali opisa za dostopnost. Ohrani opise za dostopnost, govor, osebne fotografije in številko zgrešenih klicev. Preveri tablični in telefonski prikaz. Stik lahko uporablja besedilo. Igre lahko predlagata oba udeleženca dvostranskega klica. Ne uvajaj konferenc.
 
 ## Zadnja odločitev lastnika · zasebna nadgradnja po 1.2.1108
 

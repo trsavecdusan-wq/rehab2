@@ -1678,7 +1678,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         com.rehab2.ui.RehabDesign.fitGroup(mainAacTileBindings.map { it.label }, 11f)
     }
 
-    /** Equal text and image areas; presentation only, including all submenu pages. */
+    /** Captions overlay the full image frame, including on submenu pages. */
     private fun layoutMainAacPresentation() {
         if (!::mainAacTileBindings.isInitialized) return
         if((mainAacTileBindings.firstOrNull()?.view?.height?:0)<=0)return
@@ -1688,16 +1688,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             binding.label.maxLines=2
             val height = if (onlyText) binding.view.height else ViewGroup.LayoutParams.WRAP_CONTENT
             if (lp.height != height) { lp.height = height; binding.label.layoutParams = lp }
-            val reserve = if(com.rehab2.aac.AacIconPresentation.hidden(this))0 else dp(22)
             binding.label.setBackgroundColor(0xb5101a25.toInt())
-            binding.icon?.let { icon ->
-                val ip = icon.layoutParams as FrameLayout.LayoutParams
-                if (ip.bottomMargin != reserve) { ip.bottomMargin = reserve; icon.layoutParams = ip }
-            }
-            binding.view.findViewWithTag<ImageView>("aac-no-label-image")?.let { image ->
-                val ip = image.layoutParams as FrameLayout.LayoutParams
-                if (ip.bottomMargin != reserve + dp(2)) { ip.bottomMargin = reserve + dp(2); image.layoutParams = ip }
-            }
         }
         mainAacGridContainer.removeCallbacks(mainAacPresentationFit)
         mainAacGridContainer.post(mainAacPresentationFit)
@@ -3614,8 +3605,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                         setMargins(dp(2), dp(2), dp(2), dp(2))
                     })
                 }
-                val inset=if(noLabels)0 else dp(22)
-                (fitImage.layoutParams as FrameLayout.LayoutParams).also{it.bottomMargin=dp(2)+inset;fitImage.layoutParams=it}
                 fitImage.setImageBitmap(bitmap)
                 fitImage.visibility = View.VISIBLE
                 binding.label.bringToFront()
@@ -3716,19 +3705,16 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             item?.conceptId?.trim()?.lowercase(Locale.ROOT)
         ).filter { it.isNotBlank() }
         keys.forEach { key ->
+            com.rehab2.aac.AacFallbackSymbol.resolve(key)?.let { return it }
             when (key) {
-                "drink", "drinks", "thirsty", "water", "juice", "soca_water" -> return "\uD83E\uDD64"
                 "coffee" -> return "☕"
                 "tea" -> return "\uD83C\uDF75"
-                "food", "hungry" -> return "\uD83C\uDF7D"
                 "soup" -> return "\uD83C\uDF72"
                 "bread" -> return "\uD83C\uDF5E"
                 "fruit" -> return "\uD83C\uDF4E"
                 "meat" -> return "\uD83C\uDF56"
                 "sweet" -> return "\uD83C\uDF6C"
                 "other_food" -> return "⋯"
-                "help", "soca_help" -> return "\uD83C\uDD98"
-                "thank_you" -> return "\uD83D\uDE4F"
                 "wait" -> return "⏳"
                 "repeat" -> return "\uD83D\uDD01"
                 "slower" -> return "\uD83D\uDC22"
@@ -3739,7 +3725,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 "come_to_me" -> return "\uD83D\uDC49"
                 "contact_message" -> return "\uD83D\uDCE9"
                 "contact_help" -> return "\uD83C\uDD98"
-                "back_to_main" -> return "↩"
                 "family_group" -> return "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
                 "friends_group" -> return "\uD83D\uDC65"
                 "sister_zana", "julija", "oksana", "inna" -> return "\uD83D\uDC69"
@@ -3755,12 +3740,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 "message" -> return "\uD83D\uDCE9"
                 "more" -> return "⋯"
                 "health" -> return "\uD83E\uDE7A"
-                "yes" -> return "✓"
-                "wc", "toilet", "soca_wc" -> return "\uD83D\uDEBD"
                 "good" -> return "\uD83D\uDE42"
                 "bad" -> return "\uD83D\uDE1F"
-                "no" -> return "✕"
-                "dont_understand" -> return "❓"
                 "will" -> return "\uD83D\uDCAC"
                 "calm" -> return "\uD83C\uDF3F"
                 "turn_me" -> return "\uD83D\uDD04"
@@ -3775,7 +3756,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 "pillow" -> return "\uD83D\uDECF"
                 "blanket" -> return "\uD83E\uDDE3"
                 "uncomfortable" -> return "\uD83D\uDE23"
-                "pain", "pain_area", "soca_pain" -> return "\uD83E\uDD15"
                 "head" -> return "\uD83D\uDE35"
                 "arm" -> return "\uD83D\uDCAA"
                 "leg" -> return "\uD83E\uDDB5"
