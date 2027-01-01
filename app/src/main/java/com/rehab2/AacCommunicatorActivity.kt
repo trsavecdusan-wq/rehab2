@@ -400,7 +400,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
         recycler.adapter = AacAdapter(
             items = displayedItems,
             gridSize = getAacGridSize(),
-            labelMode = if (AacHomeLayout.enabled(this) && currentV2VisibleHistory.isEmpty() && currentPageId == "home") AacLabelMode.NORMAL else labelMode,
+            labelMode = labelMode,
             languageCode = languageCode,
             suggestionIds = currentContextSuggestionIds.toSet(),
             onItemClick = { item ->
@@ -458,6 +458,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun readAacLabelMode(): AacLabelMode {
+        if (com.rehab2.aac.AacIconPresentation.hidden(this)) return AacLabelMode.HIDDEN
         val prefs = getSharedPreferences(AacLabelMode.PREFS_FILE, MODE_PRIVATE)
         return AacLabelMode.fromPreference(
             prefs.getString(AacLabelMode.PREF_AAC_LABEL_MODE, AacLabelMode.DEFAULT.name)
@@ -1779,6 +1780,7 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 const val MAX_TILE_IMAGE_DECODE_SIZE = 1024
             }
 
+            private val symbol: TextView = itemView.findViewById(R.id.aacFallbackSymbol)
             private val image: ImageView = itemView.findViewById(R.id.imgAacTile)
             private val label: TextView = itemView.findViewById(R.id.txtAacTileLabel)
             private val context: android.content.Context = itemView.context
@@ -1821,7 +1823,6 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 bindImage(item)
                 applyLabelMode()
                 if (item.fixedTopRowPosition != null) {
-                    if (image.drawable == null) label.visibility = View.VISIBLE
                     label.maxLines = 2
                     androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                         label, 8, 12, 1, TypedValue.COMPLEX_UNIT_SP
@@ -1829,11 +1830,13 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
                 }
 
                 itemView.contentDescription = resolvedLabel
-                if (com.rehab2.aac.AacIconPresentation.hidden(context)) {
-                    label.visibility=View.GONE
-                    image.scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
-                    image.setPadding(2,2,2,2)
+                symbol.visibility = if (image.drawable == null) View.VISIBLE else View.GONE
+                symbol.text = if (image.drawable != null) "" else
+                    com.rehab2.aac.AacFallbackSymbol.resolve(item.id)
+                        ?: com.rehab2.aac.AacFallbackSymbol.resolve(item.conceptId) ?: "❔"
+                if (labelMode == AacLabelMode.HIDDEN) {
                     tileColor=if(com.rehab2.aac.AacIconPresentation.light(context)) 0xffeeeeee.toInt() else 0xff34414d.toInt()
+                    symbol.setTextColor(if (tileColor == 0xffeeeeee.toInt()) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
                     itemView.setBackgroundColor(tileColor)
                 }
                 itemView.setOnClickListener {
@@ -1958,11 +1961,6 @@ class AacCommunicatorActivity : com.rehab2.settings.LocalizedActivity() {
             private fun showMissingImageFallback() {
                 image.alpha = 0.0f
                 image.setImageDrawable(null)
-                if (labelMode == AacLabelMode.HIDDEN) {
-                    label.visibility = View.VISIBLE
-                    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, labelTextSizeSp())
-                    label.maxLines = 1
-                }
             }
 
             private fun applyLabelMode() {
