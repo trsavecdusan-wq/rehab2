@@ -272,6 +272,13 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/debug-verification.json
 
+      - name: Check synthetic AAC captions offline on Android 14
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue12-aac-preview' && contains(github.event.head_commit.message, '[aac emulator]') && contains(github.event.head_commit.message, '[verify only]') && !contains(github.event.head_commit.message, '[classes only]')
+        timeout-minutes: 16
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash tests/package-fg/caption-emulator.sh
+
   build-main-release-artifact:
     needs: [observation-contract, build-debug]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[verify only]')
