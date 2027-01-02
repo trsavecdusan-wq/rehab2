@@ -12,6 +12,11 @@ sdkmanager emulator "$image" </dev/null >/dev/null
 export ANDROID_AVD_HOME="$RUNNER_TEMP/correction-avd"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n corrections -k "$image" -p "$ANDROID_AVD_HOME/corrections.avd"
+# Start with a native panel at least as large as either target orientation.
+# Generic AVDs can silently clamp a forced long edge to 1920 pixels.
+ini="$ANDROID_AVD_HOME/corrections.avd/config.ini"
+sed -i -E '/^(hw.lcd.(width|height|density)|skin.(name|path|dynamic))[[:space:]]*=/d' "$ini"
+printf '%s\n' hw.lcd.width=1200 hw.lcd.height=2340 hw.lcd.density=320 skin.name=1200x2340 skin.path=1200x2340 skin.dynamic=yes >> "$ini"
 # The audio clock must advance, but the runner never needs a physical output.
 if ! command -v pulseaudio >/dev/null || ! command -v pactl >/dev/null; then
   sudo apt-get update -qq
@@ -20,7 +25,7 @@ fi
 pulseaudio --start --exit-idle-time=-1
 pactl load-module module-null-sink sink_name=ciAudio
 pactl set-default-sink ciAudio
-"$ANDROID_HOME/emulator/emulator" -avd corrections -port 5554 -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 2 -camera-front emulated -camera-back emulated >"$RUNNER_TEMP/corrections.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd corrections -skin 1200x2340 -port 5554 -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 2 -camera-front emulated -camera-back emulated >"$RUNNER_TEMP/corrections.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 avd() { timeout 240 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 "$@"; }
@@ -75,6 +80,8 @@ failed=0
 for spec in 1200x1920:320 1920x1200:320 1080x2340:420 2340x1080:420; do
   avd shell wm density "${spec#*:}"
   avd shell wm size "${spec%:*}"
+  avd shell wm size
+  avd shell wm density
   avd shell settings put system font_scale 1.3
   sleep 2
   avd shell am instrument -w com.rehab2/com.rehab2.CorrectionProbe | tee "$RUNNER_TEMP/report"
