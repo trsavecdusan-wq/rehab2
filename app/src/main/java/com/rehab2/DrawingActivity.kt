@@ -54,10 +54,9 @@ class DrawingActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(title:String,scroll:Boolean=true){screen++;canvas=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),dp(8),dp(6));setBackgroundColor(RehabDesign.background)}
-        shell.addView(com.rehab2.ui.CommunicatorReturn.button(this){exit()},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val body=if(scroll)ScrollView(this).apply{addView(root)} else root
-        shell.addView(body,LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
+        shell.addView(body,LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.ui.CommunicatorReturn.bar(this){exit()});setContentView(shell)
         root.addView(TextView(this).apply{text=title;textSize=24f;RehabDesign.text(this,true)})
         message=TextView(this).apply{textSize=17f;RehabDesign.text(this);setPadding(0,dp(6),0,dp(6))};root.addView(message)
     }

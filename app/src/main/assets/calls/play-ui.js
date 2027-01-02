@@ -66,9 +66,9 @@ globalThis.RehabPlay=(()=>{
  function allow(games=true,lesson=true,photos=false,policy={}){
   modes={games,lesson,photos};levels=policy;enabled=games||lesson;if(channel?.readyState==='open')opened();}
  function connection(on){
-  ready=on;clock(measuring());
-  toggle.hidden=!other&&!state;
-  toggle.disabled=!on&&!state;
+  ready=on&&enabled&&E.kinds.some(permitted)&&(local||typeof pc==='undefined'||pc?.connectionState==='connected');clock(measuring());
+  toggle.hidden=(!other||!ready)&&!state;
+  toggle.disabled=!ready&&!state;
   if(visible)render();
  }
  function receive(m){
@@ -274,7 +274,7 @@ globalThis.RehabPlay=(()=>{
   if(!owner)allow();
   let drag;
   video.onpointerdown=e=>{
-   if(!visible)return;
+   if(!visible||e.target.closest?.('button'))return;
    const box=video.getBoundingClientRect();
    drag={x:e.clientX-box.left,y:e.clientY-box.top,startX:e.clientX,startY:e.clientY};
    video.setPointerCapture(e.pointerId);

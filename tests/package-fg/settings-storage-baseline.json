@@ -49,7 +49,11 @@
       "preferences_typed_write": 1
     },
     "app/src/main/java/com/rehab2/LearningActivity.kt": {
-      "catalog_store": 1
+      "preferences_typed_write": 1,
+      "catalog_store": 2
+    },
+    "app/src/main/java/com/rehab2/LearningSettingsActivity.kt": {
+      "profile_document": 1
     },
     "app/src/main/java/com/rehab2/LiveCaptureActivity.kt": {
       "preferences_typed_write": 23
@@ -457,7 +461,8 @@
     },
     "app/src/main/java/com/rehab2/rehabilitation/LearningRepository.kt": {
       "encrypted_database": 1,
-      "catalog_store": 1
+      "catalog_store": 1,
+      "profile_document": 1
     },
     "app/src/main/java/com/rehab2/rehabilitation/PuzzlePhoto.kt": {
       "catalog_store": 1

@@ -43,6 +43,10 @@ class CallIncomingActivity:com.rehab2.settings.LocalizedActivity(){
                 else {
                     val contact=runCatching{CallContactStore.contacts(this@CallIncomingActivity).firstOrNull{CallNetwork.key(this@CallIncomingActivity,it)==r.optString("contact")}}.getOrNull()
                     if(role=="patient"&&contact?.incoming!=true){close();return@runOnUiThread}
+                    if(role=="patient"){
+                        val home=com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this@CallIncomingActivity)
+                        r.put("language",CallNetwork.initialLanguage(contact?.language,r.optString("language"),home))
+                    }
                     offer=r;status.text=t("call.incoming")+"\n"+CallIdentity.remote(this@CallIncomingActivity,r.optString("contact"),r);accept.isEnabled=true
                     if(!portraitStarted){portraitStarted=true;val owner=CallContactStore.patient(this@CallIncomingActivity)
                         Thread {fun displayCached(){val bitmap=runCatching{

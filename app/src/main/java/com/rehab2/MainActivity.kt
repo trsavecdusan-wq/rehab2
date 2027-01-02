@@ -635,7 +635,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val measured=communicationUsage.enabled()
         val now=System.currentTimeMillis()
         val date=L10n.dateSkeleton(now,"y",patientDisplayLanguage())+"\n"+L10n.dateSkeleton(now,"Hm",patientDisplayLanguage())
-        txtStatusYearTime.setSingleLine(false)
         txtStatusYearTime.maxLines=2
         txtStatusYearTime.text=(if(measured)"⏱ " else "")+date
         txtStatusYearTime.contentDescription=if(measured)uiText("usage.communicationOn")+" · "+date else date
@@ -725,17 +724,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         val gridPageIndex: Int = 0,
         val conversationItems: List<AacItem> = emptyList(),
         val modifierItemsByGroup: Map<String, AacItem> = emptyMap()
-    )
-
-    private data class MainAacVoiceAssistantStep(
-        val partialSpeechText: String,
-        val nextQuestionText: String,
-        val finalSpeechText: String,
-        val nextPageItems: List<AacItem>,
-        val targetPageId: String,
-        val delayBeforeQuestionMs: Long,
-        val isTerminalSelection: Boolean,
-        val nextPageSnapshot: MainAacHistoryEntry? = null
     )
 
     private lateinit var radioTiles: List<TextView>
@@ -828,7 +816,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         speakPendingMainAacGuidedAutoCompleteSentence()
     }
     private var mainAacVoiceAssistantQuestionRunnable: Runnable? = null
-    private var pendingMainAacVoiceAssistantStep: MainAacVoiceAssistantStep? = null
     private val mainAacInputUnlockRunnable = Runnable {
         completeMainAacSpeechLock()
     }
@@ -964,6 +951,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 callMedia?.finishSpeech()
                 callMedia?.cancelSpeech()
                 if(finishQuestionReply("error"))return
+                cancelMainAacVoiceAssistantQuestion()
                 recordLastAudioEvent("AAC callback onSpeechError")
                 shouldLockMainAacInputOnSpeechStart = true
                 completeMainAacSpeechLock()
@@ -984,14 +972,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         txtStatusWeather = findViewById(R.id.txtStatusWeather)
         txtStatusSpeed = findViewById(R.id.txtStatusSpeed)
         txtStatusTodayDistance = findViewById(R.id.txtStatusTodayDistance)
-        if(resources.configuration.screenWidthDp<480){
-            for(v in listOf(txtStatusDay,txtStatusDate,txtStatusYearTime,txtStatusBatteryNetwork)){
-                v.layoutParams=v.layoutParams.apply{width=if(v===txtStatusBatteryNetwork)0 else ViewGroup.LayoutParams.MATCH_PARENT}
-                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,7,12,1,TypedValue.COMPLEX_UNIT_DIP)
-            }
-            txtStatusTodayDistance.setTextSize(TypedValue.COMPLEX_UNIT_DIP,10f)
-            txtStatusSpeed.setTextSize(TypedValue.COMPLEX_UNIT_DIP,19f)
-        }
+        com.rehab2.ui.fitStatus(findViewById(R.id.statusModule))
         powerOverlay = findViewById(R.id.powerOverlay)
         txtPowerOverlayTitle = findViewById(R.id.txtPowerOverlayTitle)
         txtPowerOverlaySubtitle = findViewById(R.id.txtPowerOverlaySubtitle)
@@ -1130,7 +1111,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         recordLastAudioEvent("NAV config orientation=${newConfig.orientation} font=${(newConfig.fontScale*100).toInt()} call=${if(callMedia==null)0 else 1}")
         super.onConfigurationChanged(newConfig)
         if(callMedia==null){recreate();return}
-        if(callMedia!=null){findViewById<View>(R.id.callPreviewHeader).layoutParams=findViewById<View>(R.id.callPreviewHeader).layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()};configureMainAacTiles()}
+        callMedia?.relayout()
+        configureMainAacTiles()
     }
     private val callPrompts=com.rehab2.calls.CallPrompts<android.app.Dialog>()
     private fun attachVideoCall(){
@@ -1229,7 +1211,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         if(com.rehab2.calls.CallNetwork.peer(this)){startActivity(Intent(this,CallPhoneActivity::class.java));finish();return}
         KioskPolicy.enter(this)
         WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
-        val controlsSide = com.rehab2.patient.PatientProfileStore.load(this).controlsSide
+        val controlsSide = if(com.rehab2.ui.CommunicatorReturn.left(this)) "left" else "right"
         val statusControls = findViewById<View>(R.id.statusModule)
         val controlsHost = statusControls.parent as? LinearLayout
         if (controlsHost != null && controlsSide in setOf("left", "right")) {
@@ -2122,7 +2104,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             showPreviousMainAacItems()
             return
         }
-        if (item.id == "help") {
+        if (item.id in setOf("help","soca_help","urgent_help") ||
+            (item.id=="need" && mainAacChildrenFor(item).isEmpty() && mainAacPageItems(item.targetPageId).isEmpty())) {
             speakMainAacHelp(item)
             return
         }
@@ -2149,6 +2132,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 currentMainAacPageDebugId="children:${item.id}"
                 isMainAacTerminalSelectionAccepted=false
                 showMainAacItems(children)
+                prepareMainAacContextPrompt(item,mode)
+                return
             }
             if(mode!="navigate_only" && AacSpeechTimingSettings.read(this).speakSingleIconEnabled) {
                 val language=getActiveSpeechLanguage()
@@ -2169,11 +2154,10 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             isMainAacTerminalSelectionAccepted = false
             selectedMainAacItemId = item.id
             updateMainAacConversationContextForBranch(item)
-            prepareMainAacContextPrompt(item)
             mainAacHistory.addLast(previousPage)
             currentMainAacPageDebugId = item.targetPageId
             showMainAacItems(targetPageItems)
-            captureMainAacVoiceAssistantNextPageSnapshot()
+            prepareMainAacContextPrompt(item)
             return
         }
 
@@ -2188,12 +2172,11 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                 isMainAacTerminalSelectionAccepted = false
                 selectedMainAacItemId = item.id
                 updateMainAacConversationContextForBranch(item)
-                prepareMainAacContextPrompt(item)
                 mainAacHistory.addLast(previousPage)
                 currentMainAacPageDebugId = "children:${item.id}"
                 updateMainAacGridSelectionDebug(currentMainAacPageDebugId, childItems)
                 showMainAacItems(childItems)
-                captureMainAacVoiceAssistantNextPageSnapshot()
+                prepareMainAacContextPrompt(item)
             }
             return
         }
@@ -2229,12 +2212,14 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         aacAudioPlayer.interruptCurrentSpeechForNewInput()
         clearMainAacSentenceState(clearConversationContext = false)
         val languageCode = getActiveSpeechLanguage()
-        val text = patientText("content.aac.helpRequest", languageCode, AacLocalizedTextResolver.resolveSpeakText(item, languageCode))
+        val text = com.rehab2.aac.AacGuidedPromptEngine.helpText(item,languageCode)
         recordMainAacUsage(item)
         pendingMainAacHelpShortcuts = true
         shouldLockMainAacInputOnSpeechStart = true
         lockMainAacInput()
-        if (text.isNotBlank()) speakMainAacTextOnce("direct_help", item.id, text, languageCode)
+        if (text.isNotBlank()) aacAudioPlayer.speakUrgentText(text,languageCode,item) {
+            Toast.makeText(this,"🔇 🆘 "+uiText("help.urgent.voiceUnavailable"),Toast.LENGTH_LONG).show()
+        }
         else completeMainAacSpeechLock()
     }
 
@@ -2269,48 +2254,21 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
 
-    private fun prepareMainAacContextPrompt(item: AacItem) {
+    private fun prepareMainAacContextPrompt(item: AacItem, mode:String?=null) {
         clearMainAacSentenceState(clearConversationContext = false)
         if (item.id in setOf("please", "please_more", "please_cigarettes", "please_blanket")) {
             hideMainAacQuestion()
             return
         }
         val languageCode = getActiveSpeechLanguage()
-        val guidedPrompt = if (languageCode.trim().lowercase(Locale.ROOT) == "sl") {
-            AacGuidedPromptEngine.questionFor(item,languageCode)
-        } else {
-            ""
-        }
-        val localizedPrompt = AacLocalizedTextResolver.resolveQuestion(item, languageCode).orEmpty()
-        val prompt = guidedPrompt.ifBlank { localizedPrompt }
-            .trim()
-            .ifBlank { mainAacQuestionFallback(item, languageCode) }
-        if (prompt.isBlank() && requestMainAacQuestionTranslation(item, languageCode)) {
-            speakMainAacVoiceAssistantPartialThenPrompt("", languageCode, item)
-            hideMainAacQuestion()
-            return
-        }
-        if (speakMainAacVoiceAssistantPartialThenPrompt(prompt, languageCode, item)) {
-            return
-        }
-        if (prompt.isNotBlank()) {
-            showMainAacQuestion(prompt)
-            shouldLockMainAacInputOnSpeechStart = false
-            aacAudioPlayer.speakGuideText(prompt, languageCode)
-        } else {
-            val speechText = AacLocalizedTextResolver.resolveSpeakText(item, languageCode).trim()
-            if (speechText.isNotBlank()) {
-                shouldLockMainAacInputOnSpeechStart = false
-                speakMainAacTextOnce(
-                    source = "submenu_speech",
-                    itemId = item.id,
-                    text = speechText,
-                    languageCode = languageCode
-                )
-            } else {
-                hideMainAacQuestion()
-            }
-        }
+        val opening=AacGuidedPromptEngine.opening(
+            item,languageCode,mode,AacSpeechTimingSettings.read(this).speakSingleIconEnabled,
+            com.rehab2.aac.AacGuidedFollowUpSettings.read(this).guidedFollowUpEnabled,
+            legacyPartial={mainAacVoiceAssistantPartialSpeech(item,languageCode)},
+            fallback={mainAacQuestionFallback(item,languageCode)}
+        )
+        hideMainAacQuestion()
+        speakMainAacVoiceAssistantPartialThenPrompt(opening,languageCode,item)
     }
 
     private fun updateMainAacConversationContextForBranch(item: AacItem) {
@@ -2510,26 +2468,26 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
             recordMainAacUsage(item)
             if (isMainAacTerminalChild(item)) {
                 cancelMainAacGuidedAutoComplete()
-                val terminalStep = mainAacVoiceAssistantTerminalStep(
+                val terminalText = mainAacVoiceAssistantTerminalText(
                     item = item,
                     languageCode = languageCode,
                     resolvedLabel = resolvedLabel,
                     resolvedSpeechText = resolvedSpeechText
                 )
-                if (terminalStep.finalSpeechText.isNotBlank()) {
+                if (terminalText.isNotBlank()) {
                     recordMainAacSpeechDiagnostics(
                         item = item,
                         languageCode = languageCode,
                         resolvedLabel = resolvedLabel,
                         resolvedSpeechText = resolvedSpeechText,
-                        finalSpeechText = terminalStep.finalSpeechText,
+                        finalSpeechText = terminalText,
                         phase = "terminal",
                         sourcePath = mainAacFinalSpeechSourcePath(
                             item = item,
                             languageCode = languageCode,
                             resolvedLabel = resolvedLabel,
                             resolvedSpeechText = resolvedSpeechText,
-                            finalSpeechText = terminalStep.finalSpeechText
+                            finalSpeechText = terminalText
                         )
                     )
                     shouldLockMainAacInputOnSpeechStart = true
@@ -2537,7 +2495,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
                     speakMainAacTextOnce(
                         source = "terminal_child",
                         itemId = item.id,
-                        text = terminalStep.finalSpeechText,
+                        text = terminalText,
                         languageCode = languageCode
                     )
                     shouldResetMainAacRootAfterSpeech = true
@@ -2929,121 +2887,47 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     }
 
     private fun speakMainAacVoiceAssistantPartialThenPrompt(
-        prompt: String,
-        languageCode: String,
-        clickedItem: AacItem
-    ): Boolean {
-        val step = mainAacVoiceAssistantStep(clickedItem, prompt, languageCode) ?: return false
-        hideMainAacQuestion()
-        shouldLockMainAacInputOnSpeechStart = false
-        speakMainAacTextOnce(
-            source = "voice_assistant_partial",
-            itemId = clickedItem.id,
-            text = step.partialSpeechText,
-            languageCode = languageCode
-        )
-        if (step.nextQuestionText.isNotBlank()) {
-            scheduleMainAacVoiceAssistantQuestion(step, languageCode)
+        opening:AacGuidedPromptEngine.Opening, languageCode:String, clickedItem:AacItem
+    ) {
+        // The children are already visible. Never re-open a page after the next tap.
+        val tap=mainAacTapId
+        val owner=com.rehab2.aac.AacPatientImages.store(this).currentPatientId()
+        val followUp=Runnable {
+            mainAacVoiceAssistantQuestionRunnable=null
+            if(isFinishing || isDestroyed || tap!=mainAacTapId || languageCode!=getActiveSpeechLanguage() ||
+                owner!=com.rehab2.aac.AacPatientImages.store(this).currentPatientId())return@Runnable
+            if(opening.translate){
+                requestMainAacQuestionTranslation(clickedItem,languageCode)
+            }else if(opening.question.isNotBlank()){
+                showMainAacQuestion(opening.question)
+                shouldLockMainAacInputOnSpeechStart=false
+                aacAudioPlayer.speakGuideText(opening.question,languageCode)
+            }
         }
-        return true
-    }
-
-    private fun captureMainAacVoiceAssistantNextPageSnapshot() {
-        val pendingStep = pendingMainAacVoiceAssistantStep ?: return
-        if (pendingStep.nextPageItems.isEmpty()) {
+        if(opening.statement.isBlank()){
+            followUp.run()
             return
         }
-        pendingMainAacVoiceAssistantStep = pendingStep.copy(
-            nextPageSnapshot = currentMainAacPageSnapshot(
-                selectedItemId = selectedMainAacItemId,
-                questionTextOverride = pendingStep.nextQuestionText
-            )
-        )
+        if(opening.question.isNotBlank() || opening.translate)mainAacVoiceAssistantQuestionRunnable=followUp
+        shouldLockMainAacInputOnSpeechStart=false
+        speakMainAacTextOnce("voice_assistant_partial",clickedItem.id,opening.statement,languageCode)
     }
 
-    private fun mainAacVoiceAssistantStep(
-        clickedItem: AacItem,
-        prompt: String,
-        languageCode: String
-    ): MainAacVoiceAssistantStep? {
-        val partialSpeech = mainAacVoiceAssistantPartialSpeech(clickedItem, languageCode)
-        if (partialSpeech.isBlank()) {
-            return null
-        }
-        val nextPageItems = mainAacVoiceAssistantNextPageItems(clickedItem)
-        val nextQuestion = prompt.trim()
-        if (nextQuestion.isBlank() && nextPageItems.isEmpty()) {
-            return null
-        }
-        return MainAacVoiceAssistantStep(
-            partialSpeechText = partialSpeech,
-            nextQuestionText = nextQuestion,
-            finalSpeechText = "",
-            nextPageItems = nextPageItems,
-            targetPageId = clickedItem.targetPageId,
-            delayBeforeQuestionMs = mainAacVoiceAssistantQuestionDelayMs(),
-            isTerminalSelection = false
-        )
-    }
-
-    private fun mainAacVoiceAssistantTerminalStep(
+    private fun mainAacVoiceAssistantTerminalText(
         item: AacItem,
         languageCode: String,
         resolvedLabel: String,
         resolvedSpeechText: String
-    ): MainAacVoiceAssistantStep {
-        val finalSpeech = resolvedSpeechText
+    ): String {
+        return resolvedSpeechText
             .ifBlank { mainAacVoiceAssistantSentenceBuilderSpeech(item, languageCode) }
             .ifBlank { resolvedLabel }
             .trim()
-        return MainAacVoiceAssistantStep(
-            partialSpeechText = "",
-            nextQuestionText = "",
-            finalSpeechText = finalSpeech,
-            nextPageItems = emptyList(),
-            targetPageId = item.targetPageId,
-            delayBeforeQuestionMs = 0L,
-            isTerminalSelection = true
-        )
-    }
-
-    private fun mainAacVoiceAssistantNextPageItems(item: AacItem): List<AacItem> {
-        val targetPageItems = mainAacPageItems(item.targetPageId)
-        return targetPageItems.ifEmpty { mainAacChildrenFor(item) }
-    }
-
-    private fun scheduleMainAacVoiceAssistantQuestion(step: MainAacVoiceAssistantStep, languageCode: String) {
-        val safeQuestion = step.nextQuestionText.trim()
-        if (safeQuestion.isBlank()) {
-            return
-        }
-        cancelMainAacVoiceAssistantQuestion()
-        pendingMainAacVoiceAssistantStep = step
-        val runnable = Runnable {
-            val activeStep = pendingMainAacVoiceAssistantStep ?: step
-            mainAacVoiceAssistantQuestionRunnable = null
-            pendingMainAacVoiceAssistantStep = null
-            val snapshot = activeStep.nextPageSnapshot
-            if (snapshot != null) {
-                restoreMainAacPageSnapshot(snapshot)
-            } else if (activeStep.nextPageItems.isEmpty()) {
-                showMainAacQuestion(safeQuestion)
-            } else {
-                recordLastAudioEvent("AAC voice assistant missing next page snapshot target=${activeStep.targetPageId}")
-            }
-            shouldLockMainAacInputOnSpeechStart = false
-            aacAudioPlayer.speakGuideText(safeQuestion, languageCode)
-        }
-        mainAacVoiceAssistantQuestionRunnable = runnable
-        recordLastAudioEvent(
-            "AAC voice assistant question pending after speech itemTarget=${step.targetPageId} delayMs=${step.delayBeforeQuestionMs}"
-        )
     }
 
     private fun schedulePendingMainAacVoiceAssistantQuestionAfterSpeech() {
-        val step = pendingMainAacVoiceAssistantStep ?: return
         val runnable = mainAacVoiceAssistantQuestionRunnable ?: return
-        val timeoutMs = step.delayBeforeQuestionMs.coerceIn(0L, 3_000L)
+        val timeoutMs = mainAacVoiceAssistantQuestionDelayMs().coerceIn(0L, 3_000L)
         mainHandler.removeCallbacks(runnable)
         recordLastAudioEvent("AAC voice assistant question scheduled after speech delayMs=$timeoutMs")
         if (timeoutMs == 0L) {
@@ -3056,7 +2940,6 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
     private fun cancelMainAacVoiceAssistantQuestion() {
         mainAacVoiceAssistantQuestionRunnable?.let(mainHandler::removeCallbacks)
         mainAacVoiceAssistantQuestionRunnable = null
-        pendingMainAacVoiceAssistantStep = null
     }
 
     private fun mainAacNaturalConversationSpeech(

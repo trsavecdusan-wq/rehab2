@@ -453,7 +453,7 @@ class AacAudioPlayer(
 
     private fun savedSpeech(text:String,language:String):Boolean {
         // Only exact phrase/language matches. Never reuse an ID-only recording.
-        val voices=listOf(AacPatientVoiceSettings.voice(context,false))+AacPatientVoiceSettings.voices
+        val voices=listOf(AacPatientVoiceSettings.voice(context,false)) + if(requestedLocalOnly) AacPatientVoiceSettings.previousVoices(context,false) else AacPatientVoiceSettings.voices
         for(speed in listOf(requestedSpeed,0.88,1.0,0.75,1.25).distinct()){
             val rate=requestedSpeed/speed
             if(rate !in 0.25..4.0)continue
@@ -462,6 +462,7 @@ class AacAudioPlayer(
                 if(playAudioFileIfAvailable(file,PlaybackDetails("previous_voice",voice,speed,rate.toFloat())))return true
             }
         }
+        if(requestedLocalOnly)return false
         val legacy=speechCache.getLegacyGeneratedSpeechFile(text,language,voices.first(),requestedSpeed)
         return playAudioFileIfAvailable(legacy,PlaybackDetails("retained_unknown","unknown",null,requestedSpeed.toFloat()))
     }
@@ -569,8 +570,8 @@ class AacAudioPlayer(
                         .setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_FAIL).setPitch(1f).setSpeed(details.rate)
                     prepared.start()
                     SpeechPlaybackDiagnostic.record(context,requestedVoice,details.voice,requestedSpeed,details.encodedSpeed,details.rate,requestedLanguage,details.source)
-                    if(details.source=="retained_unknown") Toast.makeText(context,com.rehab2.settings.L10n.uiText(context,"speech.retained"),Toast.LENGTH_LONG).show()
-                    else if(details.source=="previous_voice" || (details.source=="android_tts" && selectedLocal!=details.voice)) Toast.makeText(context,
+                    if(!requestedLocalOnly && details.source=="retained_unknown") Toast.makeText(context,com.rehab2.settings.L10n.uiText(context,"speech.retained"),Toast.LENGTH_LONG).show()
+                    else if(!requestedLocalOnly && (details.source=="previous_voice" || (details.source=="android_tts" && selectedLocal!=details.voice))) Toast.makeText(context,
                         com.rehab2.settings.L10n.uiText(context,"speech.fallback","voice" to details.voice),Toast.LENGTH_LONG).show()
                     traceAudio("SPEECH_TIMING playerStartMs=${android.os.SystemClock.elapsedRealtime()-requestStartedAt}; callback not acoustic measurement")
                     val playSerial=serial
@@ -601,7 +602,7 @@ class AacAudioPlayer(
             }.sortedWith(compareByDescending<android.speech.tts.Voice>{it.name==selectedLocal}.thenByDescending{it.quality}) }.getOrDefault(emptyList())
             for(voice in choices){
                 if(runCatching{tts.setVoice(voice)==TextToSpeech.SUCCESS &&
-                    tts.voice?.name==voice.name && tts.voice?.isNetworkConnectionRequired==false &&
+                    tts.voice?.name==voice.name && tts.voice?.locale?.language==language && tts.voice?.isNetworkConnectionRequired==false &&
                     tts.setPitch(1f)==TextToSpeech.SUCCESS}.getOrDefault(false)){
                     activeLocal=voice.name
                     return true

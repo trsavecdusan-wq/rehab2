@@ -43,7 +43,7 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
     }
     override fun onCreate(saved:Bundle?){super.onCreate(saved);owner=consume()?:run{finish();return};repo=LearningRepository(this)
         speech=LearningSpeech(this,owner,false){status.text=t("screen.learningsettings.471c13b7fd09")}
-        page(t("screen.learningsettings.e83156e6cc7e"));work({repo.settings(owner)}){data=it;menu()}
+        page(t("screen.learningsettings.e83156e6cc7e"));work({repo.forLesson(owner)}){data=it;menu()}
     }
     private fun page(title:String){screen++;root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,16,24,16)};setContentView(ScrollView(this).apply{addView(root)})
         button(t("screen.learningsettings.6da5f92abbec")){finish()};label(title);status=TextView(this).apply{textSize=18f};root.addView(status)}
@@ -236,6 +236,8 @@ class LearningSettingsActivity:com.rehab2.settings.LocalizedActivity() {
             .put("rounds",rounds.selectedItemPosition+1).put("minutes",minutes.selectedItemPosition+1).put("responseDelayMs",delayValues[delay.selectedItemPosition]).put("suggestionMinutes",intervalValues[interval.selectedItemPosition])
             new.put("answerSeconds",seconds[wait.selectedItemPosition])
             new.put("allowed",JSONArray(permissions.filterValues{it.isChecked}.keys.toList()))
+            val profile=com.rehab2.patient.ProfileDocument.read(this,owner)
+            new.put("lessonLanguageAnchor",profile.optString("learningLanguage").ifBlank { profile.optString("speechLanguage") })
             work({repo.saveSettings(owner,new)}){data=new;menu()}
         }
     }

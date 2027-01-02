@@ -18,6 +18,28 @@ permissions:
   contents: read
 
 jobs:
+  call-regression:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: |
+          mkdir -p build
+          npm install --ignore-scripts --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node --test tests/video-calls/play.test.cjs
+      - run: TEST_CALLER=patient TEST_TRANSCRIPTION=1 node tests/video-calls/browser-test.mjs
+      - if: always()
+        run: TEST_CALLER=peer TEST_TRANSCRIPTION=0 node tests/video-calls/browser-test.mjs
+      - if: always()
+        run: node tests/video-calls/group-test.mjs
+
   escrow-interop:
     if: github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[escrow]')
     runs-on: windows-2025
@@ -134,6 +156,7 @@ jobs:
           python3 tools/check_beta_review.py
           python3 tools/sync-localization.py --check
           mkdir -p build/clock
+          python3 tests/package-fg/issue15_speech.py
           javac -encoding UTF-8 -d build/clock app/src/main/java/com/rehab2/aac/ReportClock.java tests/package-fg/ReportClockTest.java
           java -cp build/clock ReportClockTest
           python3 tests/package-fg/localization.py
@@ -262,8 +285,22 @@ jobs:
         if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
         run: python3 tools/check_debug_candidate.py "$ANDROID_HOME" "$GITHUB_SHA"
 
+      - name: Read pinned 1112 recovery source
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114' && contains(github.event.head_commit.message, '[verify only]') && !contains(github.event.head_commit.message, '[classes only]')
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 42ce39a20ea35e2b0159532926ba4db4dcc98226
+          path: build/recovery-source
+          persist-credentials: false
+      - name: Offline corrective candidate and recovery on disposable AVD
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114' && contains(github.event.head_commit.message, '[verify only]') && !contains(github.event.head_commit.message, '[classes only]')
+        timeout-minutes: 30
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash tests/package-fg/correction-emulator.sh
+
       - name: Upload debug APK
-        if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
+        if: ${{ github.ref != 'refs/heads/codex/issue15-1114' && github.head_ref != 'codex/issue15-1114' && !contains(github.event.head_commit.message, '[classes only]') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rehab2-debug-apk

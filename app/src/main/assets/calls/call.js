@@ -96,7 +96,7 @@ function awaitRemoteFrame(owner){const token=portraitEpoch,video=$('remote');con
 }
 function callLanguages(){return Object.keys(globalThis.REHAB_CALL_I18N.languages).filter(code=>globalThis.REHAB_CALL_I18N.packs[code]);}
 function applyLanguage(language){if(!callLanguages().includes(language))return false;const changed=cfg.language!==language;cfg.language=language;
- document.documentElement.lang=cfg.uiLanguage;$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent=cfg.role==='patient'?'📵':t('web.end');$('end').setAttribute?.('aria-label',t('web.end'));status(lastStatus.key,lastStatus.args);
+ document.documentElement.lang=cfg.uiLanguage;$('language').className=cfg.leftControls?'left':'';$('language').textContent=globalThis.REHAB_CALL_I18N.languages[language]||language;$('end').textContent='📵';$('end').setAttribute?.('aria-label',t('web.end'));status(lastStatus.key,lastStatus.args);
  if(changed){if(cfg.role==='peer'){heardEpoch++;incoming=null;stopRemoteSpeech();clearRemoteSymbol();}
   try{NativeCall.language?.(language);}catch{}}return true;
 }
@@ -259,7 +259,22 @@ async function localPreview(){if(stream||stopped)return;if(capturePromise)return
    if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(Error('media unavailable'),{name:'TypeError'});
    const acquired=await navigator.mediaDevices.getUserMedia({audio:cfg.microphone?{echoCancellation:true,noiseSuppression:true}:false,video:cfg.camera?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20},facingMode:'user'}:false});
    if(stopped||token!==epoch){acquired.getTracks().forEach(t=>t.stop());return;}
-   stream=acquired;$('local').srcObject=stream;microphoneGate.refresh();diag('LOCAL_MEDIA',{audio:stream.getAudioTracks().length,video:stream.getVideoTracks().length,ms:Date.now()-setupAt});
+   stream=acquired;
+  const mic=$('micToggle'),cam=$('camToggle');
+  if(mic && cfg.microphone && stream.getAudioTracks().length){
+    mic.hidden=false;mic.setAttribute('aria-label',t('web.microphone'));
+    let muted=false,token=0;
+    mic.onclick=()=>{if(stopped)return;muted=!muted;
+      if(muted)microphoneGate.hold('manual',++token);else microphoneGate.release('manual',token);
+      mic.textContent=muted?'🔇':'🎙️';mic.setAttribute('aria-pressed',String(muted));};
+  }
+  if(cam && cfg.camera && stream.getVideoTracks().length){
+    cam.hidden=false;cam.setAttribute('aria-label',t('web.camera'));
+    cam.onclick=()=>{if(stopped)return;const off=stream.getVideoTracks().some(track=>track.enabled);
+      for(const track of stream.getVideoTracks())track.enabled=!off;
+      cam.textContent=off?'🚫':'📷';cam.setAttribute('aria-pressed',String(off));};
+  }
+  $('local').srcObject=stream;microphoneGate.refresh();diag('LOCAL_MEDIA',{audio:stream.getAudioTracks().length,video:stream.getVideoTracks().length,ms:Date.now()-setupAt});
    for(const t of stream.getTracks())t.onended=()=>{diag('LOCAL_TRACK_ENDED',{stage:t.kind});if(!stopped)fatal('MEDIA_UNAVAILABLE');};
   }
  })();try{await capturePromise;}finally{capturePromise=null;}

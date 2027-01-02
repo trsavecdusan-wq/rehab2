@@ -17,6 +17,13 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         if(saved!=null)return saved
         return com.rehab2.settings.SettingsCatalog.defaults(c,owner)
     }
+    /** Resolve at session boundaries, without overwriting a deliberate split or other modules. */
+    fun forLesson(owner:String):JSONObject {
+        val values=JSONObject(settings(owner).toString())
+        val profile=ProfileDocument.read(c,owner)
+        val chosen=profile.optString("learningLanguage").ifBlank { profile.optString("speechLanguage") }
+        return lessonLanguages(values,chosen)
+    }
     fun saveSettings(owner:String,value:JSONObject) {
         require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
         require(value.getInt("minutes") in 1..60&&value.getInt("responseDelayMs") in 0..3000)
@@ -119,4 +126,13 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         db.put(owner,"result",it.id,it.revision,it.value.put("outcome","INTERRUPTED").put("generation",it.value.optLong("generation")+1).put("reason","PROCESS_OR_ACTIVITY_ENDED"))
     }}}
     override fun close(){db.close()}
+}
+
+internal fun lessonLanguages(values:JSONObject,chosen:String):JSONObject {
+    val allowed=com.rehab2.settings.L10n.supported()
+    val words=values.getString("wordLanguage")
+    val instructions=values.getString("instructionLanguage")
+    if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
+        values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
+    return values
 }

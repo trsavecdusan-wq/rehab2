@@ -20,11 +20,20 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     override fun onResume() { super.onResume(); if(::patient.isInitialized && patient!=CallContactStore.patient(this)) finish() }
     private fun screen() {
         screenSerial++
-        root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,16,24,16) }
-        setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,ScrollView(this).apply{addView(root)}){finish()})
+        val side=if(com.rehab2.ui.CommunicatorReturn.left(this))Gravity.LEFT else Gravity.RIGHT
+        root=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            gravity=Gravity.BOTTOM or side
+            setPadding(24,16,24,16)
+        }
+        setContentView(com.rehab2.ui.CommunicatorReturn.shell(this,ScrollView(this).apply{isFillViewport=true;addView(root)}){finish()})
     }
-    private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=12f; gravity=Gravity.CENTER; setPadding(8,16,8,16) }) }
-    private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { com.rehab2.ui.pictureCaption(this,"📹",value,40); minHeight=96; setOnClickListener { action() } }) }
+    private fun near(height:Int=-2):LinearLayout.LayoutParams {
+        val width=minOf((236*resources.displayMetrics.density).toInt(),resources.displayMetrics.widthPixels-48)
+        return LinearLayout.LayoutParams(width,height)
+    }
+    private fun text(value: String) { root.addView(TextView(this).apply { text=value; textSize=12f; gravity=Gravity.CENTER; setPadding(8,16,8,16) },near()) }
+    private fun button(value: String, action: () -> Unit) { root.addView(Button(this).apply { com.rehab2.ui.pictureCaption(this,"📹",value,40); minHeight=(80*resources.displayMetrics.density).toInt(); setOnClickListener { action() } },near()) }
     private fun showContacts() {
         screen()
         val group=intent.getStringExtra("group")
@@ -43,7 +52,7 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
         if(contacts.isEmpty()) root.addView(TextView(this).apply{com.rehab2.ui.pictureCaption(this,"📞 ∅",t("call.noContacts"),52)})
         contacts.sortedBy { it.name.lowercase() }.forEach { contact ->
             val image=ImageView(this).apply{contentDescription=contact.name;scaleType=ImageView.ScaleType.FIT_CENTER;setImageDrawable(com.rehab2.ui.ContactPlaceholder());setOnClickListener{choose(contact)}}
-            root.addView(image,LinearLayout.LayoutParams(-1,(132*resources.displayMetrics.density).toInt()))
+            root.addView(image,near((132*resources.displayMetrics.density).toInt()))
             loadPortrait(contact,image)
             text(contact.name)
         }
@@ -51,7 +60,7 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
     private fun choose(contact: CallContactStore.Contact) {
         screen()
         val image=ImageView(this).apply { setImageDrawable(com.rehab2.ui.ContactPlaceholder());contentDescription=contact.name; scaleType=ImageView.ScaleType.FIT_CENTER }
-        root.addView(image,LinearLayout.LayoutParams(-1,240))
+        root.addView(image,near((120*resources.displayMetrics.density).toInt()))
         val serial=screenSerial
         loadPortrait(contact,image)
         text(contact.name)
@@ -102,7 +111,14 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
                         }.start()
                         return@runOnUiThread
                     }
-                    if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}
+                    if(result.isSuccess){
+                        val r=result.getOrThrow()
+                        val language=com.rehab2.calls.CallNetwork.initialLanguage(
+                            contact.language,r.optString("language"),com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this))
+                        com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(
+                            r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,language))
+                        finish()
+                    }
                     else Toast.makeText(this,t("call.startFailed"),Toast.LENGTH_LONG).show()
                 }
             }.start()

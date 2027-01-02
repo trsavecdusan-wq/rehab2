@@ -30,7 +30,7 @@ try{
     });
     await page.addInitScript(()=>{window.testDiagnostics=[];window.NativeCall={request:(...args)=>window.nativeRequest(...args),ended:()=>{window.testEnded=true;},peerLanguage:(language,epoch)=>{window.remoteHeard={language,epoch};},diagnostic:(event,raw)=>window.testDiagnostics.push({event,details:JSON.parse(raw)})};});
     await page.goto('http://127.0.0.1:'+server.address().port+'/call.html');
-    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',uiLanguage:role==='patient'?'sl':'uk',language:role==='patient'?'sl':'uk',leftControls:true,microphone:true,camera:true,transcription});
+    await page.evaluate(config=>boot(config),{id:call.id,pairing:owner,role,caller,name:'Synthetic contact',uiLanguage:role==='patient'?'sl':'uk',language:role==='patient'?'sl':'uk',leftControls:caller==='patient',microphone:true,camera:true,transcription});
     if(role==='patient'){
       if(!await page.locator('#portrait').isVisible())throw Error('Missing pre-video portrait fallback');
       await page.evaluate(()=>chooseLanguage('uk'));
@@ -45,18 +45,42 @@ try{
   for(const page of pages)await page.waitForFunction(()=>document.getElementById('portrait').hidden,null,{timeout:10000});
   evidence.portraitWaitsForDecodedFrame=true;
   const [tablet,phone]=pages;
+  await tablet.evaluate(()=>{window.beforeSwitch=pc;window.beforeStream=stream;});
+  for(const lang of ['sl','uk','sl','uk']){
+    await tablet.locator('#language').click({timeout:5000});
+    const valid=await tablet.evaluate(expected=>{
+      const flag=document.getElementById('language'),box=flag.getBoundingClientRect();
+      const bounds=document.getElementById('videos').getBoundingClientRect();
+      return cfg.language===expected&&flag.textContent===REHAB_CALL_I18N.languages[expected]&&
+        box.width>=48&&box.height>=48&&box.top>=bounds.top&&box.top<=bounds.top+8&&
+        (cfg.leftControls?box.left-bounds.left:bounds.right-box.right)<=8&&
+        beforeSwitch===pc&&beforeStream===stream&&pc.connectionState==='connected';
+    },lang);
+    if(!valid||await phone.evaluate(()=>cfg.language)!=='uk')throw Error('Flag changed wrong role or video');
+  }
+  evidence.manualFlag=true;
   await tablet.evaluate(()=>{
     NativeCall.invitation=(_,token)=>{window.spokenInvite=true;RehabPlay.voiceDone(token);};
     RehabPlay.allow(true,true,true);
   });
   for(const p of pages){
     await p.locator('#playToggle').waitFor({timeout:10000});
-    await p.evaluate(()=>{window.playPC=pc;window.playStream=stream;});
+    await p.evaluate(()=>{
+      window.playPC=pc;window.playStream=stream;
+      for(const id of ['end','playToggle','camToggle','micToggle']){
+        const b=document.getElementById(id).getBoundingClientRect();
+        if(b.width<40||b.height<40||b.bottom>innerHeight+1||b.left<0||b.right>innerWidth+1||b.top<innerHeight/2)throw Error('Control unreachable: '+id);
+      }
+    });
   }
   for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
     await sender.locator('#playToggle').click();
     await sender.locator('#playBoard button').nth(2).click();
     await recipient.locator('#playBoard .yes').click();
+    for(const p of pages)await p.evaluate(()=>{
+      const r=document.getElementById('remote').getBoundingClientRect();
+      if(r.width<60||r.height<60||r.top<0||r.bottom>innerHeight+1)throw Error('Peer hidden during play');
+    });
     await tablet.locator('.tiles .possible').first().click();
     await tablet.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===7);
     await tablet.locator('.tiles .possible').first().click();
@@ -71,6 +95,28 @@ try{
   }
   if(!await tablet.evaluate(()=>window.spokenInvite))throw Error('Missing local invitation prompt');
   evidence.gameBothDirections=true;
+  for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
+    await sender.locator('#playToggle').click();
+    await sender.locator('#playBoard button').nth(2).click();
+    await recipient.locator('#playBoard .yes').waitFor();
+    await recipient.locator('#playBoard .no').click();
+    for(const p of pages){
+      await p.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+      await p.evaluate(()=>{
+        if(pc!==playPC||stream!==playStream||pc.connectionState!=='connected')throw Error('Declining stopped the call');
+        const click=id=>document.getElementById(id).click();
+        click('micToggle');
+        const id=window.gateFixture=(window.gateFixture||0)+1;microphoneGate.hold('fixture',id);microphoneGate.release('fixture',id);
+        if(stream.getAudioTracks().some(t=>t.enabled))throw Error('Manual mute lost');
+        click('micToggle');
+        click('camToggle');
+        if(stream.getVideoTracks().some(t=>t.enabled))throw Error('Camera remained active');
+        click('camToggle');
+        if(!stream.getVideoTracks().every(t=>t.enabled))throw Error('Camera not restored');
+      });
+    }
+  }
+  evidence.declineBothDirections=true;
   for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
     await sender.locator('#playToggle').click();
     await sender.locator('#playBoard button').nth(8).click();

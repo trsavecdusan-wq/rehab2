@@ -14,6 +14,54 @@ data class AacGuidedPrompt(
 }
 
 object AacGuidedPromptEngine {
+    fun helpText(item:AacItem, language:String):String {
+        if(item.userEdited || item.locked || item.translationManualOverride){
+            val personal=AacLocalizedTextResolver.resolveSpeakTextResult(item,language)
+            if(personal.languageCode==language && personal.text.isNotBlank())return personal.text
+        }
+        return com.rehab2.settings.L10n.text("help.urgent.urgent_help.speech",language)
+    }
+
+    /** A patient statement and the optional guide are independent choices. */
+    internal data class Opening(val statement:String, val question:String, val translate:Boolean)
+    internal fun opening(item:AacItem, language:String, mode:String?, single:Boolean, guided:Boolean,
+                         legacyPartial:()->String, fallback:()->String):Opening {
+        val legacy=mode==null
+        val personal=item.locked || item.userEdited || item.translationManualOverride
+        val statement=when {
+            !single || mode=="navigate_only" -> ""
+            legacy -> legacyPartial()
+            mode=="speak_label" -> AacLocalizedTextResolver.resolveLabel(item,language)
+            else -> AacLocalizedTextResolver.resolveSpeakTextResult(item,language)
+                .takeIf { it.languageCode==language && !it.usedLanguageFallback }?.text.orEmpty()
+        }.trim()
+        val ask=guided && canAsk(item)
+        val question=if(!ask) "" else branch(item,language,allowGeneric=!legacy).ifBlank {
+            if(personal) "" else fallback()
+        }.trim()
+        return Opening(statement,question,ask && legacy && !personal && question.isBlank())
+    }
+
+    private fun canAsk(item:AacItem)=item.guidedQuestionsEnabled &&
+        item.id !in setOf("yes","no","thank_you","help","soca_help","urgent_help","back_to_main") &&
+        item.actionType !in setOf("go_back","go_home")
+
+    /** Same question for offline preparation and for the live branch. */
+    fun branch(item:AacItem,language:String,allowGeneric:Boolean=true):String {
+        if(!canAsk(item))return ""
+        val stored=AacLocalizedTextResolver.resolveQuestion(item,language).orEmpty().trim()
+        if(item.userEdited || item.locked || item.translationManualOverride)return stored
+        val key=when(item.id){
+            "need" -> "content.starter.need.question"
+            "lets_go","go" -> "content.guide.goWhere"
+            else -> null
+        }
+        return if(key!=null)com.rehab2.settings.L10n.text(key,language)
+            else questionFor(item,language).ifBlank { stored }.ifBlank {
+                if(allowGeneric && (item.children.isNotEmpty() || item.opensSubicons))com.rehab2.settings.L10n.text("content.guide.choose",language) else ""
+            }
+    }
+
     fun promptFor(item: AacItem): AacGuidedPrompt? {
         return promptForId(item.id)
     }

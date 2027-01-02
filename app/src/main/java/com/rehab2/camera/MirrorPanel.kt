@@ -38,6 +38,7 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
     private var destroyed=false
     private var capturePending=false
     private var captureSerial=0L
+    private var savingSerial=-1L
     private var noticeSerial=0L
     private var sensor=90
     private var preview=android.util.Size(640,480)
@@ -59,9 +60,11 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
         }
         val back=button("camera.mirror.back","screen.camera.7003728b6bab",exit)
         photo=button("camera.mirror.photo","screen.camera.257a7ab9a91c"){capture()}
-        switch=button("camera.mirror.switch","screen.camera.00697616d9fc"){policy.switchLens();restart()}
+        switch=button("camera.mirror.switch","screen.camera.00697616d9fc"){if(!capturePending){policy.switchLens();restart()}}
         if(review==null){
-            addView(com.rehab2.ui.CommunicatorReturn.button(a,exit),0,LayoutParams(-1,-2))
+            photo.text="📷";photo.textSize=30f
+            switch.text="🔄";switch.textSize=30f
+            addView(com.rehab2.ui.CommunicatorReturn.bar(a,listOf(photo,switch),exit))
         }else{
             listOf(back,photo,switch).forEach{controls.addView(it,LayoutParams(0,-1,1f))}
             addView(controls,LayoutParams(-1,(80*resources.displayMetrics.density).toInt()))
@@ -115,7 +118,15 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
         try {
             val manager=a.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val facing=if(policy.isFront())CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
-            val id=manager.cameraIdList.firstOrNull{manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING)==facing}?:error("NO_CAMERA")
+            val lenses=manager.cameraIdList.mapNotNull { id ->
+                val side=manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)
+                if(side==CameraCharacteristics.LENS_FACING_FRONT || side==CameraCharacteristics.LENS_FACING_BACK) id to side else null
+            }
+            val both=lenses.map{it.second}.distinct().size==2
+            val id=lenses.firstOrNull{it.second==facing}?.first ?: run {
+                if(review!=null || lenses.isEmpty())error("NO_CAMERA")
+                policy.switchLens();restart();return
+            }
             val chars=manager.getCameraCharacteristics(id)
             sensor=chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:90
             val map=chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?:error("NO_STREAMS")
@@ -131,7 +142,7 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
                     val bytes=runCatching {source.acquireLatestImage()?.use {image-> val buffer=image.planes[0].buffer
                         require(buffer.remaining() in 1..16*1024*1024)
                         ByteArray(buffer.remaining()).also{buffer.get(it)}}}.getOrNull()
-                    if(bytes==null||!valid(token)||!capturePending)return@setOnImageAvailableListener
+                    if(bytes==null||!valid(token)||!capturePending||savingSerial==captureSerial)return@setOnImageAvailableListener
                     // A worksheet capture is handed off exactly once in memory.
                     // Even rejection or a late callback must never fall back to the gallery.
                     if(review!=null){
@@ -141,6 +152,7 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
                         return@setOnImageAvailableListener
                     }
                     val capture=captureSerial
+                    savingSerial=capture
                     io.execute {
                         val result=runCatching{check(valid(token)&&capture==captureSerial);PatientGallery.save(a,owner,bytes)}
                         main.post {if(valid(token)&&capture==captureSerial) {capturePending=false;photo.isEnabled=(config?.photo==true)
@@ -161,10 +173,14 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
                             if(!valid(token)||ticket?.active(leaseToken)!=true){s.close();device.close();return}
                             session=s
                             try {s.setRepeatingRequest(device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(surface!!);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)}.build(),null,main)
-                                photo.isEnabled=(config?.photo==true);switch.isEnabled=true
-                                message.text=if(review!=null && config?.photo!=true)t("screen.camera.be2ccb19d300") else ""
+                                photo.isEnabled=(config?.photo==true);switch.isEnabled=review!=null || both
+                                message.text=when {
+                                    config?.photo!=true -> t("screen.camera.be2ccb19d300")
+                                    review==null && !both -> "🔄 🚫"
+                                    else -> ""
+                                }
                                 val seconds=config?.rearSeconds?:0
-                                if(!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({
+                                if((review!=null || both)&&!policy.isFront()&&MirrorPolicy.validDelay(seconds)&&seconds>0)main.postDelayed({
                                     // A worksheet timeout must never start a second camera.
                                     if(valid(token)){
                                         if(review!=null)exit() else if(policy.returnToFront(token))restart()
@@ -199,14 +215,15 @@ class MirrorPanel internal constructor(private val a:Activity, private val revie
         })
     }
     private fun capture() {
-        if(capturePending||!(config?.photo==true))return
+        if(capturePending || config?.photo!=true || !valid(policy.generation()) ||
+            ticket?.active(leaseToken)!=true || ContextCompat.checkSelfPermission(a,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)return
         val device=camera?:return;val s=session?:return;val images=reader?:return
         val token=policy.generation();val capture=++captureSerial
         capturePending=true;photo.isEnabled=false
-        main.postDelayed({if(valid(token)&&capturePending&&capture==captureSerial){capturePending=false;fail()}},5000)
+        main.postDelayed({if(valid(token)&&capturePending&&capture==captureSerial&&savingSerial!=capture){capturePending=false;fail()}},5000)
         try {
             s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(images.surface);set(CaptureRequest.JPEG_ORIENTATION,jpegRotation());set(CaptureRequest.JPEG_QUALITY,92.toByte())}.build(),object:CameraCaptureSession.CaptureCallback(){
-                override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial){capturePending=false;fail()}}
+                override fun onCaptureFailed(s:CameraCaptureSession,r:CaptureRequest,f:CaptureFailure){if(valid(token)&&capture==captureSerial&&savingSerial!=capture){capturePending=false;fail()}}
             },main)
             if((config?.sound==true))android.media.MediaActionSound().apply{play(android.media.MediaActionSound.SHUTTER_CLICK);main.postDelayed({release()},1000)}
         }catch(_:Exception){capturePending=false;photo.isEnabled=true;message.text=t("screen.camera.d90060f2f4ea")}
