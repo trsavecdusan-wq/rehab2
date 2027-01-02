@@ -10,45 +10,81 @@ object AacSpeechPreparation {
     @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.b19633ac3326")
         private set
     fun cancel() { cancelled = true; status = com.rehab2.settings.L10n.message("screen.monitor.a8d37f3278cc") }
+    private data class Phrase(val text:String,val language:String,val voice:String)
+    private fun plan(app:Context,language:String,patient:String,guide:String):List<Phrase> {
+        val languages=listOf(language,"sl","uk").distinct().filter { it in com.rehab2.settings.L10n.supported() }
+        val result=linkedSetOf<Phrase>()
+        fun add(raw:String,lang:String,voice:String,lesson:Boolean=false){
+            val text=if(lesson)raw else AacPatientVoiceSettings.text(app,raw,lang)
+            if(text.isNotBlank())result.add(Phrase(text.trim(),lang,voice))
+        }
+        // Only packaged, non-personal vocabulary can enter an unattended batch.
+        // Never derive remote requests from the active tree, recordings or calculated profile values.
+        val defaults=(AacStarterContentV1.items()+AacHomeLayout.additions()).distinctBy { it.id }
+        val decorated=defaults.map(AacHomeLayout::decorate)
+        val home=AacHomeLayout.ordered(decorated)
+        val grid=AacGridV4.apply(app,decorated)
+        for(lang in languages) {
+            fun phrase(key:String)=com.rehab2.settings.L10n.text(key,lang)
+            for(id in listOf("urgent_help","cannot_breathe","chest_pain","call_nurse","call_doctor","emergency"))
+                add(phrase("help.urgent.$id.speech"),lang,patient)
+            add(phrase("content.aac.helpRequest"),lang,patient)
+            add(phrase("content.aac.dontUnderstand"),lang,patient)
+            for(key in listOf("chooseDrink","chooseFood","painPart","goWhere"))
+                add(phrase("content.guide.$key"),lang,guide)
+            add(phrase("content.starter.need.question"),lang,guide)
+            add(phrase("content.learning.choose"),lang,guide,true)
+        }
+        for(item in home+grid+defaults) for(lang in languages){
+            if(item.userEdited || item.locked || item.translationManualOverride ||
+                AacPatientVoiceSettings.usesCalculatedAge(item))continue
+            if(AacGridV4.mode(app,item.id)=="speak_label")add(AacLocalizedTextResolver.resolveLabel(item,lang),lang,patient)
+            val speech=AacLocalizedTextResolver.resolveSpeakTextResult(item,lang)
+            if(speech.languageCode==lang && !speech.usedLanguageFallback)
+                add(speech.text,lang,patient)
+            add(AacGuidedPromptEngine.branch(item,lang),lang,guide)
+        }
+        val lessons=com.rehab2.rehabilitation.LearningCatalog
+        for(lang in languages) for(category in lessons.categories.filterNot { it=="personal" }){
+            for(item in lessons.items(category,lang,emptyList())){
+                val word=item.word(lang)
+                add(word,lang,patient,true)
+                if(category=="sequence")add(com.rehab2.settings.L10n.text("content.learning.next",lang,"word" to word),lang,guide,true)
+            }
+        }
+        return result.toList()
+    }
+
     fun start(context: Context, language: String): Boolean {
         if (!running.compareAndSet(false, true)) return false
         cancelled = false
         val app = context.applicationContext
-        val catalog = AacHomeLayout.catalog(app, AacEditorStorage.loadItems(app))
-        val v4 = AacGridV4.enabled(app)
-        val items = if (v4) AacGridV4.ordered(app, catalog).take(25) else AacHomeLayout.ordered(catalog)
         val patientId = AacPatientImages.store(app).currentPatientId()
         val selected = AacPatientVoiceSettings.selectionToken(app)
-        val patientVoice = AacPatientVoiceSettings.voice(app, false)
-        val guideVoice = AacPatientVoiceSettings.voice(app, true)
-        val speed = AacPatientVoiceSettings.speed(app)
-        val phrases = items.flatMap { item ->
-            val patient = when {
-                item.id == "dont_understand" -> if(language in com.rehab2.settings.L10n.supported())com.rehab2.settings.L10n.text("content.aac.dontUnderstand",language) else ""
-                v4 && AacGridV4.mode(app, item.id) == "navigate_only" -> ""
-                v4 && AacGridV4.mode(app, item.id) == "speak_label" -> AacLocalizedTextResolver.resolveLabel(item, language)
-                else -> AacLocalizedTextResolver.resolveSpeakText(item, language)
-            }
-            val storedGuide = AacLocalizedTextResolver.resolveQuestion(item, language).orEmpty()
-            // Preserve legacy SL precedence; other languages retain their stored original.
-            val guide = if (language == "sl") AacGuidedPromptEngine.questionFor(item,language).ifBlank { storedGuide }
-                else storedGuide.ifBlank { AacGuidedPromptEngine.questionFor(item,language) }
-            listOfNotNull(patient.takeIf { it.isNotBlank() }?.let { it to patientVoice },
-                guide?.takeIf { it.isNotBlank() }?.let { it to guideVoice })
-        }.distinct().take(50)
         Thread {
             try {
-                val cache = AacSpeechCache(app)
-                val coordinator = AacSpeechCoordinator(cache, OpenAiAacSpeechApiClient(app))
-                var ready = 0
-                for ((index, phrase) in phrases.withIndex()) {
-                    if (cancelled || AacPatientImages.store(app).currentPatientId() != patientId || selected!=AacPatientVoiceSettings.selectionToken(app)) break
-                    val text = AacPatientVoiceSettings.text(app, phrase.first, language)
-                    status = com.rehab2.settings.L10n.message("screen.monitor.0883f306875c", "p0" to (index + 1), "p1" to (phrases.size), "p2" to (ready))
-                    coordinator.getOrGenerateSpeechFile(text, language, phrase.second, speed)
-                    if (cache.getGeneratedSpeechFile(text, language, phrase.second, speed) != null) ready++
+                fun valid()=!cancelled && patientId==AacPatientImages.store(app).currentPatientId() &&
+                    selected==AacPatientVoiceSettings.selectionToken(app)
+                val speed=AacPatientVoiceSettings.speed(app)
+                val phrases=plan(app,language,AacPatientVoiceSettings.voice(app,false),AacPatientVoiceSettings.voice(app,true))
+                val cache=AacSpeechCache(app)
+                val coordinator=AacSpeechCoordinator(cache,OpenAiAacSpeechApiClient(app))
+                val missing=mutableListOf<Phrase>()
+                var ready=0
+                for(phrase in phrases){
+                    if(!valid())return@Thread
+                    if(cache.getGeneratedSpeechFile(phrase.text,phrase.language,phrase.voice,speed)!=null)ready++
+                    else missing.add(phrase)
                 }
-                status = com.rehab2.settings.L10n.message("screen.monitor.bf2d1bd7f75c", "p0" to (if (cancelled) com.rehab2.settings.L10n.message("screen.monitor.5ad24386601b") else com.rehab2.settings.L10n.message("screen.monitor.cd8307698936")), "p1" to (ready), "p2" to (phrases.size))
+                // A fresh cache scan on every confirmed invocation skips completed work after restart.
+                for((index,phrase) in missing.take(50).withIndex()){
+                    if(!valid())return@Thread
+                    status=com.rehab2.settings.L10n.message("screen.monitor.0883f306875c","p0" to (index+1),"p1" to minOf(50,missing.size),"p2" to ready)
+                    coordinator.getOrGenerateSpeechFile(phrase.text,phrase.language,phrase.voice,speed,allowLegacyFallback=false)
+                    if(cache.getGeneratedSpeechFile(phrase.text,phrase.language,phrase.voice,speed)!=null)ready++
+                }
+                if(valid())status=com.rehab2.settings.L10n.message("screen.monitor.bf2d1bd7f75c",
+                    "p0" to com.rehab2.settings.L10n.message("screen.monitor.cd8307698936"),"p1" to ready,"p2" to phrases.size)
             } catch (_: Exception) { status = com.rehab2.settings.L10n.message("screen.monitor.b8f6c9511390") }
             finally { running.set(false) }
         }.start()

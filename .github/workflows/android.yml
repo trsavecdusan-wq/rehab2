@@ -263,7 +263,7 @@ jobs:
         run: python3 tools/check_debug_candidate.py "$ANDROID_HOME" "$GITHUB_SHA"
 
       - name: Upload debug APK
-        if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
+        if: ${{ github.ref != 'refs/heads/codex/issue15-1114' && github.head_ref != 'codex/issue15-1114' && !contains(github.event.head_commit.message, '[classes only]') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rehab2-debug-apk

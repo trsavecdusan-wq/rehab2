@@ -62,10 +62,10 @@ class VideoPanel(private val a:Activity,private val lang:String,private val radi
         val d=Dialog(a,android.R.style.Theme_Material_NoActionBar)
         dialog=d
         val root=column().apply{setBackgroundColor(navy);setPadding(dp(10),dp(8),dp(10),dp(12))}
-        if(admin)root.tile(title(label,25f)) else root.addView(com.rehab2.ui.CommunicatorReturn.button(a){close()},LinearLayout.LayoutParams(-1,-2))
+        if(admin)root.tile(title(label,25f))
         val content=column()
         root.addView(ScrollView(a).apply{addView(content)},LinearLayout.LayoutParams(-1,0,1f))
-        if(admin)root.tile(button(t("closed"),teal){close()})
+        if(admin)root.tile(button(t("closed"),teal){close()}) else root.addView(com.rehab2.ui.CommunicatorReturn.bar(a){close()})
         d.setContentView(root)
         d.setOnDismissListener{
             if(dialog===d){disposeWeb();dialog=null}

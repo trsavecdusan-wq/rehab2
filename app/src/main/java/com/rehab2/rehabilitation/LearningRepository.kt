@@ -17,6 +17,18 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         if(saved!=null)return saved
         return com.rehab2.settings.SettingsCatalog.defaults(c,owner)
     }
+    /** Resolve at session boundaries, without overwriting a deliberate split or other modules. */
+    fun forLesson(owner:String):JSONObject {
+        val values=JSONObject(settings(owner).toString())
+        val profile=ProfileDocument.read(c,owner)
+        val chosen=profile.optString("learningLanguage").ifBlank { profile.optString("speechLanguage") }
+        val allowed=com.rehab2.settings.L10n.supported()
+        val words=values.getString("wordLanguage")
+        val instructions=values.getString("instructionLanguage")
+        if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
+            values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
+        return values
+    }
     fun saveSettings(owner:String,value:JSONObject) {
         require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
         require(value.getInt("minutes") in 1..60&&value.getInt("responseDelayMs") in 0..3000)

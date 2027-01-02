@@ -14,7 +14,7 @@ object PatientModules {
     private val ids=com.rehab2.settings.ModuleConfiguration.ids
     private fun t(a:Context,key:String)=com.rehab2.settings.L10n.uiText(a,"screen.modules.$key")
     private val counts=java.util.WeakHashMap<Activity,Int>()
-    private val symbols=mapOf("video" to "📞","gallery" to "🖼️","mirror" to "🪞","apps" to "📱","music" to "🎵","learning" to "📚","games" to "🎲","drawing" to "🎨","more" to "•••")
+    private val symbols=mapOf("video" to "📞","gallery" to "🖼️","mirror" to "🪞","apps" to "📱","music" to "🎵","learning" to "📚","games" to "🎮","drawing" to "🎨","more" to "•••")
     private fun picture(v:TextView,a:Activity,id:String){
         val n=if(id=="video")counts[a]?:0 else 0
         val symbol=symbols.getValue(id)+if(n>0)" $n" else ""
@@ -58,7 +58,9 @@ object PatientModules {
         host.layoutParams=host.layoutParams.apply{this.height=(height*a.resources.displayMetrics.density).toInt()}
         val visible=(configuration?.order?:order(a,owner)).filter{(configuration?.visible?.contains(it)?: (it !in listOf("games","drawing")&&p.getBoolean(it,it!="music")))&&(it!="learning"||android.os.Build.VERSION.SDK_INT>=26)}
         val capacity=(a.resources.displayMetrics.widthPixels/a.resources.displayMetrics.density/96).toInt().coerceIn(2,6)
-        val direct=if(visible.size>capacity)visible.take(capacity-1) else visible
+        val direct=if(visible.size>capacity && "games" in visible && capacity>=3)
+            (visible.filterNot{it=="games"}.take(capacity-2)+"games")
+        else if(visible.size>capacity)visible.take(capacity-1) else visible
         host.removeAllViews()
         // Keep all ID-bearing controls attached even in overflow, so existing call code still resolves them.
         for(id in ids) {
@@ -69,13 +71,14 @@ object PatientModules {
         }
         direct.forEach {id->val v=views.getValue(id);host.removeView(v);host.addView(v);v.visibility=View.VISIBLE}
         if(visible.size>direct.size) host.addView(Button(a).apply {setTag(R.id.btnVideoCalls,"more");setOnClickListener {
-            val other=visible.drop(direct.size)
+            val other=visible.filterNot{it in direct}
             val list=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
-            val dialog=AlertDialog.Builder(a).setView(ScrollView(a).apply{addView(list)}).create()
+            val dialog=AlertDialog.Builder(a).create()
+            dialog.setView(com.rehab2.ui.CommunicatorReturn.shell(a,ScrollView(a).apply{addView(list)}){dialog.dismiss()})
             for(key in other)list.addView(Button(a).apply{
                 picture(this,a,key);setOnClickListener{dialog.dismiss();views.getValue(key).performClick()}
             })
-            list.addView(com.rehab2.ui.CommunicatorReturn.button(a){dialog.dismiss()})
+
             dialog.show()
         }},LinearLayout.LayoutParams(0,-1,1f))
         val labels=(0 until host.childCount).mapNotNull{host.getChildAt(it) as? TextView}

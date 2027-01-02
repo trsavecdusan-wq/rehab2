@@ -27,9 +27,36 @@ object CommunicatorReturn {
         textSize=30f
         setOnClickListener{action()}
     }
+    fun left(a:Activity):Boolean {
+        val profile=com.rehab2.patient.PatientProfileStore.load(a)
+        return profile.controlsSide.takeIf { it=="left" || it=="right" }?.let { it=="left" }
+            ?: (profile.controlHand=="left")
+    }
+    fun bar(a:Activity,actions:List<android.view.View> = emptyList(),exit:()->Unit)=LinearLayout(a).apply {
+        orientation=LinearLayout.HORIZONTAL
+        layoutDirection=android.view.View.LAYOUT_DIRECTION_LTR
+        val onLeft=left(a)
+        gravity=if(onLeft)android.view.Gravity.LEFT else android.view.Gravity.RIGHT
+        val controls=listOf(button(a,exit))+actions
+        val width=(112*resources.displayMetrics.density).toInt()
+        weightSum=controls.size.toFloat()
+        for(control in if(onLeft)controls else controls.reversed()){
+            control.minimumWidth=0
+            control.setPadding(0,0,0,0)
+            addView(control,LinearLayout.LayoutParams(0,-1,1f))
+        }
+        layoutParams=LinearLayout.LayoutParams(-1,(72*resources.displayMetrics.density).toInt())
+        // Keep all actions in the near corner, including on wide screens.
+        addOnLayoutChangeListener { _,l,_,r,_,_,_,_,_ ->
+            val w=minOf(width,(r-l)/controls.size)
+            if(w>0)for(control in controls)if(control.layoutParams.width!=w){
+                control.layoutParams=LinearLayout.LayoutParams(w,-1)
+            }
+        }
+    }
     fun shell(a:Activity,content:android.view.View,action:()->Unit)=LinearLayout(a).apply{
         orientation=LinearLayout.VERTICAL
-        addView(button(a,action),LinearLayout.LayoutParams(-1,-2))
         addView(content,LinearLayout.LayoutParams(-1,0,1f))
+        addView(bar(a,exit=action))
     }
 }

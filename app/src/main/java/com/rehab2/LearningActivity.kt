@@ -65,7 +65,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(android.os.Build.VERSION.SDK_INT<26||CallNetwork.peer(this)||CallNetwork.active!=null){finish();return}
         owner=AacPatientImages.store(this).currentPatientId();repo=LearningRepository(this)
         speech=LearningSpeech(this,owner){if(current()){
-            if(automatic && target!=null)message.text=target!!.word(wordLanguage())
+            if(automatic && target!=null)message.text="🔇 "+target!!.word(wordLanguage())
             else message.text=t("screen.learning.2595ebf7fba0")
             if(!answered && foreground && session?.state()==ActivitySession.State.ACTIVE){
                 // Do not turn a missing spoken cue into an assistance request
@@ -79,12 +79,12 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                 }
             }
         }}
-        page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Triple(repo.settings(owner),repo.photos(owner),com.rehab2.patient.UsageStore(repo.db).permission(owner))}){(s,p,permission)->
-            settings=s;personal=p.map{LearningCatalog.personal(it.id,it.value)};usagePermission=permission
+        page(t("screen.learning.071fcbfabca8"));work({repo.recover(owner);Triple(lessonSettings(),repo.photos(owner),com.rehab2.patient.UsageStore(repo.db).permission(owner))}){(s,p,permission)->
+            settings=s;gamesAllowed=s.optBoolean("showGames");personal=p.map{LearningCatalog.personal(it.id,it.value)};usagePermission=permission
             if(!s.optBoolean("enabled",true)||!foreground||CallNetwork.active!=null)finish()
             else {
                 automatic=true
-                usageHandler.postDelayed({if(current() && automatic)finishActivity()},settings.optInt("minutes",5).coerceIn(1,60)*60000L)
+                usageHandler.postDelayed({if(current() && automatic && foreground)finishActivity()},settings.optInt("minutes",5).coerceIn(1,60)*60000L)
                 nextBlock()
             }
         }
@@ -99,8 +99,17 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         setContentView(android.widget.LinearLayout(this).apply{
             orientation=android.widget.LinearLayout.VERTICAL
             addView(com.rehab2.aac.LiveTestSession.cameraStop(this@LearningActivity))
-            addView(com.rehab2.ui.CommunicatorReturn.button(this@LearningActivity){finishActivity()},LinearLayout.LayoutParams(-1,-2))
             addView(ScrollView(this@LearningActivity).apply{isFillViewport=true;addView(root)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
+            val games=if(gamesAllowed)listOf(Button(this@LearningActivity).apply {
+                com.rehab2.ui.pictureCaption(this,"🎮",t("games.title"))
+                setOnClickListener {
+                    if(current() && foreground && !busy && CallNetwork.active==null && gamesAllowed){
+                        speech.stop()
+                        startActivity(Intent(this@LearningActivity,GamesActivity::class.java))
+                    }
+                }
+            }) else emptyList()
+            addView(com.rehab2.ui.CommunicatorReturn.bar(this@LearningActivity,games){finishActivity()})
         })
         if(!automatic)root.addView(TextView(this).apply{bindOrigin(owner,title);textSize=26f;com.rehab2.ui.RehabDesign.text(this,true)})
         message=TextView(this).apply{RehabDesign.text(this);textSize=if(automatic)40f else 20f;gravity=android.view.Gravity.CENTER;setPadding(0,dp(8),0,dp(8))};root.addView(message)
@@ -117,7 +126,11 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private fun <T> work(run:()->T,done:(T)->Unit){if(closed)return;busy=true;val token=screen
         worker.execute{val result=runCatching(run);runOnUiThread{busy=false;if(current()&&token==screen)result.fold(done){message.text=t("screen.learning.5cc94d6b1bb3")}}}
     }
+    private var gamesAllowed=false
     private var automatic=false
+    private fun lessonSettings():JSONObject=repo.forLesson(owner).apply {
+        put("showGames",com.rehab2.settings.SettingsStore(this@LearningActivity,repo.db).read(owner).values.optBoolean("gamesEnabled"))
+    }
     private var previousCategory=""
     private var offset=0
     private fun nextBlock(){
@@ -419,7 +432,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private fun speakSequencePrompt(item:LearningCatalog.Item) {
         val lang=record.getString("instructionLanguage")
         val previous=sequencePrompt(item)
-        speech.play(instruction("content.learning.next","word" to previous.word(lang)),lang,settings.optString("voice"))
+        speech.play(instruction("content.learning.next","word" to previous.word(lang)),lang,settings.optString("voice"),guide=true)
     }
     private fun image(item:LearningCatalog.Item,parent:LinearLayout,loaded:(Boolean)->Unit={}){
         if(category=="personal" && item.file.isBlank() && item.asset.isBlank() && item.glyph.isBlank()){
@@ -514,7 +527,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }
         val grid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(grid,if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,-2))
-        val left=com.rehab2.patient.PatientProfileStore.load(this).controlHand=="left"
+        val left=com.rehab2.ui.CommunicatorReturn.left(this)
         choices.chunked(2).forEach {rowItems->val row=LinearLayout(this);grid.addView(row,if(automatic)LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,-2))
             (if(left)rowItems else rowItems.reversed()).forEach{option->val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(0xffe6eef4.toInt());minimumHeight=dp(140);isClickable=true;isFocusable=true}
                 row.addView(card,LinearLayout.LayoutParams(0,if(automatic)-1 else -2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})
@@ -547,7 +560,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             record.put("repeats",record.getInt("repeats")+1)
             val language=record.getString("instructionLanguage")
             if(mode=="sequence_next")speakSequencePrompt(item)
-            else speech.play(com.rehab2.settings.L10n.text("content.learning.choose",language),language,settings.optString("voice"))
+            else speech.play(com.rehab2.settings.L10n.text("content.learning.choose",language),language,settings.optString("voice"),guide=true)
         }}
         if(answered)button(t("screen.learning.c3528155a310")){if(round==index&&s.resultAllowed(owner,token)){round++;nextQuestion()}}
         button(t("screen.learning.7d03e278e7bb")){pauseSession()};button(t("screen.learning.9a8b424098c6")){stopSession();home()}
@@ -611,7 +624,28 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         if(back==null || !current()){finishActivity();return}
         if(!busy){speech.stop();back()}
     }
-    override fun onResume(){super.onResume();foreground=true;if(::owner.isInitialized&&!current()){finish();return};if(::repo.isInitialized){if(session?.state()==ActivitySession.State.PAUSED){if(automatic){stopSession();session=null;nextBlock()} else pausedPage()};if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}}}
+    override fun onResume(){
+        super.onResume();foreground=true
+        if(!::owner.isInitialized || !current()){finish();return}
+        if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}
+        val paused=session?:return
+        if(paused.state()!=ActivitySession.State.PAUSED)return
+        work({lessonSettings()}){fresh->
+            if(!foreground || session!==paused || CallNetwork.active!=null)return@work
+            if(!fresh.optBoolean("enabled",true)){finishActivity();return@work}
+            val changed=paused.language()!=fresh.getString("wordLanguage") ||
+                record.getString("instructionLanguage")!=fresh.getString("instructionLanguage")
+            settings=fresh;gamesAllowed=fresh.optBoolean("showGames")
+            if(changed || !permitted(category,paused.language())){
+                stopSession();session=null
+                if(automatic)nextBlock() else home()
+            }else if(!automatic)pausedPage()
+            else if(paused.resumeByPatient(owner)){
+                transition();activeAt=SystemClock.elapsedRealtime()
+                if(answered){round++;nextQuestion()}else renderQuestion()
+            }
+        }
+    }
     override fun onPause(){foreground=false;if(::speech.isInitialized)pauseSession();lobby?.close();lobby=null;super.onPause()}
     override fun onDestroy(){usageHandler.removeCallbacksAndMessages(null);if(::speech.isInitialized){if(session?.state()!=ActivitySession.State.PAUSED)stopSession();speech.close()};closed=true;worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }

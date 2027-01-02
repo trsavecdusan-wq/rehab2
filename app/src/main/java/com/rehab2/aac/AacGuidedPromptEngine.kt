@@ -14,6 +14,31 @@ data class AacGuidedPrompt(
 }
 
 object AacGuidedPromptEngine {
+    fun helpText(item:AacItem, language:String):String {
+        if(item.userEdited || item.locked || item.translationManualOverride){
+            val personal=AacLocalizedTextResolver.resolveSpeakTextResult(item,language)
+            if(personal.languageCode==language && personal.text.isNotBlank())return personal.text
+        }
+        return com.rehab2.settings.L10n.text("help.urgent.urgent_help.speech",language)
+    }
+
+    /** Same question for offline preparation and for the live branch. */
+    fun branch(item:AacItem,language:String):String {
+        if(!item.guidedQuestionsEnabled || item.id in setOf("yes","no","thank_you","help","soca_help","urgent_help","back_to_main") ||
+            item.actionType in setOf("go_back","go_home"))return ""
+        val stored=AacLocalizedTextResolver.resolveQuestion(item,language).orEmpty().trim()
+        if(item.userEdited || item.locked || item.translationManualOverride)return stored
+        val key=when(item.id){
+            "need" -> "content.starter.need.question"
+            "lets_go","go" -> "content.guide.goWhere"
+            else -> null
+        }
+        return if(key!=null)com.rehab2.settings.L10n.text(key,language)
+            else questionFor(item,language).ifBlank { stored }.ifBlank {
+                if(item.children.isNotEmpty() || item.opensSubicons)com.rehab2.settings.L10n.text("content.guide.choose",language) else ""
+            }
+    }
+
     fun promptFor(item: AacItem): AacGuidedPrompt? {
         return promptForId(item.id)
     }

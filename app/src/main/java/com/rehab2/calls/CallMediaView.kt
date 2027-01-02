@@ -98,7 +98,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
                 CallDiagnostics.event(activity,"PAGE_READY")
                 val s=CallContactStore.settings(activity)
                 val pairing=java.security.MessageDigest.getInstance("SHA-256").digest(com.rehab2.aac.LiveBackend.deviceToken(activity).toByteArray()).joinToString(""){"%02x".format(it)}
-                val left=com.rehab2.patient.PatientProfileStore.load(activity).let{it.controlsSide=="left"||(it.controlsSide.isBlank()&&it.controlHand=="left")}
+                val left=com.rehab2.ui.CommunicatorReturn.left(activity)
                 js("boot("+JSONObject().put("id",call.id).put("name",call.name).put("leftControls",left).put("pairing",pairing).put("role",call.role).put("caller",call.caller).put("language",call.language).put("recognitionLanguage",call.language).put("uiLanguage",com.rehab2.settings.L10n.ui(activity)).put("groupCalls",call.role=="peer"||CallGroup.enabled(activity,call.patient)).put("transcription",CallTranscription.enabled(activity)).put("microphone",s.microphone).put("camera",s.camera).put("showSymbols",activity.getSharedPreferences("call_role",android.content.Context.MODE_PRIVATE).getBoolean("show_received_symbols",true)).toString()+")")
                 activities.init()
                 observation.start()

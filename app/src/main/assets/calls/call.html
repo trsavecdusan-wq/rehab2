@@ -31,11 +31,24 @@ video{object-fit:contain;background:#000}#remote{display:block;width:100%;height
 #groupChoice .answer{display:flex;gap:10px}#groupChoice .answer button{flex:1;font-size:52px}#groupChoice .yes{background:#09633d}#groupChoice .no{background:#922735}
 body.playing #groupLeave{display:none}
 body.embedded #callHead,body.embedded #end,body.embedded #local,body.embedded #aac,body.embedded #captureBar,body.embedded #observeLocal,body.embedded #playBoard{display:none!important}
+#callHead{gap:4px;padding:3px;overflow-x:auto;justify-content:flex-end}
+#callHead.left{justify-content:flex-end}
+#callHead button{flex:0 0 auto;width:clamp(48px,15vw,80px);min-width:48px;min-height:50px;margin:0;padding:2px;font-size:23px;border-radius:8px}
+#callHead #end{margin-inline:6px;border:2px solid #fff}
+#micToggle,#camToggle{color:white;background:#22557a;border:2px solid white}
+#callHead button[aria-pressed=true]{background:#823833}
+#callHead button[hidden]{display:none}
+#local{top:auto;bottom:6px}
+body:has(#callHead.left) #local{left:6px;right:auto}
+body:has(#callHead.left) #observeLocal{left:auto;right:6px}
+body.playing #videos{position:relative;inset:auto!important;flex:0 0 32%;width:100%;height:auto;min-height:48px;touch-action:auto}
+body.playing #videos.mini{width:100%;height:auto}
+body.playing .play .lead{min-height:0;padding:2px}
 </style><link rel="stylesheet" href="play.css"></head><body>
-<div id="callHead"><div id="status" role="status" aria-live="polite"></div><button hidden id="playToggle"></button><button id="language" aria-label=""></button></div>
+<div id="status" role="status" aria-live="polite"></div>
 <div id="videos"><video id="remote" aria-label="" autoplay playsinline></video><div id="portrait"><span id="neutral">👤</span><img id="portraitImage" hidden alt=""><span id="remoteName"></span></div><video id="local" aria-label="" autoplay playsinline muted></video><button type="button" id="observeLocal" hidden></button></div>
 <div hidden class="play" id="playBoard" role="region"></div>
 <div id="aac"><img id="symbol" alt=""><span id="label"></span></div>
 <div id="captureBar" hidden><div id="captureStatus" role="status"></div><button id="capture" type="button" hidden></button></div>
-<button id="end"></button><script src="call-l10n.js"></script><script src="play-engine.js"></script><script src="play-ui.js"></script><script src="call.js"></script>
+<div id="callHead"><button id="end"></button><button id="language" aria-label=""></button><button id="micToggle" hidden>🎙️</button><button id="camToggle" hidden>📷</button><button hidden id="playToggle"></button></div><script src="call-l10n.js"></script><script src="play-engine.js"></script><script src="play-ui.js"></script><script src="call.js"></script>
 </body></html>

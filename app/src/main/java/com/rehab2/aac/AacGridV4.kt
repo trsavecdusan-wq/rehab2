@@ -57,8 +57,8 @@ object AacGridV4 {
                 speechTextByLanguage=if(custom)base.speechTextByLanguage else base.speechTextByLanguage+mapOf("sl" to sl,"uk" to uk),
                 children=children,opensSubicons=children.isNotEmpty(),conceptId=base.conceptId?:id,
                 isRootItem=base.isRootItem||id in roots,isHiddenUntilParent=if(id in roots)false else base.isHiddenUntilParent,
-                actionType="speak",targetPageId="",questionSl=null,questionUk=null,questionByLanguage=emptyMap(),followUpQuestion=null,
-                guidedQuestionsEnabled=false,addsToSentence=false,speaksImmediately=n.getString("speech_mode")!="navigate_only")
+                actionType="speak",targetPageId="",
+                guidedQuestionsEnabled=base.guidedQuestionsEnabled && id !in setOf("no","dont_understand","yes","thank_you"),addsToSentence=false,speaksImmediately=n.getString("speech_mode")!="navigate_only")
         }
         for ((id, label) in mapOf("wc_poop" to "BLATO", "wc_diaper_change" to "MENJAVA")) {
             val old = items[id] ?: continue

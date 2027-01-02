@@ -24,10 +24,10 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
     private fun valid(token:Long)=!closed&&token==generation&&(!requireActivePatient||AacPatientImages.store(c).currentPatientId()==owner)&&com.rehab2.calls.CallNetwork.active==null&&selectedSettings==AacPatientVoiceSettings.selectionToken(c)
     fun stop(){generation++;pending=null;tts.stop();player?.release();player=null;if(held){audio.abandonAudioFocus(focus);held=false}}
     fun voices()=if(ready)tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired}.map{it.name}.sorted() else emptyList()
-    fun play(text:String,language:String,voice:String,recording:File?=null,recordingRequired:Boolean=false,completed:()->Unit={}) {
+    fun play(text:String,language:String,voice:String,recording:File?=null,recordingRequired:Boolean=false,guide:Boolean=false,completed:()->Unit={}) {
         stop();val token=generation;selectedSettings=AacPatientVoiceSettings.selectionToken(c)
         fun fail(){if(valid(token))error()}
-        val config=if(AacPatientImages.store(c).currentPatientId()==owner) AacPatientVoiceSettings.configuration(c)
+        val config=if(AacPatientImages.store(c).currentPatientId()==owner) AacPatientVoiceSettings.configuration(c,guide)
             else AacSpeechApiConfig.read(c).copy(speed=AacPatientVoiceSettings.speedFor(c,owner))
         fun playFile(file:File,rate:Float=1f,actualVoice:String=config.normalizedVoiceId(),encodedSpeed:Double?=config.normalizedSpeed(),source:String="cache_verified"){if(!valid(token))return
             held=audio.requestAudioFocus(focus,AudioManager.STREAM_MUSIC,AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -43,14 +43,15 @@ class LearningSpeech(private val c:Context,private val owner:String,private val 
         }
         if(recording!=null){playFile(recording,config.normalizedSpeed().toFloat(),"unknown",null,"retained_unknown");return}
         if(recordingRequired){fail();return}
-        val existing=if(voice.isBlank()&&AacPatientImages.store(c).currentPatientId()==owner)AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
+        val requestedLocal=voice.ifBlank { AacPatientVoiceSettings.local(c,guide,language).orEmpty() }
+        val existing=if(requestedLocal.isBlank()&&AacPatientImages.store(c).currentPatientId()==owner)AacSpeechCache(c).getGeneratedSpeechFile(text,language,config.normalizedVoiceId(),config.normalizedSpeed()) else null
         if(existing!=null){playFile(existing);return}
         val generate:()->Unit = cue@{
             if(valid(token)) {
                 if(!ready){fail();return@cue}
                 try {
                     val local=tts.voices.orEmpty().filter{!it.isNetworkConnectionRequired&&it.locale.language==language}
-                    val selected=local.firstOrNull{it.name==voice}?:local.sortedBy{it.name}.firstOrNull()
+                    val selected=local.firstOrNull{it.name==requestedLocal}?:local.sortedBy{it.name}.firstOrNull()
                     if(selected==null)fail() else {
                         val identity=listOf("learning-local-v3",tts.defaultEngine,selected.name,language,config.normalizedSpeed().toString(),text).joinToString("\u001f")
                         val hash=java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString(""){"%02x".format(it)}

@@ -109,9 +109,8 @@ class MusicActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private fun page(){bookmarkView++;playButton=null;rhythmButton=null;cover=null
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(RehabDesign.background)}
-        shell.addView(com.rehab2.ui.CommunicatorReturn.button(this){exit()},LinearLayout.LayoutParams(-1,-2))
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));setContentView(shell)
+        shell.addView(ScrollView(this).apply{addView(root)},LinearLayout.LayoutParams(-1,0,1f));shell.addView(com.rehab2.ui.CommunicatorReturn.bar(this){exit()});setContentView(shell)
 
         status=TextView(this).apply{RehabDesign.text(this);textSize=12f;setPadding(0,dp(8),0,dp(8))};root.addView(status)
         usageNotice=if(permission.enabled)TextView(this).apply{RehabDesign.text(this);text=L10n.uiText(this@MusicActivity,if(usageFailed)"usage.unavailable" else "usage.visibleNotice");textSize=16f;root.addView(this)}else null
