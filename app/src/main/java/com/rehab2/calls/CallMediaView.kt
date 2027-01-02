@@ -156,7 +156,8 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
         }
         @JavascriptInterface fun language(value:String){activity.runOnUiThread {
             if(!closed&&value in com.rehab2.settings.L10n.supported()&&CallNetwork.active?.id==call.id&&CallContactStore.patient(activity)==call.patient){
-                CallNetwork.active=CallNetwork.active?.copy(language=value)
+                // Keep the same session and its transcript-stop decision.
+                CallNetwork.active?.language=value
                 // Changing this device's voice may stop its old local utterance, not the peer's.
                 localLanguageChange=true
                 try{languageChanged()}finally{localLanguageChange=false}
@@ -249,6 +250,7 @@ class CallMediaView(private val activity:Activity, private val call:CallNetwork.
     fun answerOutcome(kind:String){if(!closed)activities.answerOutcome(kind)}
     fun finishSpeech(){speechGate.cancel()}
     fun cancelSpeech(){if(localLanguageChange)return;selection=null;imageGeneration.incrementAndGet();speechRenderer.cancel();js("window.cancelSpeech&&cancelSpeech()")}
+    fun relayout(){if(!closed)activities.layout()}
     fun selectLanguage(language:String){if(language in com.rehab2.settings.L10n.supported())js("window.chooseLanguage&&chooseLanguage("+JSONObject.quote(language)+")")}
     private fun offerFile(kind:String,file:File,version:Long=heardEpoch,playbackRate:Float=1f){
         val key=java.util.UUID.randomUUID().toString()

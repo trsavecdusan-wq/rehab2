@@ -1122,7 +1122,8 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         recordLastAudioEvent("NAV config orientation=${newConfig.orientation} font=${(newConfig.fontScale*100).toInt()} call=${if(callMedia==null)0 else 1}")
         super.onConfigurationChanged(newConfig)
         if(callMedia==null){recreate();return}
-        if(callMedia!=null){findViewById<View>(R.id.callPreviewHeader).layoutParams=findViewById<View>(R.id.callPreviewHeader).layoutParams.apply{height=(resources.displayMetrics.heightPixels*0.32).toInt()};configureMainAacTiles()}
+        callMedia?.relayout()
+        configureMainAacTiles()
     }
     private val callPrompts=com.rehab2.calls.CallPrompts<android.app.Dialog>()
     private fun attachVideoCall(){

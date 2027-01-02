@@ -274,7 +274,7 @@ globalThis.RehabPlay=(()=>{
   if(!owner)allow();
   let drag;
   video.onpointerdown=e=>{
-   if(!visible)return;
+   if(!visible||e.target.closest?.('button'))return;
    const box=video.getBoundingClientRect();
    drag={x:e.clientX-box.left,y:e.clientY-box.top,startX:e.clientX,startY:e.clientY};
    video.setPointerCapture(e.pointerId);

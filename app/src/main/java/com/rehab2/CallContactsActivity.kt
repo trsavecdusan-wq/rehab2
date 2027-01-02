@@ -111,7 +111,14 @@ class CallContactsActivity : com.rehab2.settings.LocalizedActivity() {
                         }.start()
                         return@runOnUiThread
                     }
-                    if(result.isSuccess){val r=result.getOrThrow();com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,r.optString("language",contact.language)));finish()}
+                    if(result.isSuccess){
+                        val r=result.getOrThrow()
+                        val language=com.rehab2.calls.CallNetwork.initialLanguage(
+                            contact.language,r.optString("language"),com.rehab2.aac.AacLanguageResolver.readSelectedLanguageCode(this))
+                        com.rehab2.calls.CallNetwork.begin(this,com.rehab2.calls.CallNetwork.Active(
+                            r.getString("id"),key,contact.name,r.getString("caller"),"patient",patient,language))
+                        finish()
+                    }
                     else Toast.makeText(this,t("call.startFailed"),Toast.LENGTH_LONG).show()
                 }
             }.start()

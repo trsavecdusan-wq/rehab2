@@ -19,7 +19,7 @@ object CallNetwork {
             .header("Authorization","Bearer $token").post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return pairingClient.newCall(request).execute().use{r->check(r.isSuccessful){"Pairing unavailable"};JSONObject(r.body?.string()?:"{}")}
     }
-    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,val language:String="sl"){
+    data class Active(val id:String,val contact:String,val name:String,val caller:String,val role:String,val patient:String,@Volatile var language:String="sl"){
         @Volatile var transcriptStopped=false
     }
     @Volatile var active:Active?=null
@@ -76,7 +76,17 @@ object CallNetwork {
         if(missing.isEmpty())return true
         ActivityCompat.requestPermissions(a,missing.toTypedArray(),854);return false
     }
-    fun begin(a:Activity,call:Active){active=call;CallReportQueue.remember(a,call);a.startActivity(Intent(a,if(peer(a)) com.rehab2.CallPhoneActivity::class.java else com.rehab2.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
+    internal fun initialLanguage(contact:String?, offered:String, fallback:String):String {
+        val supported=com.rehab2.settings.L10n.supported()
+        return listOfNotNull(contact,offered,fallback).filter{it.isNotBlank()}
+            .map{com.rehab2.aac.AacLanguageResolver.normalize(it)}.firstOrNull{it in supported} ?: "sl"
+    }
+    fun begin(a:Activity,call:Active){
+        active=call
+        CallReportQueue.remember(a,call)
+        val screen=if(peer(a)) com.rehab2.CallPhoneActivity::class.java else com.rehab2.MainActivity::class.java
+        a.startActivity(Intent(a,screen).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
     fun stop(c:Context){val v=active;active=null;if(v!=null){
         if(v.role=="patient")CallReportQueue.remember(c.applicationContext,v)
         // Hangup never waits for a previous call's AI/report queue.

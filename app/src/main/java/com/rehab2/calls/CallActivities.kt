@@ -83,7 +83,7 @@ internal class CallActivities(
         expanded=on
         layout()
     }
-    private fun layout(){
+    fun layout(){
         val h=header()?:return
         answers?.visibility=if(expanded)View.GONE else View.VISIBLE
         attribution?.visibility=if(expanded)View.GONE else View.VISIBLE
