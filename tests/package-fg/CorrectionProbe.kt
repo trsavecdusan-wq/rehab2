@@ -69,7 +69,11 @@ class CorrectionProbe : Instrumentation(){
             section("branchSpeech"){
                 val grid=AacGridV4.previewCatalog(c,AacStarterContentV1.items()+AacHomeLayout.additions())
                 val tired=grid.single{it.id=="tired"}
-                val mode=AacGridV4.nodes(c).single{it.getString("id")=="tired"}.getString("speech_mode")
+                val modes=AacGridV4.nodes(c).associate{it.getString("id") to it.getString("speech_mode")}
+                val mode=modes.getValue("tired")
+                check(modes.filterValues{it=="speak_once_then_open_children"}.keys==setOf("tired","dont_understand"))
+                val direct=grid.single{it.id=="dont_understand"}
+                check(direct.children.isEmpty() && !direct.guidedQuestionsEnabled)
                 check(mode=="speak_once_then_open_children" && "sleepy" in tired.children)
                 for(lang in listOf("sl","uk")){
                     val statement=if(lang=="sl")"Utrujena sem." else "Я втомлена."
@@ -78,8 +82,12 @@ class CorrectionProbe : Instrumentation(){
                         check(opening.statement==statement && opening.question.isNotBlank()==guided && !opening.translate)
                         val nav=AacGuidedPromptEngine.opening(grid.single{it.id=="need"},lang,"navigate_only",true,guided,{error("legacy")},{""})
                         check(nav.statement.isEmpty() && nav.question.isNotBlank()==guided)
-                        val legacy=AacGuidedPromptEngine.opening(drink,lang,null,true,guided,{"fixture"},{""})
-                        check(legacy.statement=="fixture" && legacy.question.isNotBlank()==guided)
+                        for((id,key) in listOf("drink" to "chooseDrink","pain" to "painPart")){
+                            val legacy=AacGuidedPromptEngine.opening(drink.copy(id=id),lang,null,true,guided,{"fixture"},{""})
+                            check(legacy.statement=="fixture" && !legacy.translate)
+                            check(legacy.question==if(guided)L10n.text("content.guide."+key,lang) else "")
+                        }
+                        check(AacGuidedPromptEngine.branch(direct,lang).isEmpty())
                     }
                     val quiet=AacGuidedPromptEngine.opening(tired,lang,mode,false,true,{""},{""})
                     check(quiet.statement.isEmpty() && quiet.question.isNotBlank())
@@ -174,6 +182,45 @@ class CorrectionProbe : Instrumentation(){
                     }
                     check(done.await(10,java.util.concurrent.TimeUnit.SECONDS) && started && completed){"offline SOS $lang"}
                     runOnMainSync {player.release()}
+                    // The throwaway AVD is offline. Verify the actual source and voice, not sound quality.
+                    if(w==1200 && h==1920){
+                        fun playFixture(raw:String,chosen:String){
+                            val cue=AacPatientVoiceSettings.text(c,raw,lang).trim()
+                            val original=checkNotNull(cache.saveGeneratedSpeech(cue,lang,chosen,speed,bytes))
+                            val end=java.util.concurrent.CountDownLatch(1)
+                            var success=false
+                            runOnMainSync {
+                                player=AacAudioPlayer(a)
+                                player.setSpeechListener(object:AacAudioPlayer.SpeechListener{
+                                    override fun onSpeechStarted(){}
+                                    override fun onSpeechCompleted(){success=true;end.countDown()}
+                                    override fun onSpeechCancelled(){}
+                                    override fun onSpeechError(){end.countDown()}
+                                })
+                                player.speakPatientText(raw,lang)
+                            }
+                            try {
+                                check(end.await(10,java.util.concurrent.TimeUnit.SECONDS) && success){"offline statement $lang"}
+                                val playback=JSONObject(SpeechPlaybackDiagnostic.read(c))
+                                check(playback.getString("language")==lang && playback.getString("actualVoice")==chosen)
+                                val source=if(chosen==voice)"cache_verified" else "previous_voice"
+                                check(playback.getString("source")==source && original.isFile)
+                            } finally {runOnMainSync{player.release()}}
+                        }
+                        val tired=if(lang=="sl")"Utrujena sem." else "Я втомлена."
+                        check(AacSpeechPreparation.Phrase(AacPatientVoiceSettings.text(c,tired,lang),lang,"coral") in plan)
+                        playFixture(tired,voice)
+                        val owner=AacPatientImages.store(c).currentPatientId()
+                        val role=owner+".patient."+if(AacPatientVoiceSettings.male(c))"male" else "female"
+                        val prefs=c.getSharedPreferences("patient_voice_roles",0)
+                        val previous=AacPatientVoiceSettings.voices.first{it!=voice}
+                        check(prefs.edit().putString(role+".previous",previous).commit())
+                        check(previous in AacPatientVoiceSettings.previousVoices(c,false))
+                        playFixture(L10n.text("content.aac.dontUnderstand",lang),previous)
+                        check(prefs.edit().putBoolean(role+".explicit",true).commit())
+                        check(AacPatientVoiceSettings.previousVoices(c,false).isEmpty())
+                        check(prefs.edit().putBoolean(role+".explicit",false).commit())
+                    }
                 }
                 c.filesDir.resolve("offline-fixture").writeText("fixture")
                 lessonLanguages(values.put("wordLanguage","uk"),"sl")
