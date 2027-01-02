@@ -83,6 +83,28 @@ try{
   evidence.gameBothDirections=true;
   for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
     await sender.locator('#playToggle').click();
+    await sender.locator('#playBoard button').nth(2).click();
+    await recipient.locator('#playBoard .yes').waitFor();
+    await recipient.locator('#playBoard .no').click();
+    for(const p of pages){
+      await p.locator('#playBoard').waitFor({state:'hidden',timeout:5000});
+      await p.evaluate(()=>{
+        if(pc!==playPC||stream!==playStream||pc.connectionState!=='connected')throw Error('Declining stopped the call');
+        const click=id=>document.getElementById(id).click();
+        click('micToggle');
+        const id=window.gateFixture=(window.gateFixture||0)+1;microphoneGate.hold('fixture',id);microphoneGate.release('fixture',id);
+        if(stream.getAudioTracks().some(t=>t.enabled))throw Error('Manual mute lost');
+        click('micToggle');
+        click('camToggle');
+        if(stream.getVideoTracks().some(t=>t.enabled))throw Error('Camera remained active');
+        click('camToggle');
+        if(!stream.getVideoTracks().every(t=>t.enabled))throw Error('Camera not restored');
+      });
+    }
+  }
+  evidence.declineBothDirections=true;
+  for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
+    await sender.locator('#playToggle').click();
     await sender.locator('#playBoard button').nth(8).click();
     await recipient.locator('#playBoard .yes').click();
     await phone.locator('.tiles .possible').first().click();

@@ -10,12 +10,13 @@ object AacSpeechPreparation {
     @Volatile var status = com.rehab2.settings.L10n.message("screen.monitor.b19633ac3326")
         private set
     fun cancel() { cancelled = true; status = com.rehab2.settings.L10n.message("screen.monitor.a8d37f3278cc") }
-    private data class Phrase(val text:String,val language:String,val voice:String)
-    private fun plan(app:Context,language:String,patient:String,guide:String):List<Phrase> {
+    internal data class Phrase(val text:String,val language:String,val voice:String)
+    internal fun plan(app:Context,language:String,patient:String,guide:String):List<Phrase> {
         val languages=listOf(language,"sl","uk").distinct().filter { it in com.rehab2.settings.L10n.supported() }
         val result=linkedSetOf<Phrase>()
+        val male=AacPatientVoiceSettings.male(app)
         fun add(raw:String,lang:String,voice:String,lesson:Boolean=false){
-            val text=if(lesson)raw else AacPatientVoiceSettings.text(app,raw,lang)
+            val text=if(lesson)raw else com.rehab2.patient.PatientSpeechGrammar.resolve(raw,lang,male)
             if(text.isNotBlank())result.add(Phrase(text.trim(),lang,voice))
         }
         // Only packaged, non-personal vocabulary can enter an unattended batch.
@@ -37,12 +38,14 @@ object AacSpeechPreparation {
             add(phrase("content.learning.choose"),lang,guide,true)
         }
         for(item in home+grid+defaults) for(lang in languages){
-            if(item.userEdited || item.locked || item.translationManualOverride ||
+            if(item.id.startsWith("person_") || item.userEdited || item.locked || item.translationManualOverride ||
                 AacPatientVoiceSettings.usesCalculatedAge(item))continue
             if(modes[item.id]=="speak_label")add(AacLocalizedTextResolver.resolveLabel(item,lang),lang,patient)
             val speech=AacLocalizedTextResolver.resolveSpeakTextResult(item,lang)
-            if(speech.languageCode==lang && !speech.usedLanguageFallback)
+            if(speech.languageCode==lang && !speech.usedLanguageFallback){
                 add(speech.text,lang,patient)
+                AacDrinkVocabulary.tile(speech.text,lang)?.let{add(it,lang,patient)}
+            }
             add(AacGuidedPromptEngine.branch(item,lang),lang,guide)
         }
         val lessons=com.rehab2.rehabilitation.LearningCatalog
@@ -51,6 +54,19 @@ object AacSpeechPreparation {
                 val word=item.word(lang)
                 add(word,lang,patient,true)
                 if(category=="sequence")add(com.rehab2.settings.L10n.text("content.learning.next",lang,"word" to word),lang,guide,true)
+            }
+        }
+        // Only immutable packaged phrases, never expansion with names, dates or contact data.
+        for(lang in languages){
+            val pack=app.assets.open("localization/$lang.json").bufferedReader().use{org.json.JSONObject(it.readText())}
+            for(key in pack.keys().asSequence().sorted()){
+                val text=pack.getString(key)
+                if('{' in text || '}' in text)continue
+                when {
+                    key.startsWith("content.guide.") -> add(text,lang,guide)
+                    key.startsWith("content.sentence.") || key.startsWith("content.composition.") ->
+                        add(text,lang,patient)
+                }
             }
         }
         return result.toList()
@@ -69,7 +85,7 @@ object AacSpeechPreparation {
                 val speed=AacPatientVoiceSettings.speed(app)
                 val phrases=plan(app,language,AacPatientVoiceSettings.voice(app,false),AacPatientVoiceSettings.voice(app,true))
                 val cache=AacSpeechCache(app)
-                val coordinator=AacSpeechCoordinator(cache,OpenAiAacSpeechApiClient(app))
+                val coordinator by lazy { AacSpeechCoordinator(cache,OpenAiAacSpeechApiClient(app)) }
                 val missing=mutableListOf<Phrase>()
                 var ready=0
                 for(phrase in phrases){

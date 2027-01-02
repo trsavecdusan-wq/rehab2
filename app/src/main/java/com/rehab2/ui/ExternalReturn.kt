@@ -21,7 +21,7 @@ object ExternalReturn {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             android.graphics.PixelFormat.TRANSLUCENT)
-        p.gravity=Gravity.TOP or Gravity.START
+        p.gravity=Gravity.BOTTOM or (if(CommunicatorReturn.left(a)) Gravity.LEFT else Gravity.RIGHT)
         val view=Button(c).apply{
             text="⬅  🏠";contentDescription=CommunicatorReturn.title(a);textSize=34f;maxLines=1
             setPadding(4,0,4,0);setBackgroundColor(0xe813665e.toInt());setTextColor(-1)

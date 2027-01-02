@@ -33,6 +33,8 @@ class CorrectionProbe : Instrumentation(){
             val d=a.resources.displayMetrics.density
             val values=JSONObject().put("wordLanguage","sl").put("instructionLanguage","sl")
             val drink=AacItem(id="drink",labelSl="",imagePath="",actionType="speak",targetPageId="",isRootItem=false)
+            val plan=AacSpeechPreparation.plan(c,"sl","coral","onyx")
+            check(plan.distinct().size==plan.size && plan.size>100)
             val cache=AacSpeechCache(c)
             val metrics=mutableListOf<Long>()
             val elapsed=android.os.SystemClock::elapsedRealtime
@@ -44,24 +46,49 @@ class CorrectionProbe : Instrumentation(){
                 check(AacGuidedPromptEngine.branch(drink.copy(id="no"),lang).isEmpty())
                 val help=AacGuidedPromptEngine.helpText(drink.copy(id="help"),lang)
                 check(help==L10n.text("help.urgent.urgent_help.speech",lang))
+                check(AacSpeechPreparation.Phrase(help,lang,"coral") in plan)
+                for(id in listOf("drink","hungry","pain","lets_go","need")){
+                    val question=AacGuidedPromptEngine.branch(drink.copy(id=id),lang)
+                    check(question.endsWith("?") && AacSpeechPreparation.Phrase(AacPatientVoiceSettings.text(c,question,lang),lang,"onyx") in plan)
+                }
                 val bytes=ByteBuffer.allocate(1644).order(ByteOrder.LITTLE_ENDIAN).apply {
                     put("RIFF".toByteArray());putInt(1636);put("WAVEfmt ".toByteArray());putInt(16)
                     putShort(1);putShort(1);putInt(8000);putInt(16000);putShort(2);putShort(16)
                     put("data".toByteArray());putInt(1600);repeat(800){putShort((if(it%20<10)400 else -400).toShort())}
                 }.array()
-                val key="synthetic-"+lang
-                val old=cache.getGeneratedSpeechFile(key,lang,"coral",1.0)
+                // Synthetic test tone stored only in this throwaway emulator.
+                val voice=AacPatientVoiceSettings.voice(c,false)
+                val speed=AacPatientVoiceSettings.speed(c)
+                val key=help
+                val old=cache.getGeneratedSpeechFile(key,lang,voice,speed)
                 if(c.filesDir.resolve("offline-fixture").exists())check(old!=null)
-                if(old==null)checkNotNull(cache.saveGeneratedSpeech(key,lang,"coral",1.0,bytes))
-                check(cache.getGeneratedSpeechFile(key,if(lang=="uk")"sl" else "uk","coral",1.0)==null)
+                if(old==null)checkNotNull(cache.saveGeneratedSpeech(key,lang,voice,speed,bytes))
+                check(cache.getGeneratedSpeechFile(key,if(lang=="uk")"sl" else "uk",voice,speed)==null)
                 val start=elapsed()
-                val file=checkNotNull(cache.getGeneratedSpeechFile(key,lang,"coral",1.0))
+                val file=checkNotNull(cache.getGeneratedSpeechFile(key,lang,voice,speed))
                 val p=android.media.MediaPlayer()
                 try {
                     p.setDataSource(file.path);p.prepare();p.start()
                     while(p.currentPosition==0 && elapsed()-start<3000)Thread.sleep(3)
                     check(p.currentPosition>0);metrics.add(elapsed()-start)
                 } finally { p.release() }
+                val done=java.util.concurrent.CountDownLatch(1)
+                var completed=false
+                var started=false
+                lateinit var player:AacAudioPlayer
+                runOnMainSync {
+                    player=AacAudioPlayer(a)
+                    player.setSpeechListener(object:AacAudioPlayer.SpeechListener{
+                        override fun onSpeechStarted(){started=true}
+                        override fun onSpeechCompleted(){completed=true;done.countDown()}
+                        override fun onSpeechCancelled(){}
+                        override fun onSpeechError(){done.countDown()}
+                    })
+                    player.speakUrgentText(help,lang)
+                }
+                check(done.await(10,java.util.concurrent.TimeUnit.SECONDS) && started && completed){"offline SOS $lang"}
+                runOnMainSync {player.release()}
+
             }
             c.filesDir.resolve("offline-fixture").writeText("fixture")
             lessonLanguages(values.put("wordLanguage","uk"),"sl")
@@ -70,7 +97,42 @@ class CorrectionProbe : Instrumentation(){
             check(cameras.cameraIdList.size>=2)
             val jpeg=java.io.ByteArrayOutputStream()
             Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG,90,jpeg)
-            check(PatientGallery.save(c,java.util.UUID.randomUUID().toString(),jpeg.toByteArray()).length()>0)
+            val owner=AacPatientImages.store(c).currentPatientId()
+            check(runCatching{PatientGallery.save(c,java.util.UUID.randomUUID().toString(),jpeg.toByteArray())}.isFailure)
+            check(PatientGallery.save(c,owner,jpeg.toByteArray()).length()>0)
+            if(w==1200 && h==1920){
+                lateinit var mirror:MirrorPanel
+                runOnMainSync{
+                    mirror=MirrorPanel(a){}
+                    a.setContentView(mirror)
+                    mirror.resume()
+                }
+                val gallery=PatientGallery.folder(c,owner)
+                fun pictures()=gallery.listFiles().orEmpty().count{it.extension=="jpg"}
+                fun tap(symbol:String){
+                    repeat(200){
+                        var done=false
+                        runOnMainSync{
+                            val bar=mirror.getChildAt(mirror.childCount-1) as LinearLayout
+                            val b=(0 until bar.childCount).map{bar.getChildAt(it) as Button}.single{it.text.toString()==symbol}
+                            if(b.isEnabled)done=b.performClick()
+                        }
+                        if(done)return
+                        Thread.sleep(100)
+                    }
+                    error("Unavailable camera control $symbol")
+                }
+                try {
+                    repeat(2){lens->
+                        if(lens==1)tap("🔄")
+                        val initial=pictures()
+                        tap("📷")
+                        val end=elapsed()+10000
+                        while(pictures()==initial && elapsed()<end)Thread.sleep(100)
+                        check(pictures()==initial+1){"capture $lens"}
+                    }
+                } finally {runOnMainSync {mirror.destroy();a.setContentView(FrameLayout(a))}}
+            }
             val ui=FutureTask<Unit>{
                 fun draw(v:View) {
                     repeat(3){
@@ -94,7 +156,7 @@ class CorrectionProbe : Instrumentation(){
                     com.rehab2.ui.fitStatus(root)
                     val rows=mapOf(R.id.txtStatusWeather to "☀ 24°C",R.id.txtStatusDay to if(lang=="uk")"Понеділок" else "Ponedeljek",
                         R.id.txtStatusDate to "31. 12.", R.id.txtStatusYearTime to "2027\n23:59",R.id.txtStatusSpeed to "12 km/h",
-                        R.id.txtStatusTodayDistance to "123 km",R.id.txtStatusBatteryNetwork to "100%")
+                        R.id.txtStatusTodayDistance to "123 km",R.id.txtStatusBatteryNetwork to "100% Wi-Fi")
                     for((id,value) in rows)root.findViewById<TextView>(id).apply{visibility=View.VISIBLE;text=value}
                     draw(root)
                     for(id in rows.keys){
@@ -110,7 +172,7 @@ class CorrectionProbe : Instrumentation(){
                 a.finish()
             }
             runOnMainSync(ui);ui.get()
-            result.putString("result","PASS_1114_${w}x${h} offline_media_position_ms=$metrics")
+            result.putString("result","PASS_1114_${w}x${h} planned=${plan.size} offline_media_position_ms=$metrics")
         }.exceptionOrNull()
         if(failure!=null)result.putString("error",failure.stackTraceToString().take(2400))
         finish(if(failure==null) Activity.RESULT_OK else Activity.RESULT_CANCELED,result)

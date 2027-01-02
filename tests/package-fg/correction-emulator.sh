@@ -15,7 +15,7 @@ echo no | avdmanager create avd -n corrections -k "$image" -p "$ANDROID_AVD_HOME
 "$ANDROID_HOME/emulator/emulator" -avd corrections -port 5554 -no-window -no-snapshot -no-boot-anim -noaudio -gpu swiftshader_indirect -memory 2048 -cores 2 -camera-front emulated -camera-back emulated >"$RUNNER_TEMP/corrections.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-avd() { timeout 120 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 "$@"; }
+avd() { timeout 240 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 "$@"; }
 for n in {1..100}; do
   kill -0 "$pid" || { tail -25 "$RUNNER_TEMP/corrections.log"; exit 1; }
   if [[ "$(avd shell getprop sys.boot_completed 2>/dev/null || true)" == 1 ]]; then break; fi

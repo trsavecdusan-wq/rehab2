@@ -1,6 +1,7 @@
 package com.rehab2.ui
 
 import android.app.Activity
+import com.rehab2.R
 import android.widget.*
 
 /** Preserve the spoken name while keeping the picture usable without reading. */
@@ -63,10 +64,10 @@ object CommunicatorReturn {
 }
 
 fun fitStatus(root:android.view.View){
-        for(id in intArrayOf(com.rehab2.R.id.txtStatusDay,com.rehab2.R.id.txtStatusDate,com.rehab2.R.id.txtStatusYearTime,com.rehab2.R.id.txtStatusWeather,
-            com.rehab2.R.id.txtStatusBatteryNetwork,com.rehab2.R.id.txtStatusSpeed,com.rehab2.R.id.txtStatusTodayDistance)){
-            val v=root.findViewById<TextView>(id)
-            val max=if(id==com.rehab2.R.id.txtStatusSpeed)24 else 16
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,8,max,1,android.util.TypedValue.COMPLEX_UNIT_DIP)
-        }
+    for(id in intArrayOf(R.id.txtStatusDay,R.id.txtStatusDate,R.id.txtStatusYearTime,R.id.txtStatusWeather,
+        R.id.txtStatusBatteryNetwork,R.id.txtStatusSpeed,R.id.txtStatusTodayDistance)){
+        val v=root.findViewById<TextView>(id)
+        val max=if(id==R.id.txtStatusSpeed)24 else 16
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,8,max,1,android.util.TypedValue.COMPLEX_UNIT_DIP)
+    }
 }

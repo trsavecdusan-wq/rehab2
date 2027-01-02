@@ -130,9 +130,9 @@ class LearningRepository(private val c:Context):java.io.Closeable {
 
 internal fun lessonLanguages(values:JSONObject,chosen:String):JSONObject {
     val allowed=com.rehab2.settings.L10n.supported()
-        val words=values.getString("wordLanguage")
-        val instructions=values.getString("instructionLanguage")
-        if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
-            values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
-        return values
-    }
+    val words=values.getString("wordLanguage")
+    val instructions=values.getString("instructionLanguage")
+    if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
+        values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
+    return values
+}

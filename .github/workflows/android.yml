@@ -156,6 +156,7 @@ jobs:
           python3 tools/check_beta_review.py
           python3 tools/sync-localization.py --check
           mkdir -p build/clock
+          python3 tests/package-fg/issue15_speech.py
           javac -encoding UTF-8 -d build/clock app/src/main/java/com/rehab2/aac/ReportClock.java tests/package-fg/ReportClockTest.java
           java -cp build/clock ReportClockTest
           python3 tests/package-fg/localization.py
