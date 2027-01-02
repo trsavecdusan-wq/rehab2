@@ -284,6 +284,20 @@ jobs:
         if: ${{ !contains(github.event.head_commit.message, '[classes only]') }}
         run: python3 tools/check_debug_candidate.py "$ANDROID_HOME" "$GITHUB_SHA"
 
+      - name: Read pinned 1112 recovery source
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114' && contains(github.event.head_commit.message, '[verify only]') && !contains(github.event.head_commit.message, '[classes only]')
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 42ce39a20ea35e2b0159532926ba4db4dcc98226
+          path: build/recovery-source
+          persist-credentials: false
+      - name: Offline corrective candidate and recovery on disposable AVD
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114' && contains(github.event.head_commit.message, '[verify only]') && !contains(github.event.head_commit.message, '[classes only]')
+        timeout-minutes: 30
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash tests/package-fg/correction-emulator.sh
+
       - name: Upload debug APK
         if: ${{ github.ref != 'refs/heads/codex/issue15-1114' && github.head_ref != 'codex/issue15-1114' && !contains(github.event.head_commit.message, '[classes only]') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

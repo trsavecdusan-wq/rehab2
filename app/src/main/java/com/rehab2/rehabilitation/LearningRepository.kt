@@ -22,12 +22,7 @@ class LearningRepository(private val c:Context):java.io.Closeable {
         val values=JSONObject(settings(owner).toString())
         val profile=ProfileDocument.read(c,owner)
         val chosen=profile.optString("learningLanguage").ifBlank { profile.optString("speechLanguage") }
-        val allowed=com.rehab2.settings.L10n.supported()
-        val words=values.getString("wordLanguage")
-        val instructions=values.getString("instructionLanguage")
-        if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
-            values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
-        return values
+        return lessonLanguages(values,chosen)
     }
     fun saveSettings(owner:String,value:JSONObject) {
         require(value.getInt("level") in 2..6&&value.getInt("maximum") in 2..6&&value.getInt("rounds") in 1..10)
@@ -132,3 +127,12 @@ class LearningRepository(private val c:Context):java.io.Closeable {
     }}}
     override fun close(){db.close()}
 }
+
+internal fun lessonLanguages(values:JSONObject,chosen:String):JSONObject {
+    val allowed=com.rehab2.settings.L10n.supported()
+        val words=values.getString("wordLanguage")
+        val instructions=values.getString("instructionLanguage")
+        if(chosen in allowed && words==instructions && values.optString("lessonLanguageAnchor")!=chosen)
+            values.put("wordLanguage",chosen).put("instructionLanguage",chosen)
+        return values
+    }

@@ -24,7 +24,8 @@ object CommunicatorReturn {
         setBackgroundColor(0xff13665e.toInt())
         setTextColor(android.graphics.Color.WHITE)
         minHeight=(60*resources.displayMetrics.density).toInt()
-        textSize=30f
+        maxLines=1
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,16,30,1,android.util.TypedValue.COMPLEX_UNIT_DIP)
         setOnClickListener{action()}
     }
     fun left(a:Activity):Boolean {
@@ -59,4 +60,13 @@ object CommunicatorReturn {
         addView(content,LinearLayout.LayoutParams(-1,0,1f))
         addView(bar(a,exit=action))
     }
+}
+
+fun fitStatus(root:android.view.View){
+        for(id in intArrayOf(com.rehab2.R.id.txtStatusDay,com.rehab2.R.id.txtStatusDate,com.rehab2.R.id.txtStatusYearTime,com.rehab2.R.id.txtStatusWeather,
+            com.rehab2.R.id.txtStatusBatteryNetwork,com.rehab2.R.id.txtStatusSpeed,com.rehab2.R.id.txtStatusTodayDistance)){
+            val v=root.findViewById<TextView>(id)
+            val max=if(id==com.rehab2.R.id.txtStatusSpeed)24 else 16
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,8,max,1,android.util.TypedValue.COMPLEX_UNIT_DIP)
+        }
 }

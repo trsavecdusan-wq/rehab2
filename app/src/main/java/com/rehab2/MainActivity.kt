@@ -983,11 +983,7 @@ class MainActivity : com.rehab2.settings.LocalizedActivity() {
         txtStatusWeather = findViewById(R.id.txtStatusWeather)
         txtStatusSpeed = findViewById(R.id.txtStatusSpeed)
         txtStatusTodayDistance = findViewById(R.id.txtStatusTodayDistance)
-        for(v in listOf(txtStatusDay,txtStatusDate,txtStatusYearTime,txtStatusWeather,
-            txtStatusBatteryNetwork,txtStatusSpeed,txtStatusTodayDistance)){
-            val max=if(v===txtStatusSpeed)24 else 16
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v,8,max,1,TypedValue.COMPLEX_UNIT_DIP)
-        }
+        com.rehab2.ui.fitStatus(findViewById(R.id.statusModule))
         powerOverlay = findViewById(R.id.powerOverlay)
         txtPowerOverlayTitle = findViewById(R.id.txtPowerOverlayTitle)
         txtPowerOverlaySubtitle = findViewById(R.id.txtPowerOverlaySubtitle)
