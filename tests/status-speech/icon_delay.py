@@ -27,7 +27,7 @@ class Scheduler {
 }
 class Audio {val spoken=mutableListOf<String>();fun speakGuideText(t:String,l:String){spoken.add("guide:"+t)};fun speakPatientText(t:String,l:String,i:Item?){spoken.add(t)}}
 '''+deadline+'''
-class Lesson {
+internal class Lesson {
  var now=1000L
  val deadline=LessonDeadline{now}
  val usageHandler=Scheduler()
