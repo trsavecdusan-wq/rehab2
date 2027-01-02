@@ -9,10 +9,10 @@ concurrency:
 
 jobs:
   pair:
-    name: 11302 + 11303 (11300) • private draft only
+    name: Backup reader for 11302 only • private draft only
     if: >-
       github.repository == 'trsavecdusan-wq/rehab2' &&
-      github.ref == 'refs/heads/codex/private-signing-1114' &&
+      github.ref == 'refs/heads/codex/private-signing-reader-11302' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -40,35 +40,34 @@ jobs:
         with:
           repository: trsavecdusan-wq/novarehab-trial
           token: ${{ secrets.NR_TRIAL_TRANSFER }}
-          ref: 0332c7c52e5f5200643286b11c02f0ef929aed9a
+          ref: b4f115be66d9b29c0d8aaf0f0d255ad395046cb1
           persist-credentials: false
           path: delivery
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /pair/SignPair.java
+            /pair/SignReader.java
             /pair/gate.py
-            /pair/pair.py
+            /pair/reader.py
       - name: Check owner approval, environment and protected revision
         env:
           POLICY_READ_TOKEN: ${{ github.token }}
           HOSTED: ${{ runner.environment }}
         run: python3 -I -B delivery/pair/gate.py
-      - name: Retrieve prebuilt pair without signing access
+      - name: Retrieve prebuilt reader without signing access
         env:
           GH_TOKEN: ${{ secrets.NR_TRIAL_TRANSFER }}
-        run: python3 -I -B delivery/pair/pair.py retrieve
-      - name: Bind exact Android payloads
+        run: python3 -I -B delivery/pair/reader.py retrieve
+      - name: Check reader digest and embedded release
         id: prepare
-        run: python3 -I -B delivery/pair/pair.py prepare
+        run: python3 -I -B delivery/pair/reader.py prepare
       - name: Recheck owner approval immediately before signing
         env:
           POLICY_READ_TOKEN: ${{ github.token }}
           HOSTED: ${{ runner.environment }}
         run: python3 -I -B delivery/pair/gate.py
-      - name: Sign only one regular APK and one bound recovery in memory
+      - name: Sign only the approved backup reader in memory
         env:
-          APPROVED_REGULAR: ${{ steps.prepare.outputs.regular }}
-          APPROVED_RECOVERY: ${{ steps.prepare.outputs.recovery }}
+          APPROVED_READER: ${{ steps.prepare.outputs.reader }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -80,10 +79,12 @@ jobs:
           umask 077
           ulimit -c 0
           unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
-          exec "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --class-path "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" --source 17 delivery/pair/SignPair.java
+          exec "$JAVA_HOME_17_X64/bin/java" -XX:-UsePerfData -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null --class-path "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" --source 17 delivery/pair/SignReader.java
       - name: Verify the output signatures and unchanged contents
         id: finish
-        run: python3 -I -B delivery/pair/pair.py finish
+        env:
+          APPROVED_READER: ${{ steps.prepare.outputs.reader }}
+        run: python3 -I -B delivery/pair/reader.py finish
       - name: Recheck owner approval for private retention
         id: final_review
         env:
@@ -94,6 +95,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.NR_TRIAL_TRANSFER }}
           APPROVED_PRIVATE_PAIR: ${{ steps.final_review.outputs.private_scope }}
-          FINAL_REGULAR: ${{ steps.finish.outputs.regular }}
-          FINAL_RECOVERY: ${{ steps.finish.outputs.recovery }}
-        run: python3 -I -B delivery/pair/pair.py retain
+          FINAL_READER: ${{ steps.finish.outputs.reader }}
+        run: python3 -I -B delivery/pair/reader.py retain
