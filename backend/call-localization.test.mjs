@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const assets=new URL('../app/src/main/assets/calls/',import.meta.url);
 function fixture(){
- const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',style:{},muted:false});return nodes.get(id);};
+ const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',style:{},muted:false,setAttribute(k,v){this[k]=v;}});return nodes.get(id);};
  const context=vm.createContext({document:{getElementById:node,documentElement:{}},Map,Promise,setTimeout,clearTimeout,NativeCall:{}});
  vm.runInContext(readFileSync(new URL('call-l10n.js',assets),'utf8')+'\n'+readFileSync(new URL('call.js',assets),'utf8'),context);
  return {nodes,run:s=>vm.runInContext(s,context)};
@@ -29,7 +29,7 @@ test('a third language pack extends the call selector without replacing the UI o
  // Synthetic translation pack, not a claim that German is shipped or translated.
  run("REHAB_CALL_I18N.languages.de='DE';REHAB_CALL_I18N.packs.de={...REHAB_CALL_I18N.packs.sl};cfg={uiLanguage:'uk',language:'uk'};pc={};const originalPc=pc;let chosen=[];api=async(action,body)=>{chosen.push(body.language);return {language:body.language,languageRevision:chosen.length}};");
  await run('chooseLanguage()');assert.equal(run('cfg.language'),'de');assert.equal(nodes.get('language').textContent,'DE');
- assert.equal(nodes.get('end').textContent,'ЗАВЕРШИТИ ДЗВІНОК');assert.equal(run('cfg.uiLanguage'),'uk');assert.equal(run('pc===originalPc'),true);
+ assert.equal(nodes.get('end').textContent,'📵');assert.equal(nodes.get('end')['aria-label'],'ЗАВЕРШИТИ ДЗВІНОК');assert.equal(run('cfg.uiLanguage'),'uk');assert.equal(run('pc===originalPc'),true);
  await run('chooseLanguage()');assert.equal(run('cfg.language'),'sl');
  assert.equal(run('chosen.length'),0); // Listening preference must never change the other device via the server.
 });

@@ -51,12 +51,22 @@ try{
   });
   for(const p of pages){
     await p.locator('#playToggle').waitFor({timeout:10000});
-    await p.evaluate(()=>{window.playPC=pc;window.playStream=stream;});
+    await p.evaluate(()=>{
+      window.playPC=pc;window.playStream=stream;
+      for(const id of ['end','playToggle','camToggle','micToggle']){
+        const b=document.getElementById(id).getBoundingClientRect();
+        if(b.width<40||b.height<40||b.bottom>innerHeight+1||b.left<0||b.right>innerWidth+1||b.top<innerHeight/2)throw Error('Control unreachable: '+id);
+      }
+    });
   }
   for(const [sender,recipient] of [[phone,tablet],[tablet,phone]]){
     await sender.locator('#playToggle').click();
     await sender.locator('#playBoard button').nth(2).click();
     await recipient.locator('#playBoard .yes').click();
+    for(const p of pages)await p.evaluate(()=>{
+      const r=document.getElementById('remote').getBoundingClientRect();
+      if(r.width<60||r.height<60||r.top<0||r.bottom>innerHeight+1)throw Error('Peer hidden during play');
+    });
     await tablet.locator('.tiles .possible').first().click();
     await tablet.waitForFunction(()=>document.querySelectorAll('.tiles .possible').length===7);
     await tablet.locator('.tiles .possible').first().click();

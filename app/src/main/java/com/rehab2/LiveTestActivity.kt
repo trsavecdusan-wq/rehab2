@@ -73,6 +73,10 @@ class LiveTestActivity : com.rehab2.settings.LocalizedActivity() {
                     if (!AacSpeechPreparation.start(this, AacLanguageResolver.readSelectedLanguageCode(this))) toast(t("screen.monitor.537d80809458"))
                 }.show()
         }
+        button(t("screen.monitor.inspectSpeech")) {
+            if(!AacSpeechPreparation.start(this,AacLanguageResolver.readSelectedLanguageCode(this),inspectOnly=true))
+                toast(t("screen.monitor.537d80809458"))
+        }
         button(t("screen.monitor.7881a0e116f3")) { AacSpeechPreparation.cancel() }
         text(t("screen.monitor.151db0745a2c"))
         button(t("screen.monitor.9f721a049e86")) {

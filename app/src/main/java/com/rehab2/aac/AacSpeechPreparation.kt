@@ -23,7 +23,8 @@ object AacSpeechPreparation {
         val defaults=(AacStarterContentV1.items()+AacHomeLayout.additions()).distinctBy { it.id }
         val decorated=defaults.map(AacHomeLayout::decorate)
         val home=AacHomeLayout.ordered(decorated)
-        val grid=AacGridV4.apply(app,decorated)
+        val grid=AacGridV4.previewCatalog(app,decorated)
+        val modes=AacGridV4.nodes(app).associate{ it.getString("id") to it.getString("speech_mode") }
         for(lang in languages) {
             fun phrase(key:String)=com.rehab2.settings.L10n.text(key,lang)
             for(id in listOf("urgent_help","cannot_breathe","chest_pain","call_nurse","call_doctor","emergency"))
@@ -38,7 +39,7 @@ object AacSpeechPreparation {
         for(item in home+grid+defaults) for(lang in languages){
             if(item.userEdited || item.locked || item.translationManualOverride ||
                 AacPatientVoiceSettings.usesCalculatedAge(item))continue
-            if(AacGridV4.mode(app,item.id)=="speak_label")add(AacLocalizedTextResolver.resolveLabel(item,lang),lang,patient)
+            if(modes[item.id]=="speak_label")add(AacLocalizedTextResolver.resolveLabel(item,lang),lang,patient)
             val speech=AacLocalizedTextResolver.resolveSpeakTextResult(item,lang)
             if(speech.languageCode==lang && !speech.usedLanguageFallback)
                 add(speech.text,lang,patient)
@@ -55,7 +56,7 @@ object AacSpeechPreparation {
         return result.toList()
     }
 
-    fun start(context: Context, language: String): Boolean {
+    fun start(context: Context, language: String, inspectOnly:Boolean=false): Boolean {
         if (!running.compareAndSet(false, true)) return false
         cancelled = false
         val app = context.applicationContext
@@ -77,7 +78,7 @@ object AacSpeechPreparation {
                     else missing.add(phrase)
                 }
                 // A fresh cache scan on every confirmed invocation skips completed work after restart.
-                for((index,phrase) in missing.take(50).withIndex()){
+                if(!inspectOnly)for((index,phrase) in missing.take(50).withIndex()){
                     if(!valid())return@Thread
                     status=com.rehab2.settings.L10n.message("screen.monitor.0883f306875c","p0" to (index+1),"p1" to minOf(50,missing.size),"p2" to ready)
                     coordinator.getOrGenerateSpeechFile(phrase.text,phrase.language,phrase.voice,speed,allowLegacyFallback=false)

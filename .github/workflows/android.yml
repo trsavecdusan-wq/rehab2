@@ -18,6 +18,28 @@ permissions:
   contents: read
 
 jobs:
+  call-regression:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/issue15-1114'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: |
+          mkdir -p build
+          npm install --ignore-scripts --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node --test tests/video-calls/play.test.cjs
+      - run: TEST_CALLER=patient TEST_TRANSCRIPTION=1 node tests/video-calls/browser-test.mjs
+      - if: always()
+        run: TEST_CALLER=peer TEST_TRANSCRIPTION=0 node tests/video-calls/browser-test.mjs
+      - if: always()
+        run: node tests/video-calls/group-test.mjs
+
   escrow-interop:
     if: github.event_name == 'push' && github.ref == 'refs/heads/codex/development-package-f-g' && contains(github.event.head_commit.message, '[escrow]')
     runs-on: windows-2025

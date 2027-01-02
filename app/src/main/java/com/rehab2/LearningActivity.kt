@@ -103,7 +103,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             val games=if(gamesAllowed)listOf(Button(this@LearningActivity).apply {
                 com.rehab2.ui.pictureCaption(this,"🎮",t("games.title"))
                 setOnClickListener {
-                    if(current() && foreground && !busy && CallNetwork.active==null && gamesAllowed){
+                    if(current() && this@LearningActivity.foreground && !busy && CallNetwork.active==null && gamesAllowed){
                         speech.stop()
                         startActivity(Intent(this@LearningActivity,GamesActivity::class.java))
                     }
