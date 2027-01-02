@@ -12,7 +12,7 @@ jobs:
     name: Backup reader for 11302 only • private draft only
     if: >-
       github.repository == 'trsavecdusan-wq/rehab2' &&
-      github.ref == 'refs/heads/codex/private-signing-reader-11302' &&
+      github.ref == 'refs/heads/codex/private-signing-reader-11302-r2' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -40,7 +40,7 @@ jobs:
         with:
           repository: trsavecdusan-wq/novarehab-trial
           token: ${{ secrets.NR_TRIAL_TRANSFER }}
-          ref: b4f115be66d9b29c0d8aaf0f0d255ad395046cb1
+          ref: bd08377e6d5373330485422f40b2deb701cda34a
           persist-credentials: false
           path: delivery
           sparse-checkout-cone-mode: false
@@ -60,6 +60,13 @@ jobs:
       - name: Check reader digest and embedded release
         id: prepare
         run: python3 -I -B delivery/pair/reader.py prepare
+      - name: Confirm exact preflight digest independently before signing
+        env:
+          CHECK_READER: ${{ steps.prepare.outputs.reader }}
+        run: |
+          set -eu
+          test "$CHECK_READER" = "740b5a24977fd9bc9b6fd32c0a12fa5541dc7571781d142d1deffc5529a07beb"
+          printf '%s  %s\n' "$CHECK_READER" "$RUNNER_TEMP/verified/stage/verified-reader.apk" | sha256sum --check
       - name: Recheck owner approval immediately before signing
         env:
           POLICY_READ_TOKEN: ${{ github.token }}
