@@ -9,10 +9,10 @@ concurrency:
 
 jobs:
   pair:
-    name: 11300 + 11301 (11280, 11296) • private draft only
+    name: 11302 + 11303 (11300) • private draft only
     if: >-
       github.repository == 'trsavecdusan-wq/rehab2' &&
-      github.ref == 'refs/heads/codex/private-signing-1112' &&
+      github.ref == 'refs/heads/codex/private-signing-1114' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -40,7 +40,7 @@ jobs:
         with:
           repository: trsavecdusan-wq/novarehab-trial
           token: ${{ secrets.NR_TRIAL_TRANSFER }}
-          ref: bd81b5d2c365a5d7b7ccde05da22c5093786900c
+          ref: 0332c7c52e5f5200643286b11c02f0ef929aed9a
           persist-credentials: false
           path: delivery
           sparse-checkout-cone-mode: false
@@ -57,10 +57,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.NR_TRIAL_TRANSFER }}
         run: python3 -I -B delivery/pair/pair.py retrieve
-      - name: Fetch immutable public source binary with this repository's read-only token
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api repos/trsavecdusan-wq/rehab2/actions/artifacts/17273815978/zip > "$RUNNER_TEMP/legacy.zip"
       - name: Bind exact Android payloads
         id: prepare
         run: python3 -I -B delivery/pair/pair.py prepare
@@ -69,11 +65,10 @@ jobs:
           POLICY_READ_TOKEN: ${{ github.token }}
           HOSTED: ${{ runner.environment }}
         run: python3 -I -B delivery/pair/gate.py
-      - name: Sign only one regular APK and two bound recoveries in memory
+      - name: Sign only one regular APK and one bound recovery in memory
         env:
           APPROVED_REGULAR: ${{ steps.prepare.outputs.regular }}
           APPROVED_RECOVERY: ${{ steps.prepare.outputs.recovery }}
-          APPROVED_LEGACY: ${{ steps.prepare.outputs.legacy }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -101,5 +96,4 @@ jobs:
           APPROVED_PRIVATE_PAIR: ${{ steps.final_review.outputs.private_scope }}
           FINAL_REGULAR: ${{ steps.finish.outputs.regular }}
           FINAL_RECOVERY: ${{ steps.finish.outputs.recovery }}
-          FINAL_LEGACY: ${{ steps.finish.outputs.legacy }}
         run: python3 -I -B delivery/pair/pair.py retain
