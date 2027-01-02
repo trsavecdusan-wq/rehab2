@@ -15,7 +15,23 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.util.UUID
 
-/** Patient-controlled local recognition tasks; opening the module never starts speech or an exercise. */
+/** Elapsed time keeps running while the user is playing or the screen is in the background. */
+internal class LessonDeadline(private val now:()->Long=SystemClock::elapsedRealtime){
+    var end=0L
+        private set
+    fun start(minutes:Int, restored:Long=0L){
+        val limit=now()+minutes.coerceIn(1,60)*60_000L
+        end=if(restored>0)minOf(restored,limit) else limit
+    }
+    fun resume(schedule:(Long)->Unit, expire:()->Unit):Boolean {
+        val remaining=end-now()
+        if(remaining<=0){expire();return false}
+        schedule(remaining)
+        return true
+    }
+}
+
+/** The configured automatic programme has one deadline across all exercise blocks. */
 class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     private lateinit var owner:String;private lateinit var repo:LearningRepository;private lateinit var speech:LearningSpeech
     private lateinit var root:LinearLayout;private lateinit var message:TextView
@@ -83,9 +99,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             settings=s;gamesAllowed=s.optBoolean("showGames");personal=p.map{LearningCatalog.personal(it.id,it.value)};usagePermission=permission
             if(!s.optBoolean("enabled",true)||!foreground||CallNetwork.active!=null)finish()
             else {
-                automatic=true
-                usageHandler.postDelayed({if(current() && automatic && foreground)finishActivity()},settings.optInt("minutes",5).coerceIn(1,60)*60000L)
-                nextBlock()
+                if(beginAutomatic(saved?.getLong("lessonEnd") ?: 0L))nextBlock()
             }
         }
     }
@@ -128,6 +142,23 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     }
     private var gamesAllowed=false
     private var automatic=false
+    private val deadline=LessonDeadline()
+    private val expiry=Runnable{checkDeadline()}
+    private fun beginAutomatic(restored:Long=0L):Boolean {
+        automatic=true
+        deadline.start(settings.optInt("minutes",5),restored)
+        return checkDeadline()
+    }
+    private fun checkDeadline():Boolean {
+        usageHandler.removeCallbacks(expiry)
+        if(!automatic)return true
+        if(!foreground || !current() || isFinishing)return false
+        return deadline.resume({usageHandler.postDelayed(expiry,it)},::finishActivity)
+    }
+    override fun onSaveInstanceState(outState:Bundle){
+        super.onSaveInstanceState(outState)
+        if(automatic)outState.putLong("lessonEnd",deadline.end)
+    }
     private fun lessonSettings():JSONObject=repo.forLesson(owner).apply {
         put("showGames",com.rehab2.settings.SettingsStore(this@LearningActivity,repo.db).read(owner).values.optBoolean("gamesEnabled"))
     }
@@ -178,7 +209,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             (category!="personal" || personal.count{it.word(language).isNotBlank()}>=2)
     }
     private fun home(){if(automatic){finishActivity();return};pendingPlan=emptyList();programSpent=0;automatic=false;previousCategory="";session=null;speech.stop();page(t("screen.learning.071fcbfabca8"));message.text=t("screen.learning.f1f2e2f36a69")
-        button(t("web.play.auto")){pendingPlan=emptyList();programSpent=0;automatic=true;nextBlock()}
+        button(t("web.play.auto")){pendingPlan=emptyList();programSpent=0;if(beginAutomatic())nextBlock()}
         button(t("web.play.daily")){daily()}
         work({repo.results(owner).lastOrNull{it.value.optString("outcome")=="PAUSED"}}){saved->if(saved!=null)button(t("screen.learning.b6c6240f7924")){restorePaused(saved.id,saved.value)}}
         val interval=settings.optInt("suggestionMinutes")*60000L
@@ -315,7 +346,7 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
                             else->{
                                 category=k;previousCategory=k;offset=0;pendingPlan=emptyList();programSpent=0
                                 mode=if(k=="sequence")"sequence_next" else "spoken_image"
-                                automatic=true;propose()
+                                if(beginAutomatic())propose()
                             }
                         }
                     }
@@ -402,7 +433,9 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
         choices=choices.filter{it.id in visible}
         level=choices.size
         round=value.getInt("round");helped=value.optBoolean("helped");answered=value.optBoolean("answered");wordPlayed=value.optBoolean("wordPlayed");duration=value.getLong("durationMs");responseElapsed=value.optLong("responseElapsed");activeAt=0
-        automatic=value.optBoolean("automatic");previousCategory=category;offset=value.optInt("offset")
+        automatic=value.optBoolean("automatic")
+        if(automatic && !beginAutomatic())return
+        previousCategory=category;offset=value.optInt("offset")
         if(!automatic)offset=0
         check(offset in items.indices && round in 0..9)
         actorTicket=null
@@ -627,11 +660,13 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
     override fun onResume(){
         super.onResume();foreground=true
         if(!::owner.isInitialized || !current()){finish();return}
+        if(!checkDeadline())return
         if(CallNetwork.enabled(this))lobby=CallLobby(this){pauseSession()}
         val paused=session?:return
         if(paused.state()!=ActivitySession.State.PAUSED)return
         work({lessonSettings()}){fresh->
             if(!foreground || session!==paused || CallNetwork.active!=null)return@work
+            if(!checkDeadline())return@work
             if(!fresh.optBoolean("enabled",true)){finishActivity();return@work}
             val changed=paused.language()!=fresh.getString("wordLanguage") ||
                 record.getString("instructionLanguage")!=fresh.getString("instructionLanguage")
@@ -646,6 +681,6 @@ class LearningActivity:com.rehab2.settings.LocalizedActivity() {
             }
         }
     }
-    override fun onPause(){foreground=false;if(::speech.isInitialized)pauseSession();lobby?.close();lobby=null;super.onPause()}
+    override fun onPause(){foreground=false;usageHandler.removeCallbacks(expiry);if(::speech.isInitialized)pauseSession();lobby?.close();lobby=null;super.onPause()}
     override fun onDestroy(){usageHandler.removeCallbacksAndMessages(null);if(::speech.isInitialized){if(session?.state()!=ActivitySession.State.PAUSED)stopSession();speech.close()};closed=true;worker.execute{if(::repo.isInitialized)repo.close()};worker.shutdown();super.onDestroy()}
 }

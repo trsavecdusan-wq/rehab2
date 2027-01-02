@@ -45,6 +45,49 @@ class CorrectionProbe : Instrumentation(){
             val cache=AacSpeechCache(c)
             val metrics=mutableListOf<Long>()
             val elapsed=android.os.SystemClock::elapsedRealtime
+            section("lessonDeadline"){
+                var now=1000L
+                val deadline=LessonDeadline{now}
+                deadline.start(1)
+                val callbacks=mutableListOf<Long>()
+                var expired=0
+                fun resume(timer:LessonDeadline)=timer.resume({callbacks.add(it)},{expired++})
+                check(resume(deadline))
+                // No callback runs while Games is in the foreground.
+                now+=45000L
+                check(resume(deadline))
+                val recreated=LessonDeadline{now}
+                recreated.start(1,deadline.end)
+                check(resume(recreated))
+                check(callbacks==listOf(60000L,15000L,15000L))
+                now+=15000L
+                check(!resume(deadline))
+                now+=10000L
+                check(!resume(recreated))
+                check(expired==2 && callbacks.size==3)
+            }
+            section("branchSpeech"){
+                val grid=AacGridV4.previewCatalog(c,AacStarterContentV1.items()+AacHomeLayout.additions())
+                val tired=grid.single{it.id=="tired"}
+                val mode=AacGridV4.nodes(c).single{it.getString("id")=="tired"}.getString("speech_mode")
+                check(mode=="speak_once_then_open_children" && "sleepy" in tired.children)
+                for(lang in listOf("sl","uk")){
+                    val statement=if(lang=="sl")"Utrujena sem." else "Я втомлена."
+                    for(guided in listOf(true,false)){
+                        val opening=AacGuidedPromptEngine.opening(tired,lang,mode,true,guided,{error("legacy")},{""})
+                        check(opening.statement==statement && opening.question.isNotBlank()==guided && !opening.translate)
+                        val nav=AacGuidedPromptEngine.opening(grid.single{it.id=="need"},lang,"navigate_only",true,guided,{error("legacy")},{""})
+                        check(nav.statement.isEmpty() && nav.question.isNotBlank()==guided)
+                        val legacy=AacGuidedPromptEngine.opening(drink,lang,null,true,guided,{"fixture"},{""})
+                        check(legacy.statement=="fixture" && legacy.question.isNotBlank()==guided)
+                    }
+                    val quiet=AacGuidedPromptEngine.opening(tired,lang,mode,false,true,{""},{""})
+                    check(quiet.statement.isEmpty() && quiet.question.isNotBlank())
+                    val missing=drink.copy(id="fixture_missing")
+                    check(AacGuidedPromptEngine.opening(missing,lang,null,true,true,{""},{""}).translate)
+                    check(!AacGuidedPromptEngine.opening(missing.copy(locked=true),lang,null,true,true,{""},{""}).translate)
+                }
+            }
             section("callLanguages"){
                 val owner=AacPatientImages.store(c).currentPatientId()
                 for(home in listOf("sl","uk")){
